@@ -1834,9 +1834,9 @@ void fdemon_loader(int in, int cn) {
     m = it[in].x + it[in].y * MAXMAP;
     gsprite = map[m].gsprite & 0x0000ffff;
 
-    if (ani) gsprite |= (59028 - ani) << 16;
-    else if (pwr2) gsprite |= 59029 << 16;
-    else gsprite |= 59021 << 16;
+    if (ani) gsprite |= (59028u - ani) << 16;
+    else if (pwr2) gsprite |= 59029u << 16;
+    else gsprite |= 59021u << 16;
 
     if (pwr2) sprite = 59030 + 9 - (min(2880, pwr2) / 320);
     else sprite = 14234;
