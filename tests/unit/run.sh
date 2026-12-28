@@ -71,6 +71,13 @@ if ! "$out/hitchance_test"; then
 fi
 echo "PASS hit chance breakdown"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/impact_test" tests/unit/impact_test.c src/impact.c src/combat.c -lm
+if ! "$out/impact_test"; then
+    echo "FAIL item impact"
+    exit 1
+fi
+echo "PASS item impact"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"
