@@ -37,3 +37,36 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 4 | `EXT_SV_AREA`: smooth area transitions (if needed) | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
+
+### `EXT_SV_INTENT` (2): enemy intent
+
+Sent when a monster starts an attack or offensive spell aimed at a player, to every player who can see the monster (`src/intent.c` for the rules, `src/intent_hook.c` for the hook on the first tick of each action in `tick_char()`). It exposes what already happens: no wind-up is added and monster behaviour is unchanged. Actions that resolve in fewer than `INTENT_MIN_TICKS` (4) ticks are not sent, and attacks by players are not sent (`INTENT_TELEGRAPH_PLAYERS` 0). A tile or area spell is only sent if a player it can hurt is in its area.
+
+Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores the extra bytes, so fields can be added at the end):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 2 | attacker: character number (as in the map's `cn`) |
+| 2 | 1 | kind, see below |
+| 3 | 1 | danger: 0 low, 1 medium, 2 high, 3 deadly |
+| 4 | 1 | ticks until the action resolves (the swing lands, the spell goes off; a fireball or lightning ball still flies after that) |
+| 5 | 1 | radius in tiles around the target tile (0: a single target) |
+| 6 | 2 | target: character number, 0 for a tile or an area |
+| 8 | 2 | target tile x (absolute map coordinate; for melee where the target stands, for areas around the caster the caster's tile) |
+| 10 | 2 | target tile y |
+
+| Kind | Action | Target | Radius |
+|---|---|---|---|
+| 1 melee | `AC_ATTACK1`-`3` | the character | 0 |
+| 2 fireball | `AC_FIREBALL1` | the aimed tile (and the player standing there, if any) | 1 |
+| 3 lightning ball | `AC_BALL1` | the aimed tile (and the player standing there, if any) | 1 |
+| 4 fire ring | `AC_FIRERING` | around the caster | 1 |
+| 5 flash | `AC_FLASH` | around the caster | 5 |
+| 6 freeze | `AC_FREEZE` | around the caster | 3 |
+| 7 warcry | `AC_WARCRY` | around the caster | 10 |
+| 8 earth rain | `AC_EARTHRAIN` | the aimed tile | 1 |
+| 9 earth mud | `AC_EARTHMUD` | the aimed tile | 1 |
+
+Danger: for melee and fire (fireball, fire ring) the server estimates the damage if the attack lands (average weapon roll or fireball damage, after the target's armor; 0 against immortal characters) relative to the target's hit points plus magic shield: under 10% low, under 25% medium, under 50% high, else deadly. Hit chance is not counted. Other kinds use a default: flash, freeze and earth mud medium; lightning ball, warcry (a stun) and earth rain high.
+
+The client keeps one intent per attacker (a new one replaces the old), drops it when its ticks have run out or the attacker is no longer on its map, and draws a placeholder telegraph (`src/client/intent.c`, `src/game/game_intent.c`).

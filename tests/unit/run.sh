@@ -58,6 +58,13 @@ if ! "$out/luck_test"; then
 fi
 echo "PASS fair randomness"
 
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/intent_test" tests/unit/intent_test.c src/intent.c
+if ! "$out/intent_test"; then
+    echo "FAIL enemy intent"
+    exit 1
+fi
+echo "PASS enemy intent"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"

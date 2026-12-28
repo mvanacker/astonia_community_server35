@@ -34,6 +34,7 @@
 #include "act.h"
 #include "luck.h"
 #include "mem.h"
+#include "intent_hook.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -1414,6 +1415,7 @@ void tick_char(void) {
         if ((ticker & 0x2ff) == (n & 0xff)) update_char(n);
 
         ch[n].step++;
+        if (ch[n].step == 1) intent_check(n); // Astonia 4: telegraph attacks on players
         if (ch[n].duration > ch[n].step) continue;
 
         lastact = ch[n].action;
