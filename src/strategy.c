@@ -224,6 +224,7 @@ void init_areas(void) {
         case IDR_STR_SPAWNER:
             it[n].drdata[10] = area[slot].max_spawn; // set slot number for npc sprite calculation
             area[slot].spawn[area[slot].max_spawn++] = n;
+        FALLTHROUGH;
         case IDR_STR_STORAGE:
         case IDR_STR_MINE:
         case IDR_STR_DEPOT:
@@ -275,15 +276,15 @@ int remove_party(int code, char *msg) {
             if (it[in].driver == IDR_STR_SPAWNER) {
                 if (*(unsigned int *)(it[in].drdata + 0) < 0xfffff000) *(unsigned int *)(it[in].drdata + 0) = 0;
                 else *(unsigned int *)(it[in].drdata + 0) = 0xfffff000;
-                sprintf(it[in].name, "Spawner (%d)", it[in].drdata[8]);
+                snprintf(it[in].name, sizeof(it[in].name), "Spawner (%d)", it[in].drdata[8]);
             }
             if (it[in].driver == IDR_STR_DEPOT) {
                 *(unsigned int *)(it[in].drdata + 0) = 0;
-                sprintf(it[in].name, "Depot (%d)", it[in].drdata[8]);
+                snprintf(it[in].name, sizeof(it[in].name), "Depot (%d)", it[in].drdata[8]);
             }
             if (it[in].driver == IDR_STR_STORAGE) {
                 *(unsigned int *)(it[in].drdata + 0) = 0;
-                sprintf(it[in].name, "Storage (%d)", it[in].drdata[8]);
+                snprintf(it[in].name, sizeof(it[in].name), "Storage (%d)", it[in].drdata[8]);
             }
         }
     }
@@ -303,18 +304,18 @@ int init_mission(int n) {
         if (it[in].driver == IDR_STR_DEPOT) {
             *(unsigned int *)(it[in].drdata + 0) = 0; // no owner
             *(unsigned int *)(it[in].drdata + 4) = 0; // no gold
-            sprintf(it[in].name, "Depot (%d)", it[in].drdata[8]); // set name
+            snprintf(it[in].name, sizeof(it[in].name), "Depot (%d)", it[in].drdata[8]); // set name
         }
         if (it[in].driver == IDR_STR_STORAGE) {
             *(unsigned int *)(it[in].drdata + 0) = 0; // no owner
             *(unsigned int *)(it[in].drdata + 4) = mission[n].storage_size; // set gold
             it[in].drdata[9] = 0; // no income
-            sprintf(it[in].name, "Storage (%d)", it[in].drdata[8]); // set name
+            snprintf(it[in].name, sizeof(it[in].name), "Storage (%d)", it[in].drdata[8]); // set name
         }
         if (it[in].driver == IDR_STR_MINE) {
             *(unsigned int *)(it[in].drdata + 0) = 0; // no owner
             *(unsigned int *)(it[in].drdata + 4) = mission[n].mine_size; // set gold
-            sprintf(it[in].name, "Mine (%d)", it[in].drdata[8]); // set name
+            snprintf(it[in].name, sizeof(it[in].name), "Mine (%d)", it[in].drdata[8]); // set name
         }
         if (it[in].driver == IDR_STR_SPAWNER) {
             // set AI ID for AI slots, or set to 0 for player slots
@@ -325,7 +326,7 @@ int init_mission(int n) {
                 *(unsigned int *)(it[in].drdata + 0) = 0;
             }
 
-            sprintf(it[in].name, "Spawner (%d)", it[in].drdata[8]); // set name
+            snprintf(it[in].name, sizeof(it[in].name), "Spawner (%d)", it[in].drdata[8]); // set name
         }
     }
 
@@ -527,39 +528,39 @@ void setname(int cn, struct strategy_data *dat) {
 
     switch (dat->order) {
     case OR_MINE:
-        sprintf(buf, "%s's Miner %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's Miner %d", dat->name, cn);
         break;
     case OR_FOLLOW:
-        sprintf(buf, "%s's Minion %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's Minion %d", dat->name, cn);
         break;
     case OR_GUARD:
-        sprintf(buf, "%s's Guard %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's Guard %d", dat->name, cn);
         break;
     case OR_ETERNALGUARD:
-        sprintf(buf, "%s's E-Guard %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's E-Guard %d", dat->name, cn);
         break;
     case OR_FIGHTER:
     case OR_TAKE:
-        sprintf(buf, "%s's Fighter %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's Fighter %d", dat->name, cn);
         break;
 
     case OR_TRANSFER:
-        sprintf(buf, "%s's Transfer %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's Transfer %d", dat->name, cn);
         break;
 
     case OR_TRAIN:
-        sprintf(buf, "%s's Trainee %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's Trainee %d", dat->name, cn);
         break;
 
     default:
-        sprintf(buf, "%s's Worker %d", dat->name, cn);
+        snprintf(buf, sizeof(buf), "%s's Worker %d", dat->name, cn);
         break;
     }
     if (strcmp(ch[cn].name, buf)) {
         strcpy(ch[cn].name, buf);
         reset_name(cn);
     }
-    sprintf(ch[cn].description, "Carrying %d Platinum, %d of %d exp", dat->platin, dat->exp, TRAINPRICE(cn));
+    snprintf(ch[cn].description, sizeof(ch[cn].description), "Carrying %d Platinum, %d of %d exp", dat->platin, dat->exp, TRAINPRICE(cn));
 }
 
 static int find_nosnow(void) {
@@ -962,7 +963,7 @@ void mine(int in, int cn) {
     int am;
 
     if (!cn) {
-        sprintf(it[in].name, "Mine (%d)", it[in].drdata[8]);
+        snprintf(it[in].name, sizeof(it[in].name), "Mine (%d)", it[in].drdata[8]);
         return;
     }
     if (ch[cn].flags & CF_PLAYER) {
@@ -1030,7 +1031,7 @@ void depot(int in, int cn) {
     int am;
 
     if (!cn) {
-        sprintf(it[in].name, "Depot (%d)", it[in].drdata[8]);
+        snprintf(it[in].name, sizeof(it[in].name), "Depot (%d)", it[in].drdata[8]);
         return;
     }
 
@@ -1044,7 +1045,7 @@ void depot(int in, int cn) {
     if (*(unsigned int *)(it[in].drdata + 0) != ch[cn].group) {
         say(cn, "Taking over depot.");
         *(unsigned int *)(it[in].drdata + 0) = ch[cn].group;
-        sprintf(it[in].name, "%.20s's Depot (%d)", dat->name, it[in].drdata[8]);
+        snprintf(it[in].name, sizeof(it[in].name), "%.20s's Depot (%d)", dat->name, it[in].drdata[8]);
         return;
     }
 
@@ -1121,8 +1122,8 @@ void take_spawner(int in, int cn, struct strategy_ppd *ppd) {
         }
         *(unsigned int *)(it[in].drdata + 0) = ch[cn].ID;
         *(unsigned int *)(it[in2].drdata + 0) = ch[cn].ID;
-        sprintf(it[in].name, "%.20s's Spawner (%d)", ch[cn].name, it[in].drdata[8]);
-        sprintf(it[in2].name, "%.20s's Storage (%d)", ch[cn].name, it[in2].drdata[8]);
+        snprintf(it[in].name, sizeof(it[in].name), "%.20s's Spawner (%d)", ch[cn].name, it[in].drdata[8]);
+        snprintf(it[in2].name, sizeof(it[in2].name), "%.20s's Storage (%d)", ch[cn].name, it[in2].drdata[8]);
         log_char(cn, LOG_SYSTEM, 0, "You take control of this spawner. Use it again to create workers.");
 
         it[in2].drdata[9] = ppd->income;
@@ -1156,8 +1157,8 @@ void spawner(int in, int cn) {
                 return;
             }
             *(unsigned int *)(it[in2].drdata + 0) = code;
-            sprintf(it[in].name, "%.20s's Spawner (%d)", preset[code - 0xfffff001].name, it[in].drdata[8]);
-            sprintf(it[in2].name, "%.20s's Storage (%d)", preset[code - 0xfffff001].name, it[in2].drdata[8]);
+            snprintf(it[in].name, sizeof(it[in].name), "%.20s's Spawner (%d)", preset[code - 0xfffff001].name, it[in].drdata[8]);
+            snprintf(it[in2].name, sizeof(it[in2].name), "%.20s's Storage (%d)", preset[code - 0xfffff001].name, it[in2].drdata[8]);
             it[in].drdata[9] = 1; // init done
 
             it[in2].drdata[9] = preset[code - 0xfffff001].ppd.income;
@@ -2806,8 +2807,8 @@ int special_driver(int nr, int cn, char *ptr) {
                 jp[max_jp].in = n;
                 jp[max_jp].x = it[n].x;
                 jp[max_jp].y = it[n].y;
-                if (it[n].driver == IDR_STR_DEPOT) sprintf(it[n].description, "JP %d. A depot is used to store Platinum temporarily.", max_jp);
-                else sprintf(it[n].description, "JP %d. The storage contains all Platinum collected so far.", max_jp);
+                if (it[n].driver == IDR_STR_DEPOT) snprintf(it[n].description, sizeof(it[n].description), "JP %d. A depot is used to store Platinum temporarily.", max_jp);
+                else snprintf(it[n].description, sizeof(it[n].description), "JP %d. The storage contains all Platinum collected so far.", max_jp);
                 max_jp++;
                 if (max_jp == MAXJUMP) {
                     elog("too many jump points");

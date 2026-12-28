@@ -117,20 +117,20 @@ int init_lib(void) {
         while ((de = readdir(dir))) {
             if (!endcmp(de->d_name, ".dll")) continue;
 
-            sprintf(name, "./runtime/generic/%s", de->d_name);
+            snprintf(name, sizeof(name), "./runtime/generic/%s", de->d_name);
 
             add_lib(name);
         }
         closedir(dir);
     }
 
-    sprintf(dirname, "runtime/%d", areaID);
+    snprintf(dirname, sizeof(dirname), "runtime/%d", areaID);
     dir = opendir(dirname);
     if (dir) {
         while ((de = readdir(dir))) {
             if (!endcmp(de->d_name, ".dll")) continue;
 
-            sprintf(name, "./%s/%s", dirname, de->d_name);
+            snprintf(name, sizeof(name), "./%s/%s", dirname, de->d_name);
 
             add_lib(name);
         }

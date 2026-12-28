@@ -155,6 +155,7 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
                 else switch (qa[q].answer_code) {
                     case 1:
                         quiet_say(cn, "I'm %s.", ch[cn].name);
+                    FALLTHROUGH;
                     default:
                         return qa[q].answer_code;
                     }
@@ -436,7 +437,7 @@ void military_master_driver(int cn, int ret, int lastact) {
                     set_army_rank(co, rank);
                     say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(co), ch[co].name);
                     if (get_army_rank_int(co) > 9) {
-                        sprintf(buf, "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
+                        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
                         server_chat(6, buf);
                     }
                 }

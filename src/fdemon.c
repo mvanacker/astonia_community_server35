@@ -226,6 +226,7 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
                 else switch (qa[q].answer_code) {
                     case 1:
                         say(cn, "I'm %s.", ch[cn].name);
+                    FALLTHROUGH;
                     default:
                         return qa[q].answer_code;
                     }
@@ -373,23 +374,23 @@ void update_soldier(int co, int n, struct farmy_ppd *ppd) {
 
     destroy_equipment(co);
     if (ppd->soldier[n].type == 1) {
-        sprintf(buf, "sleeves%dq1", 5);
+        snprintf(buf, sizeof(buf), "sleeves%dq1", 5);
         in = ch[co].item[WN_ARMS] = create_item(buf);
         it[in].carried = co;
-        sprintf(buf, "armor%dq1", 5);
+        snprintf(buf, sizeof(buf), "armor%dq1", 5);
         in = ch[co].item[WN_BODY] = create_item(buf);
         it[in].carried = co;
-        sprintf(buf, "helmet%dq1", 5);
+        snprintf(buf, sizeof(buf), "helmet%dq1", 5);
         in = ch[co].item[WN_HEAD] = create_item(buf);
         it[in].carried = co;
-        sprintf(buf, "leggings%dq1", 5);
+        snprintf(buf, sizeof(buf), "leggings%dq1", 5);
         in = ch[co].item[WN_LEGS] = create_item(buf);
         it[in].carried = co;
-        sprintf(buf, "sword%dq1", 5);
+        snprintf(buf, sizeof(buf), "sword%dq1", 5);
         in = ch[co].item[WN_RHAND] = create_item(buf);
         it[in].carried = co;
     } else {
-        sprintf(buf, "dagger%dq1", 4);
+        snprintf(buf, sizeof(buf), "dagger%dq1", 4);
         in = ch[co].item[WN_RHAND] = create_item(buf);
         it[in].carried = co;
     }
@@ -1537,6 +1538,7 @@ void fdemon_boss(int cn, int ret, int lastact) {
                 case 28:
                     ppd->boss_stage++;
                     ppd->boss_counter = 0; // fall thru intended
+                FALLTHROUGH;
                 case 29:
                     say(cn, "I do not have a specific mission for you at the moment, %s, but I want you to scout the whole underground and find all the Defense Stations. When you find one, activate it, and report back from time to time. You don't have to come back for every single new station you find, though.", ch[co].name);
                     ppd->boss_stage++;
@@ -2058,7 +2060,7 @@ void fdemon_gate(int in, int cn) {
         ser = *(unsigned short *)(it[in].drdata + 6 + n * 4);
 
         if (!co || !ch[co].flags || (unsigned short)ch[co].serial != (unsigned short)ser) {
-            sprintf(name, "fdemon%ds", level);
+            snprintf(name, sizeof(name), "fdemon%ds", level);
             co = create_char(name, 0);
             if (!co) break;
 
@@ -2127,7 +2129,7 @@ void fdemon_farm(int in, int cn) {
             log_char(cn, LOG_SYSTEM, 0, "There's nothing to take yet (%d of %d).", str, size);
             return;
         }
-        sprintf(buf, "fdemon_crystal%d", nr);
+        snprintf(buf, sizeof(buf), "fdemon_crystal%d", nr);
 
         in2 = create_item(buf);
         if (!in2) {
@@ -2441,7 +2443,7 @@ void fdemon_demon(int cn, int ret, int lastact) {
         dat->gohome = 1;
     }
 
-    if (abs(ch[cn].x - ch[cn].tmpx) < 15 && abs(ch[cn].y - ch[cn].tmpy) < 15) {
+    if (abs((int)ch[cn].x - (int)ch[cn].tmpx) < 15 && abs((int)ch[cn].y - (int)ch[cn].tmpy) < 15) {
         dat->gohome = 0;
     }
 
@@ -2533,7 +2535,7 @@ void fdemon_blood(int in, int cn) {
 
     it[in2].drdata[0]++;
     it[in2].sprite++;
-    sprintf(it[in2].description, "A container holding %d parts golem blood.", it[in2].drdata[0]);
+    snprintf(it[in2].description, sizeof(it[in2].description), "A container holding %d parts golem blood.", it[in2].drdata[0]);
     ch[cn].flags |= CF_ITEMS;
 
     if (ch[cn].flags & CF_PLAYER) dlog(cn, in, "dropped into blood container");
@@ -2606,7 +2608,7 @@ void fdemon_lava(int in, int cn) {
 
         it[in2].drdata[0]--;
         it[in2].sprite--;
-        sprintf(it[in2].description, "A container holding %d parts golem blood.", it[in2].drdata[0]);
+        snprintf(it[in2].description, sizeof(it[in2].description), "A container holding %d parts golem blood.", it[in2].drdata[0]);
         ch[cn].flags |= CF_ITEMS;
 
         it[in].drdata[0] = 120;

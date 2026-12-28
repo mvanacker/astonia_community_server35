@@ -61,7 +61,7 @@ int create_char(int user_ID, char *new_user, char *class) {
 
     mirror = RANDOM(26) + 1;
 
-    sprintf(buf, "insert chars values ("
+    snprintf(buf, sizeof(buf), "insert chars values ("
                  "0," // ID
                  "'%s'," // name
                  "%u," // class (aka flags)

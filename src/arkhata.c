@@ -645,7 +645,7 @@ void fight_student(int cc, int cn, int nr) {
         }
     }
 
-    sprintf(buf, "Gladiator_%d", nr);
+    snprintf(buf, sizeof(buf), "Gladiator_%d", nr);
     co = create_char(buf, 0);
     if (!co) {
         say(cc, "Oops. Bug #5317a");
@@ -2334,7 +2334,7 @@ void fortressguard_driver(int cn, int ret, int lastact) {
     }
 
     if (dat->scavenger) {
-        if (abs(ch[cn].x - ch[cn].tmpx) >= dat->scavenger || abs(ch[cn].y - ch[cn].tmpy) >= dat->scavenger) {
+        if (abs((int)ch[cn].x - (int)ch[cn].tmpx) >= dat->scavenger || abs((int)ch[cn].y - (int)ch[cn].tmpy) >= dat->scavenger) {
             dat->dir = 0;
             if (dat->notsecure) {
                 if (move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, dat->mindist)) return;
@@ -2364,7 +2364,7 @@ void fortressguard_driver(int cn, int ret, int lastact) {
 
         dx2offset(dat->dir, &x, &y, NULL);
 
-        if (abs(ch[cn].x + x - ch[cn].tmpx) < dat->scavenger && abs(ch[cn].y + y - ch[cn].tmpy) < dat->scavenger && do_walk(cn, dat->dir)) {
+        if (abs((int)ch[cn].x + x - (int)ch[cn].tmpx) < dat->scavenger && abs((int)ch[cn].y + y - (int)ch[cn].tmpy) < dat->scavenger && do_walk(cn, dat->dir)) {
             fight_driver_set_home(cn, ch[cn].x, ch[cn].y);
             return;
         } else dat->dir = 0;
@@ -3707,6 +3707,7 @@ void krenach_driver(int cn, int ret, int lastact) {
                         }
                         break;
                     }
+                FALLTHROUGH;
                 case 1:
                     say(cn, "So thou have met my grandson? And he is well? Oh by the pickaxe's tip thou are one blessed human.");
                     questlog_done(co, 78);
@@ -3862,8 +3863,8 @@ void key_assemble_driver(int in, int cn) {
         ch[cn].citem = 0;
         it[in].sprite = 13413;
         it[in].ID = IID_ARKHATA_AKEY;
-        sprintf(it[in].name, "Knoger Key 1");
-        sprintf(it[in].description, "A finished key. Should open something now. A door, perhaps.");
+        snprintf(it[in].name, sizeof(it[in].name), "Knoger Key 1");
+        snprintf(it[in].description, sizeof(it[in].description), "A finished key. Should open something now. A door, perhaps.");
         ch[cn].flags |= CF_ITEMS;
     } else log_char(cn, LOG_SYSTEM, 0, "This doesn't seem to fit.");
 }

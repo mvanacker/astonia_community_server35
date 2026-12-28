@@ -275,8 +275,10 @@ void seymour_driver(int cn, int ret, int lastact) {
                     break;
                 case 12:
                     ppd->seymour_state = 14; //fall through intended
+                FALLTHROUGH;
                 case 13:
                     ppd->seymour_state = 14; //fall through intended
+                FALLTHROUGH;
                 case 14:
                     if (questlog_isdone(co, 12)) {
                         ppd->seymour_state = 16;
@@ -1288,6 +1290,7 @@ void sir_jones_driver(int cn, int ret, int lastact) {
                         in = create_money_item(MONEY_AREA3_VAMPIRE1);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
+                FALLTHROUGH;
                 case 11: // fall through intended
                     ppd->crypt_state++;
                     break;

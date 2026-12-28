@@ -105,7 +105,7 @@ int look_values(int cn, char *name) {
         return 1;
     }
 
-    sprintf(buf, "%10dX%10d", ch[cn].ID, coID);
+    snprintf(buf, sizeof(buf), "%10dX%10d", ch[cn].ID, coID);
     server_chat(1027, buf);
 
     return 1;
@@ -124,7 +124,7 @@ int show_values(int cn, char *name) {
         return 1;
     }
 
-    sprintf(buf, "%s, level %d, class %s%s%s",
+    snprintf(buf, sizeof(buf), "%s, level %d, class %s%s%s",
             ch[cn].name,
             ch[cn].level,
             (ch[cn].flags & CF_ARCH) ? "A" : "",
@@ -133,7 +133,7 @@ int show_values(int cn, char *name) {
     tell_chat(0, coID, 0, "%s", buf);
 
     for (n = 0; n <= V_IMMUNITY; n += 3) {
-        sprintf(buf, "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
+        snprintf(buf, sizeof(buf), "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
                 skill[n].name, ch[cn].value[1][n], ch[cn].value[0][n],
                 n + 1 <= V_IMMUNITY ? skill[n + 1].name : "none",
                 n + 1 <= V_IMMUNITY ? ch[cn].value[1][n + 1] : 0,
@@ -143,7 +143,7 @@ int show_values(int cn, char *name) {
                 n + 2 <= V_IMMUNITY ? ch[cn].value[0][n + 2] : 0);
         tell_chat(0, coID, 0, "%s", buf);
     }
-    sprintf(buf, "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
+    snprintf(buf, sizeof(buf), "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
             skill[V_DURATION].name, ch[cn].value[1][V_DURATION], ch[cn].value[0][V_DURATION],
             skill[V_RAGE].name, ch[cn].value[1][V_RAGE], ch[cn].value[0][V_RAGE],
             skill[V_PROFESSION].name, ch[cn].value[1][V_PROFESSION], ch[cn].value[0][V_PROFESSION]);
@@ -164,8 +164,8 @@ int start_shutdown(int diff, int down) {
 
     if (!down) down = 15;
 
-    if (diff) sprintf(buf, "%10dX%10d", t, down);
-    else sprintf(buf, "%10dX%10d", 0, 0);
+    if (diff) snprintf(buf, sizeof(buf), "%10dX%10d", t, down);
+    else snprintf(buf, sizeof(buf), "%10dX%10d", 0, 0);
     server_chat(1033, buf);
 
     return 1;
@@ -184,7 +184,7 @@ int lollipop_cmd(int cn, char *name) {
         return 1;
     }
 
-    sprintf(buf, "%10dX%10d", ch[cn].ID, coID);
+    snprintf(buf, sizeof(buf), "%10dX%10d", ch[cn].ID, coID);
     server_chat(1032, buf);
 
     return 1;
@@ -193,7 +193,7 @@ int lollipop_cmd(int cn, char *name) {
 int who_staff(int cn) {
     char buf[80];
 
-    sprintf(buf, "%10d", ch[cn].ID);
+    snprintf(buf, sizeof(buf), "%10d", ch[cn].ID);
     server_chat(1031, buf);
 
     return 1;
@@ -202,7 +202,7 @@ int who_staff(int cn) {
 int who_tutor(int cn) {
     char buf[80];
 
-    sprintf(buf, "%10d", ch[cn].ID);
+    snprintf(buf, sizeof(buf), "%10d", ch[cn].ID);
     server_chat(1038, buf);
 
     return 1;
@@ -260,7 +260,7 @@ static int cmd_complain(int cn, char *ptr) {
 
     ppd->complaint_date = realtime;
 
-    sprintf(buf, "NW: %s", reason);
+    snprintf(buf, sizeof(buf), "NW: %s", reason);
     write_scrollback(ch[cn].player, cn, buf, ch[cn].name, name);
     log_char(cn, LOG_SYSTEM, 0, "Your complaint about '%s' has been sent to game management.", realname);
 
@@ -302,14 +302,14 @@ static int cmd_exterminate(int cn, char *ptr) // 1=OK, 0=repeat
         return 1;
     }
 
-    sprintf(buf, "%s banned for %s by %s (%s)", realname, reason, ch[cn].name, ch[cn].staff_code);
+    snprintf(buf, sizeof(buf), "%s banned for %s by %s (%s)", realname, reason, ch[cn].name, ch[cn].staff_code);
     exterminate(ch[cn].ID, uID, buf);
     tell_chat(0, uID, 1, "\260c3You have been banned for %s.", reason);
 
-    sprintf(buf, "NW: Punishment note from %s (%s), %s exterminated for %s", ch[cn].name, ch[cn].staff_code, realname, reason);
+    snprintf(buf, sizeof(buf), "NW: Punishment note from %s (%s), %s exterminated for %s", ch[cn].name, ch[cn].staff_code, realname, reason);
     write_scrollback(ch[cn].player, cn, buf, ch[cn].name, name);
 
-    sprintf(buf, "0000000000\260c03Punishment: %s (%s) scheduled exterminate for %s, reason: %s.", ch[cn].name, ch[cn].staff_code, name, reason);
+    snprintf(buf, sizeof(buf), "0000000000\260c03Punishment: %s (%s) scheduled exterminate for %s, reason: %s.", ch[cn].name, ch[cn].staff_code, name, reason);
     server_chat(31, buf);
 
     summary("exterminates", 0);
@@ -350,14 +350,14 @@ static int cmd_punish(int cn, char *ptr) // 1=OK, 0=repeat
         return 1;
     }
 
-    sprintf(buf, "%s punished for %s by %s (%s)", realname, reason, ch[cn].name, ch[cn].staff_code);
+    snprintf(buf, sizeof(buf), "%s punished for %s by %s (%s)", realname, reason, ch[cn].name, ch[cn].staff_code);
     punish(ch[cn].ID, uID, buf);
     tell_chat(0, uID, 1, "\260c3You have been punished for %s. You have lost karma, and you will get banned as a result of your punishment. The first few times the ban will be temporary, but eventually it will be permanent.", reason);
 
-    sprintf(buf, "NW: Punishment note from %s (%s), %s punished for %s", ch[cn].name, ch[cn].staff_code, realname, reason);
+    snprintf(buf, sizeof(buf), "NW: Punishment note from %s (%s), %s punished for %s", ch[cn].name, ch[cn].staff_code, realname, reason);
     write_scrollback(ch[cn].player, cn, buf, ch[cn].name, name);
 
-    sprintf(buf, "0000000000\260c03Punishment: %s (%s) scheduled punishment for %s, reason: %s.", ch[cn].name, ch[cn].staff_code, name, reason);
+    snprintf(buf, sizeof(buf), "0000000000\260c03Punishment: %s (%s) scheduled punishment for %s, reason: %s.", ch[cn].name, ch[cn].staff_code, name, reason);
     server_chat(31, buf);
 
     summary("punishments", 0);
@@ -398,14 +398,14 @@ static int cmd_warn(int cn, char *ptr) // 1=OK, 0=repeat
         return 1;
     }
 
-    sprintf(buf, "%s warned for %s by %s (%s)", realname, reason, ch[cn].name, ch[cn].staff_code);
+    snprintf(buf, sizeof(buf), "%s warned for %s by %s (%s)", realname, reason, ch[cn].name, ch[cn].staff_code);
     warn(ch[cn].ID, uID, buf);
     tell_chat(0, uID, 1, "\260c3You have been warned for %s. Further offenses will result in you getting karma and, eventually, banned.", reason);
 
-    sprintf(buf, "NW: Warning note from %s (%s), %s warned for %s", ch[cn].name, ch[cn].staff_code, realname, reason);
+    snprintf(buf, sizeof(buf), "NW: Warning note from %s (%s), %s warned for %s", ch[cn].name, ch[cn].staff_code, realname, reason);
     write_scrollback(ch[cn].player, cn, buf, ch[cn].name, name);
 
-    sprintf(buf, "0000000000\260c03Warning: %s (%s) scheduled warning for %s, reason: %s.", ch[cn].name, ch[cn].staff_code, name, reason);
+    snprintf(buf, sizeof(buf), "0000000000\260c03Warning: %s (%s) scheduled warning for %s, reason: %s.", ch[cn].name, ch[cn].staff_code, name, reason);
     server_chat(31, buf);
 
     summary("warnings", 0);
@@ -1112,7 +1112,7 @@ unsigned int ID_rand(unsigned int base, unsigned int step) {
     return ret;
 }
 
-void demonspeak(int cn, int nr, char *buf) {
+void demonspeak(int cn, int nr, char *buf, size_t size) {
     unsigned int v1, v2, v3, v4, val;
     static char *syl[] = {
         "shir",
@@ -1142,7 +1142,7 @@ void demonspeak(int cn, int nr, char *buf) {
     val >>= 5;
     v4 = val % ARRAYSIZE(syl);
 
-    sprintf(buf, "%s%s %s%s%s", syl[v1], syl[v2], lead[nr], syl[v3], syl[v4]);
+    snprintf(buf, size, "%s%s %s%s%s", syl[v1], syl[v2], lead[nr], syl[v3], syl[v4]);
 }
 
 void demontest(int cn, char *ptr) {
@@ -1150,7 +1150,7 @@ void demontest(int cn, char *ptr) {
     int n;
 
     for (n = 0; n < 5; n++) {
-        demonspeak(cn, n, buf);
+        demonspeak(cn, n, buf, ASIZE(buf));
         if (!strcasecmp(buf, ptr)) {
             log_char(cn, LOG_SYSTEM, 0, "You intone the protective ritual.");
             if ((n + 1) * 5 < ch[cn].value[1][V_DEMON]) log_char(cn, LOG_SYSTEM, 0, "You sense that this ritual cannot utilize your full knowledge.");
@@ -1510,7 +1510,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
 
         flag = atoi(ptr);
         log_char(cn, LOG_SYSTEM, 0, "Setting christmas special to %d, old value was %d.", flag, isxmas);
-        sprintf(buf, "%10dX%10dX", 0, flag);
+        snprintf(buf, sizeof(buf), "%10dX%10dX", 0, flag);
         server_chat(1035, buf);
 
         return 1;

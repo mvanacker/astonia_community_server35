@@ -149,6 +149,7 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
                 else switch (qa[q].answer_code) {
                     case 1:
                         quiet_say(cn, "I'm %s.", ch[cn].name);
+                    FALLTHROUGH;
                     default:
                         return qa[q].answer_code;
                     }
@@ -259,7 +260,7 @@ void clanmaster_driver(int cn, int ret, int lastact) {
                 if ((ptr = strcasestr((char *)msg->dat2, "name:")) && (fnd = set_data(co, DRD_CLANFOUND, sizeof(struct clan_found_data)))) {
                     if (!clanslot_free(cnr)) {
                         quiet_say(cn, "I'm sorry, %s, but this clan hall is already taken.", ch[co].name);
-                    } else if (!may_join_clan(co, errbuff) && !(ch[co].flags & CF_GOD)) {
+                    } else if (!may_join_clan(co, errbuff, ASIZE(errbuff)) && !(ch[co].flags & CF_GOD)) {
                         quiet_say(cn, "You cannot create a clan yet, %s. %s", ch[co].name, errbuff);
                     } else if (!get_char_clan(co) && !get_char_club(co)) {
                         ptr += 5;
@@ -307,7 +308,7 @@ void clanmaster_driver(int cn, int ret, int lastact) {
                         } else if (strcasecmp(dat->join, tmp)) {
                             quiet_say(cn, "%s has not invited you, %s.", tmp, ch[co].name);
                         } else {
-                            if (may_join_clan(co, errbuff)) {
+                            if (may_join_clan(co, errbuff, ASIZE(errbuff))) {
                                 add_member(co, dat->accept_clan, dat->join);
                                 quiet_say(cn, "%s, you are now a member of %s's clan.", ch[co].name, dat->join);
                             } else {
@@ -933,7 +934,7 @@ void clanspawn_driver(int in, int cn) {
         return;
     }
     it[in2].drdata[4] = value;
-    sprintf(it[in2].description, "The jewel is worth %d points.", value);
+    snprintf(it[in2].description, sizeof(it[in2].description), "The jewel is worth %d points.", value);
 
     if (!can_carry(cn, in2, 0)) {
         destroy_item(in2);
@@ -948,8 +949,8 @@ void clanspawn_driver(int in, int cn) {
 
     cname = get_char_clan_name(cn);
 
-    if (cname) sprintf(buf, "0000000000\260c15Clan: %s won a Jewel for %s from level %d!", ch[cn].name, cname, it[in].drdata[0]);
-    else sprintf(buf, "0000000000\260c15Clan: %s has won a Jewel from level %d!", ch[cn].name, it[in].drdata[0]);
+    if (cname) snprintf(buf, sizeof(buf), "0000000000\260c15Clan: %s won a Jewel for %s from level %d!", ch[cn].name, cname, it[in].drdata[0]);
+    else snprintf(buf, sizeof(buf), "0000000000\260c15Clan: %s has won a Jewel from level %d!", ch[cn].name, it[in].drdata[0]);
     server_chat(10, buf);
 
     summary("spawns", 0);
@@ -1170,7 +1171,7 @@ void clanvault_driver(int cn, int ret, int lastact) {
     ch[cn].clan = cnr;
     ch[cn].clan_serial = clan_serial(cnr);
 
-    sprintf(ch[cn].description, "Health: %.2f%%", 100.0 / POWERSCALE / 100.0 * ch[cn].hp);
+    snprintf(ch[cn].description, sizeof(ch[cn].description), "Health: %.2f%%", 100.0 / POWERSCALE / 100.0 * ch[cn].hp);
 
     dat = set_data(cn, DRD_CLANVAULTDRIVER, sizeof(struct clanvault_data));
     if (!dat) return; // oops...
@@ -1185,7 +1186,7 @@ void clanvault_driver(int cn, int ret, int lastact) {
             co = msg->dat1;
             if (!co) break;
             if (ch[cn].hp < dat->last_hp && ticker - dat->last_shout > TICKS * 60) {
-                sprintf(buf, "0000000000\260c15The clanvault of %s is under attack by %s of %s. Health is at %.2f%%",
+                snprintf(buf, sizeof(buf), "0000000000\260c15The clanvault of %s is under attack by %s of %s. Health is at %.2f%%",
                         get_clan_name(cnr),
                         ch[co].name,
                         get_clan_name(get_char_clan(co)),
@@ -1220,9 +1221,9 @@ void clanvault_dead(int cn, int co) {
         if (v > 0) {
             in = create_item("clan_jewel");
             it[in].drdata[4] = v;
-            sprintf(it[in].description, "The jewel is worth %d points.", v);
+            snprintf(it[in].description, sizeof(it[in].description), "The jewel is worth %d points.", v);
             if (!give_char_item(co, in)) destroy_item(co);
-            sprintf(buf, "0000000000\260c15The clanvault of %s is was destroyed by %s of %s. A jewel worth %d points was stolen.",
+            snprintf(buf, sizeof(buf), "0000000000\260c15The clanvault of %s is was destroyed by %s of %s. A jewel worth %d points was stolen.",
                     get_clan_name(cnr),
                     ch[co].name,
                     get_clan_name(get_char_clan(co)),

@@ -386,7 +386,7 @@ int build_enemy(int x, int y, int level) {
 
     // give shrine key to NPC
     in = create_item("shrinekey");
-    sprintf(it[in].name, "Jewel of Yendor (%d)", level);
+    snprintf(it[in].name, sizeof(it[in].name), "Jewel of Yendor (%d)", level);
     it[in].carried = cn;
     it[in].drdata[0] = level;
     ch[cn].item[30] = in;
@@ -1274,7 +1274,7 @@ void enter_dungeon(int cn, int co, int target, struct master_data *dat) {
         return;
     }
 
-    if (abs(dat->ownerlevel[target] - ch[co].level) > 3) {
+    if (abs((int)dat->ownerlevel[target] - (int)ch[co].level) > 3) {
         say(cn, "Sorry, this dungeon was created for levels %d to %d.", dat->ownerlevel[target] - 3, dat->ownerlevel[target] + 3);
         return;
     }

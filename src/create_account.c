@@ -71,7 +71,7 @@ int main(int argc, char *args[]) {
         return 2;
     }
 
-    sprintf(buf, "insert account (email,password,creation_time) values ("
+    snprintf(buf, sizeof(buf), "insert account (email,password,creation_time) values ("
                  "'%s'," // email
                  "'%s'," // password
                  "%d)", // creation time

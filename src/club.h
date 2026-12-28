@@ -15,7 +15,7 @@ struct club {
 extern struct club club[MAXCLUB];
 
 int get_char_club(int cn);
-int show_club_info(int cn, int co, char *buf);
+int show_club_info(int cn, int co, char *buf, size_t size);
 void tick_club(void);
 int rename_club(int nr, char *name);
 void kill_club(int cnr);

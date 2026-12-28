@@ -2,6 +2,8 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
+#include "strbuf.h"
+
 #define TICKS 24
 #define TICK (1000000ull / TICKS)
 
@@ -17,6 +19,9 @@
 #define min(a, b) ((a) < (b) ? (a) : (b))
 
 #define RANDOM(a) (rand() % (a))
+
+// Marks an intended fall through to the next case label.
+#define FALLTHROUGH __attribute__((fallthrough))
 
 #define MAXMAP 256
 #define TOTAL_MAXCHARS 2048

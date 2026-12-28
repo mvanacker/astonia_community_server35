@@ -113,23 +113,23 @@ void book_driver(int in, int cn) {
         return;
 
     case BOOK_DEMON1:
-        demonspeak(cn, 0, buf);
+        demonspeak(cn, 0, buf, ASIZE(buf));
         log_char(cn, LOG_SYSTEM, 0, "I have seen in written in fiery letters upon the sky: Those who have the knowledge can invoke protection against demonic might by uttering the words: '%s'", buf);
         return;
     case BOOK_DEMON2:
-        demonspeak(cn, 1, buf);
+        demonspeak(cn, 1, buf, ASIZE(buf));
         log_char(cn, LOG_SYSTEM, 0, "Those who need better protection against earth demons, those who have the knowledge, use these words: '%s'", buf);
         return;
     case BOOK_DEMON3:
-        demonspeak(cn, 2, buf);
+        demonspeak(cn, 2, buf, ASIZE(buf));
         log_char(cn, LOG_SYSTEM, 0, "'%s' will give thee even better protection.", buf);
         return;
     case BOOK_DEMON4:
-        demonspeak(cn, 3, buf);
+        demonspeak(cn, 3, buf, ASIZE(buf));
         log_char(cn, LOG_SYSTEM, 0, "'%s' will give thee even better protection.", buf);
         return;
     case BOOK_DEMON5:
-        demonspeak(cn, 4, buf);
+        demonspeak(cn, 4, buf, ASIZE(buf));
         log_char(cn, LOG_SYSTEM, 0, "'%s' will give thee even better protection.", buf);
         return;
 

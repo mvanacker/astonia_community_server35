@@ -3,5 +3,5 @@
  */
 
 int command(int cn, char *ptr);
-void demonspeak(int cn, int nr, char *buf);
+void demonspeak(int cn, int nr, char *buf, size_t size);
 int cmdcmp(char *ptr, char *cmd, int minlen);

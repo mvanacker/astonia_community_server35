@@ -139,6 +139,9 @@ void show(char *ptr, int size) {
 int main(int argc, char *args[]) {
     int n, c;
     unsigned long long prof, start, end;
+    // The process title (shown by ps) is written over the argument strings,
+    // which lie back to back in memory: never write past the last one.
+    size_t title_size = args[argc - 1] + strlen(args[argc - 1]) + 1 - args[0];
 
     end_of_data_ptr = sbrk(0);
 
@@ -370,7 +373,7 @@ int main(int argc, char *args[]) {
     prof_reset();
 
     while (!quit) {
-        sprintf(args[0], "./server35 -a %2d -m %2d -i %d # %3d on %5.2f%% load %5.2fM memory (busy)", areaID, areaM, serverID, online, (10000 - server_idle) / 100.0, mem_usage / 1024.0 / 1024.0);
+        snprintf(args[0], title_size, "./server35 -a %2d -m %2d -i %d # %3d on %5.2f%% load %5.2fM memory (busy)", areaID, areaM, serverID, online, (10000 - server_idle) / 100.0, mem_usage / 1024.0 / 1024.0);
         start = rdtsc();
         lock_server();
 
@@ -450,7 +453,7 @@ int main(int argc, char *args[]) {
 
         unlock_server();
 
-        sprintf(args[0], "./server35 -a %2d -m %2d -i %d # %3d on %5.2f%% load %5.2fM memory (idle)", areaID, areaM, serverID, online, (10000 - server_idle) / 100.0, mem_usage / 1024.0 / 1024.0);
+        snprintf(args[0], title_size, "./server35 -a %2d -m %2d -i %d # %3d on %5.2f%% load %5.2fM memory (idle)", areaID, areaM, serverID, online, (10000 - server_idle) / 100.0, mem_usage / 1024.0 / 1024.0);
 
         prof = prof_start(1);
         tick_sleep(0);
