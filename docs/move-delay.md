@@ -16,6 +16,23 @@ The delay has three parts:
 
 A fourth cause shows up when a player sends commands quickly: `read_input()` handles **one command per player per tick**, so a burst of clicks queues up at 42 ms each. (The smoke test client first sent a keep-alive every tick and built a permanent backlog this way, which looked like 1-2 s of delay; the real client sends one per second.)
 
+## After the Phase 1 fix
+
+Two server changes (player_driver.c `wake()`, player.c `read_inputs()`):
+
+- A new order ends an idle action on the next tick instead of waiting for its 4 ticks. Idle regeneration is paid for the ticks actually idled, so frequent orders gain nothing. Rage decay and flash equipment wear happen once per idle end, as before, so they can come slightly more often for a player giving many orders.
+- Up to 8 commands per player are handled per tick instead of 1 (stopping at a second text command, which would overwrite the first before it runs).
+
+Same measurement, 40 steps:
+
+| | Before | After |
+|---|---|---|
+| Click until the client sees the new tile | median 594 ms (518-684) | median 539 ms (512-573) |
+| Delay before the walk | median 177 ms (102-268) | median 123 ms (95-156) |
+| `move_wait` | 1-4 ticks | always 1 tick |
+
+The smoke test now fails if any walk waits more than 1 tick. What is left is tick alignment (up to one tick each way) and the network round trip, which only client-side prediction can hide.
+
 ## Options for Phase 1 ("Less move delay")
 
 - End the idle action as soon as a new order arrives (or idle for 1 tick instead of 4): removes part 1, about 80 ms on average and up to 167 ms.
