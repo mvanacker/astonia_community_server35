@@ -1808,12 +1808,26 @@ void tick_login(void) {
 
     if (!(ch[cn].flags & CF_GOD)) ch[cn].flags &= ~(CF_INVISIBLE | CF_IMMORTAL | CF_INFRARED);
 
+    // A spot nobody can stand on (a god's /goto into a wall) would fail every
+    // later login too. Try the rest point when it is in this area; when it is
+    // in another area, save the character there so the next login works.
     if (!drop_char_extended(cn, ch[cn].tmpx, ch[cn].tmpy, 6)) {
-        xlog("drop failed for %s at %d,%d in tick_login()", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy);
-        destroy_char(cn);
-        release_char(cn);
-        login_failed();
-        return;
+        int rest_here = ch[cn].resta == areaID && (ch[cn].tmpx != ch[cn].restx || ch[cn].tmpy != ch[cn].resty);
+
+        if (!rest_here || !drop_char_extended(cn, ch[cn].restx, ch[cn].resty, 6)) {
+            xlog("drop failed for %s at %d,%d in tick_login()", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy);
+            if (ch[cn].resta != areaID) {
+                ch[cn].tmpa = ch[cn].resta;
+                ch[cn].tmpx = ch[cn].restx;
+                ch[cn].tmpy = ch[cn].resty;
+                xlog("sending %s back to the rest point %d,%d in area %d", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy, ch[cn].tmpa);
+                save_char(cn, ch[cn].tmpa);
+            } else release_char(cn);
+            destroy_char(cn);
+            login_failed();
+            return;
+        }
+        xlog("drop failed for %s at %d,%d, used the rest point", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy);
     }
 
     login_ok(cn, 0);
