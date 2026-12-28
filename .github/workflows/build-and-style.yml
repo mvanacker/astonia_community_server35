@@ -45,10 +45,23 @@ jobs:
           EOF
           chmod +x clang-format
           echo "$GITHUB_WORKSPACE" >> "$GITHUB_PATH"
-          
+
       - name: Pretty check
         run: make pretty-check
 
       - name: Build
         run: make
-        
+
+  smoke:
+    # End-to-end: build the Docker image, start all area servers with a fresh
+    # database, then log a scripted client in, walk, drop and pick up an item,
+    # and check the changes survive logging out and back in.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Smoke test
+        run: tests/smoke/run.sh

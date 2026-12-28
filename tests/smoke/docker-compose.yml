@@ -1,0 +1,40 @@
+# Throwaway server + database for the smoke test (see run.sh).
+# No container names or volumes, so it never touches a dev stack's data.
+# It does use the game ports, because the client follows area redirects
+# to the area servers' own port numbers.
+
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: astonia
+      MYSQL_DATABASE: merc35
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  server:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      AS35_DBHOST: db
+      AS35_DBUSER: root
+      AS35_DBPASS: astonia
+      AS35_DBNAME: merc35
+      AS35_CHATHOST: localhost
+    ports:
+      - "27584-27620:27584-27620"
+    healthcheck:
+      # Healthy once every area server from the entrypoint's list is running.
+      test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 30 ]"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s

@@ -20,8 +20,8 @@ services:
   server:
     image: ${DOCKER_IMAGE:-astoniacommunity/astonia_server_35:latest}
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: docker/Dockerfile
     container_name: astonia-server
     restart: unless-stopped
     depends_on:

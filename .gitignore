@@ -12,3 +12,4 @@ v3.*
 *.d
 .serverkey
 accman/var
+__pycache__/

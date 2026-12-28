@@ -1,20 +1,15 @@
 # Astonia 3.5 Community Server - Multi-target Dockerfile
 #
+# Build from the repository root (the build context must be the root):
+#   docker build -f docker/Dockerfile -t astonia:latest .
+#   docker build -f docker/Dockerfile -t astonia:base --target runtime-base .
+#   docker build -f docker/Dockerfile -t astonia:builder --target builder .
+#
 # Available targets:
-#   builder           - Build environment for code customization
-#   runtime-base      - Server without zones (for custom zones)
+#   builder            - Build environment for code customization
+#   runtime-base       - Server without zones (for custom zones)
 #   runtime-with-zones - Server with default zones (default)
-#
-# Image tags on DockerHub:
-#   astoniacommunity/astonia_server_35:latest  - Ready to play
-#   astoniacommunity/astonia_server_35:base    - For custom zones
-#   astoniacommunity/astonia_server_35:builder - For code customization
-#
-# Examples:
-#   docker build -t astonia:latest .
-#   docker build -t astonia:base --target runtime-base .
-#   docker build -t astonia:builder --target builder .
-#
+
 # ============================================================================
 # Stage 1: Builder - Build environment with all dependencies
 # ============================================================================
@@ -22,7 +17,6 @@ FROM ubuntu:22.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Add i386 architecture and install build dependencies
 RUN dpkg --add-architecture i386 && \
     apt-get update && \
     apt-get install -y \
@@ -31,7 +25,6 @@ RUN dpkg --add-architecture i386 && \
         lib32z-dev \
         libargon2-dev:i386 \
         libmysqlclient-dev:i386 \
-        # Useful tools for development
         git \
         vim \
         less \
@@ -39,37 +32,16 @@ RUN dpkg --add-architecture i386 && \
 
 WORKDIR /build
 
-# Copy source files
-COPY *.c *.h *.S Makefile ./
-COPY .obj/ .obj/
+COPY Makefile ./
+COPY src/ src/
 COPY zones/ zones/
+COPY install/create_tables.sql install/merc.sql install/
 
-# Create runtime directories that the Makefile expects
-RUN mkdir -p runtime/generic runtime/1 runtime/2 runtime/3 runtime/5 \
-    runtime/6 runtime/8 runtime/10 runtime/11 runtime/14 runtime/15 \
-    runtime/16 runtime/17 runtime/18 runtime/19 runtime/22 runtime/23 \
-    runtime/24 runtime/25 runtime/26 runtime/27 runtime/28 runtime/29 \
-    runtime/31 runtime/33 runtime/36 runtime/37
+RUN mkdir -p .obj .dllobj && \
+    make -j$(nproc) && \
+    make chatserver
 
-# Build the server
-RUN make -j$(nproc)
-
-# For the builder image, we want a clean state for rebuilding
-# Create a script to help users build
-RUN echo '#!/bin/bash\n\
-echo "Astonia 3.5 Build Environment"\n\
-echo "=============================="\n\
-echo ""\n\
-echo "To build:"\n\
-echo "  make clean && make -j$(nproc)"\n\
-echo ""\n\
-echo "To copy built files out:"\n\
-echo "  # From host: docker cp <container>:/build/server35 ."\n\
-echo ""\n\
-echo "Source files are in /build"\n\
-exec "$@"' > /entrypoint-builder.sh && chmod +x /entrypoint-builder.sh
-
-ENTRYPOINT ["/entrypoint-builder.sh"]
+ENTRYPOINT []
 CMD ["/bin/bash"]
 
 # ============================================================================
@@ -79,7 +51,6 @@ FROM ubuntu:22.04 AS runtime-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Add i386 architecture and install runtime dependencies
 RUN dpkg --add-architecture i386 && \
     apt-get update && \
     apt-get install -y \
@@ -95,38 +66,24 @@ RUN dpkg --add-architecture i386 && \
 
 WORKDIR /server
 
-# Copy built binaries from builder
-COPY --from=builder /build/server35 .
-COPY --from=builder /build/chatserver .
-COPY --from=builder /build/create_account .
-COPY --from=builder /build/create_character .
-
-# Copy runtime directory (compiled DLLs for each area)
+COPY --from=builder /build/server35 /build/chatserver /build/create_account /build/create_character ./
 COPY --from=builder /build/runtime/ runtime/
 
-# Create empty zones directory structure (user must mount their own)
+# Empty zones structure (mount your own), plus the generated item files
 RUN mkdir -p zones/generic zones/presets && \
     for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 22 23 24 25 26 28 29 30 33 36 37; do \
         mkdir -p zones/$i; \
     done
+COPY --from=builder /build/zones/generic/weapons.itm /build/zones/generic/armor.itm zones/generic/
 
-# Copy generated item files (these are needed regardless)
-COPY --from=builder /build/zones/generic/weapons.itm zones/generic/
-COPY --from=builder /build/zones/generic/armor.itm zones/generic/
+COPY --from=builder /build/install/create_tables.sql /build/install/merc.sql ./
 
-# Copy SQL files for database initialization
-COPY create_tables.sql merc.sql ./
-
-# Copy entrypoint script
-COPY docker-entrypoint.sh /entrypoint.sh
+COPY docker/docker-entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# Create motd.txt
 RUN echo "Welcome to Astonia Community Server" > motd.txt
 
-# Expose ports
 EXPOSE 5554
-EXPOSE 8080-8090
 EXPOSE 27584-27777
 
 ENTRYPOINT ["/entrypoint.sh"]
@@ -137,5 +94,4 @@ CMD ["start"]
 # ============================================================================
 FROM runtime-base AS runtime-with-zones
 
-# Copy all zone data from builder (overwrites empty structure)
 COPY --from=builder /build/zones/ zones/

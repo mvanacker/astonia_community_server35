@@ -1,0 +1,132 @@
+"""End-to-end smoke test for the Astonia 3.5 server.
+
+Needs a freshly started server with a new character (run.sh sets both up).
+Logs in through the real network protocol and checks that a player can
+log in, walk, drop and pick up an item, log out, and that the database
+keeps those changes across logins.
+
+Usage: python smoke_test.py [host] [character] [password]
+"""
+
+import sys
+import time
+
+import astonia_client as ac
+
+HOST = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
+NAME = sys.argv[2] if len(sys.argv) > 2 else "Smoketest"
+PASSWORD = sys.argv[3] if len(sys.argv) > 3 else "smokepass1"
+
+BACKPACK_FIRST_SLOT = 30
+failures = 0
+
+
+def log(msg):
+    print("    " + msg, flush=True)
+
+
+def check(cond, what):
+    global failures
+    print(("PASS " if cond else "FAIL ") + what, flush=True)
+    if not cond:
+        failures += 1
+    return cond
+
+
+def require(cond, what):
+    if not check(cond, what):
+        print("Stopping: later steps depend on this one.")
+        sys.exit(1)
+
+
+def login():
+    c = ac.Client(HOST, NAME, PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)  # let the initial inventory and map arrive
+    return c
+
+
+def logout(c):
+    c.say("/logout")
+    c.wait_for(lambda: c.exit_reason is not None or not c.connected, 5)
+    reason = c.exit_reason
+    c.close()
+    time.sleep(1.0)  # give the area server time to write the character
+    return reason
+
+
+def walk(c, x, y):
+    c.move(x, y)
+    return c.wait_for(lambda: (c.x, c.y) == (x, y), 10)
+
+
+def main():
+    print("Astonia smoke test against %s as %s" % (HOST, NAME))
+
+    # 1. Log in
+    c = login()
+    require(c.login_done, "login completes (SV_LOGINDONE)")
+    check(c.protocol == ac.CLIENT_PROTOCOL_VERSION, "server agrees on protocol version %d" % ac.CLIENT_PROTOCOL_VERSION)
+    require(c.x is not None, "server reports the character's position")
+    check(c.hp is not None and c.hp > 0, "character has hit points")
+    spawn = (c.x, c.y)
+    log("spawned at %s" % (spawn,))
+
+    backpack = sorted(s for s in c.items if s >= BACKPACK_FIRST_SLOT)
+    require(backpack, "new character has items in the backpack")
+    slot = backpack[0]
+    item = c.items[slot]
+
+    # 2. Walk away and back
+    away = (spawn[0] + 3, spawn[1])
+    check(walk(c, *away), "walks 3 tiles east to %s" % (away,))
+    require(walk(c, *spawn), "walks back to the spawn tile")
+
+    # 3. Drop an item next to the spawn tile
+    drop_at = (spawn[0] + 1, spawn[1])
+    c.swap(slot)
+    require(c.wait_for(lambda: c.citem == item and slot not in c.items, 5), "takes backpack item from slot %d onto the cursor" % slot)
+    c.drop(*drop_at)
+    require(c.wait_for(lambda: c.citem is None, 5), "drops the item on %s" % (drop_at,))
+    inventory_after_drop = dict(c.items)
+
+    # 4. Log out on the spawn tile (a rest area) and back in: the drop must be saved
+    reason = logout(c)
+    require(reason == "Logout upon player request.", "logs out on the spawn tile (got: %r)" % reason)
+
+    c = login()
+    require(c.login_done, "logs back in")
+    check((c.x, c.y) == spawn, "is still on the spawn tile after logging in again")
+    check(slot not in c.items, "dropped item is still gone from slot %d" % slot)
+    check(c.items == inventory_after_drop, "whole inventory matches what it was at logout (%d items)" % len(inventory_after_drop))
+
+    # 5. Pick the item up again and put it back
+    c.take(*drop_at)
+    require(c.wait_for(lambda: c.citem == item, 5), "picks the item up from the floor")
+    c.swap(slot)
+    require(c.wait_for(lambda: c.items.get(slot) == item and c.citem is None, 5), "puts it back in slot %d" % slot)
+    inventory_full = dict(c.items)
+
+    reason = logout(c)
+    require(reason == "Logout upon player request.", "logs out again")
+
+    # 6. Log in once more: the item must be back
+    c = login()
+    require(c.login_done, "logs in a third time")
+    check(c.items.get(slot) == item, "item is back in slot %d after logging in again" % slot)
+    check(c.items == inventory_full, "whole inventory matches what it was at logout (%d items)" % len(inventory_full))
+    logout(c)
+
+    print()
+    if failures:
+        print("SMOKE TEST FAILED: %d check(s) failed" % failures)
+        sys.exit(1)
+    print("SMOKE TEST PASSED")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ac.ProtocolError, ac.LoginRefused, TimeoutError, OSError) as e:
+        print("FAIL %s: %s" % (type(e).__name__, e))
+        sys.exit(1)
