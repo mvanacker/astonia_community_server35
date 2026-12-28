@@ -80,6 +80,28 @@ CREATE TABLE graves (
 );
 
 
+-- one-time passes for area pre-connect views (src/preconnect.c); area servers also create it at start
+CREATE TABLE preconnect (
+  ID int(11) NOT NULL auto_increment,
+  pass char(16) NOT NULL,
+  cID int(10) unsigned NOT NULL,
+  name varchar(40) NOT NULL,
+  from_area int(11) NOT NULL,
+  to_area int(11) NOT NULL,
+  to_mirror int(11) NOT NULL,
+  x int(11) NOT NULL,
+  y int(11) NOT NULL,
+  ip int(10) unsigned NOT NULL,
+  vflags int(11) NOT NULL,
+  created int(11) NOT NULL,
+  expires int(11) NOT NULL,
+  used tinyint(4) NOT NULL default 0,
+  PRIMARY KEY (ID),
+  UNIQUE KEY pass (pass),
+  KEY expires (expires)
+);
+
+
 CREATE TABLE clanlog (
   ID int(11) NOT NULL auto_increment,
   time int(11) NOT NULL default '0',

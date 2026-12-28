@@ -9,6 +9,7 @@
 #define ST_CONNECT 1
 #define ST_NORMAL 2
 #define ST_EXIT 3
+#define ST_VIEWER 4 // Astonia 4: view-only connection, see preconnect.c
 
 #define PAC_IDLE 0
 #define PAC_MOVE 1

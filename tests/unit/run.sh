@@ -78,6 +78,13 @@ if ! "$out/impact_test"; then
 fi
 echo "PASS item impact"
 
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/preconnect_test" tests/unit/preconnect_test.c src/preconnect_logic.c
+if ! "$out/preconnect_test"; then
+    echo "FAIL area pre-connect"
+    exit 1
+fi
+echo "PASS area pre-connect"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"

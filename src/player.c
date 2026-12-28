@@ -56,6 +56,7 @@
 #include "config.h"
 #include "telemetry.h"
 #include "ext.h"
+#include "preconnect.h"
 
 #define SERVER_PROTOCOL_VERSION 4
 
@@ -212,6 +213,15 @@ static void read_login(int nr) {
     if (player[nr]->in_len < sizeof(ch[0].name) + MAXPASSWORD + 4 + 12) return;
 
     magic = *(unsigned int *)(player[nr]->inbuf + sizeof(ch[0].name) + MAXPASSWORD);
+
+    if ((magic & 0xffffff00) == PRECONNECT_MAGIC) { // Astonia 4: a view-only connection with a pass (preconnect.c)
+        memcpy(name, player[nr]->inbuf, sizeof(ch[0].name));
+        name[sizeof(ch[0].name) - 1] = 0;
+        memcpy(password, player[nr]->inbuf + sizeof(ch[0].name), MAXPASSWORD);
+        remove_input(nr, sizeof(ch[0].name) + MAXPASSWORD + 4 + 12);
+        preconnect_login(nr, name, password, magic);
+        return;
+    }
 
     // the low byte of the magic is the client's protocol version
     if (((magic & 0xffffff00) == 0x8fd46100 ? (int)(magic & 0xff) : 0) < config_data.min_client_version) {
@@ -2791,6 +2801,10 @@ void tick_player(void) {
                 if (player[n]) check_idle(n);
                 break;
 
+            case ST_VIEWER:
+                preconnect_viewer_tick(n);
+                break;
+
             default:
                 elog("tick_player(): Unknown player state %d for player %d.", player[n]->state, n);
                 kick_player(n, NULL);
@@ -2812,6 +2826,9 @@ void tick_player(void) {
                 if (player[n]) player_act(n);
                 break;
             case ST_EXIT:
+                break;
+            case ST_VIEWER:
+                if (player[n]->cn) player_map(n);
                 break;
             default:
                 elog("tick_player(): Unknown player state %d for player %d.", player[n]->state, n);
