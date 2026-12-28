@@ -1,0 +1,46 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Astonia 4 protocol extension, see ext.h.
+ */
+
+#include <string.h>
+#include <zlib.h>
+
+#include "server.h"
+#include "client.h"
+#define NEED_PLAYER_STRUCT
+#include "player.h"
+#undef NEED_PLAYER_STRUCT
+#include "io.h"
+#include "log.h"
+#include "ext.h"
+
+int ext_send(int nr, int sub, const void *data, int len) {
+    static char buf[4 + 65535];
+
+    if (nr < 1 || nr >= MAXPLAYER || !player[nr]) return 0;
+    if (player[nr]->client_version < EXT_PROTOCOL) return 0;
+    if (len < 0 || len > 65535) {
+        elog("ext_send(): sub-code %d with bad length %d", sub, len);
+        return 0;
+    }
+
+    buf[0] = SV_EXT;
+    buf[1] = (char)sub;
+    buf[2] = (char)(len & 255);
+    buf[3] = (char)(len >> 8);
+    if (len) memcpy(buf + 4, data, len);
+    psend(nr, buf, len + 4);
+
+    return 1;
+}
+
+void ext_receive(int nr, int sub, const unsigned char *data, int len) {
+    switch (sub) {
+    // case EXT_CL_HITCHANCE: ...
+    // case EXT_CL_ITEMIMPACT: ...
+    default:
+        break; // unknown sub-code: ignore, a newer client may know more than we do
+    }
+}

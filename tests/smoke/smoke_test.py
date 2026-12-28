@@ -142,6 +142,14 @@ def main():
         reason = None
     check(reason is not None and "too old" in reason, "client with protocol version 2 is refused as too old (got: %r)" % reason)
 
+    # 8b. The client one protocol version older still logs in and plays
+    # (docs/protocol.md); the current one negotiates the latest version
+    prev = ac.Client(HOST, NAME, PASSWORD, log=log, version=ac.CLIENT_PROTOCOL_VERSION - 1)
+    prev.connect(timeout=30)
+    prev.pump(1.0)
+    check(prev.login_done and prev.protocol == ac.CLIENT_PROTOCOL_VERSION - 1 and not prev.ext, "a protocol %d client still logs in, gets version %s and no SV_EXT" % (ac.CLIENT_PROTOCOL_VERSION - 1, prev.protocol))
+    prev.close()
+
     # 9. Saves carry a format version: a row written by a newer server, or
     # a character blob of the wrong size, is refused with a clear message
     # instead of being loaded. Uses a second character (run.sh creates it),
@@ -208,6 +216,13 @@ def main():
     g.pump(0.5)
     me = g.find_character("Godtest")
     check((g.x, g.y) != start and me is not None and (me["x"], me["y"]) == (g.x, g.y), "after walking the map has scrolled with us (at %s, map says %r)" % ((g.x, g.y), me))
+
+    # protocol 4: the envelope is negotiated, and an unknown CL_EXT sub-code
+    # is skipped without trouble (src/ext.c)
+    check(g.protocol == ac.CLIENT_PROTOCOL_VERSION, "negotiates protocol %d (got %s)" % (ac.CLIENT_PROTOCOL_VERSION, g.protocol))
+    g.send_ext(250, b"hello")
+    g.pump(0.5)
+    check(g.connected, "an unknown CL_EXT sub-code is ignored")
 
     V_SWORD = 16
     g.say("/exp 200000")

@@ -271,7 +271,7 @@ union ceffect {
 #define SV__FREE_FOR_USE5__ 38
 #define SV_CONTYPE 39
 #define SV_CONNAME 40
-#define SV__FREE_FOR_USE1__ 41
+#define SV_EXT 41 // Astonia 4 envelope, protocol 4 (ext.h)
 #define SV__FREE_FOR_USE2__ 42
 #define SV_LOGINDONE 43
 #define SV_SPECIAL 44
@@ -347,6 +347,7 @@ union ceffect {
 #define CL_PING 39
 #define CL_GETQUESTLOG 40
 #define CL_REOPENQUEST 41
+#define CL_EXT 42 // Astonia 4 envelope, protocol 4 (ext.h)
 
 #define CL_MAX_SURFACE 32
 

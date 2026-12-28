@@ -1,0 +1,39 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Astonia 4 protocol extension (protocol version 4, see docs/protocol.md).
+ * The old protocol has only a handful of free command codes, so every new
+ * message travels inside one envelope with a sub-code and its own length:
+ *
+ *   server -> client  SV_EXT  [41][sub][len lo][len hi][len bytes]
+ *   client -> server  CL_EXT  [42][sub][len][len bytes]   (len <= EXT_CL_MAX)
+ *
+ * Sub-codes are listed here; add new ones at the end and document them in
+ * docs/protocol.md. A side that gets a sub-code it doesn't know skips it.
+ */
+
+#ifndef EXT_H
+#define EXT_H
+
+#define EXT_PROTOCOL 4 // first protocol version that has the envelope
+
+#define EXT_CL_MAX 250 // payload limit for CL_EXT (the input buffer is 256 bytes)
+
+// server -> client sub-codes
+#define EXT_SV_HITCHANCE 1 // hit chance and its modifiers (Phase 2)
+#define EXT_SV_INTENT 2 // enemy intent / attack telegraphs (Phase 2)
+#define EXT_SV_ITEMIMPACT 3 // item-impact tooltip numbers (Phase 2)
+#define EXT_SV_AREA 4 // smooth area transitions, if the server needs to say more (Phase 2)
+
+// client -> server sub-codes
+#define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
+#define EXT_CL_ITEMIMPACT 2 // ask for the impact of an item
+
+// Send an SV_EXT message to player nr; does nothing for clients below
+// protocol 4. Returns 1 if sent.
+int ext_send(int nr, int sub, const void *data, int len);
+
+// Handle a CL_EXT message (called from player.c with the payload).
+void ext_receive(int nr, int sub, const unsigned char *data, int len);
+
+#endif

@@ -55,8 +55,9 @@
 #include "spell.h"
 #include "config.h"
 #include "telemetry.h"
+#include "ext.h"
 
-#define SERVER_PROTOCOL_VERSION 3
+#define SERVER_PROTOCOL_VERSION 4
 
 #define MAX_IDLE (TICKS * 30)
 
@@ -1068,6 +1069,20 @@ static int read_input(int nr) {
     case CL_REOPENQUEST:
         need = 2;
         break;
+    case CL_EXT: // [CL_EXT][sub][len][payload]
+        if (player[nr]->client_version < EXT_PROTOCOL) {
+            elog("Got CL_EXT from player %d below protocol %d. Trashing %d bytes.", nr, EXT_PROTOCOL, player[nr]->in_len);
+            player[nr]->in_len = 0;
+            return 0;
+        }
+        if (player[nr]->in_len < 3) need = 3;
+        else need = player[nr]->inbuf[2] + 3;
+        if (need > EXT_CL_MAX + 3) {
+            elog("Got oversized CL_EXT (%d bytes) from player %d. Trashing input.", need, nr);
+            player[nr]->in_len = 0;
+            return 0;
+        }
+        break;
 
     default:
         elog("Got illegal command %d from player %d. Trashing %d bytes.", player[nr]->inbuf[0], nr, player[nr]->in_len);
@@ -1211,6 +1226,9 @@ static int read_input(int nr) {
         break;
     case CL_REOPENQUEST:
         cl_reopen_quest(nr, player[nr]->inbuf + 1);
+        break;
+    case CL_EXT:
+        ext_receive(nr, player[nr]->inbuf[1], player[nr]->inbuf + 3, player[nr]->inbuf[2]);
         break;
 
     default:

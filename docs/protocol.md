@@ -7,7 +7,7 @@ The client sends `0x8fd46100 | version` at login. The server refuses versions be
 | 1 | `SV_PROTOCOL` |
 | 2 | (3.5 community changes) |
 | 3 | view distance 40 instead of 25 (the 3.5 community client today) |
-| 4 | Astonia 4, Phase 2: planned for the new server messages (enemy intent, hit chances, item impact). Not in use yet |
+| 4 | Astonia 4: the `SV_EXT` / `CL_EXT` envelope below; Phase 2 messages travel in it |
 
 ## Rules for Astonia 4
 
@@ -17,3 +17,23 @@ The client sends `0x8fd46100 | version` at login. The server refuses versions be
 - **Version 3 clients stay accepted while Astonia 4 is in development** (`min_client_version` 3), so the stock 3.5 community client keeps working for comparison and testing.
 - **At the first public Astonia 4 release, raise `min_client_version` to 4.** Old clients then get the "please update" message instead of playing without hit chances and enemy intent. After that, each release that needs the new client raises it again.
 - **Tests follow the protocol.** The smoke client (`tests/smoke/astonia_client.py`) learns every new command in the same PR, and the smoke test checks both a current client and one version older: the older one must still log in and play, or be refused with the update message once the minimum has been raised.
+
+## The Astonia 4 envelope (version 4)
+
+The old protocol has only a few free command codes, so every Astonia 4 message travels inside one envelope with a sub-code and its own length (`src/ext.h`, `src/ext.c`; client `src/client/ext.c`):
+
+| Direction | Layout |
+|---|---|
+| server to client | `SV_EXT` (41), sub-code (1 byte), length (2 bytes, little-endian), payload |
+| client to server | `CL_EXT` (42), sub-code (1 byte), length (1 byte, at most 250), payload |
+
+`ext_send()` only sends to clients that negotiated version 4. A side that gets a sub-code it doesn't know skips it by its length. A `CL_EXT` from a client below version 4, or one longer than 250 bytes, is dropped and logged.
+
+| Sub-code | Server to client | Client to server |
+|---|---|---|
+| 1 | `EXT_SV_HITCHANCE`: hit chance and modifiers | `EXT_CL_HITCHANCE`: ask for a hit chance (if needed) |
+| 2 | `EXT_SV_INTENT`: enemy intent / telegraphs | `EXT_CL_ITEMIMPACT`: ask for an item's impact |
+| 3 | `EXT_SV_ITEMIMPACT`: item-impact numbers | |
+| 4 | `EXT_SV_AREA`: smooth area transitions (if needed) | |
+
+Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
