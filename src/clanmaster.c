@@ -149,7 +149,7 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
                 else switch (qa[q].answer_code) {
                     case 1:
                         quiet_say(cn, "I'm %s.", ch[cn].name);
-                    FALLTHROUGH;
+                        FALLTHROUGH;
                     default:
                         return qa[q].answer_code;
                     }
@@ -1187,10 +1187,10 @@ void clanvault_driver(int cn, int ret, int lastact) {
             if (!co) break;
             if (ch[cn].hp < dat->last_hp && ticker - dat->last_shout > TICKS * 60) {
                 snprintf(buf, sizeof(buf), "0000000000\260c15The clanvault of %s is under attack by %s of %s. Health is at %.2f%%",
-                        get_clan_name(cnr),
-                        ch[co].name,
-                        get_clan_name(get_char_clan(co)),
-                        100.0 / POWERSCALE / 100.0 * ch[cn].hp);
+                         get_clan_name(cnr),
+                         ch[co].name,
+                         get_clan_name(get_char_clan(co)),
+                         100.0 / POWERSCALE / 100.0 * ch[cn].hp);
                 server_chat(10, buf);
                 dat->last_shout = ticker;
             }
@@ -1224,10 +1224,10 @@ void clanvault_dead(int cn, int co) {
             snprintf(it[in].description, sizeof(it[in].description), "The jewel is worth %d points.", v);
             if (!give_char_item(co, in)) destroy_item(co);
             snprintf(buf, sizeof(buf), "0000000000\260c15The clanvault of %s is was destroyed by %s of %s. A jewel worth %d points was stolen.",
-                    get_clan_name(cnr),
-                    ch[co].name,
-                    get_clan_name(get_char_clan(co)),
-                    v);
+                     get_clan_name(cnr),
+                     ch[co].name,
+                     get_clan_name(get_char_clan(co)),
+                     v);
             server_chat(10, buf);
             summary("raids", 0);
         }

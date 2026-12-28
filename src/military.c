@@ -155,7 +155,7 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
                 else switch (qa[q].answer_code) {
                     case 1:
                         quiet_say(cn, "I'm %s.", ch[cn].name);
-                    FALLTHROUGH;
+                        FALLTHROUGH;
                     default:
                         return qa[q].answer_code;
                     }

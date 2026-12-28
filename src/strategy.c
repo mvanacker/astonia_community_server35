@@ -224,7 +224,7 @@ void init_areas(void) {
         case IDR_STR_SPAWNER:
             it[n].drdata[10] = area[slot].max_spawn; // set slot number for npc sprite calculation
             area[slot].spawn[area[slot].max_spawn++] = n;
-        FALLTHROUGH;
+            FALLTHROUGH;
         case IDR_STR_STORAGE:
         case IDR_STR_MINE:
         case IDR_STR_DEPOT:

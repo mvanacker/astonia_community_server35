@@ -2656,8 +2656,8 @@ void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb) {
     tm = localtime(&t);
 
     p = snprintf(buf, sizeof(buf), "Chat Screen complaint from %s, reason '%s', date: %02d:%02d:%02d on %d/%d/%02d:\n\n",
-                ch[cn].name, reason,
-                tm->tm_hour, tm->tm_min, tm->tm_sec, tm->tm_mday, tm->tm_mon + 1, tm->tm_year - 100);
+                 ch[cn].name, reason,
+                 tm->tm_hour, tm->tm_min, tm->tm_sec, tm->tm_mday, tm->tm_mon + 1, tm->tm_year - 100);
 
     p = sapp(buf, ASIZE(buf), p, "Summary:\n");
     for (n = player[nr]->scrollpos + 1; n < MAXSCROLLBACK; n++) {

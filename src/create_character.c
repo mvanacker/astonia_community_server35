@@ -62,34 +62,34 @@ int create_char(int user_ID, char *new_user, char *class) {
     mirror = RANDOM(26) + 1;
 
     snprintf(buf, sizeof(buf), "insert chars values ("
-                 "0," // ID
-                 "'%s'," // name
-                 "%u," // class (aka flags)
-                 "%d," // sID
-                 "0," // karma
-                 "0," // clan
-                 "0," // clan rank
-                 "0," // clan serial
-                 "0," // experience
-                 "0," // current_area
-                 "1," // allowed_area
-                 "%d," // creation_time
-                 "1," // login_time
-                 "1," // logout_time
-                 "'N'," // locked
-                 "'%s'," // chr
-                 "'%s'," // item
-                 "'%s'," // ppd
-                 "%d," // mirror
-                 "0)", // current mirror
-            new_user,
-            (unsigned int)(flag & 0xffffffff),
-            user_ID,
-            (int)time(NULL),
-            data,
-            data,
-            dbuf,
-            mirror);
+                               "0," // ID
+                               "'%s'," // name
+                               "%u," // class (aka flags)
+                               "%d," // sID
+                               "0," // karma
+                               "0," // clan
+                               "0," // clan rank
+                               "0," // clan serial
+                               "0," // experience
+                               "0," // current_area
+                               "1," // allowed_area
+                               "%d," // creation_time
+                               "1," // login_time
+                               "1," // logout_time
+                               "'N'," // locked
+                               "'%s'," // chr
+                               "'%s'," // item
+                               "'%s'," // ppd
+                               "%d," // mirror
+                               "0)", // current mirror
+             new_user,
+             (unsigned int)(flag & 0xffffffff),
+             user_ID,
+             (int)time(NULL),
+             data,
+             data,
+             dbuf,
+             mirror);
 
     if (mysql_query(&mysql, buf)) {
         if (mysql_errno(&mysql) == ER_DUP_ENTRY) {

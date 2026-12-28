@@ -314,7 +314,7 @@ void monk_gatama_driver(int cn, int ret, int lastact) {
                 say(cn, "Lead them wise and carfully, %s. Mayest thou all return safe.", ch[co].name);
                 didsay = 1;
                 ppd->gatamastate++;
-            FALLTHROUGH;
+                FALLTHROUGH;
             case 33:
                 talkdat->cv_co = 0;
                 break;
@@ -324,7 +324,7 @@ void monk_gatama_driver(int cn, int ret, int lastact) {
                 say(cn, "Let us wait until all thine Monks are resting. Either in the rest room, or in peace.");
                 didsay = 1;
                 ppd->gatamastate++;
-            FALLTHROUGH;
+                FALLTHROUGH;
             case 41:
                 talkdat->cv_co = 0;
                 break;
@@ -333,7 +333,7 @@ void monk_gatama_driver(int cn, int ret, int lastact) {
             case 50:
                 say(cn, "Thanks thee %s for thine help. Thou canst use the saltbag in the store room, to take thee thine reward. I trust thee, that thou wilt take the right amount.", ch[co].name);
                 ppd->gatamastate++;
-            FALLTHROUGH;
+                FALLTHROUGH;
             case 51:
                 talkdat->cv_co = 0;
                 break;

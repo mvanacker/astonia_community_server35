@@ -1541,11 +1541,11 @@ void look_values_bg(int cnID, int coID) {
     if (!co) return;
 
     snprintf(buf, sizeof(buf), "%s, level %d, class %s%s%s",
-            ch[co].name,
-            ch[co].level,
-            (ch[co].flags & CF_ARCH) ? "A" : "",
-            (ch[co].flags & CF_WARRIOR) ? "W" : "",
-            (ch[co].flags & CF_MAGE) ? "M" : "");
+             ch[co].name,
+             ch[co].level,
+             (ch[co].flags & CF_ARCH) ? "A" : "",
+             (ch[co].flags & CF_WARRIOR) ? "W" : "",
+             (ch[co].flags & CF_MAGE) ? "M" : "");
     tell_chat(0, cnID, 1, "%s", buf);
 
     snprintf(buf, sizeof(buf), "Desc: %s", ch[co].description);
@@ -1565,19 +1565,19 @@ void look_values_bg(int cnID, int coID) {
 
     for (n = 0; n <= V_IMMUNITY; n += 3) {
         snprintf(buf, sizeof(buf), "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
-                skill[n].name, ch[co].value[1][n], ch[co].value[0][n],
-                n + 1 <= V_IMMUNITY ? skill[n + 1].name : "none",
-                n + 1 <= V_IMMUNITY ? ch[co].value[1][n + 1] : 0,
-                n + 1 <= V_IMMUNITY ? ch[co].value[0][n + 1] : 0,
-                n + 2 <= V_IMMUNITY ? skill[n + 2].name : "none",
-                n + 2 <= V_IMMUNITY ? ch[co].value[1][n + 2] : 0,
-                n + 2 <= V_IMMUNITY ? ch[co].value[0][n + 2] : 0);
+                 skill[n].name, ch[co].value[1][n], ch[co].value[0][n],
+                 n + 1 <= V_IMMUNITY ? skill[n + 1].name : "none",
+                 n + 1 <= V_IMMUNITY ? ch[co].value[1][n + 1] : 0,
+                 n + 1 <= V_IMMUNITY ? ch[co].value[0][n + 1] : 0,
+                 n + 2 <= V_IMMUNITY ? skill[n + 2].name : "none",
+                 n + 2 <= V_IMMUNITY ? ch[co].value[1][n + 2] : 0,
+                 n + 2 <= V_IMMUNITY ? ch[co].value[0][n + 2] : 0);
         tell_chat(0, cnID, 1, "%s", buf);
     }
     snprintf(buf, sizeof(buf), "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
-            skill[V_DURATION].name, ch[co].value[1][V_DURATION], ch[co].value[0][V_DURATION],
-            skill[V_RAGE].name, ch[co].value[1][V_RAGE], ch[co].value[0][V_RAGE],
-            skill[V_PROFESSION].name, ch[co].value[1][V_PROFESSION], ch[co].value[0][V_PROFESSION]);
+             skill[V_DURATION].name, ch[co].value[1][V_DURATION], ch[co].value[0][V_DURATION],
+             skill[V_RAGE].name, ch[co].value[1][V_RAGE], ch[co].value[0][V_RAGE],
+             skill[V_PROFESSION].name, ch[co].value[1][V_PROFESSION], ch[co].value[0][V_PROFESSION]);
     tell_chat(0, cnID, 1, "%s", buf);
 
     tell_chat(0, cnID, 1, "WV: %.2f, AV: %.2f", ch[co].value[0][V_WEAPON] / 20.0, ch[co].value[0][V_ARMOR] / 20.0);

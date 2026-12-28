@@ -72,10 +72,10 @@ int main(int argc, char *args[]) {
     }
 
     snprintf(buf, sizeof(buf), "insert account (email,password,creation_time) values ("
-                 "'%s'," // email
-                 "'%s'," // password
-                 "%d)", // creation time
-            args[optind], hash, (int)time(NULL));
+                               "'%s'," // email
+                               "'%s'," // password
+                               "%d)", // creation time
+             args[optind], hash, (int)time(NULL));
 
     if (mysql_query(&mysql, buf)) {
         fprintf(stderr, "Failed to create account: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));

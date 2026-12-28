@@ -197,11 +197,11 @@ int set_task(struct task_data *set, int (*proc)(void *, struct character *)) {
         mysql_real_escape_string(&mysql, data, (void *)&tmp, sizeof(struct character));
 
         snprintf(buf, sizeof(buf), "update chars set chr='%s',clan=%d,clan_rank=%d,experience=%d where ID=%d",
-                data,
-                tmp.clan,
-                tmp.clan_rank,
-                tmp.exp,
-                set->uID);
+                 data,
+                 tmp.clan,
+                 tmp.clan_rank,
+                 tmp.exp,
+                 set->uID);
 
         if (mysql_query_con(&mysql, buf)) {
             elog("Failed to update account ID=%d: Error: %s (%d)", set->uID, mysql_error(&mysql), mysql_errno(&mysql));

@@ -3707,7 +3707,7 @@ void krenach_driver(int cn, int ret, int lastact) {
                         }
                         break;
                     }
-                FALLTHROUGH;
+                    FALLTHROUGH;
                 case 1:
                     say(cn, "So thou have met my grandson? And he is well? Oh by the pickaxe's tip thou are one blessed human.");
                     questlog_done(co, 78);

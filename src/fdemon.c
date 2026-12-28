@@ -226,7 +226,7 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
                 else switch (qa[q].answer_code) {
                     case 1:
                         say(cn, "I'm %s.", ch[cn].name);
-                    FALLTHROUGH;
+                        FALLTHROUGH;
                     default:
                         return qa[q].answer_code;
                     }
@@ -1538,7 +1538,7 @@ void fdemon_boss(int cn, int ret, int lastact) {
                 case 28:
                     ppd->boss_stage++;
                     ppd->boss_counter = 0; // fall thru intended
-                FALLTHROUGH;
+                    FALLTHROUGH;
                 case 29:
                     say(cn, "I do not have a specific mission for you at the moment, %s, but I want you to scout the whole underground and find all the Defense Stations. When you find one, activate it, and report back from time to time. You don't have to come back for every single new station you find, though.", ch[co].name);
                     ppd->boss_stage++;

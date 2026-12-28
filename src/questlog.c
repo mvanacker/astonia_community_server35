@@ -575,7 +575,7 @@ void questlog_reopen(int cn, int qnr) {
         break;
     case 36:
         ret = 0;
-    FALLTHROUGH; // as before; possibly a missing break
+        FALLTHROUGH; // as before; possibly a missing break
     case 37:
         ret = questlog_reopen_q35(cn, 7, quest);
         break;

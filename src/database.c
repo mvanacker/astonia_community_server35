@@ -432,35 +432,35 @@ int save_char(int cn, int area) {
 
     if (!area) { // just a data backup.
         snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
-                cbuf,
-                ibuf,
-                dbuf,
-                (unsigned int)(ch[cn].flags & 0x0fffffff),
-                ch[cn].clan,
-                ch[cn].clan_rank,
-                ch[cn].clan_serial,
-                max(ch[cn].exp, ch[cn].exp_used),
-                ch[cn].mirror,
-                ch[cn].ID,
-                areaID,
-                areaM);
+                 cbuf,
+                 ibuf,
+                 dbuf,
+                 (unsigned int)(ch[cn].flags & 0x0fffffff),
+                 ch[cn].clan,
+                 ch[cn].clan_rank,
+                 ch[cn].clan_serial,
+                 max(ch[cn].exp, ch[cn].exp_used),
+                 ch[cn].mirror,
+                 ch[cn].ID,
+                 areaID,
+                 areaM);
         save_char_cnt++;
     } else { // logout
         snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',current_area=0,current_mirror=0,allowed_area=%d,logout_time=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
-                cbuf,
-                ibuf,
-                dbuf,
-                area,
-                time_now,
-                (unsigned int)(ch[cn].flags & 0x0fffffff),
-                ch[cn].clan,
-                ch[cn].clan_rank,
-                ch[cn].clan_serial,
-                max(ch[cn].exp, ch[cn].exp_used),
-                ch[cn].mirror,
-                ch[cn].ID,
-                areaID,
-                areaM);
+                 cbuf,
+                 ibuf,
+                 dbuf,
+                 area,
+                 time_now,
+                 (unsigned int)(ch[cn].flags & 0x0fffffff),
+                 ch[cn].clan,
+                 ch[cn].clan_rank,
+                 ch[cn].clan_serial,
+                 max(ch[cn].exp, ch[cn].exp_used),
+                 ch[cn].mirror,
+                 ch[cn].ID,
+                 areaID,
+                 areaM);
         exit_char_cnt++;
     }
 
@@ -528,20 +528,20 @@ void area_alive(int godown) {
 
     if (!godown) {
         snprintf(buf, sizeof(buf), "update area set alive_time=%d,idle=%d,players=%d,server=%u,port=%d,bps=%d,mem_usage=%d,last_error=%d where ID=%d and mirror=%d",
-                time_now,
-                server_idle,
-                online,
-                serverID,
-                server_port,
-                bps,
-                mmem_usage,
-                last_error,
-                areaID,
-                areaM);
+                 time_now,
+                 server_idle,
+                 online,
+                 serverID,
+                 server_port,
+                 bps,
+                 mmem_usage,
+                 last_error,
+                 areaID,
+                 areaM);
     } else {
         snprintf(buf, sizeof(buf), "update area set alive_time=0,idle=0,players=0,server=0,port=0,bps=0,mem_usage=0,last_error=0 where ID=%d and mirror=%d",
-                areaID,
-                areaM);
+                 areaID,
+                 areaM);
     }
 
     if (!add_query(DT_QUERY, buf, "area_alive", 0)) {
@@ -630,33 +630,33 @@ int dlog(int cn, int in, char *format, ...) {
         if ((ch[cn].flags & CF_PLAYER) && (nr = ch[cn].player) && (addr = get_player_addr(nr))) snprintf(pbuf, sizeof(pbuf), ",IP=%u.%u.%u.%u", (addr >> 0) & 255, (addr >> 8) & 255, (addr >> 16) & 255, (addr >> 24) & 255);
         else pbuf[0] = 0;
         snprintf(ibuf, sizeof(ibuf), " [name=%s,level=%d,saves=%d,hp=%d,end=%d,mana=%d,exp=%d,gold=%d,pos=%d,%d%s]",
-                ch[cn].name,
-                ch[cn].level,
-                ch[cn].saves,
-                ch[cn].hp / POWERSCALE,
-                ch[cn].endurance / POWERSCALE,
-                ch[cn].mana / POWERSCALE,
-                ch[cn].exp,
-                ch[cn].gold,
-                ch[cn].x,
-                ch[cn].y,
-                pbuf);
+                 ch[cn].name,
+                 ch[cn].level,
+                 ch[cn].saves,
+                 ch[cn].hp / POWERSCALE,
+                 ch[cn].endurance / POWERSCALE,
+                 ch[cn].mana / POWERSCALE,
+                 ch[cn].exp,
+                 ch[cn].gold,
+                 ch[cn].x,
+                 ch[cn].y,
+                 pbuf);
     }
     if (in) {
         snprintf(xbuf, sizeof(xbuf), " [name=%s, desc=%s, value=%d, sprite=%d, driver=%d, ID=%X, mods=(%d:%d, %d:%d, %d:%d, %d:%d, %d:%d), complex=%d, quality=%d]",
-                it[in].name,
-                it[in].description,
-                it[in].value,
-                it[in].sprite,
-                it[in].driver,
-                it[in].ID,
-                it[in].mod_index[0], it[in].mod_value[0],
-                it[in].mod_index[1], it[in].mod_value[1],
-                it[in].mod_index[2], it[in].mod_value[2],
-                it[in].mod_index[3], it[in].mod_value[3],
-                it[in].mod_index[4], it[in].mod_value[4],
-                it[in].complexity,
-                it[in].quality);
+                 it[in].name,
+                 it[in].description,
+                 it[in].value,
+                 it[in].sprite,
+                 it[in].driver,
+                 it[in].ID,
+                 it[in].mod_index[0], it[in].mod_value[0],
+                 it[in].mod_index[1], it[in].mod_value[1],
+                 it[in].mod_index[2], it[in].mod_value[2],
+                 it[in].mod_index[3], it[in].mod_value[3],
+                 it[in].mod_index[4], it[in].mod_value[4],
+                 it[in].complexity,
+                 it[in].quality);
     }
     ilog("sID=%d: %s%s%s", cn ? ch[cn].sID : 0, tbuf, ibuf, xbuf);
 
@@ -687,12 +687,12 @@ int add_clanlog(int clan, int serial, int cID, int prio, char *format, ...) {
     mysql_real_escape_string(&mysql, ebuf, buf, strlen(buf));
 
     snprintf(qbuf, sizeof(qbuf), "insert into clanlog values(0,%d,%d,%d,%d,%d,'%s')",
-            time_now,
-            clan,
-            serial,
-            cID,
-            prio,
-            ebuf);
+             time_now,
+             clan,
+             serial,
+             cID,
+             prio,
+             ebuf);
     return add_query(DT_QUERY, qbuf, "add_clanlog", 0);
 }
 //select 278527,clan,serial,time,content from clanlog where time>=1055577172 and time<=1059173572 and clan=14 and serial=15 and cID=104665
@@ -2127,11 +2127,11 @@ static void load_char(char *name, char *password) {
 
     // mark character as online in database
     snprintf(buf, sizeof(buf), "update chars set current_area=%d, current_mirror=%d, allowed_area=%d, login_time=%d where ID=%d",
-            areaID,
-            areaM,
-            areaID,
-            time_now,
-            ID);
+             areaID,
+             areaM,
+             areaID,
+             time_now,
+             ID);
 
     load_char_cnt++;
 
@@ -2525,10 +2525,10 @@ void db_exterminate(char *who, char *desc) {
     nrc = mysql_affected_rows(&mysql);
 
     snprintf(buf, sizeof(buf), "insert ipban select 0,ip,%d,%d,%d from iplog where iplog.sID=%d",
-            time_now,
-            time_now + 60 * 60 * 24 * 7 * 4,
-            sID,
-            sID);
+             time_now,
+             time_now + 60 * 60 * 24 * 7 * 4,
+             sID,
+             sID);
     if (mysql_query_con(&mysql, buf)) {
         elog("exterminate: Failed to insert bans: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
     }
@@ -2702,11 +2702,11 @@ void db_rescue_char(char *IDstring) {
 
     mysql_real_escape_string(&mysql, cbuf, (void *)tmp, sizeof(struct character));
     snprintf(buf, sizeof(buf), "update chars set current_area=%d,allowed_area=%d,current_mirror=%d,chr='%s' where ID=%d",
-            current_area,
-            allowed_area,
-            current_mirror,
-            cbuf,
-            ID);
+             current_area,
+             allowed_area,
+             current_mirror,
+             cbuf,
+             ID);
 
     if (mysql_query_con(&mysql, buf)) {
         elog("rescue_char: Could not write char: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2840,10 +2840,10 @@ void db_stat_update(void) {
         add_query(DT_QUERY, buf, "create new summary entry", 0);
 
         snprintf(buf, sizeof(buf), "update summary set db_query_cnt=db_query_cnt+%d, db_query_time=db_query_time+%d, db_query_long=greatest(db_query_long,%d) where name='%s'",
-                summary_query_cnt,
-                (int)(summary_query_time / (1000 * 100ll)),
-                (int)(summary_query_long / (10ll)),
-                date);
+                 summary_query_cnt,
+                 (int)(summary_query_time / (1000 * 100ll)),
+                 (int)(summary_query_long / (10ll)),
+                 date);
         add_query(DT_QUERY, buf, "update summary with database stats", 0);
 
         summary_query_cnt = 0;

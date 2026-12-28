@@ -393,7 +393,7 @@ void gate_welcome_driver(int cn, int ret, int lastact) {
                         ppd->welcome_state = 4;
                         didsay = 1;
                     }
-                FALLTHROUGH;
+                    FALLTHROUGH;
                 case 3:
                     if (!teleport_next_lab(co, 0)) ppd->welcome_state++; // fall through intended
                     else break;

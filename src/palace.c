@@ -245,7 +245,7 @@ void palace_guard(int cn, int ret, int lastact) {
         case 51051:
         case 51052:
             if (do_walk(cn, dat->line)) return;
-        FALLTHROUGH;
+            FALLTHROUGH;
         default:
             if (move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, 0)) return;
         }

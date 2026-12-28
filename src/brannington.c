@@ -1392,7 +1392,7 @@ void countessa_brannington_driver(int cn, int ret, int lastact) {
                         didsay = 1;
                         break;
                     }
-                FALLTHROUGH;
+                    FALLTHROUGH;
                 case 1:
                     if (ppd->countbran_bits & (2 | 8)) {
                         ppd->countessabran_state = 2;
@@ -1542,7 +1542,7 @@ void daughter_brannington_driver(int cn, int ret, int lastact) {
                         didsay = 1;
                         break;
                     }
-                FALLTHROUGH;
+                    FALLTHROUGH;
                 case 1:
                     if (ppd->countbran_bits & (4 | 16)) {
                         ppd->daughterbran_state = 2;

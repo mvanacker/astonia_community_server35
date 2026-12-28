@@ -561,48 +561,48 @@ static int write_chat(int cn, int channel, char *text) {
     else if (channel == 13) snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s says: \"%s\"", xID, get_char_club(cn), col, cname[channel].name, name, text); // club internal
     else if (channel == 8) {
         snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s %s%s%s says: \"%s\"",
-                xID,
-                areaID,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                text); // area internal
+                 xID,
+                 areaID,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 text); // area internal
     } else if (channel == 9) {
         snprintf(buf, sizeof(buf), "%010u:%02u:%02u:\260c%d%s: %s %s%s%s says: \"%s\"",
-                xID,
-                areaID,
-                areaM,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                text); // mirror internal
+                 xID,
+                 areaID,
+                 areaM,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 text); // mirror internal
     } else if (channel == 4) {
         snprintf(buf, sizeof(buf), "%010u\260c%d%s: %s %s%s%s (%s) says: \"%s\"",
-                xID,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                "NW",
-                text); // normal
+                 xID,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 "NW",
+                 text); // normal
     } else {
         snprintf(buf, sizeof(buf), "%010u\260c%d%s: %s %s%s%s says: \"%s\"",
-                xID,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                text); // normal
+                 xID,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 text); // normal
     }
 
     send_chat(channel, buf);
