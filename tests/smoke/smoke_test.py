@@ -328,6 +328,27 @@ def main():
     check(g.wait_for(lambda: g.values.get(V_SWORD) == sword - 1 and g.gold is not None and gold - g.gold > 0, 5), "Sword drops to %d and the fee is paid (gold %s -> %s)" % (sword - 1, gold, g.gold))
     logout(g)
 
+    # a god's /goto into a wall (area 1 at 1,1) must not lock the character
+    # out: the failed login sends it back to its rest point (tick_login())
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    g.say("/goto 1 1 1")
+    try:
+        g.wait_for(lambda: not g.connected, 15)
+    except (ac.LoginRefused, TimeoutError, OSError):
+        pass
+    g.close()
+    time.sleep(2.0)  # the area server writes the character back
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    try:
+        g.connect(timeout=30)
+        g.pump(1.0)
+        check(g.login_done and (g.x, g.y) != (1, 1), "after a /goto into a wall the character logs in again at its rest point (at %s)" % ((g.x, g.y),))
+        logout(g)
+    except ac.LoginRefused as e:
+        check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
+
     print()
     if failures:
         print("SMOKE TEST FAILED: %d check(s) failed" % failures)
