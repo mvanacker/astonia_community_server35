@@ -95,3 +95,40 @@ The client asks for its melee hit chance against a character it sees, and the se
 | 20 | s16 | difference: offense - defense + all modifiers above |
 
 Every modifier is in skill points, signed by its effect for you: positive helps you hit. Near an even fight, 6 points of difference are about 1% of hit chance; the chance stays within 9% to 89%. This is melee only (Offense against Defense); spells use other rolls and show no chance.
+
+### Item impact (`EXT_CL_ITEMIMPACT` 2, `EXT_SV_ITEMIMPACT` 3)
+
+The client asks what equipping an item would do; the server answers with expected melee damage per second dealt and taken, now and with the item, in three situations. The server computes everything (`src/itemimpact.c`, math in `src/impact.c`), so the numbers follow the live rules.
+
+Request, client to server (2 bytes):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | u8 | slot: inventory slot 0-69 (`ch.item[]`: 0-11 worn, 12-29 spells, 30-69 backpack), or 255 for the item on the mouse cursor |
+| 1 | u8 | tag: echoed back; the client changes it when its inventory changes, so it can drop stale answers |
+
+Answer, server to client (6 + 18 * count bytes):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | u8 | slot, as asked |
+| 1 | u8 | tag, as asked |
+| 2 | u8 | status: 0 numbers follow, 1 numbers follow but the player doesn't meet the item's requirements yet, 2 the item can't be worn (count 0), 3 no item there (count 0) |
+| 3 | u16 | the player's level (the level the monster models use) |
+| 5 | u8 | count: number of situation rows (3 today) |
+| 6 | 18 * count | rows |
+
+Each row:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | u8 | situation: 1 one monster of your level, 2 a pack of monsters of your level, 3 PvP against a player like you |
+| 1 | u8 | enemies in the situation (1, or the pack size, 3 today) |
+| 2 | i32 | damage dealt per second now |
+| 6 | i32 | damage dealt per second with the item |
+| 10 | i32 | damage taken per second now |
+| 14 | i32 | damage taken per second with the item |
+
+Units: POWERSCALE, 1000 = 1 hitpoint per second. Damage taken is after armor and before the magic shield (the shield is a pool that empties, not a rate). For a backpack or cursor item, "with the item" means put on where equipping it would put it (the first free place that fits, else the first place that fits), with what is there taken off, and a shield or two-handed weapon that blocks it too. For a worn item (slot 0-11), "with the item" means with it taken off. Spells (12-29) answer status 2.
+
+The models (all in `src/itemimpact.c`, one function each so they can be tuned): the monster is the random dungeon's level-scaled monster (`build_enemy()` in `random.c`) at the player's level; the pack is 3 of them, one in front and two at your sides (side attackers get the position bonus, your surround hits reach the two at your sides); the PvP opponent is the player as they are now. Fights are melee only, back to back swings at normal speed mode, full rage for builds with rage, lit ground, no spells, no regeneration. The server answers at most 4 requests per player per tick.

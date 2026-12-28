@@ -67,6 +67,11 @@ CL_MOVE = 2
 CL_KILL = 6
 CL_EXT = 42  # [42][sub][len u8][payload]
 CL_SWAP = 3
+
+# SV_EXT / CL_EXT sub-codes (src/ext.h)
+EXT_SV_ITEMIMPACT = 3
+EXT_CL_ITEMIMPACT = 2
+ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
 CL_DROP = 5
 CL_TEXT = 8
@@ -103,6 +108,22 @@ _SECRET = [
     b"t6zh\x00dlr\x00fu4dms\x00\x00",
     b"jkdm\x00u7z5g\x00j77\x00g\x00",
 ]
+
+
+def parse_item_impact(p: bytes) -> dict:
+    """EXT_SV_ITEMIMPACT payload: slot, tag, status, level (u16), count, then
+    count rows of situation, enemies and four i32 (dealt now/new, taken
+    now/new, 1000 = 1 HP per second). Raises ProtocolError if malformed."""
+    if len(p) < 6:
+        raise ProtocolError("item impact too short: %d bytes" % len(p))
+    slot, tag, status, level, count = struct.unpack_from("<BBBHB", p, 0)
+    if len(p) != 6 + 18 * count:
+        raise ProtocolError("item impact with %d rows has %d bytes" % (count, len(p)))
+    rows = []
+    for i in range(count):
+        sit, enemies, dn, dw, tn, tw = struct.unpack_from("<BBiiii", p, 6 + 18 * i)
+        rows.append({"situation": sit, "enemies": enemies, "dealt_now": dn, "dealt_new": dw, "taken_now": tn, "taken_new": tw})
+    return {"slot": slot, "tag": tag, "status": status, "level": level, "rows": rows}
 
 
 class ProtocolError(Exception):
@@ -492,6 +513,15 @@ class Client:
             out.update(zip(HITCHANCE_FIELDS, vals[3:]))
             return out
         return None
+
+    def ask_item_impact(self, slot: int, tag: int = 0):
+        """Ask what equipping the item in inventory slot `slot` (or
+        ITEMIMPACT_CURSOR) would do (EXT_CL_ITEMIMPACT, docs/protocol.md)."""
+        self.send_ext(EXT_CL_ITEMIMPACT, bytes([slot, tag]))
+
+    def item_impacts(self) -> list:
+        """Every EXT_SV_ITEMIMPACT answer received so far, parsed, oldest first."""
+        return [parse_item_impact(p) for sub, p in self.ext if sub == EXT_SV_ITEMIMPACT]
 
     def take(self, x: int, y: int):
         self.send(struct.pack("<BHH", CL_TAKE, x, y))

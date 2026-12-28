@@ -234,6 +234,40 @@ def main():
         g.pump(0.3)
     check(g.wait_for(lambda: g.values.get(V_SWORD, 0) == sword + 3, 5), "raises Sword three times (%d -> %d)" % (sword, g.values.get(V_SWORD, 0)))
 
+    # item impact (EXT_CL_ITEMIMPACT / EXT_SV_ITEMIMPACT): a weak and a
+    # strictly better sword on the cursor, then the better one from the backpack
+    def impact(slot, tag):
+        g.ask_item_impact(slot, tag)
+        if not g.wait_for(lambda: any(r["tag"] == tag for r in g.item_impacts()), 5):
+            return None
+        return [r for r in g.item_impacts() if r["tag"] == tag][-1]
+
+    def free_slot():
+        return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+
+    g.say("/create sword1q1")
+    g.wait_for(lambda: g.citem is not None, 5)
+    weak = impact(ac.ITEMIMPACT_CURSOR, 1)
+    check(weak is not None and weak["status"] in (0, 1) and [r["situation"] for r in weak["rows"]] == [1, 2, 3], "item impact answers for the cursor item with three situations (got %r)" % (weak,))
+    weak_slot = free_slot()
+    g.swap(weak_slot)
+    g.wait_for(lambda: g.citem is None, 5)
+    g.say("/create sword10q3")
+    g.wait_for(lambda: g.citem is not None, 5)
+    strong = impact(ac.ITEMIMPACT_CURSOR, 2)
+    if weak and strong:
+        w, s = weak["rows"][0], strong["rows"][0]
+        log("1 target: sword1q1 %d -> %d, sword10q3 %d -> %d (dealt, 1000 = 1 HP/s)" % (w["dealt_now"], w["dealt_new"], s["dealt_now"], s["dealt_new"]))
+        check(s["dealt_new"] > w["dealt_new"] > 0 and s["dealt_now"] == w["dealt_now"], "a strictly better sword shows more damage dealt (%d > %d)" % (s["dealt_new"], w["dealt_new"]))
+        check(all(r["taken_now"] == r["dealt_now"] for r in strong["rows"] if r["situation"] == 3), "against a copy of yourself, damage dealt equals damage taken")
+    strong_slot = free_slot()
+    g.swap(strong_slot)
+    g.wait_for(lambda: g.citem is None, 5)
+    pack = impact(strong_slot, 3)
+    check(pack is not None and strong is not None and pack["rows"] == strong["rows"], "the same sword asked for by backpack slot gives the same numbers")
+    empty = impact(free_slot(), 4)
+    check(empty is not None and empty["status"] == 3 and not empty["rows"], "an empty slot answers 'empty' (got %r)" % (empty,))
+
     # a fight runs the hit rolls (fair randomness bags, src/luck.c); the
     # village is a peace zone, so go to the Wolf in the woods
     g.say("/goto Wolf")

@@ -87,6 +87,7 @@ OBJS=.obj/server.o .obj/io.o .obj/libload.o .obj/tool.o .obj/sleep.o \
 .obj/config.o .obj/telemetry.o .obj/combat.o .obj/terrain.o .obj/save.o .obj/mirror.o .obj/killshare.o .obj/respec.o .obj/botcheck.o .obj/luck.o .obj/ext.o
 OBJS+=.obj/intent.o .obj/intent_hook.o
 OBJS+=.obj/hitchance.o .obj/hitchance_net.o
+OBJS+=.obj/impact.o .obj/itemimpact.o
 
 -include $(wildcard .obj/*.d)
 -include $(wildcard .dllobj/*.d)
