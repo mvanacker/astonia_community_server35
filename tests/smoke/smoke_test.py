@@ -11,6 +11,8 @@ Usage: python smoke_test.py [host] [character] [password]
 import os
 import subprocess
 import sys
+import zlib
+import struct
 import time
 
 import astonia_client as ac
@@ -168,6 +170,30 @@ def main():
         check(reason is not None and "saved data" in reason, "character saved by a newer server version is refused (got: %r)" % reason)
         reason = refused_with("update chars set save_version=1, chr=substring(chr,1,500) where name='%s'" % broken)
         check(reason is not None and "saved data" in reason, "character with a truncated save is refused (got: %r)" % reason)
+
+    # 10. The grave keeper: items kept from a decayed body (graves table)
+    # go to the depot at the next login, with a message. The item is a real
+    # one, the first item of Smoketest's saved inventory.
+    if os.environ.get("SMOKE_DB_CMD"):
+        def db(sql):
+            out = subprocess.run(os.environ["SMOKE_DB_CMD"].split() + ["-N", "-e", sql], check=True, capture_output=True, text=True)
+            return out.stdout.strip()
+
+        blob = bytes.fromhex(db("select hex(item) from chars where name='%s'" % NAME))
+        if blob[:4] == struct.pack("<I", 0x84736251):  # compressed by the server
+            blob = zlib.decompressobj().decompress(blob[12:])
+        item = blob[:252]  # SAVE_ITEM_SIZE
+        db("insert into graves (cID,created,save_version,item) values ((select ID from chars where name='%s'),0,1,X'%s')" % (NAME, item.hex()))
+
+        c = ac.Client(HOST, NAME, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(2.0)
+        note = [t for t in c.text if "grave keeper" in t]
+        check(bool(note), "grave keeper reports the item at login (got: %r)" % (note[:1],))
+        check(db("select count(*) from graves") == "0", "grave item moved out of the graves table")
+        c.say("/logout")
+        c.pump(2.0)
+        c.close()
 
     print()
     if failures:

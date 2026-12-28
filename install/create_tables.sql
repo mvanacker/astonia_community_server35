@@ -69,6 +69,17 @@ CREATE TABLE chars (
 );
 
 
+CREATE TABLE graves (
+  ID int(11) NOT NULL auto_increment,
+  cID int(11) NOT NULL,
+  created int(11) NOT NULL,
+  save_version int(11) NOT NULL,
+  item blob NOT NULL,
+  PRIMARY KEY (ID),
+  KEY cID (cID)
+);
+
+
 CREATE TABLE clanlog (
   ID int(11) NOT NULL auto_increment,
   time int(11) NOT NULL default '0',

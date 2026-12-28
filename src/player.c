@@ -115,6 +115,16 @@ void kick_player(int nr, char *reason) {
     else exit_player(nr);
 }
 
+// Tell a player the grave keeper brought items from a decayed body.
+static void grave_note(int cn) {
+    struct depot_ppd *depot = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+
+    if (!depot || !depot->grave_items) return;
+    log_char(cn, LOG_SYSTEM, 0, "The grave keeper found %d item%s on your body before it decayed and put %s in your depot.", depot->grave_items, depot->grave_items == 1 ? "" : "s", depot->grave_items == 1 ? "it" : "them");
+    depot->grave_items = 0;
+    depot->changes++;
+}
+
 static void check_idle(int nr) {
     if (ticker > player[nr]->lastcmd + MAX_IDLE) {
         xlog("check_idle(): going to kick player %d for being idle too long.", nr);
@@ -350,6 +360,7 @@ static void read_login(int nr) {
          (ourip >> 24) & 255,
          player[nr]->client_version);
     tel_login(cn);
+    grave_note(cn);
 
     log_items(cn);
 
