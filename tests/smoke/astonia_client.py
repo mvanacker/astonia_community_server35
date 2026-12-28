@@ -257,7 +257,10 @@ class Client:
                 body = self.zs.decompress(body)
             self._process(body)
             self.tick += 1
-            if self.login_done:
+            # Keep-alive once a second, like the real client. The server
+            # reads one command per player per tick, so one per tick would
+            # queue every other command behind them.
+            if self.login_done and self.tick % 24 == 0:
                 self.send(struct.pack("<BI", CL_TICKER, self.tick))
 
     def _process(self, buf: bytes):
