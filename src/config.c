@@ -15,7 +15,8 @@ struct config_data config_data = {
     .dbpass = "tgbdwf3h",
     .dbname = "merc35",
     .chathost = "localhost",
-    .svrkey = "4242"};
+    .svrkey = "4242",
+    .min_client_version = 3};
 
 void config_set_name(char *name, char *value) {
     if (!strcmp(name, "dbhost")) {
@@ -40,6 +41,10 @@ void config_set_name(char *name, char *value) {
     }
     if (!strcmp(name, "svrkey")) {
         config_data.svrkey = strdup(value);
+        return;
+    }
+    if (!strcmp(name, "min_client_version")) {
+        config_data.min_client_version = atoi(value);
         return;
     }
     fprintf(stderr, "config_set: unknown name '%s'.\n", name);
@@ -131,4 +136,5 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_DBNAME"))) config_data.dbname = tmp;
     if ((tmp = getenv("AS35_CHATHOST"))) config_data.chathost = tmp;
     if ((tmp = getenv("AS35_SVRKEY"))) config_data.svrkey = tmp;
+    if ((tmp = getenv("AS35_MIN_CLIENT_VERSION"))) config_data.min_client_version = atoi(tmp);
 }

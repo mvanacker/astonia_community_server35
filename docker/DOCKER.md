@@ -87,6 +87,7 @@ docker compose up -d
 | `AS35_DBPASS` | `astonia` | Database password |
 | `AS35_DBNAME` | `merc35` | Database name |
 | `AS35_CHATHOST` | `localhost` | Chat server hostname |
+| `AS35_MIN_CLIENT_VERSION` | `3` | Clients with an older protocol version are refused at login with a "please update" message |
 
 ### Ports
 

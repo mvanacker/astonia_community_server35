@@ -127,6 +127,17 @@ def main():
         refused = True
     check(refused, "login with an SQL-injection name is refused")
 
+    # 8. A client older than the server's minimum protocol version is refused
+    old = ac.Client(HOST, NAME, PASSWORD, log=log, version=2)
+    try:
+        old.connect(timeout=15)
+        reason = None
+    except ac.LoginRefused as e:
+        reason = str(e)
+    except TimeoutError:
+        reason = None
+    check(reason is not None and "too old" in reason, "client with protocol version 2 is refused as too old (got: %r)" % reason)
+
     print()
     if failures:
         print("SMOKE TEST FAILED: %d check(s) failed" % failures)
