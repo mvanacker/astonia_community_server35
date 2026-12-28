@@ -15,7 +15,7 @@ import time
 import zlib
 
 LOGIN_PORT = 27584
-CLIENT_PROTOCOL_VERSION = 3
+CLIENT_PROTOCOL_VERSION = 4
 
 # Server -> client command codes (src/client.h)
 SV_SCROLL_UP, SV_SCROLL_DOWN, SV_SCROLL_LEFT, SV_SCROLL_RIGHT = 1, 2, 3, 4
@@ -53,10 +53,12 @@ SV_PING = 49
 SV_MIL_EXP = 51
 SV_QUESTLOG = 52
 SV_PROTOCOL = 53
+SV_EXT = 41  # Astonia 4 envelope (protocol 4): [41][sub][len u16][payload], see src/ext.h
 
 # Client -> server command codes
 CL_MOVE = 2
 CL_KILL = 6
+CL_EXT = 42  # [42][sub][len u8][payload]
 CL_SWAP = 3
 CL_TAKE = 4
 CL_DROP = 5
@@ -195,6 +197,7 @@ class Client:
         self.tiles = [_empty_tile() for _ in range((2 * self.dist + 1) ** 2)]
         self.names = {}  # cn -> (name, level) from SV_NAME
         self.values = {}  # value number -> bought value (SV_SETVAL1)
+        self.ext = []  # SV_EXT messages as (sub-code, payload), oldest first
 
     # ----- connection -----
 
@@ -340,6 +343,10 @@ class Client:
                 self.names[cn] = (buf[p + 13:p + n].decode("latin-1"), buf[p + 3])
             elif c == SV_CONNAME:
                 n = 2 + buf[p + 1]
+            elif c == SV_EXT:
+                ln = struct.unpack_from("<H", buf, p + 2)[0]
+                n = 4 + ln
+                self.ext.append((buf[p + 1], bytes(buf[p + 4:p + n])))
             elif c == SV_CEFFECT:
                 etype = struct.unpack_from("<i", buf, p + 6)[0]
                 if etype not in CEFFECT_LEN:
@@ -442,6 +449,12 @@ class Client:
     def attack(self, cn: int):
         """Attack character cn (keeps attacking until it dies or we get another order)."""
         self.send(struct.pack("<BH", CL_KILL, cn))
+
+    def send_ext(self, sub: int, payload: bytes = b""):
+        """Send a CL_EXT message (protocol 4)."""
+        if len(payload) > 250:
+            raise ValueError("CL_EXT payload too long")
+        self.send(struct.pack("<BBB", CL_EXT, sub, len(payload)) + payload)
 
     def take(self, x: int, y: int):
         self.send(struct.pack("<BHH", CL_TAKE, x, y))
