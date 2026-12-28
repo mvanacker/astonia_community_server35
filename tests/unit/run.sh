@@ -30,6 +30,13 @@ if ! "$out/mirror_test"; then
 fi
 echo "PASS mirror choice"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/combat.c -lm
+if ! "$out/killshare_test"; then
+    echo "FAIL shared kill exp"
+    exit 1
+fi
+echo "PASS shared kill exp"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"
