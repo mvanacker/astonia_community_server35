@@ -40,7 +40,7 @@ Add new sub-codes at the end of the lists in `ext.h` and here, and describe each
 
 ### `EXT_SV_INTENT` (2): enemy intent
 
-Sent when a monster starts an attack or offensive spell aimed at a player, to every player who can see the monster (`src/intent.c` for the rules, `src/intent_hook.c` for the hook on the first tick of each action in `tick_char()`). It exposes what already happens: no wind-up is added and monster behaviour is unchanged. Actions that resolve in fewer than `INTENT_MIN_TICKS` (4) ticks are not sent, and attacks by players are not sent (`INTENT_TELEGRAPH_PLAYERS` 0). A tile or area spell is only sent if a player it can hurt is in its area.
+Sent when a monster starts an attack or offensive spell aimed at a player, to every player who can see the monster (`src/intent.c` for the rules, `src/intent_hook.c` for the hook on the first tick of each action in `tick_char()`). It exposes what already happens: no wind-up is added and monster behaviour is unchanged. Actions that resolve in fewer than `INTENT_MIN_TICKS` (4) ticks are not sent, and attacks by players are not sent (`INTENT_TELEGRAPH_PLAYERS` 0). Only dangerous attacks are sent: plain melee swings never (no auto attack is telegraphed), spells only from danger high up (`INTENT_MIN_DANGER`). Telegraphs are meant for designed boss attacks that can be dodged; melee stays in the kind list for those. A tile or area spell is only sent if a player it can hurt is in its area.
 
 Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores the extra bytes, so fields can be added at the end):
 
