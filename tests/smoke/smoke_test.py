@@ -8,6 +8,8 @@ keeps those changes across logins.
 Usage: python smoke_test.py [host] [character] [password]
 """
 
+import os
+import subprocess
 import sys
 import time
 
@@ -137,6 +139,27 @@ def main():
     except TimeoutError:
         reason = None
     check(reason is not None and "too old" in reason, "client with protocol version 2 is refused as too old (got: %r)" % reason)
+
+    # 9. Saves carry a format version: a row written by a newer server, or
+    # a character blob of the wrong size, is refused with a clear message
+    # instead of being loaded. run.sh changes the row between the logins.
+    if os.environ.get("SMOKE_DB_CMD"):
+        def refused_with(sql):
+            subprocess.run(os.environ["SMOKE_DB_CMD"].split() + ["-e", sql], check=True)
+            try:
+                c = ac.Client(HOST, NAME, PASSWORD, log=log)
+                c.connect(timeout=15)
+                c.close()
+                return None
+            except ac.LoginRefused as e:
+                return str(e)
+            except TimeoutError:
+                return None
+
+        reason = refused_with("update chars set save_version=99 where name='%s'" % NAME)
+        check(reason is not None and "saved data" in reason, "character saved by a newer server version is refused (got: %r)" % reason)
+        reason = refused_with("update chars set save_version=1, chr=substring(chr,1,500) where name='%s'" % NAME)
+        check(reason is not None and "saved data" in reason, "character with a truncated save is refused (got: %r)" % reason)
 
     print()
     if failures:

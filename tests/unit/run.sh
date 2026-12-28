@@ -16,6 +16,13 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c
+if ! "$out/save_test"; then
+    echo "FAIL save format checks"
+    exit 1
+fi
+echo "PASS save format checks"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"

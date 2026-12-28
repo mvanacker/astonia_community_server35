@@ -59,6 +59,7 @@ CREATE TABLE chars (
   ppd blob default NULL,
   mirror int(11) not null default '0',
   current_mirror int(11) not null default '0',
+  save_version int(11) not null default '1',
   PRIMARY KEY  (ID),
   UNIQUE KEY name (name),
   KEY experience (experience),

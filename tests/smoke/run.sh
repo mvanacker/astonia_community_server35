@@ -35,7 +35,7 @@ echo "Creating test account and character..."
 $COMPOSE exec -T server /entrypoint.sh create_account smoke@test.invalid smokepass1
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Smoketest MW
 
-"$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
+SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
 
 echo "Checking that no area server crashed..."
 running=$($COMPOSE exec -T server pgrep -c server35)

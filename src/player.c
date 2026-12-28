@@ -296,6 +296,10 @@ static void read_login(int nr) {
         player_client_exit(nr, buf2);
         return;
     }
+    if (ret == -13) {
+        player_client_exit(nr, "Your character's saved data cannot be read by this server version. Please contact the game staff.");
+        return;
+    }
     if (ret == -12) {
         player_client_exit(nr, "Your account is banned because you accumulated too much Karma.");
         return;
