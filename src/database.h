@@ -4,6 +4,7 @@
 
 int init_database(void);
 int save_char(int cn, int area);
+void grave_store(int body);
 int release_char(int cn);
 void exit_database(void);
 void sweep_database(void);

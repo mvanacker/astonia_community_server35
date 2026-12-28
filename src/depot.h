@@ -10,7 +10,8 @@ struct depot_ppd {
     unsigned int loaded; // depot was loaded correctly and can be used
     int gold; // gold in depot (bank account)
     int payment_tokens; // number of payment tokens the player owns (for use with trader or own account)
-    int dummy[11]; // free for future extensions
+    int grave_items; // items the grave keeper put here since the last login, for the login message
+    int dummy[10]; // free for future extensions
     struct item itm[MAXDEPOT]; // items in depot
 };
 void player_depot(int cn, int nr, int flag, int fast, int is_account_depot);

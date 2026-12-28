@@ -9,3 +9,9 @@ Open items for the Astonia 4 work on this fork. The plan itself is the roadmap; 
 - **Rescue command and save versions.** `db_rescue_char` checks only the blob size; make it refuse rows whose `save_version` is not `SAVE_VERSION`.
 - **Version the other raw blobs.** Clan, club and depot data are raw structs in the database with no version (see docs/saves.md).
 - **Real serialization and 64-bit.** Saves are still raw memory and the server is still `-m32`; replace both with the first change to struct character or struct item.
+
+## Left over from Phase 1
+
+- **Grave keeper, storing side.** Only delivery (graves table to depot at login) is tested; `grave_store()` runs when a body decays after 30 minutes, which no test waits for. Make the decay time configurable and add a smoke step where a character dies.
+- **Bodies at area shutdown.** A player body still on the map when its area server stops is lost with its items; hand them to `grave_store()` on shutdown too.
+- **A grave keeper NPC.** Items go straight to the depot now; an NPC in Aston to talk to (and a place to see what was recovered) would make it visible in the world.

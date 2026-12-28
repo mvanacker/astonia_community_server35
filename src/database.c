@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "server.h"
+#define GRAVES_TABLE "create table if not exists graves (ID int not null auto_increment, cID int not null, created int not null, save_version int not null, item blob not null, primary key (ID), key cID (cID))"
 #include "mirror.h"
 #include "save.h"
 #include "log.h"
@@ -38,6 +39,7 @@
 #include "club.h"
 #include "badip.h"
 #include "depot.h"
+#include "container.h"
 #include "note.h"
 #include "argon.h"
 #include "config.h"
@@ -262,6 +264,11 @@ int init_database(void) {
         elog("Could not add chars.save_version: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
+    // items from decayed player bodies, waiting for their owner (grave_store)
+    if (mysql_query(&mysql, GRAVES_TABLE)) {
+        elog("Could not create table graves: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
 
     // we need an up to date arealist before starting
     update_arealist();
@@ -380,6 +387,82 @@ void save_depot(int sID, struct depot_ppd *dat, int cID, int leaving) {
     if (leaving) snprintf(query, sizeof(query), "update depot set data=\"%s\",area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
     else snprintf(query, sizeof(query), "update depot set data=\"%s\" where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
     if (!add_query(DT_QUERY, query, "save_depot", 0)) elog("Failed to update depot (sID=%d) on logout", sID);
+}
+
+// The grave keeper: a player body is about to decay with items still in it.
+// Keep them in the graves table; they go to the owner's depot at the next
+// login (deliver_graves). Called from the game thread.
+void grave_store(int body) {
+    int ct, n, in, cID, cnt = 0;
+    struct item tmp;
+    char ebuf[sizeof(struct item) * 2 + 1], query[sizeof(ebuf) + 160];
+
+    if (!(it[body].flags & IF_PLAYERBODY) || !(ct = it[body].content)) return;
+    if (!(con[ct].owner & 0x80000000)) return; // owner is not a saved character
+    cID = con[ct].owner & 0x7fffffff;
+
+    for (n = 0; n < CONTAINERSIZE; n++) {
+        if (!(in = con[ct].item[n])) continue;
+        if (IDR_DONTSAVE(it[in].driver) || (it[in].flags & IF_LABITEM)) continue; // never kept, as at login
+
+        tmp = it[in];
+        tmp.x = tmp.y = tmp.carried = tmp.contained = 0;
+        mysql_real_escape_string(&mysql, ebuf, (char *)&tmp, sizeof(tmp));
+        snprintf(query, sizeof(query), "insert into graves (cID,created,save_version,item) values (%d,%d,%d,'%s')", cID, time_now, SAVE_VERSION, ebuf);
+        if (!add_query(DT_QUERY, query, "grave_store", 0)) elog("grave_store: could not queue item %s for cID %d", it[in].name, cID);
+        else cnt++;
+    }
+    if (cnt) xlog("grave keeper: kept %d items from %s for cID %d", cnt, it[body].description, cID);
+}
+
+// Move items the grave keeper kept for character cID into the depot, as
+// far as there is room. Called from the database thread at login, after
+// load_depot. Returns the number of items moved.
+static int deliver_graves(int cID, struct depot_ppd *depot) {
+    char query[128];
+    MYSQL_RES *result;
+    MYSQL_ROW row;
+    unsigned long *len;
+    struct item tmp;
+    int slot = 0, cnt = 0;
+
+    snprintf(query, sizeof(query), "select ID,item,save_version from graves where cID=%d order by ID", cID);
+    if (mysql_query_con(&mysql, query)) {
+        elog("deliver_graves: select failed: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    if (!(result = mysql_store_result_cnt(&mysql))) return 0;
+
+    while ((row = mysql_fetch_row(result))) {
+        len = mysql_fetch_lengths(result);
+        if (!row[0] || !row[1] || !row[2] || atoi(row[2]) != SAVE_VERSION || len[1] != sizeof(struct item)) {
+            elog("deliver_graves: cannot read grave item %s for cID %d (version %s), kept", row[0] ? row[0] : "?", cID, row[2] ? row[2] : "?");
+            continue;
+        }
+        memcpy(&tmp, row[1], sizeof(tmp));
+
+        if (!(tmp.flags & IF_MONEY)) {
+            while (slot < MAXDEPOT && depot->itm[slot].flags) slot++;
+            if (slot >= MAXDEPOT) break; // depot full, the rest waits for the next login
+        }
+
+        snprintf(query, sizeof(query), "delete from graves where ID=%d", atoi(row[0]));
+        if (mysql_query_con(&mysql, query)) {
+            elog("deliver_graves: delete failed: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+            break;
+        }
+
+        if (tmp.flags & IF_MONEY) depot->gold += tmp.value;
+        else depot->itm[slot] = tmp;
+        cnt++;
+    }
+    mysql_free_result_cnt(result);
+
+    if (cnt) {
+        depot->grave_items += cnt;
+        depot->changes++;
+    }
+    return cnt;
 }
 
 // save character cn to database
@@ -2184,7 +2267,10 @@ static void load_char(char *name, char *password) {
     }
 
     if (!load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
-    else login.depot.loaded = 1;
+    else {
+        login.depot.loaded = 1;
+        deliver_graves(ID, &login.depot);
+    }
 
     // mark character as online in database
     snprintf(buf, sizeof(buf), "update chars set current_area=%d, current_mirror=%d, allowed_area=%d, login_time=%d where ID=%d",
