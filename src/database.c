@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "server.h"
+#include "save.h"
 #include "log.h"
 #include "create.h"
 #include "tool.h"
@@ -255,6 +256,12 @@ int init_database(void) {
         return 0;
     }
 
+    // saves carry their format version (save.h); add the column to older databases
+    if (mysql_query(&mysql, "alter table chars add column if not exists save_version int not null default 1")) {
+        elog("Could not add chars.save_version: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+
     // we need an up to date arealist before starting
     update_arealist();
     db_read_clubs();
@@ -431,10 +438,11 @@ int save_char(int cn, int area) {
     // the data if the character already left our area (needed because this is a delayed write)
 
     if (!area) { // just a data backup.
-        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
+        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',save_version=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
                  cbuf,
                  ibuf,
                  dbuf,
+                 SAVE_VERSION,
                  (unsigned int)(ch[cn].flags & 0x0fffffff),
                  ch[cn].clan,
                  ch[cn].clan_rank,
@@ -446,10 +454,11 @@ int save_char(int cn, int area) {
                  areaM);
         save_char_cnt++;
     } else { // logout
-        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',current_area=0,current_mirror=0,allowed_area=%d,logout_time=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
+        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',save_version=%d,current_area=0,current_mirror=0,allowed_area=%d,logout_time=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
                  cbuf,
                  ibuf,
                  dbuf,
+                 SAVE_VERSION,
                  area,
                  time_now,
                  (unsigned int)(ch[cn].flags & 0x0fffffff),
@@ -1140,6 +1149,7 @@ void *db_thread(void *dummy) {
 #define LS_LIMITED 14 // error, send player away
 #define LS_KARMA 15 // error, send player away
 #define LS_TIMEBAN 16 // error, send player away
+#define LS_BADSAVE 17 // error, the saved character cannot be read by this server
 
 struct login {
     int status;
@@ -1266,6 +1276,11 @@ int find_login(char *name, char *password, int *area_ptr, int *cn_ptr, int *mirr
         return -11;
     }
 
+    if (login.status == LS_BADSAVE) { // login failed. send him away and mark login as free
+        login.status = LS_EMPTY;
+        pthread_mutex_unlock(&data_mutex);
+        return -13;
+    }
     if (login.status == LS_KARMA) { // login failed. send him away and mark login as free
         login.status = LS_EMPTY;
         pthread_mutex_unlock(&data_mutex);
@@ -1311,6 +1326,13 @@ static void login_ok(int cn, int didusurp) {
 static void login_failed(void) {
     pthread_mutex_lock(&data_mutex);
     login.status = LS_FAILED;
+    login.age = ticker;
+    pthread_mutex_unlock(&data_mutex);
+}
+
+static void login_badsave(void) {
+    pthread_mutex_lock(&data_mutex);
+    login.status = LS_BADSAVE;
     login.age = ticker;
     pthread_mutex_unlock(&data_mutex);
 }
@@ -1939,6 +1961,7 @@ static void load_char(char *name, char *password) {
     int current, allowed, ID, mirror, tomirror, current_mirror, newmirror = 0, tmp, sID;
     int logout_time, timeleft;
     unsigned long *len;
+    int save_version;
 
     // make sure input data is ready
     pthread_mutex_lock(&data_mutex);
@@ -1962,9 +1985,9 @@ static void load_char(char *name, char *password) {
     }
 
     // read the data we need
-    //                     0   1    2    3            4            5  6   7      8              9          10    11
+    //                     0   1    2    3            4            5  6   7      8              9          10    11    12
     char ename[2 * 40 + 1];
-    snprintf(buf, sizeof(buf), "select sID,chr,item,name,current_area,allowed_area,ID,ppd,mirror,current_mirror,logout_time,class from chars where name='%s'", sql_esc(ename, sizeof(ename), login.name));
+    snprintf(buf, sizeof(buf), "select sID,chr,item,name,current_area,allowed_area,ID,ppd,mirror,current_mirror,logout_time,class,save_version from chars where name='%s'", sql_esc(ename, sizeof(ename), login.name));
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to select account name=%s: Error: %s (%d)", login.name, mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -2118,6 +2141,7 @@ static void load_char(char *name, char *password) {
         memcpy(login.ppd, row[7], len[7]);
     } else {
         login.chr = xcalloc(max(sizeof(struct character), len[1]), IM_DATABASE);
+        login.chr_len = len[1];
         login.itm = xmalloc(*(unsigned int *)(row[2] + 4), IM_DATABASE);
         login.ppd = xmalloc(*(unsigned int *)(row[7] + 4), IM_DATABASE);
 
@@ -2132,7 +2156,31 @@ static void load_char(char *name, char *password) {
 
     strcpy(login.name, row[3]);
 
+    save_version = row[12] ? atoi(row[12]) : 0;
+
     mysql_free_result_cnt(result);
+
+    // check the save format and upgrade older saves
+    {
+        struct save_blobs b = {login.chr, login.chr_len, login.itm, login.itm_len, login.ppd, login.ppd_len};
+        const char *why = save_load_check(save_version, &b);
+
+        if (why) {
+            elog("load_char: cannot load %s (ID %d, save version %d, this server writes %d): %s", login.name, ID, save_version, SAVE_VERSION, why);
+            xfree(login.chr);
+            xfree(login.itm);
+            xfree(login.ppd);
+            mysql_query_con(&mysql, "unlock tables");
+            login_badsave();
+            return;
+        }
+        login.chr = b.chr;
+        login.chr_len = b.chr_len;
+        login.itm = b.itm;
+        login.itm_len = b.itm_len;
+        login.ppd = b.ppd;
+        login.ppd_len = b.ppd_len;
+    }
 
     if (!load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
     else login.depot.loaded = 1;

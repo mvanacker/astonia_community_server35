@@ -1,0 +1,29 @@
+# Character saves and their format version
+
+Characters live in the `chars` table as raw memory: `chr` is a `struct character`, `item` one `struct item` per filled inventory slot (then the hand item), `ppd` the persistent player data records. Before Astonia 4, nothing said which layout a row was written with, so changing either struct would silently load old rows as garbage.
+
+## What the server does now
+
+- Every save writes `save_version` (the `SAVE_VERSION` in `src/save.h`) next to the blobs.
+- At login `save_load_check()` (`src/save.c`):
+  - refuses a row written by a newer server ("saved by a newer server version"),
+  - upgrades an older row step by step through the migrations in `save.c`,
+  - refuses a played character whose `chr` blob is not exactly `SAVE_CHAR_SIZE` bytes, or whose `item` blob holds fewer items than its inventory slots say.
+- A refused login is logged as `load_char: cannot load <name> ... : <reason>` and the player sees "Your character's saved data cannot be read by this server version." Nothing of the row is loaded or changed.
+- New characters (a flags-only `chr` blob from `create_character`) skip the size checks and migrations.
+- Each area server adds the `save_version` column to an older database at startup (`alter table ... add column if not exists`, default 1). Version 1 is the original 3.5 layout, so existing rows need no conversion.
+
+## Changing struct character or struct item
+
+The build fails on the `_Static_assert`s in `src/save.c` as soon as either struct changes size. Then:
+
+1. Bump `SAVE_VERSION` and set `SAVE_CHAR_SIZE` / `SAVE_ITEM_SIZE` to the new sizes.
+2. Add the migration from the previous version to `migrations[]` in `save.c`: it gets the old blobs and rewrites them in place (reallocate if they grow).
+3. Add a test for it to `tests/unit/save_test.c` with a blob in the old layout.
+
+A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
+
+## Not covered yet
+
+- `db_rescue_char` (the admin rescue command) still checks only the blob size.
+- Clan, club and depot blobs are raw structs too and have no version.

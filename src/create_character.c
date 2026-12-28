@@ -68,7 +68,7 @@ int create_char(int user_ID, char *new_user, char *class) {
     }
     mysql_real_escape_string(&mysql, ename, new_user, strlen(new_user));
 
-    snprintf(buf, sizeof(buf), "insert chars values ("
+    snprintf(buf, sizeof(buf), "insert chars (ID,name,class,sID,karma,clan,clan_rank,clan_serial,experience,current_area,allowed_area,creation_time,login_time,logout_time,locked,chr,item,ppd,mirror,current_mirror) values ("
                                "0," // ID
                                "'%s'," // name
                                "%u," // class (aka flags)
