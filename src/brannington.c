@@ -1392,6 +1392,7 @@ void countessa_brannington_driver(int cn, int ret, int lastact) {
                         didsay = 1;
                         break;
                     }
+                    FALLTHROUGH;
                 case 1:
                     if (ppd->countbran_bits & (2 | 8)) {
                         ppd->countessabran_state = 2;
@@ -1541,6 +1542,7 @@ void daughter_brannington_driver(int cn, int ret, int lastact) {
                         didsay = 1;
                         break;
                     }
+                    FALLTHROUGH;
                 case 1:
                     if (ppd->countbran_bits & (4 | 16)) {
                         ppd->daughterbran_state = 2;
@@ -1814,7 +1816,7 @@ void broklin_trade_gold(int cn, int co) {
             *(unsigned int *)(it[in].drdata + 1) -= 1000;
 
             if (*(unsigned int *)(it[in].drdata + 1)) {
-                sprintf(it[in].description, "%d units of %s.", *(unsigned int *)(it[in].drdata + 1), it[in].name);
+                snprintf(it[in].description, sizeof(it[in].description), "%d units of %s.", *(unsigned int *)(it[in].drdata + 1), it[in].name);
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * 25;
             } else {
                 remove_item_char(in);
@@ -1851,7 +1853,7 @@ void broklin_trade_silver(int cn, int co) {
             *(unsigned int *)(it[in].drdata + 1) -= 5000;
 
             if (*(unsigned int *)(it[in].drdata + 1)) {
-                sprintf(it[in].description, "%d units of %s.", *(unsigned int *)(it[in].drdata + 1), it[in].name);
+                snprintf(it[in].description, sizeof(it[in].description), "%d units of %s.", *(unsigned int *)(it[in].drdata + 1), it[in].name);
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * 10;
             } else {
                 remove_item_char(in);

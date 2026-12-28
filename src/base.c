@@ -401,7 +401,7 @@ void macro_driver(int cn, int ret, int lastact) {
             ppd->karma -= 50;
             ppd->nextcheck = realtime + 5 * 60 + RANDOM(5 * 60);
         }
-        sprintf(buf, "%s punished for not answering within 5 minutes by Macro Daemon", ch[co].name);
+        snprintf(buf, sizeof(buf), "%s punished for not answering within 5 minutes by Macro Daemon", ch[co].name);
         punish(0, ch[co].ID, buf);
         dat->state = 0;
         dat->victim++;
@@ -430,7 +430,7 @@ void potion_driver(int in, int cn) {
     }
 
     if ((empty = it[in].drdata[0])) {
-        sprintf(buf, "empty_potion%d", empty);
+        snprintf(buf, sizeof(buf), "empty_potion%d", empty);
         in2 = create_item(buf);
         if (!in2) return;
     }
@@ -626,7 +626,7 @@ void chest_driver(int in, int cn) {
         return;
     }
 
-    sprintf(name, "treasure_%d", nr);
+    snprintf(name, sizeof(name), "treasure_%d", nr);
     in2 = create_item(name);
     if (!in2) {
         elog("treasure_chest item driver: could not create treasure '%s'", name);
@@ -2057,8 +2057,8 @@ void lollipop(int in, int cn) {
 
     give_exp(cn, max(5, level_value(ch[cn].level) / 750));
 
-    if (it[in].drdata[1] == 1) sprintf(it[in].description, "A sweet lollipop. Well, it's already used.");
-    else if (it[in].drdata[1] == 8) sprintf(it[in].description, "A lollipop stick.");
+    if (it[in].drdata[1] == 1) snprintf(it[in].description, sizeof(it[in].description), "A sweet lollipop. Well, it's already used.");
+    else if (it[in].drdata[1] == 8) snprintf(it[in].description, sizeof(it[in].description), "A lollipop stick.");
 
     log_area(ch[cn].x, ch[cn].y, LOG_INFO, cn, 10, "%s licks a lollipop.", ch[cn].name);
 
@@ -2180,7 +2180,7 @@ void xmastree(int in, int cn) {
         break;
     }
 
-    sprintf(it[in2].description, "For %s, from %s. Merry Christmas.", ch[cn].name, god);
+    snprintf(it[in2].description, sizeof(it[in2].description), "For %s, from %s. Merry Christmas.", ch[cn].name, god);
 
     if (give_char_item(cn, in2)) {
         destroy_item(in3);
@@ -3269,7 +3269,7 @@ void set_salt_data(int in) {
     else if (*(unsigned int *)(it[in].drdata + 0) >= 10) it[in].sprite = 13209;
     else it[in].sprite = 13208;
 
-    sprintf(it[in].description, "%d ounces of %s.", *(unsigned int *)(it[in].drdata), it[in].name);
+    snprintf(it[in].description, sizeof(it[in].description), "%d ounces of %s.", *(unsigned int *)(it[in].drdata), it[in].name);
 }
 
 void set_skin1_data(int in) {
@@ -3279,7 +3279,7 @@ void set_skin1_data(int in) {
     else if (*(unsigned int *)(it[in].drdata + 0) >= 2) it[in].sprite = 59656;
     else it[in].sprite = 59655;
 
-    sprintf(it[in].description, "%d %ss.", *(unsigned int *)(it[in].drdata), it[in].name);
+    snprintf(it[in].description, sizeof(it[in].description), "%d %ss.", *(unsigned int *)(it[in].drdata), it[in].name);
 }
 
 void set_skin2_data(int in) {
@@ -3289,7 +3289,7 @@ void set_skin2_data(int in) {
     else if (*(unsigned int *)(it[in].drdata + 0) >= 2) it[in].sprite = 59661;
     else it[in].sprite = 59660;
 
-    sprintf(it[in].description, "%d %ss.", *(unsigned int *)(it[in].drdata), it[in].name);
+    snprintf(it[in].description, sizeof(it[in].description), "%d %ss.", *(unsigned int *)(it[in].drdata), it[in].name);
 }
 
 void nomad_stack(int in, int cn) {
@@ -3666,20 +3666,20 @@ void shrike_amulet_driver(int in, int cn) {
     it[in].sprite = 51617 + it[in].drdata[0];
     switch (it[in].drdata[0]) {
     case 3:
-        sprintf(it[in].name, "Crystal on Chain");
-        sprintf(it[in].description, "A light blue crystal on a silver chain.");
+        snprintf(it[in].name, sizeof(it[in].name), "Crystal on Chain");
+        snprintf(it[in].description, sizeof(it[in].description), "A light blue crystal on a silver chain.");
         break;
     case 5:
-        sprintf(it[in].name, "Crystal on Charm");
-        sprintf(it[in].description, "A light blue crystal on a silver crescent charm.");
+        snprintf(it[in].name, sizeof(it[in].name), "Crystal on Charm");
+        snprintf(it[in].description, sizeof(it[in].description), "A light blue crystal on a silver crescent charm.");
         break;
     case 6:
-        sprintf(it[in].name, "Charm on Chain");
-        sprintf(it[in].description, "A silver crescent charm on a silver chain.");
+        snprintf(it[in].name, sizeof(it[in].name), "Charm on Chain");
+        snprintf(it[in].description, sizeof(it[in].description), "A silver crescent charm on a silver chain.");
         break;
     case 7:
-        sprintf(it[in].name, "Talisman");
-        sprintf(it[in].description, "A silver talisman.");
+        snprintf(it[in].name, sizeof(it[in].name), "Talisman");
+        snprintf(it[in].description, sizeof(it[in].description), "A silver talisman.");
         break;
     }
     ch[cn].flags |= CF_ITEMS;
@@ -3811,8 +3811,8 @@ void set_chip_data(int in, int off) {
     else if (*(unsigned int *)(it[in].drdata + 0) == 2) it[in].sprite = 53008 + off;
     else it[in].sprite = 53007 + off;
 
-    if (*(unsigned int *)(it[in].drdata + 0) > 1) sprintf(it[in].description, "%d %ss.", *(unsigned int *)(it[in].drdata), it[in].name);
-    else sprintf(it[in].description, "%d %s.", *(unsigned int *)(it[in].drdata), it[in].name);
+    if (*(unsigned int *)(it[in].drdata + 0) > 1) snprintf(it[in].description, sizeof(it[in].description), "%d %ss.", *(unsigned int *)(it[in].drdata), it[in].name);
+    else snprintf(it[in].description, sizeof(it[in].description), "%d %s.", *(unsigned int *)(it[in].drdata), it[in].name);
 }
 
 void chip_stack(int in, int cn) {

@@ -3240,8 +3240,8 @@ void james_create_eq(int cn) {
     if (ch[cn].flags & CF_WARRIOR) ws = min(10, ch[cn].value[1][V_SWORD] / 10 + 1);
     else ws = min(10, ch[cn].value[1][V_DAGGER] / 10 + 1);
 
-    if (as) sprintf(buf, "armor%dq3", as);
-    else sprintf(buf, "vest");
+    if (as) snprintf(buf, sizeof(buf), "armor%dq3", as);
+    else snprintf(buf, sizeof(buf), "vest");
     if ((in = ch[cn].item[WN_BODY])) destroy_item(in);
     in = ch[cn].item[WN_BODY] = create_item(buf);
     it[in].mod_index[3] = V_WIS;
@@ -3252,8 +3252,8 @@ void james_create_eq(int cn) {
     it[in].mod_value[2] = ch[cn].level / 5;
     it[in].carried = cn;
 
-    if (as) sprintf(buf, "helmet%dq3", as);
-    else sprintf(buf, "green_hat");
+    if (as) snprintf(buf, sizeof(buf), "helmet%dq3", as);
+    else snprintf(buf, sizeof(buf), "green_hat");
     if ((in = ch[cn].item[WN_HEAD])) destroy_item(in);
     in = ch[cn].item[WN_HEAD] = create_item(buf);
     it[in].mod_index[3] = V_STR;
@@ -3264,8 +3264,8 @@ void james_create_eq(int cn) {
     it[in].mod_value[2] = ch[cn].level / 5;
     it[in].carried = cn;
 
-    if (as) sprintf(buf, "sleeves%dq3", as);
-    else sprintf(buf, "bracelet");
+    if (as) snprintf(buf, sizeof(buf), "sleeves%dq3", as);
+    else snprintf(buf, sizeof(buf), "bracelet");
     if ((in = ch[cn].item[WN_ARMS])) destroy_item(in);
     in = ch[cn].item[WN_ARMS] = create_item(buf);
     it[in].mod_index[3] = V_ATTACK;
@@ -3276,8 +3276,8 @@ void james_create_eq(int cn) {
     it[in].mod_value[2] = ch[cn].level / 5;
     it[in].carried = cn;
 
-    if (as) sprintf(buf, "leggings%dq3", as);
-    else sprintf(buf, "trousers");
+    if (as) snprintf(buf, sizeof(buf), "leggings%dq3", as);
+    else snprintf(buf, sizeof(buf), "trousers");
     if ((in = ch[cn].item[WN_LEGS])) destroy_item(in);
     in = ch[cn].item[WN_LEGS] = create_item(buf);
     it[in].mod_index[3] = V_BLESS;
@@ -3288,8 +3288,8 @@ void james_create_eq(int cn) {
     it[in].mod_value[2] = ch[cn].level / 5;
     it[in].carried = cn;
 
-    if (ch[cn].flags & CF_WARRIOR) sprintf(buf, "sword%dq3", ws);
-    else sprintf(buf, "dagger%dq3", ws);
+    if (ch[cn].flags & CF_WARRIOR) snprintf(buf, sizeof(buf), "sword%dq3", ws);
+    else snprintf(buf, sizeof(buf), "dagger%dq3", ws);
     if ((in = ch[cn].item[WN_RHAND])) destroy_item(in);
     in = ch[cn].item[WN_RHAND] = create_item(buf);
     it[in].mod_index[3] = V_IMMUNITY;

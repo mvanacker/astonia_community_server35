@@ -35,11 +35,11 @@ static char *prof_title(int p, int v) {
     return "a master ";
 }
 
-int show_prof_info(int cn, int co, char *buf) {
+int show_prof_info(int cn, int co, char *buf, size_t size) {
     int n, len = 0;
 
     for (n = 0; n < P_MAX; n++) {
-        if (ch[co].prof[n]) len += sprintf(buf + len, "%s is %s%s. ", Hename(co), prof_title(n, ch[co].prof[n]), prof[n].name);
+        if (ch[co].prof[n]) len = sapp(buf, size, len, "%s is %s%s. ", Hename(co), prof_title(n, ch[co].prof[n]), prof[n].name);
     }
 
     return len;

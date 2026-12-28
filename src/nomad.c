@@ -166,7 +166,7 @@ void set_salt_data(int in) {
     else if (*(unsigned int *)(it[in].drdata + 0) >= 10) it[in].sprite = 13209;
     else it[in].sprite = 13208;
 
-    sprintf(it[in].description, "%d ounces of %s.", *(unsigned int *)(it[in].drdata), it[in].name);
+    snprintf(it[in].description, sizeof(it[in].description), "%d ounces of %s.", *(unsigned int *)(it[in].drdata), it[in].name);
 }
 
 void remove_salt(int cn, int val) {

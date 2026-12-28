@@ -354,7 +354,7 @@ void warpkeyspawn_driver(int in, int cn) {
         return;
     }
 
-    sprintf(buf, "warped_teleport_key%d", it[in].drdata[0]);
+    snprintf(buf, sizeof(buf), "warped_teleport_key%d", it[in].drdata[0]);
     in2 = create_item(buf);
 
     if (!in2) {
@@ -681,8 +681,8 @@ int warpkeydoor_driver(int in, int cn) {
     if (teleport_char_driver(cn, it[in].x + dx, it[in].y + dy)) {
 
         cnt = *(unsigned int *)(it[in2].drdata + 0) = *(unsigned int *)(it[in2].drdata + 0) - 1;
-        if (cnt > 1) sprintf(it[in2].description, "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in2].drdata + 0)));
-        else if (cnt > 0) sprintf(it[in2].description, "A key from Rodney's Warped World.");
+        if (cnt > 1) snprintf(it[in2].description, sizeof(it[in2].description), "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in2].drdata + 0)));
+        else if (cnt > 0) snprintf(it[in2].description, sizeof(it[in2].description), "A key from Rodney's Warped World.");
         else {
             remove_item_char(in2);
             destroy_item(in2);
@@ -818,14 +818,14 @@ int give_key(int cn, int cnt) {
     for (n = 30; n < INVENTORYSIZE; n++) {
         if ((in = ch[cn].item[n]) && it[in].driver == IDR_RWWKEY) {
             *(unsigned int *)(it[in].drdata + 0) += cnt;
-            sprintf(it[in].description, "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
+            snprintf(it[in].description, sizeof(it[in].description), "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
             return 1;
         }
     }
     in = create_item("warped_door_key");
     *(unsigned int *)(it[in].drdata + 0) = cnt;
-    if (cnt > 1) sprintf(it[in].description, "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
-    else sprintf(it[in].description, "A key from Rodney's Warped World.");
+    if (cnt > 1) snprintf(it[in].description, sizeof(it[in].description), "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
+    else snprintf(it[in].description, sizeof(it[in].description), "A key from Rodney's Warped World.");
 
     return give_char_item(cn, in);
 }
@@ -979,11 +979,11 @@ void collect_keys(int in, int cn) {
         *(unsigned int *)(it[in].drdata + 0) = a;
         *(unsigned int *)(it[in2].drdata + 0) = b;
 
-        if (a == 1) sprintf(it[in].description, "A key from Rodney's Warped World.");
-        else sprintf(it[in].description, "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
+        if (a == 1) snprintf(it[in].description, sizeof(it[in].description), "A key from Rodney's Warped World.");
+        else snprintf(it[in].description, sizeof(it[in].description), "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
 
-        if (b == 1) sprintf(it[in2].description, "A key from Rodney's Warped World.");
-        else sprintf(it[in2].description, "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in2].drdata + 0)));
+        if (b == 1) snprintf(it[in2].description, sizeof(it[in2].description), "A key from Rodney's Warped World.");
+        else snprintf(it[in2].description, sizeof(it[in2].description), "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in2].drdata + 0)));
 
         if (ch[cn].flags & CF_PLAYER) dlog(cn, in2, "took from splitting keys (%s %s)", bignumber(a), bignumber(b));
         ch[cn].citem = in2;
@@ -1001,7 +1001,7 @@ void collect_keys(int in, int cn) {
 
     *(unsigned int *)(it[in].drdata + 0) += *(unsigned int *)(it[in2].drdata + 0);
     it[in].value += it[in2].value;
-    sprintf(it[in].description, "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
+    snprintf(it[in].description, sizeof(it[in].description), "%s keys from Rodney's Warped World.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
     log_char(cn, LOG_SYSTEM, 0, "%s keys.", bignumber(*(unsigned int *)(it[in].drdata + 0)));
 
     if (ch[cn].flags & CF_PLAYER) dlog(cn, in2, "dropped by combining keys");

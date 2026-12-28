@@ -209,7 +209,7 @@ void simple_baddy_driver(int cn, int ret, int lastact) {
 
         if (spell_self_driver(cn)) return;
 
-        if (abs(ch[cn].x - ch[cn].tmpx) >= dat->scavenger || abs(ch[cn].y - ch[cn].tmpy) >= dat->scavenger) {
+        if (abs((int)ch[cn].x - (int)ch[cn].tmpx) >= dat->scavenger || abs((int)ch[cn].y - (int)ch[cn].tmpy) >= dat->scavenger) {
             dat->dir = 0;
             if (dat->notsecure) {
                 if (move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, dat->mindist)) return;
@@ -232,7 +232,7 @@ void simple_baddy_driver(int cn, int ret, int lastact) {
 
         dx2offset(dat->dir, &x, &y, NULL);
 
-        if (abs(ch[cn].x + x - ch[cn].tmpx) < dat->scavenger && abs(ch[cn].y + y - ch[cn].tmpy) < dat->scavenger && do_walk(cn, dat->dir)) {
+        if (abs((int)ch[cn].x + x - (int)ch[cn].tmpx) < dat->scavenger && abs((int)ch[cn].y + y - (int)ch[cn].tmpy) < dat->scavenger && do_walk(cn, dat->dir)) {
             fight_driver_set_home(cn, ch[cn].x, ch[cn].y);
             return;
         } else dat->dir = 0;

@@ -332,7 +332,7 @@ void tunneldoor(int in, int cn) {
                     it[in2].sprite = 0;
                     build_fighter(it[in2].x, it[in2].y, creeper_tab[ppd->clevel - 10], ppd->clevel);
                 } else if (it[in2].driver == IDR_TUNNELDOOR && (it[in2].drdata[0] == 2 || it[in2].drdata[0] == 3)) {
-                    sprintf(it[in2].name, "Column %d, used %d times", ppd->clevel, ppd->used[ppd->clevel]);
+                    snprintf(it[in2].name, sizeof(it[in2].name), "Column %d, used %d times", ppd->clevel, ppd->used[ppd->clevel]);
                 } else if (it[in2].driver == IDR_TUNNELDOOR2) {
                     it[in2].sprite = 0;
                     map[m].fsprite = 59791;

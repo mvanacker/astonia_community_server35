@@ -575,6 +575,7 @@ void questlog_reopen(int cn, int qnr) {
         break;
     case 36:
         ret = 0;
+        FALLTHROUGH; // as before; possibly a missing break
     case 37:
         ret = questlog_reopen_q35(cn, 7, quest);
         break;
@@ -634,7 +635,7 @@ void questlog_reopen(int cn, int qnr) {
 int destroy_item_from_body(int cn, int IID) {
     char buf[80];
 
-    sprintf(buf, "%10dX%10d", ch[cn].ID, IID);
+    snprintf(buf, sizeof(buf), "%10dX%10d", ch[cn].ID, IID);
     server_chat(1036, buf);
 
     return 1;

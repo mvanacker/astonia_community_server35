@@ -264,16 +264,16 @@ int do_story(int cn, int co, struct sidestory_ppd *ppd, struct story_npc *me, st
 
     for (n = 0; story[n].text; n++) {
         if (story[n].state == me->state && check_story_special(cn, co, ppd, me, story, n, story[n].opt)) {
-            pos += sprintf(buf + pos, story[n].text, ch[co].name);
+            pos = sapp(buf, ASIZE(buf), pos, story[n].text, ch[co].name);
             if (story[n].a[0].text) {
-                pos += sprintf(buf + pos, " [ ");
+                pos = sapp(buf, ASIZE(buf), pos, " [ ");
                 for (m = 0; story[n].a[m].text; m++) {
-                    if (m > 0) pos += sprintf(buf + pos, " / ");
-                    pos += sprintf(buf + pos, "\260c4");
-                    pos += sprintf(buf + pos, story[n].a[m].text, ch[cn].name);
-                    pos += sprintf(buf + pos, "\260c0");
+                    if (m > 0) pos = sapp(buf, ASIZE(buf), pos, " / ");
+                    pos = sapp(buf, ASIZE(buf), pos, "\260c4");
+                    pos = sapp(buf, ASIZE(buf), pos, story[n].a[m].text, ch[cn].name);
+                    pos = sapp(buf, ASIZE(buf), pos, "\260c0");
                 }
-                pos += sprintf(buf + pos, " ]");
+                pos = sapp(buf, ASIZE(buf), pos, " ]");
                 me->last_say = realtime;
                 say(cn, "%s", buf);
                 do_story_special(cn, co, ppd, me, story, n, story[n].opt);
@@ -320,7 +320,7 @@ int hear_story(int cn, int co, struct sidestory_ppd *ppd, struct story_npc *me, 
     for (n = 0; story[n].text; n++) {
         if (story[n].state == me->state && check_story_special(cn, co, ppd, me, story, n, story[n].opt)) {
             for (m = 0; story[n].a[m].text; m++) {
-                sprintf(buf, story[n].a[m].text, ch[cn].name);
+                snprintf(buf, sizeof(buf), story[n].a[m].text, ch[cn].name);
                 if (strcasestr(text, buf)) {
                     me->state = story[n].a[m].nextstate;
                     me->last_say = 0;
@@ -448,7 +448,7 @@ int ruby_create_item(struct ruby_aston_npc *me) {
     calculate_complexity(in);
 
     strcpy(it[in].name, name);
-    sprintf(it[in].description, "A %s, bearing the inscription 'Ruby'.", desc);
+    snprintf(it[in].description, sizeof(it[in].description), "A %s, bearing the inscription 'Ruby'.", desc);
 
     return in;
 }

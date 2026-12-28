@@ -393,6 +393,7 @@ void gate_welcome_driver(int cn, int ret, int lastact) {
                         ppd->welcome_state = 4;
                         didsay = 1;
                     }
+                    FALLTHROUGH;
                 case 3:
                     if (!teleport_next_lab(co, 0)) ppd->welcome_state++; // fall through intended
                     else break;
@@ -687,7 +688,7 @@ void gate_fight_dead(int cn, int co) {
         ch[co].value[1][V_RAGE] = 1;
         log_char(co, LOG_SYSTEM, 0, "You are an Arch-Warrior now.");
 
-        sprintf(buf, "0000000000\260c10Grats: %s is an Arch-Warrior now!", ch[co].name);
+        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is an Arch-Warrior now!", ch[co].name);
         server_chat(6, buf);
 
         dlog(co, 0, "turned arch-warrior");
@@ -698,7 +699,7 @@ void gate_fight_dead(int cn, int co) {
         ch[co].value[1][V_DURATION] = 1;
         log_char(co, LOG_SYSTEM, 0, "You are an Arch-Mage now.");
 
-        sprintf(buf, "0000000000\260c10Grats: %s is an Arch-Mage now!", ch[co].name);
+        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is an Arch-Mage now!", ch[co].name);
         server_chat(6, buf);
 
         dlog(co, 0, "turned arch-mage");
@@ -709,7 +710,7 @@ void gate_fight_dead(int cn, int co) {
         ch[co].flags |= CF_ARCH;
         log_char(co, LOG_SYSTEM, 0, "You are an Arch-Seyan'Du now.");
 
-        sprintf(buf, "0000000000\260c10Grats: %s is an Arch-Seyan'Du now!", ch[co].name);
+        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is an Arch-Seyan'Du now!", ch[co].name);
         server_chat(6, buf);
 
         dlog(co, 0, "turned arch-seyan");
@@ -718,7 +719,7 @@ void gate_fight_dead(int cn, int co) {
         turn_seyan(co);
         log_char(co, LOG_SYSTEM, 0, "You are a Seyan'Du now.");
 
-        sprintf(buf, "0000000000\260c10Grats: %s is a Seyan'Du now!", ch[co].name);
+        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a Seyan'Du now!", ch[co].name);
         server_chat(6, buf);
 
         dlog(co, 0, "turned seyan");

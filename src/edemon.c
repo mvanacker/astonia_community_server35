@@ -326,7 +326,7 @@ void edemongate_driver(int in, int cn) {
             ser = *(unsigned short *)(it[in].drdata + 6 + n * 4);
 
             if (!co || !ch[co].flags || (unsigned short)ch[co].serial != (unsigned short)ser) {
-                sprintf(name, "edemon2s");
+                snprintf(name, sizeof(name), "edemon2s");
                 co = create_char(name, 0);
                 if (!co) break;
 

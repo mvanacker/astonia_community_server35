@@ -884,8 +884,8 @@ int fight_driver_dist_from_home(int cn, int co) {
         dx = abs(ch[co].x - dat->home_x);
         dy = abs(ch[co].y - dat->home_y);
     } else {
-        dx = abs(ch[co].x - ch[cn].tmpx);
-        dy = abs(ch[co].y - ch[cn].tmpy);
+        dx = abs((int)ch[co].x - (int)ch[cn].tmpx);
+        dy = abs((int)ch[co].y - (int)ch[cn].tmpy);
     }
 
     if (dx > dy) return (dx << 1) + dy;
@@ -1759,8 +1759,8 @@ int fight_driver_reset(int cn) {
 int dist_from_home(int cn, int co) {
     int dx, dy;
 
-    dx = abs(ch[co].x - ch[cn].tmpx);
-    dy = abs(ch[co].y - ch[cn].tmpy);
+    dx = abs((int)ch[co].x - (int)ch[cn].tmpx);
+    dy = abs((int)ch[co].y - (int)ch[cn].tmpy);
 
     if (dx > dy) return (dx << 1) + dy;
     else return (dy << 1) + dx;

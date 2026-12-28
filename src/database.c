@@ -107,7 +107,7 @@ static pthread_t db_tid;
 static pthread_mutex_t data_mutex;
 static pthread_mutex_t server_mutex;
 
-volatile static int db_thread_quit = 0;
+static volatile int db_thread_quit = 0;
 volatile int global_online;
 
 unsigned int query_cnt = 0, query_long = 0, query_long_max = 0;
@@ -138,7 +138,7 @@ int mysql_query_con(MYSQL *my, const char *query) {
             mysql_real_connect(my, config_data.dbhost, config_data.dbuser, config_data.dbpass, config_data.dbname, 0, NULL, 0);
         } else if (err == ER_NO_SUCH_TABLE) { // is this still needed? We are logging in with the correct database set already?
             elog("wrong database: %s", mysql_error(my));
-            sprintf(buf, "use %s", config_data.dbname);
+            snprintf(buf, sizeof(buf), "use %s", config_data.dbname);
             mysql_query(my, buf);
         } else break;
     }
@@ -235,21 +235,21 @@ int init_database(void) {
     }
 
     // sweep database, remove all players marked as online here. we're just starting, there shouldnt be any...
-    sprintf(buf, "update chars set current_area=0,current_mirror=0 where current_area=%d and current_mirror=%d", areaID, areaM);
+    snprintf(buf, sizeof(buf), "update chars set current_area=0,current_mirror=0 where current_area=%d and current_mirror=%d", areaID, areaM);
     if (mysql_query(&mysql, buf)) {
         elog("Could not sweep database: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     xlog("sweep_database: removed %lld characters", mysql_affected_rows(&mysql));
 
-    sprintf(buf, "update depot set area=-1,mirror=-1,cID=-1 where area=%d and mirror=%d", areaID, areaM);
+    snprintf(buf, sizeof(buf), "update depot set area=-1,mirror=-1,cID=-1 where area=%d and mirror=%d", areaID, areaM);
     if (mysql_query(&mysql, buf)) {
         elog("Could not sweep database(2): Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     xlog("sweep_database: removed %lld depots", mysql_affected_rows(&mysql));
 
-    sprintf(buf, "update area set players=0 where ID=%d and mirror=%d", areaID, areaM);
+    snprintf(buf, sizeof(buf), "update area set players=0 where ID=%d and mirror=%d", areaID, areaM);
     if (mysql_query(&mysql, buf)) {
         elog("Could not reset area online count: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -360,7 +360,7 @@ void save_depot(int sID, struct depot_ppd *dat, int cID, int leaving) {
 
     if (dat->lastsave == dat->changes) {
         if (leaving) {
-            sprintf(query, "update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", sID, areaID, areaM, cID);
+            snprintf(query, sizeof(query), "update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", sID, areaID, areaM, cID);
             if (!add_query(DT_QUERY, query, "save_depot", 0)) elog("Failed to update (small) depot (sID=%d) on logout", sID);
         }
         return;
@@ -369,8 +369,8 @@ void save_depot(int sID, struct depot_ppd *dat, int cID, int leaving) {
 
     compress_escape_string(&mysql, buf, (unsigned char *)dat, sizeof(struct depot_ppd), &xlen);
 
-    if (leaving) sprintf(query, "update depot set data=\"%s\",area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
-    else sprintf(query, "update depot set data=\"%s\" where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
+    if (leaving) snprintf(query, sizeof(query), "update depot set data=\"%s\",area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
+    else snprintf(query, sizeof(query), "update depot set data=\"%s\" where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
     if (!add_query(DT_QUERY, query, "save_depot", 0)) elog("Failed to update depot (sID=%d) on logout", sID);
 }
 
@@ -431,36 +431,36 @@ int save_char(int cn, int area) {
     // the data if the character already left our area (needed because this is a delayed write)
 
     if (!area) { // just a data backup.
-        sprintf(buf, "update chars set chr='%s',item='%s',ppd='%s',class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
-                cbuf,
-                ibuf,
-                dbuf,
-                (unsigned int)(ch[cn].flags & 0x0fffffff),
-                ch[cn].clan,
-                ch[cn].clan_rank,
-                ch[cn].clan_serial,
-                max(ch[cn].exp, ch[cn].exp_used),
-                ch[cn].mirror,
-                ch[cn].ID,
-                areaID,
-                areaM);
+        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
+                 cbuf,
+                 ibuf,
+                 dbuf,
+                 (unsigned int)(ch[cn].flags & 0x0fffffff),
+                 ch[cn].clan,
+                 ch[cn].clan_rank,
+                 ch[cn].clan_serial,
+                 max(ch[cn].exp, ch[cn].exp_used),
+                 ch[cn].mirror,
+                 ch[cn].ID,
+                 areaID,
+                 areaM);
         save_char_cnt++;
     } else { // logout
-        sprintf(buf, "update chars set chr='%s',item='%s',ppd='%s',current_area=0,current_mirror=0,allowed_area=%d,logout_time=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
-                cbuf,
-                ibuf,
-                dbuf,
-                area,
-                time_now,
-                (unsigned int)(ch[cn].flags & 0x0fffffff),
-                ch[cn].clan,
-                ch[cn].clan_rank,
-                ch[cn].clan_serial,
-                max(ch[cn].exp, ch[cn].exp_used),
-                ch[cn].mirror,
-                ch[cn].ID,
-                areaID,
-                areaM);
+        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',current_area=0,current_mirror=0,allowed_area=%d,logout_time=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
+                 cbuf,
+                 ibuf,
+                 dbuf,
+                 area,
+                 time_now,
+                 (unsigned int)(ch[cn].flags & 0x0fffffff),
+                 ch[cn].clan,
+                 ch[cn].clan_rank,
+                 ch[cn].clan_serial,
+                 max(ch[cn].exp, ch[cn].exp_used),
+                 ch[cn].mirror,
+                 ch[cn].ID,
+                 areaID,
+                 areaM);
         exit_char_cnt++;
     }
 
@@ -480,7 +480,7 @@ int release_char(int cn) {
 
     xlog("release char %s (%d, ID=%d)", ch[cn].name, cn, ch[cn].ID);
 
-    sprintf(buf, "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
+    snprintf(buf, sizeof(buf), "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
     if (!add_query(DT_QUERY, buf, "release_char", 0)) {
         elog("Failed to release char %s (ID=%d) on logout", ch[cn].name, ch[cn].ID);
         return 0;
@@ -494,7 +494,7 @@ int release_char_nolock(int cn) {
 
     xlog("release char %s (%d, ID=%d)", ch[cn].name, cn, ch[cn].ID);
 
-    sprintf(buf, "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
+    snprintf(buf, sizeof(buf), "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
     if (!add_query(DT_QUERY, buf, "release_char", 1)) {
         elog("Failed to release char %s (ID=%d) on logout", ch[cn].name, ch[cn].ID);
         return 0;
@@ -527,21 +527,21 @@ void area_alive(int godown) {
     last_transfer = sent_bytes_raw + rec_bytes_raw;
 
     if (!godown) {
-        sprintf(buf, "update area set alive_time=%d,idle=%d,players=%d,server=%u,port=%d,bps=%d,mem_usage=%d,last_error=%d where ID=%d and mirror=%d",
-                time_now,
-                server_idle,
-                online,
-                serverID,
-                server_port,
-                bps,
-                mmem_usage,
-                last_error,
-                areaID,
-                areaM);
+        snprintf(buf, sizeof(buf), "update area set alive_time=%d,idle=%d,players=%d,server=%u,port=%d,bps=%d,mem_usage=%d,last_error=%d where ID=%d and mirror=%d",
+                 time_now,
+                 server_idle,
+                 online,
+                 serverID,
+                 server_port,
+                 bps,
+                 mmem_usage,
+                 last_error,
+                 areaID,
+                 areaM);
     } else {
-        sprintf(buf, "update area set alive_time=0,idle=0,players=0,server=0,port=0,bps=0,mem_usage=0,last_error=0 where ID=%d and mirror=%d",
-                areaID,
-                areaM);
+        snprintf(buf, sizeof(buf), "update area set alive_time=0,idle=0,players=0,server=0,port=0,bps=0,mem_usage=0,last_error=0 where ID=%d and mirror=%d",
+                 areaID,
+                 areaM);
     }
 
     if (!add_query(DT_QUERY, buf, "area_alive", 0)) {
@@ -576,7 +576,7 @@ void log_dc(int cn) {
         return;
     }
 
-    sprintf(buf, "update chars set logout_time=%d where ID=%d", time_now, ch[cn].ID);
+    snprintf(buf, sizeof(buf), "update chars set logout_time=%d where ID=%d", time_now, ch[cn].ID);
     add_query(DT_QUERY, buf, "log_dc", 0);
 }
 
@@ -586,7 +586,7 @@ int add_task(void *task, int len) {
 
     mysql_real_escape_string(&mysql, data, task, len);
 
-    sprintf(buf, "insert into task values(0,'%s')", data);
+    snprintf(buf, sizeof(buf), "insert into task values(0,'%s')", data);
 
     if (!add_query(DT_QUERY, buf, "add_task", 0)) {
         elog("Failed to add task");
@@ -627,36 +627,36 @@ int dlog(int cn, int in, char *format, ...) {
     va_end(args);
 
     if (cn) {
-        if ((ch[cn].flags & CF_PLAYER) && (nr = ch[cn].player) && (addr = get_player_addr(nr))) sprintf(pbuf, ",IP=%u.%u.%u.%u", (addr >> 0) & 255, (addr >> 8) & 255, (addr >> 16) & 255, (addr >> 24) & 255);
+        if ((ch[cn].flags & CF_PLAYER) && (nr = ch[cn].player) && (addr = get_player_addr(nr))) snprintf(pbuf, sizeof(pbuf), ",IP=%u.%u.%u.%u", (addr >> 0) & 255, (addr >> 8) & 255, (addr >> 16) & 255, (addr >> 24) & 255);
         else pbuf[0] = 0;
-        sprintf(ibuf, " [name=%s,level=%d,saves=%d,hp=%d,end=%d,mana=%d,exp=%d,gold=%d,pos=%d,%d%s]",
-                ch[cn].name,
-                ch[cn].level,
-                ch[cn].saves,
-                ch[cn].hp / POWERSCALE,
-                ch[cn].endurance / POWERSCALE,
-                ch[cn].mana / POWERSCALE,
-                ch[cn].exp,
-                ch[cn].gold,
-                ch[cn].x,
-                ch[cn].y,
-                pbuf);
+        snprintf(ibuf, sizeof(ibuf), " [name=%s,level=%d,saves=%d,hp=%d,end=%d,mana=%d,exp=%d,gold=%d,pos=%d,%d%s]",
+                 ch[cn].name,
+                 ch[cn].level,
+                 ch[cn].saves,
+                 ch[cn].hp / POWERSCALE,
+                 ch[cn].endurance / POWERSCALE,
+                 ch[cn].mana / POWERSCALE,
+                 ch[cn].exp,
+                 ch[cn].gold,
+                 ch[cn].x,
+                 ch[cn].y,
+                 pbuf);
     }
     if (in) {
-        sprintf(xbuf, " [name=%s, desc=%s, value=%d, sprite=%d, driver=%d, ID=%X, mods=(%d:%d, %d:%d, %d:%d, %d:%d, %d:%d), complex=%d, quality=%d]",
-                it[in].name,
-                it[in].description,
-                it[in].value,
-                it[in].sprite,
-                it[in].driver,
-                it[in].ID,
-                it[in].mod_index[0], it[in].mod_value[0],
-                it[in].mod_index[1], it[in].mod_value[1],
-                it[in].mod_index[2], it[in].mod_value[2],
-                it[in].mod_index[3], it[in].mod_value[3],
-                it[in].mod_index[4], it[in].mod_value[4],
-                it[in].complexity,
-                it[in].quality);
+        snprintf(xbuf, sizeof(xbuf), " [name=%s, desc=%s, value=%d, sprite=%d, driver=%d, ID=%X, mods=(%d:%d, %d:%d, %d:%d, %d:%d, %d:%d), complex=%d, quality=%d]",
+                 it[in].name,
+                 it[in].description,
+                 it[in].value,
+                 it[in].sprite,
+                 it[in].driver,
+                 it[in].ID,
+                 it[in].mod_index[0], it[in].mod_value[0],
+                 it[in].mod_index[1], it[in].mod_value[1],
+                 it[in].mod_index[2], it[in].mod_value[2],
+                 it[in].mod_index[3], it[in].mod_value[3],
+                 it[in].mod_index[4], it[in].mod_value[4],
+                 it[in].complexity,
+                 it[in].quality);
     }
     ilog("sID=%d: %s%s%s", cn ? ch[cn].sID : 0, tbuf, ibuf, xbuf);
 
@@ -672,7 +672,7 @@ int add_note(int sID, int kind, char *desc, ...) {
     vsnprintf(buf, 900, desc, args);
     va_end(args);
 
-    sprintf(buf2, "insert into sub_note values(0,%d,%d,%d,'%s')", sID, kind, time_now, buf);
+    snprintf(buf2, sizeof(buf2), "insert into sub_note values(0,%d,%d,%d,'%s')", sID, kind, time_now, buf);
     return add_query(DT_QUERY, buf2, "add_note", 0);
 }
 
@@ -686,13 +686,13 @@ int add_clanlog(int clan, int serial, int cID, int prio, char *format, ...) {
 
     mysql_real_escape_string(&mysql, ebuf, buf, strlen(buf));
 
-    sprintf(qbuf, "insert into clanlog values(0,%d,%d,%d,%d,%d,'%s')",
-            time_now,
-            clan,
-            serial,
-            cID,
-            prio,
-            ebuf);
+    snprintf(qbuf, sizeof(qbuf), "insert into clanlog values(0,%d,%d,%d,%d,%d,'%s')",
+             time_now,
+             clan,
+             serial,
+             cID,
+             prio,
+             ebuf);
     return add_query(DT_QUERY, qbuf, "add_clanlog", 0);
 }
 //select 278527,clan,serial,time,content from clanlog where time>=1055577172 and time<=1059173572 and clan=14 and serial=15 and cID=104665
@@ -700,33 +700,33 @@ int lookup_clanlog(int cnID, int clan, int serial, int coID, int prio, int from_
     char buf[512];
     int len;
 
-    len = sprintf(buf, "select %d,clan,serial,time,content from clanlog where time>=%d and time<=%d", cnID, from_time, to_time);
-    if (clan) len += sprintf(buf + len, " and clan=%d", clan);
-    if (serial) len += sprintf(buf + len, " and serial=%d", serial);
-    if (coID) len += sprintf(buf + len, " and cID=%d", coID);
-    if (prio) len += sprintf(buf + len, " and prio<=%d", prio);
-    len += sprintf(buf + len, " order by time limit 51");
+    len = snprintf(buf, sizeof(buf), "select %d,clan,serial,time,content from clanlog where time>=%d and time<=%d", cnID, from_time, to_time);
+    if (clan) len = sapp(buf, ASIZE(buf), len, " and clan=%d", clan);
+    if (serial) len = sapp(buf, ASIZE(buf), len, " and serial=%d", serial);
+    if (coID) len = sapp(buf, ASIZE(buf), len, " and cID=%d", coID);
+    if (prio) len = sapp(buf, ASIZE(buf), len, " and prio<=%d", prio);
+    len = sapp(buf, ASIZE(buf), len, " order by time limit 51");
 
     return add_query(DT_CLANLOG, buf, "lookup_clanlog", 0);
 }
 
 int exterminate(int masterID, int victimID, char *desc) {
     char buf[80];
-    sprintf(buf, "%010d:%010d", masterID, victimID);
+    snprintf(buf, sizeof(buf), "%010d:%010d", masterID, victimID);
 
     return add_query(DT_EXTERMINATE, buf, desc, 0);
 }
 
 int punish(int masterID, int victimID, char *desc) {
     char buf[80];
-    sprintf(buf, "%010d:%010d", masterID, victimID);
+    snprintf(buf, sizeof(buf), "%010d:%010d", masterID, victimID);
 
     return add_query(DT_PUNISH, buf, desc, 0);
 }
 
 int warn(int masterID, int victimID, char *desc) {
     char buf[80];
-    sprintf(buf, "%010d:%010d", masterID, victimID);
+    snprintf(buf, sizeof(buf), "%010d:%010d", masterID, victimID);
 
     return add_query(DT_WARN, buf, desc, 0);
 }
@@ -734,7 +734,7 @@ int warn(int masterID, int victimID, char *desc) {
 int rescue_char(int ID) {
     char buf[80];
 
-    sprintf(buf, "%d", ID);
+    snprintf(buf, sizeof(buf), "%d", ID);
 
     return add_query(DT_RESCUE, buf, "rescue char", 0);
 }
@@ -742,10 +742,10 @@ int rescue_char(int ID) {
 int load_depot_for_char(int cID, int sID) {
     char buf[80], buf2[80], buf3[80];
 
-    sprintf(buf, "%d", cID);
-    sprintf(buf2, "%d", sID);
+    snprintf(buf, sizeof(buf), "%d", cID);
+    snprintf(buf2, sizeof(buf2), "%d", sID);
 
-    sprintf(buf3, "%10d:%10d", sID, cID);
+    snprintf(buf3, sizeof(buf3), "%10d:%10d", sID, cID);
     server_chat(1039, buf3);
 
     return add_query(DT_LOADDEPOT, buf, buf2, 0);
@@ -754,7 +754,7 @@ int load_depot_for_char(int cID, int sID) {
 int do_rename(int masterID, char *from, char *to) {
     char buf[256];
 
-    sprintf(buf, "%10d:%s", masterID, to);
+    snprintf(buf, sizeof(buf), "%10d:%s", masterID, to);
 
     return add_query(DT_RENAME, from, buf, 0);
 }
@@ -762,14 +762,14 @@ int do_rename(int masterID, char *from, char *to) {
 int do_lockname(int masterID, char *from) {
     char buf[256];
 
-    sprintf(buf, "%10d", masterID);
+    snprintf(buf, sizeof(buf), "%10d", masterID);
 
     return add_query(DT_LOCKNAME, from, buf, 0);
 }
 int do_unlockname(int masterID, char *from) {
     char buf[256];
 
-    sprintf(buf, "%10d", masterID);
+    snprintf(buf, sizeof(buf), "%10d", masterID);
 
     return add_query(DT_UNLOCKNAME, from, buf, 0);
 }
@@ -789,15 +789,15 @@ int query_name(char *name) {
 int query_ID(unsigned int ID) {
     char buf[80];
 
-    sprintf(buf, "%u", ID);
+    snprintf(buf, sizeof(buf), "%u", ID);
     return add_query(DT_LOOKUP_ID, buf, "lookup ID", 0);
 }
 
 int lastseen(int uID, int rID) {
     char op1[80], op2[80];
 
-    sprintf(op1, "%d", uID);
-    sprintf(op2, "%d", rID);
+    snprintf(op1, sizeof(op1), "%d", uID);
+    snprintf(op2, sizeof(op2), "%d", rID);
 
     return add_query(DT_LASTSEEN, op1, op2, 0);
 }
@@ -805,8 +805,8 @@ int lastseen(int uID, int rID) {
 int readnotes(int masterID, int victimID) {
     char op1[80], op2[80];
 
-    sprintf(op1, "%d", masterID);
-    sprintf(op2, "%d", victimID);
+    snprintf(op1, sizeof(op1), "%d", masterID);
+    snprintf(op2, sizeof(op2), "%d", victimID);
 
     return add_query(DT_READNOTES, op1, op2, 0);
 }
@@ -814,8 +814,8 @@ int readnotes(int masterID, int victimID) {
 int showalts(int masterID, int victimID) {
     char op1[80], op2[80];
 
-    sprintf(op1, "%d", masterID);
-    sprintf(op2, "%d", victimID);
+    snprintf(op1, sizeof(op1), "%d", masterID);
+    snprintf(op2, sizeof(op2), "%d", victimID);
 
     return add_query(DT_SHOWALTS, op1, op2, 0);
 }
@@ -823,7 +823,7 @@ int showalts(int masterID, int victimID) {
 int summary(char *key, int sID) {
     char op2[80];
 
-    sprintf(op2, "%d", sID);
+    snprintf(op2, sizeof(op2), "%d", sID);
 
     return add_query(DT_SUMMARY, key, op2, 0);
 }
@@ -831,8 +831,8 @@ int summary(char *key, int sID) {
 int plrnotes(int victimID, int sID) {
     char op1[80], op2[80];
 
-    sprintf(op1, "%d", victimID);
-    sprintf(op2, "%d", sID);
+    snprintf(op1, sizeof(op1), "%d", victimID);
+    snprintf(op2, sizeof(op2), "%d", sID);
 
     return add_query(DT_PLRNOTES, op1, op2, 0);
 }
@@ -840,7 +840,7 @@ int plrnotes(int victimID, int sID) {
 int karmalog(int masterID) {
     char op1[80];
 
-    sprintf(op1, "%d", masterID);
+    snprintf(op1, sizeof(op1), "%d", masterID);
 
     return add_query(DT_KARMALOG, op1, "karmalog", 0);
 }
@@ -1479,7 +1479,7 @@ void tick_login(void) {
 
         newbie = 1;
 
-        sprintf(buf, "0000000000\260c17%s\260c18, a new player, has entered the game.", login.name);
+        snprintf(buf, sizeof(buf), "0000000000\260c17%s\260c18, a new player, has entered the game.", login.name);
         server_chat(1, buf);
 
     } else { // existing account, retrieve items
@@ -1711,7 +1711,7 @@ static int load_char_pwd(char *pass, int sID, int logout_time, int *ptimeleft) {
     struct tm tm;
 
     //                          0      1     2           3          4          5
-    sprintf(buf, "select password,banned,karma,banned_till,stat_state,login_time from account where ID=%d", sID);
+    snprintf(buf, sizeof(buf), "select password,banned,karma,banned_till,stat_state,login_time from account where ID=%d", sID);
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to select account ID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
         return 1;
@@ -1778,7 +1778,7 @@ static int load_char_pwd(char *pass, int sID, int logout_time, int *ptimeleft) {
     // update summary: accounts_logged_in
     if (!strcmp(stat_state, "Char") || !strcmp(stat_state, "Created")) {
         db_summary("accounts_logged_in", 0);
-        sprintf(buf, "update account set stat_state='Logged' where ID=%d", sID);
+        snprintf(buf, sizeof(buf), "update account set stat_state='Logged' where ID=%d", sID);
         if (mysql_query_con(&mysql, buf))
             elog("Failed to update account ID=%d (1): Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
     }
@@ -1791,7 +1791,7 @@ static int load_char_pwd(char *pass, int sID, int logout_time, int *ptimeleft) {
     if (day1 != day2) db_summary("unique_logins", 0);
 
     // update login_time
-    sprintf(buf, "update account set login_time=%d where ID=%d", time_now, sID);
+    snprintf(buf, sizeof(buf), "update account set login_time=%d where ID=%d", time_now, sID);
     if (mysql_query_con(&mysql, buf))
         elog("Failed to update account ID=%d (2): Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
 
@@ -1814,7 +1814,7 @@ int load_depot(int sID, int cID, struct depot_ppd *dest) {
         return 0;
     }
 
-    sprintf(query, "select data,area,mirror,cID from depot where ID=%d", sID);
+    snprintf(query, sizeof(query), "select data,area,mirror,cID from depot where ID=%d", sID);
     if (mysql_query_con(&mysql, query)) {
         elog("Failed to select depot sID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -1828,7 +1828,7 @@ int load_depot(int sID, int cID, struct depot_ppd *dest) {
     if (mysql_num_rows(result) == 0) {
         mysql_free_result_cnt(result);
         xlog("creating depot for sID=%d", sID);
-        sprintf(query, "insert into depot values (%d,%d,%d,%d,NULL)", sID, areaID, areaM, cID);
+        snprintf(query, sizeof(query), "insert into depot values (%d,%d,%d,%d,NULL)", sID, areaID, areaM, cID);
         if (mysql_query_con(&mysql, query)) {
             elog("Failed to create depot sID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
         }
@@ -1852,7 +1852,7 @@ int load_depot(int sID, int cID, struct depot_ppd *dest) {
     if (row[0]) uncompress_string((unsigned char *)dest, row[0], sizeof(struct depot_ppd));
 
     mysql_free_result_cnt(result);
-    sprintf(query, "update depot set area=%d, mirror=%d, cID=%d where ID=%d", areaID, areaM, cID, sID);
+    snprintf(query, sizeof(query), "update depot set area=%d, mirror=%d, cID=%d where ID=%d", areaID, areaM, cID, sID);
     if (mysql_query_con(&mysql, query)) {
         elog("Failed to update depot sID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -1882,16 +1882,16 @@ void update_global_online(void) {
     mysql_free_result_cnt(result);
 
     // update count
-    sprintf(buf, "update vars set val=%d where name='cur_on'", global_online);
+    snprintf(buf, sizeof(buf), "update vars set val=%d where name='cur_on'", global_online);
     if (mysql_query_con(&mysql, buf))
         elog("update cur_on failed: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
 
     tm = *localtime((time_t *)&time_now);
-    sprintf(date, "D%02d%02d%02d", tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday);
+    snprintf(date, sizeof(date), "D%02d%02d%02d", tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday);
 
     // read PCU
     mysql_query_con(&mysql, "lock table summary write");
-    sprintf(buf, "select PCU from summary where name='%s'", date);
+    snprintf(buf, sizeof(buf), "select PCU from summary where name='%s'", date);
     if (mysql_query_con(&mysql, buf)) {
         elog("update_global: Could not read cur_on: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -1904,14 +1904,14 @@ void update_global_online(void) {
     }
     if ((row = mysql_fetch_row(result)) && row[0]) pcu = atoi(row[0]);
     else {
-        sprintf(buf, "insert summary set name='%s'", date);
+        snprintf(buf, sizeof(buf), "insert summary set name='%s'", date);
         mysql_query(&mysql, buf);
         pcu = 0;
     }
     mysql_free_result_cnt(result);
 
     if (global_online > pcu) {
-        sprintf(buf, "update summary set PCU=%d where name='%s'", global_online, date);
+        snprintf(buf, sizeof(buf), "update summary set PCU=%d where name='%s'", global_online, date);
         if (mysql_query(&mysql, buf)) {
             elog("update summary: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         } else xlog("set PCU to %d", global_online);
@@ -1952,7 +1952,7 @@ static void load_char(char *name, char *password) {
 
     // read the data we need
     //                     0   1    2    3            4            5  6   7      8              9          10    11
-    sprintf(buf, "select sID,chr,item,name,current_area,allowed_area,ID,ppd,mirror,current_mirror,logout_time,class from chars where name='%s'", login.name);
+    snprintf(buf, sizeof(buf), "select sID,chr,item,name,current_area,allowed_area,ID,ppd,mirror,current_mirror,logout_time,class from chars where name='%s'", login.name);
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to select account name=%s: Error: %s (%d)", login.name, mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -2038,7 +2038,7 @@ static void load_char(char *name, char *password) {
     if (allowed != areaID) { // nope, send him to where he belongs
         mysql_free_result_cnt(result);
         if (newmirror) {
-            sprintf(buf, "update chars set mirror=%d where ID=%d", mirror, ID);
+            snprintf(buf, sizeof(buf), "update chars set mirror=%d where ID=%d", mirror, ID);
             mysql_query_con(&mysql, buf);
             save_char_mirror_cnt++;
         }
@@ -2055,7 +2055,7 @@ static void load_char(char *name, char *password) {
         if (current != areaID || current_mirror != areaM) { // online in a different area. send him there.
             mysql_free_result_cnt(result);
             if (newmirror) {
-                sprintf(buf, "update chars set mirror=%d where ID=%d", mirror, ID);
+                snprintf(buf, sizeof(buf), "update chars set mirror=%d where ID=%d", mirror, ID);
                 mysql_query_con(&mysql, buf);
                 save_char_mirror_cnt++;
             }
@@ -2075,7 +2075,7 @@ static void load_char(char *name, char *password) {
     if (areaM != tomirror) {
         mysql_free_result_cnt(result);
         if (newmirror) {
-            sprintf(buf, "update chars set mirror=%d where ID=%d", mirror, ID);
+            snprintf(buf, sizeof(buf), "update chars set mirror=%d where ID=%d", mirror, ID);
             mysql_query_con(&mysql, buf);
             save_char_mirror_cnt++;
         }
@@ -2126,12 +2126,12 @@ static void load_char(char *name, char *password) {
     else login.depot.loaded = 1;
 
     // mark character as online in database
-    sprintf(buf, "update chars set current_area=%d, current_mirror=%d, allowed_area=%d, login_time=%d where ID=%d",
-            areaID,
-            areaM,
-            areaID,
-            time_now,
-            ID);
+    snprintf(buf, sizeof(buf), "update chars set current_area=%d, current_mirror=%d, allowed_area=%d, login_time=%d where ID=%d",
+             areaID,
+             areaM,
+             areaID,
+             time_now,
+             ID);
 
     load_char_cnt++;
 
@@ -2167,7 +2167,7 @@ static void update_arealist(void) {
     unsigned int server, port, ID, mirror;
     int alive;
 
-    sprintf(buf, "select ID,server,port,alive_time,mirror from area");
+    snprintf(buf, sizeof(buf), "select ID,server,port,alive_time,mirror from area");
     if (mysql_query_con(&mysql, buf)) {
         elog("update_arealist: Could not read area table: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2285,7 +2285,7 @@ void db_lookup_id(char *tID) {
     // avoid suplicate lookups
     if (lookup_ID(NULL, ID)) return;
 
-    sprintf(buf, "select name from chars where ID=%d", ID);
+    snprintf(buf, sizeof(buf), "select name from chars where ID=%d", ID);
 
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to lookup ID: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2323,7 +2323,7 @@ void db_lookup_name(char *name) {
     // avoid suplicate lookups
     if (lookup_name(name, NULL)) return;
 
-    sprintf(buf, "select ID,name from chars where name='%s'", name);
+    snprintf(buf, sizeof(buf), "select ID,name from chars where name='%s'", name);
 
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to lookup name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2367,7 +2367,7 @@ void check_task(void) {
         return;
     }
 
-    sprintf(buf, "select ID,content from task");
+    snprintf(buf, sizeof(buf), "select ID,content from task");
 
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to get content from task: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2385,7 +2385,7 @@ void check_task(void) {
         xlog("processing task %d", ID);
         del = process_task(row[1]);
         if (del) {
-            sprintf(buf, "delete from task where ID=%d", ID);
+            snprintf(buf, sizeof(buf), "delete from task where ID=%d", ID);
 
             if (mysql_query_con(&mysql, buf)) {
                 elog("Failed to delete task from task: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2407,7 +2407,7 @@ void db_lastseen(char *suID, char *srID) {
     uID = atoi(suID);
     rID = atoi(srID);
 
-    sprintf(buf, "select name,login_time,logout_time,class,creation_time from chars where ID=%d", uID);
+    snprintf(buf, sizeof(buf), "select name,login_time,logout_time,class,creation_time from chars where ID=%d", uID);
 
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to get times from chars: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2458,7 +2458,7 @@ void db_read_clanlog(char *query) {
         cnr = atoi(row[1]);
         serial = atoi(row[2]);
         if (clan_serial(cnr) == serial && get_clan_name(cnr)) strcpy(clan_name, get_clan_name(cnr));
-        else sprintf(clan_name, "Former clan %d", cnr);
+        else snprintf(clan_name, sizeof(clan_name), "Former clan %d", cnr);
 
         tm = localtime((time_t *)&date);
 
@@ -2494,7 +2494,7 @@ void db_exterminate(char *who, char *desc) {
     masterID = atoi(who);
     victimID = atoi(who + 11);
 
-    sprintf(buf, "select sID from chars where ID=%d", victimID);
+    snprintf(buf, sizeof(buf), "select sID from chars where ID=%d", victimID);
     if (mysql_query(&mysql, buf)) {
         elog("db_exterm6: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2518,24 +2518,24 @@ void db_exterminate(char *who, char *desc) {
     sID = atoi(row[0]);
     mysql_free_result(result);
 
-    sprintf(buf, "update account set banned='Y' where ID=%d", sID);
+    snprintf(buf, sizeof(buf), "update account set banned='Y' where ID=%d", sID);
     if (mysql_query_con(&mysql, buf)) {
         elog("exterminate: Failed to lock account: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
     }
     nrc = mysql_affected_rows(&mysql);
 
-    sprintf(buf, "insert ipban select 0,ip,%d,%d,%d from iplog where iplog.sID=%d",
-            time_now,
-            time_now + 60 * 60 * 24 * 7 * 4,
-            sID,
-            sID);
+    snprintf(buf, sizeof(buf), "insert ipban select 0,ip,%d,%d,%d from iplog where iplog.sID=%d",
+             time_now,
+             time_now + 60 * 60 * 24 * 7 * 4,
+             sID,
+             sID);
     if (mysql_query_con(&mysql, buf)) {
         elog("exterminate: Failed to insert bans: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
     }
     nrb = mysql_affected_rows(&mysql);
 
     mysql_real_escape_string(&mysql, buf2, desc, strlen(desc));
-    sprintf(buf, "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_WARN, time_now, buf2);
+    snprintf(buf, sizeof(buf), "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_WARN, time_now, buf2);
     if (mysql_query(&mysql, buf)) {
         elog("db_punish5: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2543,7 +2543,7 @@ void db_exterminate(char *who, char *desc) {
 
     tell_chat(0, masterID, 1, "Locked %d account and %d IP addresses.", nrc, nrb);
 
-    sprintf(buf, "%10d", sID);
+    snprintf(buf, sizeof(buf), "%10d", sID);
     server_chat(1037, buf);
 }
 
@@ -2567,7 +2567,7 @@ void db_rename(char *name, char *master_to) {
         return;
     }
 
-    sprintf(query, "update chars set name='%s' where name='%s'", to, name);
+    snprintf(query, sizeof(query), "update chars set name='%s' where name='%s'", to, name);
     if (mysql_query_con(&mysql, query)) {
         tell_chat(0, masterID, 1, "Failed to change name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2600,7 +2600,7 @@ void db_rescue_char(char *IDstring) {
 
     // read the data we need
     //                  0   1            2            3      4		5
-    sprintf(buf, "select chr,current_area,allowed_area,mirror,current_mirror,sID from chars where ID=%d", ID);
+    snprintf(buf, sizeof(buf), "select chr,current_area,allowed_area,mirror,current_mirror,sID from chars where ID=%d", ID);
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to select char ID=%d: Error: %s (%d)", ID, mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -2647,7 +2647,7 @@ void db_rescue_char(char *IDstring) {
     tmp = (void *)(row[0]);
 
     if (current_area) {
-        sprintf(buf, "select alive_time from area where ID=%d and mirror=%d", current_area, current_mirror);
+        snprintf(buf, sizeof(buf), "select alive_time from area where ID=%d and mirror=%d", current_area, current_mirror);
         if (mysql_query_con(&mysql, buf)) {
             elog("Failed to area ID=%d: Error: %s (%d)", current_area, mysql_error(&mysql), mysql_errno(&mysql));
             mysql_query_con(&mysql, "unlock tables");
@@ -2701,12 +2701,12 @@ void db_rescue_char(char *IDstring) {
     }
 
     mysql_real_escape_string(&mysql, cbuf, (void *)tmp, sizeof(struct character));
-    sprintf(buf, "update chars set current_area=%d,allowed_area=%d,current_mirror=%d,chr='%s' where ID=%d",
-            current_area,
-            allowed_area,
-            current_mirror,
-            cbuf,
-            ID);
+    snprintf(buf, sizeof(buf), "update chars set current_area=%d,allowed_area=%d,current_mirror=%d,chr='%s' where ID=%d",
+             current_area,
+             allowed_area,
+             current_mirror,
+             cbuf,
+             ID);
 
     if (mysql_query_con(&mysql, buf)) {
         elog("rescue_char: Could not write char: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2714,7 +2714,7 @@ void db_rescue_char(char *IDstring) {
         return;
     }
 
-    sprintf(buf, "update depot set area=-1,mirror=-1,cID=-1 where ID=%d", sID);
+    snprintf(buf, sizeof(buf), "update depot set area=-1,mirror=-1,cID=-1 where ID=%d", sID);
     if (mysql_query_con(&mysql, buf)) {
         elog("rescue_char: Could not write depot: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -2727,7 +2727,7 @@ void db_rescue_char(char *IDstring) {
 int db_set_stat(char *name, int mod, int value) {
     char query[256];
 
-    sprintf(query, "replace stats set name='%s%03d', value=%d", name, mod, value);
+    snprintf(query, sizeof(query), "replace stats set name='%s%03d', value=%d", name, mod, value);
     if (mysql_query_con(&mysql, query)) {
         elog("set_stat: Could not replace: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -2739,7 +2739,7 @@ int db_add_stat(char *name, int mod, int value) {
     char query[256];
 
     // try update first (ie real add)
-    sprintf(query, "update stats set value=value+%d where name='%s%03d'", value, name, mod);
+    snprintf(query, sizeof(query), "update stats set value=value+%d where name='%s%03d'", value, name, mod);
     if (mysql_query_con(&mysql, query)) {
         elog("add_stat: Could not update1: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -2747,11 +2747,11 @@ int db_add_stat(char *name, int mod, int value) {
     if (mysql_affected_rows(&mysql)) return 1;
 
     // try create next
-    sprintf(query, "insert stats set name='%s%03d',value=%d", name, mod, value);
+    snprintf(query, sizeof(query), "insert stats set name='%s%03d',value=%d", name, mod, value);
     if (!mysql_query_con(&mysql, query)) return 1;
 
     // try update again, we assume sombody created the name in the meantime
-    sprintf(query, "update stats set value=value+%d where name='%s%03d'", value, name, mod);
+    snprintf(query, sizeof(query), "update stats set value=value+%d where name='%s%03d'", value, name, mod);
     if (mysql_query_con(&mysql, query)) {
         elog("add_stat: Could not update2: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -2763,7 +2763,7 @@ int db_max_stat(char *name, int mod, int value) {
     char query[256];
 
     // try update first (ie real add)
-    sprintf(query, "update stats set value=greatest(value,%d) where name='%s%03d'", value, name, mod);
+    snprintf(query, sizeof(query), "update stats set value=greatest(value,%d) where name='%s%03d'", value, name, mod);
     if (mysql_query_con(&mysql, query)) {
         elog("add_stat: Could not update1: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -2771,11 +2771,11 @@ int db_max_stat(char *name, int mod, int value) {
     if (mysql_affected_rows(&mysql)) return 1;
 
     // try create next
-    sprintf(query, "insert stats set name='%s%03d',value=%d", name, mod, value);
+    snprintf(query, sizeof(query), "insert stats set name='%s%03d',value=%d", name, mod, value);
     if (!mysql_query_con(&mysql, query)) return 1;
 
     // try update again, we assume sombody created the name in the meantime
-    sprintf(query, "update stats set value=greatest(value,%d) where name='%s%03d'", value, name, mod);
+    snprintf(query, sizeof(query), "update stats set value=greatest(value,%d) where name='%s%03d'", value, name, mod);
     if (mysql_query_con(&mysql, query)) {
         elog("add_stat: Could not update2: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -2786,7 +2786,7 @@ int db_max_stat(char *name, int mod, int value) {
 int db_reset_stat(char *name, int mod) {
     char query[256];
 
-    sprintf(query, "update stats set value=0 where name='%s%03d'", name, mod);
+    snprintf(query, sizeof(query), "update stats set value=0 where name='%s%03d'", name, mod);
     if (mysql_query_con(&mysql, query)) {
         elog("set_stat: Could not replace: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -2834,16 +2834,16 @@ void db_stat_update(void) {
     if (summary_query_hour != tm.tm_hour) {
         summary_query_hour = tm.tm_hour;
 
-        sprintf(date, "D%02d%02d%02d", tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday);
+        snprintf(date, sizeof(date), "D%02d%02d%02d", tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday);
 
-        sprintf(buf, "insert ignore summary set name='%s'", date);
+        snprintf(buf, sizeof(buf), "insert ignore summary set name='%s'", date);
         add_query(DT_QUERY, buf, "create new summary entry", 0);
 
-        sprintf(buf, "update summary set db_query_cnt=db_query_cnt+%d, db_query_time=db_query_time+%d, db_query_long=greatest(db_query_long,%d) where name='%s'",
-                summary_query_cnt,
-                (int)(summary_query_time / (1000 * 100ll)),
-                (int)(summary_query_long / (10ll)),
-                date);
+        snprintf(buf, sizeof(buf), "update summary set db_query_cnt=db_query_cnt+%d, db_query_time=db_query_time+%d, db_query_long=greatest(db_query_long,%d) where name='%s'",
+                 summary_query_cnt,
+                 (int)(summary_query_time / (1000 * 100ll)),
+                 (int)(summary_query_long / (10ll)),
+                 date);
         add_query(DT_QUERY, buf, "update summary with database stats", 0);
 
         summary_query_cnt = 0;
@@ -2870,7 +2870,7 @@ void db_lockname(char *name, char *master) {
         return;
     }
 
-    sprintf(query, "insert badname values(0,'%s')", name);
+    snprintf(query, sizeof(query), "insert badname values(0,'%s')", name);
     if (mysql_query_con(&mysql, query)) {
         tell_chat(0, masterID, 1, "Failed to insert name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2900,7 +2900,7 @@ void db_unlockname(char *name, char *master) {
         return;
     }
 
-    sprintf(query, "delete from badname where badname.bad='%s'", name);
+    snprintf(query, sizeof(query), "delete from badname where badname.bad='%s'", name);
     if (mysql_query_con(&mysql, query)) {
         tell_chat(0, masterID, 1, "Failed to delete name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2919,7 +2919,7 @@ struct club club[MAXCLUB];
 int db_create_club(int cnr) {
     char buf[256];
 
-    sprintf(buf, "insert clubs values(%d,'%s',%d,%d,%d)", cnr, club[cnr].name, club[cnr].paid, club[cnr].money, club[cnr].serial);
+    snprintf(buf, sizeof(buf), "insert clubs values(%d,'%s',%d,%d,%d)", cnr, club[cnr].name, club[cnr].paid, club[cnr].money, club[cnr].serial);
     add_query(DT_QUERY, buf, "create club", 0);
 
     return 0;
@@ -2973,7 +2973,7 @@ void db_read_clubs(void) {
 void db_update_club(int cnr) {
     char buf[256];
 
-    sprintf(buf, "update clubs set name='%s', paid=%d, money=%d, serial=%d where ID=%d", club[cnr].name, club[cnr].paid, club[cnr].money, club[cnr].serial, cnr);
+    snprintf(buf, sizeof(buf), "update clubs set name='%s', paid=%d, money=%d, serial=%d where ID=%d", club[cnr].name, club[cnr].paid, club[cnr].money, club[cnr].serial, cnr);
     add_query(DT_QUERY, buf, "update club", 0);
 }
 
@@ -3034,7 +3034,7 @@ void db_read_clan_membercount(int cnr) {
 
     if (cnr < 1 || cnr >= MAXCLAN) return;
 
-    sprintf(buf, "select count(*) from chars where clan=%d and clan_serial=%d", cnr, clan_serial(cnr));
+    snprintf(buf, sizeof(buf), "select count(*) from chars where clan=%d and clan_serial=%d", cnr, clan_serial(cnr));
 
     if (mysql_query_con(&mysql, buf)) {
         elog("read_clan_membercount: Could not read table: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -3069,7 +3069,7 @@ void db_update_clan(int cnr) {
     if (cnr < 1 || cnr >= MAXCLAN) return;
 
     mysql_real_escape_string(&mysql, dbuf, (unsigned char *)&clan[cnr], sizeof(struct clan));
-    sprintf(qbuf, "update clans set data='%s' where ID=%d", dbuf, cnr);
+    snprintf(qbuf, sizeof(qbuf), "update clans set data='%s' where ID=%d", dbuf, cnr);
     add_query(DT_QUERY, qbuf, "update clan", 0);
 }
 
@@ -3080,7 +3080,7 @@ void schedule_clans(void) {
 void schedule_clan_membercount(int cnr) {
     char buf[80];
 
-    sprintf(buf, "%d", cnr);
+    snprintf(buf, sizeof(buf), "%d", cnr);
     add_query(DT_CLANMEMBERS, buf, "read clan membercount", 0);
 }
 
@@ -3089,7 +3089,7 @@ void add_iplog(int ID, unsigned int ip) {
     MYSQL_ROW row;
     char buf[256];
 
-    sprintf(buf, "select ID,use_count from iplog where ip=%u and sID=%u", ip & 0xffffff00, ID);
+    snprintf(buf, sizeof(buf), "select ID,use_count from iplog where ip=%u and sID=%u", ip & 0xffffff00, ID);
 
     if (mysql_query(&mysql, buf)) {
         elog("insert iplog: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -3107,11 +3107,11 @@ void add_iplog(int ID, unsigned int ip) {
         use_count = atoi(row[1]);
         mysql_free_result(result);
 
-        sprintf(buf, "update iplog set use_time=%d,use_count=%d where ID=%s", (int)time(NULL), use_count + 1, row[0]);
+        snprintf(buf, sizeof(buf), "update iplog set use_time=%d,use_count=%d where ID=%s", (int)time(NULL), use_count + 1, row[0]);
     } else { // no suitable entry found
         mysql_free_result(result);
 
-        sprintf(buf, "insert into iplog values(0,%u,%d,1,%d)", ip & 0xffffff00, (int)time(NULL), ID);
+        snprintf(buf, sizeof(buf), "insert into iplog values(0,%u,%d,1,%d)", ip & 0xffffff00, (int)time(NULL), ID);
     }
 
     if (mysql_query(&mysql, buf)) {
@@ -3126,7 +3126,7 @@ int isbanned_iplog(int ip) {
     int flag = 0;
     char buf[256];
 
-    sprintf(buf, "select ID from ipban where ip=%u and valid>%d limit 1", ip & 0xffffff00, time_now);
+    snprintf(buf, sizeof(buf), "select ID from ipban where ip=%u and valid>%d limit 1", ip & 0xffffff00, time_now);
 
     if (mysql_query(&mysql, buf)) {
         elog("<p>select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -3155,7 +3155,7 @@ void db_punish(char *who, char *desc) {
     masterID = atoi(who);
     victimID = atoi(who + 11);
 
-    sprintf(buf, "select sID from chars where ID=%d", victimID);
+    snprintf(buf, sizeof(buf), "select sID from chars where ID=%d", victimID);
     if (mysql_query(&mysql, buf)) {
         elog("db_punish6: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3184,7 +3184,7 @@ void db_punish(char *who, char *desc) {
         return;
     }
 
-    sprintf(buf, "select karma from account where ID=%d", sID);
+    snprintf(buf, sizeof(buf), "select karma from account where ID=%d", sID);
     if (mysql_query(&mysql, buf)) {
         elog("db_punish2: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query(&mysql, "unlock tables");
@@ -3241,7 +3241,7 @@ void db_punish(char *who, char *desc) {
         break; // 14d
     }
 
-    sprintf(buf, "update account set karma=%d, banned_till=%d where ID=%d", karma + 1, time_now + bantime, sID);
+    snprintf(buf, sizeof(buf), "update account set karma=%d, banned_till=%d where ID=%d", karma + 1, time_now + bantime, sID);
     if (mysql_query(&mysql, buf)) {
         elog("db_punish5: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query(&mysql, "unlock tables");
@@ -3250,7 +3250,7 @@ void db_punish(char *who, char *desc) {
     mysql_query(&mysql, "unlock tables");
 
     mysql_real_escape_string(&mysql, buf2, desc, strlen(desc));
-    sprintf(buf, "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_PUNISH, time_now, buf2);
+    snprintf(buf, sizeof(buf), "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_PUNISH, time_now, buf2);
     if (mysql_query(&mysql, buf)) {
         elog("db_punish5: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3258,7 +3258,7 @@ void db_punish(char *who, char *desc) {
 
     tell_chat(0, masterID, 1, "Punishment executed: %s, banned for %d hours.", desc, bantime / 60 / 60);
 
-    sprintf(buf, "%10d", sID);
+    snprintf(buf, sizeof(buf), "%10d", sID);
     server_chat(1037, buf);
 }
 
@@ -3271,7 +3271,7 @@ void db_warn(char *who, char *desc) {
     masterID = atoi(who);
     victimID = atoi(who + 11);
 
-    sprintf(buf, "select sID from chars where ID=%d", victimID);
+    snprintf(buf, sizeof(buf), "select sID from chars where ID=%d", victimID);
     if (mysql_query(&mysql, buf)) {
         elog("db_warn6: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3297,7 +3297,7 @@ void db_warn(char *who, char *desc) {
 
     mysql_real_escape_string(&mysql, buf2, desc, strlen(desc));
 
-    sprintf(buf, "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_WARN, time_now, buf2);
+    snprintf(buf, sizeof(buf), "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_WARN, time_now, buf2);
     if (mysql_query(&mysql, buf)) {
         elog("db_warn5: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3313,7 +3313,7 @@ void db_readnotes(int masterID, int victimID) {
     char buf[256];
     int sID, kind, date, flag = 1;
 
-    sprintf(buf, "select sID from chars where ID=%d", victimID);
+    snprintf(buf, sizeof(buf), "select sID from chars where ID=%d", victimID);
     if (mysql_query(&mysql, buf)) {
         elog("db_readnotes6: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3337,7 +3337,7 @@ void db_readnotes(int masterID, int victimID) {
     sID = atoi(row[0]);
     mysql_free_result(result);
 
-    sprintf(buf, "select kind,date,note from sub_note where sID=%d order by date", sID);
+    snprintf(buf, sizeof(buf), "select kind,date,note from sub_note where sID=%d order by date", sID);
     if (mysql_query(&mysql, buf)) {
         elog("db_readnotes1: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3389,7 +3389,7 @@ void db_karmalog(int masterID) {
     char buf[256];
     int kind, date, flag = 1;
 
-    sprintf(buf, "select kind,date,note from sub_note where date>%d and kind>=2 and kind<=3 order by date desc limit 50", time_now - 60 * 60 * 12);
+    snprintf(buf, sizeof(buf), "select kind,date,note from sub_note where date>%d and kind>=2 and kind<=3 order by date desc limit 50", time_now - 60 * 60 * 12);
     if (mysql_query(&mysql, buf)) {
         elog("db_readnotes1: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3442,7 +3442,7 @@ void db_plr_notes(int victimID, int sID) {
     char buf[256];
     int kind, date, flag = 1;
 
-    sprintf(buf, "select kind,date,note from sub_note where sID=%d and date>%d order by date", sID, time_now - 60 * 60 * 24 * 28);
+    snprintf(buf, sizeof(buf), "select kind,date,note from sub_note where sID=%d and date>%d order by date", sID, time_now - 60 * 60 * 24 * 28);
     if (mysql_query(&mysql, buf)) {
         elog("db_plr_notes1: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3492,7 +3492,7 @@ void db_showalts(int masterID, int victimID) {
     char buf[256];
     int val, sID, t, a;
 
-    sprintf(buf, "select sID from chars where ID=%d", victimID);
+    snprintf(buf, sizeof(buf), "select sID from chars where ID=%d", victimID);
     if (mysql_query(&mysql, buf)) {
         elog("db_showalts6: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3516,7 +3516,7 @@ void db_showalts(int masterID, int victimID) {
     sID = atoi(row[0]);
     mysql_free_result(result);
 
-    sprintf(buf, "select name,experience,login_time,logout_time,current_area from chars where sID=%d order by experience desc", sID);
+    snprintf(buf, sizeof(buf), "select name,experience,login_time,logout_time,current_area from chars where sID=%d order by experience desc", sID);
     if (mysql_query(&mysql, buf)) {
         elog("db_showalts1: select: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -3561,7 +3561,7 @@ void db_summary(char *key, int sID) {
         if (lvl < 10) return;
         if (lvl > 80) return;
 
-        sprintf(buf, "select stat_state from account where ID=%d", sID);
+        snprintf(buf, sizeof(buf), "select stat_state from account where ID=%d", sID);
         if (mysql_query_con(&mysql, buf)) {
             elog("summary: Failed to select account ID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
             return;
@@ -3587,7 +3587,7 @@ void db_summary(char *key, int sID) {
         mysql_free_result_cnt(result);
         if (oldlvl >= lvl) return;
 
-        sprintf(buf, "update account set stat_state='LvL%d' where ID=%d", lvl, sID);
+        snprintf(buf, sizeof(buf), "update account set stat_state='LvL%d' where ID=%d", lvl, sID);
         if (mysql_query_con(&mysql, buf)) {
             elog("summary: Failed to update account ID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
             return;
@@ -3596,14 +3596,14 @@ void db_summary(char *key, int sID) {
 
     tm = *localtime((time_t *)&time_now);
 
-    sprintf(date, "D%02d%02d%02d", tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday);
+    snprintf(date, sizeof(date), "D%02d%02d%02d", tm.tm_year % 100, tm.tm_mon + 1, tm.tm_mday);
 
-    sprintf(buf, "update summary set %s=%s+1 where name='%s'", key, key, date);
+    snprintf(buf, sizeof(buf), "update summary set %s=%s+1 where name='%s'", key, key, date);
     if (mysql_query(&mysql, buf)) {
         elog("update summary: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
     }
     if (!mysql_affected_rows(&mysql)) {
-        sprintf(buf2, "insert summary set name='%s'", date);
+        snprintf(buf2, sizeof(buf2), "insert summary set name='%s'", date);
         mysql_query(&mysql, buf2);
         mysql_query(&mysql, buf);
     }

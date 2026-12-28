@@ -245,6 +245,7 @@ void palace_guard(int cn, int ret, int lastact) {
         case 51051:
         case 51052:
             if (do_walk(cn, dat->line)) return;
+            FALLTHROUGH;
         default:
             if (move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, 0)) return;
         }
@@ -259,7 +260,7 @@ void palace_guard(int cn, int ret, int lastact) {
         if (move_driver(cn, dat->patrolx[dat->pat], dat->patroly[dat->pat], 1)) return;
         if (tmove_driver(cn, dat->patrolx[dat->pat], dat->patroly[dat->pat], 1)) return;
     } else {
-        if (abs(ch[cn].x - ch[cn].tmpx) > 0 || abs(ch[cn].y - ch[cn].tmpy) > 0) {
+        if (abs((int)ch[cn].x - (int)ch[cn].tmpx) > 0 || abs((int)ch[cn].y - (int)ch[cn].tmpy) > 0) {
             if (move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, 0)) return;
             if (tmove_driver(cn, ch[cn].tmpx, ch[cn].tmpy, 0)) return;
         }
@@ -643,7 +644,7 @@ void islena_dead(int cn, int co) {
         say(cn, "So it must end? Why me?");
         log_char(co, LOG_SYSTEM, 0, "From now on, thou shalt be known as %s %s. Thou hast slain Islena and the purpose of thy days is fulfilled. All shall admire thine persistence, braveness and power. But still, some doubts remain. How can a mere human succeed where Ishtar failed?", Sirname(co), ch[co].name);
 
-        sprintf(buf, "0000000000\260c10Grats: %s is a %s now!", ch[co].name, Sirname(co));
+        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, Sirname(co));
         server_chat(6, buf);
     }
 }

@@ -13,7 +13,7 @@ static int get_count(MYSQL *mysql, unsigned int ip, int timeout) {
     char buf[256];
     int cnt;
 
-    sprintf(buf, "select count(*) from badip where IP=%u and t>=%d", ip, (int)(time(NULL) - timeout));
+    snprintf(buf, sizeof(buf), "select count(*) from badip where IP=%u and t>=%d", ip, (int)(time(NULL) - timeout));
 
     if (mysql_query(mysql, buf)) {
         printf("select: Error: %s (%d)", mysql_error(mysql), mysql_errno(mysql));
@@ -50,7 +50,7 @@ int is_badpass_ip(MYSQL *mysql, unsigned int ip) {
 void add_badpass_ip(MYSQL *mysql, unsigned int ip) {
     char buf[256];
 
-    sprintf(buf, "insert badip values(%u,%d)", ip, (int)time(NULL));
+    snprintf(buf, sizeof(buf), "insert badip values(%u,%d)", ip, (int)time(NULL));
     if (mysql_query(mysql, buf)) {
         printf("select: Error: %s (%d)", mysql_error(mysql), mysql_errno(mysql));
         return;
@@ -60,7 +60,7 @@ void add_badpass_ip(MYSQL *mysql, unsigned int ip) {
 void clean_badpass_ips(MYSQL *mysql) {
     char buf[256];
 
-    sprintf(buf, "delete from badip where t<%d", (int)(time(NULL) - 60 * 60 * 24 * 7));
+    snprintf(buf, sizeof(buf), "delete from badip where t<%d", (int)(time(NULL) - 60 * 60 * 24 * 7));
     if (mysql_query(mysql, buf)) {
         printf("select: Error: %s (%d)", mysql_error(mysql), mysql_errno(mysql));
         return;
@@ -73,7 +73,7 @@ static int get_count2(MYSQL *mysql, unsigned int ip, int timeout) {
     char buf[256];
     int cnt;
 
-    sprintf(buf, "select count(*) from createip where IP=%u and t>=%d", ip, (int)(time(NULL) - timeout));
+    snprintf(buf, sizeof(buf), "select count(*) from createip where IP=%u and t>=%d", ip, (int)(time(NULL) - timeout));
 
     if (mysql_query(mysql, buf)) {
         printf("select: Error: %s (%d)", mysql_error(mysql), mysql_errno(mysql));
@@ -110,7 +110,7 @@ int is_create_ip(MYSQL *mysql, unsigned int ip) {
 void add_create_ip(MYSQL *mysql, unsigned int ip) {
     char buf[256];
 
-    sprintf(buf, "insert createip values(%u,%d)", ip, (int)time(NULL));
+    snprintf(buf, sizeof(buf), "insert createip values(%u,%d)", ip, (int)time(NULL));
     if (mysql_query(mysql, buf)) {
         printf("select: Error: %s (%d)", mysql_error(mysql), mysql_errno(mysql));
         return;
@@ -120,7 +120,7 @@ void add_create_ip(MYSQL *mysql, unsigned int ip) {
 void clean_createpass_ips(MYSQL *mysql) {
     char buf[256];
 
-    sprintf(buf, "delete from createip where t<%d", (int)(time(NULL) - 60 * 60 * 24 * 7));
+    snprintf(buf, sizeof(buf), "delete from createip where t<%d", (int)(time(NULL) - 60 * 60 * 24 * 7));
     if (mysql_query(mysql, buf)) {
         printf("select: Error: %s (%d)", mysql_error(mysql), mysql_errno(mysql));
         return;

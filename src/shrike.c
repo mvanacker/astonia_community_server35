@@ -216,7 +216,7 @@ void pool_driver(int in, int cn) {
     }
 
     it[in2].ID = IID_SHRIKE_TALISMAN;
-    sprintf(it[in2].description, "The Talisman of the Moon.");
+    snprintf(it[in2].description, sizeof(it[in2].description), "The Talisman of the Moon.");
     log_char(cn, LOG_SYSTEM, 0, "The talisman seems to glow faintly.");
 }
 

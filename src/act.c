@@ -136,7 +136,7 @@ static int act_walk(int cn) {
     map[m].ch = cn;
 
     if ((ch[cn].flags & CF_PLAYER) && (map[m].flags & MF_RESTAREA)) {
-        if (ch[cn].resta != areaID || abs(ch[cn].x - ch[cn].restx) + abs(ch[cn].y - ch[cn].resty) > 10) {
+        if (ch[cn].resta != areaID || abs((int)ch[cn].x - (int)ch[cn].restx) + abs((int)ch[cn].y - (int)ch[cn].resty) > 10) {
             log_char(cn, LOG_SYSTEM, 0, "Rest area reached. Re-enter place set.");
         }
         ch[cn].restx = ch[cn].x;

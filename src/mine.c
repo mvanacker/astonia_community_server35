@@ -164,7 +164,7 @@ void minewall(int in, int cn) {
             if (amount && in2) {
                 it[in2].value *= amount;
                 *(unsigned int *)(it[in2].drdata + 1) = amount;
-                sprintf(it[in2].description, "%s units of %s.", bignumber(*(unsigned int *)(it[in2].drdata + 1)), it[in2].name);
+                snprintf(it[in2].description, sizeof(it[in2].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in2].drdata + 1)), it[in2].name);
 
                 if (ch[cn].flags & CF_PLAYER) dlog(cn, in2, "took from minewall");
                 ch[cn].citem = in2;
@@ -177,7 +177,7 @@ void minewall(int in, int cn) {
             }
 
             if (!RANDOM(10)) {
-                sprintf(buf, "miner%d", it[in].drdata[2]);
+                snprintf(buf, sizeof(buf), "miner%d", it[in].drdata[2]);
                 co = create_char(buf, 0);
                 if (!co) elog("%s not found", buf);
 
@@ -201,7 +201,7 @@ void minewall(int in, int cn) {
                                 amount = RANDOM(ch[co].level) + 1;
                                 it[in2].value *= amount;
                                 *(unsigned int *)(it[in2].drdata + 1) = amount;
-                                sprintf(it[in2].description, "%s units of %s.", bignumber(*(unsigned int *)(it[in2].drdata + 1)), it[in2].name);
+                                snprintf(it[in2].description, sizeof(it[in2].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in2].drdata + 1)), it[in2].name);
                                 ch[co].item[30] = in2;
                                 it[in2].carried = co;
                             }
@@ -271,8 +271,8 @@ void collect_item(int in, int cn) {
         *(unsigned int *)(it[in].drdata + 1) = a;
         *(unsigned int *)(it[in2].drdata + 1) = b;
 
-        sprintf(it[in].description, "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
-        sprintf(it[in2].description, "%s units of %s.", bignumber(*(unsigned int *)(it[in2].drdata + 1)), it[in2].name);
+        snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
+        snprintf(it[in2].description, sizeof(it[in2].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in2].drdata + 1)), it[in2].name);
 
         if (ch[cn].flags & CF_PLAYER) dlog(cn, in2, "took from splitting metal (%s %s)", bignumber(a), bignumber(b));
         ch[cn].citem = in2;
@@ -320,7 +320,7 @@ void collect_item(int in, int cn) {
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * base;
                 it[in2].quality += givesilver;
                 if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = it[in2].quality * 10;
-                sprintf(it[in].description, "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
+                snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
                 dlog(cn, in2, "Used %s units of silver to enhance (quality to %s).", bignumber(maxsilver), bignumber(it[in2].quality));
                 return;
             }
@@ -345,7 +345,7 @@ void collect_item(int in, int cn) {
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * base;
                 it[in2].quality += givegold;
                 if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = it[in2].quality * 10;
-                sprintf(it[in].description, "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
+                snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
                 dlog(cn, in2, "Used %s units of gold to enhance (quality to %s).", bignumber(maxgold), bignumber(it[in2].quality));
                 return;
             }
@@ -360,7 +360,7 @@ void collect_item(int in, int cn) {
 
     *(unsigned int *)(it[in].drdata + 1) += *(unsigned int *)(it[in2].drdata + 1);
     it[in].value += it[in2].value;
-    sprintf(it[in].description, "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
+    snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
     log_char(cn, LOG_SYSTEM, 0, "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
 
     if (ch[cn].flags & CF_PLAYER) dlog(cn, in2, "dropped by combining metal");
@@ -526,7 +526,7 @@ void keyholder_door(int in, int cn) {
     ch[cn].citem = 0;
     ch[cn].flags |= CF_ITEMS;
 
-    sprintf(buf, "keyholder_golem%d", nr);
+    snprintf(buf, sizeof(buf), "keyholder_golem%d", nr);
     co = create_char(buf, 0);
     if (co) {
         update_char(co);

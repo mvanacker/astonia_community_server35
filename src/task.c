@@ -151,7 +151,7 @@ int set_task(struct task_data *set, int (*proc)(void *, struct character *)) {
     // no? check if not online anywhere else and adjust data in database
 
     // read the data we need
-    sprintf(buf, "select chr,current_area from chars where ID=%d", set->uID);
+    snprintf(buf, sizeof(buf), "select chr,current_area from chars where ID=%d", set->uID);
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to select account ID=%d: Error: %s (%d)", set->uID, mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -196,12 +196,12 @@ int set_task(struct task_data *set, int (*proc)(void *, struct character *)) {
 
         mysql_real_escape_string(&mysql, data, (void *)&tmp, sizeof(struct character));
 
-        sprintf(buf, "update chars set chr='%s',clan=%d,clan_rank=%d,experience=%d where ID=%d",
-                data,
-                tmp.clan,
-                tmp.clan_rank,
-                tmp.exp,
-                set->uID);
+        snprintf(buf, sizeof(buf), "update chars set chr='%s',clan=%d,clan_rank=%d,experience=%d where ID=%d",
+                 data,
+                 tmp.clan,
+                 tmp.clan_rank,
+                 tmp.exp,
+                 set->uID);
 
         if (mysql_query_con(&mysql, buf)) {
             elog("Failed to update account ID=%d: Error: %s (%d)", set->uID, mysql_error(&mysql), mysql_errno(&mysql));

@@ -228,7 +228,7 @@ void lab3_passguard_driver(int cn, int ret, int lastact) {
                 continue;
             }
 
-            sprintf(password, "%s%s", ppd->password1, ppd->password2);
+            snprintf(password, sizeof(password), "%s%s", ppd->password1, ppd->password2);
 
             if (strcasestr(str, password)) {
                 say(cn, "Fine, %s, I will open the door for thee. Mayest thou pass the last gate.", ch[co].name);
@@ -549,8 +549,8 @@ void lab3_plant(int in, int cn) {
             // let it rot
             it[in].sprite++;
             drdata[2]--;
-            if (drdata[0] == 5) sprintf(it[in].description, "%s%s yellowberr%s.", numtext[drdata[1]], freshtext[drdata[2]], drdata[1] == 1 ? "y" : "ies");
-            if (drdata[0] == 6) sprintf(it[in].description, "%s%s whiteberr%s.", numtext[drdata[1]], freshtext[drdata[2]], drdata[1] == 1 ? "y" : "ies");
+            if (drdata[0] == 5) snprintf(it[in].description, sizeof(it[in].description), "%s%s yellowberr%s.", numtext[drdata[1]], freshtext[drdata[2]], drdata[1] == 1 ? "y" : "ies");
+            if (drdata[0] == 6) snprintf(it[in].description, sizeof(it[in].description), "%s%s whiteberr%s.", numtext[drdata[1]], freshtext[drdata[2]], drdata[1] == 1 ? "y" : "ies");
             update_item(in);
 
             // set the rot timer again
@@ -776,8 +776,8 @@ void lab3_init_password(struct lab_ppd *ppd) {
     if (*ppd->password1) return;
 
     ho = RANDOM(sizeof(password) / (8 * 2)) * 2;
-    sprintf(ppd->password1, "%s", password[ho]);
-    sprintf(ppd->password2, "%s", password[ho + 1]);
+    snprintf(ppd->password1, sizeof(ppd->password1), "%s", password[ho]);
+    snprintf(ppd->password2, sizeof(ppd->password2), "%s", password[ho + 1]);
 }
 
 void lab3_special(int in, int cn) {

@@ -107,10 +107,10 @@ void charlog(int cn, char *format, ...) {
     vsnprintf(buf, 900, format, args);
     va_end(args);
 
-    if ((ch[cn].flags & CF_PLAYER) && (nr = ch[cn].player) && (addr = get_player_addr(nr))) sprintf(pbuf, ",IP=%u.%u.%u.%u", (addr >> 0) & 255, (addr >> 8) & 255, (addr >> 16) & 255, (addr >> 24) & 255);
+    if ((ch[cn].flags & CF_PLAYER) && (nr = ch[cn].player) && (addr = get_player_addr(nr))) snprintf(pbuf, sizeof(pbuf), ",IP=%u.%u.%u.%u", (addr >> 0) & 255, (addr >> 8) & 255, (addr >> 16) & 255, (addr >> 24) & 255);
     else pbuf[0] = 0;
 
-    sprintf(buf2, "%s (%d): %s [ID=%d%s]", name, cn, buf, ch[cn].ID, pbuf);
+    snprintf(buf2, sizeof(buf2), "%s (%d): %s [ID=%d%s]", name, cn, buf, ch[cn].ID, pbuf);
 
     xlog("%s", buf2);
 }
@@ -126,15 +126,15 @@ int init_log(void) {
         tm = localtime((time_t *)&time_now);
         logday = tm->tm_mday;
 
-        sprintf(buf, "logs/%02d_%02d_%02d.log", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
+        snprintf(buf, sizeof(buf), "logs/%02d_%02d_%02d.log", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
         logfp = fopen(buf, "a");
         if (!logfp) return 0;
 
-        sprintf(buf, "logs/%02d_%02d_%02d.ilog", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
+        snprintf(buf, sizeof(buf), "logs/%02d_%02d_%02d.ilog", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
         infofp = fopen(buf, "a");
         if (!infofp) return 0;
 
-        sprintf(buf, "logs/%02d_%02d_%02d.elog", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
+        snprintf(buf, sizeof(buf), "logs/%02d_%02d_%02d.elog", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
         errorfp = fopen(buf, "a");
         if (!errorfp) return 0;
     } else {

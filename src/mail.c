@@ -29,25 +29,25 @@ int sendmail(char *to, char *subject, char *body, char *from, int do_copy) {
         dup2(in[1], 1);
         dup2(in[1], 2);
 
-        sprintf(tmp, "-f%s", from);
+        snprintf(tmp, sizeof(tmp), "-f%s", from);
         execl("/usr/lib/sendmail", "/usr/lib/sendmail", tmp, "-t", NULL);
         exit(1);
     }
     sock = in[0];
     close(in[1]);
 
-    sprintf(tmp, "From: \"Astonia 3 Support\" <%s>\n", from);
+    snprintf(tmp, sizeof(tmp), "From: \"Astonia 3 Support\" <%s>\n", from);
     write(sock, tmp, strlen(tmp));
 
-    sprintf(tmp, "To: %s\n", to);
+    snprintf(tmp, sizeof(tmp), "To: %s\n", to);
     write(sock, tmp, strlen(tmp));
 
     if (do_copy) {
-        sprintf(tmp, "Bcc: copy@astonia.com\n");
+        snprintf(tmp, sizeof(tmp), "Bcc: copy@astonia.com\n");
         write(sock, tmp, strlen(tmp));
     }
 
-    sprintf(tmp, "Subject: %s\n", subject);
+    snprintf(tmp, sizeof(tmp), "Subject: %s\n", subject);
     write(sock, tmp, strlen(tmp));
 
     write(sock, "\n", 1);

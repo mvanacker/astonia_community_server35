@@ -277,7 +277,7 @@ int can_attack(int cn, int co) {
     // clans may attack under special circumstances
     if ((c1 = get_char_clan(cn)) && (c2 = get_char_clan(co)) && areaID != 1) {
         if ((mf1 & MF_CLAN) && (mf2 & MF_CLAN) && clan_can_attack_inside(c1, c2)) return 1;
-        if (clan_can_attack_outside(c1, c2) && abs(ch[cn].level - ch[co].level) <= 3) return 1;
+        if (clan_can_attack_outside(c1, c2) && abs((int)ch[cn].level - (int)ch[co].level) <= 3) return 1;
     }
 
     // one of them is 'player-like', dont allow attacks between him and players/player-likes
@@ -494,7 +494,7 @@ char *save_number(int nr) {
     case 10:
         return "ten";
     default:
-        sprintf(buf, "%d", nr);
+        snprintf(buf, sizeof(buf), "%d", nr);
         return buf;
     }
 }
@@ -523,7 +523,7 @@ int check_levelup(int cn) {
         }
 
         if (ch[cn].level % 10 == 0) {
-            sprintf(buf, "0000000000\260c10Grats: %s is level %d now!", ch[cn].name, ch[cn].level);
+            snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is level %d now!", ch[cn].name, ch[cn].level);
             server_chat(6, buf);
         }
 
@@ -533,7 +533,7 @@ int check_levelup(int cn) {
         flag = 1;
     }
     if (flag) {
-        sprintf(buf, "accounts_level_%d", (ch[cn].level / 10) * 10);
+        snprintf(buf, sizeof(buf), "accounts_level_%d", (ch[cn].level / 10) * 10);
         summary(buf, ch[cn].sID);
     }
     return flag;
@@ -742,10 +742,10 @@ char *bignumber(int val) {
 
     cur = (cur + 1) % 10;
 
-    if (val >= 1000000000) sprintf(num[cur], "%d,%03d,%03d,%03d", val / 1000000000, (val % 1000000000) / 1000000, (val % 1000000) / 1000, (val % 1000));
-    else if (val >= 1000000) sprintf(num[cur], "%d,%03d,%03d", val / 1000000, (val % 1000000) / 1000, (val % 1000));
-    else if (val >= 1000) sprintf(num[cur], "%d,%03d", val / 1000, (val % 1000));
-    else sprintf(num[cur], "%d", val);
+    if (val >= 1000000000) snprintf(num[cur], sizeof(num[cur]), "%d,%03d,%03d,%03d", val / 1000000000, (val % 1000000000) / 1000000, (val % 1000000) / 1000, (val % 1000));
+    else if (val >= 1000000) snprintf(num[cur], sizeof(num[cur]), "%d,%03d,%03d", val / 1000000, (val % 1000000) / 1000, (val % 1000));
+    else if (val >= 1000) snprintf(num[cur], sizeof(num[cur]), "%d,%03d", val / 1000, (val % 1000));
+    else snprintf(num[cur], sizeof(num[cur]), "%d", val);
 
     return num[cur];
 }
@@ -906,34 +906,34 @@ int look_char(int cn, int co) {
         }
 
         len = 0;
-        len += sprintf(buf + len, "#2%s ", ch[co].description);
+        len = sapp(buf, ASIZE(buf), len, "#2%s ", ch[co].description);
         if (ch[co].flags & CF_PLAYER) {
-            len += sprintf(buf + len, "%s has %d saves, was saved %d times and died %d times. ", Hename(co), ch[co].saves, ch[co].got_saved, ch[co].deaths);
-            if ((cnt = count_solved_labs(co))) len += sprintf(buf + len, "%s solved %d parts of the labyrinth. ", ch[co].name, cnt);
+            len = sapp(buf, ASIZE(buf), len, "%s has %d saves, was saved %d times and died %d times. ", Hename(co), ch[co].saves, ch[co].got_saved, ch[co].deaths);
+            if ((cnt = count_solved_labs(co))) len = sapp(buf, ASIZE(buf), len, "%s solved %d parts of the labyrinth. ", ch[co].name, cnt);
 
-            if (check_first_kill(co, 403)) len += sprintf(buf + len, "%s has mastered Hell. ", Hename(co));
+            if (check_first_kill(co, 403)) len = sapp(buf, ASIZE(buf), len, "%s has mastered Hell. ", Hename(co));
             else if (check_first_kill(co, 395) || check_first_kill(co, 396) ||
                      check_first_kill(co, 397) || check_first_kill(co, 398) ||
                      check_first_kill(co, 399) || check_first_kill(co, 400) ||
-                     check_first_kill(co, 401) || check_first_kill(co, 402)) len += sprintf(buf + len, "%s has ventured into Hell. ", Hename(co));
+                     check_first_kill(co, 401) || check_first_kill(co, 402)) len = sapp(buf, ASIZE(buf), len, "%s has ventured into Hell. ", Hename(co));
             else if (check_first_kill(co, 388) || check_first_kill(co, 389) ||
                      check_first_kill(co, 390) || check_first_kill(co, 391) ||
                      check_first_kill(co, 392) || check_first_kill(co, 393) ||
-                     check_first_kill(co, 394)) len += sprintf(buf + len, "%s got %s nose burned in Hell. ", Hename(co), hisname(co));
+                     check_first_kill(co, 394)) len = sapp(buf, ASIZE(buf), len, "%s got %s nose burned in Hell. ", Hename(co), hisname(co));
         }
 
         plr_send_inv(cn, co);
 
-        len += show_prof_info(cn, co, buf + len);
+        len += show_prof_info(cn, co, buf + len, ASIZE(buf) - len);
 
         if (ch[co].flags & (CF_PLAYER | CF_PLAYERLIKE)) {
             if (!(ppd = set_data(co, DRD_RANK_PPD, sizeof(struct rank_ppd)))) return 0; // OOPS
 
             if (ppd->army_rank) {
-                len += sprintf(buf + len, "%s is a %s in the Imperial Army. ", ch[co].name, rankname[ppd->army_rank]);
+                len = sapp(buf, ASIZE(buf), len, "%s is a %s in the Imperial Army. ", ch[co].name, rankname[ppd->army_rank]);
             }
-            len += show_clan_info(cn, co, buf + len);
-            len += show_club_info(cn, co, buf + len);
+            len += show_clan_info(cn, co, buf + len, ASIZE(buf) - len);
+            len += show_club_info(cn, co, buf + len, ASIZE(buf) - len);
         }
         log_char(cn, LOG_SYSTEM, 0, "%s", buf);
     }
@@ -1071,7 +1071,7 @@ int create_money_item(int amount) {
     } else if (amount == 1) {
         it[in].sprite = 100;
     }
-    sprintf(it[in].description, "%.2fG.", amount / 100.0);
+    snprintf(it[in].description, sizeof(it[in].description), "%.2fG.", amount / 100.0);
 
     it[in].value = amount;
 
@@ -1341,13 +1341,13 @@ int create_special_item(int strength, int potionprob, int maxchance) {
 
         switch (RANDOM(3)) {
         case 0:
-            sprintf(buf, "healing_potion%d", n);
+            snprintf(buf, sizeof(buf), "healing_potion%d", n);
             break;
         case 1:
-            sprintf(buf, "mana_potion%d", n);
+            snprintf(buf, sizeof(buf), "mana_potion%d", n);
             break;
         case 2:
-            sprintf(buf, "combo_potion%d", n);
+            snprintf(buf, sizeof(buf), "combo_potion%d", n);
             break;
         }
         in = create_item(buf);
@@ -1358,22 +1358,22 @@ int create_special_item(int strength, int potionprob, int maxchance) {
 
     switch (type) {
     case 0:
-        sprintf(buf, "plain_gold_ring");
+        snprintf(buf, sizeof(buf), "plain_gold_ring");
         break;
     case 1:
-        sprintf(buf, "plain_gold_ring");
+        snprintf(buf, sizeof(buf), "plain_gold_ring");
         break;
     case 2:
-        sprintf(buf, "blue_cape");
+        snprintf(buf, sizeof(buf), "blue_cape");
         break;
     case 3:
-        sprintf(buf, "belt");
+        snprintf(buf, sizeof(buf), "belt");
         break;
     case 4:
-        sprintf(buf, "amulet");
+        snprintf(buf, sizeof(buf), "amulet");
         break;
     case 5:
-        sprintf(buf, "boots");
+        snprintf(buf, sizeof(buf), "boots");
         break;
     default:
         return 0;
@@ -1540,44 +1540,44 @@ void look_values_bg(int cnID, int coID) {
     }
     if (!co) return;
 
-    sprintf(buf, "%s, level %d, class %s%s%s",
-            ch[co].name,
-            ch[co].level,
-            (ch[co].flags & CF_ARCH) ? "A" : "",
-            (ch[co].flags & CF_WARRIOR) ? "W" : "",
-            (ch[co].flags & CF_MAGE) ? "M" : "");
+    snprintf(buf, sizeof(buf), "%s, level %d, class %s%s%s",
+             ch[co].name,
+             ch[co].level,
+             (ch[co].flags & CF_ARCH) ? "A" : "",
+             (ch[co].flags & CF_WARRIOR) ? "W" : "",
+             (ch[co].flags & CF_MAGE) ? "M" : "");
     tell_chat(0, cnID, 1, "%s", buf);
 
-    sprintf(buf, "Desc: %s", ch[co].description);
+    snprintf(buf, sizeof(buf), "Desc: %s", ch[co].description);
     tell_chat(0, cnID, 1, "%s", buf);
 
-    sprintf(buf, "Playing for %d hours.", stats_online_time(co) / 60);
+    snprintf(buf, sizeof(buf), "Playing for %d hours.", stats_online_time(co) / 60);
     tell_chat(0, cnID, 1, "%s", buf);
 
     ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
     if (ppd && !ppd->loaded) ppd = NULL;
-    if (ppd) sprintf(buf, "Gold in hand: %.2fG, gold in bank: %.2fG", ch[co].gold / 100.0, ppd->gold / 100.0);
-    else sprintf(buf, "Gold in hand: %.2fG", ch[co].gold / 100.0);
+    if (ppd) snprintf(buf, sizeof(buf), "Gold in hand: %.2fG, gold in bank: %.2fG", ch[co].gold / 100.0, ppd->gold / 100.0);
+    else snprintf(buf, sizeof(buf), "Gold in hand: %.2fG", ch[co].gold / 100.0);
     tell_chat(0, cnID, 1, "%s", buf);
 
-    sprintf(buf, "Mirror: %d, actual mirror: %d. Area %d, %s", ch[co].mirror, areaM, areaID, get_section_name(ch[co].x, ch[co].y));
+    snprintf(buf, sizeof(buf), "Mirror: %d, actual mirror: %d. Area %d, %s", ch[co].mirror, areaM, areaID, get_section_name(ch[co].x, ch[co].y));
     tell_chat(0, cnID, 1, "%s", buf);
 
     for (n = 0; n <= V_IMMUNITY; n += 3) {
-        sprintf(buf, "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
-                skill[n].name, ch[co].value[1][n], ch[co].value[0][n],
-                n + 1 <= V_IMMUNITY ? skill[n + 1].name : "none",
-                n + 1 <= V_IMMUNITY ? ch[co].value[1][n + 1] : 0,
-                n + 1 <= V_IMMUNITY ? ch[co].value[0][n + 1] : 0,
-                n + 2 <= V_IMMUNITY ? skill[n + 2].name : "none",
-                n + 2 <= V_IMMUNITY ? ch[co].value[1][n + 2] : 0,
-                n + 2 <= V_IMMUNITY ? ch[co].value[0][n + 2] : 0);
+        snprintf(buf, sizeof(buf), "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
+                 skill[n].name, ch[co].value[1][n], ch[co].value[0][n],
+                 n + 1 <= V_IMMUNITY ? skill[n + 1].name : "none",
+                 n + 1 <= V_IMMUNITY ? ch[co].value[1][n + 1] : 0,
+                 n + 1 <= V_IMMUNITY ? ch[co].value[0][n + 1] : 0,
+                 n + 2 <= V_IMMUNITY ? skill[n + 2].name : "none",
+                 n + 2 <= V_IMMUNITY ? ch[co].value[1][n + 2] : 0,
+                 n + 2 <= V_IMMUNITY ? ch[co].value[0][n + 2] : 0);
         tell_chat(0, cnID, 1, "%s", buf);
     }
-    sprintf(buf, "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
-            skill[V_DURATION].name, ch[co].value[1][V_DURATION], ch[co].value[0][V_DURATION],
-            skill[V_RAGE].name, ch[co].value[1][V_RAGE], ch[co].value[0][V_RAGE],
-            skill[V_PROFESSION].name, ch[co].value[1][V_PROFESSION], ch[co].value[0][V_PROFESSION]);
+    snprintf(buf, sizeof(buf), "%s: %d/%d \010%s: %d/%d \020%s: %d/%d",
+             skill[V_DURATION].name, ch[co].value[1][V_DURATION], ch[co].value[0][V_DURATION],
+             skill[V_RAGE].name, ch[co].value[1][V_RAGE], ch[co].value[0][V_RAGE],
+             skill[V_PROFESSION].name, ch[co].value[1][V_PROFESSION], ch[co].value[0][V_PROFESSION]);
     tell_chat(0, cnID, 1, "%s", buf);
 
     tell_chat(0, cnID, 1, "WV: %.2f, AV: %.2f", ch[co].value[0][V_WEAPON] / 20.0, ch[co].value[0][V_ARMOR] / 20.0);
@@ -1620,8 +1620,8 @@ void shutdown_warn(void) {
 
     min = (shutdown_at - realtime + 50) / 60;
     if (min != shutdown_last) {
-        if (min > 0) sprintf(buf, "#03The server will go down in %d minute%s. Expected downtime: %d minutes.", min, min > 1 ? "s" : "", shutdown_down);
-        else sprintf(buf, "#03The server will go down NOW. Expected downtime: %d minutes.", shutdown_down);
+        if (min > 0) snprintf(buf, sizeof(buf), "#03The server will go down in %d minute%s. Expected downtime: %d minutes.", min, min > 1 ? "s" : "", shutdown_down);
+        else snprintf(buf, sizeof(buf), "#03The server will go down NOW. Expected downtime: %d minutes.", shutdown_down);
         for (n = 1; n < MAXCHARS; n++) {
             if (!(ch[n].flags & CF_PLAYER)) continue;
             log_char(n, LOG_SYSTEM, 0, "%s", buf);
@@ -1691,7 +1691,7 @@ void give_military_pts(int cn, int co, int pts, int exps) {
         set_army_rank(co, rank);
         say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(co), ch[co].name);
         if (get_army_rank_int(co) > 9) {
-            sprintf(buf, "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
+            snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
             server_chat(6, buf);
         }
     }
@@ -1714,7 +1714,7 @@ void give_military_pts_no_npc(int co, int pts, int exps) {
         set_army_rank(co, rank);
         log_char(co, LOG_SYSTEM, 0, "You've been promoted to %s!", get_army_rank_string(co));
         if (get_army_rank_int(co) > 9) {
-            sprintf(buf, "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
+            snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
             server_chat(6, buf);
         }
     }

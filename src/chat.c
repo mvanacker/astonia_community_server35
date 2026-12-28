@@ -120,7 +120,6 @@ static void rec_chat(unsigned short channel, char *text) {
     int n;
     unsigned int bit;
 
-    if (channel < 0) return;
     if (channel > 2047) return;
 
     if (channel == 0) {
@@ -183,7 +182,7 @@ static void rec_chat(unsigned short channel, char *text) {
             if (channel != 1030 && ignoring(n, coID)) continue;
             ret = log_char(n, LOG_SYSTEM, 0, "\260c6%s", text + 22);
             if (ret && coID) { // server sends messages with ID 0 and does not need a received note
-                sprintf(buf, "%010u:%010u", coID, cnID);
+                snprintf(buf, sizeof(buf), "%010u:%010u", coID, cnID);
                 server_chat(1029, buf);
             }
         }
@@ -550,60 +549,60 @@ static int write_chat(int cn, int channel, char *text) {
         strcpy(name, "\260c3\260c17");
         for (n = 0; n < 75 && ch[cn].name[n]; n++) name[n + 7] = toupper(ch[cn].name[n]);
         name[n + 7] = 0;
-        sprintf(name + n + 7, "\260c18\260c%d", col);
+        sapp(name, ASIZE(name), n + 7, "\260c18\260c%d", col);
     } else if (ch[cn].flags & CF_TUTOR) {
-        sprintf(name, "\260c3\260c17%s\260c18\260c%d", ch[cn].name, col);
+        snprintf(name, sizeof(name), "\260c3\260c17%s\260c18\260c%d", ch[cn].name, col);
     } else if (ch[cn].flags & CF_GOD) {
-        sprintf(name, "\260c8\260c17%s\260c18\260c%d", ch[cn].name, col);
-    } else sprintf(name, "\260c17%s\260c18", ch[cn].name);
+        snprintf(name, sizeof(name), "\260c8\260c17%s\260c18\260c%d", ch[cn].name, col);
+    } else snprintf(name, sizeof(name), "\260c17%s\260c18", ch[cn].name);
 
-    if (channel == 0) sprintf(buf, "\260c%d%s", col, text); // announce
-    else if (channel == 7 || channel == 12) sprintf(buf, "%010u:%02u:\260c%d%s: %s says: \"%s\"", xID, get_char_clan(cn), col, cname[channel].name, name, text); // clan internal
-    else if (channel == 13) sprintf(buf, "%010u:%02u:\260c%d%s: %s says: \"%s\"", xID, get_char_club(cn), col, cname[channel].name, name, text); // club internal
+    if (channel == 0) snprintf(buf, sizeof(buf), "\260c%d%s", col, text); // announce
+    else if (channel == 7 || channel == 12) snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s says: \"%s\"", xID, get_char_clan(cn), col, cname[channel].name, name, text); // clan internal
+    else if (channel == 13) snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s says: \"%s\"", xID, get_char_club(cn), col, cname[channel].name, name, text); // club internal
     else if (channel == 8) {
-        sprintf(buf, "%010u:%02u:\260c%d%s: %s %s%s%s says: \"%s\"",
-                xID,
-                areaID,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                text); // area internal
+        snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s %s%s%s says: \"%s\"",
+                 xID,
+                 areaID,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 text); // area internal
     } else if (channel == 9) {
-        sprintf(buf, "%010u:%02u:%02u:\260c%d%s: %s %s%s%s says: \"%s\"",
-                xID,
-                areaID,
-                areaM,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                text); // mirror internal
+        snprintf(buf, sizeof(buf), "%010u:%02u:%02u:\260c%d%s: %s %s%s%s says: \"%s\"",
+                 xID,
+                 areaID,
+                 areaM,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 text); // mirror internal
     } else if (channel == 4) {
-        sprintf(buf, "%010u\260c%d%s: %s %s%s%s (%s) says: \"%s\"",
-                xID,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                "NW",
-                text); // normal
+        snprintf(buf, sizeof(buf), "%010u\260c%d%s: %s %s%s%s (%s) says: \"%s\"",
+                 xID,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 "NW",
+                 text); // normal
     } else {
-        sprintf(buf, "%010u\260c%d%s: %s %s%s%s says: \"%s\"",
-                xID,
-                col,
-                cname[channel].name,
-                name,
-                (ch[cn].flags & CF_STAFF) ? " [" : "",
-                (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
-                (ch[cn].flags & CF_STAFF) ? "]" : "",
-                text); // normal
+        snprintf(buf, sizeof(buf), "%010u\260c%d%s: %s %s%s%s says: \"%s\"",
+                 xID,
+                 col,
+                 cname[channel].name,
+                 name,
+                 (ch[cn].flags & CF_STAFF) ? " [" : "",
+                 (ch[cn].flags & CF_STAFF) ? ch[cn].staff_code : "",
+                 (ch[cn].flags & CF_STAFF) ? "]" : "",
+                 text); // normal
     }
 
     send_chat(channel, buf);
@@ -625,7 +624,7 @@ int tell_chat(int cnID, int coID, int staffmode, char *format, ...) {
     char buf[512];
     va_list args;
 
-    sprintf(buf, "%010u:%010u:", coID, cnID);
+    snprintf(buf, sizeof(buf), "%010u:%010u:", coID, cnID);
 
     va_start(args, format);
     vsnprintf(buf + 22, 300, format, args);
@@ -644,7 +643,7 @@ int cmd_chat(int cn, char *text) {
     for (n = 0; n < 33; n++) {
         if (!cname[n].name) continue;
 
-        sprintf(buf, "c%d", n);
+        snprintf(buf, sizeof(buf), "c%d", n);
         if ((len = cmdcmp(text, buf))) {
             return write_chat(cn, n, text + len);
         }

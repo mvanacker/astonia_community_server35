@@ -284,7 +284,7 @@ static void read_login(int nr) {
         mn = timeleft / 60;
         timeleft -= mn * 60;
 
-        sprintf(buf2, "You have been banned for %d days, %d hours, %d minutes, %d seconds.", dy, hr, mn, timeleft);
+        snprintf(buf2, sizeof(buf2), "You have been banned for %d days, %d hours, %d minutes, %d seconds.", dy, hr, mn, timeleft);
         player_client_exit(nr, buf2);
         return;
     }
@@ -370,7 +370,7 @@ static void read_login(int nr) {
         plrnotes(ch[cn].ID, ch[cn].sID);
     } else ch[cn].flags &= ~CF_AREACHANGE;
 
-    if (ch[cn].resta != areaID || abs(ch[cn].x - ch[cn].restx) > 10 || abs(ch[cn].y - ch[cn].resty) > 10) {
+    if (ch[cn].resta != areaID || abs((int)ch[cn].x - (int)ch[cn].restx) > 10 || abs((int)ch[cn].y - (int)ch[cn].resty) > 10) {
         int login_time, logout_time;
         login_time = realtime - ch[cn].login_time;
         logout_time = realtime - ch[cn].logout_time;
@@ -1757,7 +1757,7 @@ static void player_map(int nr) {
                     char tmp[80];
                     extern char *get_title(int);
 
-                    sprintf(tmp, "%s%s", get_title(co), ch[co].name);
+                    snprintf(tmp, sizeof(tmp), "%s%s", get_title(co), ch[co].name);
 
                     len = strlen(tmp);
 
@@ -2655,11 +2655,11 @@ void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb) {
     t = time_now;
     tm = localtime(&t);
 
-    p = sprintf(buf, "Chat Screen complaint from %s, reason '%s', date: %02d:%02d:%02d on %d/%d/%02d:\n\n",
-                ch[cn].name, reason,
-                tm->tm_hour, tm->tm_min, tm->tm_sec, tm->tm_mday, tm->tm_mon + 1, tm->tm_year - 100);
+    p = snprintf(buf, sizeof(buf), "Chat Screen complaint from %s, reason '%s', date: %02d:%02d:%02d on %d/%d/%02d:\n\n",
+                 ch[cn].name, reason,
+                 tm->tm_hour, tm->tm_min, tm->tm_sec, tm->tm_mday, tm->tm_mon + 1, tm->tm_year - 100);
 
-    p += sprintf(buf + p, "Summary:\n");
+    p = sapp(buf, ASIZE(buf), p, "Summary:\n");
     for (n = player[nr]->scrollpos + 1; n < MAXSCROLLBACK; n++) {
         if (player[nr]->scrollback[n]) {
             line[lp++] = player[nr]->scrollback[n];
@@ -2667,7 +2667,7 @@ void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb) {
         } else if (start) {
             line[lp] = 0;
             lp = 0;
-            if (strcasestr(line, namea) || strcasestr(line, nameb)) p += sprintf(buf + p, "%s\n", line);
+            if (strcasestr(line, namea) || strcasestr(line, nameb)) p = sapp(buf, ASIZE(buf), p, "%s\n", line);
         }
     }
     for (n = 0; n < player[nr]->scrollpos; n++) {
@@ -2675,11 +2675,11 @@ void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb) {
         else {
             line[lp] = 0;
             lp = 0;
-            if (strcasestr(line, namea) || strcasestr(line, nameb)) p += sprintf(buf + p, "%s\n", line);
+            if (strcasestr(line, namea) || strcasestr(line, nameb)) p = sapp(buf, ASIZE(buf), p, "%s\n", line);
         }
     }
 
-    p += sprintf(buf + p, "\nWhole Log:\n");
+    p = sapp(buf, ASIZE(buf), p, "\nWhole Log:\n");
     start = 0;
     for (n = player[nr]->scrollpos + 1; n < MAXSCROLLBACK; n++) {
         if (player[nr]->scrollback[n]) {
@@ -2696,8 +2696,8 @@ void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb) {
         }
     }
     buf[p] = 0;
-    sprintf(buf + p, "----------------\n\n");
-    sprintf(sub, "Auto Complaint from %s", ch[cn].name);
+    sapp(buf, ASIZE(buf), p, "----------------\n\n");
+    snprintf(sub, sizeof(sub), "Auto Complaint from %s", ch[cn].name);
     sendmail("complaint@astonia.com", sub, buf, "auto@astonia.com", 0);
 }
 

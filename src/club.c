@@ -49,8 +49,8 @@ static char *rankname[3] = {
     "Leader",
     "Founder"};
 
-int show_club_info(int cn, int co, char *buf) {
-    int cnr, rank;
+int show_club_info(int cn, int co, char *buf, size_t size) {
+    int cnr, rank, n;
 
     if (!(cnr = get_char_club(co))) return 0;
 
@@ -60,7 +60,9 @@ int show_club_info(int cn, int co, char *buf) {
         rank = 0;
     }
 
-    return sprintf(buf, "%s is a member of the club '%s' (%d), %s rank is %s. ", Hename(co), club[cnr].name, cnr, hisname(co), rankname[rank]);
+    n = snprintf(buf, size, "%s is a member of the club '%s' (%d), %s rank is %s. ", Hename(co), club[cnr].name, cnr, hisname(co), rankname[rank]);
+    if (n < 0) return 0;
+    return (size_t)n >= size ? (int)size - 1 : n;
 }
 
 void tick_club(void) {

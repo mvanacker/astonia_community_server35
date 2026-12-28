@@ -50,7 +50,7 @@ runtime/37/arkhata.dll
 
 CC=gcc
 DEBUG=-g
-CFLAGS=-Wall -Wshadow -Werror -Wno-pointer-sign -O3 $(DEBUG) -fno-strict-aliasing -m32 -Isrc # for normal object files
+CFLAGS=-Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers -Wshadow -Werror -Wno-pointer-sign -O3 $(DEBUG) -fno-strict-aliasing -m32 -Isrc # for normal object files
 LDFLAGS=-O $(DEBUG) -L/usr/lib/mysql -m32 # building tools
 LDRFLAGS=-O $(DEBUG) -rdynamic -L/usr/lib/mysql -m32 # building server
 DDFLAGS=-O $(DEBUG) -fPIC -shared -m32 # building DLLs

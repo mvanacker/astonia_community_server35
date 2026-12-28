@@ -162,7 +162,7 @@ void call_guard(int cn, int co) {
 
     for (cc = getfirst_char(); cc; cc = getnext_char(cc)) {
         if (cc != cn && ch[cc].group == ch[cn].group && ch[cc].level > level) {
-            dist = abs(ch[cn].x - ch[cc].x) + abs(ch[cn].y - ch[cc].y) + abs(ch[cc].level - level);
+            dist = abs((int)ch[cn].x - (int)ch[cc].x) + abs((int)ch[cn].y - (int)ch[cc].y) + abs((int)ch[cc].level - (int)level);
             if (dist < bestdist) {
                 bestdist = dist;
                 bestcc = cc;
@@ -2216,23 +2216,23 @@ void bookcase(int in, int cn) {
             }
             break;
         case 2:
-            sprintf(buf, "How to Raise %s Orchids by Klark", colorname[ppd->goodtile[0]]);
+            snprintf(buf, sizeof(buf), "How to Raise %s Orchids by Klark", colorname[ppd->goodtile[0]]);
             name = buf;
             break;
         case 3:
-            sprintf(buf, "A %s Day in the Life of a Warrior by C. O. Nan", colorname[ppd->goodtile[1]]);
+            snprintf(buf, sizeof(buf), "A %s Day in the Life of a Warrior by C. O. Nan", colorname[ppd->goodtile[1]]);
             name = buf;
             break;
         case 4:
-            sprintf(buf, "Dancing in Ten Easy Lessons by James %s", colorname[ppd->goodtile[2]]);
+            snprintf(buf, sizeof(buf), "Dancing in Ten Easy Lessons by James %s", colorname[ppd->goodtile[2]]);
             name = buf;
             break;
         case 5:
-            sprintf(buf, "Help! I Have Been Visited by Little %s Man! by Meier", colorname[ppd->goodtile[3]]);
+            snprintf(buf, sizeof(buf), "Help! I Have Been Visited by Little %s Man! by Meier", colorname[ppd->goodtile[3]]);
             name = buf;
             break;
         case 6:
-            sprintf(buf, "The Day the World turned %s by Casaldra", colorname[ppd->goodtile[4]]);
+            snprintf(buf, sizeof(buf), "The Day the World turned %s by Casaldra", colorname[ppd->goodtile[4]]);
             name = buf;
             break;
         }

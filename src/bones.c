@@ -77,7 +77,7 @@ void create_special_execs(struct rune_ppd *ppd) {
                     if (v == ppd->special_exec[(n - 5) * 5 + i]) break;
                 if (i < m) continue;
 
-                sprintf(buf, "%03d", v);
+                snprintf(buf, sizeof(buf), "%03d", v);
 
                 for (i = 0; buf[i]; i++) // no zero's and no digits > n
                     if (buf[i] == '0' || buf[i] > n + '0') break;
@@ -573,7 +573,7 @@ int create_rune_from_holder(int in) {
     int in2;
     char buf[80];
 
-    sprintf(buf, "rune%d", it[in].drdata[0]);
+    snprintf(buf, sizeof(buf), "rune%d", it[in].drdata[0]);
     in2 = create_item(buf);
 
     return in2;
@@ -768,7 +768,7 @@ void bonehint(int in, int cn) {
     pos = it[in].drdata[3];
 
     val = ppd->special_exec[(level - 5) * 5 + nr];
-    sprintf(buf, "%d", val);
+    snprintf(buf, sizeof(buf), "%d", val);
     res = buf[pos] - '0';
     if (res < 0 || res > 9) {
         log_char(cn, LOG_SYSTEM, 0, "You found bug #197-%d-%d-%d-%d", level, nr, pos, val);

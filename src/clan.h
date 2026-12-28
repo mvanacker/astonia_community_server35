@@ -63,7 +63,7 @@ struct clan {
 };
 
 void showclan(int cn);
-int show_clan_info(int cn, int co, char *buf);
+int show_clan_info(int cn, int co, char *buf, size_t size);
 void show_clan_relation(int cn, int cnr);
 void tick_clan(void);
 int found_clan(char *name, int cn, int cnr);
@@ -96,7 +96,7 @@ void show_clan_message(int cn);
 int get_clanalive(int cnr);
 int clan_alliance_self(int c1, int c2);
 int del_jewel(int nr, int cn, int cnt);
-int may_join_clan(int cn, char *errbuff);
+int may_join_clan(int cn, char *errbuff, size_t size);
 int clanslot_free(int cnr);
 int clan_enhance_bonus(int cn);
 int clan_smith_bonus(int cn);

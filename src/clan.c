@@ -155,8 +155,8 @@ char *get_clan_name(int cnr) {
     return clan[cnr].name;
 }
 
-int show_clan_info(int cn, int co, char *buf) {
-    int cnr, rank;
+int show_clan_info(int cn, int co, char *buf, size_t size) {
+    int cnr, rank, n;
 
     if (!(cnr = get_char_clan(co))) return 0;
 
@@ -166,7 +166,9 @@ int show_clan_info(int cn, int co, char *buf) {
         rank = 0;
     }
 
-    return sprintf(buf, "%s is a member of the clan '%s', %s rank is %s. ", Hename(co), clan[cnr].name, hisname(co), clan[cnr].rankname[rank]);
+    n = snprintf(buf, size, "%s is a member of the clan '%s', %s rank is %s. ", Hename(co), clan[cnr].name, hisname(co), clan[cnr].rankname[rank]);
+    if (n < 0) return 0;
+    return (size_t)n >= size ? (int)size - 1 : n;
 }
 
 void show_clan_relation(int cn, int cnr) {
@@ -771,17 +773,17 @@ int clanslot_free(int cnr) {
     else return 0;
 }
 
-int may_join_clan(int cn, char *errbuff) {
+int may_join_clan(int cn, char *errbuff, size_t size) {
     int diff;
 
     diff = realtime - ch[cn].clan_leave_date;
     if (diff < 60 * 60 * 12) {
-        sprintf(errbuff, "You were part of another clan during the last 12 hours (%.2fh to go).", 12.0 - diff / (60.0 * 60.0));
+        snprintf(errbuff, size, "You were part of another clan during the last 12 hours (%.2fh to go).", 12.0 - diff / (60.0 * 60.0));
         return 0;
     }
     diff = realtime - ch[cn].clan_join_date;
     if (diff < 60 * 60 * 24 * 3) {
-        sprintf(errbuff, "You joined another clan less than 3 days ago (%.2fh to go).", 24.0 * 3.0 - diff / (60.0 * 60.0));
+        snprintf(errbuff, size, "You joined another clan less than 3 days ago (%.2fh to go).", 24.0 * 3.0 - diff / (60.0 * 60.0));
         return 0;
     }
     return 1;

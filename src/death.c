@@ -346,7 +346,7 @@ int die_char(int cn, int co, int ispk) {
                 it[in].sprite = 100000 + sprite * 1000 + (dir - 1) / 2 * 8 + 335;
                 break;
             }
-            sprintf(it[in].description, "%s's body.", ch[cn].name);
+            snprintf(it[in].description, sizeof(it[in].description), "%s's body.", ch[cn].name);
             if (ch[cn].flags & CF_PLAYER) {
                 it[in].flags |= IF_PLAYERBODY;
                 *(unsigned short *)(it[in].drdata + 2) = ch[cn].c1;

@@ -120,7 +120,7 @@ static int load_zones(char *dirname, char *mask, int (*process)(char *)) {
     while ((de = readdir(dir))) {
         if (!endcmp(de->d_name, mask)) continue;
 
-        sprintf(name, "./%s/%s", dirname, de->d_name);
+        snprintf(name, sizeof(name), "./%s/%s", dirname, de->d_name);
 
         ptr = load_zone(name);
         if (ptr) {
@@ -1171,7 +1171,7 @@ static int create_items(void) {
 
     if (!load_zones("zones/generic", ".itm", process_item)) return 0;
 
-    sprintf(dirname, "zones/%d", areaID);
+    snprintf(dirname, sizeof(dirname), "zones/%d", areaID);
     if (!load_zones(dirname, ".itm", process_item)) return 0;
 
     return 1;
@@ -1182,7 +1182,7 @@ static int create_characters(void) {
 
     if (!load_zones("zones/generic", ".chr", process_char)) return 0;
 
-    sprintf(dirname, "zones/%d", areaID);
+    snprintf(dirname, sizeof(dirname), "zones/%d", areaID);
     if (!load_zones(dirname, ".chr", process_char)) return 0;
 
     return 1;
@@ -1191,7 +1191,7 @@ static int create_characters(void) {
 static int create_map(void) {
     char dirname[80];
 
-    sprintf(dirname, "zones/%d", areaID);
+    snprintf(dirname, sizeof(dirname), "zones/%d", areaID);
 
     return load_zones(dirname, ".map", process_map);
 }

@@ -366,7 +366,7 @@ int deathfibrin_check(int in, struct deathfibrin_data *dat) {
     it[in].sprite = min(10427, 10428 - 10 * (dat->amount + 500) / 10000);
     if (oldsprite != it[in].sprite) update_item(in);
 
-    sprintf(it[in].description, "Staff containing %d%% Deathfibrin", dat->amount / 100);
+    snprintf(it[in].description, sizeof(it[in].description), "Staff containing %d%% Deathfibrin", dat->amount / 100);
 
     return 0;
 }

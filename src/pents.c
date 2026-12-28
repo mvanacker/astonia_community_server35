@@ -304,7 +304,7 @@ void pentenhance_char(int cn) {
         case V_IMMUNITY:
             if (ch[cn].value[1][v]) {
                 ch[cn].value[1][v] += RANDOM(ch[cn].value[1][v]);
-                sprintf(ch[cn].name, "%s %d", skill[v].name, ch[cn].value[1][v]);
+                snprintf(ch[cn].name, sizeof(ch[cn].name), "%s %d", skill[v].name, ch[cn].value[1][v]);
             }
             break;
         }
@@ -399,7 +399,7 @@ void pent_driver(int in, int cn) {
         ser = *(unsigned short *)(it[in].drdata + 8 + n * 4);
 
         if (!co || !ch[co].flags || (unsigned short)ch[co].serial != (unsigned short)ser) {
-            sprintf(name, "penter%d", level * 2 + RANDOM(2));
+            snprintf(name, sizeof(name), "penter%d", level * 2 + RANDOM(2));
             co = create_char(name, 0);
             if (!co) break;
             ch[co].flags &= ~CF_RESPAWN;
