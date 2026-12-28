@@ -57,6 +57,16 @@ DDFLAGS=-O $(DEBUG) -fPIC -shared -m32 # building DLLs
 DFLAGS=$(CFLAGS) -fPIC -m32 -Isrc # for DLL object files
 DEPFLAGS = -MMD -MP
 
+# make SANITIZE=1: AddressSanitizer + UndefinedBehaviorSanitizer build (used by
+# the sanitizer smoke test in CI). Needs lib32asan6/lib32ubsan1 at runtime.
+ifeq ($(SANITIZE),1)
+SANFLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer
+CFLAGS+=$(SANFLAGS)
+LDFLAGS+=$(SANFLAGS)
+LDRFLAGS+=$(SANFLAGS)
+DDFLAGS+=$(SANFLAGS)
+endif
+
 OBJS=.obj/server.o .obj/io.o .obj/libload.o .obj/tool.o .obj/sleep.o \
 .obj/log.o .obj/create.o .obj/notify.o .obj/skill.o .obj/do.o \
 .obj/act.o .obj/player.o .obj/rdtsc.o .obj/los.o .obj/light.o \

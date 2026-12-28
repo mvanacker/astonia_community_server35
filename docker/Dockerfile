@@ -37,9 +37,11 @@ COPY src/ src/
 COPY zones/ zones/
 COPY install/create_tables.sql install/merc.sql install/
 
+# SANITIZE=1 builds with AddressSanitizer + UBSan (see Makefile)
+ARG SANITIZE=0
 RUN mkdir -p .obj .dllobj && \
-    make -j$(nproc) && \
-    make chatserver
+    make -j$(nproc) SANITIZE=$SANITIZE && \
+    make chatserver SANITIZE=$SANITIZE
 
 ENTRYPOINT []
 CMD ["/bin/bash"]
@@ -50,6 +52,7 @@ CMD ["/bin/bash"]
 FROM ubuntu:22.04 AS runtime-base
 
 ENV DEBIAN_FRONTEND=noninteractive
+ARG SANITIZE=0
 
 RUN dpkg --add-architecture i386 && \
     apt-get update && \
@@ -62,6 +65,7 @@ RUN dpkg --add-architecture i386 && \
         libgcc-s1:i386 \
         mysql-client \
         procps \
+    && if [ "$SANITIZE" = "1" ]; then apt-get install -y lib32asan6 lib32ubsan1; fi \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /server
