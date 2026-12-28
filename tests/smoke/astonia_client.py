@@ -1,6 +1,7 @@
 """Minimal scripted Astonia 3.5 client for smoke tests.
 
-Speaks just enough of the game protocol to log in, follow area changes,
+Speaks just enough of the game protocol to log in, follow area changes
+(at login and mid-game), keep a copy of the map with the characters on it,
 walk, send text commands and read back what the server reports. Command
 lengths mirror prefetch() in the community client
 (astonia_community_client/src/client/protocol.c); if the server starts
@@ -59,6 +60,7 @@ CL_SWAP = 3
 CL_TAKE = 4
 CL_DROP = 5
 CL_TEXT = 8
+CL_RAISE = 15
 CL_TICKER = 33
 
 FIXED_LEN = {
@@ -107,23 +109,40 @@ def encode_password(name: bytes, password: bytes) -> bytes:
     return bytes(pw[i] ^ secret[i] ^ name[i % 3] for i in range(16))
 
 
-def _map_cmd_len(buf: bytes, p: int) -> int:
-    """Length of an SV_MAP01/10/11 command starting at buf[p]."""
+def _decode_map_cmd(buf: bytes, p: int, last: int, tiles: list) -> tuple:
+    """Apply an SV_MAP01/10/11 command at buf[p] to tiles (see sv_map01/10/11
+    in the community client's protocol.c). Returns (length, tile index)."""
     b = buf[p]
     addr = b & 48
-    n = 1 if addr in (0, 16) else 2 if addr == 32 else 3
+    if addr == 0:  # SV_MAPTHIS
+        n, c = 1, last
+    elif addr == 16:  # SV_MAPNEXT
+        n, c = 1, last + 1
+    elif addr == 32:  # SV_MAPOFF
+        n, c = 2, last + buf[p + 1]
+    else:
+        n, c = 3, struct.unpack_from("<H", buf, p + 1)[0]
+    if c < 0 or c >= len(tiles):
+        raise ProtocolError("map command for tile %d of %d" % (c, len(tiles)))
+    t = tiles[c]
     kind = b & 192
     if kind == 64:  # MAP01: effects
         n += 4 * bin(b & 15).count("1")
     elif kind == 128:  # MAP10: character
         if b & 1:
+            t["csprite"], t["cn"] = struct.unpack_from("<IH", buf, p + n)
             n += 6
         if b & 2:
+            t["action"] = buf[p + n]
             n += 3
         if b & 4:
+            t["health"] = buf[p + n + 1]
             n += 4
+        if b & 8:
+            t["csprite"] = t["cn"] = t["action"] = t["health"] = 0
     else:  # MAP11: ground/item/flags
         if b & 1:
+            t["gsprite"] = struct.unpack_from("<I", buf, p + n)[0] & 0xFFFF
             n += 4
         if b & 2:
             n += 4
@@ -132,9 +151,14 @@ def _map_cmd_len(buf: bytes, p: int) -> int:
             n += 4
             if isprite & 0x80000000:
                 n += 6
+            t["isprite"] = isprite & 0x7FFFFFFF
         if b & 8:
             n += 2 if buf[p + n] else 1
-    return n
+    return n, c
+
+
+def _empty_tile() -> dict:
+    return {"gsprite": 0, "isprite": 0, "csprite": 0, "cn": 0, "action": 0, "health": 0}
 
 
 class Client:
@@ -146,6 +170,7 @@ class Client:
         self.password = password.encode()
         self.log = log or (lambda msg: None)
         self.sock = None
+        self.area_changes = 0
         self.reset_state()
 
     # ----- state -----
@@ -165,6 +190,10 @@ class Client:
         self.text = []
         self.exit_reason = None
         self.redirect_port = None
+        self.dist = 40  # view distance; 25 for servers before protocol 3
+        self.tiles = [_empty_tile() for _ in range((2 * self.dist + 1) ** 2)]
+        self.names = {}  # cn -> (name, level) from SV_NAME
+        self.values = {}  # value number -> bought value (SV_SETVAL1)
 
     # ----- connection -----
 
@@ -183,6 +212,7 @@ class Client:
                 if self.redirect_port:
                     break
             if self.login_done:
+                self.port_now = port
                 return
             port = self.redirect_port
             self.log("redirected to area server on port %d" % port)
@@ -199,6 +229,16 @@ class Client:
             + struct.pack("<I", 0x8FD46100 | self.version)
             + info
         )
+
+    def _change_area(self):
+        """The area server sent us to another area (a portal, a teleport,
+        /goto): log in there, as the real client does on SV_SERVER."""
+        port = self.redirect_port
+        self.log("area change to port %d" % port)
+        self.close()
+        self.port = port
+        self.connect()
+        self.area_changes += 1
 
     def close(self):
         if self.sock:
@@ -230,6 +270,9 @@ class Client:
                 return
             self.inbuf += data
             self._drain()
+            if self.login_done and self.redirect_port:
+                self._change_area()
+                end = max(end, time.time() + 1)
 
     def _drain(self):
         while True:
@@ -265,10 +308,16 @@ class Client:
 
     def _process(self, buf: bytes):
         p = 0
+        last = -1
         while p < len(buf):
             c = buf[p]
             if c & 192:
-                p += _map_cmd_len(buf, p)
+                n, last = _decode_map_cmd(buf, p, last, self.tiles)
+                p += n
+                continue
+            if SV_SCROLL_UP <= c <= SV_SCROLL_RIGHTDOWN:
+                self._scroll(c)
+                p += 1
                 continue
             if c in FIXED_LEN:
                 n = FIXED_LEN[c]
@@ -286,6 +335,8 @@ class Client:
                 self.log("server demands exit: %s" % self.exit_reason)
             elif c == SV_NAME:
                 n = 13 + buf[p + 12]
+                cn = struct.unpack_from("<H", buf, p + 1)[0]
+                self.names[cn] = (buf[p + 13:p + n].decode("latin-1"), buf[p + 3])
             elif c == SV_CONNAME:
                 n = 2 + buf[p + 1]
             elif c == SV_CEFFECT:
@@ -310,6 +361,12 @@ class Client:
             self.mirror = struct.unpack_from("<I", buf, p + 1)[0]
         elif c == SV_PROTOCOL:
             self.protocol = buf[p + 1]
+            dist = 40 if self.protocol >= 3 else 25
+            if dist != self.dist:
+                self.dist = dist
+                self.tiles = [_empty_tile() for _ in range((2 * dist + 1) ** 2)]
+        elif c == SV_SETVAL1:
+            self.values[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_GOLD:
             self.gold = struct.unpack_from("<I", buf, p + 1)[0]
         elif c == SV_SETHP:
@@ -326,6 +383,51 @@ class Client:
             self.citem = (sprite, flags) if sprite else None
         elif c == SV_SERVER:
             self.redirect_port = struct.unpack_from("<H", buf, p + 5)[0]
+
+    # ----- the map -----
+
+    def _scroll(self, c: int):
+        """Shift the map like memmove() in sv_scroll_* (the view moved one tile)."""
+        w = 2 * self.dist + 1
+        shift = {
+            SV_SCROLL_RIGHT: 1, SV_SCROLL_LEFT: -1, SV_SCROLL_DOWN: w, SV_SCROLL_UP: -w,
+            SV_SCROLL_RIGHTDOWN: w + 1, SV_SCROLL_LEFTUP: -w - 1,
+            SV_SCROLL_LEFTDOWN: w - 1, SV_SCROLL_RIGHTUP: -w + 1,
+        }[c]
+        t = self.tiles
+        if shift > 0:  # memmove(cmap, cmap + shift, ...): the tail stays as it was
+            self.tiles = t[shift:] + t[len(t) - shift:]
+        else:  # memmove(cmap - shift, cmap, ...): the head stays as it was
+            self.tiles = t[:-shift] + t[:shift]
+        self.tiles = [dict(x) for x in self.tiles]
+
+    def tile(self, x: int, y: int):
+        """What we know of world tile (x, y), or None outside the view."""
+        if self.x is None:
+            return None
+        mx, my = x - self.x + self.dist, y - self.y + self.dist
+        w = 2 * self.dist + 1
+        if not (0 <= mx < w and 0 <= my < w):
+            return None
+        return self.tiles[mx + my * w]
+
+    def characters(self) -> list:
+        """Characters in view: dicts with x, y, cn, name, level, sprite, health."""
+        out = []
+        if self.x is None:
+            return out
+        w = 2 * self.dist + 1
+        for i, t in enumerate(self.tiles):
+            if t["csprite"]:
+                name, level = self.names.get(t["cn"], ("", 0))
+                out.append({"x": i % w + self.x - self.dist, "y": i // w + self.y - self.dist, "cn": t["cn"], "name": name, "level": level, "sprite": t["csprite"], "health": t["health"]})
+        return out
+
+    def find_character(self, name: str):
+        for c in self.characters():
+            if c["name"].lower() == name.lower():
+                return c
+        return None
 
     # ----- sending -----
 
@@ -346,6 +448,10 @@ class Client:
     def drop(self, x: int, y: int):
         """Drop the cursor item onto map tile (x, y)."""
         self.send(struct.pack("<BHH", CL_DROP, x, y))
+
+    def raise_value(self, v: int):
+        """Spend experience on value number v (V_... in the server)."""
+        self.send(struct.pack("<BH", CL_RAISE, v))
 
     def say(self, text: str):
         raw = text.encode("latin-1")[:254]
