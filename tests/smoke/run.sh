@@ -35,6 +35,7 @@ echo "Creating test account and character..."
 $COMPOSE exec -T server /entrypoint.sh create_account smoke@test.invalid smokepass1
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Smoketest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Savetest FM
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Godtest MWG
 
 mirrors=$($COMPOSE exec -T db mariadb -uroot -pastonia merc35 -N -e "select distinct mirror from chars")
 if [ "$mirrors" = "1" ]; then

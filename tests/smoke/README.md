@@ -13,3 +13,5 @@ tests/smoke/run.sh
 Set `KEEP=1` to leave the server running afterwards. The test uses the game ports 27584-27620, so stop any other local Astonia server first. CI runs it on every push and pull request.
 
 When the protocol changes, update `astonia_client.py`: its command lengths mirror `prefetch()` in the community client, and it stops with an error on any command it doesn't know.
+
+The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`) and follows area changes mid-game. The god character Godtest uses that to read the map in Cameron, `/goto` Aston and have Maren unlearn a skill.

@@ -195,6 +195,45 @@ def main():
         c.pump(2.0)
         c.close()
 
+    # ----- the map, a mid-game area change and Maren (cheap respec) -----
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.5)
+    me = g.find_character("Godtest")
+    check(me is not None and (me["x"], me["y"]) == (g.x, g.y), "the map shows our own character on our tile (got %r at %s)" % (me, (g.x, g.y)))
+    check(g.tile(g.x, g.y) is not None and g.tile(g.x, g.y)["gsprite"] != 0, "the map has ground under us")
+    log("characters in view: %s" % ", ".join(sorted(set(ch["name"] or "?" for ch in g.characters()))))
+    start = (g.x, g.y)
+    walk(g, g.x + 2, g.y)
+    g.pump(0.5)
+    me = g.find_character("Godtest")
+    check((g.x, g.y) != start and me is not None and (me["x"], me["y"]) == (g.x, g.y), "after walking the map has scrolled with us (at %s, map says %r)" % ((g.x, g.y), me))
+
+    V_SWORD = 16
+    g.say("/exp 200000")
+    g.say("/ggold 50")
+    g.pump(1.0)
+    sword = g.values.get(V_SWORD, 0)
+    for _ in range(3):
+        g.raise_value(V_SWORD)
+        g.pump(0.3)
+    check(g.wait_for(lambda: g.values.get(V_SWORD, 0) == sword + 3, 5), "raises Sword three times (%d -> %d)" % (sword, g.values.get(V_SWORD, 0)))
+
+    port = g.port_now
+    g.say("/goto 132 172 3")
+    check(g.wait_for(lambda: g.area_changes == 1 and g.login_done and (g.x, g.y) == (132, 172), 30), "follows the area change to Aston (port %s -> %s, at %s)" % (port, g.port_now, (g.x, g.y)))
+    g.pump(1.0)
+    maren = g.find_character("Maren")
+    check(maren is not None and (maren["x"], maren["y"]) == (133, 172), "sees Maren on the map in Aston (got %r)" % (maren,))
+
+    gold = g.gold
+    sword = g.values.get(V_SWORD, 0)
+    g.text.clear()
+    g.say("unlearn sword")
+    check(g.wait_for(lambda: any("Thy Sword is %d now" % (sword - 1) in t for t in g.text), 5), "Maren lowers Sword when asked (text: %r)" % g.text[-3:])
+    check(g.wait_for(lambda: g.values.get(V_SWORD) == sword - 1 and g.gold is not None and gold - g.gold > 0, 5), "Sword drops to %d and the fee is paid (gold %s -> %s)" % (sword - 1, gold, g.gold))
+    logout(g)
+
     print()
     if failures:
         print("SMOKE TEST FAILED: %d check(s) failed" % failures)
