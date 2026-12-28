@@ -580,6 +580,17 @@ void log_dc(int cn) {
     add_query(DT_QUERY, buf, "log_dc", 0);
 }
 
+// Escape text for use inside '...' in an SQL statement. dst gets at most
+// dstsize - 1 characters; src is cut short if its escaped form would not fit.
+char *sql_esc(char *dst, size_t dstsize, const char *src) {
+    size_t len = strlen(src);
+
+    if (dstsize == 0) return dst;
+    if (len > (dstsize - 1) / 2) len = (dstsize - 1) / 2;
+    mysql_real_escape_string(&mysql, dst, src, len);
+    return dst;
+}
+
 int add_task(void *task, int len) {
     char buf[len * 4 + 256];
     char data[len * 4];
@@ -666,13 +677,13 @@ int dlog(int cn, int in, char *format, ...) {
 }
 int add_note(int sID, int kind, char *desc, ...) {
     va_list args;
-    char buf[1024], buf2[1024 + 256];
+    char buf[1024], ebuf[2048], buf2[2048 + 256];
 
     va_start(args, desc);
     vsnprintf(buf, 900, desc, args);
     va_end(args);
 
-    snprintf(buf2, sizeof(buf2), "insert into sub_note values(0,%d,%d,%d,'%s')", sID, kind, time_now, buf);
+    snprintf(buf2, sizeof(buf2), "insert into sub_note values(0,%d,%d,%d,'%s')", sID, kind, time_now, sql_esc(ebuf, sizeof(ebuf), buf));
     return add_query(DT_QUERY, buf2, "add_note", 0);
 }
 
@@ -1952,7 +1963,8 @@ static void load_char(char *name, char *password) {
 
     // read the data we need
     //                     0   1    2    3            4            5  6   7      8              9          10    11
-    snprintf(buf, sizeof(buf), "select sID,chr,item,name,current_area,allowed_area,ID,ppd,mirror,current_mirror,logout_time,class from chars where name='%s'", login.name);
+    char ename[2 * 40 + 1];
+    snprintf(buf, sizeof(buf), "select sID,chr,item,name,current_area,allowed_area,ID,ppd,mirror,current_mirror,logout_time,class from chars where name='%s'", sql_esc(ename, sizeof(ename), login.name));
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to select account name=%s: Error: %s (%d)", login.name, mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -2323,7 +2335,8 @@ void db_lookup_name(char *name) {
     // avoid suplicate lookups
     if (lookup_name(name, NULL)) return;
 
-    snprintf(buf, sizeof(buf), "select ID,name from chars where name='%s'", name);
+    char ename[2 * 40 + 1];
+    snprintf(buf, sizeof(buf), "select ID,name from chars where name='%s'", sql_esc(ename, sizeof(ename), name));
 
     if (mysql_query_con(&mysql, buf)) {
         elog("Failed to lookup name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -2567,7 +2580,8 @@ void db_rename(char *name, char *master_to) {
         return;
     }
 
-    snprintf(query, sizeof(query), "update chars set name='%s' where name='%s'", to, name);
+    char eto[2 * 40 + 1], ename[2 * 40 + 1];
+    snprintf(query, sizeof(query), "update chars set name='%s' where name='%s'", sql_esc(eto, sizeof(eto), to), sql_esc(ename, sizeof(ename), name));
     if (mysql_query_con(&mysql, query)) {
         tell_chat(0, masterID, 1, "Failed to change name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2870,7 +2884,8 @@ void db_lockname(char *name, char *master) {
         return;
     }
 
-    snprintf(query, sizeof(query), "insert badname values(0,'%s')", name);
+    char ename[2 * 40 + 1];
+    snprintf(query, sizeof(query), "insert badname values(0,'%s')", sql_esc(ename, sizeof(ename), name));
     if (mysql_query_con(&mysql, query)) {
         tell_chat(0, masterID, 1, "Failed to insert name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2900,7 +2915,8 @@ void db_unlockname(char *name, char *master) {
         return;
     }
 
-    snprintf(query, sizeof(query), "delete from badname where badname.bad='%s'", name);
+    char ename[2 * 40 + 1];
+    snprintf(query, sizeof(query), "delete from badname where badname.bad='%s'", sql_esc(ename, sizeof(ename), name));
     if (mysql_query_con(&mysql, query)) {
         tell_chat(0, masterID, 1, "Failed to delete name: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2917,9 +2933,10 @@ void db_unlockname(char *name, char *master) {
 struct club club[MAXCLUB];
 
 int db_create_club(int cnr) {
-    char buf[256];
+    char buf[512];
 
-    snprintf(buf, sizeof(buf), "insert clubs values(%d,'%s',%d,%d,%d)", cnr, club[cnr].name, club[cnr].paid, club[cnr].money, club[cnr].serial);
+    char ename[2 * sizeof(club[0].name) + 1];
+    snprintf(buf, sizeof(buf), "insert clubs values(%d,'%s',%d,%d,%d)", cnr, sql_esc(ename, sizeof(ename), club[cnr].name), club[cnr].paid, club[cnr].money, club[cnr].serial);
     add_query(DT_QUERY, buf, "create club", 0);
 
     return 0;
@@ -2971,9 +2988,10 @@ void db_read_clubs(void) {
 }
 
 void db_update_club(int cnr) {
-    char buf[256];
+    char buf[512];
 
-    snprintf(buf, sizeof(buf), "update clubs set name='%s', paid=%d, money=%d, serial=%d where ID=%d", club[cnr].name, club[cnr].paid, club[cnr].money, club[cnr].serial, cnr);
+    char ename[2 * sizeof(club[0].name) + 1];
+    snprintf(buf, sizeof(buf), "update clubs set name='%s', paid=%d, money=%d, serial=%d where ID=%d", sql_esc(ename, sizeof(ename), club[cnr].name), club[cnr].paid, club[cnr].money, club[cnr].serial, cnr);
     add_query(DT_QUERY, buf, "update club", 0);
 }
 

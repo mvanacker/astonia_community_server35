@@ -117,6 +117,16 @@ def main():
     check(c.items == inventory_full, "whole inventory matches what it was at logout (%d items)" % len(inventory_full))
     logout(c)
 
+    # 7. A name with a quote (SQL injection attempt) must not log anyone in.
+    # The server rejects non-letter names before the query; this guards both.
+    evil = ac.Client(HOST, NAME + "' or name='" + NAME, PASSWORD, log=log)
+    try:
+        evil.connect(timeout=15)
+        refused = not evil.login_done
+    except (ac.LoginRefused, TimeoutError):
+        refused = True
+    check(refused, "login with an SQL-injection name is refused")
+
     print()
     if failures:
         print("SMOKE TEST FAILED: %d check(s) failed" % failures)
