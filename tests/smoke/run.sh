@@ -4,6 +4,7 @@
 #
 # Usage: tests/smoke/run.sh            (from anywhere)
 #        KEEP=1 tests/smoke/run.sh     (leave the stack running afterwards)
+#        SANITIZE=1 tests/smoke/run.sh (AddressSanitizer + UBSan build)
 set -euo pipefail
 
 export MSYS_NO_PATHCONV=1   # Git Bash on Windows: don't rewrite container paths
@@ -43,3 +44,12 @@ if [ "$running" -lt 30 ]; then
     exit 1
 fi
 echo "PASS all 30 area servers still running"
+
+if [ "${SANITIZE:-0}" = "1" ]; then
+    echo "Checking the server log for sanitizer reports..."
+    if $COMPOSE logs server | grep -E "ERROR: AddressSanitizer|runtime error:" ; then
+        echo "FAIL sanitizer reported errors (see above)"
+        exit 1
+    fi
+    echo "PASS no sanitizer reports"
+fi

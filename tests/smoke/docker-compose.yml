@@ -20,6 +20,8 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile
+      args:
+        SANITIZE: ${SANITIZE:-0}
     depends_on:
       db:
         condition: service_healthy
@@ -29,6 +31,9 @@ services:
       AS35_DBPASS: astonia
       AS35_DBNAME: merc35
       AS35_CHATHOST: localhost
+      # Only used by the SANITIZE=1 build. LeakSanitizer doesn't run on 32-bit.
+      ASAN_OPTIONS: detect_leaks=0:abort_on_error=0
+      UBSAN_OPTIONS: print_stacktrace=1
     ports:
       - "27584-27620:27584-27620"
     healthcheck:
