@@ -142,12 +142,20 @@ def main():
 
     # 9. Saves carry a format version: a row written by a newer server, or
     # a character blob of the wrong size, is refused with a clear message
-    # instead of being loaded. run.sh changes the row between the logins.
+    # instead of being loaded. Uses a second character (run.sh creates it),
+    # so Smoketest stays usable after the run.
     if os.environ.get("SMOKE_DB_CMD"):
+        broken = "Savetest"
+        first = ac.Client(HOST, broken, PASSWORD, log=log)
+        first.connect(timeout=30)
+        first.say("/logout")
+        first.pump(2.0)
+        first.close()
+
         def refused_with(sql):
             subprocess.run(os.environ["SMOKE_DB_CMD"].split() + ["-e", sql], check=True)
             try:
-                c = ac.Client(HOST, NAME, PASSWORD, log=log)
+                c = ac.Client(HOST, broken, PASSWORD, log=log)
                 c.connect(timeout=15)
                 c.close()
                 return None
@@ -156,9 +164,9 @@ def main():
             except TimeoutError:
                 return None
 
-        reason = refused_with("update chars set save_version=99 where name='%s'" % NAME)
+        reason = refused_with("update chars set save_version=99 where name='%s'" % broken)
         check(reason is not None and "saved data" in reason, "character saved by a newer server version is refused (got: %r)" % reason)
-        reason = refused_with("update chars set save_version=1, chr=substring(chr,1,500) where name='%s'" % NAME)
+        reason = refused_with("update chars set save_version=1, chr=substring(chr,1,500) where name='%s'" % broken)
         check(reason is not None and "saved data" in reason, "character with a truncated save is refused (got: %r)" % reason)
 
     print()

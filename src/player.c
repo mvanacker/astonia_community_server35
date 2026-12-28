@@ -917,10 +917,12 @@ static void cl_reopen_quest(int nr, char *buf) {
     questlog_reopen(cn, n);
 }
 
-static void read_input(int nr) {
+// Handle one complete command from the input buffer. Returns 1 if it
+// handled one, 0 if no complete command is waiting.
+static int read_input(int nr) {
     int need;
 
-    if (player[nr]->in_len < 1) return; // minimum command size is one byte. obvious, isn't it?
+    if (player[nr]->in_len < 1) return 0; // minimum command size is one byte. obvious, isn't it?
 
     switch (player[nr]->inbuf[0]) {
     case CL_NOP:
@@ -1058,10 +1060,10 @@ static void read_input(int nr) {
     default:
         elog("Got illegal command %d from player %d. Trashing %d bytes.", player[nr]->inbuf[0], nr, player[nr]->in_len);
         player[nr]->in_len = 0; // got illegal command. trash all input and bail out
-        return;
+        return 0;
     }
 
-    if (player[nr]->in_len < need) return; // we don't have the whole command yet
+    if (player[nr]->in_len < need) return 0; // we don't have the whole command yet
 
     // update idle timer
     if (player[nr]->inbuf[0] != CL_TICKER) {
@@ -1204,6 +1206,23 @@ static void read_input(int nr) {
     }
 
     remove_input(nr, need);
+
+    return 1;
+}
+
+// Handle all commands that arrived since the last tick, up to a limit, so a
+// burst of clicks is not queued at one command per tick. Stops at a second
+// text command, which would overwrite the one not yet executed.
+#define MAX_COMMANDS_PER_TICK 8
+
+static void read_inputs(int nr) {
+    int n;
+
+    for (n = 0; n < MAX_COMMANDS_PER_TICK; n++) {
+        if (!player[nr] || player[nr]->state != ST_NORMAL) return;
+        if (player[nr]->in_len >= 1 && player[nr]->inbuf[0] == CL_TEXT && player[nr]->command[0]) return;
+        if (!read_input(nr)) return;
+    }
 }
 
 #define DO_ALL 1
@@ -2729,7 +2748,7 @@ void tick_player(void) {
 
             case ST_NORMAL:
                 if (player[n]) player_update(n);
-                if (player[n]) read_input(n);
+                read_inputs(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) check_command(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;

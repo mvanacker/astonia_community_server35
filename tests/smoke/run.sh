@@ -34,6 +34,7 @@ $COMPOSE up -d --build --wait
 echo "Creating test account and character..."
 $COMPOSE exec -T server /entrypoint.sh create_account smoke@test.invalid smokepass1
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Smoketest MW
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Savetest FM
 
 SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
 
@@ -62,6 +63,15 @@ if echo "$terrain" | grep -E "terrain: area 15 has [1-9][0-9]* shallow swamp, [1
 else
     echo "FAIL area 15 terrain missing from the server log"
     echo "$terrain" | tail -5
+    exit 1
+fi
+
+echo "Checking move delay..."
+waits=$($COMPOSE logs server | grep -o "ev=move_wait id=[0-9]* ticks=[0-9]*" | sed 's/.*ticks=//' || true)
+if [ -n "$waits" ] && ! echo "$waits" | grep -qv '^1$'; then
+    echo "PASS every walk started 1 tick after its move order ($(echo "$waits" | wc -l) walks)"
+else
+    echo "FAIL a walk waited more than 1 tick for its move order: $(echo $waits)"
     exit 1
 fi
 

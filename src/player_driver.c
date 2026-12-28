@@ -34,8 +34,12 @@
 #include "path.h"
 #include "questlog.h"
 
+static void wake(int nr);
+
 static void insert_queue(int nr, int ac, int ac1, int ac2) {
     int n;
+
+    wake(nr);
 
     for (n = 0; n < 15; n++) {
         if (!player[nr]->queue[n].action) break; // we're done
@@ -45,6 +49,18 @@ static void insert_queue(int nr, int ac, int ac1, int ac2) {
     player[nr]->queue[n].action = ac;
     player[nr]->queue[n].act1 = ac1;
     player[nr]->queue[n].act2 = ac2;
+}
+
+// A new order should not wait for the rest of an idle action (do_idle(cn, 4)
+// below): end the idle on the next tick. act1 becomes the ticks actually
+// idled, because idle regeneration pays act1 ticks' worth when it ends.
+static void wake(int nr) {
+    int cn = player[nr]->cn;
+
+    if (cn && ch[cn].action == AC_IDLE && ch[cn].step + 1 < ch[cn].duration) {
+        ch[cn].duration = ch[cn].step + 1;
+        ch[cn].act1 = ch[cn].duration;
+    }
 }
 
 void player_driver_stop(int nr, int nofight) {
@@ -64,6 +80,7 @@ void player_driver_halt(int nr) {
 }
 
 void player_driver_move(int nr, int x, int y) {
+    wake(nr);
     player[nr]->tel_move_tick = ticker;
     player[nr]->action = PAC_MOVE;
     player[nr]->act1 = x;
@@ -71,31 +88,37 @@ void player_driver_move(int nr, int x, int y) {
 }
 
 void player_driver_take(int nr, int in) {
+    wake(nr);
     player[nr]->action = PAC_TAKE;
     player[nr]->act1 = in;
     player[nr]->act2 = it[in].serial;
 }
 void player_driver_drop(int nr, int x, int y) {
+    wake(nr);
     player[nr]->action = PAC_DROP;
     player[nr]->act1 = x;
     player[nr]->act2 = y;
 }
 void player_driver_use(int nr, int in) {
+    wake(nr);
     player[nr]->action = PAC_USE;
     player[nr]->act1 = in;
     player[nr]->act2 = it[in].serial;
 }
 void player_driver_teleport(int nr, int tel) {
+    wake(nr);
     player[nr]->action = PAC_TELEPORT;
     player[nr]->act1 = tel;
 }
 void player_driver_kill(int nr, int co) {
+    wake(nr);
     player[nr]->action = PAC_KILL;
     player[nr]->act1 = co;
     player[nr]->act2 = ch[co].serial;
     player[nr]->isautoaction = 0;
 }
 void player_driver_give(int nr, int co) {
+    wake(nr);
     player[nr]->action = PAC_GIVE;
     player[nr]->act1 = co;
     player[nr]->act2 = ch[co].serial;
