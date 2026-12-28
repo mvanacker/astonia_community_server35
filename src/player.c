@@ -423,6 +423,7 @@ static void cl_stop(int nr) {
 }
 
 static void cl_move(int nr, char *buf) {
+    botcheck_move(nr, *(unsigned short *)(buf), *(unsigned short *)(buf + 2));
     player_driver_move(nr, *(unsigned short *)(buf), *(unsigned short *)(buf + 2));
 }
 
@@ -1080,6 +1081,7 @@ static int read_input(int nr) {
     if (player[nr]->inbuf[0] != CL_TICKER) {
         player[nr]->lastcmd = ticker;
         tel_input(nr);
+        botcheck_input(nr);
     }
 
     switch (player[nr]->inbuf[0]) {

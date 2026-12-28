@@ -44,6 +44,13 @@ if ! "$out/respec_test"; then
 fi
 echo "PASS respec"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/botcheck_test" tests/unit/botcheck_test.c src/botcheck.c -lm
+if ! "$out/botcheck_test"; then
+    echo "FAIL bot detection"
+    exit 1
+fi
+echo "PASS bot detection"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"
