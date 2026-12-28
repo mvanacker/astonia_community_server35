@@ -51,6 +51,13 @@ if ! "$out/botcheck_test"; then
 fi
 echo "PASS bot detection"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/luck_test" tests/unit/luck_test.c src/luck.c
+if ! "$out/luck_test"; then
+    echo "FAIL fair randomness"
+    exit 1
+fi
+echo "PASS fair randomness"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"

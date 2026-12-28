@@ -32,6 +32,8 @@
 #include "player.h"
 #include "clan.h"
 #include "act.h"
+#include "luck.h"
+#include "mem.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -314,6 +316,15 @@ static inline int check_lightm(int m) {
     return min(255, max(map[m].light, (dlight * map[m].dlight) / 256));
 }
 
+// hit bags for fair randomness (luck.c), one per character slot; kept out of
+// struct character so saves don't change. A reused slot inherits the bag,
+// which is harmless: every draw is still fair.
+static struct luck_bag *hit_luck;
+
+static int luck_rand(int n) {
+    return RANDOM(n);
+}
+
 static int sub_attack(int cn, int co, int vcn, int vco, int direct) {
     int diff, chance, dam, tmp, m;
     extern int showattack;
@@ -345,7 +356,10 @@ static int sub_attack(int cn, int co, int vcn, int vco, int direct) {
 
     chance = combat_hit_chance(diff);
 
-    if ((tmp = die(1, 100)) < chance) {
+    // fair randomness: each attacker draws from its own bag, so misses
+    // (and hits) can't run long while the odds per swing stay the same
+    if (!hit_luck) hit_luck = xcalloc(sizeof(struct luck_bag) * MAXCHARS, IM_BASE);
+    if ((tmp = luck_d100(&hit_luck[cn], luck_rand)) < chance) {
         dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], die(3, 6));
         if (direct) sound_area(ch[cn].x, ch[cn].y, 7);
     } else {

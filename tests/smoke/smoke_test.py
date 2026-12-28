@@ -219,6 +219,25 @@ def main():
         g.pump(0.3)
     check(g.wait_for(lambda: g.values.get(V_SWORD, 0) == sword + 3, 5), "raises Sword three times (%d -> %d)" % (sword, g.values.get(V_SWORD, 0)))
 
+    # a fight runs the hit rolls (fair randomness bags, src/luck.c); the
+    # village is a peace zone, so go to the Wolf in the woods
+    g.say("/goto Wolf")
+    g.pump(2.0)
+    wolves = [c for c in g.characters() if c["name"] == "Wolf" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 3]
+    check(len(wolves) == 1, "goes to the Wolf in the woods (at %s, wolves near: %r)" % ((g.x, g.y), wolves))
+    if wolves:
+        wcn = wolves[0]["cn"]
+
+        def wolf_health():
+            for c in g.characters():
+                if c["cn"] == wcn:
+                    return c["health"]
+            return 0  # gone: killed
+
+        g.attack(wcn)
+        check(g.wait_for(lambda: wolf_health() < 100, 20), "attacking the Wolf hurts or kills it (health %d%%)" % wolf_health())
+        g.pump(1.0)
+
     port = g.port_now
     g.say("/goto 132 172 3")
     check(g.wait_for(lambda: g.area_changes == 1 and g.login_done and (g.x, g.y) == (132, 172), 30), "follows the area change to Aston (port %s -> %s, at %s)" % (port, g.port_now, (g.x, g.y)))

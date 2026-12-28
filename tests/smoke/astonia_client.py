@@ -56,6 +56,7 @@ SV_PROTOCOL = 53
 
 # Client -> server command codes
 CL_MOVE = 2
+CL_KILL = 6
 CL_SWAP = 3
 CL_TAKE = 4
 CL_DROP = 5
@@ -437,6 +438,10 @@ class Client:
 
     def move(self, x: int, y: int):
         self.send(struct.pack("<BHH", CL_MOVE, x, y))
+
+    def attack(self, cn: int):
+        """Attack character cn (keeps attacking until it dies or we get another order)."""
+        self.send(struct.pack("<BH", CL_KILL, cn))
 
     def take(self, x: int, y: int):
         self.send(struct.pack("<BHH", CL_TAKE, x, y))
