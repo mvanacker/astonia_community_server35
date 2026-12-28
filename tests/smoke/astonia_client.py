@@ -138,8 +138,9 @@ def _map_cmd_len(buf: bytes, p: int) -> int:
 
 
 class Client:
-    def __init__(self, host: str, name: str, password: str, port: int = LOGIN_PORT, log=None):
+    def __init__(self, host: str, name: str, password: str, port: int = LOGIN_PORT, log=None, version: int = CLIENT_PROTOCOL_VERSION):
         self.host = host
+        self.version = version
         self.port = port
         self.name = name.encode()
         self.password = password.encode()
@@ -195,7 +196,7 @@ class Client:
         self.sock.sendall(
             self.name.ljust(40, b"\x00")[:40]
             + encode_password(self.name, self.password)
-            + struct.pack("<I", 0x8FD46100 | CLIENT_PROTOCOL_VERSION)
+            + struct.pack("<I", 0x8FD46100 | self.version)
             + info
         )
 

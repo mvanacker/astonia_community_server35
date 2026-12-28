@@ -200,6 +200,12 @@ static void read_login(int nr) {
 
     magic = *(unsigned int *)(player[nr]->inbuf + sizeof(ch[0].name) + MAXPASSWORD);
 
+    // the low byte of the magic is the client's protocol version
+    if (((magic & 0xffffff00) == 0x8fd46100 ? (int)(magic & 0xff) : 0) < config_data.min_client_version) {
+        player_client_exit(nr, "Your client is too old for this server. Please update it.");
+        return;
+    }
+
     memcpy(name, player[nr]->inbuf, sizeof(ch[0].name));
     name[sizeof(ch[0].name) - 1] = 0;
     memcpy(password, player[nr]->inbuf + sizeof(ch[0].name), MAXPASSWORD);
