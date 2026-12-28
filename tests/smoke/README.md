@@ -16,4 +16,6 @@ When the protocol changes, update `astonia_client.py`: its command lengths mirro
 
 The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`) and follows area changes mid-game. The god character Godtest uses that to read the map in Cameron, fight the Wolf in the woods (a live run of the hit rolls), `/goto` Aston and have Maren unlearn a skill.
 
+Area pre-connect (docs/protocol.md): Godtest stands next to the step trap from Cameron to Aston, gets the exit hint, opens a view of Aston with its pass (`Viewer` in `astonia_client.py`), checks the view and that no character appeared there, that reused, forged and malformed passes are refused, then steps through and prints how long the view stood in for the real map. `run.sh` checks from the server log that the view was not counted as a player online.
+
 The area change to Aston is timed (`Client.area_timing`: ms after `SV_SERVER` until the old socket closed, the new one connected, the new area sent `SV_LOGINDONE`, and the map was complete); the smoke test prints it and fails only above 5 seconds. With a server running (`KEEP=1`), `python measure_area.py 127.0.0.1 Godtest smokepass1 12` bounces between Cameron and Aston and prints the times per change and the medians (the first step does nothing if the character already stands in Aston).

@@ -20,6 +20,7 @@
 #include "sleep.h"
 #include "log.h"
 #include "telemetry.h"
+#include "preconnect.h"
 #include "create.h"
 #include "los.h"
 #include "path.h"
@@ -398,6 +399,7 @@ int main(int argc, char *args[]) {
         tick_club();
         prof_stop(39, prof);
         tel_tick();
+        preconnect_tick(); // Astonia 4: exit hints and viewers
         // logins first (an area change is a login): take in new connections
         // and a character the database thread loaded since the last tick,
         // so read_login() below can finish them this tick instead of the next

@@ -17,6 +17,7 @@
 #include "mem.h"
 #include "date.h"
 #include "io.h"
+#include "preconnect.h"
 
 struct player **player;
 
@@ -30,7 +31,8 @@ void my_zlib_free(void *dummy, void *ptr) {
 
 // close connection to player nr
 void exit_player(int nr) {
-    online--;
+    if (player[nr]->state == ST_VIEWER) preconnect_viewer_closed(nr); // not counted as online
+    else online--;
     close(player[nr]->sock);
     deflateEnd(&player[nr]->zs);
     xfree(player[nr]);

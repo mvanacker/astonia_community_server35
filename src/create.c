@@ -1295,6 +1295,35 @@ void free_char(int cn) {
     used_chars--;
 }
 
+// Astonia 4 (preconnect.c): a character slot that is not in the used list,
+// so tick_char() and every getfirst_char() loop skip it. Its flags are set,
+// so the LOS and see functions take it as a viewpoint.
+int alloc_char_detached(void) {
+    int cn;
+    struct character *prev, *next;
+
+    if (!(cn = alloc_char())) return 0;
+
+    prev = ch[cn].prev;
+    next = ch[cn].next;
+    if (prev) prev->next = next;
+    else uchar = next;
+    if (next) next->prev = prev;
+    ch[cn].next = ch[cn].prev = NULL;
+
+    return cn;
+}
+
+// back into the used list, then freed as usual
+void free_char_detached(int cn) {
+    ch[cn].next = uchar;
+    ch[cn].prev = NULL;
+    if (uchar) uchar->prev = ch + cn;
+    uchar = ch + cn;
+
+    free_char(cn);
+}
+
 // get first character in used list
 int getfirst_char(void) {
     if (!uchar) return 0;

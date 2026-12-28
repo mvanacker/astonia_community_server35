@@ -43,6 +43,8 @@
 #include "note.h"
 #include "argon.h"
 #include "config.h"
+#include "preconnect.h"
+#define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
 
 #define DT_QUERY 1
 #define DT_LOAD 2
@@ -70,6 +72,7 @@
 #define DT_SUMMARY 24
 #define DT_UPDATEGLOBAL 25
 #define DT_LOADDEPOT 26
+#define DT_PRECONNECT 27 // Astonia 4: area pre-connect passes (preconnect.c)
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -267,6 +270,11 @@ int init_database(void) {
     // items from decayed player bodies, waiting for their owner (grave_store)
     if (mysql_query(&mysql, GRAVES_TABLE)) {
         elog("Could not create table graves: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    // one-time passes for area pre-connect views (preconnect.c)
+    if (mysql_query(&mysql, PRECONNECT_TABLE)) {
+        elog("Could not create table preconnect: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
 
@@ -699,10 +707,16 @@ int add_task(void *task, int len) {
     return 1;
 }
 
+int db_preconnect(char *opt1, char *opt2) {
+    return add_query(DT_PRECONNECT, opt1, opt2, 0);
+}
+
 int change_area(int cn, int area, int x, int y) {
     int server, port, nr;
 
     if (!get_area(area, ch[cn].mirror, &server, &port)) return 0;
+
+    preconnect_depart(cn, area, x, y, server, port); // Astonia 4: tell the client if this is the exit it was hinted
 
     ch[cn].tmpx = x;
     ch[cn].tmpy = y;
@@ -1162,6 +1176,9 @@ static void db_thread_sub(void) {
             break;
         case DT_LOADDEPOT:
             db_load_depot_for_char(atoi(opt1), atoi(opt2));
+            break;
+        case DT_PRECONNECT:
+            preconnect_db(opt1, opt2);
             break;
         }
 

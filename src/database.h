@@ -11,6 +11,7 @@ void sweep_database(void);
 void area_alive(int godown);
 int get_area(int ID, int mirror, int *pserver, int *pport);
 int change_area(int cn, int area, int x, int y);
+int db_preconnect(char *opt1, char *opt2); // queue a pass write or check for the database thread (preconnect.c)
 int dlog(int cn, int in, char *format, ...) __attribute__((format(printf, 3, 4)));
 unsigned long long get_mail(int to, int from, char *buf, unsigned long long start);
 int send_mail(int to, int from, char *text);

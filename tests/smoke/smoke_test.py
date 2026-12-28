@@ -64,6 +64,98 @@ def walk(c, x, y):
     return c.wait_for(lambda: (c.x, c.y) == (x, y), 10)
 
 
+def db_value(sql):
+    out = subprocess.run(os.environ["SMOKE_DB_CMD"].split() + ["-N", "-e", sql], check=True, capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+def preconnect():
+    """Area pre-connect (src/preconnect.c, docs/protocol.md): near the step
+    trap from Cameron to Aston the server hints the exit with a pass; a
+    viewer with that pass sees Aston around the arrival spot without a
+    character appearing there; a reused or forged pass is refused; using
+    the exit lands at the arrival spot, and the view stays live until the
+    real map is there."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    g.say("/goto 8 22 1")
+    require(g.wait_for(lambda: (g.x, g.y) == (8, 22) and g.login_done, 30), "goes to Cameron next to the exit to Aston (at %s)" % ((g.x, g.y),))
+    check(g.wait_for(lambda: g.area_hint() is not None, 5), "the server hints the exit nearby (EXT_SV_AREA)")
+    hint = g.area_hint()
+    if not hint:
+        g.close()
+        return
+    log("hint: %s" % {k: v for k, v in hint.items() if k != "pass"})
+    check((hint["area"], hint["x"], hint["y"]) == (3, 249, 241), "the hint leads to Aston at 249,241 (got area %d at %d,%d)" % (hint["area"], hint["x"], hint["y"]))
+
+    db = bool(os.environ.get("SMOKE_DB_CMD"))
+    v = ac.Viewer(HOST, hint["port"], "Godtest", hint["pass"], log=log)
+    v.open()
+    require(v.wait_for(lambda: v.accepted or v.exit_reason is not None, 10) and v.accepted, "a viewer with the pass is accepted by Aston (exit: %r)" % v.exit_reason)
+    v.wait_for(lambda: sum(1 for t in v.tiles if t["gsprite"]) > 500, 5)
+    ground = sum(1 for t in v.tiles if t["gsprite"])
+    check((v.x, v.y) == (249, 241) and ground > 500, "the viewer gets the map around the arrival spot (centre %s, %d tiles with ground)" % ((v.x, v.y), ground))
+    seen = sorted(set(c["name"] or "?" for c in v.characters()))
+    log("the viewer sees: %s" % ", ".join(seen))
+    check(not v.find_character("Godtest") and not any((c["x"], c["y"]) == (249, 241) for c in v.characters()), "no character stands on the arrival spot or carries our name in Aston")
+    if db:
+        check(db_value("select current_area from chars where name='Godtest'") == "1", "the database still has Godtest in Cameron")
+    before = len(v.text)
+    v.pump(2.0)
+    check(v.connected and v.exit_reason is None and len(v.tick_times) > 30, "the view keeps streaming (%d ticks)" % len(v.tick_times))
+    v.say("/goto 1 1 1")
+    v.move(250, 241)
+    v.pump(1.0)
+    check(v.connected and (v.x, v.y) == (249, 241) and len(v.text) == before, "the view ignores commands and moves")
+
+    def refused(name, pass_):
+        r = ac.Viewer(HOST, hint["port"], name, pass_, log=log)
+        r.open()
+        r.wait_for(lambda: r.exit_reason is not None or r.accepted, 10)
+        r.close()
+        return r.exit_reason if not r.accepted else None
+
+    reason = refused("Godtest", hint["pass"])
+    check(reason is not None and "refused" in reason, "the same pass is refused a second time (got: %r)" % reason)
+    reason = refused("Godtest", b"abcdefgh12345678")
+    check(reason is not None and "refused" in reason, "a forged pass is refused (got: %r)" % reason)
+    reason = refused("Smoketest", b"ABCDEFGH'2345678")
+    check(reason is not None and "refused" in reason, "a malformed pass is refused (got: %r)" % reason)
+    check(v.connected and v.exit_reason is None, "the first view is still open")
+
+    # step through: the real login lands on the arrival spot, and the view
+    # shows Aston (live) until the real map is complete
+    v.run_in_background()
+    g.move(4, 22)
+    ok = g.wait_for(lambda: g.area_changes == 1 and g.login_done and (g.x, g.y) == (249, 241), 30)
+    check(ok, "using the exit lands in Aston on the arrival spot (at %s)" % ((g.x, g.y),))
+    departs = [m for m in g.area_messages(g.ext_before_change) if m["kind"] == "depart"]
+    check(bool(departs) and departs[-1]["id"] == hint["id"], "the server marked this change as the hinted exit before SV_SERVER (got %r)" % departs)
+    g.wait_for(lambda: "map_full" in (g.area_timing or {}), 5)
+    v.stop()
+    t = g.area_timing or {}
+    if ok:
+        same = total = 0
+        for dy in range(-10, 11):
+            for dx in range(-10, 11):
+                a, b = v.tile(249 + dx, 241 + dy), g.tile(249 + dx, 241 + dy)
+                if a and b and (a["gsprite"] or b["gsprite"]):
+                    total += 1
+                    same += a["gsprite"] == b["gsprite"]
+        check(total > 100 and same == total, "the view and the real map agree around the arrival spot (%d of %d tiles)" % (same, total))
+    if t.get("map_full") is not None and v.tick_times:
+        t0 = g._area_t0
+        switch = t0 + t["map_full"] / 1000.0
+        times = [x for x in v.tick_times if t0 - 1.0 <= x <= switch] + [switch]
+        pause = max(b - a for a, b in zip(times, times[1:])) * 1000 if len(times) > 1 else None
+        print("    pre-connect area change (ms after SV_SERVER): %s" % ", ".join("%s=%s" % kv for kv in t.items()))
+        print("    the client shows the live view for %d ms, then the real map; longest pause between map updates across the switch: %d ms (one tick is 42 ms); without pre-connect it freezes for this long plus 3 ticks and a 300 ms fade" % (t["map_full"], pause))
+        check(pause is not None and pause < 500, "the view stays live up to the switch (longest pause %d ms)" % pause)
+    v.close()
+    logout(g)
+
+
 def main():
     print("Astonia smoke test against %s as %s" % (HOST, NAME))
 
@@ -348,6 +440,8 @@ def main():
         logout(g)
     except ac.LoginRefused as e:
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
+
+    preconnect()
 
     print()
     if failures:

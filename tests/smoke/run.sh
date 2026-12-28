@@ -98,6 +98,17 @@ else
     exit 1
 fi
 
+echo "Checking area pre-connect..."
+# the viewer is not a player online: Aston (empty at that point) logs 0 online
+viewer=$($COMPOSE logs server | grep "preconnect: viewer for Godtest" || true)
+if echo "$viewer" | grep -q "preconnect: viewer for Godtest at 249,241 (1 viewers, 0 online)"; then
+    echo "PASS the view of Aston opened without counting as a player online"
+else
+    echo "FAIL pre-connect viewer log line missing or counted online"
+    echo "$viewer" | tail -3
+    exit 1
+fi
+
 if [ -n "${KEEP:-}" ]; then
     echo "Stack left running. Stop it with: docker compose -p $PROJECT -f tests/smoke/docker-compose.yml down -v"
 fi

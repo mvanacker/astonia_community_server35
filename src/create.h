@@ -12,6 +12,8 @@ int create_char(char *name, int tmpa);
 void update_char(int cn);
 int alloc_char(void);
 void free_char(int cn);
+int alloc_char_detached(void);
+void free_char_detached(int cn);
 int getfirst_char(void);
 int getnext_char(int cn);
 void copy_char(struct character *dst, struct character *src);

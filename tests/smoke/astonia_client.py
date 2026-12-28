@@ -60,6 +60,9 @@ INTENT_KINDS = {1: "melee", 2: "fireball", 3: "lightning ball", 4: "fire ring", 
 # SV_EXT / CL_EXT sub-codes (src/ext.h)
 EXT_SV_HITCHANCE = 1
 EXT_CL_HITCHANCE = 1
+EXT_SV_AREA = 4  # area pre-connect (src/preconnect.c, docs/protocol.md "Area pre-connect")
+AREA_KINDS = {1: "hint", 2: "cancel", 3: "depart", 4: "viewer"}
+PRECONNECT_MAGIC = 0x8FD46A00  # viewer login: sent in place of 0x8fd46100 | version
 HITCHANCE_FIELDS = ("offense", "defense", "position", "dark_you", "dark_them", "terrain_you", "terrain_them", "demon", "diff")
 
 # Client -> server command codes
@@ -124,6 +127,24 @@ def parse_item_impact(p: bytes) -> dict:
         sit, enemies, dn, dw, tn, tw = struct.unpack_from("<BBiiii", p, 6 + 18 * i)
         rows.append({"situation": sit, "enemies": enemies, "dealt_now": dn, "dealt_new": dw, "taken_now": tn, "taken_new": tw})
     return {"slot": slot, "tag": tag, "status": status, "level": level, "rows": rows}
+
+
+def parse_area(p: bytes) -> dict:
+    """EXT_SV_AREA payload: a kind byte, then for a hint the id, target
+    area, mirror, server, port, arrival x/y and the 16-byte pass; for a
+    cancel or depart the hint id; for a viewer the arrival x/y."""
+    if not p or p[0] not in AREA_KINDS:
+        raise ProtocolError("bad EXT_SV_AREA payload %r" % p[:8])
+    kind = AREA_KINDS[p[0]]
+    if kind == "hint":
+        if len(p) < 35:
+            raise ProtocolError("area hint too short: %d bytes" % len(p))
+        hid, area, mirror, server, port, x, y = struct.unpack_from("<IHHIHHH", p, 1)
+        return {"kind": kind, "id": hid, "area": area, "mirror": mirror, "server": server, "port": port, "x": x, "y": y, "pass": bytes(p[19:35])}
+    if kind == "viewer":
+        x, y = struct.unpack_from("<HH", p, 1)
+        return {"kind": kind, "x": x, "y": y}
+    return {"kind": kind, "id": struct.unpack_from("<I", p, 1)[0]}
 
 
 class ProtocolError(Exception):
@@ -207,6 +228,8 @@ class Client:
         self.area_timing = None
         self._area_t0 = None
         self._map_counts = None  # (ms, tiles with ground) per tick after SV_LOGINDONE
+        self.keepalive = False  # send CL_TICKER before SV_LOGINDONE too (a viewer never gets one)
+        self.ext_before_change = []  # self.ext as it was when the last SV_SERVER arrived
         self.reset_state()
 
     # ----- state -----
@@ -370,7 +393,7 @@ class Client:
             # Keep-alive once a second, like the real client. The server
             # reads one command per player per tick, so one per tick would
             # queue every other command behind them.
-            if self.login_done and self.tick % 24 == 0:
+            if (self.login_done or self.keepalive) and self.tick % 24 == 0:
                 self.send(struct.pack("<BI", CL_TICKER, self.tick))
 
     def _process(self, buf: bytes):
@@ -456,6 +479,7 @@ class Client:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
         elif c == SV_SERVER:
+            self.ext_before_change = list(self.ext)
             if self.login_done:  # mid-game area change: time it
                 self._area_t0 = time.time()
                 self.area_timing = {}
@@ -499,6 +523,20 @@ class Client:
             attacker, kind, danger, ticks, radius, target, x, y = struct.unpack_from("<HBBBBHHH", data)
             out.append({"attacker": attacker, "kind": INTENT_KINDS.get(kind, kind), "danger": danger, "ticks": ticks, "radius": radius, "target": target, "x": x, "y": y})
         return out
+
+    def area_messages(self, ext=None) -> list:
+        """EXT_SV_AREA messages received so far (or in ext), parsed, oldest first."""
+        return [parse_area(p) for sub, p in (self.ext if ext is None else ext) if sub == EXT_SV_AREA]
+
+    def area_hint(self):
+        """The hint in force (the last one not cancelled), or None."""
+        live = None
+        for m in self.area_messages():
+            if m["kind"] == "hint":
+                live = m
+            elif m["kind"] in ("cancel", "depart") and live and m["id"] == live["id"]:
+                live = None
+        return live
 
     def characters(self) -> list:
         """Characters in view: dicts with x, y, cn, name, level, sprite, health."""
@@ -592,3 +630,48 @@ class Client:
                 return predicate()
             self.pump(step)
         return predicate()
+
+
+class Viewer(Client):
+    """A view-only connection to another area with a pre-connect pass
+    (docs/protocol.md, "Area pre-connect"): the server streams the map
+    around the pass's arrival spot and ignores everything we send but
+    keep-alives. tick_times holds when each tick arrived."""
+
+    def __init__(self, host: str, port: int, name: str, pass_: bytes, log=None):
+        super().__init__(host, name, "", port=port, log=log)
+        self.pass_ = pass_
+        self.keepalive = True
+        self.tick_times = []
+        self._stop = False
+        self._thread = None
+
+    def open(self):
+        self.reset_state()
+        self.sock = socket.create_connection((self.host, self.port), timeout=10)
+        self.sock.setblocking(False)
+        self.sock.sendall(self.name.ljust(40, b"\x00")[:40] + self.pass_.ljust(16, b"\x00")[:16] + struct.pack("<I", PRECONNECT_MAGIC | self.version) + b"\x00" * 12)
+
+    @property
+    def accepted(self):
+        return any(m["kind"] == "viewer" for m in self.area_messages())
+
+    def _process(self, buf: bytes):
+        self.tick_times.append(time.time())
+        super()._process(buf)
+
+    def run_in_background(self):
+        """Keep reading in a thread until stop() (the main thread drives the player meanwhile)."""
+        import threading
+
+        def loop():
+            while not self._stop and self.sock:
+                self.pump(0.05)
+
+        self._thread = threading.Thread(target=loop, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stop = True
+        if self._thread:
+            self._thread.join(2)
