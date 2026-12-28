@@ -58,6 +58,7 @@ struct player {
     unsigned long long tel_last_us; // when the last one came in
     double tel_isum, tel_isq; // sum and sum of squares of the gaps, in us
     unsigned int tel_login_gold, tel_login_exp; // at login, for the deltas
+    int tel_move_tick; // tick the last move command arrived, 0 once its walk started
 
     // input buffer
     unsigned char inbuf[256];

@@ -19,6 +19,7 @@
 #include "error.h"
 #include "tool.h"
 #include "log.h"
+#include "telemetry.h"
 #include "drdata.h"
 #include "player_driver.h"
 #include "date.h"
@@ -63,6 +64,7 @@ void player_driver_halt(int nr) {
 }
 
 void player_driver_move(int nr, int x, int y) {
+    player[nr]->tel_move_tick = ticker;
     player[nr]->action = PAC_MOVE;
     player[nr]->act1 = x;
     player[nr]->act2 = y;
@@ -908,6 +910,10 @@ void player_driver(int cn, int ret, int last_action) {
         if (!player_move_driver(cn, player[nr]->act1, player[nr]->act2)) {
             player[nr]->action = 0;
             do_idle(cn, 4);
+        } else if (player[nr]->tel_move_tick && ch[cn].action == AC_WALK) {
+            // how long the click waited for the character's previous action to end
+            tel("move_wait", "id=%d ticks=%d", ch[cn].ID, ticker - player[nr]->tel_move_tick);
+            player[nr]->tel_move_tick = 0;
         }
         return;
     case PAC_TAKE:

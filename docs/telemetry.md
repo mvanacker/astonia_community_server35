@@ -13,6 +13,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `levelup` | a player gains a level | `id lvl exp` |
 | `death` | a player dies without a save | `id lvl x y saves killer klvl kplayer` |
 | `saved` | a save keeps a player alive | same as `death`, no killer |
+| `move_wait` | a player's walk starts after a move command | `id ticks` (ticks the command waited for the previous action, usually the 4-tick idle, to end) |
 | `online` | once a minute | `players` |
 
 A session spanning several areas is the sequence of `login`/`leave` pairs with the same `id`. Very small `isd_ms` with many `cmds` (machine-regular input) is a bot signal for the anti-macro work in Phase 1.
