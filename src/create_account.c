@@ -3,6 +3,7 @@
  */
 
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 #include <getopt.h>
 #include <mysql/mysql.h>
@@ -33,7 +34,7 @@ void help(char *prog) {
 }
 
 int main(int argc, char *args[]) {
-    char buf[512];
+    char buf[1280];
     char hash[256];
     int c;
 
@@ -71,11 +72,19 @@ int main(int argc, char *args[]) {
         return 2;
     }
 
+    char eemail[512], ehash[512];
+    if (strlen(args[optind]) > (sizeof(eemail) - 1) / 2 || strlen(hash) > (sizeof(ehash) - 1) / 2) {
+        fprintf(stderr, "Email or password hash too long.\n");
+        return 2;
+    }
+    mysql_real_escape_string(&mysql, eemail, args[optind], strlen(args[optind]));
+    mysql_real_escape_string(&mysql, ehash, hash, strlen(hash));
+
     snprintf(buf, sizeof(buf), "insert account (email,password,creation_time) values ("
                                "'%s'," // email
                                "'%s'," // password
                                "%d)", // creation time
-             args[optind], hash, (int)time(NULL));
+             eemail, ehash, (int)time(NULL));
 
     if (mysql_query(&mysql, buf)) {
         fprintf(stderr, "Failed to create account: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));

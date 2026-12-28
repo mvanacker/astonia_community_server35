@@ -61,6 +61,13 @@ int create_char(int user_ID, char *new_user, char *class) {
 
     mirror = RANDOM(26) + 1;
 
+    char ename[160];
+    if (strlen(new_user) > (sizeof(ename) - 1) / 2) {
+        fprintf(stderr, "Name too long.\n");
+        return 2;
+    }
+    mysql_real_escape_string(&mysql, ename, new_user, strlen(new_user));
+
     snprintf(buf, sizeof(buf), "insert chars values ("
                                "0," // ID
                                "'%s'," // name
@@ -82,7 +89,7 @@ int create_char(int user_ID, char *new_user, char *class) {
                                "'%s'," // ppd
                                "%d," // mirror
                                "0)", // current mirror
-             new_user,
+             ename,
              (unsigned int)(flag & 0xffffffff),
              user_ID,
              (int)time(NULL),

@@ -17,6 +17,7 @@ int find_login(char *name, char *password, int *area_ptr, int *cn_ptr, int *mirr
 void tick_login(void);
 int query_ID(unsigned int ID);
 int query_name(char *name);
+char *sql_esc(char *dst, size_t dstsize, const char *src);
 int add_task(void *task, int len);
 int add_note(int sID, int kind, char *desc, ...);
 int readnotes(int masterID, int victimID);
