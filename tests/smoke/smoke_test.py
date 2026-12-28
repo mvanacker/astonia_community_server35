@@ -249,9 +249,24 @@ def main():
                     return c["health"]
             return 0  # gone: killed
 
+        me = g.find_character("Godtest")
+        g.ext.clear()
         g.attack(wcn)
         check(g.wait_for(lambda: wolf_health() < 100, 20), "attacking the Wolf hurts or kills it (health %d%%)" % wolf_health())
         g.pump(1.0)
+
+        # enemy intent (src/intent.c): the Wolf fighting back telegraphs
+        # each bite at us, if it lives long enough to bite
+        def wolf_bites():
+            return [i for i in g.intents() if i["attacker"] == wcn and i["kind"] == "melee" and i["target"] == me["cn"]]
+        if wolf_health() > 0 or wolf_bites():
+            check(g.wait_for(lambda: wolf_bites(), 10), "the Wolf's bites at us are telegraphed (intents: %r)" % g.intents()[-3:])
+            bites = wolf_bites()
+            if bites:
+                b = bites[0]
+                check(b["ticks"] >= 4 and b["danger"] <= 3 and b["radius"] == 0 and max(abs(b["x"] - g.x), abs(b["y"] - g.y)) <= 1, "the bite names our tile, a wind-up of at least 4 ticks and a danger level (%r, we are at %s)" % (b, (g.x, g.y)))
+        else:
+            log("the Wolf died before it could bite, no intent to check")
 
     port = g.port_now
     g.say("/goto 132 172 3")

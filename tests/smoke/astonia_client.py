@@ -54,6 +54,8 @@ SV_MIL_EXP = 51
 SV_QUESTLOG = 52
 SV_PROTOCOL = 53
 SV_EXT = 41  # Astonia 4 envelope (protocol 4): [41][sub][len u16][payload], see src/ext.h
+EXT_SV_INTENT = 2  # enemy intent, see src/intent.h and docs/protocol.md
+INTENT_KINDS = {1: "melee", 2: "fireball", 3: "lightning ball", 4: "fire ring", 5: "flash", 6: "freeze", 7: "warcry", 8: "earth rain", 9: "earth mud"}
 
 # Client -> server command codes
 CL_MOVE = 2
@@ -418,6 +420,18 @@ class Client:
         if not (0 <= mx < w and 0 <= my < w):
             return None
         return self.tiles[mx + my * w]
+
+    def intents(self) -> list:
+        """EXT_SV_INTENT messages received so far, decoded, oldest first."""
+        out = []
+        for sub, data in self.ext:
+            if sub != EXT_SV_INTENT:
+                continue
+            if len(data) < 12:  # a newer server may add fields at the end
+                raise ValueError("EXT_SV_INTENT with length %d" % len(data))
+            attacker, kind, danger, ticks, radius, target, x, y = struct.unpack_from("<HBBBBHHH", data)
+            out.append({"attacker": attacker, "kind": INTENT_KINDS.get(kind, kind), "danger": danger, "ticks": ticks, "radius": radius, "target": target, "x": x, "y": y})
+        return out
 
     def characters(self) -> list:
         """Characters in view: dicts with x, y, cn, name, level, sprite, health."""
