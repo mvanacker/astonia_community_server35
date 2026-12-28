@@ -243,6 +243,18 @@ def main():
     if wolves:
         wcn = wolves[0]["cn"]
 
+        # protocol 4: the melee hit chance against the Wolf (src/hitchance.c);
+        # the modifiers add up to the difference, the percent is in 9..89
+        g.ask_hitchance(wcn)
+        check(g.wait_for(lambda: g.hitchance(wcn) is not None, 5), "answers EXT_CL_HITCHANCE for the Wolf")
+        hc = g.hitchance(wcn) or {}
+        parts = sum(hc.get(k, 0) for k in ("position", "dark_you", "dark_them", "terrain_you", "terrain_them", "demon"))
+        check(hc.get("shown") and 9 <= hc.get("percent", -1) <= 89 and hc.get("offense", 0) > 0 and hc["offense"] - hc["defense"] + parts == hc["diff"], "a sane hit chance against the Wolf (%r)" % hc)
+        n = len(g.ext)
+        g.ask_hitchance((g.find_character("Godtest") or {"cn": 0})["cn"])
+        g.pump(0.5)
+        check(not any(sub == ac.EXT_SV_HITCHANCE for sub, _ in g.ext[n:]), "no hit chance against yourself")
+
         def wolf_health():
             for c in g.characters():
                 if c["cn"] == wcn:

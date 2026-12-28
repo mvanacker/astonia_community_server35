@@ -15,6 +15,7 @@
 #include "io.h"
 #include "log.h"
 #include "ext.h"
+#include "hitchance.h"
 
 int ext_send(int nr, int sub, const void *data, int len) {
     static char buf[4 + 65535];
@@ -38,7 +39,9 @@ int ext_send(int nr, int sub, const void *data, int len) {
 
 void ext_receive(int nr, int sub, const unsigned char *data, int len) {
     switch (sub) {
-    // case EXT_CL_HITCHANCE: ...
+    case EXT_CL_HITCHANCE:
+        hitchance_receive(nr, data, len);
+        break;
     // case EXT_CL_ITEMIMPACT: ...
     default:
         break; // unknown sub-code: ignore, a newer client may know more than we do

@@ -64,6 +64,12 @@ if ! "$out/intent_test"; then
     exit 1
 fi
 echo "PASS enemy intent"
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm
+if ! "$out/hitchance_test"; then
+    echo "FAIL hit chance breakdown"
+    exit 1
+fi
+echo "PASS hit chance breakdown"
 
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
