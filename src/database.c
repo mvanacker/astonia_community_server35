@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "server.h"
+#include "mirror.h"
 #include "save.h"
 #include "log.h"
 #include "create.h"
@@ -2064,7 +2065,7 @@ static void load_char(char *name, char *password) {
     else mirror = 0;
     if (!mirror) {
         newmirror = 1;
-        mirror = RANDOM(26) + 1;
+        mirror = MIRROR_DEFAULT;
     }
 
     login.ID = ID;
@@ -2216,6 +2217,7 @@ struct area {
     int server;
     int port;
     int status;
+    int players;
 };
 
 static struct area area[MAXAREA][MAXMIRROR];
@@ -2227,7 +2229,7 @@ static void update_arealist(void) {
     unsigned int server, port, ID, mirror;
     int alive;
 
-    snprintf(buf, sizeof(buf), "select ID,server,port,alive_time,mirror from area");
+    snprintf(buf, sizeof(buf), "select ID,server,port,alive_time,mirror,players from area");
     if (mysql_query_con(&mysql, buf)) {
         elog("update_arealist: Could not read area table: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return;
@@ -2258,7 +2260,10 @@ static void update_arealist(void) {
             elog("update_arealist: got weird mirror %d, ignoring", mirror);
         }
 
+        if (mirror < 1 || mirror >= MAXMIRROR) continue;
+
         area[ID][mirror].server = server;
+        area[ID][mirror].players = row[5] ? atoi(row[5]) : 0;
         area[ID][mirror].port = port;
         if (time_now - alive < 60 * 5) area[ID][mirror].status = 1;
         else area[ID][mirror].status = 0;
@@ -2291,7 +2296,7 @@ int check_area(int ID, int mirror) {
 }
 
 int get_mirror(int ID, int mirror) {
-    int n, good = 0;
+    int n, running[MAXMIRROR], players[MAXMIRROR];
 
     if (ID < 1 || ID >= MAXAREA) {
         elog("get_mirror: got weird ID %d, ignoring", ID);
@@ -2302,17 +2307,12 @@ int get_mirror(int ID, int mirror) {
         return 0;
     }
 
-    for (n = mirror; n > 0; n--) {
-        if (area[ID][n].status != 1) continue;
-        return n;
+    for (n = 0; n < MAXMIRROR; n++) {
+        running[n] = n > 0 && area[ID][n].status == 1;
+        players[n] = area[ID][n].players;
     }
-    for (n = MAXMIRROR - 1; n > mirror; n--) {
-        if (area[ID][n].status != 1) continue;
-        good = n;
-    }
-    if (good) return good;
 
-    return 0;
+    return mirror_choose(mirror, running, players, MAXMIRROR, config_data.mirror_cap);
 }
 
 int get_area(int ID, int mirror, int *pserver, int *pport) {

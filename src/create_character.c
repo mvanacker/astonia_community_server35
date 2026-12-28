@@ -10,6 +10,7 @@
 #include <mysql/mysqld_error.h>
 #define EXTERNAL_PROGRAM
 #include "server.h"
+#include "mirror.h"
 #undef EXTERNAL_PROGRAM
 #include "drdata.h"
 #include "config.h"
@@ -59,7 +60,7 @@ int create_char(int user_ID, char *new_user, char *class) {
 
     mysql_real_escape_string(&mysql, dbuf, ddata, 4 + 4 + 16);
 
-    mirror = RANDOM(26) + 1;
+    mirror = MIRROR_DEFAULT;
 
     char ename[160];
     if (strlen(new_user) > (sizeof(ename) - 1) / 2) {

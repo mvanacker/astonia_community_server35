@@ -36,6 +36,14 @@ $COMPOSE exec -T server /entrypoint.sh create_account smoke@test.invalid smokepa
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Smoketest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Savetest FM
 
+mirrors=$($COMPOSE exec -T db mariadb -uroot -pastonia merc35 -N -e "select distinct mirror from chars")
+if [ "$mirrors" = "1" ]; then
+    echo "PASS new characters start on mirror 1"
+else
+    echo "FAIL new characters got mirrors: $(echo $mirrors)"
+    exit 1
+fi
+
 SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
 
 echo "Checking that no area server crashed..."
