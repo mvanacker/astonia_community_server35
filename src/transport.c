@@ -108,7 +108,7 @@ void transport_driver(int in, int cn) {
 
     nr = (ch[cn].act2 & 255) - 1;
     mirror = (ch[cn].act2 / 256);
-    if (mirror < 1 || mirror > 26) mirror = RANDOM(26) + 1;
+    if (mirror < 1 || mirror > 26) mirror = ch[cn].mirror; // no choice: stay on the current mirror
 
     // clan hall is target
     if (nr > 63 && nr < 64 + 60) {

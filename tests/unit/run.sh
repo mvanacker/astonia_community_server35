@@ -23,6 +23,13 @@ if ! "$out/save_test"; then
 fi
 echo "PASS save format checks"
 
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mirror_test" tests/unit/mirror_test.c src/mirror.c
+if ! "$out/mirror_test"; then
+    echo "FAIL mirror choice"
+    exit 1
+fi
+echo "PASS mirror choice"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"
