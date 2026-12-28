@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "server.h"
+#include "terrain.h"
 #include "tool.h"
 #include "act.h"
 #include "error.h"
@@ -77,23 +78,16 @@ int do_walk(int cn, int dir) {
 
     m = ch[cn].x + ch[cn].y * MAXMAP;
 
-    cost = 8;
+    cost = TERRAIN_WALK_COST;
     if (!(ch[cn].flags & CF_EDEMON)) { // slowdown for earth demon mud spell
         for (n = 0; n < 4; n++) {
             if ((fn = map[m].ef[n]) && ef[fn].type == EF_EARTHMUD) cost += edemon_reduction(cn, ef[fn].strength) * 2;
         }
     }
 
-    // swamp sprites
+    // swamp and mud
     if (ch[cn].flags & CF_PLAYER) {
-        int sprite;
-
-        sprite = map[m].gsprite & 0xffff;
-        if (sprite >= 59405 && sprite <= 59413) cost = 12;
-        if (sprite >= 59414 && sprite <= 59422) cost = 16;
-        if (sprite >= 59423 && sprite <= 59431) cost = 24;
-        if (sprite >= 20815 && sprite <= 20823) cost = 36;
-        if (sprite >= 59706 && sprite <= 59709 && areaID == 29) cost = 48;
+        if (map[m].terrain) cost = terrain_walk_cost(map[m].terrain);
 
         if (map[m].flags & MF_UNDERWATER) cost = 10;
     }

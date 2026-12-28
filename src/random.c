@@ -8,6 +8,7 @@
 #include <ctype.h>
 
 #include "server.h"
+#include "terrain.h"
 #include "log.h"
 #include "notify.h"
 #include "direction.h"
@@ -571,6 +572,7 @@ void build_wall(int x, int y) {
     map[m].flags = MF_INDOORS | MF_SIGHTBLOCK | MF_SOUNDBLOCK | MF_SHOUTBLOCK | MF_MOVEBLOCK;
     map[m].fsprite = 15246 + ((x & 3) + (y & 3)) % 4;
     map[m].gsprite = 0;
+    map[m].terrain = TERRAIN_NONE;
 }
 
 void build_empty(int x, int y) {
@@ -586,6 +588,7 @@ void build_empty(int x, int y) {
     map[m].flags = MF_INDOORS;
     map[m].fsprite = 0;
     map[m].gsprite = 15237 + (x % 3) + (y % 3) * 3;
+    map[m].terrain = TERRAIN_NONE;
     map[m].dlight = 0;
     map[m].light = 0;
 }

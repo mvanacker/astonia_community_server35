@@ -40,8 +40,11 @@
 value: 1914 results, hash 870e875d
   position 0 0 4
 position: 4 results, hash 642d33fb
-  swamp 59400 0
-swamp: 37 results, hash b2f2cf76
+  terrain 20800 15 none 8 0
+  terrain 59420 15 swamp 16 12
+  terrain 20809 29 none 8 0
+  terrain 59429 29 deep swamp 24 18
+terrain: 182 results, hash a019e4a8
   hit_chance -300 10
   hit_chance -250 10
   hit_chance -200 10

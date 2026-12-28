@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "server.h"
+#include "terrain.h"
 #include "combat.h"
 #include "log.h"
 #include "direction.h"
@@ -326,11 +327,11 @@ static int sub_attack(int cn, int co, int vcn, int vco, int direct) {
     // fighting in swamp
     if (ch[cn].flags & CF_PLAYER) {
         m = ch[cn].x + ch[cn].y * MAXMAP;
-        vcn -= combat_swamp_penalty(map[m].gsprite);
+        vcn -= terrain_fight_penalty(map[m].terrain);
     }
     if (ch[co].flags & CF_PLAYER) {
         m = ch[co].x + ch[co].y * MAXMAP;
-        vco -= combat_swamp_penalty(map[m].gsprite);
+        vco -= terrain_fight_penalty(map[m].terrain);
     }
 
     diff = vcn - vco;

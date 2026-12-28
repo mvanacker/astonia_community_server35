@@ -114,6 +114,8 @@ struct map {
     unsigned short ef[4];
 
     unsigned int flags; // s.a.
+
+    unsigned char terrain; // enum terrain, set from gsprite when the zone loads (terrain.c)
 };
 
 extern struct map *map;
