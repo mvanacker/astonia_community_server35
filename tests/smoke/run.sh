@@ -4,8 +4,11 @@
 #
 # Usage: tests/smoke/run.sh            (from anywhere)
 #        KEEP=1 tests/smoke/run.sh     (leave the stack running afterwards)
+#        tests/smoke/run.sh --keep     (same, for shells that cannot pass KEEP)
 #        SANITIZE=1 tests/smoke/run.sh (AddressSanitizer + UBSan build)
 set -euo pipefail
+
+if [ "${1:-}" = "--keep" ]; then KEEP=1; fi
 
 export MSYS_NO_PATHCONV=1   # Git Bash on Windows: don't rewrite container paths
 cd "$(dirname "$0")"
@@ -93,4 +96,8 @@ else
     echo "FAIL telemetry lines missing"
     echo "$tel" | tail -5
     exit 1
+fi
+
+if [ -n "${KEEP:-}" ]; then
+    echo "Stack left running. Stop it with: docker compose -p $PROJECT -f tests/smoke/docker-compose.yml down -v"
 fi
