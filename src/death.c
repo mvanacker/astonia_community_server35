@@ -6,6 +6,7 @@
 
 #include "server.h"
 #include "log.h"
+#include "telemetry.h"
 #include "timer.h"
 #include "map.h"
 #include "notify.h"
@@ -221,6 +222,7 @@ int kill_char(int cn, int co) {
     int val;
 
     log_player_death(cn, "kill", 1);
+    if (ch[cn].flags & CF_PLAYER) tel_death(cn, co, "death");
 
     char_driver(ch[cn].driver, CDT_DEAD, cn, co, 0);
 
@@ -494,6 +496,7 @@ static void extinguish(int cn) {
 
 static int god_save_char(int cn) {
     log_player_death(cn, "saved", 0);
+    if (ch[cn].flags & CF_PLAYER) tel_death(cn, 0, "saved");
 
     ch[cn].saves--;
 

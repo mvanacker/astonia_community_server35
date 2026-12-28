@@ -53,6 +53,12 @@ struct player {
     // idle ticker
     int lastcmd;
 
+    // telemetry (telemetry.c)
+    unsigned int tel_cmds; // commands received
+    unsigned long long tel_last_us; // when the last one came in
+    double tel_isum, tel_isq; // sum and sum of squares of the gaps, in us
+    unsigned int tel_login_gold, tel_login_exp; // at login, for the deltas
+
     // input buffer
     unsigned char inbuf[256];
     int in_len;
