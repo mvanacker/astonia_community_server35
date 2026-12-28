@@ -77,6 +77,11 @@ int intent_worth_showing(int ticks) {
     return ticks >= INTENT_MIN_TICKS;
 }
 
+int intent_telegraphed(int kind, int danger) {
+    if (kind == INTENT_NONE || kind == INTENT_MELEE) return 0;
+    return danger >= INTENT_MIN_DANGER;
+}
+
 static int default_danger(int kind) {
     switch (kind) {
     case INTENT_MELEE:

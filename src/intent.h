@@ -40,6 +40,11 @@
 // Telegraph attacks by players (PvP) too? Off for now, see the PR.
 #define INTENT_TELEGRAPH_PLAYERS 0
 
+// Only dangerous attacks are telegraphed, and never plain melee swings: a
+// telegraph is for attacks worth dodging (boss attacks, big spells), not for
+// every monster's auto attack. A spell is shown from this danger level up.
+#define INTENT_MIN_DANGER INTENT_DANGER_HIGH
+
 #define INTENT_PAYLOAD_LEN 12
 
 struct intent_msg {
@@ -71,6 +76,10 @@ int intent_worth_showing(int ticks);
 // hit points (both in POWERSCALE units) when known (est_damage >= 0 and
 // target_hp > 0), else a default by kind.
 int intent_danger(int kind, int est_damage, int target_hp);
+
+// Is an attack of this kind and danger level telegraphed? Never for melee,
+// spells from INTENT_MIN_DANGER up.
+int intent_telegraphed(int kind, int danger);
 
 // Write the EXT_SV_INTENT payload (little-endian, INTENT_PAYLOAD_LEN bytes).
 int intent_pack(unsigned char *buf, const struct intent_msg *m);

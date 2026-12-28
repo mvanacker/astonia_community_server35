@@ -57,6 +57,15 @@ int main(void) {
     expect("below the threshold is not shown", intent_worth_showing(INTENT_MIN_TICKS - 1), 0);
     expect("the threshold is shown", intent_worth_showing(INTENT_MIN_TICKS), 1);
 
+    // what is telegraphed: never melee, spells only when dangerous
+    expect("melee is never telegraphed", intent_telegraphed(INTENT_MELEE, INTENT_DANGER_DEADLY), 0);
+    expect("no attack is not telegraphed", intent_telegraphed(INTENT_NONE, INTENT_DANGER_DEADLY), 0);
+    expect("a low danger fireball is not", intent_telegraphed(INTENT_FIREBALL, INTENT_DANGER_LOW), 0);
+    expect("a medium danger flash is not", intent_telegraphed(INTENT_FLASH, INTENT_DANGER_MEDIUM), 0);
+    expect("a high danger fireball is", intent_telegraphed(INTENT_FIREBALL, INTENT_DANGER_HIGH), 1);
+    expect("a deadly fire ring is", intent_telegraphed(INTENT_FIRERING, INTENT_DANGER_DEADLY), 1);
+    expect("a lightning ball (high by default) is", intent_telegraphed(INTENT_LBALL, intent_danger(INTENT_LBALL, -1, 0)), 1);
+
     // danger
     expect("unknown damage: melee default", intent_danger(INTENT_MELEE, -1, 50000), INTENT_DANGER_LOW);
     expect("unknown damage: warcry default", intent_danger(INTENT_WARCRY, -1, 50000), INTENT_DANGER_HIGH);

@@ -86,7 +86,7 @@ void intent_check(int cn) {
     int kind, co = 0, hit = 0, len;
 
     kind = intent_kind(ch[cn].action);
-    if (kind == INTENT_NONE) return;
+    if (!intent_telegraphed(kind, INTENT_DANGER_DEADLY)) return; // not an attack we telegraph
     if ((ch[cn].flags & CF_PLAYER) && !INTENT_TELEGRAPH_PLAYERS) return;
 
     m.attacker = cn;
@@ -131,6 +131,8 @@ void intent_check(int cn) {
     }
 
     m.danger = intent_danger(kind, estimate_damage(cn, hit, kind), ch[hit].hp + ch[hit].lifeshield);
+
+    if (!intent_telegraphed(kind, m.danger)) return;
 
     len = intent_pack(buf, &m);
     send_to_viewers(cn, buf, len);
