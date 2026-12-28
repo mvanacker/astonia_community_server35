@@ -2150,7 +2150,7 @@ void fdemon_farm(int in, int cn) {
     m = it[in].x + it[in].y * MAXMAP;
     if (crystal != ((map[m].fsprite >> 16) & 0xffff)) {
         map[m].fsprite &= 0x0000ffff;
-        map[m].fsprite |= crystal << 16;
+        map[m].fsprite |= (unsigned int)crystal << 16;
         set_sector(it[in].x, it[in].y);
     }
 

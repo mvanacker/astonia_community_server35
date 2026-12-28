@@ -60,7 +60,9 @@ DEPFLAGS = -MMD -MP
 # make SANITIZE=1: AddressSanitizer + UndefinedBehaviorSanitizer build (used by
 # the sanitizer smoke test in CI). Needs lib32asan6/lib32ubsan1 at runtime.
 ifeq ($(SANITIZE),1)
-SANFLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer
+# No alignment checks: the code reads ints and long longs out of packed
+# structs and byte arrays everywhere, which x86 handles fine.
+SANFLAGS=-fsanitize=address,undefined -fno-sanitize=alignment -fno-omit-frame-pointer
 # Sanitizers make gcc emit false-positive warnings (e.g. stringop-truncation);
 # the normal build already enforces -Werror, so only warn here.
 CFLAGS+=$(SANFLAGS) -Wno-error

@@ -3102,12 +3102,14 @@ void add_iplog(int ID, unsigned int ip) {
     }
 
     if ((row = mysql_fetch_row(result))) { // found suitable entry
-        int use_count;
+        int use_count, logID;
 
+        // read the row before freeing the result it lives in
         use_count = atoi(row[1]);
+        logID = atoi(row[0]);
         mysql_free_result(result);
 
-        snprintf(buf, sizeof(buf), "update iplog set use_time=%d,use_count=%d where ID=%s", (int)time(NULL), use_count + 1, row[0]);
+        snprintf(buf, sizeof(buf), "update iplog set use_time=%d,use_count=%d where ID=%d", (int)time(NULL), use_count + 1, logID);
     } else { // no suitable entry found
         mysql_free_result(result);
 

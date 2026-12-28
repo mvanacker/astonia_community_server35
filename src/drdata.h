@@ -4,7 +4,7 @@
 
 // ID's of data blocks.
 
-#define PERSISTENT_PLAYER_DATA (1 << 31)
+#define PERSISTENT_PLAYER_DATA ((int)(1u << 31)) // 1 << 31 overflows int
 
 // 1 ... 127
 #define DEV_ID_DB 1 // ID of Daniel Brockhaus
