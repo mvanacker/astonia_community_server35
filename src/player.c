@@ -54,6 +54,7 @@
 #include "shrine.h"
 #include "spell.h"
 #include "config.h"
+#include "telemetry.h"
 
 #define SERVER_PROTOCOL_VERSION 3
 
@@ -68,6 +69,7 @@ void kick_char(int cn) {
     if (!save_char(cn, ch[cn].tmpa)) elog("could not save char %s %d!!", ch[cn].name, ch[cn].ID);
 
     dlog(cn, 0, "Character left server");
+    tel_leave(cn);
 
     destroy_char(cn);
 }
@@ -343,6 +345,7 @@ static void read_login(int nr) {
          (ourip >> 16) & 255,
          (ourip >> 24) & 255,
          player[nr]->client_version);
+    tel_login(cn);
 
     log_items(cn);
 
@@ -1059,6 +1062,7 @@ static void read_input(int nr) {
     // update idle timer
     if (player[nr]->inbuf[0] != CL_TICKER) {
         player[nr]->lastcmd = ticker;
+        tel_input(nr);
     }
 
     switch (player[nr]->inbuf[0]) {

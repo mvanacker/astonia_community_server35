@@ -19,6 +19,7 @@
 #include "tool.h"
 #include "sleep.h"
 #include "log.h"
+#include "telemetry.h"
 #include "create.h"
 #include "los.h"
 #include "path.h"
@@ -396,6 +397,7 @@ int main(int argc, char *args[]) {
         prof = prof_start(39);
         tick_club();
         prof_stop(39, prof);
+        tel_tick();
         prof = prof_start(5);
         tick_player();
         prof_stop(5, prof);

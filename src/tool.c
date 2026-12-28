@@ -10,6 +10,7 @@
 
 #include "server.h"
 #include "log.h"
+#include "telemetry.h"
 #include "talk.h"
 #include "direction.h"
 #include "create.h"
@@ -509,6 +510,7 @@ int check_levelup(int cn) {
         ch[cn].level++;
         set_sector(ch[cn].x, ch[cn].y);
         log_char(cn, LOG_SYSTEM, 0, "Thou gained a level! Thou art level %d now.", ch[cn].level);
+        if (ch[cn].flags & CF_PLAYER) tel_levelup(cn);
 
         if (ch[cn].saves < 3) {
             ch[cn].saves++;

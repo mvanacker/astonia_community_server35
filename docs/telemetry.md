@@ -1,0 +1,24 @@
+# Telemetry
+
+Every area server writes one `TEL` line per game event to its normal log (stdout in Docker), for balance, retention and bot-detection analysis:
+
+```
+TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
+```
+
+| Event | When | Fields |
+|---|---|---|
+| `login` | a character enters this area server | `id lvl exp gold x y` |
+| `leave` | a character leaves it (logout, area change, lag-out) | `id lvl secs` (time on this server), `dexp dgold` (change since entering), `cmds` (client commands received), `imean_ms isd_ms` (mean and spread of the gaps between commands) |
+| `levelup` | a player gains a level | `id lvl exp` |
+| `death` | a player dies without a save | `id lvl x y saves killer klvl kplayer` |
+| `saved` | a save keeps a player alive | same as `death`, no killer |
+| `online` | once a minute | `players` |
+
+A session spanning several areas is the sequence of `login`/`leave` pairs with the same `id`. Very small `isd_ms` with many `cmds` (machine-regular input) is a bot signal for the anti-macro work in Phase 1.
+
+Example, from Docker:
+
+```
+docker compose logs server | grep ' TEL ' | sed 's/.*TEL //'
+```

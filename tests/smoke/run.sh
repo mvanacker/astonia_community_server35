@@ -53,3 +53,14 @@ if [ "${SANITIZE:-0}" = "1" ]; then
     fi
     echo "PASS no sanitizer reports"
 fi
+
+echo "Checking telemetry..."
+tel=$($COMPOSE logs server | grep " TEL " || true)
+if echo "$tel" | grep -q "ev=login id=" && echo "$tel" | grep -E "ev=leave id=.* cmds=[1-9]" >/dev/null; then
+    echo "PASS telemetry logged login and leave with input counts"
+    echo "$tel" | sed 's/.*TEL /    TEL /' | tail -4
+else
+    echo "FAIL telemetry lines missing"
+    echo "$tel" | tail -5
+    exit 1
+fi
