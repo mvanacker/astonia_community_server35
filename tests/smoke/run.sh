@@ -55,11 +55,13 @@ if [ "${SANITIZE:-0}" = "1" ]; then
 fi
 
 echo "Checking terrain..."
-if $COMPOSE logs server | grep -q "terrain: area 15 has [1-9][0-9]* shallow swamp, [1-9][0-9]* swamp, [1-9][0-9]* deep swamp, [1-9][0-9]* mud"; then
+# read the log first: grep -q would end the pipe early and fail it under pipefail
+terrain=$($COMPOSE logs server | grep "terrain:" || true)
+if echo "$terrain" | grep -E "terrain: area 15 has [1-9][0-9]* shallow swamp, [1-9][0-9]* swamp, [1-9][0-9]* deep swamp, [1-9][0-9]* mud" >/dev/null; then
     echo "PASS area 15 loaded its swamp and mud tiles"
 else
     echo "FAIL area 15 terrain missing from the server log"
-    $COMPOSE logs server | grep "terrain:" | tail -5
+    echo "$terrain" | tail -5
     exit 1
 fi
 
