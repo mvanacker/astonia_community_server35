@@ -15,3 +15,4 @@ Open items for the Astonia 4 work on this fork. The plan itself is the roadmap; 
 - **Grave keeper, storing side.** Only delivery (graves table to depot at login) is tested; `grave_store()` runs when a body decays after 30 minutes, which no test waits for. Make the decay time configurable and add a smoke step where a character dies.
 - **Bodies at area shutdown.** A player body still on the map when its area server stops is lost with its items; hand them to `grave_store()` on shutdown too.
 - **A grave keeper NPC.** Items go straight to the depot now; an NPC in Aston to talk to (and a place to see what was recovered) would make it visible in the world.
+- **Maren in-world test.** The respec rules are unit tested and Aston loads her, but no test walks a character to her and says "unlearn". The smoke character starts in Cameron; a test needs a way to Aston (a god character, or a test client that follows area changes).

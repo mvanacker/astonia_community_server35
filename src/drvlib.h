@@ -165,6 +165,7 @@
 #define CDR_LAB2DEAMON 197 // lab2: deamon - guard of the crypta
 #define CDR_LAB2UNDEAD 198 // lab2: undead
 #define CDR_LABGNOMEDRIVER 199 // lab1: torch gnome
+#define CDR_RESPEC 153 // Aston: Maren, lowers skills for a refund (respec.c)
 
 // item drivers
 #define IDR_POTION 1 // healing/mana potion

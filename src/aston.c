@@ -28,6 +28,7 @@
 #include "questlog.h"
 #include "statistics.h"
 #include "player.h"
+#include "respec.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -1571,6 +1572,59 @@ void carlos_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
+// Maren lowers a skill or attribute by one for a full exp refund and a
+// small fee (respec.c). She greets players who come close and answers
+// "unlearn <skill>".
+struct respec_driver_data {
+    int last_talk;
+};
+
+void respec_driver(int cn, int ret, int lastact) {
+    struct respec_driver_data *dat;
+    struct msg *msg, *next;
+    char reply[256];
+    int co, fee, talkdir = 0;
+
+    if (!(dat = set_data(cn, DRD_RESPECDRIVER, sizeof(struct respec_driver_data)))) return;
+
+    for (msg = ch[cn].msg; msg; msg = next) {
+        next = msg->next;
+
+        if (msg->type == NT_CHAR) {
+            co = msg->dat1;
+            if ((ch[co].flags & CF_PLAYER) && ch[co].driver != CDR_LOSTCON && co != cn && ticker > dat->last_talk + TICKS * 20 && char_dist(cn, co) <= 6 && char_see_char(cn, co)) {
+                fee = respec_fee(ch[co].level);
+                quiet_say(cn, "Greetings, %s. Say unlearn and a skill's name, and I will lower it by one and give back all the experience it cost, for %dG %dS.", ch[co].name, fee / 100, fee % 100);
+                dat->last_talk = ticker;
+                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+            }
+        }
+
+        if (msg->type == NT_TEXT) {
+            co = msg->dat3;
+            if (msg->dat1 != LOG_SYSTEM && msg->dat1 != LOG_INFO && co != cn && (ch[co].flags & CF_PLAYER) && char_dist(cn, co) <= 12 && char_see_char(cn, co) && respec_unlearn(co, (char *)msg->dat2, reply, sizeof(reply))) {
+                quiet_say(cn, "%s", reply);
+                dat->last_talk = ticker;
+                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+            }
+        }
+
+        remove_message(cn, msg);
+    }
+
+    if (ch[cn].citem) { // nobody should give her anything; don't keep it
+        destroy_item(ch[cn].citem);
+        ch[cn].citem = 0;
+    }
+    if (talkdir) turn(cn, talkdir);
+
+    if (dat->last_talk + TICKS * 30 < ticker) {
+        if (secure_move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, DX_DOWN, ret, lastact)) return;
+    }
+
+    do_idle(cn, TICKS);
+}
+
 void immortal_dead(int cn, int co) {
     charlog(cn, "I JUST DIED! I'M SUPPOSED TO BE IMMORTAL!");
 }
@@ -1898,6 +1952,9 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
     case CDR_CARLOS:
         carlos_driver(cn, ret, lastact);
         return 1;
+    case CDR_RESPEC:
+        respec_driver(cn, ret, lastact);
+        return 1;
 
     default:
         return 0;
@@ -1947,6 +2004,9 @@ int ch_died_driver(int nr, int cn, int co) {
     case CDR_CARLOS:
         immortal_dead(cn, co);
         return 1;
+    case CDR_RESPEC:
+        immortal_dead(cn, co);
+        return 1;
 
     default:
         return 0;
@@ -1970,6 +2030,8 @@ int ch_respawn_driver(int nr, int cn) {
     case CDR_SIRJONES:
         return 1;
     case CDR_CARLOS:
+        return 1;
+    case CDR_RESPEC:
         return 1;
 
     default:
