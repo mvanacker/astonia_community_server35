@@ -3,6 +3,7 @@
  */
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "server.h"
 #include "terrain.h"
@@ -35,6 +36,7 @@
 #include "luck.h"
 #include "mem.h"
 #include "intent_hook.h"
+#include "hitchance.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -326,36 +328,64 @@ static int luck_rand(int n) {
     return RANDOM(n);
 }
 
-static int sub_attack(int cn, int co, int vcn, int vco, int direct) {
-    int diff, chance, dam, tmp, m;
-    extern int showattack;
+// Gather the hit chance of cn attacking co (see hitchance.h). sub_attack
+// rolls against exactly this, and the client is shown exactly this.
+void hitchance_gather(int cn, int co, int offense, int defense, int position, struct hitchance *h) {
+    int m;
 
-    if (!can_attack(cn, co)) return 0; // attack is not allowed
+    memset(h, 0, sizeof(*h));
+    h->offense = offense;
+    h->defense = defense;
+    h->position = position;
 
     // characters in dark places are at a disadvantage
-    if (!(ch[cn].flags & (CF_INFRARED | CF_INFRARED)) && check_lightm(ch[co].x + ch[co].y * MAXMAP) < 2) vcn -= COMBAT_DARK_PENALTY;
-    if (!(ch[co].flags & (CF_INFRARED | CF_INFRARED)) && check_lightm(ch[cn].x + ch[cn].y * MAXMAP) < 2) vco -= COMBAT_DARK_PENALTY;
+    if (!(ch[cn].flags & CF_INFRARED) && check_lightm(ch[co].x + ch[co].y * MAXMAP) < 2) h->dark_att = COMBAT_DARK_PENALTY;
+    if (!(ch[co].flags & CF_INFRARED) && check_lightm(ch[cn].x + ch[cn].y * MAXMAP) < 2) h->dark_def = COMBAT_DARK_PENALTY;
 
     // fighting in swamp
     if (ch[cn].flags & CF_PLAYER) {
         m = ch[cn].x + ch[cn].y * MAXMAP;
-        vcn -= terrain_fight_penalty(map[m].terrain);
+        h->terrain_att = terrain_fight_penalty(map[m].terrain);
     }
     if (ch[co].flags & CF_PLAYER) {
         m = ch[co].x + ch[co].y * MAXMAP;
-        vco -= terrain_fight_penalty(map[m].terrain);
+        h->terrain_def = terrain_fight_penalty(map[m].terrain);
     }
-
-    diff = vcn - vco;
 
     if (ch[cn].flags & CF_EDEMON) { // earth demons hit harder...
-        diff += edemon_reduction(co, ch[cn].value[1][V_DEMON]) * 3;
+        h->demon += edemon_reduction(co, ch[cn].value[1][V_DEMON]) * 3;
     }
     if (ch[co].flags & CF_EDEMON) { // ... and get hit less often
-        diff -= max(0, ch[co].value[1][V_DEMON] - ch[cn].value[1][V_DEMON]) * 3;
+        h->demon -= max(0, ch[co].value[1][V_DEMON] - ch[cn].value[1][V_DEMON]) * 3;
     }
 
-    chance = combat_hit_chance(diff);
+    hitchance_sum(h);
+}
+
+// base values of a plain melee attack (act_attack)
+static void melee_base(int cn, int co, int *offense, int *defense, int *position) {
+    *offense = combat_value(ch[cn].value[0][V_OFFENSE], ch[cn].rage);
+    *defense = combat_value(ch[co].value[0][V_DEFENSE], ch[co].rage);
+    *position = combat_position_bonus(is_facing(co, cn), is_back(co, cn));
+}
+
+void hitchance_melee(int cn, int co, struct hitchance *h) {
+    int offense, defense, position;
+
+    melee_base(cn, co, &offense, &defense, &position);
+    hitchance_gather(cn, co, offense, defense, position, h);
+}
+
+static int sub_attack(int cn, int co, int offense, int defense, int position, int direct) {
+    int diff, chance, dam, tmp;
+    struct hitchance h;
+    extern int showattack;
+
+    if (!can_attack(cn, co)) return 0; // attack is not allowed
+
+    hitchance_gather(cn, co, offense, defense, position, &h);
+    diff = h.diff;
+    chance = h.chance;
 
     // fair randomness: each attacker draws from its own bag, so misses
     // (and hits) can't run long while the odds per swing stay the same
@@ -375,8 +405,8 @@ static int sub_attack(int cn, int co, int vcn, int vco, int direct) {
     if (showattack) say(cn, "attack %s, diff=%d (%d %d), chan=%d, dam=%.2f", //, vcn=%d (%s), vco=%d (%s)
                         ch[co].name,
                         diff,
-                        vcn,
-                        vco,
+                        h.vcn,
+                        h.vco,
                         chance,
                         dam / 1000.0);
 
@@ -395,11 +425,11 @@ static int sub_surround(int cn, int dx, int dy) {
 
     vcn = combat_value(get_surround_attack_skill(cn), ch[cn].rage);
     vco = combat_value(ch[co].value[0][V_DEFENSE], ch[co].rage);
-    return sub_attack(cn, co, vcn, vco, 0);
+    return sub_attack(cn, co, vcn, vco, 0, 0);
 }
 
 static int act_attack(int cn) {
-    int x, y, m, co, vcn, vco;
+    int x, y, m, co, vcn, vco, pos;
 
     if (!dx2offset(ch[cn].dir, &x, &y, NULL)) {
         elog("act_attack(): dx2offset(%d,...) returned error for character %s (%d)", ch[cn].dir, ch[cn].name, cn);
@@ -439,11 +469,9 @@ static int act_attack(int cn) {
     // ok, let the fun begin (the attack is legal)
     hurt_equipment(cn, 1);
 
-    vcn = combat_value(ch[cn].value[0][V_OFFENSE], ch[cn].rage);
-    vco = combat_value(ch[co].value[0][V_DEFENSE], ch[co].rage);
-    vco -= combat_position_bonus(is_facing(co, cn), is_back(co, cn));
+    melee_base(cn, co, &vcn, &vco, &pos);
 
-    sub_attack(cn, co, vcn, vco, 1);
+    sub_attack(cn, co, vcn, vco, pos, 1);
     if (!ch[cn].flags) return 0; // sub_attack might kill cn or co
 
     if (ch[cn].value[0][V_SURROUND]) {

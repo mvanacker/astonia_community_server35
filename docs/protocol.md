@@ -70,3 +70,28 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 Danger: for melee and fire (fireball, fire ring) the server estimates the damage if the attack lands (average weapon roll or fireball damage, after the target's armor; 0 against immortal characters) relative to the target's hit points plus magic shield: under 10% low, under 25% medium, under 50% high, else deadly. Hit chance is not counted. Other kinds use a default: flash, freeze and earth mud medium; lightning ball, warcry (a stun) and earth rain high.
 
 The client keeps one intent per attacker (a new one replaces the old), drops it when its ticks have run out or the attacker is no longer on its map, and draws a placeholder telegraph (`src/client/intent.c`, `src/game/game_intent.c`).
+
+### Hit chance (sub-code 1 both ways)
+
+The client asks for its melee hit chance against a character it sees, and the server answers with the chance and the modifiers that make it up. The server computes them with the same function `sub_attack()` rolls against (`hitchance_gather()` in `src/act.c`, arithmetic in `src/hitchance.c`), so the shown number is the real one.
+
+`EXT_CL_HITCHANCE` (client to server), 2 bytes: `cn` u16, the character to attack. Sent when the hovered character changes, and again about once a second while it stays hovered (position and light change during a fight). The server answers at most 8 requests per player and second and ignores the rest, and ignores a request for yourself.
+
+`EXT_SV_HITCHANCE` (server to client), 22 bytes, all values little-endian:
+
+| Offset | Type | Field |
+|---|---|---|
+| 0 | u16 | `cn`, the character asked about |
+| 2 | u8 | flags: bit 0 set = the numbers below are valid. Clear when you can't see the character or may not attack it (peace zone, not attackable): the client then shows no chance, and every field below is 0 |
+| 3 | u8 | hit chance in percent, the real probability (the roll is d100 below the internal chance, so this is internal chance minus 1; 9 to 89) |
+| 4 | s16 | your offense value (Offense skill plus rage) |
+| 6 | s16 | the target's defense value (Defense skill plus rage) |
+| 8 | s16 | position: +4 when the target doesn't face you, +4 more when you stand behind it |
+| 10 | s16 | your darkness: -8 when the target stands in the dark and you have no infravision |
+| 12 | s16 | their darkness: +8 when you stand in the dark and the target has no infravision |
+| 14 | s16 | your terrain: minus your swamp/mud penalty (players only) |
+| 16 | s16 | their terrain: plus the target's swamp/mud penalty (player targets only) |
+| 18 | s16 | demon: earth demon rules (signed) |
+| 20 | s16 | difference: offense - defense + all modifiers above |
+
+Every modifier is in skill points, signed by its effect for you: positive helps you hit. Near an even fight, 6 points of difference are about 1% of hit chance; the chance stays within 9% to 89%. This is melee only (Offense against Defense); spells use other rolls and show no chance.

@@ -57,6 +57,11 @@ SV_EXT = 41  # Astonia 4 envelope (protocol 4): [41][sub][len u16][payload], see
 EXT_SV_INTENT = 2  # enemy intent, see src/intent.h and docs/protocol.md
 INTENT_KINDS = {1: "melee", 2: "fireball", 3: "lightning ball", 4: "fire ring", 5: "flash", 6: "freeze", 7: "warcry", 8: "earth rain", 9: "earth mud"}
 
+# SV_EXT / CL_EXT sub-codes (src/ext.h)
+EXT_SV_HITCHANCE = 1
+EXT_CL_HITCHANCE = 1
+HITCHANCE_FIELDS = ("offense", "defense", "position", "dark_you", "dark_them", "terrain_you", "terrain_them", "demon", "diff")
+
 # Client -> server command codes
 CL_MOVE = 2
 CL_KILL = 6
@@ -469,6 +474,24 @@ class Client:
         if len(payload) > 250:
             raise ValueError("CL_EXT payload too long")
         self.send(struct.pack("<BBB", CL_EXT, sub, len(payload)) + payload)
+
+    def ask_hitchance(self, cn: int):
+        """Ask for our melee hit chance against character cn (EXT_CL_HITCHANCE)."""
+        self.send_ext(EXT_CL_HITCHANCE, struct.pack("<H", cn))
+
+    def hitchance(self, cn: int):
+        """The latest EXT_SV_HITCHANCE answer for cn as a dict (shown, percent and the
+        modifiers, see docs/protocol.md), or None if none arrived."""
+        for sub, payload in reversed(self.ext):
+            if sub != EXT_SV_HITCHANCE or len(payload) < 22:
+                continue
+            vals = struct.unpack_from("<HBB9h", payload)
+            if vals[0] != cn:
+                continue
+            out = {"cn": vals[0], "shown": bool(vals[1] & 1), "percent": vals[2]}
+            out.update(zip(HITCHANCE_FIELDS, vals[3:]))
+            return out
+        return None
 
     def take(self, x: int, y: int):
         self.send(struct.pack("<BHH", CL_TAKE, x, y))
