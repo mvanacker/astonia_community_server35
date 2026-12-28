@@ -20,6 +20,7 @@
 #include "balance.h"
 #include "combat.h"
 #include "terrain.h"
+#include "killshare.h"
 #include "btrace.h"
 #include "log.h"
 
@@ -414,6 +415,24 @@ int main(void) {
         rec("death_loss", "%d %d", a, death_loss(a));
         n++;
     }
+
+    // shared kill exp: one player keeps everything, a group splits a
+    // slightly bigger pool, nobody who counts gets zero
+    SAME("split alone", killshare_split(40, 1), 40, "40,1");
+    SAME("split two", killshare_split(40, 2), 25, "40,2");
+    SAME("split four", killshare_split(40, 4), 17, "40,4");
+    SAME("split tiny", killshare_split(1, 8), 1, "1,8");
+    SAME("split nothing", killshare_split(0, 3), 0, "0,3");
+    SAME("counts 10%", killshare_counts(10, 100), 1, "10,100");
+    SAME("counts 9%", killshare_counts(9, 100), 0, "9,100");
+    SAME("counts none", killshare_counts(0, 0), 0, "0,0");
+    SAME("counts big", killshare_counts(400000000, 2000000000), 1, "big");
+    for (a = 0; a <= 120; a += 3)
+        for (b = 1; b <= 9; b++) {
+            rec("killshare", "%d %d %d", a, b, killshare_split(a, b));
+            n++;
+        }
+    n += 9;
 
     rule_end();
     fprintf(stderr, "%d checks, %d mismatches\n", n, failures);

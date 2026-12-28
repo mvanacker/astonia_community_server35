@@ -9,6 +9,7 @@
 // 1 ... 127
 #define DEV_ID_DB 1 // ID of Daniel Brockhaus
 #define DEV_ID_MR 2 // ID of Markus Roeder
+#define DEV_ID_A4 3 // Astonia 4 additions
 
 // use this macro to build the drdata IDs
 #define MAKE_DRD(dev_id, nr) (((dev_id) << 24) | (nr))
@@ -192,6 +193,8 @@
 #define DRD_LAB5_DAEMON MAKE_DRD(DEV_ID_MR, 11)
 #define DRD_SALTMINE_WORKER MAKE_DRD(DEV_ID_MR, 12)
 #define DRD_SALTMINE_PPD MAKE_DRD(DEV_ID_MR, 13 | PERSISTENT_PLAYER_DATA)
+
+#define DRD_KILLSHARE MAKE_DRD(DEV_ID_A4, 1) // on monsters: which players hurt them (killshare.c)
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn
 int del_data(int cn, int ID); // remove data block ID from cn

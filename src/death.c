@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "server.h"
+#include "killshare.h"
 #include "combat.h"
 #include "log.h"
 #include "telemetry.h"
@@ -220,8 +221,6 @@ void check_military_solve(int cn, int co) {
 
 // kill char cn. if co is set, he gets the fame (blame?) for the kill.
 int kill_char(int cn, int co) {
-    int val;
-
     log_player_death(cn, "kill", 1);
     if (ch[cn].flags & CF_PLAYER) tel_death(cn, co, "death");
 
@@ -235,8 +234,7 @@ int kill_char(int cn, int co) {
     ch[cn].flags |= CF_DEAD;
 
     if (co && ch[cn].flags) {
-        val = kill_score(cn, co);
-        give_exp_bonus(co, val);
+        killshare_award(cn, co);
         give_first_kill(co, cn);
         check_military_solve(co, cn);
         register_kill_in_section(co, cn);
@@ -636,6 +634,7 @@ int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
         }
 
         ch[cn].hp -= dam;
+        killshare_record(cn, cc, dam);
 
         if (dam >= POWERSCALE && (ch[cn].flags & CF_PLAYER)) {
             if (ch[cn].flags & CF_MALE) sound_area(ch[cn].x, ch[cn].y, 9); // ouch

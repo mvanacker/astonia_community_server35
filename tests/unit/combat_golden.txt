@@ -705,3 +705,12 @@ speed: 12060 results, hash bcf45e65
   death_loss 49999150 1999966
   death_loss 99998300 3999932
 death_loss: 101 results, hash 95bee677
+  killshare 0 1 0
+  killshare 15 6 5
+  killshare 33 2 20
+  killshare 48 7 17
+  killshare 66 3 33
+  killshare 81 8 27
+  killshare 99 4 43
+  killshare 114 9 38
+killshare: 369 results, hash 4acc93e5

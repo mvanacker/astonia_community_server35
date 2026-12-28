@@ -13,6 +13,7 @@
 #include "balance.h"
 #include "btrace.h"
 #include "combat.h"
+#include "killshare.h"
 
 // Offense or defense value including the rage bonus.
 int combat_value(int skill, int rage) {
@@ -254,4 +255,25 @@ int speed2(int speedy, int mode, int ticks) {
 // calculate exp lost due to death
 int death_loss(int total_exp) {
     return total_exp / 25;
+}
+
+// Exp each of n players gets from a kill worth base exp alone. The pool
+// grows by KILLSHARE_BONUS percent per extra player, so grouping pays a
+// little, then is split evenly.
+int killshare_split(int base, int players) {
+    int each;
+
+    if (base <= 0) return 0;
+    if (players <= 1) return base;
+
+    each = base * (100 + KILLSHARE_BONUS * (players - 1)) / (100 * players);
+    if (each < 1) each = 1;
+
+    return each;
+}
+
+// Whether a player who did dam of the total player damage gets a share.
+int killshare_counts(int dam, int total) {
+    if (dam <= 0) return 0;
+    return (long long)dam * 100 >= (long long)total * KILLSHARE_MIN_PERCENT;
 }
