@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "server.h"
+#include "combat.h"
 #include "log.h"
 #include "direction.h"
 #include "notify.h"
@@ -319,21 +320,17 @@ static int sub_attack(int cn, int co, int vcn, int vco, int direct) {
     if (!can_attack(cn, co)) return 0; // attack is not allowed
 
     // characters in dark places are at a disadvantage
-    if (!(ch[cn].flags & (CF_INFRARED | CF_INFRARED)) && check_lightm(ch[co].x + ch[co].y * MAXMAP) < 2) vcn -= 8;
-    if (!(ch[co].flags & (CF_INFRARED | CF_INFRARED)) && check_lightm(ch[cn].x + ch[cn].y * MAXMAP) < 2) vco -= 8;
+    if (!(ch[cn].flags & (CF_INFRARED | CF_INFRARED)) && check_lightm(ch[co].x + ch[co].y * MAXMAP) < 2) vcn -= COMBAT_DARK_PENALTY;
+    if (!(ch[co].flags & (CF_INFRARED | CF_INFRARED)) && check_lightm(ch[cn].x + ch[cn].y * MAXMAP) < 2) vco -= COMBAT_DARK_PENALTY;
 
     // fighting in swamp
     if (ch[cn].flags & CF_PLAYER) {
         m = ch[cn].x + ch[cn].y * MAXMAP;
-        if (map[m].gsprite >= 59405 && map[m].gsprite <= 59413) vcn -= 6;
-        if (map[m].gsprite >= 59414 && map[m].gsprite <= 59422) vcn -= 12;
-        if (map[m].gsprite >= 59423 && map[m].gsprite <= 59431) vcn -= 18;
+        vcn -= combat_swamp_penalty(map[m].gsprite);
     }
     if (ch[co].flags & CF_PLAYER) {
         m = ch[co].x + ch[co].y * MAXMAP;
-        if (map[m].gsprite >= 59405 && map[m].gsprite <= 59413) vco -= 6;
-        if (map[m].gsprite >= 59414 && map[m].gsprite <= 59422) vco -= 12;
-        if (map[m].gsprite >= 59423 && map[m].gsprite <= 59431) vco -= 18;
+        vco -= combat_swamp_penalty(map[m].gsprite);
     }
 
     diff = vcn - vco;
@@ -345,11 +342,10 @@ static int sub_attack(int cn, int co, int vcn, int vco, int direct) {
         diff -= max(0, ch[co].value[1][V_DEMON] - ch[cn].value[1][V_DEMON]) * 3;
     }
 
-    chance = skilldiff2percent(diff / 3);
+    chance = combat_hit_chance(diff);
 
     if ((tmp = die(1, 100)) < chance) {
-        dam = ch[cn].value[0][V_WEAPON] * POWERSCALE / 20 + die(3, 6) * POWERSCALE;
-        if (dam < 0) dam = 0;
+        dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], die(3, 6));
         if (direct) sound_area(ch[cn].x, ch[cn].y, 7);
     } else {
         dam = 0;
@@ -381,8 +377,8 @@ static int sub_surround(int cn, int dx, int dy) {
 
     if (!(co = map[x + y * MAXMAP].ch)) return 0;
 
-    vcn = get_surround_attack_skill(cn) + (ch[cn].rage / RAGEMOD / POWERSCALE);
-    vco = ch[co].value[0][V_DEFENSE] + (ch[co].rage / RAGEMOD / POWERSCALE);
+    vcn = combat_value(get_surround_attack_skill(cn), ch[cn].rage);
+    vco = combat_value(ch[co].value[0][V_DEFENSE], ch[co].rage);
     return sub_attack(cn, co, vcn, vco, 0);
 }
 
@@ -427,15 +423,9 @@ static int act_attack(int cn) {
     // ok, let the fun begin (the attack is legal)
     hurt_equipment(cn, 1);
 
-    vcn = ch[cn].value[0][V_OFFENSE] + (ch[cn].rage / RAGEMOD / POWERSCALE);
-    vco = ch[co].value[0][V_DEFENSE] + (ch[co].rage / RAGEMOD / POWERSCALE);
-
-    if (!is_facing(co, cn)) { // attacking someone from the side or back gets a bonus
-        vco -= 4;
-    }
-    if (is_back(co, cn)) { // attacking someone from the back gets an additional bonus
-        vco -= 4;
-    }
+    vcn = combat_value(ch[cn].value[0][V_OFFENSE], ch[cn].rage);
+    vco = combat_value(ch[co].value[0][V_DEFENSE], ch[co].rage);
+    vco -= combat_position_bonus(is_facing(co, cn), is_back(co, cn));
 
     sub_attack(cn, co, vcn, vco, 1);
     if (!ch[cn].flags) return 0; // sub_attack might kill cn or co

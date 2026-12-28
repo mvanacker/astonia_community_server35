@@ -52,6 +52,9 @@ jobs:
       - name: Build
         run: make
 
+      - name: Unit tests
+        run: tests/unit/run.sh
+
   smoke:
     # End-to-end: build the Docker image, start all area servers with a fresh
     # database, then log a scripted client in, walk, drop and pick up an item,

@@ -1,0 +1,265 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Combat math as pure functions: plain numbers in, plain numbers out, no
+ * world state. The game code (act.c, death.c, tool.c) gathers the values
+ * and calls these, so the rules can be tested on their own
+ * (tests/unit/combat_test.c) and reused, e.g. by item-impact tooltips.
+ */
+
+#include <math.h>
+
+#include "server.h"
+#include "balance.h"
+#include "btrace.h"
+#include "combat.h"
+
+// Offense or defense value including the rage bonus.
+int combat_value(int skill, int rage) {
+    return skill + (rage / RAGEMOD / POWERSCALE);
+}
+
+// How much an attack from the side or back lowers the defender's value.
+int combat_position_bonus(int defender_faces_attacker, int attacker_behind) {
+    int bonus = 0;
+
+    if (!defender_faces_attacker) bonus += 4; // attacking someone from the side or back gets a bonus
+    if (attacker_behind) bonus += 4; // attacking someone from the back gets an additional bonus
+
+    return bonus;
+}
+
+// Offense or defense lost by a player standing on a swamp tile.
+int combat_swamp_penalty(unsigned int gsprite) {
+    if (gsprite >= 59405 && gsprite <= 59413) return 6;
+    if (gsprite >= 59414 && gsprite <= 59422) return 12;
+    if (gsprite >= 59423 && gsprite <= 59431) return 18;
+    return 0;
+}
+
+// Chance in percent that an attack with this offense-defense difference hits.
+int combat_hit_chance(int diff) {
+    return skilldiff2percent(diff / 3);
+}
+
+// Damage of a hit before armor, in POWERSCALE units, given the 3d6 roll.
+int combat_hit_damage(int weapon, int roll3d6) {
+    int dam = weapon * POWERSCALE / 20 + roll3d6 * POWERSCALE;
+
+    if (dam < 0) dam = 0;
+    return dam;
+}
+
+// Damage left after armor: armor removes a flat amount, but at most
+// armorper percent of the hit.
+int combat_after_armor(int dam, int armor, int armordiv, int armorper) {
+    int str = dam * armorper / 100;
+    int flat = armor * POWERSCALE / 20 / armordiv;
+
+    if (str > flat) dam -= flat;
+    else dam -= str;
+    if (dam < 0) dam = 0;
+
+    return dam;
+}
+
+// How much of a hit the magic shield absorbs: shieldper percent of it, at
+// most what the shield has left.
+int combat_shield_absorb(int dam, int lifeshield, int shieldper) {
+    int str = dam * shieldper / 100;
+
+    if (lifeshield >= str) return str;
+    return lifeshield;
+}
+
+int skilldiff2percent(int diff) {
+    if (diff < -62) return 10;
+    if (diff < -60) return 11;
+    if (diff < -58) return 12;
+    if (diff < -56) return 13;
+    if (diff < -54) return 14;
+    if (diff < -52) return 15;
+    if (diff < -50) return 16;
+    if (diff < -48) return 17;
+    if (diff < -46) return 18;
+    if (diff < -44) return 19;
+    if (diff < -42) return 20;
+    if (diff < -40) return 21;
+    if (diff < -38) return 22;
+    if (diff < -36) return 23;
+    if (diff < -34) return 24;
+    if (diff < -32) return 25;
+    if (diff < -30) return 26;
+    if (diff < -28) return 27;
+    if (diff < -26) return 28;
+    if (diff < -24) return 29;
+    if (diff < -22) return 30;
+
+    if (diff > 62) return 90;
+    if (diff > 60) return 89;
+    if (diff > 58) return 88;
+    if (diff > 56) return 87;
+    if (diff > 54) return 86;
+    if (diff > 52) return 85;
+    if (diff > 50) return 84;
+    if (diff > 48) return 83;
+    if (diff > 46) return 82;
+    if (diff > 44) return 81;
+    if (diff > 42) return 80;
+    if (diff > 40) return 79;
+    if (diff > 38) return 78;
+    if (diff > 36) return 77;
+    if (diff > 34) return 76;
+    if (diff > 32) return 75;
+    if (diff > 30) return 74;
+    if (diff > 28) return 73;
+    if (diff > 26) return 72;
+    if (diff > 24) return 71;
+    if (diff > 22) return 70;
+
+    switch (diff) {
+    case -22:
+        return 31;
+    case -21:
+        return 31;
+    case -20:
+        return 32;
+    case -19:
+        return 32;
+    case -18:
+        return 33;
+    case -17:
+        return 33;
+    case -16:
+        return 34;
+    case -15:
+        return 34;
+    case -14:
+        return 35;
+    case -13:
+        return 35;
+    case -12:
+        return 36;
+    case -11:
+        return 36;
+    case -10:
+        return 37;
+    case -9:
+        return 37;
+    case -8:
+        return 38;
+    case -7:
+        return 38;
+    case -6:
+        return 39;
+    case -5:
+        return 39;
+    case -4:
+        return 40;
+    case -3:
+        return 42;
+    case -2:
+        return 44;
+    case -1:
+        return 47;
+    case 0:
+        return 50;
+    case 1:
+        return 53;
+    case 2:
+        return 56;
+    case 3:
+        return 59;
+    case 4:
+        return 60;
+    case 5:
+        return 61;
+    case 6:
+        return 61;
+    case 7:
+        return 62;
+    case 8:
+        return 62;
+    case 9:
+        return 63;
+    case 10:
+        return 63;
+    case 11:
+        return 64;
+    case 12:
+        return 64;
+    case 13:
+        return 65;
+    case 14:
+        return 65;
+    case 15:
+        return 66;
+    case 16:
+        return 66;
+    case 17:
+        return 67;
+    case 18:
+        return 67;
+    case 19:
+        return 68;
+    case 20:
+        return 68;
+    case 21:
+        return 69;
+    case 22:
+        return 69;
+    default:
+        btrace("impossible in skilldiff2percent");
+        return 50;
+    }
+}
+
+// translate character speed into ticks
+int speed(int speedy, int mode, int ticks) {
+    double f;
+
+    if (speedy > 0) speedy /= 2;
+    else speedy = speedy * 0.75;
+
+    if (mode == SM_FAST) speedy += 40;
+    if (mode == SM_STEALTH) speedy -= 40;
+
+    f = 0.75 + speedy / 288.0;
+
+    if (f < 0.2) f = 0.2;
+    if (f > 2.0) f = 2.0;
+
+    ticks /= f;
+
+    if (ticks < 2) return 2;
+    if (ticks > 255) return 255;
+
+    return ticks;
+}
+
+int speed2(int speedy, int mode, int ticks) {
+    double f;
+
+    if (speedy > 0) speedy /= 2;
+    else speedy = speedy * 0.75;
+
+    if (mode == SM_FAST) speedy += 40;
+    if (mode == SM_STEALTH) speedy -= 40;
+
+    f = 0.75 + speedy / 288.0;
+
+    if (f < 0.2) f = 0.2;
+    if (f > 2.0) f = 2.0;
+
+    ticks = ceil(ticks * f);
+
+    if (ticks < 2) return 2;
+    if (ticks > 255) return 255;
+
+    return ticks;
+}
+
+// calculate exp lost due to death
+int death_loss(int total_exp) {
+    return total_exp / 25;
+}

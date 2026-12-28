@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "server.h"
+#include "combat.h"
 #include "log.h"
 #include "telemetry.h"
 #include "timer.h"
@@ -289,11 +290,6 @@ static int transfer_to_restarea(int cn) {
     player_idle(ch[cn].player);
 
     return 0;
-}
-
-// calculate exp lost due to death
-int death_loss(int total_exp) {
-    return total_exp / 25;
 }
 
 int drop_grave(int in, int x, int y, int isplayer) {
@@ -598,10 +594,7 @@ int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
 
     olddam = dam;
 
-    str = dam * armorper / 100;
-    if (str > ch[cn].value[0][V_ARMOR] * POWERSCALE / 20 / armordiv) dam -= ch[cn].value[0][V_ARMOR] * POWERSCALE / 20 / armordiv;
-    else dam -= str;
-    if (dam < 0) dam = 0;
+    dam = combat_after_armor(dam, ch[cn].value[0][V_ARMOR], armordiv, armorper);
 
     if (dam && showhurt) say(cn, "hurt by %s, dam=%.2f/%.2f, armor=%.2f armorper=%d shieldper=%d", ch[cc].name, dam / 1000.0, olddam / 1000.0, ch[cn].value[0][V_ARMOR] / 20.0 / armordiv, armorper, shieldper);
 
@@ -637,14 +630,8 @@ int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
                 if (n == 4) create_show_effect(EF_MAGICSHIELD, cn, ticker, ticker + 3, 16, 0);
             }
 
-            str = dam * shieldper / 100;
-
-            if (ch[cn].lifeshield >= str) ch[cn].lifeshield -= str;
-            else {
-                str = ch[cn].lifeshield;
-                ch[cn].lifeshield = 0;
-            }
-
+            str = combat_shield_absorb(dam, ch[cn].lifeshield, shieldper);
+            ch[cn].lifeshield -= str;
             dam -= str;
         }
 

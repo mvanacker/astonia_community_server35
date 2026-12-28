@@ -9,6 +9,7 @@
 #include <math.h>
 
 #include "server.h"
+#include "combat.h"
 #include "log.h"
 #include "telemetry.h"
 #include "talk.h"
@@ -64,51 +65,6 @@ int endcmp(char *a, char *b) {
     b -= lenb;
 
     return !strcmp(a, b);
-}
-
-// translate character speed into ticks
-int speed(int speedy, int mode, int ticks) {
-    double f;
-
-    if (speedy > 0) speedy /= 2;
-    else speedy = speedy * 0.75;
-
-    if (mode == SM_FAST) speedy += 40;
-    if (mode == SM_STEALTH) speedy -= 40;
-
-    f = 0.75 + speedy / 288.0;
-
-    if (f < 0.2) f = 0.2;
-    if (f > 2.0) f = 2.0;
-
-    ticks /= f;
-
-    if (ticks < 2) return 2;
-    if (ticks > 255) return 255;
-
-    return ticks;
-}
-
-int speed2(int speedy, int mode, int ticks) {
-    double f;
-
-    if (speedy > 0) speedy /= 2;
-    else speedy = speedy * 0.75;
-
-    if (mode == SM_FAST) speedy += 40;
-    if (mode == SM_STEALTH) speedy -= 40;
-
-    f = 0.75 + speedy / 288.0;
-
-    if (f < 0.2) f = 0.2;
-    if (f > 2.0) f = 2.0;
-
-    ticks = ceil(ticks * f);
-
-    if (ticks < 2) return 2;
-    if (ticks > 255) return 255;
-
-    return ticks;
 }
 
 // translate direction into map offset. sets diag if the

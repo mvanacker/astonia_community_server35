@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Build and run the unit tests (needs gcc with 32-bit support, as for the
+# server). Usage: tests/unit/run.sh [--update]
+#   --update  rewrite the golden files after an intended rule change
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+CC=${CC:-gcc}
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/combat_test" tests/unit/combat_test.c src/combat.c -lm
+if ! "$out/combat_test" > "$out/combat.txt"; then
+    grep MISMATCH "$out/combat.txt" || true
+    echo "FAIL combat functions differ from the original code"
+    exit 1
+fi
+
+if [ "${1:-}" = "--update" ]; then
+    cp "$out/combat.txt" tests/unit/combat_golden.txt
+    echo "updated tests/unit/combat_golden.txt"
+elif diff -u tests/unit/combat_golden.txt "$out/combat.txt" > "$out/diff.txt"; then
+    echo "PASS combat rules match the original code and the golden file"
+else
+    head -40 "$out/diff.txt"
+    echo "FAIL combat results differ from tests/unit/combat_golden.txt (run with --update if the change is intended)"
+    exit 1
+fi

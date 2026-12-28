@@ -1,0 +1,704 @@
+  value -100 0 -100
+  value -93 838661 116
+  value -79 49333 -67
+  value -72 887994 149
+  value -58 98666 -34
+  value -51 937327 183
+  value -37 147999 -1
+  value -30 986660 216
+  value -16 197332 33
+  value -9 1035993 249
+  value 5 246665 66
+  value 12 1085326 283
+  value 26 295998 99
+  value 33 1134659 316
+  value 47 345331 133
+  value 54 1183992 349
+  value 68 394664 166
+  value 75 1233325 383
+  value 89 443997 199
+  value 96 1282658 416
+  value 110 493330 233
+  value 117 1331991 449
+  value 131 542663 266
+  value 138 1381324 483
+  value 152 591996 299
+  value 159 1430657 516
+  value 173 641329 333
+  value 180 1479990 549
+  value 194 690662 366
+  value 201 1529323 583
+  value 215 739995 399
+  value 222 1578656 616
+  value 236 789328 433
+  value 250 0 250
+  value 257 838661 466
+  value 271 49333 283
+  value 278 887994 499
+  value 292 98666 316
+  value 299 937327 533
+value: 1914 results, hash 870e875d
+  position 0 0 4
+position: 4 results, hash 642d33fb
+  swamp 59400 0
+swamp: 37 results, hash b2f2cf76
+  hit_chance -300 10
+  hit_chance -250 10
+  hit_chance -200 10
+  hit_chance -150 17
+  hit_chance -100 25
+  hit_chance -50 34
+  hit_chance 0 50
+  hit_chance 50 66
+  hit_chance 100 75
+  hit_chance 150 83
+  hit_chance 200 90
+  hit_chance 250 90
+  hit_chance 300 90
+hit_chance: 601 results, hash 344d0940
+  damage -50 3 500
+  damage -35 5 3250
+  damage -20 7 6000
+  damage -5 9 8750
+  damage 10 11 11500
+  damage 25 13 14250
+  damage 40 15 17000
+  damage 55 17 19750
+  damage 75 3 6750
+  damage 90 5 9500
+  damage 105 7 12250
+  damage 120 9 15000
+  damage 135 11 17750
+  damage 150 13 20500
+  damage 165 15 23250
+  damage 180 17 26000
+  damage 200 3 13000
+  damage 215 5 15750
+  damage 230 7 18500
+  damage 245 9 21250
+  damage 260 11 24000
+  damage 275 13 26750
+  damage 290 15 29500
+  damage 305 17 32250
+  damage 325 3 19250
+  damage 340 5 22000
+  damage 355 7 24750
+  damage 370 9 27500
+  damage 385 11 30250
+  damage 400 13 33000
+damage: 1456 results, hash 1644c42d
+  after_armor 0 0 1 0 0
+  after_armor 0 69 10 0 0
+  after_armor 0 138 19 0 0
+  after_armor 0 230 1 0 0
+  after_armor 0 299 10 0 0
+  after_armor 0 368 19 0 0
+  after_armor 0 460 1 0 0
+  after_armor 0 529 10 0 0
+  after_armor 0 598 19 0 0
+  after_armor 1733 69 1 0 1733
+  after_armor 1733 138 10 0 1733
+  after_armor 1733 207 19 0 1733
+  after_armor 1733 299 1 0 1733
+  after_armor 1733 368 10 0 1733
+  after_armor 1733 437 19 0 1733
+  after_armor 1733 529 1 0 1733
+  after_armor 1733 598 10 0 1733
+  after_armor 3466 46 19 0 3466
+  after_armor 3466 138 1 0 3466
+  after_armor 3466 207 10 0 3466
+  after_armor 3466 276 19 0 3466
+  after_armor 3466 368 1 0 3466
+  after_armor 3466 437 10 0 3466
+  after_armor 3466 506 19 0 3466
+  after_armor 3466 598 1 0 3466
+  after_armor 5199 46 10 0 5199
+  after_armor 5199 115 19 0 5199
+  after_armor 5199 207 1 0 5199
+  after_armor 5199 276 10 0 5199
+  after_armor 5199 345 19 0 5199
+  after_armor 5199 437 1 0 5199
+  after_armor 5199 506 10 0 5199
+  after_armor 5199 575 19 0 5199
+  after_armor 6932 46 1 0 6932
+  after_armor 6932 115 10 0 6932
+  after_armor 6932 184 19 0 6932
+  after_armor 6932 276 1 0 6932
+  after_armor 6932 345 10 0 6932
+  after_armor 6932 414 19 0 6932
+  after_armor 6932 506 1 0 6932
+  after_armor 6932 575 10 0 6932
+  after_armor 8665 23 19 0 8665
+  after_armor 8665 115 1 0 8665
+  after_armor 8665 184 10 0 8665
+  after_armor 8665 253 19 0 8665
+  after_armor 8665 345 1 0 8665
+  after_armor 8665 414 10 0 8665
+  after_armor 8665 483 19 0 8665
+  after_armor 8665 575 1 0 8665
+  after_armor 10398 23 10 0 10398
+  after_armor 10398 92 19 0 10398
+  after_armor 10398 184 1 0 10398
+  after_armor 10398 253 10 0 10398
+  after_armor 10398 322 19 0 10398
+  after_armor 10398 414 1 0 10398
+  after_armor 10398 483 10 0 10398
+  after_armor 10398 552 19 0 10398
+  after_armor 12131 23 1 0 12131
+  after_armor 12131 92 10 0 12131
+  after_armor 12131 161 19 0 12131
+  after_armor 12131 253 1 0 12131
+  after_armor 12131 322 10 0 12131
+  after_armor 12131 391 19 0 12131
+  after_armor 12131 483 1 0 12131
+  after_armor 12131 552 10 0 12131
+  after_armor 13864 0 19 0 13864
+  after_armor 13864 92 1 0 13864
+  after_armor 13864 161 10 0 13864
+  after_armor 13864 230 19 0 13864
+  after_armor 13864 322 1 0 13864
+  after_armor 13864 391 10 0 13864
+  after_armor 13864 460 19 0 13864
+  after_armor 13864 552 1 0 13864
+  after_armor 15597 0 10 0 15597
+  after_armor 15597 69 19 0 15597
+  after_armor 15597 161 1 0 15597
+  after_armor 15597 230 10 0 15597
+  after_armor 15597 299 19 0 15597
+  after_armor 15597 391 1 0 15597
+  after_armor 15597 460 10 0 15597
+  after_armor 15597 529 19 0 15597
+  after_armor 17330 0 1 0 17330
+  after_armor 17330 69 10 0 17330
+  after_armor 17330 138 19 0 17330
+  after_armor 17330 230 1 0 17330
+  after_armor 17330 299 10 0 17330
+  after_armor 17330 368 19 0 17330
+  after_armor 17330 460 1 0 17330
+  after_armor 17330 529 10 0 17330
+  after_armor 17330 598 19 0 17330
+  after_armor 19063 69 1 0 19063
+  after_armor 19063 138 10 0 19063
+  after_armor 19063 207 19 0 19063
+  after_armor 19063 299 1 0 19063
+  after_armor 19063 368 10 0 19063
+  after_armor 19063 437 19 0 19063
+  after_armor 19063 529 1 0 19063
+  after_armor 19063 598 10 0 19063
+  after_armor 20796 46 19 0 20796
+  after_armor 20796 138 1 0 20796
+  after_armor 20796 207 10 0 20796
+  after_armor 20796 276 19 0 20796
+  after_armor 20796 368 1 0 20796
+  after_armor 20796 437 10 0 20796
+  after_armor 20796 506 19 0 20796
+  after_armor 20796 598 1 0 20796
+  after_armor 22529 46 10 0 22529
+  after_armor 22529 115 19 0 22529
+  after_armor 22529 207 1 0 22529
+  after_armor 22529 276 10 0 22529
+  after_armor 22529 345 19 0 22529
+  after_armor 22529 437 1 0 22529
+  after_armor 22529 506 10 0 22529
+  after_armor 22529 575 19 0 22529
+  after_armor 24262 46 1 0 24262
+  after_armor 24262 115 10 0 24262
+  after_armor 24262 184 19 0 24262
+  after_armor 24262 276 1 0 24262
+  after_armor 24262 345 10 0 24262
+  after_armor 24262 414 19 0 24262
+  after_armor 24262 506 1 0 24262
+  after_armor 24262 575 10 0 24262
+  after_armor 25995 23 19 0 25995
+  after_armor 25995 115 1 0 25995
+  after_armor 25995 184 10 0 25995
+  after_armor 25995 253 19 0 25995
+  after_armor 25995 345 1 0 25995
+  after_armor 25995 414 10 0 25995
+  after_armor 25995 483 19 0 25995
+  after_armor 25995 575 1 0 25995
+  after_armor 27728 23 10 0 27728
+  after_armor 27728 92 19 0 27728
+  after_armor 27728 184 1 0 27728
+  after_armor 27728 253 10 0 27728
+  after_armor 27728 322 19 0 27728
+  after_armor 27728 414 1 0 27728
+  after_armor 27728 483 10 0 27728
+  after_armor 27728 552 19 0 27728
+  after_armor 29461 23 1 0 29461
+  after_armor 29461 92 10 0 29461
+  after_armor 29461 161 19 0 29461
+  after_armor 29461 253 1 0 29461
+  after_armor 29461 322 10 0 29461
+  after_armor 29461 391 19 0 29461
+  after_armor 29461 483 1 0 29461
+  after_armor 29461 552 10 0 29461
+  after_armor 31194 0 19 0 31194
+  after_armor 31194 92 1 0 31194
+  after_armor 31194 161 10 0 31194
+  after_armor 31194 230 19 0 31194
+  after_armor 31194 322 1 0 31194
+  after_armor 31194 391 10 0 31194
+  after_armor 31194 460 19 0 31194
+  after_armor 31194 552 1 0 31194
+  after_armor 32927 0 10 0 32927
+  after_armor 32927 69 19 0 32927
+  after_armor 32927 161 1 0 32927
+  after_armor 32927 230 10 0 32927
+  after_armor 32927 299 19 0 32927
+  after_armor 32927 391 1 0 32927
+  after_armor 32927 460 10 0 32927
+  after_armor 32927 529 19 0 32927
+  after_armor 34660 0 1 0 34660
+  after_armor 34660 69 10 0 34660
+  after_armor 34660 138 19 0 34660
+  after_armor 34660 230 1 0 34660
+  after_armor 34660 299 10 0 34660
+  after_armor 34660 368 19 0 34660
+  after_armor 34660 460 1 0 34660
+  after_armor 34660 529 10 0 34660
+  after_armor 34660 598 19 0 34660
+  after_armor 36393 69 1 0 36393
+  after_armor 36393 138 10 0 36393
+  after_armor 36393 207 19 0 36393
+  after_armor 36393 299 1 0 36393
+  after_armor 36393 368 10 0 36393
+  after_armor 36393 437 19 0 36393
+  after_armor 36393 529 1 0 36393
+  after_armor 36393 598 10 0 36393
+  after_armor 38126 46 19 0 38126
+  after_armor 38126 138 1 0 38126
+  after_armor 38126 207 10 0 38126
+  after_armor 38126 276 19 0 38126
+  after_armor 38126 368 1 0 38126
+  after_armor 38126 437 10 0 38126
+  after_armor 38126 506 19 0 38126
+  after_armor 38126 598 1 0 38126
+  after_armor 39859 46 10 0 39859
+  after_armor 39859 115 19 0 39859
+  after_armor 39859 207 1 0 39859
+  after_armor 39859 276 10 0 39859
+  after_armor 39859 345 19 0 39859
+  after_armor 39859 437 1 0 39859
+  after_armor 39859 506 10 0 39859
+  after_armor 39859 575 19 0 39859
+  after_armor 41592 46 1 0 41592
+  after_armor 41592 115 10 0 41592
+  after_armor 41592 184 19 0 41592
+  after_armor 41592 276 1 0 41592
+  after_armor 41592 345 10 0 41592
+  after_armor 41592 414 19 0 41592
+  after_armor 41592 506 1 0 41592
+  after_armor 41592 575 10 0 41592
+  after_armor 43325 23 19 0 43325
+  after_armor 43325 115 1 0 43325
+  after_armor 43325 184 10 0 43325
+  after_armor 43325 253 19 0 43325
+  after_armor 43325 345 1 0 43325
+  after_armor 43325 414 10 0 43325
+  after_armor 43325 483 19 0 43325
+  after_armor 43325 575 1 0 43325
+  after_armor 45058 23 10 0 45058
+  after_armor 45058 92 19 0 45058
+  after_armor 45058 184 1 0 45058
+  after_armor 45058 253 10 0 45058
+  after_armor 45058 322 19 0 45058
+  after_armor 45058 414 1 0 45058
+  after_armor 45058 483 10 0 45058
+  after_armor 45058 552 19 0 45058
+  after_armor 46791 23 1 0 46791
+  after_armor 46791 92 10 0 46791
+  after_armor 46791 161 19 0 46791
+  after_armor 46791 253 1 0 46791
+  after_armor 46791 322 10 0 46791
+  after_armor 46791 391 19 0 46791
+  after_armor 46791 483 1 0 46791
+  after_armor 46791 552 10 0 46791
+  after_armor 48524 0 19 0 48524
+  after_armor 48524 92 1 0 48524
+  after_armor 48524 161 10 0 48524
+  after_armor 48524 230 19 0 48524
+  after_armor 48524 322 1 0 48524
+  after_armor 48524 391 10 0 48524
+  after_armor 48524 460 19 0 48524
+  after_armor 48524 552 1 0 48524
+  after_armor 50257 0 10 0 50257
+  after_armor 50257 69 19 0 50257
+  after_armor 50257 161 1 0 50257
+  after_armor 50257 230 10 0 50257
+  after_armor 50257 299 19 0 50257
+  after_armor 50257 391 1 0 50257
+  after_armor 50257 460 10 0 50257
+  after_armor 50257 529 19 0 50257
+  after_armor 51990 0 1 0 51990
+  after_armor 51990 69 10 0 51990
+  after_armor 51990 138 19 0 51990
+  after_armor 51990 230 1 0 51990
+  after_armor 51990 299 10 0 51990
+  after_armor 51990 368 19 0 51990
+  after_armor 51990 460 1 0 51990
+  after_armor 51990 529 10 0 51990
+  after_armor 51990 598 19 0 51990
+  after_armor 53723 69 1 0 53723
+  after_armor 53723 138 10 0 53723
+  after_armor 53723 207 19 0 53723
+  after_armor 53723 299 1 0 53723
+  after_armor 53723 368 10 0 53723
+  after_armor 53723 437 19 0 53723
+  after_armor 53723 529 1 0 53723
+  after_armor 53723 598 10 0 53723
+  after_armor 55456 46 19 0 55456
+  after_armor 55456 138 1 0 55456
+  after_armor 55456 207 10 0 55456
+  after_armor 55456 276 19 0 55456
+  after_armor 55456 368 1 0 55456
+  after_armor 55456 437 10 0 55456
+  after_armor 55456 506 19 0 55456
+  after_armor 55456 598 1 0 55456
+  after_armor 57189 46 10 0 57189
+  after_armor 57189 115 19 0 57189
+  after_armor 57189 207 1 0 57189
+  after_armor 57189 276 10 0 57189
+  after_armor 57189 345 19 0 57189
+  after_armor 57189 437 1 0 57189
+  after_armor 57189 506 10 0 57189
+  after_armor 57189 575 19 0 57189
+  after_armor 58922 46 1 0 58922
+  after_armor 58922 115 10 0 58922
+  after_armor 58922 184 19 0 58922
+  after_armor 58922 276 1 0 58922
+  after_armor 58922 345 10 0 58922
+  after_armor 58922 414 19 0 58922
+  after_armor 58922 506 1 0 58922
+  after_armor 58922 575 10 0 58922
+after_armor: 14175 results, hash a370ce09
+  shield_absorb 0 0 0 0
+  shield_absorb 0 25332 60 0
+  shield_absorb 0 52775 0 0
+  shield_absorb 1733 16888 60 1039
+  shield_absorb 1733 44331 0 0
+  shield_absorb 3466 8444 60 2079
+  shield_absorb 3466 35887 0 0
+  shield_absorb 5199 0 60 0
+  shield_absorb 5199 27443 0 0
+  shield_absorb 5199 52775 60 3119
+  shield_absorb 6932 18999 0 0
+  shield_absorb 6932 44331 60 4159
+  shield_absorb 8665 10555 0 0
+  shield_absorb 8665 35887 60 5199
+  shield_absorb 10398 2111 0 0
+  shield_absorb 10398 27443 60 6238
+  shield_absorb 10398 54886 0 0
+  shield_absorb 12131 18999 60 7278
+  shield_absorb 12131 46442 0 0
+  shield_absorb 13864 10555 60 8318
+  shield_absorb 13864 37998 0 0
+  shield_absorb 15597 2111 60 2111
+  shield_absorb 15597 29554 0 0
+  shield_absorb 15597 54886 60 9358
+  shield_absorb 17330 21110 0 0
+  shield_absorb 17330 46442 60 10398
+  shield_absorb 19063 12666 0 0
+  shield_absorb 19063 37998 60 11437
+  shield_absorb 20796 4222 0 0
+  shield_absorb 20796 29554 60 12477
+  shield_absorb 20796 56997 0 0
+  shield_absorb 22529 21110 60 13517
+  shield_absorb 22529 48553 0 0
+  shield_absorb 24262 12666 60 12666
+  shield_absorb 24262 40109 0 0
+  shield_absorb 25995 4222 60 4222
+  shield_absorb 25995 31665 0 0
+  shield_absorb 25995 56997 60 15597
+  shield_absorb 27728 23221 0 0
+  shield_absorb 27728 48553 60 16636
+  shield_absorb 29461 14777 0 0
+  shield_absorb 29461 40109 60 17676
+  shield_absorb 31194 6333 0 0
+  shield_absorb 31194 31665 60 18716
+  shield_absorb 31194 59108 0 0
+  shield_absorb 32927 23221 60 19756
+  shield_absorb 32927 50664 0 0
+  shield_absorb 34660 14777 60 14777
+  shield_absorb 34660 42220 0 0
+  shield_absorb 36393 6333 60 6333
+  shield_absorb 36393 33776 0 0
+  shield_absorb 36393 59108 60 21835
+  shield_absorb 38126 25332 0 0
+  shield_absorb 38126 50664 60 22875
+  shield_absorb 39859 16888 0 0
+  shield_absorb 39859 42220 60 23915
+  shield_absorb 41592 8444 0 0
+  shield_absorb 41592 33776 60 24955
+  shield_absorb 43325 0 0 0
+  shield_absorb 43325 25332 60 25332
+  shield_absorb 43325 52775 0 0
+  shield_absorb 45058 16888 60 16888
+  shield_absorb 45058 44331 0 0
+  shield_absorb 46791 8444 60 8444
+  shield_absorb 46791 35887 0 0
+  shield_absorb 48524 0 60 0
+  shield_absorb 48524 27443 0 0
+  shield_absorb 48524 52775 60 29114
+  shield_absorb 50257 18999 0 0
+  shield_absorb 50257 44331 60 30154
+  shield_absorb 51990 10555 0 0
+  shield_absorb 51990 35887 60 31194
+  shield_absorb 53723 2111 0 0
+  shield_absorb 53723 27443 60 27443
+  shield_absorb 53723 54886 0 0
+  shield_absorb 55456 18999 60 18999
+  shield_absorb 55456 46442 0 0
+  shield_absorb 57189 10555 60 10555
+  shield_absorb 57189 37998 0 0
+  shield_absorb 58922 2111 60 2111
+  shield_absorb 58922 29554 0 0
+  shield_absorb 58922 54886 60 35353
+shield_absorb: 4060 results, hash c14fdb21
+  speed -300 0 1 4 2
+  speed -300 2 31 154 7
+  speed -297 2 1 4 2
+  speed -294 1 31 154 7
+  speed -291 1 1 4 2
+  speed -288 0 31 154 7
+  speed -285 0 1 4 2
+  speed -285 2 31 154 7
+  speed -282 2 1 4 2
+  speed -279 1 31 154 7
+  speed -276 1 1 4 2
+  speed -273 0 31 154 7
+  speed -270 0 1 4 2
+  speed -270 2 31 154 7
+  speed -267 2 1 4 2
+  speed -264 1 31 153 7
+  speed -261 1 1 4 2
+  speed -258 0 31 154 7
+  speed -255 0 1 4 2
+  speed -255 2 31 154 7
+  speed -252 2 1 4 2
+  speed -249 1 31 127 8
+  speed -246 1 1 4 2
+  speed -243 0 31 154 7
+  speed -240 0 1 4 2
+  speed -240 2 31 154 7
+  speed -237 2 1 4 2
+  speed -234 1 31 110 9
+  speed -231 1 1 3 2
+  speed -228 0 31 154 7
+  speed -225 0 1 4 2
+  speed -225 2 31 154 7
+  speed -222 2 1 4 2
+  speed -219 1 31 97 10
+  speed -216 1 1 3 2
+  speed -213 0 31 154 7
+  speed -210 0 1 4 2
+  speed -210 2 31 154 7
+  speed -207 2 1 4 2
+  speed -204 1 31 86 12
+  speed -201 1 1 2 2
+  speed -198 0 31 131 8
+  speed -195 0 1 4 2
+  speed -195 2 31 154 7
+  speed -192 2 1 4 2
+  speed -189 1 31 77 13
+  speed -186 1 1 2 2
+  speed -183 0 31 113 9
+  speed -180 0 1 3 2
+  speed -180 2 31 154 7
+  speed -177 2 1 4 2
+  speed -174 1 31 70 14
+  speed -171 1 1 2 2
+  speed -168 0 31 99 10
+  speed -165 0 1 3 2
+  speed -165 2 31 154 7
+  speed -162 2 1 4 2
+  speed -159 1 31 65 15
+  speed -156 1 1 2 2
+  speed -153 0 31 87 11
+  speed -150 0 1 2 2
+  speed -150 2 31 139 7
+  speed -147 2 1 4 2
+  speed -144 1 31 60 16
+  speed -141 1 1 2 2
+  speed -138 0 31 79 13
+  speed -135 0 1 2 2
+  speed -135 2 31 119 9
+  speed -132 2 1 3 2
+  speed -129 1 31 55 18
+  speed -126 1 1 2 2
+  speed -123 0 31 72 14
+  speed -120 0 1 2 2
+  speed -120 2 31 103 10
+  speed -117 2 1 3 2
+  speed -114 1 31 52 19
+  speed -111 1 1 2 2
+  speed -108 0 31 66 15
+  speed -105 0 1 2 2
+  speed -105 2 31 91 11
+  speed -102 2 1 2 2
+  speed -99 1 31 49 20
+  speed -96 1 1 2 2
+  speed -93 0 31 60 16
+  speed -90 0 1 2 2
+  speed -90 2 31 81 12
+  speed -87 2 1 2 2
+  speed -84 1 31 46 21
+  speed -81 1 1 2 2
+  speed -78 0 31 56 18
+  speed -75 0 1 2 2
+  speed -75 2 31 74 13
+  speed -72 2 1 2 2
+  speed -69 1 31 43 23
+  speed -66 1 1 2 2
+  speed -63 0 31 52 19
+  speed -60 0 1 2 2
+  speed -60 2 31 68 15
+  speed -57 2 1 2 2
+  speed -54 1 31 41 24
+  speed -51 1 1 2 2
+  speed -48 0 31 49 20
+  speed -45 0 1 2 2
+  speed -45 2 31 62 16
+  speed -42 2 1 2 2
+  speed -39 1 31 39 25
+  speed -36 1 1 2 2
+  speed -33 0 31 46 21
+  speed -30 0 1 2 2
+  speed -30 2 31 57 17
+  speed -27 2 1 2 2
+  speed -24 1 31 37 26
+  speed -21 1 1 2 2
+  speed -18 0 31 43 22
+  speed -15 0 1 2 2
+  speed -15 2 31 54 18
+  speed -12 2 1 2 2
+  speed -9 1 31 35 27
+  speed -6 1 1 2 2
+  speed -3 0 31 41 24
+  speed 0 0 1 2 2
+  speed 0 2 31 50 19
+  speed 3 2 1 2 2
+  speed 6 1 31 34 28
+  speed 9 1 1 2 2
+  speed 12 0 31 40 24
+  speed 15 0 1 2 2
+  speed 15 2 31 48 20
+  speed 18 2 1 2 2
+  speed 21 1 31 33 29
+  speed 24 1 1 2 2
+  speed 27 0 31 38 25
+  speed 30 0 1 2 2
+  speed 30 2 31 46 21
+  speed 33 2 1 2 2
+  speed 36 1 31 32 30
+  speed 39 1 1 2 2
+  speed 42 0 31 37 26
+  speed 45 0 1 2 2
+  speed 45 2 31 45 22
+  speed 48 2 1 2 2
+  speed 51 1 31 31 31
+  speed 54 1 1 2 2
+  speed 57 0 31 36 27
+  speed 60 0 1 2 2
+  speed 60 2 31 43 23
+  speed 63 2 1 2 2
+  speed 66 1 31 30 32
+  speed 69 1 1 2 2
+  speed 72 0 31 35 28
+  speed 75 0 1 2 2
+  speed 75 2 31 41 23
+  speed 78 2 1 2 2
+  speed 81 1 31 30 32
+  speed 84 1 1 2 2
+  speed 87 0 31 34 28
+  speed 90 0 1 2 2
+  speed 90 2 31 40 24
+  speed 93 2 1 2 2
+  speed 96 1 31 29 33
+  speed 99 1 1 2 2
+  speed 102 0 31 33 29
+  speed 105 0 1 2 2
+  speed 105 2 31 39 25
+  speed 108 2 1 2 2
+  speed 111 1 31 28 34
+  speed 114 1 1 2 2
+  speed 117 0 31 32 30
+  speed 120 0 1 2 2
+  speed 120 2 31 37 26
+  speed 123 2 1 2 2
+  speed 126 1 31 27 35
+  speed 129 1 1 2 2
+  speed 132 0 31 31 31
+  speed 135 0 1 2 2
+  speed 135 2 31 36 27
+  speed 138 2 1 2 2
+  speed 141 1 31 27 36
+  speed 144 1 1 2 2
+  speed 147 0 31 30 32
+  speed 150 0 1 2 2
+  speed 150 2 31 35 28
+  speed 153 2 1 2 2
+  speed 156 1 31 26 36
+  speed 159 1 1 2 2
+  speed 162 0 31 30 32
+  speed 165 0 1 2 2
+  speed 165 2 31 34 28
+  speed 168 2 1 2 2
+  speed 171 1 31 26 37
+  speed 174 1 1 2 2
+  speed 177 0 31 29 33
+  speed 180 0 1 2 2
+  speed 180 2 31 33 29
+  speed 183 2 1 2 2
+  speed 186 1 31 25 38
+  speed 189 1 1 2 2
+  speed 192 0 31 28 34
+  speed 195 0 1 2 2
+  speed 195 2 31 32 30
+  speed 198 2 1 2 2
+  speed 201 1 31 25 39
+  speed 204 1 1 2 2
+  speed 207 0 31 27 35
+  speed 210 0 1 2 2
+  speed 210 2 31 31 31
+  speed 213 2 1 2 2
+  speed 216 1 31 24 40
+  speed 219 1 1 2 2
+  speed 222 0 31 27 36
+  speed 225 0 1 2 2
+  speed 225 2 31 31 31
+  speed 228 2 1 2 2
+  speed 231 1 31 24 40
+  speed 234 1 1 2 2
+  speed 237 0 31 26 36
+  speed 240 0 1 2 2
+  speed 240 2 31 30 32
+  speed 243 2 1 2 2
+  speed 246 1 31 23 41
+  speed 249 1 1 2 2
+  speed 252 0 31 26 37
+  speed 255 0 1 2 2
+  speed 255 2 31 29 33
+  speed 258 2 1 2 2
+  speed 261 1 31 23 42
+  speed 264 1 1 2 2
+  speed 267 0 31 25 38
+  speed 270 0 1 2 2
+  speed 270 2 31 28 34
+  speed 273 2 1 2 2
+  speed 276 1 31 22 43
+  speed 279 1 1 2 2
+  speed 282 0 31 25 39
+  speed 285 0 1 2 2
+  speed 285 2 31 28 35
+  speed 288 2 1 2 2
+  speed 291 1 31 22 44
+  speed 294 1 1 2 2
+  speed 297 0 31 24 40
+  speed 300 0 1 2 2
+  speed 300 2 31 27 36
+speed: 12060 results, hash bcf45e65
+  death_loss 0 0
+  death_loss 49999150 1999966
+  death_loss 99998300 3999932
+death_loss: 101 results, hash 95bee677
