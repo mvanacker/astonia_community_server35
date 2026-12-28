@@ -244,14 +244,16 @@ my-zones/
 
 ## Building Locally
 
+Run these from the repository root (the build needs `src/`, `zones/` and `install/`):
+
 ```bash
 # Build all variants
-docker build -t astonia35:latest .                           # With zones (default)
-docker build -t astonia35:base --target runtime-base .       # Without zones
-docker build -t astonia35:builder --target builder .         # Build environment
+docker build -f docker/Dockerfile -t astonia35:latest .                          # With zones (default)
+docker build -f docker/Dockerfile -t astonia35:base --target runtime-base .      # Without zones
+docker build -f docker/Dockerfile -t astonia35:builder --target builder .        # Build environment
 
 # Or with docker compose
-docker compose build
+docker compose -f docker/docker-compose.yml build
 ```
 
 ## Security Notes

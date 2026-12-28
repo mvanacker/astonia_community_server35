@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Build the server, start it with a fresh database, create a character,
+# run the smoke test against it, then tear everything down.
+#
+# Usage: tests/smoke/run.sh            (from anywhere)
+#        KEEP=1 tests/smoke/run.sh     (leave the stack running afterwards)
+set -euo pipefail
+
+export MSYS_NO_PATHCONV=1   # Git Bash on Windows: don't rewrite container paths
+cd "$(dirname "$0")"
+
+PROJECT=astonia-smoke
+COMPOSE="docker compose -p $PROJECT -f docker-compose.yml"
+PYTHON=$(command -v python3 || command -v python)
+
+cleanup() {
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "--- server log (last 60 lines) ---"
+        $COMPOSE logs --tail 60 server || true
+    fi
+    if [ -z "${KEEP:-}" ]; then
+        $COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+
+echo "Building and starting server..."
+$COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
+$COMPOSE up -d --build --wait
+
+echo "Creating test account and character..."
+$COMPOSE exec -T server /entrypoint.sh create_account smoke@test.invalid smokepass1
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Smoketest MW
+
+"$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
+
+echo "Checking that no area server crashed..."
+running=$($COMPOSE exec -T server pgrep -c server35)
+if [ "$running" -lt 30 ]; then
+    echo "FAIL only $running of 30 area servers still running"
+    exit 1
+fi
+echo "PASS all 30 area servers still running"
