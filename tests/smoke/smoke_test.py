@@ -312,6 +312,13 @@ def main():
     g.pump(1.0)
     maren = g.find_character("Maren")
     check(maren is not None and (maren["x"], maren["y"]) == (133, 172), "sees Maren on the map in Aston (got %r)" % (maren,))
+    # how long the area change took, from SV_SERVER to the full map in Aston
+    # (astonia_client.py _change_area()); the bound is generous so a slow CI
+    # machine doesn't fail it, the numbers are for reading
+    g.wait_for(lambda: "map_full" in g.area_timing, 5)
+    t = g.area_timing
+    print("    area change timing (ms after SV_SERVER): %s" % ", ".join("%s=%s" % kv for kv in t.items()))
+    check(t.get("map_full") is not None and t["map_full"] < 5000, "the area change shows the full Aston map within 5 s (%s ms)" % t.get("map_full"))
 
     gold = g.gold
     sword = g.values.get(V_SWORD, 0)

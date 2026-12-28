@@ -398,6 +398,13 @@ int main(int argc, char *args[]) {
         tick_club();
         prof_stop(39, prof);
         tel_tick();
+        // logins first (an area change is a login): take in new connections
+        // and a character the database thread loaded since the last tick,
+        // so read_login() below can finish them this tick instead of the next
+        prof = prof_start(34);
+        io_login_pass();
+        tick_login();
+        prof_stop(34, prof);
         prof = prof_start(5);
         tick_player();
         prof_stop(5, prof);

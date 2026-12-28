@@ -216,6 +216,43 @@ void io_loop(void) {
     }
 }
 
+// Accept new connections and read the login data of players still logging
+// in, at the start of a tick. io_loop() only runs at the end of a tick, so a
+// client that connects while the server sleeps (most of the time) would wait
+// a whole extra tick before read_login() sees it; an area change is a fresh
+// login, so this shortens every area change by about one tick. Players in
+// the game are left alone: their input timing stays exactly as before.
+void io_login_pass(void) {
+    int n, fmax, pass;
+    fd_set in_fd;
+    struct timeval tv;
+
+    // two rounds: the first accepts a new connection, the second reads the
+    // login data that came with it
+    for (pass = 0; pass < 2; pass++) {
+        FD_ZERO(&in_fd);
+        FD_SET(io_sock, &in_fd);
+        fmax = io_sock;
+
+        for (n = 1; n < MAXPLAYER; n++) {
+            if (player[n] && player[n]->state == ST_CONNECT && player[n]->in_len < 256) {
+                FD_SET(player[n]->sock, &in_fd);
+                if (player[n]->sock > fmax) fmax = player[n]->sock;
+            }
+        }
+
+        tv.tv_sec = 0;
+        tv.tv_usec = 0;
+
+        if (select(fmax + 1, &in_fd, NULL, NULL, &tv) < 1) return;
+
+        for (n = 1; n < MAXPLAYER; n++) {
+            if (player[n] && player[n]->state == ST_CONNECT && FD_ISSET(player[n]->sock, &in_fd)) rec_player(n);
+        }
+        if (FD_ISSET(io_sock, &in_fd)) new_player(io_sock);
+    }
+}
+
 int init_io(void) {
     int sock, port;
     u_long one = 1;
