@@ -37,6 +37,13 @@ if ! "$out/killshare_test"; then
 fi
 echo "PASS shared kill exp"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/respec_test" tests/unit/respec_test.c src/respec.c src/skill.c
+if ! "$out/respec_test"; then
+    echo "FAIL respec"
+    exit 1
+fi
+echo "PASS respec"
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"

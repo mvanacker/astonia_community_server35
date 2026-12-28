@@ -1580,6 +1580,34 @@ driver=90
 group=1
 ;
 
+#---- Area Above 3, Aston, Maren (Astonia 4: cheap respec, respec.c) ----
+aston_maren:
+name="Maren"
+description="A calm old woman who helps people forget what they no longer need."
+sprite=26
+sound=1
+flag=CF_NOATTACK
+flag=CF_IMMORTAL
+flag=CF_FEMALE
+flag=CF_HASNAME
+flag=CF_ALIVE
+
+V_HP=15
+V_ENDURANCE=15
+V_MANA=15
+
+V_WIS=15
+V_INT=15
+V_AGI=12
+V_STR=12
+
+V_HAND=10
+V_PERCEPT=10
+
+driver=153
+group=1
+;
+
 gatekeeper_s:
 name="Gatekeeper"
 description="Ye Gatekeeper"

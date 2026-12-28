@@ -195,6 +195,7 @@
 #define DRD_SALTMINE_PPD MAKE_DRD(DEV_ID_MR, 13 | PERSISTENT_PLAYER_DATA)
 
 #define DRD_KILLSHARE MAKE_DRD(DEV_ID_A4, 1) // on monsters: which players hurt them (killshare.c)
+#define DRD_RESPECDRIVER MAKE_DRD(DEV_ID_A4, 2) // Maren, the respec NPC in Aston
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn
 int del_data(int cn, int ID); // remove data block ID from cn

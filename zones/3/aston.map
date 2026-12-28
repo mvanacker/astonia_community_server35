@@ -171516,6 +171516,7 @@ flag=MF_PEACE
 
 field="133,172"
 gsprite=59579
+ch=aston_maren
 flag=MF_INDOORS
 flag=MF_PEACE
 
