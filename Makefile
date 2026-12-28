@@ -61,7 +61,9 @@ DEPFLAGS = -MMD -MP
 # the sanitizer smoke test in CI). Needs lib32asan6/lib32ubsan1 at runtime.
 ifeq ($(SANITIZE),1)
 SANFLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer
-CFLAGS+=$(SANFLAGS)
+# Sanitizers make gcc emit false-positive warnings (e.g. stringop-truncation);
+# the normal build already enforces -Werror, so only warn here.
+CFLAGS+=$(SANFLAGS) -Wno-error
 LDFLAGS+=$(SANFLAGS)
 LDRFLAGS+=$(SANFLAGS)
 DDFLAGS+=$(SANFLAGS)
