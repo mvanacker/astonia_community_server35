@@ -202,6 +202,11 @@ class Client:
         self.log = log or (lambda msg: None)
         self.sock = None
         self.area_changes = 0
+        # Timing of the last mid-game area change, in ms after SV_SERVER
+        # arrived (see _change_area()); None until one happened.
+        self.area_timing = None
+        self._area_t0 = None
+        self._map_counts = None  # (ms, tiles with ground) per tick after SV_LOGINDONE
         self.reset_state()
 
     # ----- state -----
@@ -233,6 +238,7 @@ class Client:
         """Log in, following area-server redirects, until SV_LOGINDONE."""
         deadline = time.time() + timeout
         port = self.port
+        self.hops = 0
         while True:
             self._open(port)
             while not self.login_done:
@@ -247,12 +253,14 @@ class Client:
                 self.port_now = port
                 return
             port = self.redirect_port
+            self.hops += 1
             self.log("redirected to area server on port %d" % port)
             self.close()
 
     def _open(self, port: int):
         self.reset_state()
         self.sock = socket.create_connection((self.host, port), timeout=10)
+        self._mark("connected")
         self.sock.setblocking(False)
         info = b"\x00" * 12  # local ip, peer ip, unique id: informational only
         self.sock.sendall(
@@ -268,9 +276,34 @@ class Client:
         port = self.redirect_port
         self.log("area change to port %d" % port)
         self.close()
+        self._mark("closed")
         self.port = port
         self.connect()
+        self.area_timing["hops"] = self.hops
         self.area_changes += 1
+
+    def _mark(self, what: str):
+        """Note when a step of a mid-game area change happened (the first
+        time only: a redirect makes a second connect)."""
+        if self._area_t0 is not None and what not in self.area_timing:
+            self.area_timing[what] = round((time.time() - self._area_t0) * 1000)
+
+    def _note_map(self):
+        """After an area change, count the tiles with ground per tick for
+        two seconds; the map is complete at the first tick that reaches
+        the final count."""
+        if self._map_counts is None:
+            return
+        ms = round((time.time() - self._area_t0) * 1000)
+        self._map_counts.append((ms, sum(1 for t in self.tiles if t["gsprite"])))
+        if len(self._map_counts) >= 48:
+            best = max(n for _, n in self._map_counts)
+            first = [ms for ms, n in self._map_counts if n > 0]
+            self.area_timing["first_map"] = first[0] if first else None
+            self.area_timing["map_full"] = next(ms for ms, n in self._map_counts if n == best)
+            self.area_timing["map_full_tick"] = next(i for i, (_, n) in enumerate(self._map_counts) if n == best)
+            self.area_timing["map_tiles"] = best
+            self._map_counts = None
 
     def close(self):
         if self.sock:
@@ -331,6 +364,8 @@ class Client:
             if compressed:
                 body = self.zs.decompress(body)
             self._process(body)
+            if self.login_done:
+                self._note_map()
             self.tick += 1
             # Keep-alive once a second, like the real client. The server
             # reads one command per player per tick, so one per tick would
@@ -389,6 +424,9 @@ class Client:
     def _handle_fixed(self, c: int, buf: bytes, p: int):
         if c == SV_LOGINDONE:
             self.login_done = True
+            if self._area_t0 is not None and "logindone" not in self.area_timing:
+                self._mark("logindone")
+                self._map_counts = []
         elif c == SV_ORIGIN:
             self.x, self.y = struct.unpack_from("<HH", buf, p + 1)
         elif c == SV_TICKER:
@@ -418,6 +456,9 @@ class Client:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
         elif c == SV_SERVER:
+            if self.login_done:  # mid-game area change: time it
+                self._area_t0 = time.time()
+                self.area_timing = {}
             self.redirect_port = struct.unpack_from("<H", buf, p + 5)[0]
 
     # ----- the map -----

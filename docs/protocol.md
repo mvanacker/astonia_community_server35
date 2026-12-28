@@ -34,7 +34,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 1 | `EXT_SV_HITCHANCE`: hit chance and modifiers | `EXT_CL_HITCHANCE`: ask for a hit chance (if needed) |
 | 2 | `EXT_SV_INTENT`: enemy intent / telegraphs | `EXT_CL_ITEMIMPACT`: ask for an item's impact |
 | 3 | `EXT_SV_ITEMIMPACT`: item-impact numbers | |
-| 4 | `EXT_SV_AREA`: smooth area transitions (if needed) | |
+| 4 | `EXT_SV_AREA`: reserved for smooth area transitions, unused so far (the client needs nothing beyond `SV_SERVER`, see below) | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -132,3 +132,7 @@ Each row:
 Units: POWERSCALE, 1000 = 1 hitpoint per second. Damage taken is after armor and before the magic shield (the shield is a pool that empties, not a rate). For a backpack or cursor item, "with the item" means put on where equipping it would put it (the first free place that fits, else the first place that fits), with what is there taken off, and a shield or two-handed weapon that blocks it too. For a worn item (slot 0-11), "with the item" means with it taken off. Spells (12-29) answer status 2.
 
 The models (all in `src/itemimpact.c`, one function each so they can be tuned): the monster is the random dungeon's level-scaled monster (`build_enemy()` in `random.c`) at the player's level; the pack is 3 of them, one in front and two at your sides (side attackers get the position bonus, your surround hits reach the two at your sides); the PvP opponent is the player as they are now. Fights are melee only, back to back swings at normal speed mode, full rage for builds with rage, lit ground, no spells, no regeneration. The server answers at most 4 requests per player per tick.
+
+## Area changes
+
+An area change is still `SV_SERVER` (21): the old area saves the character (`kick_char()`, the save sets `allowed_area` to the new area and clears `current_area`), sends the new area's address and port, and the client logs in there as at a normal login. Nothing in the protocol changed for smooth transitions: the Astonia 4 client keeps the old area's last frame on screen until the new area's first ticks have run, then cross-fades (client `src/client/areachange.c`). The new area's server now takes in new connections and finished database loads at the start of each tick (`io_login_pass()`, and `tick_login()` also before `tick_player()`), which cut the time from `SV_SERVER` to the new area's `SV_LOGINDONE` and full map from about 206 ms to about 119 ms (median of 12 changes, smoke stack in Docker). The save hand-over is unchanged: the new area still reads the character under a table lock in `load_char()` and sends the client back to the area that owns it if the old area's save hasn't landed yet.
