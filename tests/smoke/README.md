@@ -14,4 +14,4 @@ Set `KEEP=1` to leave the server running afterwards. The test uses the game port
 
 When the protocol changes, update `astonia_client.py`: its command lengths mirror `prefetch()` in the community client, and it stops with an error on any command it doesn't know.
 
-The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`) and follows area changes mid-game. The god character Godtest uses that to read the map in Cameron, `/goto` Aston and have Maren unlearn a skill.
+The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`) and follows area changes mid-game. The god character Godtest uses that to read the map in Cameron, fight the Wolf in the woods (a live run of the hit rolls), `/goto` Aston and have Maren unlearn a skill.
