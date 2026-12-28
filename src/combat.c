@@ -29,14 +29,6 @@ int combat_position_bonus(int defender_faces_attacker, int attacker_behind) {
     return bonus;
 }
 
-// Offense or defense lost by a player standing on a swamp tile.
-int combat_swamp_penalty(unsigned int gsprite) {
-    if (gsprite >= 59405 && gsprite <= 59413) return 6;
-    if (gsprite >= 59414 && gsprite <= 59422) return 12;
-    if (gsprite >= 59423 && gsprite <= 59431) return 18;
-    return 0;
-}
-
 // Chance in percent that an attack with this offense-defense difference hits.
 int combat_hit_chance(int diff) {
     return skilldiff2percent(diff / 3);

@@ -19,11 +19,18 @@
 #include "server.h"
 #include "balance.h"
 #include "combat.h"
+#include "terrain.h"
 #include "btrace.h"
+#include "log.h"
 
 // the game's backtrace logger, only reached on "impossible" inputs
 void btrace(char *msg) {
     printf("btrace: %s\n", msg);
+}
+
+// the game's logger, only used by terrain_init_map
+void xlog(char *format, ...) {
+    (void)format;
 }
 
 static int failures = 0;
@@ -277,13 +284,30 @@ static int oracle_position(int facing, int back) {
     return -vco;
 }
 
-// act.c sub_attack
+// the map and area the terrain table reads (terrain_init_map is not tested here)
+struct map *map;
+int areaID;
+
+// act.c sub_attack (note: no & 0xffff, see the terrain section in main)
 static int oracle_swamp(unsigned int gsprite) {
     int vcn = 0;
     if (gsprite >= 59405 && gsprite <= 59413) vcn -= 6;
     if (gsprite >= 59414 && gsprite <= 59422) vcn -= 12;
     if (gsprite >= 59423 && gsprite <= 59431) vcn -= 18;
     return -vcn;
+}
+
+// do.c do_walk: walk cost on a tile for a player, before speed
+static int oracle_walk(unsigned int gsprite, int area) {
+    int cost = 8, sprite;
+
+    sprite = gsprite & 0xffff;
+    if (sprite >= 59405 && sprite <= 59413) cost = 12;
+    if (sprite >= 59414 && sprite <= 59422) cost = 16;
+    if (sprite >= 59423 && sprite <= 59431) cost = 24;
+    if (sprite >= 20815 && sprite <= 20823) cost = 36;
+    if (sprite >= 59706 && sprite <= 59709 && area == 29) cost = 48;
+    return cost;
 }
 
 // act.c sub_attack
@@ -331,12 +355,25 @@ int main(void) {
             rec("position", "%d %d %d", a, b, combat_position_bonus(a, b));
             n++;
         }
-    for (a = 59400; a <= 59436; a++) {
-        SAME("swamp", combat_swamp_penalty(a), oracle_swamp(a), "%d", a);
-        rec("swamp", "%d %d", a, combat_swamp_penalty(a));
-        n++;
+    // Terrain. Walking: same as the old do.c code for every sprite, overlay
+    // or not. Fighting: same as the old act.c code on plain sprites; on a
+    // sprite with an overlay the old code missed the swamp (it did not mask
+    // off the overlay), now it counts like it does for walking.
+    for (b = 0; b <= 30; b++) {
+        for (a = 20800; a <= 59720; a++) {
+            unsigned int s = a, so = a | (14240u << 16);
+            int t = terrain_of_sprite(s, b), to = terrain_of_sprite(so, b);
+
+            if (a == 20830) a = 59400;
+            if (a == 59440) a = 59700;
+            SAME("walk", terrain_walk_cost(t), oracle_walk(s, b), "%u,%d", s, b);
+            SAME("walk overlay", terrain_walk_cost(to), oracle_walk(so, b), "%u,%d", so, b);
+            SAME("fight", terrain_fight_penalty(t), oracle_swamp(s), "%u", s);
+            SAME("fight overlay", terrain_fight_penalty(to), oracle_swamp(s), "%u", so);
+            if (b == 15 || b == 29) rec("terrain", "%u %d %s %d %d", s, b, terrain_name(t), terrain_walk_cost(t), terrain_fight_penalty(t));
+            n += 4;
+        }
     }
-    SAME("swamp", combat_swamp_penalty(0), oracle_swamp(0), "0");
     for (a = -300; a <= 300; a++) {
         SAME("hit_chance", combat_hit_chance(a), oracle_skilldiff2percent(a / 3), "%d", a);
         SAME("skilldiff2percent", skilldiff2percent(a), oracle_skilldiff2percent(a), "%d", a);

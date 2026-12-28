@@ -14,7 +14,6 @@
 
 int combat_value(int skill, int rage);
 int combat_position_bonus(int defender_faces_attacker, int attacker_behind);
-int combat_swamp_penalty(unsigned int gsprite);
 int combat_hit_chance(int diff);
 int combat_hit_damage(int weapon, int roll3d6);
 int combat_after_armor(int dam, int armor, int armordiv, int armorper);

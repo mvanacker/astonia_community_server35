@@ -54,6 +54,15 @@ if [ "${SANITIZE:-0}" = "1" ]; then
     echo "PASS no sanitizer reports"
 fi
 
+echo "Checking terrain..."
+if $COMPOSE logs server | grep -q "terrain: area 15 has [1-9][0-9]* shallow swamp, [1-9][0-9]* swamp, [1-9][0-9]* deep swamp, [1-9][0-9]* mud"; then
+    echo "PASS area 15 loaded its swamp and mud tiles"
+else
+    echo "FAIL area 15 terrain missing from the server log"
+    $COMPOSE logs server | grep "terrain:" | tail -5
+    exit 1
+fi
+
 echo "Checking telemetry..."
 tel=$($COMPOSE logs server | grep " TEL " || true)
 if echo "$tel" | grep -q "ev=login id=" && echo "$tel" | grep -E "ev=leave id=.* cmds=[1-9]" >/dev/null; then

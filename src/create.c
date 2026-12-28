@@ -14,6 +14,7 @@
 #include <errno.h>
 
 #include "server.h"
+#include "terrain.h"
 #include "tool.h"
 #include "log.h"
 #include "skill.h"
@@ -1193,7 +1194,11 @@ static int create_map(void) {
 
     snprintf(dirname, sizeof(dirname), "zones/%d", areaID);
 
-    return load_zones(dirname, ".map", process_map);
+    if (!load_zones(dirname, ".map", process_map)) return 0;
+
+    terrain_init_map();
+
+    return 1;
 }
 
 static void update_chars(void) {

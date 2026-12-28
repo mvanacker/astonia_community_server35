@@ -9,7 +9,7 @@ CC=${CC:-gcc}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/combat_test" tests/unit/combat_test.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/combat_test" tests/unit/combat_test.c src/combat.c src/terrain.c -lm
 if ! "$out/combat_test" > "$out/combat.txt"; then
     grep MISMATCH "$out/combat.txt" || true
     echo "FAIL combat functions differ from the original code"
