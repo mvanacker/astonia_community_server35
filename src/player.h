@@ -2,6 +2,8 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
+#include "botcheck.h"
+
 #define MAXPLAYER 256
 
 #define ST_CONNECT 1
@@ -59,6 +61,15 @@ struct player {
     double tel_isum, tel_isq; // sum and sum of squares of the gaps, in us
     unsigned int tel_login_gold, tel_login_exp; // at login, for the deltas
     int tel_move_tick; // tick the last move command arrived, 0 once its walk started
+
+    // bot detection (botcheck.c)
+    unsigned short bc_gap[BC_INTERVALS]; // ticks between commands, ring buffer
+    unsigned int bc_move[BC_MOVES]; // move targets x | y << 16, ring buffer
+    int bc_ngaps, bc_nmoves; // counts so far (index into the rings modulo their size)
+    int bc_last_tick, bc_last_input; // last command: tick and realtime
+    int bc_active_since; // realtime the current stretch without a break began
+    int bc_last_report, bc_reported; // realtime and flags of the last bot_suspect line
+    int bc_flags, bc_cv, bc_distinct; // latest result, for /suspects
 
     // input buffer
     unsigned char inbuf[256];

@@ -8,6 +8,7 @@
 #include <ctype.h>
 
 #include "server.h"
+#include "botcheck.h"
 #include "talk.h"
 #include "log.h"
 #include "tool.h"
@@ -2237,6 +2238,11 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         while (isspace(*ptr)) ptr++;
 
         return cmd_flag(cn, ptr, CF_TUTOR);
+    }
+
+    if ((len = cmdcmp(ptr, "suspects", 8)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
+        botcheck_list(cn);
+        return 1;
     }
 
     if ((len = cmdcmp(ptr, "nowho", 5)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
