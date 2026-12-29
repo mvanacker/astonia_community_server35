@@ -15,6 +15,17 @@
  *   - change_area() to exactly the hinted target sends a depart right
  *     before SV_SERVER, so the client knows its view is the right one.
  *
+ * Paired edge exits (preconnect_logic.h, pc_pair_exits()):
+ *   - at the first tick the exits are published to the shared table
+ *     area_exits, and the exits of other areas leading here are read back
+ *     now and then; a passage near the border that meets a passage of the
+ *     target area leading back is paired, with one seam offset for both;
+ *   - a paired exit sends the player to the mirrored spot (its own
+ *     position plus the offset) instead of its fixed arrival, keeps the
+ *     player's facing, and doesn't fire the trap it is dropped on there
+ *     (CF_SEAMCROSS, preconnect_seam() and preconnect_arrive());
+ *   - its hint carries the offset, and its depart the actual arrival.
+ *
  * Target area (the client's second connection):
  *   - a login with PRECONNECT_MAGIC carries the character name and the
  *     pass; the database thread checks and uses up the pass;
@@ -62,6 +73,10 @@
 #define PC_MAX_RESULTS 64
 #define PC_CHECK_SECONDS 10 // give up on a pass check the database didn't answer
 #define PC_ARRIVED_SECONDS 3 // close a viewer this long after its character logged in here
+#define PC_MAX_LINKS 4096 // exits of other areas leading here
+#define PC_LINKS_FAST_SECONDS 5 // read them this often while the server is young (other areas still starting)
+#define PC_LINKS_FAST_FOR 180
+#define PC_LINKS_SECONDS 60 // and this often afterwards
 
 extern MYSQL mysql;
 int mysql_query_con(MYSQL *my, const char *query);
@@ -102,7 +117,97 @@ static void list_exits(void) {
         e->archonly = it[in].drdata[10];
         e->branonly = it[in].drdata[11];
     }
+    pc_group_exits(exits, nexits);
     xlog("preconnect: %d exits to other areas", nexits);
+}
+
+// ----- paired edge exits -----
+
+static struct pc_link links_in[PC_MAX_LINKS]; // filled by the database thread
+static int nlinks_in, links_ready;
+static pthread_mutex_t links_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int links_next, links_start; // realtime
+static int npaired = -1;
+static unsigned int pairing_epoch; // hints issued under an older pairing are renewed
+
+// write our exits to area_exits (database thread does the work)
+static void publish_exits(void) {
+    static char buf[PC_MAX_EXITS * 40 + 64];
+    int n, len, size = sizeof(buf);
+    char opt[32];
+
+    snprintf(opt, sizeof(opt), "P %d", areaID);
+    if (!nexits) {
+        db_preconnect(opt, "");
+        return;
+    }
+    for (n = len = 0; n < nexits; n++) {
+        len += snprintf(buf + len, size - len, "%s(%d,%d,%d,%d,%d,%d)", n ? "," : "", areaID, exits[n].x, exits[n].y, exits[n].area, exits[n].tx, exits[n].ty);
+    }
+    db_preconnect(opt, buf);
+}
+
+static void request_links(void) {
+    char opt[32];
+
+    snprintf(opt, sizeof(opt), "L %d", areaID);
+    db_preconnect(opt, "");
+}
+
+// the database thread read the links: pair our exits with them
+static void pair_links(void) {
+    static struct pc_link l[PC_MAX_LINKS];
+    int cnt, n, changed = 0, old_paired[PC_MAX_EXITS], old_dx[PC_MAX_EXITS], old_dy[PC_MAX_EXITS];
+
+    pthread_mutex_lock(&links_mutex);
+    if (!links_ready) {
+        pthread_mutex_unlock(&links_mutex);
+        return;
+    }
+    links_ready = 0;
+    cnt = nlinks_in;
+    memcpy(l, links_in, sizeof(struct pc_link) * cnt);
+    pthread_mutex_unlock(&links_mutex);
+
+    for (n = 0; n < nexits; n++) {
+        old_paired[n] = exits[n].paired;
+        old_dx[n] = exits[n].dx;
+        old_dy[n] = exits[n].dy;
+    }
+    cnt = pc_pair_exits(exits, nexits, areaID, l, cnt);
+    for (n = 0; n < nexits; n++) {
+        if (old_paired[n] != exits[n].paired || old_dx[n] != exits[n].dx || old_dy[n] != exits[n].dy) changed = 1;
+    }
+    if (changed || npaired < 0) {
+        pairing_epoch++;
+        for (n = 0; n < nexits; n++) {
+            if (exits[n].paired && exits[n].group == n) xlog("preconnect: paired exit at %d,%d to area %d, seam offset %d,%d", exits[n].x, exits[n].y, exits[n].area, exits[n].dx, exits[n].dy);
+        }
+        xlog("preconnect: %d of %d exits paired", cnt, nexits);
+    }
+    npaired = cnt;
+}
+
+int preconnect_seam(int in, int cn, int *x, int *y) {
+    int n;
+
+    ch[cn].flags &= ~CF_SEAMCROSS;
+    if (!(ch[cn].flags & CF_PLAYER)) return 0;
+    for (n = 0; n < nexits; n++) {
+        if (exits[n].x != it[in].x || exits[n].y != it[in].y) continue;
+        if (!exits[n].paired) return 0;
+        pc_arrival(exits + n, x, y);
+        ch[cn].flags |= CF_SEAMCROSS;
+        return 1;
+    }
+    return 0;
+}
+
+int preconnect_arrive(int cn) {
+    int seam = (ch[cn].flags & CF_SEAMCROSS) && (ch[cn].flags & CF_AREACHANGE);
+
+    ch[cn].flags &= ~CF_SEAMCROSS;
+    return seam;
 }
 
 // ----- results from the database thread -----
@@ -139,6 +244,8 @@ struct pc_hint {
     int cn;
     unsigned int cID;
     int area, mirror, port, tx, ty, ex, ey;
+    int group, paired, dx, dy;
+    unsigned int epoch;
     unsigned int server;
     char pass[PC_PASS_LEN + 1];
     int since; // realtime
@@ -187,10 +294,14 @@ static void issue_hint(int nr, int cn, const struct pc_exit *e) {
     h->mirror = mirror;
     h->server = server;
     h->port = port;
-    h->tx = e->tx;
-    h->ty = e->ty;
+    pc_arrival(e, &h->tx, &h->ty); // a paired exit: the mirrored spot
     h->ex = e->x;
     h->ey = e->y;
+    h->group = e->group;
+    h->paired = e->paired;
+    h->dx = h->tx - h->ex;
+    h->dy = h->ty - h->ey;
+    h->epoch = pairing_epoch;
     pc_make_pass(rnd, h->pass);
     h->since = realtime;
 
@@ -224,7 +335,8 @@ static void check_player(int nr) {
     best = pc_pick_exit(exits, nexits, &w, PC_RADIUS);
 
     if (h->state != HS_NONE) {
-        if (best >= 0 && exits[best].area == h->area && exits[best].tx == h->tx && exits[best].ty == h->ty && realtime - h->since < PC_HINT_SECONDS) return;
+        // the same passage: keep the view (a paired passage has a spot per trap, all with one offset)
+        if (best >= 0 && exits[best].group == h->group && h->epoch == pairing_epoch && realtime - h->since < PC_HINT_SECONDS) return;
         send_cancel(nr, h);
     }
     if (best >= 0) issue_hint(nr, cn, exits + best);
@@ -247,7 +359,7 @@ static void hint_issued(struct pc_result *r) {
         h->state = HS_NONE;
         return;
     }
-    ext_send(nr, EXT_SV_AREA, buf, pc_encode_hint(buf, h->id, h->area, h->mirror, h->server, h->port, h->tx, h->ty, h->pass, h->ex, h->ey));
+    ext_send(nr, EXT_SV_AREA, buf, pc_encode_hint(buf, h->id, h->area, h->mirror, h->server, h->port, h->tx, h->ty, h->pass, h->ex, h->ey, h->dx, h->dy, h->paired ? PC_HINT_PAIRED : 0));
     h->state = HS_SENT;
 }
 
@@ -258,8 +370,9 @@ void preconnect_depart(int cn, int area, int x, int y, unsigned int server, int 
 
     if (nr < 1 || nr >= MAXPLAYER || !player[nr]) return;
     h = hint + nr;
-    if (h->state == HS_SENT && h->cn == cn && h->area == area && h->tx == x && h->ty == y && h->server == server && h->port == port) {
-        ext_send(nr, EXT_SV_AREA, buf, pc_encode_id(buf, PC_KIND_DEPART, h->id));
+    if (h->state == HS_SENT && h->cn == cn && h->area == area && h->server == server && h->port == port &&
+        ((h->tx == x && h->ty == y) || (h->paired && (ch[cn].flags & CF_SEAMCROSS) && abs(h->tx - x) <= PC_DEPART_SLACK && abs(h->ty - y) <= PC_DEPART_SLACK))) {
+        ext_send(nr, EXT_SV_AREA, buf, pc_encode_depart(buf, h->id, x, y, ch[cn].dir));
     }
     h->state = HS_NONE; // leaving this area either way
 }
@@ -441,7 +554,17 @@ void preconnect_tick(void) {
     struct pc_result r[PC_MAX_RESULTS];
     int n, cnt;
 
-    if (nexits < 0) list_exits();
+    if (nexits < 0) {
+        list_exits();
+        publish_exits();
+        links_start = realtime;
+        links_next = realtime + 1;
+    }
+    if (realtime >= links_next) {
+        request_links();
+        links_next = realtime + (realtime - links_start < PC_LINKS_FAST_FOR ? PC_LINKS_FAST_SECONDS : PC_LINKS_SECONDS);
+    }
+    pair_links();
 
     pthread_mutex_lock(&result_mutex);
     cnt = nresults;
@@ -533,8 +656,59 @@ static void db_check(char *opt1, char *opt2) {
     post_result(&r);
 }
 
+// replace this area's rows in area_exits ("P area", values)
+static void db_publish(char *opt1, char *values) {
+    int area = atoi(opt1 + 2);
+    static char sql[PC_MAX_EXITS * 40 + 128];
+    char buf[128];
+
+    snprintf(buf, sizeof(buf), "delete from area_exits where area=%d", area);
+    if (mysql_query_con(&mysql, buf)) {
+        elog("preconnect: could not clear area_exits: %s", mysql_error(&mysql));
+        return;
+    }
+    if (!*values) return;
+    snprintf(sql, sizeof(sql), "insert ignore into area_exits (area,x,y,to_area,tx,ty) values %s", values);
+    if (mysql_query_con(&mysql, sql)) elog("preconnect: could not publish exits: %s", mysql_error(&mysql));
+}
+
+// read the exits of other areas that lead here ("L area")
+static void db_links(char *opt1) {
+    static struct pc_link l[PC_MAX_LINKS];
+    int area = atoi(opt1 + 2), cnt = 0;
+    char buf[160];
+    MYSQL_RES *result;
+    MYSQL_ROW row;
+
+    snprintf(buf, sizeof(buf), "select area,x,y,to_area,tx,ty from area_exits where to_area=%d and area<>%d order by area,y,x", area, area);
+    if (mysql_query_con(&mysql, buf)) {
+        elog("preconnect: could not read area_exits: %s", mysql_error(&mysql));
+        return;
+    }
+    if (!(result = mysql_store_result_cnt(&mysql))) return;
+    while ((row = mysql_fetch_row(result)) && cnt < PC_MAX_LINKS) {
+        if (!row[0] || !row[1] || !row[2] || !row[3] || !row[4] || !row[5]) continue;
+        l[cnt].area = atoi(row[0]);
+        l[cnt].x = atoi(row[1]);
+        l[cnt].y = atoi(row[2]);
+        l[cnt].to_area = atoi(row[3]);
+        l[cnt].tx = atoi(row[4]);
+        l[cnt].ty = atoi(row[5]);
+        cnt++;
+    }
+    mysql_free_result_cnt(result);
+
+    pthread_mutex_lock(&links_mutex);
+    memcpy(links_in, l, sizeof(struct pc_link) * cnt);
+    nlinks_in = cnt;
+    links_ready = 1;
+    pthread_mutex_unlock(&links_mutex);
+}
+
 void preconnect_db(char *opt1, char *opt2) {
     if (!opt1 || !opt2) return;
     if (opt1[0] == 'I') db_issue(opt1, opt2);
     else if (opt1[0] == 'C') db_check(opt1, opt2);
+    else if (opt1[0] == 'P') db_publish(opt1, opt2);
+    else if (opt1[0] == 'L') db_links(opt1);
 }

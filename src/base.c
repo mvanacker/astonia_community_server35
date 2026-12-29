@@ -41,6 +41,7 @@
 #include "prof.h"
 #include "depot.h"
 #include "note.h"
+#include "preconnect.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -937,7 +938,9 @@ void teleport_driver(int in, int cn) {
     if (a) {
         if (!(ch[cn].flags & CF_PLAYER)) return;
 
+        preconnect_seam(in, cn, &x, &y); // Astonia 4: a paired edge exit lands on the mirrored spot
         if (!change_area(cn, a, x, y)) {
+            ch[cn].flags &= ~CF_SEAMCROSS;
             log_area(ch[cn].x, ch[cn].y, LOG_INFO, cn, 10, "%s touches a teleport object but nothing happens - target area server is down.", ch[cn].name);
         }
         return;

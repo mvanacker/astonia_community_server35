@@ -357,27 +357,35 @@ static int path_ignore_char(int m) {
     return 1;
 }
 
-int drop_char_extended(int cn, int x, int y, int maxdist) {
+static int drop_char_extended_ex(int cn, int x, int y, int maxdist, int nosteptrap) {
     int dx, dy;
 
-    if (set_char(cn, x, y, 0)) return 1;
+    if (set_char(cn, x, y, nosteptrap)) return 1;
 
     for (dx = 1; dx < maxdist; dx++) {
         // direct neighbors
-        if (x + dx < MAXMAP - 1 && pathfinder(x, y, x + dx, y, 0, path_ignore_char, 20) != -1 && set_char(cn, x + dx, y, 0)) return 1;
-        if (y + dx < MAXMAP - 1 && pathfinder(x, y, x, y + dx, 0, path_ignore_char, 20) != -1 && set_char(cn, x, y + dx, 0)) return 1;
-        if (x - dx > 1 && pathfinder(x, y, x - dx, y, 0, path_ignore_char, 20) != -1 && set_char(cn, x - dx, y, 0)) return 1;
-        if (y - dx > 1 && pathfinder(x, y, x, y - dx, 0, path_ignore_char, 20) != -1 && set_char(cn, x, y - dx, 0)) return 1;
+        if (x + dx < MAXMAP - 1 && pathfinder(x, y, x + dx, y, 0, path_ignore_char, 20) != -1 && set_char(cn, x + dx, y, nosteptrap)) return 1;
+        if (y + dx < MAXMAP - 1 && pathfinder(x, y, x, y + dx, 0, path_ignore_char, 20) != -1 && set_char(cn, x, y + dx, nosteptrap)) return 1;
+        if (x - dx > 1 && pathfinder(x, y, x - dx, y, 0, path_ignore_char, 20) != -1 && set_char(cn, x - dx, y, nosteptrap)) return 1;
+        if (y - dx > 1 && pathfinder(x, y, x, y - dx, 0, path_ignore_char, 20) != -1 && set_char(cn, x, y - dx, nosteptrap)) return 1;
         for (dy = 1; dy < maxdist; dy++) {
             // diagonal neighbors
-            if (x + dx < MAXMAP - 1 && y + dy < MAXMAP - 1 && pathfinder(x, y, x + dx, y + dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x + dx, y + dy, 0)) return 1;
-            if (x - dx > 1 && y + dy < MAXMAP - 1 && pathfinder(x, y, x - dx, y + dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x - dx, y + dy, 0)) return 1;
-            if (x + dx < MAXMAP - 1 && y - dy > 1 && pathfinder(x, y, x + dx, y - dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x + dx, y - dy, 0)) return 1;
-            if (x - dx > 1 && y - dy > 1 && pathfinder(x, y, x - dx, y - dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x - dx, y - dy, 0)) return 1;
+            if (x + dx < MAXMAP - 1 && y + dy < MAXMAP - 1 && pathfinder(x, y, x + dx, y + dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x + dx, y + dy, nosteptrap)) return 1;
+            if (x - dx > 1 && y + dy < MAXMAP - 1 && pathfinder(x, y, x - dx, y + dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x - dx, y + dy, nosteptrap)) return 1;
+            if (x + dx < MAXMAP - 1 && y - dy > 1 && pathfinder(x, y, x + dx, y - dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x + dx, y - dy, nosteptrap)) return 1;
+            if (x - dx > 1 && y - dy > 1 && pathfinder(x, y, x - dx, y - dy, 0, path_ignore_char, 20) != -1 && set_char(cn, x - dx, y - dy, nosteptrap)) return 1;
         }
     }
 
     return 0;
+}
+
+int drop_char_extended(int cn, int x, int y, int maxdist) {
+    return drop_char_extended_ex(cn, x, y, maxdist, 0);
+}
+
+int drop_char_extended_nostep(int cn, int x, int y, int maxdist) {
+    return drop_char_extended_ex(cn, x, y, maxdist, 1);
 }
 
 int drop_item_extended(int in, int x, int y, int maxdist) {

@@ -122,19 +122,106 @@ static void test_payloads(void) {
         0x7f, 0, 0, 1, 0xc1, 0x6b, // server, port 27585
         0xf9, 0, 0xf1, 0, // x 249, y 241
         'a', 'b', 'c', '1', '2', '3', 'd', 'e', 'f', '4', '5', '6', 'g', 'h', 'i', '7',
-        0xfd, 0, 0xf1, 0}; // exit x 253, y 241
-    static const unsigned char want_depart[PC_DEPART_LEN] = {3, 7, 0, 0, 0};
+        0xfd, 0, 0xf1, 0, // exit x 253, y 241
+        0x09, 0xff, 0x22, 0xff, // seam offset -247, -222
+        1}; // paired
+    static const unsigned char want_depart[PC_DEPART_LEN] = {3, 7, 0, 0, 0, 4, 0, 0x16, 0, 3}; // id 7, arrival 4,22, dir 3
+    static const unsigned char want_cancel[PC_CANCEL_LEN] = {2, 7, 0, 0, 0};
     static const unsigned char want_viewer[PC_VIEWER_LEN] = {4, 0xf9, 0, 0xf1, 0};
 
-    expect("hint length", pc_encode_hint(buf, 0x12345678, 3, 1, 0x0100007f, 27585, 249, 241, "abc123def456ghi7", 253, 241), PC_HINT_LEN);
+    expect("hint length", pc_encode_hint(buf, 0x12345678, 3, 1, 0x0100007f, 27585, 249, 241, "abc123def456ghi7", 253, 241, -247, -222, PC_HINT_PAIRED), PC_HINT_LEN);
     expect("hint bytes", memcmp(buf, want_hint, PC_HINT_LEN), 0);
-    expect("depart length", pc_encode_id(buf, PC_KIND_DEPART, 7), PC_DEPART_LEN);
+    expect("cancel length", pc_encode_id(buf, PC_KIND_CANCEL, 7), PC_CANCEL_LEN);
+    expect("cancel bytes", memcmp(buf, want_cancel, PC_CANCEL_LEN), 0);
+    expect("depart length", pc_encode_depart(buf, 7, 4, 22, 3), PC_DEPART_LEN);
     expect("depart bytes", memcmp(buf, want_depart, PC_DEPART_LEN), 0);
     expect("viewer length", pc_encode_viewer(buf, 249, 241), PC_VIEWER_LEN);
     expect("viewer bytes", memcmp(buf, want_viewer, PC_VIEWER_LEN), 0);
 }
 
+static void add_block(struct pc_exit *ex, int *n, int x0, int y0, int x1, int y1, int area, int tx, int ty) {
+    int x, y;
+
+    for (y = y0; y <= y1; y++)
+        for (x = x0; x <= x1; x++) {
+            ex[*n] = door(x, y, area);
+            ex[*n].tx = tx;
+            ex[*n].ty = ty;
+            (*n)++;
+        }
+}
+
+static int to_links(const struct pc_exit *ex, int n, int area, struct pc_link *l) {
+    int i;
+
+    for (i = 0; i < n; i++) {
+        l[i].area = area;
+        l[i].x = ex[i].x;
+        l[i].y = ex[i].y;
+        l[i].to_area = ex[i].area;
+        l[i].tx = ex[i].tx;
+        l[i].ty = ex[i].ty;
+    }
+    return n;
+}
+
+// The real Aston (3) / Cameron (1) passage: Aston's east edge has a 3x9
+// block of traps to Cameron 7,23; Cameron's west edge a 3x6 block to
+// Aston 249,241.
+static void test_pairing(void) {
+    static struct pc_exit aston[64], cameron[64];
+    static struct pc_link la[64], lc[64];
+    int na = 0, nc = 0, i, x, y;
+
+    add_block(aston, &na, 251, 237, 253, 245, 1, 7, 23);
+    aston[na] = door(100, 100, 12); // a door inland: never paired
+    aston[na].tx = 238;
+    aston[na++].ty = 243;
+    add_block(cameron, &nc, 2, 21, 4, 26, 3, 249, 241);
+    pc_group_exits(aston, na);
+    pc_group_exits(cameron, nc);
+    expect("one passage, one group", aston[na - 2].group, 0);
+    expect("the inland door is its own group", aston[na - 1].group, na - 1);
+
+    to_links(aston, na, 3, la);
+    to_links(cameron, nc, 1, lc);
+    expect("no links yet: nothing paired", pc_pair_exits(aston, na, 3, lc, 0), 0);
+    expect("Aston pairs its 27 edge traps", pc_pair_exits(aston, na, 3, lc, nc), 27);
+    expect("Cameron pairs its 18 edge traps", pc_pair_exits(cameron, nc, 1, la, na), 18);
+    expect("the inland door stays unpaired", aston[na - 1].paired, 0);
+
+    // inner edges meet (Aston x 251, Cameron x 4), middles line up (y 241, 23)
+    expect("Aston to Cameron dx", aston[0].dx, -247);
+    expect("Aston to Cameron dy", aston[0].dy, -218);
+    expect("Cameron to Aston dx (the same seam, reversed)", cameron[0].dx, 247);
+    expect("Cameron to Aston dy", cameron[0].dy, 218);
+    for (i = 0; i < nc; i++) {
+        expect("every trap of a passage has the same offset", cameron[i].dx == 247 && cameron[i].dy == 218, 1);
+    }
+
+    pc_arrival(aston + 4, &x, &y); // 252,238
+    expect("arrival is the mirrored spot x", x, 5);
+    expect("arrival is the mirrored spot y", y, 20);
+    pc_arrival(aston + na - 1, &x, &y);
+    expect("unpaired exits keep their arrival", x == 238 && y == 243, 1);
+
+    // links from another area or to another area are ignored
+    for (i = 0; i < nc; i++) lc[i].area = 5;
+    expect("passages of a third area don't pair", pc_pair_exits(aston, na, 3, lc, nc), 0);
+    to_links(cameron, nc, 1, lc);
+
+    // arrival too far from the other passage: no pair
+    for (i = 0; i < nc; i++) lc[i].tx = 249 - 10;
+    expect("an arrival far from our exits doesn't pair", pc_pair_exits(aston, na, 3, lc, nc), 0);
+    to_links(cameron, nc, 1, lc);
+
+    // same borders (east meets east): no pair
+    for (i = 0; i < nc; i++) lc[i].x += 248;
+    expect("passages on the same border don't pair", pc_pair_exits(aston, na, 3, lc, nc), 0);
+}
+
 int main(void) {
+    test_pairing();
     test_pick();
     test_may_pass();
     test_pass();
