@@ -97,7 +97,7 @@ static int put32(unsigned char *p, unsigned int v) {
     return 4;
 }
 
-int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, unsigned int server, int port, int x, int y, const char *pass) {
+int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, unsigned int server, int port, int x, int y, const char *pass, int ex, int ey) {
     int p = 0;
 
     buf[p++] = PC_KIND_HINT;
@@ -110,6 +110,8 @@ int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, un
     p += put16(buf + p, y);
     memcpy(buf + p, pass, PC_PASS_LEN);
     p += PC_PASS_LEN;
+    p += put16(buf + p, ex); // the exit itself: the client lines the next area up with it
+    p += put16(buf + p, ey);
 
     return p;
 }
