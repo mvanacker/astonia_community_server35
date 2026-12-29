@@ -33,9 +33,9 @@ static void test_pick(void) {
     struct pc_exit ex[4];
     struct pc_who w = {50, 50, 10, 0, 0};
 
-    ex[0] = door(60, 50, 3); // 10 tiles east: just inside
+    ex[0] = door(50 + PC_RADIUS, 50, 3); // east, exactly at the radius: inside
     ex[1] = door(55, 55, 4); // 5 tiles diagonal
-    ex[2] = door(50, 39, 5); // 11 tiles north: outside
+    ex[2] = door(50, 50 - PC_RADIUS - 1, 5); // north, one past the radius: outside
     ex[3] = door(45, 50, 6); // 5 tiles west, ties with ex[1]
 
     expect("nearest exit wins, first on a tie", pc_pick_exit(ex, 4, &w, PC_RADIUS), 1);
@@ -51,7 +51,7 @@ static void test_pick(void) {
     expect("level 20 may use the min-level 20 exit", pc_pick_exit(ex, 4, &w, PC_RADIUS), 1);
 
     // standing on the exit
-    w.x = 60;
+    w.x = 50 + PC_RADIUS;
     w.y = 50;
     expect("standing on the exit", pc_pick_exit(ex, 4, &w, PC_RADIUS), 0);
 }
@@ -121,11 +121,12 @@ static void test_payloads(void) {
         3, 0, 1, 0, // area, mirror
         0x7f, 0, 0, 1, 0xc1, 0x6b, // server, port 27585
         0xf9, 0, 0xf1, 0, // x 249, y 241
-        'a', 'b', 'c', '1', '2', '3', 'd', 'e', 'f', '4', '5', '6', 'g', 'h', 'i', '7'};
+        'a', 'b', 'c', '1', '2', '3', 'd', 'e', 'f', '4', '5', '6', 'g', 'h', 'i', '7',
+        0xfd, 0, 0xf1, 0}; // exit x 253, y 241
     static const unsigned char want_depart[PC_DEPART_LEN] = {3, 7, 0, 0, 0};
     static const unsigned char want_viewer[PC_VIEWER_LEN] = {4, 0xf9, 0, 0xf1, 0};
 
-    expect("hint length", pc_encode_hint(buf, 0x12345678, 3, 1, 0x0100007f, 27585, 249, 241, "abc123def456ghi7"), PC_HINT_LEN);
+    expect("hint length", pc_encode_hint(buf, 0x12345678, 3, 1, 0x0100007f, 27585, 249, 241, "abc123def456ghi7", 253, 241), PC_HINT_LEN);
     expect("hint bytes", memcmp(buf, want_hint, PC_HINT_LEN), 0);
     expect("depart length", pc_encode_id(buf, PC_KIND_DEPART, 7), PC_DEPART_LEN);
     expect("depart bytes", memcmp(buf, want_depart, PC_DEPART_LEN), 0);

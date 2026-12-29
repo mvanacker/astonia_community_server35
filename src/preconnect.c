@@ -138,7 +138,7 @@ struct pc_hint {
     unsigned int id;
     int cn;
     unsigned int cID;
-    int area, mirror, port, tx, ty;
+    int area, mirror, port, tx, ty, ex, ey;
     unsigned int server;
     char pass[PC_PASS_LEN + 1];
     int since; // realtime
@@ -189,6 +189,8 @@ static void issue_hint(int nr, int cn, const struct pc_exit *e) {
     h->port = port;
     h->tx = e->tx;
     h->ty = e->ty;
+    h->ex = e->x;
+    h->ey = e->y;
     pc_make_pass(rnd, h->pass);
     h->since = realtime;
 
@@ -245,7 +247,7 @@ static void hint_issued(struct pc_result *r) {
         h->state = HS_NONE;
         return;
     }
-    ext_send(nr, EXT_SV_AREA, buf, pc_encode_hint(buf, h->id, h->area, h->mirror, h->server, h->port, h->tx, h->ty, h->pass));
+    ext_send(nr, EXT_SV_AREA, buf, pc_encode_hint(buf, h->id, h->area, h->mirror, h->server, h->port, h->tx, h->ty, h->pass, h->ex, h->ey));
     h->state = HS_SENT;
 }
 

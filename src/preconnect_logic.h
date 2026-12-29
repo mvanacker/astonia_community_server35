@@ -10,7 +10,7 @@
 #ifndef PRECONNECT_LOGIC_H
 #define PRECONNECT_LOGIC_H
 
-#define PC_RADIUS 10 // hint exits within this many tiles (Chebyshev distance)
+#define PC_RADIUS 32 // hint exits within this many tiles (Chebyshev distance): past the view distance, so the next area is there before its edge comes into view
 #define PC_PASS_LEN 16 // pass length in characters (fits the login password field)
 #define PC_PASS_SECONDS 60 // a pass must be used within this many seconds
 #define PC_HINT_SECONDS 120 // a hint is renewed (new pass) after this long
@@ -24,7 +24,7 @@
 #define PC_KIND_DEPART 3 // you are using the hinted exit now; SV_SERVER follows
 #define PC_KIND_VIEWER 4 // on a viewer connection: the pass was accepted, map data follows
 
-#define PC_HINT_LEN 35
+#define PC_HINT_LEN 39
 #define PC_CANCEL_LEN 5
 #define PC_DEPART_LEN 5
 #define PC_VIEWER_LEN 5
@@ -84,7 +84,7 @@ void pc_make_pass(const unsigned char *rnd, char *out);
 const char *pc_reason(int code);
 
 // Payloads (little-endian, see docs/protocol.md). Each returns its length.
-int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, unsigned int server, int port, int x, int y, const char *pass);
+int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, unsigned int server, int port, int x, int y, const char *pass, int ex, int ey);
 int pc_encode_id(unsigned char *buf, int kind, unsigned int id); // cancel and depart
 int pc_encode_viewer(unsigned char *buf, int x, int y);
 
