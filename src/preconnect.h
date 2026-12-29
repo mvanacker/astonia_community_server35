@@ -33,6 +33,16 @@ void preconnect_viewer_closed(int nr);
 // server/port; tells the client if that is the exit it was hinted
 void preconnect_depart(int cn, int area, int x, int y, unsigned int server, int port);
 
+// teleport_driver(): a player steps on exit item in. If it is a paired
+// edge exit, sets *x, *y to the mirrored spot in the target area, marks
+// the character (CF_SEAMCROSS) and returns 1.
+int preconnect_seam(int in, int cn, int *x, int *y);
+
+// tick_login(): did this character arrive through a paired edge exit? Then
+// it keeps its facing and is dropped without firing a step trap. Clears
+// the mark.
+int preconnect_arrive(int cn);
+
 // database thread (DT_PRECONNECT)
 void preconnect_db(char *opt1, char *opt2);
 

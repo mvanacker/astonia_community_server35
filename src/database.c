@@ -44,6 +44,7 @@
 #include "argon.h"
 #include "config.h"
 #include "preconnect.h"
+#define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, primary key (area,x,y), key to_area (to_area))"
 #define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
 
 #define DT_QUERY 1
@@ -275,6 +276,11 @@ int init_database(void) {
     // one-time passes for area pre-connect views (preconnect.c)
     if (mysql_query(&mysql, PRECONNECT_TABLE)) {
         elog("Could not create table preconnect: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    // cross-area exits of all areas, for pairing edge exits (preconnect.c)
+    if (mysql_query(&mysql, AREA_EXITS_TABLE)) {
+        elog("Could not create table area_exits: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
 
@@ -1525,7 +1531,7 @@ void check_prof_max(int cn) {
 }
 
 void tick_login(void) {
-    int cn, n, in, pos, ppd_id, ppd_size, newbie = 0;
+    int cn, n, in, pos, ppd_id, ppd_size, newbie = 0, seam = 0;
     unsigned char *ppd;
     struct item *itmp;
     unsigned long long flags;
@@ -1816,7 +1822,8 @@ void tick_login(void) {
         ch[cn].endurance = ch[cn].value[0][V_ENDURANCE] * POWERSCALE;
         ch[cn].mana = ch[cn].value[0][V_MANA] * POWERSCALE;
     }
-    ch[cn].dir = DX_RIGHTDOWN;
+    seam = preconnect_arrive(cn); // Astonia 4: walked across a paired edge: keep facing the way it walked
+    if (!seam || ch[cn].dir < 1 || ch[cn].dir > 8) ch[cn].dir = DX_RIGHTDOWN;
     ch[cn].group = cn + 65536;
     ch[cn].flags &= ~(CF_DEAD | CF_NOGIVE);
     ch[cn].action = ch[cn].duration = ch[cn].step = 0;
@@ -1828,7 +1835,9 @@ void tick_login(void) {
     // A spot nobody can stand on (a god's /goto into a wall) would fail every
     // later login too. Try the rest point when it is in this area; when it is
     // in another area, save the character there so the next login works.
-    if (!drop_char_extended(cn, ch[cn].tmpx, ch[cn].tmpy, 6)) {
+    // (the mirrored spot of a paired edge exit may be the other side's step
+    // trap: standing there must not send the character straight back)
+    if (!(seam ? drop_char_extended_nostep(cn, ch[cn].tmpx, ch[cn].tmpy, 6) : drop_char_extended(cn, ch[cn].tmpx, ch[cn].tmpy, 6))) {
         int rest_here = ch[cn].resta == areaID && (ch[cn].tmpx != ch[cn].restx || ch[cn].tmpy != ch[cn].resty);
 
         if (!rest_here || !drop_char_extended(cn, ch[cn].restx, ch[cn].resty, 6)) {

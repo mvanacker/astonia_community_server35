@@ -14,3 +14,4 @@ void check_map(void);
 int item_drop_char(int in, int cn);
 int drop_item_extended(int in, int x, int y, int maxdist);
 int drop_char_extended(int cn, int x, int y, int maxdist);
+int drop_char_extended_nostep(int cn, int x, int y, int maxdist); // the same, but step traps on the spot don't fire

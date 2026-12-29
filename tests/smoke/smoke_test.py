@@ -17,6 +17,8 @@ import time
 
 import astonia_client as ac
 
+DX_RIGHT, DX_LEFT = 1, 5  # src/direction.h
+
 HOST = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
 NAME = sys.argv[2] if len(sys.argv) > 2 else "Smoketest"
 PASSWORD = sys.argv[3] if len(sys.argv) > 3 else "smokepass1"
@@ -75,19 +77,27 @@ def preconnect():
     viewer with that pass sees Aston around the arrival spot without a
     character appearing there; a reused or forged pass is refused; using
     the exit lands at the arrival spot, and the view stays live until the
-    real map is there."""
+    real map is there. The Cameron/Aston passage is a paired edge exit:
+    one seam offset from both sides, arriving on the mirrored spot (Cameron
+    4,22 is Aston 251,240) facing the way the player walked, and walking
+    back lands on the mirrored spot again."""
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
     g.say("/goto 8 22 1")
     require(g.wait_for(lambda: (g.x, g.y) == (8, 22) and g.login_done, 30), "goes to Cameron next to the exit to Aston (at %s)" % ((g.x, g.y),))
     check(g.wait_for(lambda: g.area_hint() is not None, 5), "the server hints the exit nearby (EXT_SV_AREA)")
+    # the pairing needs Aston's exits in the database: a hint issued before that is renewed
+    g.wait_for(lambda: (g.area_hint() or {}).get("flags", 0) & 1, 15)
     hint = g.area_hint()
     if not hint:
         g.close()
         return
     log("hint: %s" % {k: v for k, v in hint.items() if k != "pass"})
-    check((hint["area"], hint["x"], hint["y"]) == (3, 249, 241), "the hint leads to Aston at 249,241 (got area %d at %d,%d)" % (hint["area"], hint["x"], hint["y"]))
+    # the nearest of Cameron's traps at x 4 (21-26 tie at 4 tiles), its spot mirrored into Aston
+    hx, hy = hint["x"], hint["y"]
+    check(hint.get("ex") == 4 and 21 <= (hint.get("ey") or 0) <= 26 and (hint.get("dx"), hint.get("dy"), hint.get("flags")) == (247, 218, 1), "the hint is for a paired trap at x 4 with seam offset 247,218 (got %r)" % ({k: hint.get(k) for k in ("ex", "ey", "dx", "dy", "flags")},))
+    check(hint["area"] == 3 and (hx, hy) == (hint.get("ex", 0) + 247, hint.get("ey", 0) + 218), "the hint leads to Aston at the trap's mirrored spot (got area %d at %d,%d)" % (hint["area"], hx, hy))
 
     db = bool(os.environ.get("SMOKE_DB_CMD"))
     v = ac.Viewer(HOST, hint["port"], "Godtest", hint["pass"], log=log)
@@ -95,10 +105,10 @@ def preconnect():
     require(v.wait_for(lambda: v.accepted or v.exit_reason is not None, 10) and v.accepted, "a viewer with the pass is accepted by Aston (exit: %r)" % v.exit_reason)
     v.wait_for(lambda: sum(1 for t in v.tiles if t["gsprite"]) > 500, 5)
     ground = sum(1 for t in v.tiles if t["gsprite"])
-    check((v.x, v.y) == (249, 241) and ground > 500, "the viewer gets the map around the arrival spot (centre %s, %d tiles with ground)" % ((v.x, v.y), ground))
+    check((v.x, v.y) == (hx, hy) and ground > 500, "the viewer gets the map around the arrival spot (centre %s, %d tiles with ground)" % ((v.x, v.y), ground))
     seen = sorted(set(c["name"] or "?" for c in v.characters()))
     log("the viewer sees: %s" % ", ".join(seen))
-    check(not v.find_character("Godtest") and not any((c["x"], c["y"]) == (249, 241) for c in v.characters()), "no character stands on the arrival spot or carries our name in Aston")
+    check(not v.find_character("Godtest") and not any((c["x"], c["y"]) == (hx, hy) for c in v.characters()), "no character stands on the arrival spot or carries our name in Aston")
     if db:
         check(db_value("select current_area from chars where name='Godtest'") == "1", "the database still has Godtest in Cameron")
     before = len(v.text)
@@ -107,7 +117,7 @@ def preconnect():
     v.say("/goto 1 1 1")
     v.move(250, 241)
     v.pump(1.0)
-    check(v.connected and (v.x, v.y) == (249, 241) and len(v.text) == before, "the view ignores commands and moves")
+    check(v.connected and (v.x, v.y) == (hx, hy) and len(v.text) == before, "the view ignores commands and moves")
 
     def refused(name, pass_):
         r = ac.Viewer(HOST, hint["port"], name, pass_, log=log)
@@ -124,14 +134,19 @@ def preconnect():
     check(reason is not None and "refused" in reason, "a malformed pass is refused (got: %r)" % reason)
     check(v.connected and v.exit_reason is None, "the first view is still open")
 
-    # step through: the real login lands on the arrival spot, and the view
+    # step through, walking west: the real login lands on the mirrored spot
+    # (Aston's own trap, which must not fire), facing west, and the view
     # shows Aston (live) until the real map is complete
     v.run_in_background()
     g.move(4, 22)
-    ok = g.wait_for(lambda: g.area_changes == 1 and g.login_done and (g.x, g.y) == (249, 241), 30)
-    check(ok, "using the exit lands in Aston on the arrival spot (at %s)" % ((g.x, g.y),))
+    ok = g.wait_for(lambda: g.area_changes == 1 and g.login_done and (g.x, g.y) == (251, 240), 30)
+    check(ok, "walking onto the paired exit lands in Aston on the mirrored spot 251,240 (at %s)" % ((g.x, g.y),))
     departs = [m for m in g.area_messages(g.ext_before_change) if m["kind"] == "depart"]
     check(bool(departs) and departs[-1]["id"] == hint["id"], "the server marked this change as the hinted exit before SV_SERVER (got %r)" % departs)
+    check(bool(departs) and (departs[-1].get("x"), departs[-1].get("y"), departs[-1].get("dir")) == (251, 240, DX_LEFT), "the depart names the arrival 251,240 and the facing west (got %r)" % departs)
+    g.pump(0.5)
+    me = g.tile(g.x, g.y) or {}
+    check(g.area_changes == 1 and me.get("dir") == DX_LEFT, "in Aston the character still faces west and stays (dir %r, %d area changes)" % (me.get("dir"), g.area_changes))
     g.wait_for(lambda: "map_full" in (g.area_timing or {}), 5)
     v.stop()
     t = g.area_timing or {}
@@ -139,7 +154,7 @@ def preconnect():
         same = total = 0
         for dy in range(-10, 11):
             for dx in range(-10, 11):
-                a, b = v.tile(249 + dx, 241 + dy), g.tile(249 + dx, 241 + dy)
+                a, b = v.tile(251 + dx, 240 + dy), g.tile(251 + dx, 240 + dy)
                 if a and b and (a["gsprite"] or b["gsprite"]):
                     total += 1
                     same += a["gsprite"] == b["gsprite"]
@@ -153,6 +168,18 @@ def preconnect():
         print("    the client shows the live view for %d ms, then the real map; longest pause between map updates across the switch: %d ms (one tick is 42 ms); without pre-connect it freezes for this long plus 3 ticks and a 300 ms fade" % (t["map_full"], pause))
         check(pause is not None and pause < 500, "the view stays live up to the switch (longest pause %d ms)" % pause)
     v.close()
+
+    # and back: one step west off the trap, one step east onto Aston's trap
+    # at 251,240 lands on its mirror, Cameron 4,22, facing east
+    if ok:
+        g.move(250, 240)
+        g.wait_for(lambda: (g.x, g.y) == (250, 240), 10)
+        g.pump(0.3)
+        g.move(251, 240)
+        back = g.wait_for(lambda: g.area_changes == 2 and g.login_done and (g.x, g.y) == (4, 22), 30)
+        g.pump(0.5)
+        me = g.tile(g.x, g.y) or {}
+        check(back and me.get("dir") == DX_RIGHT, "walking back east lands in Cameron on the mirrored spot 4,22 facing east (at %s, dir %r)" % ((g.x, g.y), me.get("dir")))
     logout(g)
 
 

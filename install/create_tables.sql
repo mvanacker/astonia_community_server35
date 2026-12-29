@@ -101,6 +101,18 @@ CREATE TABLE preconnect (
   KEY expires (expires)
 );
 
+-- cross-area exits of every area, for pairing edge exits (src/preconnect.c); each area server replaces its rows at start, and also creates the table
+CREATE TABLE area_exits (
+  area int(11) NOT NULL,
+  x int(11) NOT NULL,
+  y int(11) NOT NULL,
+  to_area int(11) NOT NULL,
+  tx int(11) NOT NULL,
+  ty int(11) NOT NULL,
+  PRIMARY KEY (area,x,y),
+  KEY to_area (to_area)
+);
+
 
 CREATE TABLE clanlog (
   ID int(11) NOT NULL auto_increment,

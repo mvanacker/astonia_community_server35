@@ -101,11 +101,21 @@ fi
 echo "Checking area pre-connect..."
 # the viewer is not a player online: Aston (empty at that point) logs 0 online
 viewer=$($COMPOSE logs server | grep "preconnect: viewer for Godtest" || true)
-if echo "$viewer" | grep -q "preconnect: viewer for Godtest at 249,241 (1 viewers, 0 online)"; then
+if echo "$viewer" | grep -Eq "preconnect: viewer for Godtest at 251,2(2[1-9]|3[0-9]|4[0-4]) \(1 viewers, 0 online\)"; then
     echo "PASS the view of Aston opened without counting as a player online"
 else
     echo "FAIL pre-connect viewer log line missing or counted online"
     echo "$viewer" | tail -3
+    exit 1
+fi
+
+# the Aston/Cameron passage is paired from both sides with one seam (docs/protocol.md "Paired edge exits")
+paired=$($COMPOSE logs server | grep "preconnect: paired exit" || true)
+if echo "$paired" | grep -q "to area 1, seam offset -247,-218" && echo "$paired" | grep -q "to area 3, seam offset 247,218"; then
+    echo "PASS Aston and Cameron pair their edge exits with one seam offset ($(echo "$paired" | grep -o 'paired exit at.*' | sort -u | wc -l) paired passages in all)"
+else
+    echo "FAIL Aston/Cameron edge exits not paired symmetrically"
+    echo "$paired" | tail -5
     exit 1
 fi
 

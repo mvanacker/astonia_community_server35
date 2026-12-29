@@ -132,7 +132,9 @@ def parse_item_impact(p: bytes) -> dict:
 def parse_area(p: bytes) -> dict:
     """EXT_SV_AREA payload: a kind byte, then for a hint the id, target
     area, mirror, server, port, arrival x/y and the 16-byte pass; for a
-    cancel or depart the hint id; for a viewer the arrival x/y."""
+    cancel the hint id; for a depart the hint id and (newer servers) the
+    arrival x/y and facing; for a viewer the arrival x/y. A newer hint also
+    carries the exit, the seam offset dx/dy and flags (bit 0: paired)."""
     if not p or p[0] not in AREA_KINDS:
         raise ProtocolError("bad EXT_SV_AREA payload %r" % p[:8])
     kind = AREA_KINDS[p[0]]
@@ -140,11 +142,19 @@ def parse_area(p: bytes) -> dict:
         if len(p) < 35:
             raise ProtocolError("area hint too short: %d bytes" % len(p))
         hid, area, mirror, server, port, x, y = struct.unpack_from("<IHHIHHH", p, 1)
-        return {"kind": kind, "id": hid, "area": area, "mirror": mirror, "server": server, "port": port, "x": x, "y": y, "pass": bytes(p[19:35])}
+        m = {"kind": kind, "id": hid, "area": area, "mirror": mirror, "server": server, "port": port, "x": x, "y": y, "pass": bytes(p[19:35])}
+        if len(p) >= 39:
+            m["ex"], m["ey"] = struct.unpack_from("<HH", p, 35)
+        if len(p) >= 44:
+            m["dx"], m["dy"], m["flags"] = struct.unpack_from("<hhB", p, 39)
+        return m
     if kind == "viewer":
         x, y = struct.unpack_from("<HH", p, 1)
         return {"kind": kind, "x": x, "y": y}
-    return {"kind": kind, "id": struct.unpack_from("<I", p, 1)[0]}
+    m = {"kind": kind, "id": struct.unpack_from("<I", p, 1)[0]}
+    if kind == "depart" and len(p) >= 10:
+        m["x"], m["y"], m["dir"] = struct.unpack_from("<HHB", p, 5)
+    return m
 
 
 class ProtocolError(Exception):
@@ -188,10 +198,11 @@ def _decode_map_cmd(buf: bytes, p: int, last: int, tiles: list) -> tuple:
             t["action"] = buf[p + n]
             n += 3
         if b & 4:
+            t["dir"] = buf[p + n]
             t["health"] = buf[p + n + 1]
             n += 4
         if b & 8:
-            t["csprite"] = t["cn"] = t["action"] = t["health"] = 0
+            t["csprite"] = t["cn"] = t["action"] = t["health"] = t["dir"] = 0
     else:  # MAP11: ground/item/flags
         if b & 1:
             t["gsprite"] = struct.unpack_from("<I", buf, p + n)[0] & 0xFFFF
@@ -210,7 +221,7 @@ def _decode_map_cmd(buf: bytes, p: int, last: int, tiles: list) -> tuple:
 
 
 def _empty_tile() -> dict:
-    return {"gsprite": 0, "isprite": 0, "csprite": 0, "cn": 0, "action": 0, "health": 0}
+    return {"gsprite": 0, "isprite": 0, "csprite": 0, "cn": 0, "action": 0, "health": 0, "dir": 0}
 
 
 class Client:
