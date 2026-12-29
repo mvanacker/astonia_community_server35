@@ -273,10 +273,11 @@ void macro_driver(int cn, int ret, int lastact) {
                             if (!give_char_item(co, in)) destroy_item(in);
                             else say(cn, "Merry Christmas, %s!", ch[co].name);
                         }
-                    } else if (RANDOM(20) == 0) {
-                        say(cn, "Experience is a nice thing, isn't it?");
-                        give_exp(co, level_value(ch[co].level) / 20 + 1);
                     }
+                    // Astonia 4: the experience reward comes every time (was 1 in 20, and never at Christmas),
+                    // to make up for being stopped and the punishment risk
+                    say(cn, "Experience is a nice thing, isn't it?");
+                    give_exp(co, level_value(ch[co].level) / 20 + 1);
                     dat->victim++;
                     dat->state = 0;
                 } else if (val) {
