@@ -114,6 +114,22 @@ def worn_items():
     logout(watcher)
 
 
+def daylight(level):
+    """Pin the daylight in Aston and Cameron (0: back to the game clock).
+    How many tiles are lit follows the clock, a day lasts 2 hours, and
+    preconnect() counts tiles: at night it failed."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    for x, y, area in ((132, 172, 3), (128, 179, 1)):
+        g.say("/goto %d %d %d" % (x, y, area))
+        g.wait_for(lambda: (g.x, g.y) == (x, y) and g.login_done, 30)
+        g.pump(0.5)
+        g.say("/dlight %d" % level)
+        g.pump(0.5)
+    logout(g)
+
+
 def preconnect():
     """Area pre-connect (src/preconnect.c, docs/protocol.md): near the step
     trap from Cameron to Aston the server hints the exit with a pass; a
@@ -512,7 +528,9 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     worn_items()
+    daylight(255)
     preconnect()
+    daylight(0)
 
     print()
     if failures:

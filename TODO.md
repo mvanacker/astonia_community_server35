@@ -2,6 +2,10 @@
 
 Open items for the Astonia 4 work on this fork. The plan itself is the roadmap; this file holds what is left over from finished phases.
 
+## Unreal client
+
+- **Attack animations drift and snap back (minor).** During an attack the character drifts away from where it started, so it no longer lines up with its starting position, and at the end it visibly snaps back to where it was before.
+
 ## Left over from Phase 0
 
 - **Test the save_version column on an existing database.** CI always starts from a fresh database, so the startup `alter table chars add column if not exists save_version` has never run against a 3.5 database with real rows. Add a smoke variant that loads a dump without the column, starts the server and logs in an old character.
