@@ -4,7 +4,7 @@ Who may open a body has not changed: its owner or killer, for as long as the bod
 
 ## What a player can switch on
 
-All off for a character that never chose. Kept in the character's data block `DRD_LOOT_PPD` (one int, `LOOT_*` bits), so no save format changed; older servers ignore the block.
+Until a character first sets them only `LOOT_AREA` is on, which changes nothing for older clients. Kept in the character's data block `DRD_LOOT_PPD` (one int, `LOOT_*` bits), so no save format changed; older servers ignore the block.
 
 | Bit | Name | Meaning |
 |---|---|---|
