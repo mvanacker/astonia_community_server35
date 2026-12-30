@@ -57,6 +57,8 @@
 #include "telemetry.h"
 #include "ext.h"
 #include "looting.h"
+#include "recovery.h"
+#include "recoveryrule.h"
 #include "worn.h"
 #include "preconnect.h"
 
@@ -888,6 +890,7 @@ static void cl_junk_item(int nr) {
         tmp = (int)(it[in].value * 0.334);
         dlog(cn, in, "junked %s (%s) for %.2fG", it[in].name, it[in].description, tmp / 100.0);
         if (tmp > 0) give_money(cn, tmp, "junk recycling");
+        if (recovery_store(cn, in, tmp)) log_char(cn, LOG_SYSTEM, 0, "Destroyed: %s. /recover can bring it back for %d days.", it[in].name, RECOVERY_KEEP / RECOVERY_DAY);
         ch[cn].citem = 0;
         destroy_item(in);
 

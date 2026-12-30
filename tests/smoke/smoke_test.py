@@ -189,6 +189,90 @@ def looting(g):
     g.say("/immortal")
 
 
+def recovery():
+    """Item recovery (src/recovery.c, docs/recovery.md): two swords go into
+    the trash bin, survive a new login, come back exactly as they were, and
+    a second recovery is refused."""
+    def enter():
+        g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        g.connect(timeout=30)
+        g.pump(1.0)
+        return g
+
+    def describe(slot):
+        n = len(g.text)
+        g.look_inv(slot)
+        g.wait_for(lambda: any(t.endswith("c5.") for t in g.text[n:]), 5)  # its last line
+        return [t for t in g.text[n:] if "ITEMDESC" not in t]
+
+    def destroy(name):
+        """Creates an item and bins it. Returns its sprite and description."""
+        slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+        g.say("/create " + name)
+        g.wait_for(lambda: g.citem is not None, 5)
+        g.swap(slot)
+        g.wait_for(lambda: slot in g.items, 5)
+        sprite, text = g.items[slot][0], describe(slot)
+        g.swap(slot)
+        g.wait_for(lambda: g.citem is not None and slot not in g.items, 5)
+        g.junk()
+        check(g.wait_for(lambda: g.citem is None, 5), "%s goes into the trash bin" % name)
+        return sprite, text
+
+    def said(words, since):
+        return g.wait_for(lambda: any(words in t for t in g.text[since:]), 5)
+
+    g = enter()
+    bag, gold = dict(g.items), g.gold
+    cheap = destroy("sword1q3")
+    n = len(g.text)
+    dear = destroy("sword10q3")
+    check(said("/recover", n), "the bin says how to get it back (%r)" % g.text[n:])
+    destroy("sword1q1")
+    logout(g)
+
+    g = enter()
+    check(g.items == bag, "both are gone from the inventory after a new login")
+    check(g.wait_for(lambda: g.gold is not None and gold is not None and g.gold == gold + 738 + 227 + 13, 5), "the bin paid for all three (gold %s -> %s)" % (gold, g.gold))
+    g.recovery_list()
+    check(g.wait_for(lambda: g.recovery_lists(), 5), "answers EXT_CL_RECOVERY with a list")
+    wait, items = g.recovery_lists()[-1] if g.recovery_lists() else (None, [])
+    check(wait == 0 and [(i[1], i[3]) for i in items] == [(dear[0], 738), (cheap[0], 227)], "it has the dearer sword first and not the plain iron one (%r)" % ((wait, items),))
+    g.recovery_take(999999)
+    check(g.wait_for(lambda: g.recovery_results() == [(3, 1)], 5), "an item that isn't in the list is refused (%r)" % g.recovery_results())
+
+    n = len(g.text)
+    g.say("/recover")
+    check(said("1: ", n) and said("2: ", n) and not any("3: " in t for t in g.text[n:]), "/recover lists two items (%r)" % g.text[n:])
+    n = len(g.text)
+    g.say("/recover take 1 2")
+    check(said("Recovered 2 items", n) and g.wait_for(lambda: len(g.items) == len(bag) + 2, 5), "/recover take brings both back (%r)" % g.text[n:])
+    new = sorted(s for s in g.items if s not in bag)
+    check([(g.items[s][0], describe(s)) for s in new] == [dear, cheap], "with the same looks and stats")
+    check(g.wait_for(lambda: g.gold == gold + 13, 5), "and what the bin paid for them is returned (gold %s)" % g.gold)
+
+    # used up for 30 days, also after a new login
+    destroy("sword2q3")
+    logout(g)
+    g = enter()
+    check(len(g.items) == len(bag) + 2, "both are still there after a new login")
+    g.recovery_list()
+    g.wait_for(lambda: g.recovery_lists(), 5)
+    wait, items = g.recovery_lists()[-1] if g.recovery_lists() else (0, [])
+    check(29 * 86400 < wait <= 30 * 86400 and len(items) == 1, "the next recovery is 30 days away, the list holds only the new item (%r)" % ((wait, items),))
+    if items:
+        g.recovery_take(items[0][0])
+        check(g.wait_for(lambda: g.recovery_results() == [(2, 1)], 5), "a second recovery is refused (%r)" % g.recovery_results())
+    n = len(g.text)
+    g.say("/recover")
+    said("again in", n)
+    g.say("/recover take 1")
+    check(said("again in 30 days", n), "in the chat, too (%r)" % g.text[n:])
+    g.pump(0.5)
+    check(len(g.items) == len(bag) + 2, "and nothing comes back")
+    logout(g)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -608,6 +692,7 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     worn_items()
+    recovery()
     daylight(255)
     preconnect()
     daylight(0)
