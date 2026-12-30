@@ -23,6 +23,7 @@
 
 void worn_send(int nr) {
     unsigned char buf[WORN_WIRE_MAX];
+    unsigned char power[WORN_SLOTS];
     unsigned int sprite[WORN_SLOTS], sig;
     int cn, co, x, y, n, in;
 
@@ -30,7 +31,7 @@ void worn_send(int nr) {
     if (!(cn = player[nr]->cn)) return;
 
     for (co = getfirst_char(); co; co = getnext_char(co)) {
-        if (co == cn || !(ch[co].flags & CF_PLAYER)) continue; // the client knows its own gear
+        if (!(ch[co].flags & CF_PLAYER)) continue;
 
         x = ch[co].x - ch[cn].x + DIST(nr);
         y = ch[co].y - ch[cn].y + DIST(nr);
@@ -38,12 +39,16 @@ void worn_send(int nr) {
         // only what the map already shows: line of sight, light and invisibility are settled there
         if (player[nr]->cmap[x + y * (DIST(nr) * 2 + 1)].cn != co) continue;
 
-        for (n = 0; n < WORN_SLOTS; n++) sprite[n] = (in = ch[co].item[n]) ? it[in].sprite : 0;
+        for (n = 0; n < WORN_SLOTS; n++) {
+            in = ch[co].item[n];
+            sprite[n] = in ? it[in].sprite : 0;
+            power[n] = in ? worn_power(it[in].mod_index, it[in].mod_value, MAXMOD) : 0;
+        }
 
-        sig = worn_signature(sprite);
+        sig = worn_signature(sprite, power);
         if (player[nr]->wornsig[co] == sig) continue;
 
-        if (!ext_send(nr, EXT_SV_WORN, buf, worn_encode(buf, co, sprite))) return;
+        if (!ext_send(nr, EXT_SV_WORN, buf, worn_encode(buf, co, sprite, power))) return;
         if (!player[nr]) return; // psend() may drop the player
         player[nr]->wornsig[co] = sig;
     }
