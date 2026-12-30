@@ -4,8 +4,8 @@ Open items for the Astonia 4 work on this fork. The plan itself is the roadmap; 
 
 ## Unreal client
 
-- **Attack animations drift and snap back (minor).** During an attack the character drifts away from where it started, so it no longer lines up with its starting position, and at the end it visibly snaps back to where it was before.
-- **A calm idle for town.** The current idle is a good combat idle: keep it for right after a fight, while the character has not regenerated its resources yet. Standing around town needs a passive one, where the character just stands and now and then looks around or fidgets.
+- **First blow out of the calm idle.** An attack that starts while he stands relaxed blends into the wide stance in 0.2 s, so the feet slide about 40 cm, once per fight. A first attack that steps into the stance would fix it.
+- **Attack speed.** Swings last 0.8 to 1 s whatever the server's attack duration (about 0.5 s) is.
 
 ## Left over from Phase 0
 
