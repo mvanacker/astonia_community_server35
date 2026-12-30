@@ -22,6 +22,8 @@
 #include "spell.h"
 #include "effect.h"
 #include "drvlib.h"
+#include "create.h"
+#include "weaponrule.h"
 
 #undef calloc
 
@@ -102,6 +104,8 @@ int main(void) {
         set_item_requirements_sub(1);
         printf("I %d %d %d %d %d %d\n", it[1].mod_value[0], it[1].mod_value[1], it[1].mod_value[2], it[1].min_level, !!(it[1].needs_class & 8), _get_complexity_cost(it + 1));
     }
+
+    for (n = 0; n < 300; n++) printf("H %d %d\n", n, weaponrule_fists(n));
 
     for (k = 0; k < 20000; k++) {
         bzero(ch + cn, sizeof(struct character));

@@ -48,13 +48,13 @@ static void trial_end(void) {
 }
 
 // The numbers the combat code reads, from the values update_char() made.
-static void trial_read(int cn, struct impact_fighter *f) {
+static void trial_read(int cn, int has_fists, struct impact_fighter *f) {
     update_char(cn);
 
     f->offense = ch[cn].value[0][V_OFFENSE];
     f->defense = ch[cn].value[0][V_DEFENSE];
     f->surround = get_surround_attack_skill(cn);
-    f->weapon = ch[cn].value[0][V_WEAPON];
+    f->weapon = ch[cn].value[0][V_WEAPON] + (has_fists ? fist_weapon_value(cn) : 0); // update_char() leaves it out without CF_PLAYER
     f->armor = ch[cn].value[0][V_ARMOR];
     f->speed = ch[cn].value[0][V_SPEED];
     // rage grows by a twentieth of what's missing with every swing, so in
@@ -66,7 +66,7 @@ static void trial_read(int cn, struct impact_fighter *f) {
 // The player as they are now.
 static void fighter_now(int cn, struct impact_fighter *f) {
     trial_begin(cn);
-    trial_read(cn, f);
+    trial_read(cn, 1, f);
     trial_end();
 }
 
@@ -109,7 +109,7 @@ static void fighter_with(int cn, int pos, int in, struct impact_fighter *f) {
     if (in && pos == WN_RHAND && (it[in].flags & IF_WNTWOHANDED)) ch[cn].item[WN_LHAND] = 0; // two hands, no shield
     if (in && pos == WN_LHAND && (inr = ch[cn].item[WN_RHAND]) && (it[inr].flags & IF_WNTWOHANDED)) ch[cn].item[WN_RHAND] = 0; // a shield needs the two-hander gone
 
-    trial_read(cn, f);
+    trial_read(cn, 1, f);
     trial_end();
 }
 
@@ -208,7 +208,7 @@ static int monster_model(int cn, int level, struct impact_fighter *f) {
     i2 = scratch_item(cn, 13, equip2_index, equip_value, 4);
     i3 = scratch_item(cn, 14, gear_index, gear_value, 3);
 
-    if (i1 && i2 && i3) trial_read(cn, f);
+    if (i1 && i2 && i3) trial_read(cn, 0, f);
 
     trial_end();
     if (i1) free_item(i1);

@@ -27,6 +27,10 @@ The rules of parties (`docs/groups.md`): who may invite and join, who leads when
 
 Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.
 
+## weaponrule_test.c
+
+Checks the weapon tables in `zones/` against the values and skill requirements of the Astonia 3 server, the conversion of weapons made by 3.5 (`src/weaponrule.c`), bare hands, and who may put a weapon on or keep it on at login (cut out of `src/tool.c`). `save_test.c` runs the conversion through whole saves.
+
 ## impact_test.c
 
 Checks the expected damage per second behind the item-impact tooltip (`src/impact.c`): hand-checked hit chances, average 3d6 hits after armor, swing speed, duels and packs with position bonuses and surround hits, and monotonicity (more weapon, offense or speed never lowers damage dealt; more armor or defense never raises damage taken; a bigger pack never hurts less).

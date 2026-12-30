@@ -27,6 +27,7 @@
 #include "drvlib.h"
 #include "area.h"
 #include "create.h"
+#include "weaponrule.h"
 #include "respawn.h"
 #include "balance.h"
 #include "map.h"
@@ -1739,9 +1740,20 @@ void update_char(int cn) {
     ch[cn].value[0][V_OFFENSE] = get_attack_skill(cn) + mod[V_OFFENSE];
     ch[cn].value[0][V_DEFENSE] = get_parry_skill(cn) + mod[V_DEFENSE];
     ch[cn].value[0][V_WEAPON] += ch[cn].value[0][V_STR] * 20 / 8; //(1 ... 25)
+    if (ch[cn].flags & CF_PLAYER) ch[cn].value[0][V_WEAPON] += fist_weapon_value(cn);
 
     if (ch[cn].lifeshield > ch[cn].value[0][V_MAGICSHIELD] * POWERSCALE / MAGICSHIELDMOD)
         ch[cn].lifeshield = ch[cn].value[0][V_MAGICSHIELD] * POWERSCALE / MAGICSHIELDMOD;
+}
+
+// What the bare hands of a player add to V_WEAPON, 0 with a weapon in them.
+// Monsters without a weapon have a weapon spell instead.
+int fist_weapon_value(int cn) {
+    int in = ch[cn].item[WN_RHAND], need;
+
+    if (in && (need = weaponrule_skill(it + in)) && need != V_HAND) return 0;
+    if (!ch[cn].value[1][V_HAND]) return 0;
+    return weaponrule_fists(ch[cn].value[0][V_HAND]);
 }
 
 int destroy_items(int cn) {

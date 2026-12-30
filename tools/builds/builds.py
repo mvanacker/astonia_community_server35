@@ -42,8 +42,7 @@ class Setup:
         self.armor = armor or ('cloth' if cls == 'mage' else 'plate')
         if cls == 'mage' and self.armor != 'cloth': raise ValueError('mages cannot wear metal armor')
         av, slow = c.ARMOR[self.armor]
-        wv, dm = c.WEAPON[self.weapon]
-        self.fixed = {V['armor']: av, V['speed']: slow, V['weapon']: wv, V['defense']: dm}
+        self.fixed = {V['armor']: av, V['speed']: slow, V['weapon']: c.BEST}
         self.exp = {'start': c.exp_for(level), 'end': c.exp_for(level + 1) - 1}.get(exp) or int(exp)
 
     def terms(self, text, at_least=None):
@@ -103,8 +102,8 @@ def hits_rule(spec, s, notes):
         if m[3][0] == '=': wv, label = int(m[3][1:]), f'weapon value {int(m[3][1:]) / 20:.1f}'
         else:
             st, _ = best_of('str', int(m[3][1:]), None, s.gear_name if s.gear_name in GEAR else 'max')
-            wv = c.WEAPON['twohand'][0] + st * 20 // 8
-            label = f'two-handed hits, weapon value {wv / 20:.1f} (all-in Strength of level {m[3][1:]})'
+            wv = c.held_weapon('twohand', min(100 if int(m[3][1:]) >= ARCH_FROM else 50, 2 * int(m[3][1:]))) + st * 20 // 8
+            label = f'two-handed hits, weapon value {wv / 20:.1f} (all-in Strength of level {m[3][1:]}, skill twice the level)'
         hit, per, kindname = (lambda imm: combat.melee_hit_avg(wv, av)), combat.HURT['melee'][2], 'average melee hits'
     else:
         x, label = enemy(m[3], {'firering': 'fire'}.get(kind, kind), s.gear_name)
