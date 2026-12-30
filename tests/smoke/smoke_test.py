@@ -480,8 +480,11 @@ def dialogue():
     check(c.wait_for(lambda: said(c, "horrible headache"), 20), "and again when asked to repeat")
     c.give(lydia)
     check(c.wait_for(lambda: said(c, "feels so much better"), 20), "takes the potion")
+    check(c.wait_for(lambda: said(c, "Quest done: Lydia's Potion. You received "), 5), "and the reward is told")
     check(not chatter(c), "a client that didn't subscribe gets no markers or windows (%r)" % chatter(c))
     logout(c)
+
+
 def recovery():
     """Item recovery (src/recovery.c, docs/recovery.md): three swords go into
     the trash bin, an enhanced one among them, survive a new login, come back exactly as they were, and
