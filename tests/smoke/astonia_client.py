@@ -76,12 +76,17 @@ EXT_SV_ITEMIMPACT = 3
 EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
 EXT_SV_COMBAT = 7  # is our character in combat (src/regen.h)
 EXT_CL_ITEMIMPACT = 2
+EXT_SV_LOOT = 6  # area and auto looting (docs/looting.md)
+EXT_CL_LOOT = 3
+LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2, 4, 8, 16, 32
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
 CL_DROP = 5
 CL_TEXT = 8
 CL_RAISE = 15
+CL_USE = 9
 CL_TICKER = 33
+CL_CONTAINER_FAST = 34
 
 FIXED_LEN = {
     SV_SCROLL_UP: 1, SV_SCROLL_DOWN: 1, SV_SCROLL_LEFT: 1, SV_SCROLL_RIGHT: 1,
@@ -258,6 +263,7 @@ class Client:
         self.gold = None
         self.hp = None
         self.items = {}
+        self.container = {}  # slot -> sprite of the open body, chest or shop
         self.citem = None  # item held on the mouse cursor: (sprite, flags) or None
         self.text = []
         self.exit_reason = None
@@ -488,6 +494,14 @@ class Client:
                 self.items[slot] = (sprite, flags)
             else:
                 self.items.pop(slot, None)
+        elif c == SV_CONTAINER:
+            sprite = struct.unpack_from("<I", buf, p + 2)[0]
+            if sprite:
+                self.container[buf[p + 1]] = sprite
+            else:
+                self.container.pop(buf[p + 1], None)
+        elif c == SV_CONCNT and not buf[p + 1]:
+            self.container = {}
         elif c == SV_SETCITEM:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
@@ -621,6 +635,21 @@ class Client:
         """Is our character in combat, so it doesn't regenerate: 0 no, 1 yes, 2 against players (EXT_SV_COMBAT)."""
         states = [p[0] for sub, p in self.ext if sub == EXT_SV_COMBAT]
         return states[-1] if states else 0
+
+    def loot(self, kind: int, payload: bytes = b""):
+        """EXT_CL_LOOT: 0 switches, 1 bodies near, 2 take, 3 take all, 4 look (docs/looting.md)."""
+        self.send_ext(EXT_CL_LOOT, bytes([kind]) + payload)
+
+    def loot_answers(self, kind: int) -> list:
+        return [p[1:] for sub, p in self.ext if sub == EXT_SV_LOOT and p[0] == kind]
+
+    def use(self, x: int, y: int):
+        """Walk to (x, y) and use what is there."""
+        self.send(struct.pack("<BHH", CL_USE, x, y))
+
+    def take_fast(self, slot: int):
+        """From the open container straight into the backpack."""
+        self.send(bytes([CL_CONTAINER_FAST, slot]))
 
     def ask_item_impact(self, slot: int, tag: int = 0):
         """Ask what equipping the item in inventory slot `slot` (or
