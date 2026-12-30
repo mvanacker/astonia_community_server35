@@ -10,10 +10,12 @@ Each NPC is a driver with a `switch` over a state saved on the player (`gwendy_s
 
 **The drivers stay the only place with quest logic.** The window doesn't have its own dialogue tree. The server plays the driver and catches what it says:
 
-- *Open*: the NPC gets private `NT_CHAR` messages until it has nothing more to say, so the whole briefing lands in the window at once instead of a line per 5 seconds.
+- *Open*: if the NPC is walking or casting, the server waits up to 3 seconds. Then the NPC gets private `NT_CHAR` messages until it has nothing more to say, so the whole briefing lands in the window at once instead of a line per 5 seconds.
 - *A choice* is one of: a word the driver already knows, sent as if typed (`NT_TEXT`); an item from the player's cursor or backpack, handed over as by hand (`NT_GIVE`); an old quest opened again (`questlog_reopen()`); or farewell. After each, the driver is played until it is quiet, and what it said is the next page.
 - The driver's hook is one test, `dlg_talking(cn, co)`: while the window plays this NPC for this player, the "once every 5 seconds" and "busy with someone else" pauses don't apply.
 - Everything happens inside one tick on a message queue of its own, so other players' messages can't mix in.
+
+The code is `src/dialogue.c`.
 
 **A table (`src/dialogue_table.c`) says what the driver can't be asked without side effects**: which states belong to which quest, what is handed in where, and goal, reward and choice labels. Markers and choices come from it. `tests/unit/dialogue_test.c` plays the real drivers in every state against the table, so the two can't drift apart.
 
@@ -24,12 +26,13 @@ What the player sees and what happens when:
 - **After handing in**: the thanks and, if there is one, the next quest's briefing on the same page.
 - **Done quests** the quest log can reopen: "Is there old work I could do again?", then the quest (or a page of up to 4). Same rules as in the quest log (10 times, one per series), less exp each time, no gold.
 - **Quests that depend on others**: the driver stays silent as before; no marker, and no offer.
-- **Level**: drivers that check a level keep doing so. The others start their quest at any level, as today; the marker then carries a "below the recommended level" bit, and the quest box the level range from the quest log. Whether a quest should wait for its level is one switch, `QUEST_LEVEL_CHECK` in questlog.h (off): the drivers ask `questlog_level_ok()` before they start a quest, and so do the markers.
+- **Level**: early quests stay open at any level (decided by the user 2026-12-30); only Kelly (22, 56) and Thomas (19) look at the level, as before. Below the quest log's recommended level the marker carries a bit, so the client can draw a duller exclamation mark, and the quest box has the level range.
 - **Walking away** more than 12 tiles, losing sight, dying, logging out or changing area closes the window. Nothing is lost: the state is where the driver left it.
 - **Fights**: talking never protects or stops you. Losing hitpoints closes the window.
 - **Two players at once**: every player has their own window and the NPC serves both; without a window the old rule stays (one listener at a time).
 - **Merchants**: a click opens the store at once, with no page in between.
-- **NPCs whose words need a name or amount** (bank, trader, club master, arena managers): marker only for now, they stay typed. Their windows need input fields.
+- **Words the NPC marks** in its text (colour 4: "advice", "Aye", Ruby's modifiers) become choices by themselves. That covers James, Sir Jones, Ruby, the Governor and the professors without a line of data; a word that isn't marked stays a secret.
+- **NPCs whose words need a name or amount** (bank, trader, club master, arena managers, Maren), and the Gatekeeper: marker only for now, they stay typed. Their windows need input fields.
 
 Markers, highest first: question mark (can hand in), exclamation mark (has quest text you haven't heard), waiting (your quest is open), bag (merchant), useful, none. James and Thomas get the exclamation mark although the quest is handed in elsewhere, since that is where it starts.
 
@@ -95,4 +98,4 @@ Never offered by the window, on purpose:
 - Maren: "unlearn" and a skill. Bank, trader, clubs and arenas: their words with names and amounts.
 - "trade" said to a merchant by name still works.
 - Outside these two areas: the four demon names below Aston (below_aston.c), the lizard greeting and dice names (nomad.c), bribes, threats and passes of Exkordon's guards (exkordon.c), "thousand gold" and "five thousand silver" (brannington.c), "pay 10000g" (caligar.c), the chatter of the fire army (fdemon.c), Yendor and the shrines (random.c), the words of the warped world (warped.c), and the riddle words of the Labyrinth (lab1.c to lab5.c). Keep them out of the tables when those areas get windows.
-- Dead words in the code: "promise", "word", "oath" (cameron.c), "list", "money" (aston.c), and "account" at the bank, which the greeting even advertises.
+- Dead words: "promise", "word", "oath" (cameron.c), "list" and "money" (aston.c) are in the word lists, but nothing answers them.

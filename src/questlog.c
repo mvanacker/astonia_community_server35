@@ -175,6 +175,20 @@ int questlog_scale(int cnt, int ex) {
     }
 }
 
+static int quest_reward(int cn, int qnr, int cnt) {
+    int val;
+
+    val = questlog_scale(cnt, questlog[qnr].exp);
+
+    // scale down by level for those rushing ahead
+    if (ch[cn].level > 44) val = min(level_value(ch[cn].level) / 6, val);
+    else if (ch[cn].level > 19) val = min(level_value(ch[cn].level) / 4, val);
+    else if (ch[cn].level > 4) val = min(level_value(ch[cn].level) / 2, val);
+    else val = min(level_value(ch[cn].level), val);
+
+    return val;
+}
+
 int questlog_done(int cn, int qnr) {
     struct quest *quest;
     int cnt, val;
@@ -190,13 +204,7 @@ int questlog_done(int cn, int qnr) {
     cnt = quest[qnr].done++;
     quest[qnr].flags = QF_DONE;
 
-    val = questlog_scale(cnt, questlog[qnr].exp);
-
-    // scale down by level for those rushing ahead
-    if (ch[cn].level > 44) val = min(level_value(ch[cn].level) / 6, val);
-    else if (ch[cn].level > 19) val = min(level_value(ch[cn].level) / 4, val);
-    else if (ch[cn].level > 4) val = min(level_value(ch[cn].level) / 2, val);
-    else val = min(level_value(ch[cn].level), val);
+    val = quest_reward(cn, qnr, cnt);
 
     give_exp(cn, val);
     if (questlog[qnr].exp > 0) dlog(cn, 0, "Received %d exp for doing quest %s for the %d. time (nominal value %d exp)", val, questlog[qnr].name, (cnt + 1), questlog[qnr].exp);
@@ -699,4 +707,50 @@ void destroy_item_byID(int cn, int ID) {
     }
 
     destroy_item_from_body(cn, ID);
+}
+
+// ---- for the dialogue window and the markers ----
+
+static int known(int qnr) {
+    return qnr >= 0 && qnr < (int)(sizeof(questlog) / sizeof(questlog[0]));
+}
+
+char *questlog_name(int qnr) {
+    return known(qnr) ? questlog[qnr].name : "";
+}
+
+void questlog_levels(int qnr, int *minlevel, int *maxlevel) {
+    *minlevel = known(qnr) ? questlog[qnr].minlevel : 0;
+    *maxlevel = known(qnr) ? questlog[qnr].maxlevel : 0;
+}
+
+int questlog_isopen(int cn, int qnr) {
+    struct quest *quest;
+
+    if (!known(qnr) || !(quest = set_data(cn, DRD_QUESTLOG_PPD, sizeof(struct quest) * MAXQUEST))) return 0;
+
+    return quest[qnr].flags == QF_OPEN;
+}
+
+int questlog_exp(int cn, int qnr) {
+    return known(qnr) ? quest_reward(cn, qnr, questlog_count(cn, qnr)) : 0;
+}
+
+// The quests of a series share one state, so only one of them can be open.
+int questlog_can_reopen(int cn, int qnr) {
+    static const int series[][4] = {{1, 2, 3, 4}, {7, 8, 7, 8}, {10, 11, 12, 12}};
+    struct quest *quest;
+    int n, i, member;
+
+    if (!known(qnr) || !(questlog[qnr].flags & QLF_REPEATABLE)) return 0;
+    if (!(quest = set_data(cn, DRD_QUESTLOG_PPD, sizeof(struct quest) * MAXQUEST))) return 0;
+    if (quest[qnr].done > 9 || quest[qnr].flags != QF_DONE) return 0;
+
+    for (n = 0; n < (int)(sizeof(series) / sizeof(series[0])); n++) {
+        for (i = member = 0; i < 4; i++) member |= series[n][i] == qnr;
+        for (i = 0; member && i < 4; i++) {
+            if (quest[series[n][i]].flags & QF_OPEN) return 0;
+        }
+    }
+    return 1;
 }

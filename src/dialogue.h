@@ -1,0 +1,107 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Dialogue window and quest markers (Astonia 4), see docs/dialogue.md for the
+ * design and docs/protocol.md for the messages.
+ *
+ * dialogue_table.c: which states of an NPC belong to which quest, and the marker
+ * that follows from them. dialogue.c: the window. It plays the NPC's own driver
+ * and catches what it says, so there is no quest logic here.
+ */
+
+#ifndef DIALOGUE_H
+#define DIALOGUE_H
+
+// markers above heads, on the wire
+#define DLG_MARK_NONE 0
+#define DLG_MARK_QUEST 1 // has quest text the player hasn't heard: exclamation mark
+#define DLG_MARK_HANDIN 2 // the quest can be handed in: question mark
+#define DLG_MARK_WAITING 3 // the player is working on the quest
+#define DLG_MARK_MERCHANT 4 // bag
+#define DLG_MARK_USEFUL 5 // not a quest giver at the moment, but worth talking to
+
+#define DLG_MARKF_LEVEL 1 // the quest is meant for a higher level
+
+// why a window closed, on the wire
+#define DLG_CLOSE_AWAY 1 // too far away
+#define DLG_CLOSE_SIGHT 2 // they can't see each other
+#define DLG_CLOSE_FIGHT 3 // the player got hurt
+#define DLG_CLOSE_GONE 4 // the player or the NPC left or died
+#define DLG_CLOSE_CHOICE 5 // farewell
+#define DLG_CLOSE_TRADE 6 // it is a merchant, the store opens instead
+#define DLG_CLOSE_BUSY 7 // the NPC is doing something else
+#define DLG_CLOSE_NOTHING 8 // no window for this character: do what a click did before
+
+// choice types, on the wire (for the client's icon)
+#define DLG_CHOICE_WORD 1 // says a word to the NPC
+#define DLG_CHOICE_GIVE 2 // hands over an item
+#define DLG_CHOICE_AGAIN 3 // tell me again
+#define DLG_CHOICE_REOPEN 4 // do an old quest again
+#define DLG_CHOICE_OLDWORK 5 // shows the old quests to choose from
+#define DLG_CHOICE_BYE 6
+
+#define DLG_MAX_CHOICES 4
+
+struct dlg_quest {
+    int driver; // CDR_ of the NPC
+    int qnr;
+    int from; // first state that leads to the quest
+    int open; // the state whose text starts the quest, the last one where a condition can hold it back
+    int wait; // the quest is told, the NPC waits
+    int last; // last state that belongs to the quest, if after wait
+    int skip; // where the driver goes if the quest is done already, 0: it doesn't check
+    int item; // IID of what is handed in, 0: nothing
+    int give_from, give_to; // states in which the driver takes it
+    int money; // silver, paid the first time only
+    char *goal;
+    char *reward; // besides exp and money
+    char *give; // label of the choice that hands it in
+};
+
+// The marker of character npc for player cn, and DLG_MARKF_ flags.
+int dlg_marker(int cn, int npc, int *flags);
+
+// The saved state cn has with this kind of NPC, NULL if the table doesn't know them.
+int *dlg_state(int cn, int driver);
+// When the NPC last saw cn (for greetings), NULL if it doesn't keep track.
+int *dlg_seen_timer(int cn, int driver);
+
+// Row nr of an NPC's quests, NULL after the last one.
+const struct dlg_quest *dlg_quest_row(int driver, int nr);
+// The row whose states include the one cn is in, NULL if none.
+const struct dlg_quest *dlg_current(int cn, int driver);
+// Does something else have to happen before the NPC talks about this quest?
+int dlg_blocked(int cn, const struct dlg_quest *q);
+// Can cn finish the quest by talking (no item to hand in)?
+int dlg_ready(int cn, const struct dlg_quest *q);
+// How far along cn is with the quest's goal.
+void dlg_progress(int cn, const struct dlg_quest *q, int *have, int *need);
+// Would the driver take the quest's item in this state?
+int dlg_takes(const struct dlg_quest *q, int state);
+// The state before an NPC's last line, to hear that line again, -1 if there is none.
+int dlg_last_line(int driver, int state);
+// The word that makes an NPC without quests explain itself, NULL if they have no window.
+char *dlg_opener(int driver);
+// Does the NPC have stories to repeat in this state?
+int dlg_stories(int driver, int state);
+
+// ---- the window (dialogue.c) ----
+
+struct dlg_session;
+
+// A message from the client (EXT_CL_DIALOG).
+void dialogue_receive(int nr, const unsigned char *data, int len);
+// Once per tick for each player, before the map is sent. May remove the player.
+void dialogue_tick(int nr);
+// After the map: tell the client about changed markers.
+void dialogue_send_markers(int nr);
+
+// For the drivers: is NPC cn being played for player co right now? Then the
+// pauses between lines and "busy with someone else" don't apply.
+int dlg_talking(int cn, int co);
+// For talk.c: cn says something. Returns 1 if it stays in the window.
+int dlg_capture(int cn, const char *text);
+// For talk.c: cn gets a system message.
+void dlg_note(int cn, const char *text);
+
+#endif

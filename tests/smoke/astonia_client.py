@@ -75,8 +75,12 @@ CL_SWAP = 3
 EXT_SV_ITEMIMPACT = 3
 EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
 EXT_CL_ITEMIMPACT = 2
+EXT_CL_DIALOG = 4  # dialogue window (src/dialogue.h, docs/protocol.md)
+EXT_SV_MARKER = 8
+EXT_SV_DIALOG = 9
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
+CL_GIVE = 25
 CL_DROP = 5
 CL_TEXT = 8
 CL_RAISE = 15
@@ -128,6 +132,40 @@ def parse_item_impact(p: bytes) -> dict:
         sit, enemies, dn, dw, tn, tw = struct.unpack_from("<BBiiii", p, 6 + 18 * i)
         rows.append({"situation": sit, "enemies": enemies, "dealt_now": dn, "dealt_new": dw, "taken_now": tn, "taken_new": tw})
     return {"slot": slot, "tag": tag, "status": status, "level": level, "rows": rows}
+
+
+def parse_dialog(p: bytes) -> dict:
+    """EXT_SV_DIALOG: a page of the dialogue window, or its end (docs/protocol.md)."""
+    pos = 0
+
+    def get(fmt):
+        nonlocal pos
+        vals = struct.unpack_from("<" + fmt, p, pos)
+        pos += struct.calcsize("<" + fmt)
+        return vals if len(vals) > 1 else vals[0]
+
+    def text(fmt="B"):
+        nonlocal pos
+        n = get(fmt)
+        pos += n
+        if pos > len(p):
+            raise ValueError("EXT_SV_DIALOG string past the end")
+        return p[pos - n:pos].decode("latin-1")
+
+    kind, wid = get("BI")
+    if kind == 2:
+        return {"kind": "close", "id": wid, "reason": get("B")}
+    out = {"kind": "page", "id": wid, "page": get("H"), "cn": get("H"), "text": text("H"), "quests": [], "choices": []}
+    for _ in range(get("B")):
+        q = dict(zip(("qnr", "state", "minlevel", "maxlevel", "exp", "money", "have", "need"), get("BBBBIIBB")))
+        q["title"], q["goal"], q["reward"] = text(), text(), text()
+        out["quests"].append(q)
+    for _ in range(get("B")):
+        nr, type_ = get("BB")
+        out["choices"].append({"nr": nr, "type": type_, "label": text()})
+    if pos != len(p):
+        raise ValueError("EXT_SV_DIALOG with %d bytes, %d parsed" % (len(p), pos))
+    return out
 
 
 def parse_area(p: bytes) -> dict:
@@ -615,6 +653,42 @@ class Client:
                 raise ValueError("EXT_SV_WORN with length %d for %d items" % (len(p), len(slots)))
             return dict(zip(slots, struct.unpack_from("<%dI" % len(slots), p, 4)))
         return None
+
+    def subscribe_dialog(self, features: int = 3):
+        """Ask for markers (1) and dialogue windows (2)."""
+        self.send_ext(EXT_CL_DIALOG, bytes([0, features]))
+
+    def marker(self, cn: int) -> int:
+        """The marker above character cn (0: none)."""
+        for sub, p in reversed(self.ext):
+            if sub == EXT_SV_MARKER and struct.unpack_from("<H", p)[0] == cn:
+                return p[2]
+        return 0
+
+    def dialogs(self) -> list:
+        """Every EXT_SV_DIALOG received so far, parsed, oldest first."""
+        return [parse_dialog(p) for sub, p in self.ext if sub == EXT_SV_DIALOG]
+
+    def _next_dialog(self, payload: bytes, timeout: float):
+        n = len(self.dialogs())
+        self.send_ext(EXT_CL_DIALOG, payload)
+        self.wait_for(lambda: len(self.dialogs()) > n, timeout)
+        return (self.dialogs()[n:] or [None])[-1]
+
+    def open_dialog(self, cn: int, timeout: float = 5):
+        """Click a character: the first page, or the close that answers it; None if nothing came."""
+        return self._next_dialog(struct.pack("<BH", 1, cn), timeout)
+
+    def choose(self, page: dict, label: str, timeout: float = 5):
+        """Take the choice whose label contains the text."""
+        for c in page["choices"]:
+            if label in c["label"]:
+                return self._next_dialog(struct.pack("<BIHB", 2, page["id"], page["page"], c["nr"]), timeout)
+        raise ValueError("no choice %r in %r" % (label, page["choices"]))
+
+    def give(self, cn: int):
+        """Hand the item on the cursor to character cn (walks there)."""
+        self.send(struct.pack("<BH", CL_GIVE, cn))
 
     def ask_item_impact(self, slot: int, tag: int = 0):
         """Ask what equipping the item in inventory slot `slot` (or

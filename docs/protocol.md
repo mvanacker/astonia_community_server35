@@ -36,6 +36,9 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 3 | `EXT_SV_ITEMIMPACT`: item-impact numbers | |
 | 4 | `EXT_SV_AREA`: area pre-connect, exit hints and the view-only connection (see "Area pre-connect") | |
 | 5 | `EXT_SV_WORN`: what a player character in view wears | |
+| 4 | | `EXT_CL_DIALOG`: dialogue window: subscribe, open, choose, close |
+| 8 | `EXT_SV_MARKER`: marker above a character in view | |
+| 9 | `EXT_SV_DIALOG`: dialogue window: a page, or close it | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -148,6 +151,75 @@ Each row:
 Units: POWERSCALE, 1000 = 1 hitpoint per second. Damage taken is after armor and before the magic shield (the shield is a pool that empties, not a rate). For a backpack or cursor item, "with the item" means put on where equipping it would put it (the first free place that fits, else the first place that fits), with what is there taken off, and a shield or two-handed weapon that blocks it too. For a worn item (slot 0-11), "with the item" means with it taken off. Spells (12-29) answer status 2.
 
 The models (all in `src/itemimpact.c`, one function each so they can be tuned): the monster is the random dungeon's level-scaled monster (`build_enemy()` in `random.c`) at the player's level; the pack is 3 of them, one in front and two at your sides (side attackers get the position bonus, your surround hits reach the two at your sides); the PvP opponent is the player as they are now. Fights are melee only, back to back swings at normal speed mode, full rage for builds with rage, lit ground, no spells, no regeneration. The server answers at most 4 requests per player per tick.
+
+### Dialogue window and markers (`EXT_CL_DIALOG` 4, `EXT_SV_MARKER` 8, `EXT_SV_DIALOG` 9)
+
+Design and reasons are in docs/dialogue.md, the code in `src/dialogue.c` and `src/dialogue_table.c`. Nothing is sent to a client that didn't subscribe. All values are little-endian. A string is its length (u8, or u16 where noted) and that many bytes in Latin-1, without a zero and without colour codes. Read by position and ignore extra bytes at the end.
+
+`EXT_CL_DIALOG` (client to server), by the first byte:
+
+| Kind | Size | Fields |
+|---|---|---|
+| 0 subscribe | 2 | kind u8, features u8 (bit 0: markers, bit 1: windows). Send it after every login and area change (at `SV_LOGINDONE`); the server starts from "nothing told yet" |
+| 1 open | 3 | kind u8, `cn` u16: the player clicked this character |
+| 2 choose | 8 | kind u8, window id u32, page u16, choice u8. Ignored if the page isn't the current one, so a double click is harmless |
+| 3 close | 5 | kind u8, window id u32: the player closed the window |
+
+`EXT_SV_MARKER` (server to client), 4 bytes: `cn` u16, marker u8, flags u8. Sent when it changes, for characters the map shows; compared every 6 ticks. A character without a message has marker 0, and `SV_NAME` for a character resets it to 0 (character numbers are reused).
+
+| Marker | Meaning |
+|---|---|
+| 0 | none |
+| 1 | quest: has quest text you haven't heard (exclamation mark) |
+| 2 | can be handed in now (question mark) |
+| 3 | you are working on this NPC's quest |
+| 4 | merchant (bag) |
+| 5 | useful in another way (Ruby, bank, professors, Maren and so on) |
+
+Flag bit 0, with marker 1: the player is below the quest's recommended level.
+
+`EXT_SV_DIALOG` (server to client), by the first byte:
+
+Kind 1, a page. It replaces the page before; the first one for a new id opens the window.
+
+| Type | Field |
+|---|---|
+| u8 | kind, 1 |
+| u32 | window id |
+| u16 | page, counts up |
+| u16 | `cn` of the NPC |
+| string (u16 length) | text, lines separated by `\n`. May be empty (the list of old quests) |
+| u8 | number of quests, 0 or 1 today, and for each: |
+| u8 | - quest number, as in `SV_QUESTLOG` |
+| u8 | - state, as a marker: 1, 2 or 3 |
+| u8, u8 | - recommended level, from and to |
+| u32 | - exp for you, now |
+| u32 | - gold for you, in silver (100 = 1G) |
+| u8, u8 | - progress: have, need |
+| string | - title |
+| string | - goal |
+| string | - other reward, may be empty |
+| u8 | number of choices, 1 to 4, and for each: |
+| u8 | - number to send back |
+| u8 | - type: 1 say a word, 2 hand over an item, 3 tell me again, 4 do an old quest again, 5 list the old quests, 6 farewell |
+| string | - label |
+
+Kind 2, close: kind u8, window id u32, reason u8.
+
+| Reason | Meaning |
+|---|---|
+| 1 | too far away: opening needs 10 tiles, staying 12. The client walks closer first |
+| 2 | out of sight |
+| 3 | the player got hurt |
+| 4 | the NPC or the player left or died |
+| 5 | farewell |
+| 6 | a merchant: the store opens instead, by the old messages. The player has to stand still |
+| 7 | the NPC is walking or busy, try again |
+| 8 | no window for this character: do what a click did before |
+
+An open that fails is answered with a close and a new window id, so every open gets exactly one page or close (after up to 3 seconds while the NPC finishes a step). An area change or logout ends the window without a message.
+
+What the NPC says for the first time also arrives as normal chat text (`SV_TEXT`), so a client may want to hide lines in the chat that it shows in the window. Repeated lines only come in the page.
 
 ## Area changes
 

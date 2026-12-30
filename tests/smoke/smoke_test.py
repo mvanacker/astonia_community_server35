@@ -113,6 +113,56 @@ def worn_items():
     logout(watcher)
 
 
+def meet_lydia(name):
+    """Log in one of the test's god characters and walk up to Lydia (area 1)."""
+    c = ac.Client(HOST, name, PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)
+    c.say("/create treasure_11")  # her potion, on the cursor
+    check(c.wait_for(lambda: c.citem is not None, 5), "%s has the potion" % name)
+    c.say("/goto 103 129")
+    check(c.wait_for(lambda: c.find_character("Lydia") is not None, 10), "%s sees Lydia" % name)
+    return c, (c.find_character("Lydia") or {"cn": 0})["cn"]
+
+
+def dialogue():
+    """Lydia's quest (docs/dialogue.md) twice: only through the window's
+    choices, and only by typing and handing over, which gets no window or
+    marker messages at all."""
+    said = lambda c, text: any(text in line for line in c.text)
+    chatter = lambda c: [sub for sub, _ in c.ext if sub in (ac.EXT_SV_MARKER, ac.EXT_SV_DIALOG)]
+
+    c, lydia = meet_lydia("Dialogtest")
+    c.subscribe_dialog()
+    check(c.wait_for(lambda: c.marker(lydia) == 2, 5), "Lydia's marker says the potion can be handed in (%d)" % c.marker(lydia))
+    page = c.open_dialog(lydia)
+    if check(page and page["kind"] == "page", "clicking Lydia opens a window (%r)" % page):
+        check("my head" in page["text"] and "fled west" in page["text"], "with her whole briefing")
+        check(page["quests"] and page["quests"][0]["title"] == "Lydia's Potion" and page["quests"][0]["have"] == 1, "and the quest: %r" % page["quests"])
+        page = c.choose(page, "Hand over the potion")
+        check(page and page["kind"] == "page" and "feels so much better" in page["text"], "handing in gets her thanks (%r)" % page)
+        check(said(c, "feels so much better"), "which she also says aloud")
+        check(c.wait_for(lambda: c.marker(lydia) == 0, 5), "her marker goes (%d)" % c.marker(lydia))
+        page = c.choose(page, "Farewell")
+        check(page and page["kind"] == "close" and page["reason"] == 5, "farewell closes the window")
+        page = c.open_dialog(lydia)
+        if check(page and page["kind"] == "page", "it opens again"):
+            c.say("/goto 125 150")
+            check(c.wait_for(lambda: c.dialogs()[-1]["kind"] == "close", 5), "leaving closes the window (%r)" % c.dialogs()[-1])
+    check(c.open_dialog(60000)["reason"] == 8, "nobody there: no window")
+    logout(c)
+
+    c, lydia = meet_lydia("Typetest")
+    check(c.wait_for(lambda: said(c, "fled west"), 60), "Lydia tells her story line by line")
+    c.text.clear()
+    c.say("Lydia, repeat")
+    check(c.wait_for(lambda: said(c, "horrible headache"), 20), "and again when asked to repeat")
+    c.give(lydia)
+    check(c.wait_for(lambda: said(c, "feels so much better"), 20), "takes the potion")
+    check(not chatter(c), "a client that didn't subscribe gets no markers or windows (%r)" % chatter(c))
+    logout(c)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -527,6 +577,7 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     worn_items()
+    dialogue()
     daylight(255)
     preconnect()
     daylight(0)

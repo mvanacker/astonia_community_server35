@@ -25,10 +25,13 @@
 #define EXT_SV_ITEMIMPACT 3 // item-impact tooltip numbers (Phase 2)
 #define EXT_SV_AREA 4 // smooth area transitions, if the server needs to say more (Phase 2)
 #define EXT_SV_WORN 5 // what a player character in view wears (worn.h)
+#define EXT_SV_MARKER 8 // quest marker above a character in view (dialogue.h)
+#define EXT_SV_DIALOG 9 // dialogue window: a page, or close it (dialogue.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
 #define EXT_CL_ITEMIMPACT 2 // ask for the impact of an item
+#define EXT_CL_DIALOG 4 // dialogue window: subscribe, open, choose, close (dialogue.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below
 // protocol 4. Returns 1 if sent.
