@@ -96,6 +96,11 @@ CREATE TABLE preconnect (
   created int(11) NOT NULL,
   expires int(11) NOT NULL,
   used tinyint(4) NOT NULL default 0,
+  light int(11) NOT NULL default 0,
+  x0 int(11) NOT NULL default 0,
+  y0 int(11) NOT NULL default 0,
+  x1 int(11) NOT NULL default 0,
+  y1 int(11) NOT NULL default 0,
   PRIMARY KEY (ID),
   UNIQUE KEY pass (pass),
   KEY expires (expires)

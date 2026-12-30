@@ -18,12 +18,17 @@ int pc_may_pass(const struct pc_exit *e, const struct pc_who *w) {
     return 1;
 }
 
+static int exit_dist(const struct pc_exit *e, const struct pc_who *w) {
+    int dx = abs(e->x - w->x), dy = abs(e->y - w->y);
+
+    return dx > dy ? dx : dy;
+}
+
 int pc_pick_exit(const struct pc_exit *exits, int count, const struct pc_who *w, int radius) {
     int n, d, best = -1, bestd = radius + 1;
 
     for (n = 0; n < count; n++) {
-        d = abs(exits[n].x - w->x);
-        if (abs(exits[n].y - w->y) > d) d = abs(exits[n].y - w->y);
+        d = exit_dist(exits + n, w);
         if (d >= bestd) continue;
         if (!pc_may_pass(exits + n, w)) continue;
         best = n;
@@ -47,11 +52,11 @@ void pc_group_exits(struct pc_exit *exits, int count) {
 }
 
 // a passage: the bounding box of its exits, and the border it lies on
-#define SIDE_NONE 0
-#define SIDE_W 1
-#define SIDE_E 2
-#define SIDE_N 3
-#define SIDE_S 4
+#define SIDE_NONE PC_SIDE_NONE
+#define SIDE_W PC_SIDE_W
+#define SIDE_E PC_SIDE_E
+#define SIDE_N PC_SIDE_N
+#define SIDE_S PC_SIDE_S
 
 struct box {
     int x0, y0, x1, y1;
@@ -165,6 +170,53 @@ int pc_pair_exits(struct pc_exit *exits, int count, int own_area, const struct p
     return cnt;
 }
 
+int pc_passage(const struct pc_exit *exits, int count, int n, struct pc_box *b) {
+    struct box a = {0, 0, 0, 0};
+    int m, k;
+
+    for (m = k = 0; m < count; m++)
+        if (exits[m].group == exits[n].group) box_add(&a, exits[m].x, exits[m].y, !k++);
+    b->x0 = a.x0;
+    b->y0 = a.y0;
+    b->x1 = a.x1;
+    b->y1 = a.y1;
+    return box_side(&a);
+}
+
+int pc_pick_hint(const struct pc_exit *exits, int count, const struct pc_who *w) {
+    int n, d, near = pc_pick_exit(exits, count, w, PC_RADIUS), best = -1, bestd = 0;
+
+    for (n = 0; n < count; n++) {
+        if (!exits[n].paired) continue;
+        d = exit_dist(exits + n, w);
+        if (d > PC_SEAM_RADIUS || !pc_may_pass(exits + n, w)) continue;
+        if (best >= 0 && d >= bestd) continue;
+        best = n;
+        bestd = d;
+    }
+    if (best < 0) return near;
+    if (near >= 0 && !exits[near].paired && exit_dist(exits + near, w) <= PC_DOOR_RADIUS && exit_dist(exits + near, w) < bestd) return near;
+    return best;
+}
+
+void pc_eye(const struct pc_box *b, int x, int y, int *ex, int *ey) {
+    *ex = x < b->x0 ? b->x0 : x > b->x1 ? b->x1 : x;
+    *ey = y < b->y0 ? b->y0 : y > b->y1 ? b->y1 : y;
+}
+
+int pc_torch(int strength, int x, int y, int eye_x, int eye_y, int tx, int ty) {
+    int own = (tx - x) * (tx - x) + (ty - y) * (ty - y), eye = (tx - eye_x) * (tx - eye_x) + (ty - eye_y) * (ty - eye_y);
+
+    if (strength < 1) return 0;
+    return strength / ((own > eye ? own : eye) + 1);
+}
+
+int pc_carry_ticks(int left, int since, int ticks_per_second, int longest) {
+    if (left > longest) left = longest;
+    if (since > 0) left = since > longest / ticks_per_second ? 0 : left - since * ticks_per_second;
+    return left > 0 ? left : 0;
+}
+
 void pc_arrival(const struct pc_exit *e, int *x, int *y) {
     int ax = e->x + e->dx, ay = e->y + e->dy;
 
@@ -242,7 +294,7 @@ static int put32(unsigned char *p, unsigned int v) {
     return 4;
 }
 
-int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, unsigned int server, int port, int x, int y, const char *pass, int ex, int ey, int dx, int dy, int flags) {
+int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, unsigned int server, int port, int x, int y, const char *pass, int ex, int ey, int dx, int dy, int flags, const struct pc_box *box, int side) {
     int p = 0;
 
     buf[p++] = PC_KIND_HINT;
@@ -260,8 +312,20 @@ int pc_encode_hint(unsigned char *buf, unsigned int id, int area, int mirror, un
     p += put16(buf + p, dx); // seam offset, signed: next area minus this one
     p += put16(buf + p, dy);
     buf[p++] = flags;
+    p += put16(buf + p, box->x0); // the passage: every tile that leads across, and the border it lies on
+    p += put16(buf + p, box->y0);
+    p += put16(buf + p, box->x1);
+    p += put16(buf + p, box->y1);
+    buf[p++] = side;
 
     return p;
+}
+
+int pc_decode_pos(const unsigned char *p, int len, int *x, int *y) {
+    if (len < 5 || p[0] != PC_CL_POS) return 0;
+    *x = (short)(p[1] | p[2] << 8);
+    *y = (short)(p[3] | p[4] << 8);
+    return 1;
 }
 
 int pc_encode_depart(unsigned char *buf, unsigned int id, int x, int y, int dir) {

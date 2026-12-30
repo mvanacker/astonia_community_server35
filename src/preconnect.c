@@ -29,13 +29,18 @@
  * Target area (the client's second connection):
  *   - a login with PRECONNECT_MAGIC carries the character name and the
  *     pass; the database thread checks and uses up the pass;
+ *   - at a paired exit the view follows the player (EXT_CL_AREA): its eye
+ *     is where he would arrive from where he is, and his own torch lights
+ *     what he looks at (its strength is in the pass, never taken from the
+ *     client);
  *   - an accepted viewer gets a placeholder character that is in ch[] (so
  *     the LOS and see code can look from it) but in neither the used list
  *     nor on the map: nothing ticks it, nothing sees it, nothing saves it.
  *     It stands on the arrival spot of the pass, and player_map() sends
  *     what a player there would see;
  *   - the connection is not counted as online, its input is thrown away
- *     (any byte only keeps it alive), and it is closed after a while, when
+ *     (any byte only keeps it alive, EXT_CL_AREA moves the eye along the
+ *     passage), and it is closed after a while, when
  *     idle, or when the character itself has arrived here.
  */
 
@@ -49,6 +54,7 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <zlib.h>
+#include <arpa/inet.h>
 #include <mysql/mysql.h>
 
 #include "server.h"
@@ -218,7 +224,8 @@ int preconnect_arrive(int cn) {
 struct pc_result {
     int type, nr, code;
     unsigned int serial, cID;
-    int x, y, vflags;
+    int x, y, vflags, light;
+    struct pc_box box;
 };
 
 static pthread_mutex_t result_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -244,7 +251,8 @@ struct pc_hint {
     int cn;
     unsigned int cID;
     int area, mirror, port, tx, ty, ex, ey;
-    int group, paired, dx, dy;
+    int group, paired, dx, dy, side, light;
+    struct pc_box box; // the passage, in this area
     unsigned int epoch;
     unsigned int server;
     char pass[PC_PASS_LEN + 1];
@@ -253,6 +261,7 @@ struct pc_hint {
 };
 
 static struct pc_hint hint[MAXPLAYER];
+static unsigned int checked_ID[MAXPLAYER]; // whom check_player() saw last in this slot
 static unsigned int hint_serial;
 
 static void random_bytes(unsigned char *buf, int len) {
@@ -277,7 +286,7 @@ static void send_cancel(int nr, struct pc_hint *h) {
 static void issue_hint(int nr, int cn, const struct pc_exit *e) {
     struct pc_hint *h = hint + nr;
     unsigned char rnd[PC_PASS_LEN];
-    char sql[512], esc[2 * sizeof(ch[0].name) + 1], opt[64];
+    char sql[640], esc[2 * sizeof(ch[0].name) + 1], opt[64];
     int server, port, mirror;
 
     if (realtime < h->quiet_until) return;
@@ -304,14 +313,26 @@ static void issue_hint(int nr, int cn, const struct pc_exit *e) {
     h->epoch = pairing_epoch;
     pc_make_pass(rnd, h->pass);
     h->since = realtime;
+    h->side = pc_passage(exits, nexits, e - exits, &h->box);
+    h->light = max(0, ch[cn].value[0][V_LIGHT]);
 
     snprintf(sql, sizeof(sql),
-             "insert into preconnect (pass,cID,name,from_area,to_area,to_mirror,x,y,ip,vflags,created,expires,used) "
-             "values ('%s',%u,'%s',%d,%d,%d,%d,%d,%u,%d,%d,%d,0)",
+             "insert into preconnect (pass,cID,name,from_area,to_area,to_mirror,x,y,ip,vflags,created,expires,used,light,x0,y0,x1,y1) "
+             "values ('%s',%u,'%s',%d,%d,%d,%d,%d,%u,%d,%d,%d,0,%d,%d,%d,%d,%d)",
              h->pass, ch[cn].ID, sql_esc(esc, sizeof(esc), ch[cn].name), areaID, h->area, h->mirror, h->tx, h->ty,
-             player[nr]->addr, (ch[cn].flags & CF_INFRAVISION) ? 1 : 0, time_now, time_now + PC_PASS_SECONDS);
+             player[nr]->addr, (ch[cn].flags & CF_INFRAVISION) ? 1 : 0, time_now, time_now + PC_PASS_SECONDS, h->light,
+             h->paired ? h->box.x0 + h->dx : h->tx, h->paired ? h->box.y0 + h->dy : h->ty,
+             h->paired ? h->box.x1 + h->dx : h->tx, h->paired ? h->box.y1 + h->dy : h->ty);
     snprintf(opt, sizeof(opt), "I %d %u", nr, h->id);
     db_preconnect(opt, sql);
+}
+
+// The view is lit by the torch he had when it was opened. He lit one or put
+// it out since: a new view, the client keeps the old one until that is there.
+static int light_changed(struct pc_hint *h, int cn) {
+    int light = max(0, ch[cn].value[0][V_LIGHT]);
+
+    return h->paired && realtime - h->since >= 2 && abs(light - h->light) > max(4, max(light, h->light) / 8);
 }
 
 static void check_player(int nr) {
@@ -332,11 +353,11 @@ static void check_player(int nr) {
     w.arch = (ch[cn].flags & CF_ARCH) ? 1 : 0;
     tp = get_data(cn, DRD_TRANSPORT_PPD, sizeof(struct transport_ppd));
     w.bran = (tp && (tp->seen & (1ull << 22))) ? 1 : 0;
-    best = pc_pick_exit(exits, nexits, &w, PC_RADIUS);
+    best = pc_pick_hint(exits, nexits, &w);
 
     if (h->state != HS_NONE) {
         // the same passage: keep the view (a paired passage has a spot per trap, all with one offset)
-        if (best >= 0 && exits[best].group == h->group && h->epoch == pairing_epoch && realtime - h->since < PC_HINT_SECONDS) return;
+        if (best >= 0 && exits[best].group == h->group && h->epoch == pairing_epoch && realtime - h->since < PC_HINT_SECONDS && !light_changed(h, cn)) return;
         send_cancel(nr, h);
     }
     if (best >= 0) issue_hint(nr, cn, exits + best);
@@ -359,7 +380,7 @@ static void hint_issued(struct pc_result *r) {
         h->state = HS_NONE;
         return;
     }
-    ext_send(nr, EXT_SV_AREA, buf, pc_encode_hint(buf, h->id, h->area, h->mirror, h->server, h->port, h->tx, h->ty, h->pass, h->ex, h->ey, h->dx, h->dy, h->paired ? PC_HINT_PAIRED : 0));
+    ext_send(nr, EXT_SV_AREA, buf, pc_encode_hint(buf, h->id, h->area, h->mirror, h->server, h->port, h->tx, h->ty, h->pass, h->ex, h->ey, h->dx, h->dy, PC_HINT_BOX | (h->paired ? PC_HINT_PAIRED : 0), &h->box, h->side));
     h->state = HS_SENT;
 }
 
@@ -390,6 +411,10 @@ struct pc_viewer {
     char name[sizeof(ch[0].name)];
     int cn; // placeholder character, while active
     int start, last_input; // realtime
+    struct pc_box box; // where the eye may be: the tiles he can arrive on
+    int px, py; // where the player is, in our coordinates
+    int light; // of his torch
+    int moved; // draw everything again: the light came with him
 };
 
 static struct pc_viewer viewer[MAXPLAYER];
@@ -490,6 +515,10 @@ static void viewer_checked(struct pc_result *r) {
     v->cn = cn;
     v->cID = r->cID;
     v->state = VS_ACTIVE;
+    v->box = r->box;
+    v->px = r->x;
+    v->py = r->y;
+    v->light = r->light;
     player[nr]->cn = cn;
     player[nr]->dist = DISTMAX;
     player[nr]->x = player[nr]->y = 0; // full map on the first tick
@@ -509,12 +538,53 @@ static int arrived(struct pc_viewer *v) {
     return 0;
 }
 
+// The only thing a view may say is where its player is. All else is dropped.
+static void viewer_input(int nr) {
+    struct pc_viewer *v = viewer + nr;
+    unsigned char *in = player[nr]->inbuf;
+    int p = 0, need, x, y;
+
+    while (p < player[nr]->in_len) {
+        if (in[p] == CL_TICKER) need = 5;
+        else if (in[p] == CL_EXT) need = player[nr]->in_len - p < 3 ? 3 : in[p + 2] + 3;
+        else {
+            p = player[nr]->in_len;
+            break;
+        }
+        if (need > player[nr]->in_len - p) {
+            if (need > (int)sizeof(player[nr]->inbuf)) p = player[nr]->in_len; // would never fit
+            break;
+        }
+        if (in[p] == CL_EXT && in[p + 1] == EXT_CL_AREA && pc_decode_pos(in + p + 3, in[p + 2], &x, &y) && v->state == VS_ACTIVE && (x != v->px || y != v->py)) {
+            v->px = x;
+            v->py = y;
+            if (v->light) v->moved = 1;
+        }
+        p += need;
+    }
+    remove_input(nr, p);
+}
+
+// The eye walks along the passage, a tile a tick (that costs a line of new
+// tiles, a jump costs the whole map).
+static void viewer_eye(struct pc_viewer *v) {
+    int x, y, cn = v->cn;
+
+    pc_eye(&v->box, v->px, v->py, &x, &y);
+    x = ch[cn].x + (x > ch[cn].x) - (x < ch[cn].x);
+    y = ch[cn].y + (y > ch[cn].y) - (y < ch[cn].y);
+    if (x == ch[cn].x && y == ch[cn].y) return;
+    if (x < 1 || x > MAXMAP - 2 || y < 1 || y > MAXMAP - 2 || (map[x + y * MAXMAP].flags & MF_MOVEBLOCK)) return;
+    ch[cn].x = x;
+    ch[cn].y = y;
+}
+
 void preconnect_viewer_tick(int nr) {
     struct pc_viewer *v = viewer + nr;
 
     // a viewer sends nothing but keep-alives: take any byte as one, act on none
     if (player[nr]->in_len) {
-        player[nr]->in_len = 0;
+        viewer_input(nr);
         player[nr]->lastcmd = ticker;
         v->last_input = realtime;
     }
@@ -542,10 +612,63 @@ void preconnect_viewer_tick(int nr) {
     // the placeholder is not on the map, so reset_los() never refreshes
     // its view when a door opens: rebuild it now and then
     if ((ticker + nr) % 8 == 0) reset_los_for_char(v->cn);
+    viewer_eye(v);
+}
+
+int preconnect_view_moved(int nr) {
+    int moved = viewer[nr].moved;
+
+    viewer[nr].moved = 0;
+    return moved;
+}
+
+int preconnect_view_light(int nr, int x, int y) {
+    struct pc_viewer *v = viewer + nr;
+
+    return pc_torch(v->light, v->px, v->py, ch[v->cn].x, ch[v->cn].y, x, y);
 }
 
 void preconnect_viewer_closed(int nr) {
     viewer_free(nr);
+}
+
+// ----- early logins (target area) -----
+
+// The client connects for the real login while its player still walks up to
+// the border, and hands in name and password then. Checking a password
+// takes longer than all the rest of a login, so it is done now and the
+// login itself only has to look the answer up. Nothing else happens: no
+// character is touched and the client is told nothing.
+void preconnect_early(int nr, const char *name, char *password) {
+    char opt[80];
+    const char *p;
+    int n, cnt = 0;
+
+    for (p = name; *p; p++)
+        if (!isalpha(*p)) break;
+    if (*p || !*name) {
+        player_client_exit(nr, "Character name or password wrong.");
+        return;
+    }
+    if (!player[nr]->early_first) {
+        for (n = 1; n < MAXPLAYER; n++)
+            if (player[n] && player[n]->state == ST_CONNECT && player[n]->early_first) cnt++;
+        if (cnt >= PC_MAX_VIEWERS) {
+            player_client_exit(nr, "Too many players on their way here.");
+            return;
+        }
+        player[nr]->early_first = realtime;
+    }
+    if (realtime - player[nr]->early_first > PC_VIEWER_SECONDS) {
+        player_client_exit(nr, "View closed (time).");
+        return;
+    }
+    player[nr]->lastcmd = ticker; // each one keeps the connection for another while
+    if (player[nr]->early_check && realtime - player[nr]->early_check < PC_EARLY_SECONDS) return;
+    player[nr]->early_check = realtime;
+
+    snprintf(opt, sizeof(opt), "E %u %s", (unsigned int)htonl(player[nr]->addr), name);
+    db_preconnect(opt, password);
 }
 
 // ----- main loop -----
@@ -579,7 +702,11 @@ void preconnect_tick(void) {
 
     if (!nexits) return;
     for (n = 1; n < MAXPLAYER; n++) {
-        if ((n + ticker) % PC_SCAN_TICKS == 0) check_player(n);
+        unsigned int ID = player[n] && player[n]->state == ST_NORMAL && player[n]->cn ? ch[player[n]->cn].ID : 0;
+
+        // just arrived: at once, the land behind him is in the picture
+        if (ID != checked_ID[n] || (n + ticker) % PC_SCAN_TICKS == 0) check_player(n);
+        checked_ID[n] = ID;
     }
 }
 
@@ -623,7 +750,7 @@ static void db_check(char *opt1, char *opt2) {
     sscanf(opt2, "%16s %39s", pass, name);
 
     // both were checked to be letters and digits only (preconnect_login())
-    snprintf(buf, sizeof(buf), "select cID,name,to_area,to_mirror,x,y,ip,expires,used,vflags from preconnect where pass='%s'", pass);
+    snprintf(buf, sizeof(buf), "select cID,name,to_area,to_mirror,x,y,ip,expires,used,vflags,light,x0,y0,x1,y1 from preconnect where pass='%s'", pass);
     if (mysql_query_con(&mysql, buf)) {
         elog("preconnect: could not read pass: %s", mysql_error(&mysql));
     } else if ((result = mysql_store_result_cnt(&mysql))) {
@@ -639,6 +766,11 @@ static void db_check(char *opt1, char *opt2) {
             row.expires = atoi(mrow[7]);
             row.used = atoi(mrow[8]);
             r.vflags = atoi(mrow[9]);
+            r.light = atoi(mrow[10]);
+            r.box.x0 = atoi(mrow[11]);
+            r.box.y0 = atoi(mrow[12]);
+            r.box.x1 = atoi(mrow[13]);
+            r.box.y1 = atoi(mrow[14]);
         }
         mysql_free_result_cnt(result);
     }
@@ -705,10 +837,19 @@ static void db_links(char *opt1) {
     pthread_mutex_unlock(&links_mutex);
 }
 
+// a password checked before its login ("E ip name", password)
+static void db_early(char *opt1, char *password) {
+    char name[sizeof(ch[0].name)] = "";
+    unsigned int ip = 0;
+
+    if (sscanf(opt1 + 2, "%u %39s", &ip, name) == 2) db_check_password(name, password, ip);
+}
+
 void preconnect_db(char *opt1, char *opt2) {
     if (!opt1 || !opt2) return;
     if (opt1[0] == 'I') db_issue(opt1, opt2);
     else if (opt1[0] == 'C') db_check(opt1, opt2);
     else if (opt1[0] == 'P') db_publish(opt1, opt2);
     else if (opt1[0] == 'L') db_links(opt1);
+    else if (opt1[0] == 'E') db_early(opt1, opt2);
 }

@@ -56,6 +56,8 @@ int regen_per_tick(int skill); // points (POWERSCALE per hp or mana) for Regener
 
 // ----- regen_hook.c -----
 void regen_reset(int cn); // logged in: no old marks, the usual wait
+void regen_carry(int cn); // about to walk over a paired border: the marks go along in his save
+void regen_arrive(int cn, int seam); // after regen_reset(): over a border the marks go on where they were
 void regen_fight(int cn, int co); // cn did something hostile to co, 0: nobody did (a trap, poison)
 void regen_chase(int cn, int co); // cn is after co
 void regen_tick(int cn); // once a tick for every player

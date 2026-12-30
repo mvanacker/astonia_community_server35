@@ -37,6 +37,7 @@
 #define EXT_CL_LOOT 3 // area and auto looting (looting.h)
 #define EXT_CL_DIALOG 4 // dialogue window: subscribe, open, choose, close (dialogue.h)
 #define EXT_CL_RECOVERY 6 // list, take back or describe destroyed items (recovery.h)
+#define EXT_CL_AREA 8 // on a view of the next area: where the player is (preconnect.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below
 // protocol 4. Returns 1 if sent.

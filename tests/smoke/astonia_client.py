@@ -63,6 +63,8 @@ EXT_CL_HITCHANCE = 1
 EXT_SV_AREA = 4  # area pre-connect (src/preconnect.c, docs/protocol.md "Area pre-connect")
 AREA_KINDS = {1: "hint", 2: "cancel", 3: "depart", 4: "viewer"}
 PRECONNECT_MAGIC = 0x8FD46A00  # viewer login: sent in place of 0x8fd46100 | version
+PRELOGIN_MAGIC = 0x8FD46B00  # name and password of a login that follows later on the same connection
+EXT_CL_AREA = 8  # on a view: where the player is
 HITCHANCE_FIELDS = ("offense", "defense", "position", "dark_you", "dark_them", "terrain_you", "terrain_them", "demon", "diff")
 
 # Client -> server command codes
@@ -196,6 +198,8 @@ def parse_area(p: bytes) -> dict:
             m["ex"], m["ey"] = struct.unpack_from("<HH", p, 35)
         if len(p) >= 44:
             m["dx"], m["dy"], m["flags"] = struct.unpack_from("<hhB", p, 39)
+        if len(p) >= 53:
+            m["box"], m["side"] = struct.unpack_from("<HHHH", p, 44), p[52]
         return m
     if kind == "viewer":
         x, y = struct.unpack_from("<HH", p, 1)
@@ -291,6 +295,7 @@ class Client:
         self._map_counts = None  # (ms, tiles with ground) per tick after SV_LOGINDONE
         self.keepalive = False  # send CL_TICKER before SV_LOGINDONE too (a viewer never gets one)
         self.ext_before_change = []  # self.ext as it was when the last SV_SERVER arrived
+        self.early = None  # (port, socket) of a login announced ahead
         self.reset_state()
 
     # ----- state -----
@@ -344,7 +349,11 @@ class Client:
 
     def _open(self, port: int):
         self.reset_state()
-        self.sock = socket.create_connection((self.host, port), timeout=10)
+        if self.early and self.early[0] == port:
+            self.sock = self.early[1]
+            self.early = None
+        else:
+            self.sock = socket.create_connection((self.host, port), timeout=10)
         self._mark("connected")
         self.sock.setblocking(False)
         info = b"\x00" * 12  # local ip, peer ip, unique id: informational only
@@ -354,6 +363,13 @@ class Client:
             + struct.pack("<I", 0x8FD46100 | self.version)
             + info
         )
+
+    def announce(self, port: int):
+        """Connect to an area ahead of an area change and hand in name and
+        password; the login follows on this connection (_open())."""
+        s = socket.create_connection((self.host, port), timeout=10)
+        s.sendall(self.name.ljust(40, b"\x00")[:40] + encode_password(self.name, self.password) + struct.pack("<I", PRELOGIN_MAGIC | self.version) + b"\x00" * 12)
+        self.early = (port, s)
 
     def _change_area(self):
         """The area server sent us to another area (a portal, a teleport,
@@ -826,6 +842,10 @@ class Viewer(Client):
         self.sock = socket.create_connection((self.host, self.port), timeout=10)
         self.sock.setblocking(False)
         self.sock.sendall(self.name.ljust(40, b"\x00")[:40] + self.pass_.ljust(16, b"\x00")[:16] + struct.pack("<I", PRECONNECT_MAGIC | self.version) + b"\x00" * 12)
+
+    def player_at(self, x: int, y: int):
+        """Tell the view where the player is, in this area's coordinates."""
+        self.send_ext(EXT_CL_AREA, struct.pack("<Bhh", 1, x, y))
 
     @property
     def accepted(self):

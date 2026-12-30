@@ -76,6 +76,10 @@ struct player {
     unsigned char inbuf[256];
     int in_len;
 
+    // early login (preconnect.c)
+    int early_first, early_check; // realtime of the first one on this connection and of the last password check
+    int seam_until; // tick: until then a character that still is in its old area is waited for
+
     // output ring buffer
     unsigned char obuf[OBUFSIZE];
     int iptr, optr;
@@ -173,6 +177,7 @@ void plr_send_inv(int cn, int co);
 void player_driver(int cn, int ret, int last_action);
 void player_idle(int nr);
 void player_client_exit(int nr, char *reason);
+void remove_input(int nr, int len); // the first len bytes of what he sent are dealt with
 void kick_char(int cn);
 void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb);
 void player_special(int cn, unsigned int type, unsigned int opt1, unsigned int opt2);
