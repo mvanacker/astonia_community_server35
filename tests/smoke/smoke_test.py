@@ -149,7 +149,7 @@ def looting(g):
     g.say("/setskill Godtest Sword 60")
     g.say("/setskill Godtest Attack 60")
     g.loot(0)
-    check(g.wait_for(lambda: g.loot_answers(0) == [b"\0"], 5), "looting switches are off for a new character (%r)" % g.loot_answers(0))
+    check(g.wait_for(lambda: g.loot_answers(0) == [bytes([ac.LOOT_AREA])], 5), "a new character has area looting and nothing else (%r)" % g.loot_answers(0))
 
     # trash stays on the body, then without the switch it is taken
     check(switches(ac.LOOT_AREA | ac.LOOT_JUNK), "the server keeps the looting switches")

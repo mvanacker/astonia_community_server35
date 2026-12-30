@@ -31,7 +31,7 @@
 #define REQUESTS_PER_TICK 8
 
 struct loot_ppd {
-    int flags; // LOOT_*
+    int flags; // LOOT_*, LOOT_CHOSEN once the player set them
 };
 
 struct loot_state {
@@ -59,7 +59,8 @@ static struct loot_state *state_of(int nr) {
 static int loot_flags(int cn) {
     struct loot_ppd *ppd = set_data(cn, DRD_LOOT_PPD, sizeof(struct loot_ppd));
 
-    return ppd ? ppd->flags & LOOT_ALL : 0;
+    if (!ppd) return 0;
+    return ppd->flags & LOOT_CHOSEN ? ppd->flags & LOOT_ALL : LOOT_START;
 }
 
 // The container of a body cn may open, 0: it isn't one or they may not. The
@@ -312,7 +313,7 @@ void loot_receive(int nr, const unsigned char *data, int len) {
 
     switch (data[0]) {
     case LOOT_CL_FLAGS: // [flags], without them only the question
-        if (len > 1 && (ppd = set_data(cn, DRD_LOOT_PPD, sizeof(struct loot_ppd)))) ppd->flags = data[1] & LOOT_ALL;
+        if (len > 1 && (ppd = set_data(cn, DRD_LOOT_PPD, sizeof(struct loot_ppd)))) ppd->flags = (data[1] & LOOT_ALL) | LOOT_CHOSEN;
         send_flags(nr);
         break;
     case LOOT_CL_NEAR: // [x][y]
