@@ -25,7 +25,10 @@ import pentmap as pm
 HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
-MAX_DEMON = 102  # military.c maxpentlevel
+MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 102  # mission.h
+MISSION_POINTS = 0.08  # military points per demon, mission.h
+DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
+RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
 REGEN_WAIT = k.REGEN_WAIT / TICKS  # seconds
 
 ASSUME = {  # name: (value, low, high): what a player does, guesses
@@ -34,7 +37,7 @@ ASSUME = {  # name: (value, low, high): what a player does, guesses
     'walk': (1.15, 1.0, 1.5),      # real way / shortest way
     'trip': (300, 120, 600),       # seconds to the governor in Aston and back
     'active': (0.85, 0.7, 1.0),    # share of the hour really spent playing (chat, selling, repairs)
-    'length': (500, 200, 1000),    # demons per mission where the player picks the length ('linear')
+    'length': (400, 50, 400),      # demons per mission where the player picks the length ('linear')
     'potion': (40, 0, 64),         # hp of a healing potion, drunk below 40% hp by the normal and daring player
     'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, half as many with others beside him
     'clear': (0.4, 0.2, 0.8),      # how often a caster has a clear line past the demons in front of him
@@ -62,6 +65,12 @@ def demon_levels(pent): return pent * 2 + 5, pent * 2 + 6  # pents.c pent_driver
 
 
 def may_touch(level, pent): return level <= pent * 2 + 18  # pents.c pent_driver
+
+
+def mission_demon(level, pent):
+    """The demon level somebody hunting at this pentagram level asks the governor for, None if he offers neither. mission.c"""
+    clamp = lambda x: max(MISSION_MIN, min(MISSION_MAX, x))
+    return next((d for d in demon_levels(pent)[::-1] if clamp(level - MISSION_BELOW) <= d <= clamp(level + MISSION_ABOVE)), None)
 
 
 def solve_count(rng, online, total):
@@ -309,9 +318,10 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4):
 
 # ----- a stretch of penting -----
 def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False):
-    """One player alone in the area of one pentagram level. missions: 'day' (one per game day of 2 h, military.c
-    solved_yday), 'free' (3.5's missions without that limit), 'linear' (no limit, he picks the length, the pay per
-    demon stays) or None. moving: hp and mana also come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5.
+    """One player alone in the area of one pentagram level. missions: 'day' (3.5: one per game day of 2 h, 75 to
+    200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
+    limit, he picks the length and a demon level near his own) or None. moving: hp and mana also
+    come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5.
     kinds: the earth pentagrams call the groups of demonkind.c, False: one demon each as in 3.5. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
     stats = {'speed': 0, 'offense': 0, **stats}
@@ -327,6 +337,9 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     r = dict(kills=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
              walk=0.0, wait=0.0, trip=0.0, uncapped=0)
     low, mission, day_solved, trip_due = [], None, -1, True
+    if missions == 'linear' and not mission_level:
+        mission_level = mission_demon(level, pent)
+        if not mission_level: missions = None
 
     def advance(dt):  # what the timers of the pentagrams did, every 2 to 7 s: pents.c pent_driver
         nonlocal t
@@ -429,6 +442,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         r['exp_mission'] += mission[2] * part
     low.sort()
     h = t / 3600
+    r['points'] = r['exp_mission'] / mission[1] * MISSION_POINTS if missions == 'linear' else r['missions'] * DAY_POINTS
     r['potions'] = p.drunk
     r = {x: v / h if x != 'uncapped' else v / max(1, r['solves']) for x, v in r.items()}
     r['exp'] = sum(v for x, v in r.items() if x.startswith('exp_'))
@@ -466,7 +480,8 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
                 fails += 1
                 if fails > 2: break
                 continue
-            worth = r['exp'] + r['kills'] * (d + 1) / 4  # and what missions may add
+            worth = r['exp']
+            if missions != 'linear' or mission_demon(level, pent): worth += r['kills'] * (d + 1) / 4  # and what missions may add
             quick.append(((pent, worth) if style == 'daring' else (worth,), kind, stats, pent))
     full = []
     for _, kind, stats, pent in sorted(quick, key=lambda x: x[0], reverse=True):
@@ -498,6 +513,8 @@ def run(levels, out):
                     stats = BUILDS[f'{cls} {level} {gear} {r["kind"]}']
                     more = lambda **kw: simulate(cls, stats, level, r['pent'], style, **dict(dict(hours=8.0, seed=1), **kw))
                     r['free'], r['linear'] = more(missions='free'), more(missions='linear')
+                    if not mission_demon(level, r['pent']):  # no mission for these demons now: he goes where it pays most
+                        r['linear'] = best(cls, level, style, gear, 'linear') or r['linear']
                     r['cap5'] = more(missions='day', cap=5)['exp']
                     r['build'] = stats
                 data.append(dict(cls=cls, level=level, style=style, gear=gear, r=r))
@@ -517,6 +534,27 @@ def hours_to(data, style, gear, key, marks=(25, 50, 100), start=10):
         e = lo[1] if hi[0] == lo[0] else lo[1] + (hi[1] - lo[1]) * (level - lo[0]) / (hi[0] - lo[0])
         total += level_value(level) / e
         if level + 1 in marks: out[level + 1] = total
+    return out
+
+
+def rank_hours(data, style='normal', gear='typical', key='linear', start=10):
+    """Hours until each rank for somebody who starts at a level with no points and does nothing else, levelling as he goes.
+    Above the last level at which he earns points alone, the rate of that level goes on."""
+    get = (lambda r: r) if key == 'day' else (lambda r: r[key])
+    at = lambda what: [(lv, mean(data, lv, style, gear, lambda r: get(r)[what])) for lv in LEVELS]
+    curve = {what: [x for x in at(what) if x[1]] for what in ('exp', 'points')}
+
+    def rate(what, level):
+        lo = max([x for x in curve[what] if x[0] <= level], default=curve[what][0])
+        hi = min([x for x in curve[what] if x[0] >= level], default=curve[what][-1])
+        return lo[1] if hi[0] == lo[0] else lo[1] + (hi[1] - lo[1]) * (level - lo[0]) / (hi[0] - lo[0])
+    out, level, exp, points, hours = {}, start, float(start ** 4), 0.0, 0.0
+    while len(out) < RANKS:
+        e, p = rate('exp', level), rate('points', level)
+        dt = min(((level + 1) ** 4 - exp) / e, ((len(out) + 1) ** 3 - points) / p)
+        hours, exp, points = hours + dt, exp + e * dt, points + p * dt
+        if points >= (len(out) + 1) ** 3 - 1e-6: out[len(out) + 1] = (hours, level)
+        if exp >= (level + 1) ** 4 - 1e-6: level += 1
     return out
 
 
@@ -550,7 +588,7 @@ def show(data):
                              n(r['cap5']), n(r['free']['exp']), f(r['free']['missions'], 1), n(r['linear']['exp']), f(lv / r['exp'], 1) if r['exp'] else '-', f(r['low'])])
             table('level|demon|build|kills|kill exp|pents|solver|missions|exp/h|cap +5|no limit|mis/h|linear|hours|low hp'.split('|'), rows)
     levels = sorted({x['level'] for x in data})
-    for key, name in (('day', "3.5's daily mission"), ('linear', 'unlimited linear missions')):
+    for key, name in (('day', "3.5's daily mission"), ('linear', 'missions now, unlimited and linear')):
         get = (lambda r: r['exp']) if key == 'day' else (lambda r: r[key]['exp'])
         for style in STYLES:
             print(f'Death loss, {style}, warrior and mage averaged (from 80 on warrior), {name}: % of all exp | % of the level that cost so many minutes')
@@ -574,6 +612,9 @@ def show(data):
             h = hours_to(data, style, gear, key)
             rows.append([style, gear, key] + [n(h[x]) for x in (25, 50, 100)])
     table(['style', 'gear', 'missions', 'to 25', 'to 50', 'to 100'], rows)
+    print('Hours to an army rank from level 10 without points, nothing but penting and missions, normal, typical gear.\nAbove level 90 at the points per hour of level 90, alone he earns none there')
+    now, old = rank_hours(data), rank_hours(data, key='day')
+    table(['rank', 'points', "3.5's daily mission", 'now', 'level then'], [[n, f'{n ** 3:,}', f'{old[n][0]:,.0f}', f'{now[n][0]:,.0f}', now[n][1] if now[n][1] < 100 else '100+'] for n in now if n in (1, 3, 5, 8, 10, 12, 15, 18, 20, 24, 25, 30, 35, 40, 46)])
     ceilings()
 
 
@@ -609,18 +650,18 @@ def compare(levels, style, gear):
 
 
 def compare_kinds(levels, style, gear):
-    """Exp per hour in the earth pentagrams with 3.5's demon and with the kinds, both with Astonia 4's regeneration. Both may use every place best() finds under
+    """Exp per hour in the earth pentagrams with 3.5's demon and with the kinds, both with Astonia 4's regeneration and missions. Both may use every place best() finds under
     either rule; the average of 24 stretches of 8 hours decides, so chance doesn't look like a change. Then one group each."""
     n = lambda v: f'{v:,.0f}'
     rows, fights = [], []
     for level in levels:
         for cls in ('warrior', 'mage'):
-            places = {(r['kind'], r['pent']) for r in (best(cls, level, style, gear, moving='short', kinds=m) for m in (False, True)) if r}
+            places = {(r['kind'], r['pent']) for r in (best(cls, level, style, gear, 'linear', moving='short', kinds=m) for m in (False, True)) if r}
 
             def top(m):
                 runs = []
                 for kind, pent in places:
-                    v = [simulate(cls, BUILDS[f'{cls} {level} {gear} {kind}'], level, pent, style, seed=x, moving='short', kinds=m) for x in range(1, 25)]
+                    v = [simulate(cls, BUILDS[f'{cls} {level} {gear} {kind}'], level, pent, style, missions='linear', seed=x, moving='short', kinds=m) for x in range(1, 25)]
                     runs.append(dict({x: sum(r[x] for r in v) / len(v) for x in ('exp', 'demon', 'deaths', 'kills')}, build=kind))
                 return max(runs, key=lambda r: r['exp'])
             old, new = top(False), top(True)

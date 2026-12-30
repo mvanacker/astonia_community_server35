@@ -113,6 +113,181 @@ def worn_items():
     logout(watcher)
 
 
+def old_mission(name, points, level, total, left):
+    """Give a logged-out character the save of a 3.5 server: a Second Lieutenant's
+    military record with a running mission (save version 1, src/save.c)."""
+    rank_id, military_id = 0x81000029, 0x81000047  # DRD_RANK_PPD, DRD_MILITARY_PPD
+    blob = bytes.fromhex(db_value("select hex(ppd) from chars where name='%s'" % name))
+    data = zlib.decompressobj().decompress(blob[12:]) if blob else b""
+    keep, pos = b"", 0
+    while pos < len(data):
+        ID, size = struct.unpack_from("<II", data, pos)
+        if ID not in (rank_id, military_id):
+            keep += data[pos:pos + 8 + size]
+        pos += 8 + size
+    missions = [1, left, level, 10, total * level] * 7  # type, still to slay, level, points, exp
+    military = struct.pack("<43i", 2, points, 0, 0, *missions, 4, 1, 0, 0)
+    data = keep + struct.pack("<III", rank_id, 4, 5) + struct.pack("<II", military_id, len(military)) + military
+    z = zlib.compressobj(1)
+    packed = z.compress(data) + z.flush(zlib.Z_SYNC_FLUSH)
+    blob = struct.pack("<III", 0x84736251, len(data), len(packed)) + packed
+    db_value("update chars set save_version=1, ppd=X'%s' where name='%s'" % (blob.hex(), name))
+
+
+def missions():
+    """The governor's missions (src/military.c, src/mission.c): one from a 3.5
+    save goes on and is ended early for its share, then a new one is taken by
+    typing it, gains a demon in the pentagram area and is ended early too."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    old_mission("Godtest", points=1000, level=40, total=150, left=120)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+
+    def goto(x, y, area):
+        g.say("/goto %d %d %d" % (x, y, area))
+        g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
+        g.pump(1.0)
+
+    def hears(what, timeout=10):
+        return g.wait_for(lambda: any(what in t for t in g.text), timeout)
+
+    def ask(words, answer):
+        g.text.clear()
+        g.say(words)
+        return check(hears(answer), "governor, '%s': '%s' (got %r)" % (words, answer, g.text[-3:]))
+
+    goto(169, 174, 3)
+    require(g.find_character("Governor") is not None, "sees the governor of Aston (at %s)" % ((g.x, g.y),))
+    ask("hear", "slay 150 level 40 demons in the Pentagram Quest. You have slain 30, 120 to go")
+    exp = g.exp
+    ask("end", "30 of 150 demons slain: that is 1200 experience and 2 military points")
+    check(hears("promoted to Second Lieutenant"), "points from the old save give the rank they are worth")
+    check(g.wait_for(lambda: g.exp == exp + 1200, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
+    ask("end", "you did not take any")
+
+    ask("mission", "8 military points for a hundred")
+    ask("level 102", "I can only send you against demons from level")
+    ask("75", "I don't have a mission for 75 demons")
+    ask("50 level 20", "slay 50 level 20 demons in the Pentagram Quest. You have slain 0, 50 to go")
+    ask("mission", "You already have a mission")
+
+    # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
+    g.say("/immortal")
+    g.text.clear()
+    counted = lambda: any("Mission kill, 49 to go" in t for t in g.text)
+    end = time.time() + 240
+    while not counted() and time.time() < end:
+        for x, y in ((153, 70), (174, 70), (142, 77), (131, 78), (188, 81), (163, 82), (170, 83), (183, 90)):
+            goto(x, y, 4)
+            near = [c for c in g.characters() if c["name"] == "Demon" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 8]
+            near.sort(key=lambda c: c["level"] != 20)
+            if near:
+                cn = near[0]["cn"]
+                g.attack(cn)
+                g.wait_for(lambda: counted() or not [c for c in g.characters() if c["cn"] == cn and c["health"]], 40)
+                g.pump(0.5)
+            if counted() or time.time() > end:
+                break
+    check(counted(), "a level 20 demon counts for the mission (got %r)" % g.text[-5:])
+    g.say("/immortal")
+
+    goto(169, 174, 3)
+    ask("progress", "You have slain 1, 49 to go")
+    ask("failed", "1 of 50 demons slain: that is 20 experience and 0 military points")
+    ask("100 level 20", "slay 100 level 20 demons in the Pentagram Quest. You have slain 0, 100 to go")
+    ask("end", "You haven't slain a single one of them")
+
+    # silver counts only when it comes out of a wall of that part of the Mine; 1 wall in 15 has any, so not every run finds some
+    ask("silver", "I need silver, Godtest, dug by yourself in the level")
+    ask("level 90", "You can dig in these parts of the Mine for me")
+    ask("75 silver level 20", "I don't have a mission for 75 units of silver")
+    ask("200 silver level 20", "dig 200 units of silver in the level 20 part of the Mine. You have dug 0, 200 to go")
+    goto(234, 202, 12)
+    g.say("/immortal")
+    g.text.clear()
+    found = lambda: any("You found" in t and "Silver" in t for t in g.text)
+
+    def put_down():  # what came out of a wall is on the cursor and stops the digging; destroying it would fill the recovery list
+        free = [(abs(x - g.x) + abs(y - g.y), x, y) for x in range(g.x - 4, g.x + 5) for y in range(g.y - 4, g.y + 5)
+                if (g.tile(x, y) or {}).get("gsprite") and not g.tile(x, y)["isprite"] and not g.tile(x, y)["cn"] and (x, y) != (g.x, g.y)]
+        for _, x, y in sorted(free)[:8]:
+            g.drop(x, y)
+            if g.wait_for(lambda: g.citem is None, 3):
+                return True
+        return g.citem is None
+
+    opened, end = 0, time.time() + 150
+    while not found() and time.time() < end:
+        if g.citem is not None and not put_down():  # gold
+            break
+        golem = g.find_character("Silver Golem")
+        if golem:
+            g.attack(golem["cn"])
+            g.pump(1.0)
+            continue
+        walls = [(abs(x - g.x) + abs(y - g.y), x, y) for x in range(g.x - 8, g.x + 9) for y in range(g.y - 8, g.y + 9)
+                 if (g.tile(x, y) or {}).get("isprite") in range(15070, 15094)]
+        if not walls:
+            break
+        _, x, y = min(walls)
+        g.use(x, y)
+        if g.wait_for(lambda: found() or not g.tile(x, y) or not g.tile(x, y)["isprite"], 6):
+            opened += 1
+    g.pump(0.5)
+    check(opened > 2 or found(), "walls of the Mine can be dug away (%d)" % opened)
+    dug = [int(t.split("Mission silver: ")[1].split()[0]) for t in g.text if "Mission silver: " in t]
+    if found():
+        check(dug and 6 <= dug[0] <= 18, "silver from the wall counts for the mission (got %r)" % g.text[-5:])
+    else:
+        log("no silver in %d walls, counting it was not tried" % opened)
+    check(put_down(), "the hand is empty again (holds %r)" % (g.citem,))
+    g.say("/immortal")
+    goto(169, 174, 3)
+    if dug:
+        ask("end", "%d of 200 units of silver dug: that is %d experience and 0 military points" % (dug[0], dug[0] * 5))
+    else:
+        ask("end", "You haven't dug any of it")
+
+    # the same by the choices of the dialogue window alone (docs/dialogue.md): every word he marks fits
+    gov = g.find_character("Governor")["cn"]
+    g.subscribe_dialog()
+    check(g.wait_for(lambda: g.marker(gov) == 5, 5), "the governor's marker without a mission (%d)" % g.marker(gov))
+    page = g.open_dialog(gov)
+
+    def pick(word, text, *choices):
+        nonlocal page
+        page = page and page["kind"] == "page" and g.choose(page, word)
+        labels = [c["label"] for c in page["choices"]] if page and page["kind"] == "page" else []
+        check(labels == list(choices) and text in page["text"], "governor's window, '%s': %s (got %r)" % (word, ", ".join(choices), page))
+
+    if check(page and page["kind"] == "page" and [c["label"] for c in page["choices"]] == ["Mission", "Farewell."], "the governor has a window (%r)" % page):
+        pick("Mission", "8 military points for a hundred" if not dug else "8 military points for 400", *(["How many", "Level", "Silver"] if not dug else ["How much", "Level", "Demons"]), "Farewell.")
+        if dug:
+            pick("Demons", "8 military points for a hundred", "How many", "Level", "Silver", "Farewell.")
+        pick("Level", "demons from level 20 to 40", "Very easy", "Normal", "Hard", "Insane")
+        pick("Hard", "for a level 30 demon", "How many", "Level", "Silver", "Farewell.")
+        pick("How many", "How many level 30 demons", "50", "100", "200", "400")
+        pick("200", "slay 200 level 30 demons", "End", "Farewell.")
+        check(g.wait_for(lambda: g.marker(gov) == 3, 5), "his marker says a mission runs (%d)" % g.marker(gov))
+        pick("End", "slain a single one", "Mission", "Farewell.")
+        pick("Mission", "8 military points for a hundred", "How many", "Level", "Silver", "Farewell.")
+        pick("Silver", "dug by yourself in the level 20 part", "How much", "Level", "Demons", "Farewell.")
+        pick("Level", "parts of the Mine", "Level 20", "Level 30", "Level 40", "Farewell.")
+        pick("Level 40", "level 40 part of the Mine", "How much", "Level", "Demons", "Farewell.")
+        pick("How much", "from the level 40 part", "400", "800", "1600", "3200")
+        pick("1600", "dig 1600 units of silver", "End", "Farewell.")
+        pick("End", "dug any of it", "Mission", "Farewell.")
+        page = g.choose(page, "Farewell")
+        check(page and page["kind"] == "close", "farewell closes it")
+
+    # not to Maren: Carlos next to her would put a key in his hand
+    goto(126, 179, 1)
+    check(g.citem is None, "nothing is in his hand (%r)" % (g.citem,))
+    logout(g)
+
+
 def regeneration():
     """Regeneration out of combat (src/regen.h): hp come back while walking,
     but not while a wolf is after us; EXT_SV_COMBAT says which it is."""
@@ -156,6 +331,8 @@ def regeneration():
         hp, after, steps = pace(12, home)
         if g.combat() == 1 and not [1 for sub, _ in g.ext[n:] if sub == ac.EXT_SV_COMBAT]: break
         log("the fight ended before the 12 s were over")
+        g.say("/goto 126 179")  # run.sh leaves out the walks before this jump: whoever is hit hits back, and the next walk waits
+        g.pump(0.5)
     check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
@@ -303,8 +480,11 @@ def dialogue():
     check(c.wait_for(lambda: said(c, "horrible headache"), 20), "and again when asked to repeat")
     c.give(lydia)
     check(c.wait_for(lambda: said(c, "feels so much better"), 20), "takes the potion")
+    check(c.wait_for(lambda: said(c, "Quest done: Lydia's Potion. You received "), 5), "and the reward is told")
     check(not chatter(c), "a client that didn't subscribe gets no markers or windows (%r)" % chatter(c))
     logout(c)
+
+
 def recovery():
     """Item recovery (src/recovery.c, docs/recovery.md): three swords go into
     the trash bin, an enhanced one among them, survive a new login, come back exactly as they were, and
@@ -891,6 +1071,7 @@ def main():
     except ac.LoginRefused as e:
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
+    missions()
     worn_items()
     dialogue()
     recovery()

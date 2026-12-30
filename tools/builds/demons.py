@@ -14,6 +14,22 @@ _BALANCE = [V[s] for s in 'wis int agi str hand dagger staff sword twohand attac
 _FIXED = {V['armor']: 440, V['weapon']: 446, V['defense']: -9}  # armor_spell_med, weapon_spell_med
 
 
+def monsters(file, pattern, kind=0):
+    """{name: finals} of the characters in a zone file whose name matches; kind: earth demons made into one of kinds()."""
+    out = {}
+    for who, b in blocks(file):
+        if not re.fullmatch(pattern, who): continue
+        r = {V[_ALIAS.get(n.lower(), n.lower())]: int(v) for n, v in re.findall(r'^V_(\w+)=(\d+)', b, re.M) if int(v)}
+        level = c.level_of(sum(c.total_cost(v, x) for v, x in r.items())) + 2  # create.c create_char_nr
+        r, weapon, speed = _changed(r, kind)
+        fixed = dict(_FIXED)
+        fixed[V['weapon']] += weapon
+        if speed: fixed[V['speed']] = fixed.get(V['speed'], 0) + speed
+        f = c.finals('monster', r, dict.fromkeys(_BALANCE, int(level / 3.333333333)), level=level, weapon='hand', fixed=fixed)
+        out[who] = dict({'mana': 0, 'offense': 0, 'weapon': 0}, **{c.NAME[n]: x for n, x in f.items() if x}, kind=kind, level=level, comment=int(re.search(r'# *lvl (\d+)', b)[1]))
+    return out
+
+
 @lru_cache(None)
 def kinds():
     """The tables of src/demonkind.c: rules [(sprite, hp, mana, weapon, speed, attack, worth)], 0 is 3.5's demon, 1 small,
@@ -50,23 +66,7 @@ def _changed(r, kind):
 @lru_cache(None)
 def demons(kind=0):
     """{number: finals}; penterN stands at pentagram level N / 2 (pents.c pent_driver)."""
-    out = {}
-    for nr, name in AREAS.items():
-        for who, b in blocks(f'{ROOT}/zones/{nr}/{name}.chr'):
-            if not re.fullmatch(r'penter\d+', who): continue
-            r = {V[_ALIAS.get(n.lower(), n.lower())]: int(v) for n, v in re.findall(r'^V_(\w+)=(\d+)', b, re.M) if int(v)}
-            level = c.level_of(sum(c.total_cost(v, x) for v, x in r.items())) + 2  # create.c create_char_nr
-            r, weapon, speed = _changed(r, kind)
-            fixed = dict(_FIXED)
-            fixed[V['weapon']] += weapon
-            if speed: fixed[V['speed']] = fixed.get(V['speed'], 0) + speed
-            f = c.finals('monster', r, dict.fromkeys(_BALANCE, int(level / 3.333333333)), level=level, weapon='hand', fixed=fixed)
-            d = {c.NAME[n]: x for n, x in f.items() if x}
-            for n in ('mana', 'offense', 'weapon'): d.setdefault(n, 0)
-            d['level'], d['kind'] = level, kind
-            d['comment'] = int(re.search(r'# *lvl (\d+)', b)[1])
-            out[int(who[6:])] = d
-    return out
+    return {int(who[6:]): d for nr, name in AREAS.items() for who, d in monsters(f'{ROOT}/zones/{nr}/{name}.chr', r'penter\d+', kind).items()}
 
 
 def of_level(level): return next(d for d in demons().values() if d['level'] == level)

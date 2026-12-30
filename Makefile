@@ -95,6 +95,7 @@ OBJS+=.obj/dialogue.o .obj/dialogue_table.o
 OBJS+=.obj/recovery.o .obj/recoveryrule.o
 OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
+OBJS+=.obj/mission.o
 
 -include $(wildcard .obj/*.d)
 -include $(wildcard .dllobj/*.d)
