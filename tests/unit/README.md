@@ -22,3 +22,24 @@ Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still come
 ## impact_test.c
 
 Checks the expected damage per second behind the item-impact tooltip (`src/impact.c`): hand-checked hit chances, average 3d6 hits after armor, swing speed, duels and packs with position bonuses and surround hits, and monotonicity (more weapon, offense or speed never lowers damage dealt; more armor or defense never raises damage taken; a bigger pack never hurts less).
+
+## combat_py_test
+
+Checks the formulas of the build calculator, `tools/builds/combat.py`, against the game: `combat_py_test.c` runs the real source files (act.c, balance.c, combat.c, create.c, death.c, do.c, effect.c, escape.c, see.c, tool.c and others) in a small world with a player and a few monsters and prints what they do, about 130,000 results; `combat_py_check.py` asks the Python functions the same questions. When you change a combat rule, change the function in `combat.py` that names it.
+
+The builder image has no Python. Locally, let it write the results and compare them outside:
+
+```
+docker run --rm -v "$PWD:/w" -w /w astonia-builder:latest tests/unit/combat_py_test.sh out.txt
+python tests/unit/combat_py_check.py < out.txt
+```
+
+## builds_test and builds_solver_test
+
+`builds_test.sh` checks `tools/builds/character.py`: it cuts `update_char()`, the item level rule and the orb strength rule out of `src/create.c` and `src/tool.c`, links `src/skill.c` and `src/balance.c`, sends 20,000 random characters (all classes, arch or not, with worn, plain and gold enhanced items and Bless) through them and compares every final value, about 780,000 in all. The skill table, raise costs and the list of item stat combinations are compared too. `builds_solver_test.py [rounds] [seed]` solves small random problems with `tools/builds/solver.py` and by trying every spread and every set of items; the answers must be equal.
+
+```
+docker run --rm -v "$PWD:/w" -w /w astonia-builder:latest tests/unit/builds_test.sh /w/ref.txt
+python tests/unit/builds_test.py ref.txt
+python tests/unit/builds_solver_test.py 60
+```

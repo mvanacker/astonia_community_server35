@@ -1,0 +1,221 @@
+"""The character side of Astonia 3.5: what raised values, gear and spells add up to.
+
+Mirrors src/create.c update_char(), src/skill.c, src/balance.c and the item
+rules of src/tool.c. tests/unit/builds_test.sh runs the same characters through
+the real C code, so a rule change there breaks CI until this file follows.
+
+Names: r = raised value (value[1]), f = final value (value[0]), g = item mods.
+"""
+
+V = dict(hp=0, endurance=1, mana=2, wis=3, int=4, agi=5, str=6, armor=7,
+         weapon=8, offense=9, defense=10, light=11, speed=12, dagger=13, hand=14,
+         staff=15, sword=16, twohand=17, attack=18, parry=19, warcry=20,
+         tactics=21, surround=22, speedskill=23, barter=24, perception=25,
+         stealth=26, bless=27, heal=28, freeze=29, magicshield=30, lightning=31,
+         fire=32, regenerate=33, meditate=34, immunity=35, demon=36, duration=37,
+         rage=38, cold=39, profession=40)
+V_MAX = 50
+NAME = {n: s for s, n in V.items()}
+ALIAS = {'percept': 'perception', 'flash': 'lightning', 'fireball': 'fire', 'ms': 'magicshield',
+         'shield': 'magicshield', 'imm': 'immunity', 'intuition': 'int', 'wisdom': 'wis',
+         'agility': 'agi', 'strength': 'str', 'hitpoints': 'hp', 'surroundhit': 'surround',
+         'handtohand': 'hand', 'twohanded': 'twohand'}
+
+_W, _I, _A, _S = 3, 4, 5, 6
+# name: (bases, cost factor, start), skill.c skill[]
+SKILL = {}
+for _n in ('hp', 'endurance', 'mana'): SKILL[V[_n]] = (None, 3, 25)
+for _n in ('wis', 'int', 'agi', 'str'): SKILL[V[_n]] = (None, 2, 10)
+for _n in ('armor', 'weapon', 'offense', 'defense', 'light'): SKILL[V[_n]] = (None, 0, 0)
+SKILL[V['speed']] = ((_A, _A, _S), 0, 0)
+for _n in ('dagger', 'staff', 'sword', 'attack', 'parry', 'warcry', 'tactics', 'surround', 'speedskill'):
+    SKILL[V[_n]] = ((_I, _A, _S), 1, 1)
+for _n in ('hand', 'twohand'): SKILL[V[_n]] = ((_A, _S, _S), 1, 1)
+for _n in ('barter', 'perception', 'bless', 'heal', 'freeze', 'magicshield', 'lightning', 'fire'):
+    SKILL[V[_n]] = ((_I, _I, _W), 1, 1)
+SKILL[V['stealth']] = ((_I, _A, _A), 1, 1)
+SKILL[V['regenerate']] = ((_S, _S, _S), 1, 1)
+SKILL[V['meditate']] = ((_W, _W, _W), 1, 1)
+SKILL[V['immunity']] = ((_I, _W, _S), 1, 1)
+SKILL[V['demon']] = ((_I, _W, _S), 0, 1)
+SKILL[V['duration']] = ((_I, _W, _S), 1, 1)
+SKILL[V['rage']] = ((_I, _S, _S), 1, 1)
+SKILL[V['cold']] = (None, 0, 1)
+SKILL[V['profession']] = (None, 3, 1)
+
+FIRST_SKILL = V['dagger']
+WEAPON_SKILLS = ('dagger', 'hand', 'staff', 'sword', 'twohand')
+
+# ----- classes (zones/generic/player.chr; arch: gatekeeper.c gate_fight_dead) -----
+_WARRIOR = ('dagger hand sword twohand attack parry warcry tactics surround speedskill '
+            'barter perception stealth regenerate immunity').split()
+_MAGE = ('dagger hand staff barter perception stealth bless heal freeze magicshield '
+         'lightning fire meditate immunity').split()
+_SEYAN = _WARRIOR + 'heal freeze lightning fire meditate'.split()
+CLASSES = {'warrior': _WARRIOR, 'mage': _MAGE, 'seyan': _SEYAN}
+
+
+def class_start(cls, arch):
+    """Raised values of a fresh character: {index: value}."""
+    r = {V['hp']: 25, V['endurance']: 25, V['mana']: 0 if cls == 'warrior' else 25}
+    for a in (_W, _I, _A, _S): r[a] = 10
+    for s in CLASSES[cls]: r[V[s]] = 1
+    r[V['profession']] = 1
+    if arch and cls == 'warrior': r[V['rage']] = 1
+    if arch and cls == 'mage': r[V['duration']] = 1
+    return r
+
+
+# ----- experience (skill.c, tool.c) -----
+def raise_cost(v, n):
+    """Exp to go from n to n + 1. skill.c: raise_cost"""
+    _, cost, start = SKILL[v]
+    nr = n - start + 6
+    return max(1, nr * nr * nr * cost // 10)
+
+
+def total_cost(v, value):
+    """Exp from the free start value to value. skill.c: calc_exp"""
+    _, cost, start = SKILL[v]
+    if not cost: return 0
+    return sum(raise_cost(v, n) for n in range(start, value))
+
+
+def exp_for(level): return level ** 4
+
+
+def level_of(exp): return max(1, int((exp ** 0.5) ** 0.5))
+
+
+def raise_cap(v, arch):
+    """skill.c: raise_value"""
+    if v == V['profession']: return 50 if arch else 25
+    return 100 if arch else 50
+
+
+# ----- items (tool.c) -----
+ITEM_LEVEL = [0, 2, 3, 5, 10, 15, 17, 20, 23, 26, 30, 33, 36, 40, 43, 46, 50, 53, 56, 60, 63, 66, 70, 73]
+
+
+def item_min_level(mods):
+    """Level an item asks for; mods = its skill, attribute and power mods.
+    10 or more is arch only. tool.c: set_item_requirements_sub"""
+    high = max(mods, default=0)
+    return (ITEM_LEVEL[high] if high < len(ITEM_LEVEL) else 76) + sum(mods) - high
+
+
+def item_complexity(mods):
+    """Orb strength inside an item, its worth in gold x 10. tool.c: _get_complexity_cost"""
+    mods = [m for m in mods if m > 0]
+    c = sum(m * (m + 1) * 125 for m in mods)
+    return c * 4 if len(mods) >= 3 else c * 2 if len(mods) == 2 else c
+
+
+def c_round(x): return int(x + 0.5) if x >= 0 else -int(-x + 0.5)
+
+
+def effectivity(quality, complexity):
+    """How well an item works: 1.1 as found, 1.05 cap with silver, 1.2 with gold
+    (mine.c), less when worn out. create.c: update_char"""
+    if complexity <= 0: return 1.0
+    return quality / complexity if int(complexity * 1.2) > quality else 1.2
+
+
+def effective(value, eff):
+    """A mod after the item's effectivity (0..1.2). create.c: update_char"""
+    return c_round(value * eff)
+
+
+def best_mod(level, count, arch, vmax=20):
+    """Highest equal value for an item with count mods that this level may wear.
+    Orbs stop at 20 (base.c: enchant_item)."""
+    best = 0
+    for v in range(1, min(vmax, 20 if arch else 9) + 1):
+        if item_min_level([v] * count) <= level: best = v
+    return best
+
+
+# special_item.c: the mod combinations an item can be created with
+COMBOS = """wis int agi str hp mana endurance dagger hand staff sword twohand
+attack parry warcry tactics surround speedskill barter perception stealth bless heal freeze magicshield
+lightning fire regenerate meditate immunity duration rage""".split()
+COMBOS += """stealth+endurance perception+int heal+regenerate mana+duration attack+parry lightning+magicshield
+attack+rage attack+sword parry+sword attack+twohand parry+twohand attack+tactics parry+tactics
+lightning+fire+bless magicshield+freeze+heal attack+parry+immunity lightning+magicshield+immunity
+attack+parry+tactics attack+parry+rage lightning+magicshield+duration hp+endurance+mana wis+int str+agi
+stealth+speedskill int+lightning str+attack agi+speedskill magicshield+hp mana+int+wis speedskill+endurance
+freeze+duration attack+parry+surround agi+str+speedskill lightning+magicshield+bless fire+magicshield+bless
+sword+surround+speedskill twohand+surround+speedskill freeze+lightning+duration wis+int+perception
+agi+str+attack warcry+endurance+surround hp+immunity hp+immunity+magicshield mana+lightning
+mana+lightning+immunity int+wis+barter int+agi+perception lightning+attack sword+freeze
+sword+freeze+lightning twohand+freeze twohand+freeze+lightning regenerate+meditate freeze+warcry
+tactics+barter dagger+magicshield+immunity int+fire dagger+immunity tactics+warcry attack+str+rage
+freeze+bless stealth+lightning tactics+mana int+agi lightning+magicshield+int fire+lightning parry+str
+sword+attack+parry fire+magicshield+immunity hp+immunity+int parry+hp hp+mana""".split()
+COMBOS = list(dict.fromkeys(tuple(sorted(V[s] for s in c.split('+'))) for c in COMBOS))
+
+# Worn slots that can carry mods. Left hand is torches only: orbs refuse it
+# (base.c: enchant_item) and no shield exists in zones/.
+DROP_SLOTS = ('right ring', 'left ring', 'cloak', 'belt', 'neck', 'feet')  # tool.c: create_special_item makes only these
+WELD_SLOTS = ('head', 'body', 'arms', 'legs', 'right hand')  # get mods by the shrine of welding (random.c)
+
+# Armor value, speed (V_ARMOR and V_SPEED points; 20 armor = 1 shown), zones/generic/*.itm.
+# Plate q3: helmet, armor, sleeves, leggings; cape, belt and boots are the same for all.
+ARMOR = {'cloth': (386, 0), 'light': (560, -4), 'plate': (649, -93)}
+# Weapon value, defense penalty by weapon skill, grade 10 quality 3
+WEAPON = {'dagger': (494, -19), 'staff': (498, -19), 'sword': (500, -19), 'twohand': (506, -19), 'hand': (375, 0)}
+WEAPON_CLASS = {'staff': ('mage',), 'sword': ('warrior', 'seyan'), 'twohand': ('warrior', 'seyan')}
+
+
+# ----- finals (create.c update_char) -----
+def tactics_bonus(f): return f * 15 // 100
+
+
+def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):
+    """All final values. r, gear: {index: value}; gear already after effectivity;
+    bless = what the Bless spell adds to each attribute; weapon = weapon skill in
+    use; fixed: {index: mod} for armor, weapon, offense, defense, speed."""
+    gear, fixed = gear or {}, fixed or {}
+    f = {}
+    mage = cls == 'mage'
+    for n in sorted(SKILL):
+        if n in (V['demon'], V['cold']): continue
+        bases, _, _ = SKILL[n]
+        rn = r.get(n, 0)
+        base = int((f[bases[0]] + f[bases[1]] + f[bases[2]]) / 5) if bases else 0
+        m, b = gear.get(n, 0) + fixed.get(n, 0), 0
+        if _W <= n <= _S:
+            if mage: b = bless
+            else: m += bless
+        if n >= FIRST_SKILL and not rn:
+            f[n] = 0
+            continue
+        if n <= _S or n >= FIRST_SKILL: m, b = min(rn // 2, m), min(rn // 2, b)
+        if n >= FIRST_SKILL: base = min(base, max(15, 2 * rn))
+        f[n] = base + rn + m + b
+        if n == 0 and f[n] < 0: f[n] = 1
+        elif n <= _S and f[n] < 0: f[n] = 0
+    if r.get(V['tactics']):
+        t = tactics_bonus(f[V['tactics']])
+        for n in range(FIRST_SKILL, V['demon']):
+            if n not in (V['tactics'], V['bless'], V['magicshield']) and r.get(n): f[n] += t
+    if r.get(V['speedskill']): f[V['speed']] += int(f[V['speedskill']] / 2)
+    # balance.c
+    fight = f.get(V[weapon] if weapon else V['hand'], 0)
+    avg = sum(f.get(V[s], 0) for s in ('bless', 'heal', 'freeze', 'magicshield', 'lightning', 'fire')) / 6.0
+    if r.get(V['attack']): off = fight + 2 * f[V['attack']]
+    else: off = max(0, int(fight + avg * 2 - level * 3 - 20))
+    if r.get(V['parry']): dfn = fight + 2 * f[V['parry']]
+    elif r.get(V['magicshield']): dfn = fight + 2 * f[V['magicshield']] - min(10, level // 2)
+    else: dfn = int(fight + avg * 2)
+    f[V['offense']] = off + fixed.get(V['offense'], 0)
+    f[V['defense']] = dfn + fixed.get(V['defense'], 0)
+    f[V['weapon']] += int(f[_S] * 20 / 8)
+    return f
+
+
+def bless_of(cls, r, gear):
+    """What Bless adds: cast without the old one running, so it never feeds
+    itself. act.c: bless_self (other people can't bless you: do.c do_bless)"""
+    if not r.get(V['bless']): return 0
+    return finals(cls, r, gear)[V['bless']] // 4
