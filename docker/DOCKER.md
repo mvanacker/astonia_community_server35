@@ -78,7 +78,7 @@ docker compose up -d
 
 ## Play server beside the test server
 
-`docker/play.yml` is a second stack (`astonia-play`) to play on while the smoke stack is used for tests. It has its own named database volume, an image named after the commit it was built from (`astonia-play-server:<commit>`) and the address 127.0.0.2; the smoke stack keeps to 127.0.0.1. Both use the same port numbers, because the client follows area redirects to the area servers' own ports. That works because the client ignores the address in `SV_SERVER` and `EXT_SV_AREAHINT` and stays on the host it logged in to. Both are reachable from this computer only.
+`docker/play.yml` is a second stack (`astonia-play`) to play on while the smoke stack is used for tests. It has its own named database volume, an image named after the commit it was built from (`astonia-play-server:<commit>`) and the address 127.0.0.2; the smoke stack keeps to 127.0.0.1. Both use the same port numbers, because the client follows area redirects to the area servers' own ports. That works because the client ignores the address in `SV_SERVER` and `EXT_SV_AREA` and stays on the host it logged in to. Both are reachable from this computer only.
 
 It is installed, updated, backed up and rolled back by `tools/deploy_play.sh` in the client repo (astonia4_unreal), see its README. Don't run `docker compose down -v` on it: that deletes the characters.
 
