@@ -20,6 +20,8 @@ What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on
 
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
+The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages.
+
 Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
 
 Area pre-connect (docs/protocol.md): Godtest stands next to the step trap from Cameron to Aston, gets the exit hint, opens a view of Aston with its pass (`Viewer` in `astonia_client.py`), checks the view and that no character appeared there, that reused, forged and malformed passes are refused, then steps through and prints how long the view stood in for the real map. `run.sh` checks from the server log that the view was not counted as a player online.

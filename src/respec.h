@@ -14,6 +14,7 @@
 
 int respec_fee(int level);
 int respec_find_value(const char *name);
+int respec_suggest(int cn, int *v, int count);
 int respec_unlearn(int cn, const char *line, char *reply, size_t size);
 
 #endif

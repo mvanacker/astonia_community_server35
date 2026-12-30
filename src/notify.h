@@ -46,6 +46,7 @@ int init_notify(void);
 void notify_char(int cn, int type, int dat1, int dat2, int dat3);
 void notify_area(int xc, int yc, int type, int dat1, int dat2, int dat3);
 void purge_messages(int cn);
+void free_msg(struct msg *msg);
 void remove_message(int cn, struct msg *msg);
 void notify_all(int type, int dat1, int dat2, int dat3);
 void notify_area_shout(int xc, int yc, int type, int dat1, int dat2, int dat3);

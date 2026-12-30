@@ -19,6 +19,7 @@
 #include "libload.h"
 #include "item_id.h"
 #include "skill.h"
+#include "dialogue.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -457,7 +458,7 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
     int bitcount = 0, bitvalue = 0, n, didsay = 0, in, val;
     unsigned int bit;
 
-    if (realtime - ppd->ruby3.last_say < 7) return 0;
+    if (!dlg_talking(cn, co) && realtime - ppd->ruby3.last_say < 7) return 0;
 
     if (realtime - ppd->ruby3.last_see > 60 * 5) ppd->ruby3.state = 0;
     ppd->ruby3.last_see = realtime;
@@ -785,7 +786,7 @@ void ruby_driver(int cn, int retval, int lastact) {
                 ch[co].driver != CDR_LOSTCON &&
                 char_dist(cn, co) < 16 &&
                 char_see_char(cn, co) &&
-                (ticker - dat->last_time > TICKS * 30 || dat->last_char == co) &&
+                (ticker - dat->last_time > TICKS * 30 || dat->last_char == co || dlg_talking(cn, co)) &&
                 (ppd = set_data(co, DRD_SIDESTORY_PPD, sizeof(struct sidestory_ppd)))) {
                 switch (areaID) {
                 case 2:

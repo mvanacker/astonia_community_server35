@@ -18,6 +18,7 @@
 #include "hitchance.h"
 #include "itemimpact.h"
 #include "looting.h"
+#include "dialogue.h"
 #include "recovery.h"
 #include "demonkind.h"
 
@@ -51,6 +52,9 @@ void ext_receive(int nr, int sub, const unsigned char *data, int len) {
         break;
     case EXT_CL_LOOT:
         loot_receive(nr, data, len);
+        break;
+    case EXT_CL_DIALOG:
+        dialogue_receive(nr, data, len);
         break;
     case EXT_CL_RECOVERY:
         recovery_receive(nr, data, len);

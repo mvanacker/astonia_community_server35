@@ -128,6 +128,18 @@ if ! "$out/preconnect_test"; then
 fi
 echo "PASS area pre-connect"
 
+# with the real NPC drivers, see tests/unit/dialogue_test.c
+for area in cameron aston; do
+    $CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc $([ $area = aston ] && echo -DASTON) \
+        -o "$out/dialogue_test" tests/unit/dialogue_test.c tests/unit/dialogue_stubs.c \
+        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/$area.c
+    if ! "$out/dialogue_test"; then
+        echo "FAIL dialogue window and markers ($area.c)"
+        exit 1
+    fi
+done
+echo "PASS dialogue window and markers"
+
 # tools/builds/combat.py (the build calculator's formulas) against the real code
 if command -v python3 > /dev/null; then
     if ! tests/unit/combat_py_test.sh; then

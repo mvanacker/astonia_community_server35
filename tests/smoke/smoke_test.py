@@ -145,18 +145,22 @@ def regeneration():
 
     g.say("/immortal")
     g.pump(0.3)
-    g.say("/goto Wolf")
-    g.pump(1.0)
-    home = (g.x, g.y)
-    check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat")
-    g.pump(0.3)
-    hp, after, steps = pace(12, home)
+    # Godtest hits back by itself and may kill the wolf, which rightly ends the fight: then the next wolf gets its turn
+    for _ in range(5):
+        g.say("/goto Wolf")
+        g.pump(1.0)
+        home = (g.x, g.y)
+        if not check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat"): break
+        g.pump(0.3)
+        n = len(g.ext)
+        hp, after, steps = pace(12, home)
+        if g.combat() == 1 and not [1 for sub, _ in g.ext[n:] if sub == ac.EXT_SV_COMBAT]: break
+        log("the fight ended before the 12 s were over")
     check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
-    g.pump(0.5)
-    left = time.time()
-    check(g.combat() == 1 and g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
+    left = time.time()  # in combat until now (last check); how long it lasts depends on when the wolf last hit
+    check(g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
     hp = g.hp
     check(g.wait_for(lambda: g.hp > hp, 3), "and regenerating (hp %s -> %s)" % (hp, g.hp))
     g.say("/immortal")
@@ -253,6 +257,54 @@ def looting(g):
     g.say("/immortal")
 
 
+def meet_lydia(name):
+    """Log in one of the test's god characters and walk up to Lydia (area 1)."""
+    c = ac.Client(HOST, name, PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)
+    c.say("/create treasure_11")  # her potion, on the cursor
+    check(c.wait_for(lambda: c.citem is not None, 5), "%s has the potion" % name)
+    c.say("/goto 103 129")
+    check(c.wait_for(lambda: c.find_character("Lydia") is not None, 10), "%s sees Lydia" % name)
+    return c, (c.find_character("Lydia") or {"cn": 0})["cn"]
+
+
+def dialogue():
+    """Lydia's quest (docs/dialogue.md) twice: only through the window's
+    choices, and only by typing and handing over, which gets no window or
+    marker messages at all."""
+    said = lambda c, text: any(text in line for line in c.text)
+    chatter = lambda c: [sub for sub, _ in c.ext if sub in (ac.EXT_SV_MARKER, ac.EXT_SV_DIALOG)]
+
+    c, lydia = meet_lydia("Dialogtest")
+    c.subscribe_dialog()
+    check(c.wait_for(lambda: c.marker(lydia) == 2, 5), "Lydia's marker says the potion can be handed in (%d)" % c.marker(lydia))
+    page = c.open_dialog(lydia)
+    if check(page and page["kind"] == "page", "clicking Lydia opens a window (%r)" % page):
+        check("my head" in page["text"] and "fled west" in page["text"], "with her whole briefing")
+        check(page["quests"] and page["quests"][0]["title"] == "Lydia's Potion" and page["quests"][0]["have"] == 1, "and the quest: %r" % page["quests"])
+        page = c.choose(page, "Hand over the potion")
+        check(page and page["kind"] == "page" and "feels so much better" in page["text"], "handing in gets her thanks (%r)" % page)
+        check(said(c, "feels so much better"), "which she also says aloud")
+        check(c.wait_for(lambda: c.marker(lydia) == 0, 5), "her marker goes (%d)" % c.marker(lydia))
+        page = c.choose(page, "Farewell")
+        check(page and page["kind"] == "close" and page["reason"] == 5, "farewell closes the window")
+        page = c.open_dialog(lydia)
+        if check(page and page["kind"] == "page", "it opens again"):
+            c.say("/goto 125 150")
+            check(c.wait_for(lambda: c.dialogs()[-1]["kind"] == "close", 5), "leaving closes the window (%r)" % c.dialogs()[-1])
+    check(c.open_dialog(60000)["reason"] == 8, "nobody there: no window")
+    logout(c)
+
+    c, lydia = meet_lydia("Typetest")
+    check(c.wait_for(lambda: said(c, "fled west"), 60), "Lydia tells her story line by line")
+    c.text.clear()
+    c.say("Lydia, repeat")
+    check(c.wait_for(lambda: said(c, "horrible headache"), 20), "and again when asked to repeat")
+    c.give(lydia)
+    check(c.wait_for(lambda: said(c, "feels so much better"), 20), "takes the potion")
+    check(not chatter(c), "a client that didn't subscribe gets no markers or windows (%r)" % chatter(c))
+    logout(c)
 def recovery():
     """Item recovery (src/recovery.c, docs/recovery.md): three swords go into
     the trash bin, an enhanced one among them, survive a new login, come back exactly as they were, and
@@ -839,6 +891,7 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     worn_items()
+    dialogue()
     recovery()
     daylight(255)
     regeneration()

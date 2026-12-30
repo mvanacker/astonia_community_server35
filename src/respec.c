@@ -33,6 +33,26 @@ int respec_find_value(const char *name) {
     return -1;
 }
 
+// Fill v with up to count values cn can unlearn, those that give back the most
+// experience first (the server doesn't know what was raised last). Returns how many.
+int respec_suggest(int cn, int *v, int count) {
+    int n, i, found = 0, cost;
+
+    for (n = 0; n < V_MAX; n++) {
+        if (!skill[n].cost || ch[cn].value[1][n] <= skill[n].start) continue;
+        cost = raise_cost(n, ch[cn].value[1][n] - 1);
+
+        for (i = found; i > 0 && raise_cost(v[i - 1], ch[cn].value[1][v[i - 1]] - 1) < cost; i--) {
+            if (i < count) v[i] = v[i - 1];
+        }
+        if (i < count) {
+            v[i] = n;
+            if (found < count) found++;
+        }
+    }
+    return found;
+}
+
 // line is what the NPC heard, as in 'Name says: "unlearn sword"'. If it is
 // an unlearn request, handle it for cn, put the NPC's answer in reply and
 // return 1; else return 0.
@@ -60,7 +80,7 @@ int respec_unlearn(int cn, const char *line, char *reply, size_t size) {
     fee = respec_fee(ch[cn].level);
 
     if (!name[0]) {
-        snprintf(reply, size, "Tell me what to unlearn, %s: say unlearn and the name of a skill or attribute.", ch[cn].name);
+        snprintf(reply, size, "Tell me what to unlearn, %s: say 'unlearn' and the name of a skill or attribute, such as 'unlearn sword'. I will lower it by one and give back all the experience that step cost, for %dG %dS.", ch[cn].name, fee / 100, fee % 100);
         return 1;
     }
     if ((v = respec_find_value(name)) == -1) {
