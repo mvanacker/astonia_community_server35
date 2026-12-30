@@ -273,8 +273,17 @@ def show(d):
         b = bld.load(x['build'])
         print(f'{100 * x["share"]:5.1f}%  {b.show()}')
         print('        plays ' + '; '.join(' '.join(f'{k}={v}' for k, v in zip(e.POLICY, p) if v and k != 'fast') for p in b.policies[-2:]))
+    kinds = {}
+    for x in d['mix']:
+        n = bld.load(x['build']).name()
+        n = n.split()[0] + ' ' + '/'.join(sorted(n.split()[1].split('/')))
+        kinds[n] = kinds.get(n, 0) + x['share']
+    print('in short: ' + ', '.join(f'{100 * w:.0f}% {n}' for n, w in sorted(kinds.items(), key=lambda t: -t[1])))
     print('who beats whom (row wins):')
     for x, row in zip(d['mix'], d['wins']): print(f'  {bld.load(x["build"]).name():36s} ' + ' '.join(f'{100 * v:4.0f}' for v in row))
+    a, b = mix_of(d), e.ints(d['rules'])
+    late = sum(w * v * e.fight(x.tab, x.policies[-1], y.tab, y.policies[-1], 100, 5, b, True)['late'] for w, x in a for v, y in a) / sum(w for w, _ in a) ** 2
+    print(f'{100 * late:.0f}% of the fights in the mix run out of time')
     print('left out:')
     for x in sorted(d['others'], key=lambda x: -x['wins'])[:12]: print(f'  wins {100 * x["wins"]:4.1f}%  {bld.load(x["build"]).name()}  (from {x["tag"]})')
 
