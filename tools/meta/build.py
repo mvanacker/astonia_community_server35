@@ -156,6 +156,21 @@ def sketch(cls, level, main, rng, exp=None, arch=None):
                  exp, arch, 'sketch')
 
 
+def twin(b, rng):
+    """A warrior's build for a Seyan'Du and the other way round, as near as it goes."""
+    cls = {'warrior': 'seyan', 'seyan': 'warrior'}[b.cls]
+    r = c.class_start(cls, b.arch)
+    for s, x in b.r.items():
+        if s in r: r[s] = max(r[s], min(x, c.raise_cap(s, b.arch)))
+    stats = useful(cls, b.weapon, b.arch)
+    types = combos_for(stats, b.arch, b.level)
+    for s in stats:  # the class may start with more: pay for it
+        while sum(raised_cost(k, x) for k, x in r.items()) > b.exp and r[s] > c.class_start(cls, b.arch)[s]: r[s] -= 1
+    spend(r, b.exp - sum(raised_cost(s, x) for s, x in r.items()), stats, b.arch)
+    items = [i if i in types else max(types, key=lambda t: (len(set(t) & set(i)), rng.random())) for i in b.items]
+    return Build(cls, b.level, r, items, b.weapon, b.armor, b.exp, b.arch, f'{cls} twin')
+
+
 def usual(b):
     """How such a build is played without knowing who comes."""
     f = b.f

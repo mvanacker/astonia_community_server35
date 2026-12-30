@@ -41,8 +41,8 @@ def seed():
 def judge(a, pa, b, pb, n, s, rule):
     """Win rate plus a little for hurting more: gives the search a slope where everybody loses."""
     x = e.fight(a.tab, pa, b.tab, pb, n, s, rule, True)
-    lead = x['a']['hp'] / b.f['hp'] - x['b']['hp'] / a.f['hp']
-    return x['win'] + 0.02 * max(-1.0, min(1.0, lead))
+    did = (x['a']['hp'] + 0.3 * x['a']['shield']) / b.f['hp'] - (x['b']['hp'] + 0.3 * x['b']['shield']) / a.f['hp']
+    return x['win'] + 0.1 * (1 - x['win']) * max(-1.0, min(1.0, did))
 
 
 def best_play(a, b, plays, start, rule, n=40):
@@ -220,7 +220,7 @@ def run(level, sd, way, minutes, margin, rule, exp=None, arch=None, log=print, m
         return match[i, j][0]
 
     def matrix(): return np.array([[value(i, j) for j in range(len(pool))] for i in range(len(pool))])
-    m = matrix()
+    m, bench = matrix(), sorted(pool, key=lambda b: rng.random())
     log(f'{time.time() - begin:.0f}s {len(pool)} starting builds')
     tries, calm, gains = [], 0, []
     turn = 0
@@ -231,14 +231,16 @@ def run(level, sd, way, minutes, margin, rule, exp=None, arch=None, log=print, m
         mix = [(w / t, b) for w, b in mix]
         # from whom to climb: the mix in turn, and now and then an outsider
         order = sorted(range(len(pool)), key=lambda i: -q[i])
-        if turn % 3 == 2: parent = pool[rng.randrange(len(pool))]
+        if turn % 6 == 5 and pool[order[0]].cls != 'mage': parent = bld.twin(pool[order[0]], rng)
+        elif turn % 3 == 2: parent = bench[turn // 3 % len(bench)]
         else: parent = pool[order[(turn - turn // 3) % max(1, len(mix))]]
         turn += 1
-        b, _ = climb(parent, mix, rng, rule, 8, 80)
+        b, _ = climb(parent, mix, rng, rule, 10, 80)
+        b.tag = parent.tag
+        if parent in bench: bench[bench.index(parent)] = b  # an outsider goes on from here next time
         real = sum(w * Match(b, o, rule).again(b, o, 1000, rule) for w, o in mix)
         gains.append(real - 0.5)
         if real > 0.5 + margin:
-            b.tag = parent.tag
             pool.append(b)
             m = matrix()
             calm = 0
@@ -252,12 +254,12 @@ def run(level, sd, way, minutes, margin, rule, exp=None, arch=None, log=print, m
             match = {(old[i], old[j]): x for (i, j), x in match.items() if i in old and j in old}
             pool = [pool[i] for i in keep]
             m = matrix()
-        if calm >= max(9, len(mix) + 3): break
+        if calm >= max(12, len(mix) + 3): break
     q = solve(m)[0]
     mine = [i for i in np.argsort(-q) if q[i] > 0.02]
     spread = [abs(x[1].first - x[0]) for (i, j), x in match.items()]
     best = max(gains[-calm:], default=0) if calm else max(gains[-5:], default=0)
-    return dict(level=level, seed=sd, start=way, settled=calm >= 9, seconds=round(time.time() - begin), tries=turn, last_gains=[round(x, 3) for x in gains[-12:]],
+    return dict(level=level, seed=sd, start=way, settled=calm >= 12, seconds=round(time.time() - begin), tries=turn, last_gains=[round(x, 3) for x in gains[-12:]],
                 exploitability=round(float(best), 3), policy_swing=round(float(np.mean(spread)), 3), policy_swing_max=round(float(np.max(spread)), 3),
                 mix=[dict(share=round(float(q[i]), 3), name=pool[i].name(), build=pool[i].data()) for i in mine],
                 wins=[[round(float(m[i][j]), 3) for j in mine] for i in mine],
@@ -304,7 +306,7 @@ def classes(level, one, two, sd, minutes, rule, exp=None, arch=None, log=print):
     SEED[0] = sd * 7919
     pool = [b for b in starts(level, rng, 'sketch', exp, arch)]
     side = [[b for b in pool if b.cls == x] for x in (one, two)]
-    known = {}
+    known, bench = {}, [list(x) for x in side]
 
     def cell(i, j):
         if (i, j) not in known:
@@ -318,7 +320,7 @@ def classes(level, one, two, sd, minutes, rule, exp=None, arch=None, log=print):
         m = np.array([[cell(i, j) for j in range(len(side[1]))] for i in range(len(side[0]))])
         q = solve(m)
         value = float(q[0] @ m @ q[1])
-        if time.time() - begin > minutes * 60 or min(dry) >= 4: break
+        if time.time() - begin > minutes * 60 or min(dry) >= 5: break
         # the side that found something last lets the other one answer
         me = turn % 2 if dry[0] == dry[1] else int(dry[1] < dry[0])
         turn += 1
@@ -327,18 +329,21 @@ def classes(level, one, two, sd, minutes, rule, exp=None, arch=None, log=print):
         mix = [(w / t, b) for w, b in mix]
         mean = (m @ q[1], 1 - q[0] @ m)[me]
         order = np.argsort(-mean)
-        parent = side[me][order[0] if dry[me] % 2 == 0 else rng.randrange(len(order))]
-        b, _ = climb(parent, mix, rng, rule, 8, 80)
+        if dry[me] % 3 == 1 and 'mage' not in (one, two): parent = bld.twin(mix[0][1], rng)
+        elif dry[me] % 3: parent = bench[me].pop(0)
+        else: parent = side[me][order[0]]
+        b, _ = climb(parent, mix, rng, rule, 10, 80)
+        b.tag = parent.tag
+        bench[me].append(b)
         real = sum(w * Match(b, o, rule).again(b, o, 800, rule) for w, o in mix)
         if real > (value, 1 - value)[me] + 0.03:
-            b.tag = parent.tag
             side[me].append(b)
             dry = [0, 0]
         else: dry[me] += 1
     top = [[(float(w), b) for w, b in sorted(zip(q[k], side[k]), key=lambda x: -x[0]) if w > 0.05] for k in (0, 1)]
-    log(f'level {level}: {one} wins {100 * value:.0f}% against {two} ({"settled" if min(dry) >= 4 else "not settled"}, {time.time() - begin:.0f} s)  '
+    log(f'level {level}: {one} wins {100 * value:.0f}% against {two} ({"settled" if min(dry) >= 5 else "not settled"}, {time.time() - begin:.0f} s)  '
         + ' | '.join(', '.join(f'{100 * w:.0f}% {b.name()}' for w, b in x[:3]) for x in top))
-    return dict(level=level, one=one, two=two, value=value, settled=min(dry) >= 4, mixes=[[(w, b.data()) for w, b in x] for x in top])
+    return dict(level=level, one=one, two=two, value=value, settled=min(dry) >= 5, mixes=[[(w, b.data()) for w, b in x] for x in top])
 
 
 def claims(d, rule, rng, only=None):
