@@ -86,6 +86,7 @@ struct party_char { // by character number
     int since; // tick of arrival
     int active, x, y; // tick of the last step or action
     int next_command;
+    unsigned int turn; // party_last_turn()
 };
 
 static struct local_party lp[MAXPLAYER];
@@ -141,6 +142,19 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     }
 
     return cnt;
+}
+
+unsigned int party_last_turn(int cn) {
+    struct party_char *e = entry(cn);
+
+    return e ? e->turn : 0;
+}
+
+void party_take_turn(int cn) {
+    static unsigned int turns = 0;
+    struct party_char *e = entry(cn);
+
+    if (e) e->turn = ++turns;
 }
 
 int party_spares(int cn, int co) {

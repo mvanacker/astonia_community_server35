@@ -111,6 +111,11 @@ int party_id(int cn); // the party player cn is in, 0: none
 // KILLSHARE_RANGE. Fills who[] with character numbers, returns how many.
 int party_near(int ID, int co, int who[PARTY_MAX]);
 
+// Things that come one at a time go round: when player cn last had a turn
+// (0: not yet), and he takes one now. Forgotten when he leaves the area.
+unsigned int party_last_turn(int cn);
+void party_take_turn(int cn);
+
 // Area spells spare members of the caster's party where PvP would let them
 // hit. A duel between two members in an arena is still a fight.
 int party_spares(int cn, int co);

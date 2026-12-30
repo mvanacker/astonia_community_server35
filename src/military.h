@@ -2,24 +2,26 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
-struct mission {
-    int type;
-    int opt1, opt2;
-    int pts;
-    int exp;
-};
+#ifndef MILITARY_H
+#define MILITARY_H
 
+#include "mission.h"
+
+// Saved with the character. Changing it needs a new SAVE_VERSION and a
+// migration, see save.h.
 struct military_ppd {
     int master_state;
 
     int military_pts; // exp gained towards ranks
     int normal_exp; // exp given out
 
-    int mission_yday; // day of the year the missions were created
-    struct mission mis[7]; // very easy,easy,normal,hard,very hard,impossible,insane
+    struct mission_rest rest;
 
-    int took_mission; // he accepted mission 1...7
-    int took_yday; // he took the mission on this day of the year
-    int solved_mission; // bool: mission was solved
-    int solved_yday; // solved the mission from yday (to avoid giving out more than one quest per day)
+    struct mission mis;
+
+    int pick_level; // demon level he asked for last, 0: none yet
+    int pick_depth; // and part of the Mine, 10 .. 80
+    int offered; // the governor has asked him how many: MISSION_DEMONS or MISSION_DIG + 1, 0: he has not
 };
+
+#endif

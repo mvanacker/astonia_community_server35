@@ -15,6 +15,10 @@ Checks the combat rules in `src/combat.c` (hit chance, damage, armor, magic shie
 
 When you change a rule on purpose, update the oracle if it still describes the old code (or delete it once the rule has moved on), run `tests/unit/run.sh --update`, and commit the new golden file with the change, so the diff shows what the change does.
 
+## mission_test.c
+
+Checks the governor's missions (`src/mission.c`): however the same demons are split over missions, finished or ended early, they pay exactly the same exp, points and money, for every demon level and Mercenary skill; silver from the Mine pays what the demons it stands for pay, down to single units, and counts only from the agreed part; which demon levels a character may ask for; what can be typed; the points of all 46 army ranks. `save_test.c` checks that a running mission of a 3.5 save goes on, demons or silver (save version 1 to 2), `killshare_test.c` for whom a demon counts.
+
 ## party_test.c and killshare_test.c
 
 The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool.
@@ -60,4 +64,4 @@ python tests/unit/builds_solver_test.py 60
 
 ## exprate_test
 
-`exprate_test.py` checks `tools/builds/exprate.py`, the model of exp per hour in the pentagrams: the lines of `src/` it copies its rules from must still be there, the demons and pentagrams read from `zones/` must have the levels written there, a solve worked out by hand must agree, and a simulated hour must stay within what respawns and the daily mission allow. Plain Python, 5 seconds.
+`exprate_test.py` checks `tools/builds/exprate.py`, the model of exp per hour in the pentagrams: the lines of `src/` it copies its rules from must still be there, the demons and pentagrams read from `zones/` must have the levels written there, a solve worked out by hand must agree, and a simulated hour must stay within what respawns and the daily mission allow. For `tools/builds/minerate.py` an hour in each part of the Mine must earn within a quarter the points of an hour of demon missions. Plain Python, 15 seconds.

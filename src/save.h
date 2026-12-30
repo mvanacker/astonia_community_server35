@@ -12,13 +12,16 @@
  *   1. bump SAVE_VERSION and set the new SAVE_CHAR_SIZE / SAVE_ITEM_SIZE,
  *   2. add a migration from the old version to the new one in save.c,
  *   3. add a case for it to tests/unit/save_test.c.
+ * Persistent player data (ppd) has no size check of its own: a struct
+ * whose fields move or change meaning needs the same three steps.
  * See docs/saves.md.
  */
 
 #ifndef SAVE_H
 #define SAVE_H
 
-#define SAVE_VERSION 1 // layout written by this server
+#define SAVE_VERSION 2 // layout written by this server
+#define SAVE_ITEM_VERSION 1 // oldest version whose struct item is still today's (graves hold only items)
 #define SAVE_CHAR_SIZE 1028 // sizeof(struct character) at SAVE_VERSION, 32-bit build
 #define SAVE_ITEM_SIZE 252 // sizeof(struct item) at SAVE_VERSION, 32-bit build
 

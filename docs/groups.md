@@ -51,7 +51,11 @@ The total is what the same number of fighters would get, never more, and healers
 - A supporter gets exp as if the monster were at most 10 levels above him. Someone who does his 10% of the damage gets the full share, as before.
 - Range is `KILLSHARE_RANGE`, as for strangers. It is 16 in `char_dist()`, which counts a straight tile as 2, so 8 tiles.
 - Idle members: no share without a connection, dead, or after 60 seconds without a step or an action. Open: someone who follows the party and takes a step a minute still gets his share. The party decides, with `/party kick`.
-- First kill bonuses and mission kills still go to the killer alone.
+- The first kill bonus still goes to the killer alone.
+
+## Governor missions
+
+A demon counts for one mission, in a party too, so six members don't finish six missions with the kills for one. If the player who did most of the damage is in a party, its members take turns: next is the one whose last turn is longest ago among those who get exp for the kill (near, not idle, the 10 levels), and whose mission still needs demons of that level. So healers finish missions too. If nobody's mission fits, or without a party, it stays with who did most of the damage. Silver missions are not shared: only the wall someone digs himself counts. Code: `killshare_mission()`.
 
 ## Fighting each other
 
@@ -65,4 +69,4 @@ The total is what the same number of fighters would get, never more, and healers
 
 ## Tests
 
-`tests/unit/party_test.c` (rules, messages), `tests/unit/killshare_test.c` (the split, and that no mix of parties and strangers gets more than the pool), `parties()` in `tests/smoke/smoke_test.py` (four characters, two areas).
+`tests/unit/party_test.c` (rules, messages), `tests/unit/killshare_test.c` (the split, the turns of missions, and that no mix of parties and strangers gets more than the pool), `parties()` in `tests/smoke/smoke_test.py` (four characters, two areas).

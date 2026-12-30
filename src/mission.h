@@ -1,0 +1,87 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * The rules of the governor's missions and of the army ranks: plain numbers
+ * in, plain numbers out, no world state (tests/unit/mission_test.c). The
+ * talking is in military.c, the counting of kills in death.c and that of
+ * silver in mine.c.
+ *
+ * There is no daily limit, so everything is paid strictly per demon: two
+ * missions of 100 pay exactly what one of 200 pays, and a mission ended
+ * early pays for what was done. Silver dug in the Mine is counted in demons:
+ * so many units are worth one demon of the same level. Fractions that don't
+ * make a whole one are kept for the next mission, never rounded away.
+ */
+
+#ifndef MISSION_H
+#define MISSION_H
+
+// ---- everything to tune ----
+#define MISSION_LENGTHS {50, 100, 200, 400} // demons a player can ask for, or silver worth as many
+#define MISSION_LENGTH_CNT 4
+#define MISSION_BELOW 10 // demons at most this far below the character (kill exp ends there too)
+#define MISSION_ABOVE 10 // and at most this far above
+#define MISSION_MIN_LEVEL 7 // the weakest demons in the pentagram areas
+#define MISSION_MAX_LEVEL 102 // the strongest
+#define MISSION_EXP_PERCENT 100 // exp per demon, percent of its level
+#define MISSION_POINTS 8 // military points per 100 demons (3.5: 7 to 13 per 75 to 200 demons)
+#define MISSION_PAY_BASE 75 // Mercenary: (demon level + this) * skill / 30 silver per demon
+#define MISSION_PAY_DIV 30 //   (3.5: level / 5 per demon + 2000 per mission, times skill / 6)
+
+// Units of silver that count as one demon, for the parts of the Mine with
+// golems of level 10, 20 .. 80. Set so that an hour of digging earns the
+// points of an hour of demon missions: tools/builds/minerate.py. Each must
+// divide MISSION_PARTS (mission_test.c checks).
+#define MISSION_SILVER {2, 4, 6, 8, 12, 14, 16, 24}
+#define MISSION_DEPTHS 8
+#define MISSION_PARTS 50400
+
+#define ARMY_RANKS 46 // ranks with a name, rank n takes n^3 points: 97,336 for the last
+#define ARMY_RANK_RULES 24 // Warlord: ranks above it are a title, no rule counts them
+
+enum {
+    MISSION_DEMONS, // demons of exactly that level
+    MISSION_DIG, // silver from the part of the Mine with golems of that level
+    MISSION_DIG_ANYWHERE, // silver from any part: only missions taken in 3.5
+};
+
+struct mission {
+    int count; // demons to slay or units of silver to dig, 0: no mission
+    int done; // slain or dug
+    int level; // of the demons or golems
+    int points; // military points per 100 demons, as agreed when he took it
+    int started; // realtime he took it, 0: unknown
+    int type; // MISSION_DEMONS ..
+    int per; // units that count as one demon, as agreed; 1 for demons
+};
+
+struct mission_rest { // fractions not paid yet, see mission_pay()
+    int exp, points, pay;
+};
+
+struct mission_reward {
+    int exp, points, pay; // pay in silver
+};
+
+extern const int mission_length[MISSION_LENGTH_CNT];
+extern const int mission_silver[MISSION_DEPTHS];
+
+int mission_low(int level); // demon levels a character of this level may ask for
+int mission_high(int level);
+int mission_clamp(int demon, int level);
+int mission_difficulty(int nr, int level); // 3.5's words, 0 very easy to 6 insane, as a demon level
+int mission_valid_length(int count, int per);
+int mission_depth_low(int level); // levels of the Mine he may ask for: 10, 20 .. 80
+int mission_depth_high(int level);
+int mission_depth_clamp(int depth, int level); // the nearest of them
+int mission_mine_depth(int miner); // level of the golems of a wall, mine.itm drdata[2]
+int mission_wants(const struct mission *m, int demon); // would a demon of this level count
+int mission_kill(struct mission *m, int demon); // 1 if a demon of this level counted
+int mission_dig(struct mission *m, int depth, int amount); // units that counted
+int mission_solved(const struct mission *m);
+void mission_pay(const struct mission *m, int mercenary, struct mission_rest *rest, struct mission_reward *r);
+int mission_words(char word[][256], int cnt, int *count, int *level, int *type);
+
+int army_rank_for(int points);
+
+#endif

@@ -23,6 +23,21 @@ The build fails on the `_Static_assert`s in `src/save.c` as soon as either struc
 
 Struct item is also in the `ppd` blob: `struct recovery_ppd` (src/recoveryrule.h, block `DRD_RECOVERY_PPD`) holds the items a player destroyed. The migration must convert those too; a second `_Static_assert`, in `src/recoveryrule.c`, stops the build until you have. `RECOVERY_FORMAT` in the block guards against reading a layout this server doesn't know: such items are left alone.
 
+## Changing persistent player data
+
+The `ppd` records have no size check at login: `set_data()` grows a record that is too short with zeros. Adding fields at the end is therefore safe. Moving, removing or reinterpreting fields needs a new version and a migration, written against frozen copies of the old and new layout. Pin the current struct to the newest copy with a `_Static_assert`, as `struct military_ppd` does.
+
+| Version | Change |
+|---|---|
+| 1 | the 3.5 layout |
+| 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain or the silver found so far |
+
+`SAVE_ITEM_VERSION` is the oldest version whose `struct item` equals today's. Items kept in the `graves` table carry the version they were written with and are delivered if it is not older than that.
+
+A character saved by a newer version cannot log in on an older server, so going back to an older server after an update with a new version needs the database backup from before it.
+
+## Same size, other meaning
+
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
 ## Not covered yet

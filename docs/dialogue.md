@@ -66,7 +66,7 @@ States are those of the giver. "Hand in" lists the states in which the driver ta
 | 19 The Toughestest Monster | Sir Jones | 12-13 | 14 | none, the kill pays | quest 18 | 12000 exp |
 | 20 Wanted: Occult Staff | Carlos | 0-4 | 5 | 0-5: staff | | 40000 exp |
 
-Terion tells stories in step with Gwendylon's quests and Reskin's; Geronimo mutters the way through the telescope garden to himself; the Governor gives a mission a day.
+Terion tells stories in step with Gwendylon's quests and Reskin's; Geronimo mutters the way through the telescope garden to himself; the Governor has missions without a daily limit, their state is in `struct military_ppd`: his marker is the question mark when one is solved and "waiting" while one runs. He marks at most 4 words per answer, so length, level, silver, hearing it again and ending it are all choices; any other level is typed ("level 45").
 
 ## The other quests
 

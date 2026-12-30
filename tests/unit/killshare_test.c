@@ -72,6 +72,16 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     return cnt;
 }
 
+static unsigned int turn[TESTCHARS], turns;
+
+unsigned int party_last_turn(int cn) {
+    return turn[cn];
+}
+
+void party_take_turn(int cn) {
+    turn[cn] = ++turns;
+}
+
 // ----- test helpers -----
 
 static int failures = 0, checks = 0;
@@ -94,6 +104,7 @@ static void reset(void) {
     memset(exp_got, 0, sizeof(exp_got));
     memset(party, 0, sizeof(party));
     memset(idle, 0, sizeof(idle));
+    memset(turn, 0, sizeof(turn));
     ticker = 100000;
 }
 
@@ -239,6 +250,120 @@ static void parties(void) {
                 }
 }
 
+// ----- governor's missions go round in a party -----
+
+static int need[TESTCHARS], done[TESTCHARS]; // demons of the monster's level still to slay, slain
+
+static int wants(int cn, int victim) {
+    return need[cn] > 0;
+}
+
+// Members 1..6 next to the monster, no missions yet.
+static void six(void) {
+    int cn;
+
+    reset();
+    memset(need, 0, sizeof(need));
+    memset(done, 0, sizeof(done));
+    for (cn = 1; cn <= 6; cn++) make(cn, 1, 35, 10 + cn), party[cn] = 7;
+}
+
+// Player cn kills k monsters; returns for how many missions they counted.
+static int slay(int cn, int k) {
+    int who, counted = 0;
+
+    while (k--) {
+        make(M, 0, 40, 10);
+        free(block[M]);
+        block[M] = NULL;
+        killshare_record(M, cn, 5000);
+        who = killshare_mission(M, cn, wants);
+        if (!wants(who, M)) continue; // check_military_solve() counts nothing
+        need[who]--;
+        done[who]++;
+        counted++;
+    }
+    return counted;
+}
+
+static void mission_turns(void) {
+    int n;
+
+    // one mission among six: every kill counts for it, whoever kills
+    six();
+    need[4] = 10;
+    expect("one mission", slay(1, 10), 10);
+    expect("one mission, the healer's", done[4], 10);
+    expect("nothing left to count", slay(1, 5), 0);
+
+    // three missions: a third each
+    six();
+    need[1] = need[3] = need[5] = 100;
+    expect("three missions", slay(1, 30), 30);
+    for (n = 1; n <= 5; n += 2) expect("a third each", done[n], 10);
+
+    // six: a sixth each, and never one kill for two
+    six();
+    for (n = 1; n <= 6; n++) need[n] = 100;
+    expect("six missions", slay(1, 60), 60);
+    for (n = 1; n <= 6; n++) expect("a sixth each", done[n], 10);
+
+    // a finished mission drops out of the turn, the others go on evenly
+    six();
+    need[1] = 2, need[2] = need[3] = 100;
+    expect("one finishes", slay(1, 22), 22);
+    expect("finished", done[1], 2);
+    expect("the rest is shared", done[2], 10);
+    expect("the rest is shared evenly", done[3], 10);
+
+    // walking off, idling, leaving: no turn, and no claim on missed ones
+    six();
+    need[1] = need[2] = need[3] = 100;
+    slay(1, 3);
+    ch[2].x = 100;
+    slay(1, 4);
+    expect("walked off", done[2], 1);
+    expect("the others carry on", done[1] * 100 + done[3], 303);
+    ch[2].x = 12;
+    slay(1, 6);
+    expect("back: in turn again, nothing made up for", done[2], 3);
+    idle[3] = 1;
+    n = done[3];
+    slay(1, 6);
+    expect("idle", done[3], n);
+    idle[3] = 0;
+    party[3] = 0;
+    slay(1, 6);
+    expect("left the party", done[3], n);
+
+    // the 10 levels: no turn for who gets no exp, but the fighter himself
+    // counts as without a party
+    six();
+    need[1] = need[2] = 100;
+    ch[2].level = 60;
+    slay(1, 4);
+    expect("supporter too high", done[2], 0);
+    six();
+    need[1] = need[2] = 100;
+    ch[1].level = 60;
+    slay(1, 4);
+    expect("carried by a strong friend", done[2], 0);
+    expect("the strong friend's own", done[1], 4);
+
+    // strangers side by side: who did most of the damage, his party's turn
+    six();
+    make(9, 1, 35, 11);
+    need[9] = need[2] = 10;
+    make(M, 0, 40, 10);
+    killshare_record(M, 9, 6000);
+    killshare_record(M, 1, 4000);
+    expect("the stranger did most", killshare_mission(M, 1, wants), 9);
+    killshare_record(M, 1, 4000);
+    expect("the party did most", killshare_mission(M, 9, wants), 2);
+    need[2] = 0;
+    expect("nobody in the party needs it", killshare_mission(M, 9, wants), 1);
+}
+
 int main(void) {
     enum { MON = 10,
            A = 1,
@@ -346,7 +471,22 @@ int main(void) {
     expect("oldest forgotten", exp_got[11], 0);
     expect("newest counted", exp_got[11 + KILLSHARE_SLOTS + 1] > 0, 1);
 
+    // a governor's mission counts a monster once, for who did most of it
+    reset();
+    make(MON, 0, 40, 10), make(A, 1, 35, 11), make(B, 1, 35, 12), make(NPC, 0, 40, 12);
+    expect("no damage known: the killer", killshare_most(MON, B), B);
+    killshare_record(MON, A, 5000);
+    killshare_record(MON, B, 5000);
+    expect("a draw: the killer", killshare_most(MON, A), A);
+    expect("a draw: the killer, the other way round", killshare_most(MON, B), B);
+    killshare_record(MON, A, 1);
+    expect("the last hit is not enough", killshare_most(MON, B), A);
+    expect("an NPC takes the last hit", killshare_most(MON, NPC), A);
+    ch[A].x = 100;
+    expect("gone: the next one", killshare_most(MON, B), B);
+
     parties();
+    mission_turns();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
