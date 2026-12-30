@@ -450,7 +450,8 @@ def demon_kinds():
         visit(spots[n % len(spots)])
         n += 1
         g.say("/heal")
-        g.pump(0.2)
+        g.send_ext(ac.EXT_CL_KINDS, b"\x01")  # again: whoever died has logged in anew
+        g.pump(0.3)
         came, stay, cast = time.time(), 2, 0
         while time.time() < min(came + stay, end):
             hp, before = g.hp, len(g.intents())
@@ -465,7 +466,7 @@ def demon_kinds():
     me = g.find_character("Godtest")
     log("kinds seen (sprite: level): %r after %d pentagrams, we are level %s with %s hp" % (seen, n, me and me["level"], g.hp))
     check(set(seen) == {small, big, caster}, "a client that knows the kinds meets small, big and casting demons (%r)" % seen)
-    check(blow and blow["ticks"] >= 36 and blow["radius"] == 1 and blow["target"] == 0, "a big one announces its heavy blow at a tile in time (%r)" % blow)
+    check(blow and blow["ticks"] >= 36 and blow["radius"] == 1 and blow["x"] and blow["y"], "a big one announces its heavy blow at a tile in time (%r)" % blow)
     check(ball, "a caster's fireball hurts from a distance (%r hp)" % ball)
     g.say("/goto 128 179 1")
     g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)

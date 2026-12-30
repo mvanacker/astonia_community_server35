@@ -96,9 +96,9 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 | 7 warcry | `AC_WARCRY` | around the caster | 10 |
 | 8 earth rain | `AC_EARTHRAIN` | the aimed tile | 1 |
 | 9 earth mud | `AC_EARTHMUD` | the aimed tile | 1 |
-| 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began | 1 |
+| 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began (and the player standing there) | 1 |
 
-A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration, target 0.
+A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration. Draw it on the tile: it does not follow the target.
 
 Danger: for melee and fire (fireball, fire ring) the server estimates the damage if the attack lands (average weapon roll or fireball damage, after the target's armor; 0 against immortal characters) relative to the target's hit points plus magic shield: under 10% low, under 25% medium, under 50% high, else deadly. Hit chance is not counted. Other kinds use a default: flash, freeze and earth mud medium; lightning ball, warcry (a stun) and earth rain high.
 
