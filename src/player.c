@@ -56,6 +56,7 @@
 #include "config.h"
 #include "telemetry.h"
 #include "ext.h"
+#include "looting.h"
 #include "worn.h"
 #include "dialogue.h"
 #include "preconnect.h"
@@ -2827,6 +2828,7 @@ void tick_player(void) {
             case ST_CONNECT:
                 break;
             case ST_NORMAL:
+                if (player[n]) loot_tick(n);
                 if (player[n]) player_map(n);
                 if (player[n]) worn_send(n);
                 if (player[n]) dialogue_send_markers(n);

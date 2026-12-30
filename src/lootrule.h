@@ -1,0 +1,35 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Looting rules (Astonia 4): which items are trash and which tiles are in
+ * reach. No world state, so tests/unit/lootrule_test.c can check them.
+ */
+
+#ifndef LOOTRULE_H
+#define LOOTRULE_H
+
+// What a player switched on, see docs/looting.md. Also the bits on the wire.
+#define LOOT_AREA 1 // opening a body opens those close to it, too
+#define LOOT_AUTO 2 // pick up by itself
+#define LOOT_LOWGEAR 4 // trash: iron and steel gear
+#define LOOT_NOSTATS 8 // trash: gear that adds nothing
+#define LOOT_FLASKS 16 // trash: empty flasks
+#define LOOT_JUNK 32 // trash: other worthless things
+#define LOOT_TRASH (LOOT_LOWGEAR | LOOT_NOSTATS | LOOT_FLASKS | LOOT_JUNK)
+#define LOOT_ALL 63
+
+#define LOOT_MAXVALUE (25 * 100) // nothing worth more is trash, the trash bin's limit as well
+
+#define LOOT_REACH 4 // steps from the opened body, or from the player
+
+// Which kinds of trash an item is, 0: none, keep it. Anything not known for
+// certain is kept. The one judgement for looting and for destroying.
+int loot_trash(const struct item *in);
+
+// Marks the tiles that can be walked to from the middle of a square with
+// 2 * LOOT_REACH + 1 tiles a side, in at most LOOT_REACH steps. blocked and
+// reach are [y][x]. A diagonal step needs one of the two tiles beside it.
+#define LOOT_SIDE (2 * LOOT_REACH + 1)
+void loot_reach(const unsigned char blocked[LOOT_SIDE][LOOT_SIDE], unsigned char reach[LOOT_SIDE][LOOT_SIDE]);
+
+#endif

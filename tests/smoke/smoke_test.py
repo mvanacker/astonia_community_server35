@@ -113,6 +113,82 @@ def worn_items():
     logout(watcher)
 
 
+def looting(g):
+    """Area looting, auto looting and trash (src/looting.c) on Baby Bears,
+    which carry a small tooth: trash if one says so."""
+    def switches(flags):
+        g.ext.clear()
+        g.loot(0, bytes([flags]))
+        return g.wait_for(lambda: g.loot_answers(0) == [bytes([flags])], 5)
+
+    def bear():
+        """Kills one, returns where its body lies."""
+        g.say("/goto Baby Bear")
+        g.pump(1.0)
+        near = [c for c in g.characters() if c["name"] == "Baby Bear" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 4]
+        if not near:
+            check(False, "goes to a Baby Bear (at %s)" % ((g.x, g.y),))
+            return None
+        cn, at = near[0]["cn"], None
+        g.attack(cn)
+        end = time.time() + 40
+        while time.time() < end:
+            now = [c for c in g.characters() if c["cn"] == cn and c["name"] == "Baby Bear"]
+            if not now:
+                break
+            at = (now[0]["x"], now[0]["y"])
+            g.pump(0.2)
+        check(time.time() < end, "kills it at %s" % (at,))
+        g.pump(1.0)
+        return at
+
+    def said(words, since):
+        return any(words in t for t in g.text[since:])
+
+    g.say("/immortal")
+    g.say("/setskill Godtest Sword 60")
+    g.say("/setskill Godtest Attack 60")
+    g.loot(0)
+    check(g.wait_for(lambda: g.loot_answers(0) == [b"\0"], 5), "looting switches are off for a new character (%r)" % g.loot_answers(0))
+
+    # trash stays on the body, then without the switch it is taken
+    check(switches(ac.LOOT_AREA | ac.LOOT_JUNK), "the server keeps the looting switches")
+    at = bear()
+    if at:
+        g.use(*at)
+        check(g.wait_for(lambda: g.container, 10), "opens the body (%r)" % g.container)
+        bag, n = dict(g.items), len(g.text)
+        g.loot(3)
+        g.pump(1.0)
+        check(g.container and not said("Tooth", n), "take all leaves the tooth on the body")
+        switches(ac.LOOT_AREA)
+        g.loot(3)
+        check(g.wait_for(lambda: said("Tooth", n), 5), "take all takes it when it isn't trash (%r)" % g.text[n:])
+        check(g.wait_for(lambda: len(g.items) == len(bag) + 1, 5), "into the backpack")
+
+    # one item put straight into the backpack, as older clients do
+    switches(ac.LOOT_JUNK)
+    at = bear()
+    if at:
+        g.use(*at)
+        g.wait_for(lambda: g.container, 10)
+        bag, n = dict(g.items), len(g.text)
+        for slot in list(g.container):
+            g.take_fast(slot)
+        check(g.wait_for(lambda: said("Destroyed: Tooth", n), 5), "a tooth picked up is destroyed as trash (%r)" % g.text[n:])
+        g.pump(0.5)
+        check(g.items == bag and g.citem is None, "and isn't in the backpack")
+
+    # nothing to click
+    switches(ac.LOOT_AUTO)
+    n = len(g.text)
+    bag = dict(g.items)
+    if bear():
+        check(g.wait_for(lambda: said("Tooth", n) and len(g.items) == len(bag) + 1, 5), "auto looting picks the tooth up (%r)" % g.text[n:])
+        check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
+    g.say("/immortal")
+
+
 def meet_lydia(name):
     """Log in one of the test's god characters and walk up to Lydia (area 1)."""
     c = ac.Client(HOST, name, PASSWORD, log=log)
@@ -533,6 +609,8 @@ def main():
         g.pump(2.0)
         check(not [i for i in g.intents() if i["attacker"] == wcn], "the Wolf's bites are not telegraphed (intents: %r)" % g.intents()[-3:])
 
+    looting(g)
+
     port = g.port_now
     g.say("/goto 132 172 3")
     check(g.wait_for(lambda: g.area_changes == 1 and g.login_done and (g.x, g.y) == (132, 172), 30), "follows the area change to Aston (port %s -> %s, at %s)" % (port, g.port_now, (g.x, g.y)))
@@ -546,6 +624,9 @@ def main():
     t = g.area_timing
     print("    area change timing (ms after SV_SERVER): %s" % ", ".join("%s=%s" % kv for kv in t.items()))
     check(t.get("map_full") is not None and t["map_full"] < 5000, "the area change shows the full Aston map within 5 s (%s ms)" % t.get("map_full"))
+
+    g.loot(0)
+    check(g.wait_for(lambda: g.loot_answers(0) and g.loot_answers(0)[-1] == bytes([ac.LOOT_AUTO]), 5), "the looting switches came along to Aston")
 
     gold = g.gold
     sword = g.values.get(V_SWORD, 0)
