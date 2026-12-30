@@ -416,7 +416,8 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
                 fails += 1
                 if fails > 2: break
                 continue
-            worth = r['exp'] + r['kills'] * (d + 1) / 4  # and what missions may add
+            worth = r['exp']
+            if missions != 'linear' or mission_demon(level, pent): worth += r['kills'] * (d + 1) / 4  # and what missions may add
             quick.append(((pent, worth) if style == 'daring' else (worth,), kind, stats, pent))
     full = []
     for _, kind, stats, pent in sorted(quick, key=lambda x: x[0], reverse=True):
@@ -448,6 +449,8 @@ def run(levels, out):
                     stats = BUILDS[f'{cls} {level} {gear} {r["kind"]}']
                     more = lambda **kw: simulate(cls, stats, level, r['pent'], style, **dict(dict(hours=8.0, seed=1), **kw))
                     r['free'], r['linear'] = more(missions='free'), more(missions='linear')
+                    if not mission_demon(level, r['pent']):  # no mission for these demons now: he goes where it pays most
+                        r['linear'] = best(cls, level, style, gear, 'linear') or r['linear']
                     r['cap5'] = more(missions='day', cap=5)['exp']
                     r['build'] = stats
                 data.append(dict(cls=cls, level=level, style=style, gear=gear, r=r))
@@ -471,10 +474,11 @@ def hours_to(data, style, gear, key, marks=(25, 50, 100), start=10):
 
 
 def rank_hours(data, style='normal', gear='typical', key='linear', start=10):
-    """Hours until each rank for somebody who starts at a level with no points and does nothing else, levelling as he goes."""
+    """Hours until each rank for somebody who starts at a level with no points and does nothing else, levelling as he goes.
+    Above the last level at which he earns points alone, the rate of that level goes on."""
     get = (lambda r: r) if key == 'day' else (lambda r: r[key])
     at = lambda what: [(lv, mean(data, lv, style, gear, lambda r: get(r)[what])) for lv in LEVELS]
-    curve = {what: [x for x in at(what) if x[1] is not None] for what in ('exp', 'points')}
+    curve = {what: [x for x in at(what) if x[1]] for what in ('exp', 'points')}
 
     def rate(what, level):
         lo = max([x for x in curve[what] if x[0] <= level], default=curve[what][0])
