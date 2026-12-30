@@ -77,6 +77,8 @@ EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
 EXT_CL_ITEMIMPACT = 2
 EXT_SV_LOOT = 6  # area and auto looting (docs/looting.md)
 EXT_CL_LOOT = 3
+EXT_SV_RECOVERY = 11  # destroyed items to take back (docs/recovery.md)
+EXT_CL_RECOVERY = 6
 LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2, 4, 8, 16, 32
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -86,6 +88,8 @@ CL_RAISE = 15
 CL_USE = 9
 CL_TICKER = 33
 CL_CONTAINER_FAST = 34
+CL_LOOK_INV = 22
+CL_JUNK_ITEM = 30
 
 FIXED_LEN = {
     SV_SCROLL_UP: 1, SV_SCROLL_DOWN: 1, SV_SCROLL_LEFT: 1, SV_SCROLL_RIGHT: 1,
@@ -636,6 +640,43 @@ class Client:
 
     def loot_answers(self, kind: int) -> list:
         return [p[1:] for sub, p in self.ext if sub == EXT_SV_LOOT and p[0] == kind]
+
+    def junk(self):
+        """Throw the item on the cursor into the trash bin."""
+        self.send(bytes([CL_JUNK_ITEM]))
+
+    def look_inv(self, slot: int):
+        """Ask for the description of inventory slot `slot`; it arrives as text."""
+        self.send(bytes([CL_LOOK_INV, slot]))
+
+    def recovery_list(self):
+        """Ask what can be taken back (EXT_CL_RECOVERY 0, docs/recovery.md)."""
+        self.send_ext(EXT_CL_RECOVERY, b"\0")
+
+    def recovery_take(self, *ids):
+        """Take the items with these ids back."""
+        self.send_ext(EXT_CL_RECOVERY, struct.pack("<B%dI" % len(ids), 1, *ids))
+
+    def recovery_lists(self) -> list:
+        """The lists received so far as (seconds to wait, [(id, sprite, age, paid, worth, name)]), oldest first."""
+        out = []
+        for sub, p in self.ext:
+            if sub != EXT_SV_RECOVERY or p[0] != 0:
+                continue
+            _, wait, _, count = struct.unpack_from("<BIBB", p)
+            at, items = 7, []
+            for _ in range(count):
+                *fields, length = struct.unpack_from("<5IB", p, at)
+                items.append((*fields, p[at + 21:at + 21 + length].decode("latin-1")))
+                at += 21 + length
+            if at != len(p):
+                raise ValueError("EXT_SV_RECOVERY list of %d bytes, read %d" % (len(p), at))
+            out.append((wait, items))
+        return out
+
+    def recovery_results(self) -> list:
+        """The (code, count) of every answer to recovery_take()."""
+        return [(p[1], p[2]) for sub, p in self.ext if sub == EXT_SV_RECOVERY and p[0] == 1]
 
     def use(self, x: int, y: int):
         """Walk to (x, y) and use what is there."""

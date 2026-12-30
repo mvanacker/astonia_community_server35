@@ -21,7 +21,7 @@ Until a character first sets them only `LOOT_AREA` is on, which changes nothing 
 
 ## Trash
 
-`loot_trash()` is the one judgement. Never trash: quest items, money, bonded items, anything flagged `IF_NOJUNK`, `IF_NODROP` or `IF_NODEPOT`, anything with an item ID (keys, heads, stones), orbs and potions, anything worth more than 25 gold (the trash bin's limit), and any kind of item not listed above.
+`loot_trash()` is the one judgement. Never trash: quest items, money, bonded items, anything flagged `IF_NOJUNK`, `IF_NODROP` or `IF_NODEPOT`, anything with an item ID (keys, heads, stones), orbs and potions, anything worth more than 25 gold (only the player can destroy that, with the trash bin), and any kind of item not listed above.
 
 - "Take all" and auto looting leave trash on the body.
 - A single item put straight into the backpack (`CL_CONTAINER_FAST`, what older clients use) is destroyed if it is trash, with a line in the chat. Nothing is paid for it.
