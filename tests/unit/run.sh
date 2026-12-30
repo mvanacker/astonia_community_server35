@@ -37,6 +37,13 @@ if ! "$out/killshare_test"; then
 fi
 echo "PASS shared kill exp"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lootrule_test" tests/unit/lootrule_test.c src/lootrule.c
+if ! "$out/lootrule_test"; then
+    echo "FAIL looting rules"
+    exit 1
+fi
+echo "PASS looting rules"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/respec_test" tests/unit/respec_test.c src/respec.c src/skill.c
 if ! "$out/respec_test"; then
     echo "FAIL respec"
