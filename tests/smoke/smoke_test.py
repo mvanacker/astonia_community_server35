@@ -175,7 +175,8 @@ def missions():
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
-    for v in (6, 14, 18, 5):  # Strength, Hand, Attack, Agility
+    untrained = {v: g.values[v] for v in (6, 14, 18, 5)}  # Strength, Hand, Attack, Agility
+    for v in untrained:
         for _ in range(25):
             g.raise_value(v)
         g.pump(0.5)
@@ -253,7 +254,14 @@ def missions():
         ask("end", "%d of 200 units of silver dug: that is %d experience and 0 military points" % (dug[0], dug[0] * 5))
     else:
         ask("end", "You haven't dug any of it")
-    goto(132, 172, 3)
+
+    # leave him as he came: stronger, he kills the wolf that regeneration() needs alive, and Carlos near Maren puts a key in his hand
+    for v, value in untrained.items():
+        g.say("/setskill Godtest %d %d" % (v, value))
+        g.pump(0.3)
+    check(g.wait_for(lambda: all(g.values[v] == value for v, value in untrained.items()), 5), "the training is undone")
+    goto(126, 179, 1)
+    check(g.citem is None, "and nothing is in his hand (%r)" % (g.citem,))
     logout(g)
 
 
