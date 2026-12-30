@@ -27,6 +27,12 @@ Checks the expected damage per second behind the item-impact tooltip (`src/impac
 
 `dialogue_test.c` checks the quest markers and the dialogue window (docs/dialogue.md). The NPC drivers (`src/cameron.c`, `src/aston.c`), the quest log and the message queues are the real ones, the world is stubbed. It puts a player into every state of every quest giver, with and without the item, with earlier quests undone, done or done again, and with every condition at every value, asks for the marker, and then plays the driver to see whether the marker told the truth. Then it plays quests through the window. When you change a quest in a driver, this test tells you to change its row in `src/dialogue_table.c`. Built once per area. `dialogue_stubs.c` has functions that must not be called.
 
+## regen_test.c
+
+Checks regeneration out of combat (`src/regen.h`) in the real server: links everything `make` built except the main loop and the chat server, starts it on an empty map and lets monsters run their real driver. Covers the rate standing, walking and with orders in between, every way into and out of combat (blows, misses, spells, traps, healing a friend, a monster chasing in and out of sight, giving up, dying, breaking off to rest), players against players, and what must not hold a player in combat for good: monsters that can't get to him, weak demons that run from him, one that hunts somebody else, a door that stays shut.
+
+Needs a finished `make`; `run.sh` skips it otherwise (and fails in CI).
+
 ## combat_py_test
 
 Checks the formulas of the build calculator, `tools/builds/combat.py`, against the game: `combat_py_test.c` runs the real source files (act.c, balance.c, combat.c, create.c, death.c, do.c, effect.c, escape.c, see.c, tool.c and others) in a small world with a player and a few monsters and prints what they do, about 130,000 results; `combat_py_check.py` asks the Python functions the same questions. When you change a combat rule, change the function in `combat.py` that names it.

@@ -37,6 +37,7 @@
 #include "mem.h"
 #include "intent_hook.h"
 #include "hitchance.h"
+#include "regen.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -76,7 +77,8 @@ static int act_idle(int cn) {
                 ch[cn].flags |= CF_SMALLUPDATE;
             }
         } else {
-            if (ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE && areaID != 33) {
+            // Astonia 4: players get hp and mana from regen_tick(), walking too
+            if (!(ch[cn].flags & CF_PLAYER) && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE && areaID != 33) {
                 if (!(val = ch[cn].value[0][V_REGENERATE])) val = 7;
                 ch[cn].hp = min(ch[cn].value[0][V_HP] * POWERSCALE, ch[cn].hp + ch[cn].act1 * val * 15);
                 ch[cn].flags |= CF_SMALLUPDATE;
@@ -88,7 +90,7 @@ static int act_idle(int cn) {
                 ch[cn].flags |= CF_SMALLUPDATE;
             }
 
-            if (ch[cn].mana < ch[cn].value[0][V_MANA] * POWERSCALE) {
+            if (!(ch[cn].flags & CF_PLAYER) && ch[cn].mana < ch[cn].value[0][V_MANA] * POWERSCALE) {
                 if (!(val = ch[cn].value[0][V_MEDITATE])) val = 7;
                 ch[cn].mana = min(ch[cn].value[0][V_MANA] * POWERSCALE, ch[cn].mana + ch[cn].act1 * val * 15);
                 ch[cn].flags |= CF_SMALLUPDATE;
@@ -907,6 +909,8 @@ static void warcry_someone(int cn, int co, int pwr) {
 
     if (!can_attack(cn, co)) return;
 
+    regen_fight(cn, co);
+
     if (!(fre = add_same_spell(co, IDR_WARCRY))) return;
 
     str = warcry_value(cn, co, pwr);
@@ -1045,6 +1049,8 @@ static void freeze_someone(int cn, int co) {
 
     if (!can_attack(cn, co)) return;
     if (!char_see_char(cn, co)) return;
+
+    regen_fight(cn, co);
 
     str = freeze_value(cn, co);
     if (str >= 0) return; // no speed ups!
@@ -1407,7 +1413,6 @@ void regenerate(int cn) {
     diff = (ticker - ch[cn].last_regen) / TICKS;
 
     if (diff > 0 && (!(map[m].flags & MF_NOREGEN) || !(ch[cn].flags & CF_PLAYER))) {
-        // no more slow regeneration while moving
         if (areaID == 33) ch[cn].lifeshield = 0;
         ch[cn].last_regen += diff * TICKS;
     }
@@ -1439,6 +1444,7 @@ void tick_char(void) {
             sanity_check(n);
             tile_special_check(n);
             if (!ch[n].flags) continue; // it killed him...
+            regen_tick(n);
         }
         if ((ticker & 0x2ff) == (n & 0xff)) update_char(n);
 

@@ -9,6 +9,8 @@ struct person {
     unsigned short lastx, lasty;
     unsigned char visible;
     unsigned char hurtme;
+
+    int seen; // tick we last saw him or were told where he is
 };
 
 struct fight_driver_data {
@@ -21,4 +23,6 @@ struct fight_driver_data {
     int home_x, home_y; // position to compare start_dist and start_dist with
 
     int lasthit;
+
+    unsigned int after_cn, after_ID; // whom the current action is after (regen.h)
 };

@@ -26,6 +26,7 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - An open square field of 21 x 21 tiles without obstacles, in daylight, nobody hidden. Duelists start 6 to 10 tiles apart, blessed, with full Magic Shield and no Rage.
 - 90 seconds. Then the winner is whoever held the middle (within 2 tiles, as at a clan spawner, looked at every 2 seconds) for at least a third of the fight longer, else whoever has the larger share of hp left. This rule decides fights between two turtles, so it matters; `--set hold=0` makes them draws.
 - Players are simple: they follow a fixed order of priorities, always target the nearest enemy, know the cooldowns, and need 0 to 4 ticks extra per spell. Nobody dodges fireballs on purpose or baits.
+- Regeneration follows `src/regen.h`: hp and mana 10 seconds after the last hostile act, walking too. `--set regen_wait=0` is 3.5 (4 seconds, only standing), which the files in `mixes/` were found with. Over those mixes the change moves a matchup by 0 to 2 points on average, 30 at most. In the pairs that changed, 3.5's rule never paid anything; the largest changes (level 64) are all in fights that run out of time.
 - Movement picks the best next tile; no path finding.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
 - Best quality weapons and metal armor at every level, arch from 25. No poison, demons, pulses or profession bonuses.
