@@ -50,7 +50,7 @@ for n in range(2, 34):  # the earth demons, every level
     check(small['hp'] < caster['hp'] < old['hp'] < big['hp'] and small['speed'] > old['speed'] + 100 > big['speed'] + 150, f'small, big and caster at {n + 5}')
     check(caster['fire'] == old['fire'] and not small.get('fire') and not big.get('fire'), 'only casters throw fire, as strong as before')
 s = e.BUILDS['warrior 25 typical safe-8']
-a, b = (sum(e.simulate('warrior', s, 25, 8, 'normal', 4.0, None, x, kinds=k)['exp'] for x in range(6)) for k in (False, True))
+a, b = (sum(e.simulate('warrior', s, 25, 8, 'normal', 4.0, None, x, moving='short', kinds=k)['exp'] for x in range(6)) for k in (False, True))
 check(0.8 < b / a < 1.2, f'about the same exp per hour as with one demon each: {b / a:.2f}')
 
 check([e.kill_exp(50, x) for x in (30, 60, 61)] == [50, 50, 0], 'kill exp stops more than 10 levels above')
@@ -76,4 +76,13 @@ check(0 < a['missions'] <= 0.5 and not b['exp_mission'], 'at most one mission pe
 check(a['kills'] < e.ceiling(50, 18)['kills'], 'no more kills than the area allows')
 check(abs(a['exp'] - sum(v for n, v in a.items() if n.startswith('exp_'))) < 1e-6, 'the sources add up')
 check(not e.simulate('mage', stats, 120, 48, 'normal', 1.0, None)['exp'], 'nothing but missions at 120')
+c = e.Player('mage', stats, Never())
+c.hp = c.mana = 10
+c.calm = 0
+c.moved(4)
+check((c.hp, c.mana) == (10, 10), 'nothing comes back in the 4 s after a fight')
+c.moved(2)
+check(c.hp == 10 + 2 * e.k.regen_per_second(stats.get('regenerate', 0)) and c.mana == 10 + 2 * e.k.regen_per_second(stats['meditate']), 'then hp and mana on the move')
+x, y = (e.simulate('mage', stats, 50, 18, 'normal', 8.0, moving=m) for m in (False, 'short'))
+check(y['rest'] < x['rest'] and y['exp'] > x['exp'], 'a mage rests less and earns more')
 print(f'exp per hour model: rules, zones and limits hold ({len(d)} demons)')

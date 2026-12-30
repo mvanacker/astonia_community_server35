@@ -37,7 +37,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 4 | `EXT_SV_AREA`: area pre-connect, exit hints and the view-only connection (see "Area pre-connect") | |
 | 5 | `EXT_SV_WORN`: what a player character in view wears | |
 | 6 | `EXT_SV_LOOT`: looting (see docs/looting.md) | `EXT_CL_RECOVERY`: destroyed items, its first byte says what (docs/recovery.md) |
-| 7 | | `EXT_CL_KINDS`: this client can draw the kinds of demons |
+| 7 | `EXT_SV_COMBAT`: is the player in combat | `EXT_CL_KINDS`: this client can draw the kinds of demons |
 | 11 | `EXT_SV_RECOVERY`: destroyed items that can be taken back (see docs/recovery.md) | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
@@ -60,6 +60,10 @@ It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NA
 ### `EXT_CL_KINDS` (7): the kinds of demons
 
 One byte, 1: this client has models for the demon sprites 700 (small), 701 (big) and 702 (caster); 703 to 705 are kept for fire demons, 706 to 708 for ice demons. Send it once after every login (`SV_LOGINDONE`), area changes included; the server then sends the map in view again. Without it a client gets sprite 27, 3.5's demon, for all of them, on the map and for bodies (`100000 + sprite * 1000 + frame`). The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 27. Rules in `src/demonkind.h`.
+
+### `EXT_SV_COMBAT` (7): in combat
+
+In combat a player regenerates neither hp nor mana; out of it he does, standing or walking (`src/regen.h` has the rule). Sent to protocol 4 clients when it changes; until the first one arrives the client is out of combat. Payload, 1 byte: 0 out of combat, 1 in combat or less than 4 seconds after, 2 the same against players, 10 seconds. A trap, poison or logging in counts as 1. Tested by `tests/smoke/smoke_test.py` (`regeneration()`).
 
 ### `EXT_SV_INTENT` (2): enemy intent
 

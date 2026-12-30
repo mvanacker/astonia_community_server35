@@ -92,6 +92,21 @@ if ! "$out/worn_test"; then
     exit 1
 fi
 echo "PASS worn items"
+
+# in the real server, so it needs the finished build (CI runs make first)
+if make -q server35 runtime/generic/simple_baddy.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/regen_test.sh; then
+        echo "FAIL regeneration out of combat"
+        exit 1
+    fi
+    echo "PASS regeneration out of combat"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL regeneration out of combat: run make first"
+    exit 1
+else
+    echo "SKIP regeneration out of combat: no finished build here, run make first"
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm
 if ! "$out/hitchance_test"; then
     echo "FAIL hit chance breakdown"

@@ -89,6 +89,7 @@ OBJS+=.obj/intent.o .obj/intent_hook.o
 OBJS+=.obj/hitchance.o .obj/hitchance_net.o
 OBJS+=.obj/worn.o .obj/worn_net.o
 OBJS+=.obj/demonkind.o .obj/demonkind_hook.o
+OBJS+=.obj/regen.o .obj/regen_hook.o
 OBJS+=.obj/looting.o .obj/lootrule.o
 OBJS+=.obj/recovery.o .obj/recoveryrule.o
 OBJS+=.obj/impact.o .obj/itemimpact.o

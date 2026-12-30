@@ -20,7 +20,7 @@ A fourth cause shows up when a player sends commands quickly: `read_input()` han
 
 Two server changes (player_driver.c `wake()`, player.c `read_inputs()`):
 
-- A new order ends an idle action on the next tick instead of waiting for its 4 ticks. Idle regeneration is paid for the ticks actually idled, so frequent orders gain nothing. Rage decay and flash equipment wear happen once per idle end, as before, so they can come slightly more often for a player giving many orders.
+- A new order ends an idle action on the next tick instead of waiting for its 4 ticks. Idle regeneration is paid for the ticks actually idled, so frequent orders gain nothing. (Since regeneration out of combat, `src/regen.h`, that only concerns endurance: hp and mana are paid by the tick.) Rage decay and flash equipment wear happen once per idle end, as before, so they can come slightly more often for a player giving many orders.
 - Up to 8 commands per player are handled per tick instead of 1 (stopping at a second text command, which would overwrite the first before it runs).
 
 Same measurement, 40 steps:

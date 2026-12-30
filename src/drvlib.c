@@ -28,6 +28,7 @@
 #include "lostcon.h"
 #include "drvlib.h"
 #include "fight.h"
+#include "regen.h"
 #include "log.h"
 
 int walk_or_use_driver(int cn, int dir) {
@@ -1199,6 +1200,21 @@ static int task_cmp(const void *a, const void *b) {
     return ((struct task *)b)->value - ((struct task *)a)->value;
 }
 
+// Astonia 4: our new action is after co, so he is in combat (regen.h), now
+// and, see fight_driver_update(), until it is over.
+static void fight_driver_after(int cn, int co, struct fight_driver_data *dat) {
+    regen_chase(cn, co);
+    dat->after_cn = co;
+    dat->after_ID = charID(co);
+}
+
+// for drivers with moves of their own: the action cn just started is after co
+void fight_driver_chase(int cn, int co) {
+    struct fight_driver_data *dat;
+
+    if ((dat = set_data(cn, DRD_FIGHTDRIVER, sizeof(struct fight_driver_data)))) fight_driver_after(cn, co, dat);
+}
+
 // attack specific enemy. enemy should be in the fight driver enemy array for fireball to work
 static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     struct task task[maxtasktype];
@@ -1506,11 +1522,15 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
                 ret = 0;
                 break;
             }
-        if (ret) return 1;
+        if (ret) {
+            if (regen_action_chase(ch[cn].action, task[n].task == flee, 0)) fight_driver_after(cn, co, dat);
+            return 1;
+        }
     }
 
     // emergency solution... ????
     if ((!nomove || cdist == 2) && char_dist(cn, co) < 4 && attack_driver(cn, co)) {
+        fight_driver_after(cn, co, dat);
         return 1;
     }
 
@@ -1574,6 +1594,7 @@ int fight_driver_add_enemy(int cn, int co, int hurtme, int visible) {
     dat->enemy[n].lasty = ch[co].y;
     dat->enemy[n].visible = visible;
     dat->enemy[n].hurtme = hurtme;
+    dat->enemy[n].seen = ticker;
 
     mecn = cn;
     mex = ch[cn].x;
@@ -1618,6 +1639,12 @@ int fight_driver_update(int cn) {
 
     if (!(dat = set_data(cn, DRD_FIGHTDRIVER, sizeof(struct fight_driver_data)))) return 0;
 
+    // the action that just ended was still after him, whatever we do next
+    if ((co = dat->after_cn)) {
+        if (ch[co].flags && dat->after_ID == charID(co)) regen_chase(cn, co);
+        dat->after_cn = 0;
+    }
+
     for (n = 0; n < 10; n++) {
         if (!(co = dat->enemy[n].cn)) continue;
         if (!ch[co].flags) {
@@ -1643,6 +1670,7 @@ int fight_driver_update(int cn) {
             }
 
             dat->enemy[n].visible = 1;
+            dat->enemy[n].seen = ticker;
             dat->enemy[n].lastx = ch[co].x;
             dat->enemy[n].lasty = ch[co].y;
         } else dat->enemy[n].visible = 0;
@@ -1737,7 +1765,11 @@ int fight_driver_follow_invisible(int cn) {
         return 0;
     }
 
-    return walk_or_use_driver(cn, dir);
+    if (!walk_or_use_driver(cn, dir)) return 0;
+
+    if (regen_action_chase(ch[cn].action, 0, ticker - dat->enemy[n].seen)) fight_driver_after(cn, co, dat);
+
+    return 1;
 }
 
 // home_dist is the maximum distance from the respawn point

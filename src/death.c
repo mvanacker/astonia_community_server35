@@ -7,6 +7,7 @@
 #include "server.h"
 #include "killshare.h"
 #include "demonkind.h"
+#include "regen.h"
 #include "combat.h"
 #include "log.h"
 #include "telemetry.h"
@@ -590,6 +591,8 @@ int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
         elog("got negative damage %d to %s (%d) from %s (%d). Set to 0.", dam, ch[cn].name, cn, ch[cc].name, cc);
         dam = 0;
     }
+
+    regen_fight(cc, cn); // missed blows come here too, with no damage
 
     olddam = dam;
 

@@ -26,6 +26,7 @@
 #define EXT_SV_AREA 4 // smooth area transitions, if the server needs to say more (Phase 2)
 #define EXT_SV_WORN 5 // what a player character in view wears (worn.h)
 #define EXT_SV_LOOT 6 // area and auto looting (looting.h)
+#define EXT_SV_COMBAT 7 // is the player in combat, which stops regeneration (regen.h)
 #define EXT_SV_RECOVERY 11 // destroyed items that can be taken back (recovery.h)
 
 // client -> server sub-codes

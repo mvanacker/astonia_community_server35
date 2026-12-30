@@ -20,6 +20,8 @@ What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on
 
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
+Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
+
 Area pre-connect (docs/protocol.md): Godtest stands next to the step trap from Cameron to Aston, gets the exit hint, opens a view of Aston with its pass (`Viewer` in `astonia_client.py`), checks the view and that no character appeared there, that reused, forged and malformed passes are refused, then steps through and prints how long the view stood in for the real map. `run.sh` checks from the server log that the view was not counted as a player online.
 
 The area change to Aston is timed (`Client.area_timing`: ms after `SV_SERVER` until the old socket closed, the new one connected, the new area sent `SV_LOGINDONE`, and the map was complete); the smoke test prints it and fails only above 5 seconds. With a server running (`KEEP=1`), `python measure_area.py 127.0.0.1 Godtest smokepass1 12` bounces between Cameron and Aston and prints the times per change and the medians (the first step does nothing if the character already stands in Aston).

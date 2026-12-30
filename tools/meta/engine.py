@@ -24,7 +24,7 @@ STATS = ('hp endurance mana armor weapon offense defense speed immunity magicshi
 POLICY = ('shield', 'heal', 'freeze', 'warcry', 'flash', 'fire', 'ball', 'ring', 'dist', 'reserve', 'fast', 'swing', 'hold')
 RULES = dict(size=21, near=6, far=10, limit=90 * 24, react=4, potions=0, pot_hp=64, pot_mana=64, pot_end=64,
              fire_cost=6000, flash_cost=6000, freeze_cost=6000, warcry_cost=12000, fire_dmg=8, flash_dmg=5,
-             heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1)
+             heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1, regen_wait=240)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
 DONE = ('hp', 'shield', 'swings', 'hits', 'fireballs', 'flashes', 'balls', 'rings', 'freezes', 'warcries', 'shields',
         'heals', 'potions', 'steps')
 

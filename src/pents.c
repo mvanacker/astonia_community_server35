@@ -565,7 +565,11 @@ static int penter_kind(int cn) {
     fight_driver_update(cn);
     if (!(co = fight_driver_nearest(cn)) || outclassed(cn, co)) return 0;
 
-    return dat->kind == DEMONKIND_BIG ? big(cn, co, dat) : caster(cn, co, dat);
+    if (!(dat->kind == DEMONKIND_BIG ? big(cn, co, dat) : caster(cn, co, dat))) return 0;
+
+    // backing off and waiting for the next fireball are part of the fight, too: no regeneration for him (regen.h)
+    fight_driver_chase(cn, co);
+    return 1;
 }
 
 void penter(int cn, int ret, int lastact) {
