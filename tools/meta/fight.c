@@ -21,7 +21,7 @@ enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
 enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, DEAD };
@@ -34,7 +34,7 @@ typedef struct {
     int fslow, fend, wslow, watt, wend;  // Freeze and Warcry on me
     int hstr, mstr, estr, hleft, hnext;  // the one heal or potion slot
     int hstr2, mstr2, estr2, hleft2, hnext2; // potions, if heals have a slot of their own
-    int flash_end, flash_near, fire_block, ball_block, regen_from, escape, engaged, idled, potions;
+    int flash_end, flash_near, fire_block, ball_block, regen_from, fought, escape, engaged, idled, potions;
     unsigned char bag[10];
     int next;
 } Char;
@@ -121,7 +121,7 @@ static void hurt(Fight *g, int i, int dam, int from, int div, int per, int shiel
         stats(g, from)[S_HP] += (dam - a) / 1000.0;
         stats(g, from)[S_SHIELD] += a / 1000.0;
     }
-    c->regen_from = g->tick;
+    c->regen_from = c->fought = g->c[from].fought = g->tick;
 }
 
 static int enemy(const Fight *g, int i, int j) { return g->c[i].team != g->c[j].team && g->c[j].act != DEAD; }
@@ -403,14 +403,24 @@ static void finish(Fight *g, int i) {
     Char *c = &g->c[i];
     const int32_t *f = row(c), *r = g->r;
     int now = g->tick;
-    if (c->act != IDLE && c->act != SHIELDC && c->act != HEALC) c->regen_from = now;
+    if (c->act != IDLE && c->act != SHIELDC && c->act != HEALC) {
+        c->regen_from = now;
+        if (c->act != WALK) c->fought = now;
+    }
+    if (r[R_REGENWAIT]) { // regen.h: hp and mana so many ticks after the last hostile act, whatever he does
+        int n = now - imax(c->start, c->fought + r[R_REGENWAIT]);
+        if (n > 0) {
+            c->hp = imin(f[HP] * 1000, c->hp + n * (f[REGEN] ? f[REGEN] : 7) * 15);
+            c->mana = imin(f[MANA] * 1000, c->mana + n * (f[MEDITATE] ? f[MEDITATE] : 7) * 15);
+        }
+    }
     switch (c->act) {
     case IDLE: // act.c act_idle
         if (now > c->regen_from + 4 * TICKS) {
             int n = now - c->start;
-            c->hp = imin(f[HP] * 1000, c->hp + n * (f[REGEN] ? f[REGEN] : 7) * 15);
+            if (!r[R_REGENWAIT]) c->hp = imin(f[HP] * 1000, c->hp + n * (f[REGEN] ? f[REGEN] : 7) * 15);
             c->endu = imin(f[END] * 1000, c->endu + n * 150 * 15);
-            c->mana = imin(f[MANA] * 1000, c->mana + n * (f[MEDITATE] ? f[MEDITATE] : 7) * 15);
+            if (!r[R_REGENWAIT]) c->mana = imin(f[MANA] * 1000, c->mana + n * (f[MEDITATE] ? f[MEDITATE] : 7) * 15);
         }
         if (!(c->idled++ % 12)) c->rage -= c->rage / 25; // an idle action lasts up to 2 s
         break;
@@ -523,7 +533,7 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
             const int32_t *f = (*c->f)[0];
             c->hp = f[HP] * 1000 + r[R_HP] * 1000, c->mana = f[MANA] * 1000, c->endu = f[END] * 1000, c->shield = f[SHIELD] * 500;
             c->potions = r[R_POTIONS];
-            c->regen_from = g.tick;
+            c->regen_from = c->fought = g.tick;
         }
         int begun = g.tick, alive[2] = {1, 1};
         while (alive[0] && alive[1] && g.tick < begun + r[R_LIMIT]) {

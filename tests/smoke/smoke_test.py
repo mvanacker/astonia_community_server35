@@ -257,6 +257,57 @@ def missions():
     logout(g)
 
 
+def regeneration():
+    """Regeneration out of combat (src/regen.h): hp come back while walking,
+    but not while a wolf is after us; EXT_SV_COMBAT says which it is."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+
+    def pace(seconds, home):
+        """Walk to and fro without a rest, to another side if the way is blocked; returns the hp at the start and the end, and the steps.
+        Each order waits until the last walk has ended: run.sh fails on orders that had to wait for a step."""
+        hp, steps, at, end, order = g.hp, 0, (g.x, g.y), time.time() + seconds, 0
+        sides = ((2, 0), (0, 0), (-2, 0), (0, 0), (0, 2), (0, 0), (0, -2), (0, 0))
+        while time.time() < end:
+            dx, dy = sides[order % len(sides)]
+            goal, moved, order = (home[0] + dx, home[1] + dy), time.time(), order + 1
+            if at == goal: continue
+            g.move(*goal)
+            while at != goal and time.time() < moved + 1.6:  # no step for so long: something is in the way
+                g.pump(0.05)
+                if (g.x, g.y) != at:
+                    steps, at, moved = steps + 1, (g.x, g.y), time.time()
+            g.pump(0.15)
+        return hp, g.hp, steps
+
+    g.say("/setskill Godtest Hitpoints 200")  # raises the maximum only: now there is something to regenerate
+    home = (g.x, g.y)
+    check(g.wait_for(lambda: g.combat() == 0, 10), "out of combat a few seconds after logging in")
+    hp, after, steps = pace(5, home)
+    check(steps >= 6 and after >= hp + 5, "regenerates while walking (hp %s -> %s in 5 s and %d steps)" % (hp, after, steps))
+
+    g.say("/immortal")
+    g.pump(0.3)
+    g.say("/goto Wolf")
+    g.pump(1.0)
+    home = (g.x, g.y)
+    check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat")
+    g.pump(0.3)
+    hp, after, steps = pace(12, home)
+    check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
+
+    g.say("/goto 126 179")
+    g.pump(0.5)
+    left = time.time()
+    check(g.combat() == 1 and g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
+    hp = g.hp
+    check(g.wait_for(lambda: g.hp > hp, 3), "and regenerating (hp %s -> %s)" % (hp, g.hp))
+    g.say("/immortal")
+    g.pump(0.3)
+    logout(g)
+
+
 def looting(g):
     """Area looting, auto looting and trash (src/looting.c) on Baby Bears,
     which carry a small tooth: trash if one says so."""
@@ -871,6 +922,7 @@ def main():
     worn_items()
     recovery()
     daylight(255)
+    regeneration()
     preconnect()
     daylight(0)
 

@@ -121,7 +121,7 @@ MAGICSHIELDMOD = 2  # spell.h
 DARK_PENALTY = 8  # combat.h
 END_COST = POWERSCALE // 4  # tool.h
 REGEN_WAIT = 4 * TICKS  # server.h REGEN_TIME
-REST_UNRAISED = 7  # act.c act_idle: Regenerate or Meditate at 0
+REST_UNRAISED = 7  # regen.c regen_per_tick: Regenerate or Meditate at 0
 
 # mana (endurance for warcry) per cast in points, spell.h. Heal costs its
 # strength, Magic Shield what it adds.
@@ -597,19 +597,19 @@ def slow_seconds_lost(speed, slow, seconds, mode='normal', base='attack'):
 # ----- regeneration -----
 
 def regen_per_second(skill):
-    """act.c act_idle: hp by Regenerate, mana by Meditate, only standing idle and 4 s
-    after the last hit taken or action. Magic Shield, Bless and Heal on oneself
-    don't restart the wait. Unraised counts as 7."""
+    """regen.h: hp by Regenerate, mana by Meditate, standing or walking, from 4 s after
+    combat (10 s against players). 3.5: only standing idle, 4 s after the last hit or
+    action; monsters still do that. Unraised counts as 7."""
     return (skill or REST_UNRAISED) * 15 * TICKS / POWERSCALE
 
 
 def endurance_per_second():
-    """act.c act_idle: 54 points a second for everyone."""
+    """act.c act_idle: 54 points a second for everyone, still only standing idle."""
     return regen_per_second(150)
 
 
 def rest_seconds(missing, per_second, wait=True):
-    """Seconds of standing still to get back missing points."""
+    """Seconds out of combat to get back missing points."""
     if missing <= 0:
         return 0.0
     return missing / per_second + (REGEN_WAIT / TICKS if wait else 0)

@@ -77,4 +77,13 @@ check(not e.simulate('mage', stats, 120, 48, 'normal', 1.0, None)['exp'], 'nothi
 for depth, walls, golems, deaths, silver, points, exp in minerate.rows():
     got = silver / minerate.mission_silver()[depth] * e.MISSION_POINTS
     check(0.75 < got / points < 1.25 and not deaths, f'an hour in the level {depth} Mine earns the points of an hour of demon missions: {got:.1f}, {points:.1f}')
+c = e.Player('mage', stats, Never())
+c.hp = c.mana = 10
+c.calm = 0
+c.moved(4)
+check((c.hp, c.mana) == (10, 10), 'nothing comes back in the 4 s after a fight')
+c.moved(2)
+check(c.hp == 10 + 2 * e.k.regen_per_second(stats.get('regenerate', 0)) and c.mana == 10 + 2 * e.k.regen_per_second(stats['meditate']), 'then hp and mana on the move')
+x, y = (e.simulate('mage', stats, 50, 18, 'normal', 8.0, moving=m) for m in (False, 'short'))
+check(y['rest'] < x['rest'] and y['exp'] > x['exp'], 'a mage rests less and earns more')
 print(f'exp per hour model: rules, zones and limits hold ({len(d)} demons)')

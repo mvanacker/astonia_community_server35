@@ -19,6 +19,7 @@
 #include "map.h"
 #include "create.h"
 #include "drvlib.h"
+#include "regen.h"
 #include "libload.h"
 #include "depot.h"
 #include "lab.h"
@@ -237,6 +238,7 @@ static int enter_room(int cn, int class, int xs, int ys) {
     if (ch[cn].mana) ch[cn].mana = POWERSCALE * 1;
     ch[cn].endurance = POWERSCALE * 1;
     ch[cn].regen_ticker = ticker;
+    regen_fight(0, cn); // he starts from 1 hp after the usual wait
 
     ppd->target_class = class;
     ppd->step = 1;

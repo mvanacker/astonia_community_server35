@@ -5,6 +5,7 @@
     python exprate.py show                # the tables from exprate.json
     python exprate.py one --class warrior --level 50 --style normal [--gear max] [--set walk=2 ...]
     python exprate.py sweep --level 50    # which assumption moves the result most
+    python exprate.py regen               # 3.5's regeneration, standing, against Astonia 4's, out of combat
 
 Everything here is a model. The rules are the server's (each function names its source), how a player behaves is
 a guess, listed in ASSUME."""
@@ -27,6 +28,7 @@ MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 102  # missi
 MISSION_POINTS = 0.08  # military points per demon, mission.h
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
 RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
+REGEN_WAIT = k.REGEN_WAIT / TICKS  # seconds
 
 ASSUME = {  # name: (value, low, high): what a player does, guesses
     'loot': (1.0, 0.3, 3.0),       # seconds per kill for picking the next target and looting
@@ -111,6 +113,7 @@ class Player:
         self.surround = k.surround_skill(stats['fight'], stats.get('surround', 0))
         self.fslow = self.wslow = (0, 0, 0)  # until, speed, attributes
         self.potion, self.drunk = 0, 0
+        self.calm = 99.0  # seconds since the last fight
         self.rage, self.bolt = 0.0, stats.get('lightning', 0) > stats.get('fire', 0)
 
     def fast(self, cost=0.25):
@@ -128,14 +131,32 @@ class Player:
         w, att = self.wslow[1:] if self.wslow[0] > now else (0, 0)
         return min(f, w), att
 
-    def rest(self, share):
-        """Seconds of standing still to be ready again. act.c act_idle"""
+    def moved(self, sec):
+        """What comes back in seconds without a fight, whatever he does in them: regen.h. Mana that is full goes into the shield."""
+        paid = max(0, self.calm + sec - REGEN_WAIT) - max(0, self.calm - REGEN_WAIT)
+        self.calm += sec
+        self.hp = min(self.maxhp, self.hp + paid * k.regen_per_second(self.s.get('regenerate', 0)))
+        if self.maxmana:
+            self.mana += paid * k.regen_per_second(self.s.get('meditate', 0))
+            self.shield = min(self.maxshield, self.shield + max(0, self.mana - self.maxmana))
+            self.mana = min(self.maxmana, self.mana)
+
+    def rest(self, share, moving=False):
+        """Seconds of standing still to be ready again. 3.5 (act.c act_idle): the wait of 4 s starts when he stops.
+        moving (regen.h): it started when the fight ended; endurance still needs him to stop. 'short': he goes on as soon
+        as he can, 'full': once he stops he stays for the endurance too."""
         want = lambda have, full: 0 if have >= full * share else full - have
         hp, mana = want(self.hp, self.maxhp), want(self.mana, self.maxmana)
         if self.maxshield and self.shield < self.maxshield * share: mana = self.maxmana - self.mana + self.maxshield - self.shield
         if not hp and not mana and self.end > self.maxend * 0.3: return 0
-        t = 4 + max(hp / k.regen_per_second(self.s.get('regenerate', 0)), mana / k.regen_per_second(self.s.get('meditate', 0)),
-                    (self.maxend - self.end) / k.endurance_per_second())
+        body = max(hp / k.regen_per_second(self.s.get('regenerate', 0)), mana / k.regen_per_second(self.s.get('meditate', 0)))
+        wind = (self.maxend - self.end) / k.endurance_per_second()
+        if moving:
+            t = max(0, REGEN_WAIT - self.calm) + body
+            if self.end <= self.maxend * 0.3 or moving == 'full': t = max(t, REGEN_WAIT + wind)
+            self.end = min(self.maxend, self.end + max(0, t - REGEN_WAIT) * k.endurance_per_second())
+            return t  # moved() pays the rest
+        t = REGEN_WAIT + max(body, wind)
         self.hp, self.mana, self.end, self.shield = self.maxhp, self.maxmana, self.maxend, self.maxshield
         return t
 
@@ -259,10 +280,11 @@ def fight(p, foes, rng):
 
 
 # ----- a stretch of penting -----
-def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None):
+def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False):
     """One player alone in the area of one pentagram level. missions: 'day' (3.5: one per game day of 2 h, 75 to
     200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
-    limit, he picks the length and a demon level near his own) or None. Returns totals and the exp per hour of each source."""
+    limit, he picks the length and a demon level near his own) or None. moving: hp and mana also
+    come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
     stats = {'speed': 0, 'offense': 0, **stats}
     a.update(assume or {})
@@ -284,6 +306,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
 
     def advance(dt):  # what the timers of the pentagrams did, every 2 to 7 s: pents.c pent_driver
         nonlocal t
+        if moving: p.moved(dt)  # the breaks of 'active' are not counted
         dt /= a['active']
         t += dt
         calls = dt / 4.5
@@ -295,7 +318,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             elif not state[i] and not guard[i] and rng.random() > (34 / 35) ** calls: guard[i] = rng.choice(pair)
 
     def breathe():
-        sec = p.rest(st['rest'])
+        sec = p.rest(st['rest'], moving)
         r['rest'] += sec
         p.rage *= 0.96 ** (sec / 2)  # act.c reduce_rage: 1/25 per step and per idle action
         advance(sec)
@@ -304,7 +327,9 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         nonlocal mission
         sec = fight(p, foes, rng) + a['loot'] * len(foes)
         r['fight'] += sec
+        p.calm = -1e9  # nothing during the fight
         advance(sec)
+        p.calm = a['loot']  # the last one is looted in peace
         low.append(max(0, p.hp) / p.maxhp)
         if p.hp < 0.5:
             r['deaths'] += 1
@@ -324,7 +349,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             demons = a['length'] if missions == 'linear' else 75 + rng.randrange(126)  # military.c generate_demon_mission
             lv = mission_level or demon_levels(pent)[1]
             mission, trip_due, taken = [demons, lv, demons * lv], False, int(t // DAY)
-        breathe()
+        if not moving: breathe()
         goals = [i for i in range(n) if (not state[i] if touch else guard[i])]
         if not goals:
             r['wait'] += 3
@@ -337,6 +362,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         p.rage *= 0.96 ** steps
         r['walk'] += sec
         advance(sec)
+        if moving: breathe()  # at the next one: what the way there didn't give him
         at = goal
         foes = [i for i in range(n) if guard[i] and dist[goal][i] <= st['pull']][:4]
         foes.sort(key=lambda i: dist[goal][i])
@@ -399,7 +425,7 @@ def allowed(style, r):
     return r['deaths'] <= 0.25
 
 
-def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=None, cap=None):
+def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=None, cap=None, moving=False):
     """The build and pentagram level that pay most within the style; daring: the highest level he survives."""
     quick = []
     for kind in STYLES[style]['kinds']:
@@ -411,7 +437,7 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
             if level < 90 and d + 10 < level: continue
             if level >= 90 and (pent < 25 or pent % 2): continue  # where kills no longer pay, missions still do
             if style == 'prudent' and stats.get('immunity', 0) < dm.need_immunity(d + 1): continue
-            r = simulate(cls, stats, level, pent, style, 1.0, None, 7, assume, cap)
+            r = simulate(cls, stats, level, pent, style, 1.0, None, 7, assume, cap, moving=moving)
             if not allowed(style, r):
                 fails += 1
                 if fails > 2: break
@@ -421,7 +447,7 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
             quick.append(((pent, worth) if style == 'daring' else (worth,), kind, stats, pent))
     full = []
     for _, kind, stats, pent in sorted(quick, key=lambda x: x[0], reverse=True):
-        r = simulate(cls, stats, level, pent, style, hours, missions, 1, assume, cap)
+        r = simulate(cls, stats, level, pent, style, hours, missions, 1, assume, cap, moving=moving)
         if allowed(style, r): full.append(dict(r, kind=kind))
         if len(full) == (1 if style == 'daring' else 4): break
     return max(full, key=lambda r: r['exp'], default=None)
@@ -563,8 +589,30 @@ def ceilings():
     table(['level', 'demon', 'kills/h', 'solves/h', "3.5 missions' worth/h", 'exp/h, linear missions'], rows)
 
 
+def compare(levels, style, gear):
+    """Exp per hour with 3.5's regeneration (standing) and out of combat on the move (regen.h). Both may use every place
+    best() finds under either rule; the average of 24 stretches of 8 hours decides, so chance doesn't look like a gain."""
+    n = lambda v: f'{v:,.0f}'
+    rows = []
+    for level in levels:
+        for cls in ('warrior', 'mage'):
+            places = {(r['kind'], r['pent']) for r in (best(cls, level, style, gear, moving=m) for m in (False, 'short', 'full')) if r}
+            if not places:
+                rows.append([level, cls] + ['-'] * 7)
+                continue
+
+            def top(ways):
+                runs = [[simulate(cls, BUILDS[f'{cls} {level} {gear} {kind}'], level, pent, style, seed=x, moving=m) for x in range(1, 25)]
+                        for kind, pent in places for m in ways]
+                return max(({x: sum(r[x] for r in v) / len(v) for x in ('exp', 'rest', 'demon', 'deaths')} for v in runs), key=lambda r: r['exp'])
+            old, new = top((False,)), top(('short', 'full'))
+            rows.append([level, cls, round(old['demon']), n(old['exp']), round(new['demon']), n(new['exp']), f"{(new['exp'] / old['exp'] - 1) * 100:+.0f}%",
+                         f"{old['rest'] / 36:.0f}%", f"{new['rest'] / 36:.0f}%"])
+    table('level|class|demon|standing|demon|moving|gain|resting|then'.split('|'), rows)
+
+
 def one(a):
-    r = best(a.cls, a.level, a.style, a.gear, a.missions, assume=dict((x.split('=')[0], float(x.split('=')[1])) for x in a.set), cap=a.cap)
+    r = best(a.cls, a.level, a.style, a.gear, a.missions, assume=dict((x.split('=')[0], float(x.split('=')[1])) for x in a.set), cap=a.cap, moving=a.regen != 'standing' and a.regen)
     print(json.dumps(r, indent=1))
 
 
@@ -582,18 +630,20 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep'))
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen'))
     ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
     ap.add_argument('--level', type=int, choices=LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
     ap.add_argument('--gear', choices=('typical', 'max'), default='typical')
     ap.add_argument('--missions', choices=('day', 'free', 'linear'), default='day')
     ap.add_argument('--cap', type=int, help='kill exp at most your own level + this (not in 3.5)')
+    ap.add_argument('--regen', choices=('standing', 'short', 'full'), default='standing', help="for one: 3.5's rule or Astonia 4's (src/regen.h)")
     ap.add_argument('--set', action='append', default=[], metavar='NAME=N', help='another value for one of ' + ', '.join(ASSUME))
     ap.add_argument('--file', default=f'{HERE}/exprate.json')
     a = ap.parse_args()
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
+    elif a.cmd == 'regen': compare([a.level] if a.level else (10, 25, 50, 70, 90), a.style, a.gear)
     elif not a.level: ap.error('--level is needed')
     else: (one if a.cmd == 'one' else sweep)(a)
 

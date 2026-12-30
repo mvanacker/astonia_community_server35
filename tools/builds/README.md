@@ -39,6 +39,7 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | One case | `python exprate.py one --class warrior --level 50 --style normal --gear max --missions linear` |
 | Another guess | add `--set walk=1.4 --set loot=2` (names in `ASSUME`) |
 | Which guess moves the result most | `python exprate.py sweep --level 50` |
+| 3.5's regeneration (standing) against Astonia 4's (out of combat, walking too, `src/regen.h`) | `python exprate.py regen` (`run`, `show` and `sweep` use 3.5's; `one --regen short` the new one) |
 | Kill exp capped at your own level + 5 | add `--cap 5` |
 | New builds | `python exprate_builds.py` (about 30 minutes, writes `pent_builds.json`) |
 
