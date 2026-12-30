@@ -163,17 +163,17 @@ def missions():
     ask("hear", "slay 150 level 40 demons in the Pentagram Quest. You have slain 30, 120 to go")
     exp = g.exp
     ask("end", "30 of 150 demons slain: that is 1200 experience and 2 military points")
+    check(hears("promoted to Second Lieutenant"), "points from the old save give the rank they are worth")
     check(g.wait_for(lambda: g.exp == exp + 1200, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
     ask("end", "you did not take any")
 
     ask("mission", "8 military points for a hundred")
-    check(any("promoted to Second Lieutenant" in t for t in g.text), "points from the old save give the rank they are worth")
     ask("level 102", "I can only send you against demons from level")
     ask("75", "I don't have a mission for 75 demons")
-    ask("50 level 12", "slay 50 level 12 demons in the Pentagram Quest. You have slain 0, 50 to go")
+    ask("50 level 20", "slay 50 level 20 demons in the Pentagram Quest. You have slain 0, 50 to go")
     ask("mission", "You already have a mission")
 
-    # one level 12 demon in Earth Pents; whatever else comes along is slain too
+    # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
     for v in (6, 14, 18, 5):  # Strength, Hand, Attack, Agility
         for _ in range(25):
@@ -183,10 +183,10 @@ def missions():
     counted = lambda: any("Mission kill, 49 to go" in t for t in g.text)
     end = time.time() + 240
     while not counted() and time.time() < end:
-        for x, y in ((142, 3), (158, 3), (166, 7), (183, 7), (139, 3), (154, 3)):
+        for x, y in ((153, 70), (174, 70), (142, 77), (131, 78), (188, 81), (163, 82), (170, 83), (183, 90)):
             goto(x, y, 4)
             near = [c for c in g.characters() if c["name"] == "Demon" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 8]
-            near.sort(key=lambda c: c["level"] != 12)
+            near.sort(key=lambda c: c["level"] != 20)
             if near:
                 cn = near[0]["cn"]
                 g.attack(cn)
@@ -194,13 +194,13 @@ def missions():
                 g.pump(0.5)
             if counted() or time.time() > end:
                 break
-    check(counted(), "a level 12 demon counts for the mission (got %r)" % g.text[-5:])
+    check(counted(), "a level 20 demon counts for the mission (got %r)" % g.text[-5:])
     g.say("/immortal")
 
     goto(169, 174, 3)
     ask("progress", "You have slain 1, 49 to go")
-    ask("failed", "1 of 50 demons slain: that is 12 experience and 0 military points")
-    ask("100 level 12", "slay 100 level 12 demons in the Pentagram Quest. You have slain 0, 100 to go")
+    ask("failed", "1 of 50 demons slain: that is 20 experience and 0 military points")
+    ask("100 level 20", "slay 100 level 20 demons in the Pentagram Quest. You have slain 0, 100 to go")
     ask("end", "You haven't slain a single one of them")
     goto(132, 172, 3)
     logout(g)
