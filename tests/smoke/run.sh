@@ -39,6 +39,8 @@ $COMPOSE exec -T server /entrypoint.sh create_account smoke@test.invalid smokepa
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Smoketest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Savetest FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Godtest MWG
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Dialogtest MWG # plays Lydia's quest through the dialogue window
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Typetest MWG # and by typing
 
 mirrors=$($COMPOSE exec -T db mariadb -uroot -pastonia merc35 -N -e "select distinct mirror from chars")
 if [ "$mirrors" = "1" ]; then

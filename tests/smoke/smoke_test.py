@@ -250,6 +250,38 @@ def missions():
     else:
         ask("end", "You haven't dug any of it")
 
+    # the same by the choices of the dialogue window alone (docs/dialogue.md): every word he marks fits
+    gov = g.find_character("Governor")["cn"]
+    g.subscribe_dialog()
+    check(g.wait_for(lambda: g.marker(gov) == 5, 5), "the governor's marker without a mission (%d)" % g.marker(gov))
+    page = g.open_dialog(gov)
+
+    def pick(word, text, *choices):
+        nonlocal page
+        page = page and page["kind"] == "page" and g.choose(page, word)
+        labels = [c["label"] for c in page["choices"]] if page and page["kind"] == "page" else []
+        check(labels == list(choices) and text in page["text"], "governor's window, '%s': %s (got %r)" % (word, ", ".join(choices), page))
+
+    if check(page and page["kind"] == "page" and [c["label"] for c in page["choices"]] == ["Mission", "Farewell."], "the governor has a window (%r)" % page):
+        pick("Mission", "8 military points for a hundred" if not dug else "8 military points for 400", *(["How many", "Level", "Silver"] if not dug else ["How much", "Level", "Demons"]), "Farewell.")
+        if dug:
+            pick("Demons", "8 military points for a hundred", "How many", "Level", "Silver", "Farewell.")
+        pick("Level", "demons from level 20 to 40", "Very easy", "Normal", "Hard", "Insane")
+        pick("Hard", "for a level 30 demon", "How many", "Level", "Silver", "Farewell.")
+        pick("How many", "How many level 30 demons", "50", "100", "200", "400")
+        pick("200", "slay 200 level 30 demons", "End", "Farewell.")
+        check(g.wait_for(lambda: g.marker(gov) == 3, 5), "his marker says a mission runs (%d)" % g.marker(gov))
+        pick("End", "slain a single one", "Mission", "Farewell.")
+        pick("Mission", "8 military points for a hundred", "How many", "Level", "Silver", "Farewell.")
+        pick("Silver", "dug by yourself in the level 20 part", "How much", "Level", "Demons", "Farewell.")
+        pick("Level", "parts of the Mine", "Level 20", "Level 30", "Level 40", "Farewell.")
+        pick("Level 40", "level 40 part of the Mine", "How much", "Level", "Demons", "Farewell.")
+        pick("How much", "from the level 40 part", "400", "800", "1600", "3200")
+        pick("1600", "dig 1600 units of silver", "End", "Farewell.")
+        pick("End", "dug any of it", "Mission", "Farewell.")
+        page = g.choose(page, "Farewell")
+        check(page and page["kind"] == "close", "farewell closes it")
+
     # not to Maren: Carlos next to her would put a key in his hand
     goto(126, 179, 1)
     check(g.citem is None, "nothing is in his hand (%r)" % (g.citem,))
@@ -400,6 +432,54 @@ def looting(g):
     g.say("/immortal")
 
 
+def meet_lydia(name):
+    """Log in one of the test's god characters and walk up to Lydia (area 1)."""
+    c = ac.Client(HOST, name, PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)
+    c.say("/create treasure_11")  # her potion, on the cursor
+    check(c.wait_for(lambda: c.citem is not None, 5), "%s has the potion" % name)
+    c.say("/goto 103 129")
+    check(c.wait_for(lambda: c.find_character("Lydia") is not None, 10), "%s sees Lydia" % name)
+    return c, (c.find_character("Lydia") or {"cn": 0})["cn"]
+
+
+def dialogue():
+    """Lydia's quest (docs/dialogue.md) twice: only through the window's
+    choices, and only by typing and handing over, which gets no window or
+    marker messages at all."""
+    said = lambda c, text: any(text in line for line in c.text)
+    chatter = lambda c: [sub for sub, _ in c.ext if sub in (ac.EXT_SV_MARKER, ac.EXT_SV_DIALOG)]
+
+    c, lydia = meet_lydia("Dialogtest")
+    c.subscribe_dialog()
+    check(c.wait_for(lambda: c.marker(lydia) == 2, 5), "Lydia's marker says the potion can be handed in (%d)" % c.marker(lydia))
+    page = c.open_dialog(lydia)
+    if check(page and page["kind"] == "page", "clicking Lydia opens a window (%r)" % page):
+        check("my head" in page["text"] and "fled west" in page["text"], "with her whole briefing")
+        check(page["quests"] and page["quests"][0]["title"] == "Lydia's Potion" and page["quests"][0]["have"] == 1, "and the quest: %r" % page["quests"])
+        page = c.choose(page, "Hand over the potion")
+        check(page and page["kind"] == "page" and "feels so much better" in page["text"], "handing in gets her thanks (%r)" % page)
+        check(said(c, "feels so much better"), "which she also says aloud")
+        check(c.wait_for(lambda: c.marker(lydia) == 0, 5), "her marker goes (%d)" % c.marker(lydia))
+        page = c.choose(page, "Farewell")
+        check(page and page["kind"] == "close" and page["reason"] == 5, "farewell closes the window")
+        page = c.open_dialog(lydia)
+        if check(page and page["kind"] == "page", "it opens again"):
+            c.say("/goto 125 150")
+            check(c.wait_for(lambda: c.dialogs()[-1]["kind"] == "close", 5), "leaving closes the window (%r)" % c.dialogs()[-1])
+    check(c.open_dialog(60000)["reason"] == 8, "nobody there: no window")
+    logout(c)
+
+    c, lydia = meet_lydia("Typetest")
+    check(c.wait_for(lambda: said(c, "fled west"), 60), "Lydia tells her story line by line")
+    c.text.clear()
+    c.say("Lydia, repeat")
+    check(c.wait_for(lambda: said(c, "horrible headache"), 20), "and again when asked to repeat")
+    c.give(lydia)
+    check(c.wait_for(lambda: said(c, "feels so much better"), 20), "takes the potion")
+    check(not chatter(c), "a client that didn't subscribe gets no markers or windows (%r)" % chatter(c))
+    logout(c)
 def recovery():
     """Item recovery (src/recovery.c, docs/recovery.md): three swords go into
     the trash bin, an enhanced one among them, survive a new login, come back exactly as they were, and
@@ -923,6 +1003,7 @@ def main():
 
     missions()
     worn_items()
+    dialogue()
     recovery()
     daylight(255)
     regeneration()

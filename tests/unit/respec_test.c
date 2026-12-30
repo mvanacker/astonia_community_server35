@@ -101,6 +101,20 @@ int main(void) {
     expect("floor: gold kept", ch[cn].gold, 1000);
     expect_text("floor: reply", reply, "cannot go any lower");
 
+    // what the dialogue window offers: the most experience back first, nothing at its start value
+    {
+        int list[2] = {-1, -1};
+
+        expect("nothing to suggest", respec_suggest(cn, list, 2), 0);
+        ch[cn].value[1][V_SWORD] = skill[V_SWORD].start + 5;
+        ch[cn].value[1][V_PARRY] = skill[V_PARRY].start + 9;
+        ch[cn].value[1][V_WARCRY] = skill[V_WARCRY].start + 1;
+        expect("two suggestions", respec_suggest(cn, list, 2), 2);
+        expect("dearest first", list[0], V_PARRY);
+        expect("then the next", list[1], V_SWORD);
+        ch[cn].value[1][V_SWORD] = skill[V_SWORD].start;
+    }
+
     // unknown and missing names get an answer, no change
     respec_unlearn(cn, "Tester says: \"unlearn juggling\"", reply, sizeof(reply));
     expect_text("unknown skill", reply, "no skill or attribute called juggling");

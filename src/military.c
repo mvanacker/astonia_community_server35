@@ -89,7 +89,9 @@ struct qa qa[] = {
     {{"promote", NULL}, NULL, 21},
     {{"finish", NULL}, NULL, 22},
     {{"level", NULL}, NULL, 23},
-    {{"levels", NULL}, NULL, 23}};
+    {{"levels", NULL}, NULL, 23},
+    {{"how", "many", NULL}, NULL, 25},
+    {{"how", "much", NULL}, NULL, 25}};
 
 void lowerstrcpy(char *dst, char *src) {
     while (*src) *dst++ = tolower(*src++);
@@ -185,7 +187,7 @@ static int is_dig(const struct mission *m) {
     return m->type != MISSION_DEMONS;
 }
 
-static int list_lengths(char *buf, size_t size, int per) {
+static void list_lengths(char *buf, size_t size, int per, int marked) {
     char *between;
     int n, len = 0;
 
@@ -193,18 +195,18 @@ static int list_lengths(char *buf, size_t size, int per) {
         if (!n) between = "";
         else if (n < MISSION_LENGTH_CNT - 1) between = ", ";
         else between = " or ";
-        len = sapp(buf, size, len, "%s\260c4%d\260c0", between, mission_length[n] * per);
+        len = sapp(buf, size, len, marked ? "%s\260c4%d\260c0" : "%s%d", between, mission_length[n] * per);
     }
-
-    return len;
 }
 
 static int silver_per(const struct military_ppd *ppd) {
     return mission_silver[ppd->pick_depth / 10 - 1];
 }
 
-// Ask him how many demons he wants to slay or how much silver he wants to
-// dig, of the level he chose.
+// Tell him what demons or silver of the level he chose pay, and how much of
+// it he can take on. The dialogue window (dialogue.c) makes a choice of every
+// word marked with colour 4 and has room for 4 with its farewell, so no answer
+// of the governor marks more than that.
 static void offer_mission(int cn, int co, struct military_ppd *ppd, int type) {
     char buf[256];
     int rank, per;
@@ -219,21 +221,36 @@ static void offer_mission(int cn, int co, struct military_ppd *ppd, int type) {
     if (type == MISSION_DIG) {
         ppd->pick_depth = mission_depth_clamp(ppd->pick_depth ? ppd->pick_depth : ch[co].level / 10 * 10, ch[co].level);
         per = silver_per(ppd);
-        list_lengths(buf, ASIZE(buf), per);
-        say(cn, "I need silver, %s, dug by yourself in the level %d part of the Mine, and you may keep it. I pay the same for every unit: %d experience and %d military points for %d. How much will you dig: %s? You may also ask for another \260c4level\260c0, or for \260c4demons\260c0.",
+        list_lengths(buf, ASIZE(buf), per, 0);
+        say(cn, "I need silver, %s, dug by yourself in the level %d part of the Mine, and you may keep it. I pay the same for every unit: %d experience and %d military points for %d. Tell me \260c4how much\260c0 you will dig: %s. You may also ask for another \260c4level\260c0, or for \260c4demons\260c0.",
             ch[co].name, ppd->pick_depth, 100 * ppd->pick_depth * MISSION_EXP_PERCENT / 100, MISSION_POINTS, 100 * per, buf);
         return;
     }
 
     ppd->pick_level = mission_clamp(ppd->pick_level ? ppd->pick_level : ch[co].level, ch[co].level);
-    list_lengths(buf, ASIZE(buf), 1);
-    say(cn, "I need demons slain in the Pentagram Quest, %s, and I pay the same for every one of them: %d experience for a level %d demon, and %d military points for a hundred. How many will you take on: %s? You may also ask for demons of another \260c4level\260c0, or for \260c4silver\260c0 to dig.",
+    list_lengths(buf, ASIZE(buf), 1, 0);
+    say(cn, "I need demons slain in the Pentagram Quest, %s, and I pay the same for every one of them: %d experience for a level %d demon, and %d military points for a hundred. Tell me \260c4how many\260c0 you will take on: %s. You may also ask for demons of another \260c4level\260c0, or for \260c4silver\260c0 to dig.",
         ch[co].name, ppd->pick_level * MISSION_EXP_PERCENT / 100, ppd->pick_level, MISSION_POINTS, buf);
+}
+
+// The same list with a choice for each.
+static void offer_lengths(int cn, int co, struct military_ppd *ppd) {
+    char buf[256];
+
+    if (ppd->offered == MISSION_DIG + 1) {
+        ppd->pick_depth = mission_depth_clamp(ppd->pick_depth, ch[co].level); // he may have levelled since
+        list_lengths(buf, ASIZE(buf), silver_per(ppd), 1);
+        say(cn, "How many units of silver from the level %d part of the Mine, %s: %s?", ppd->pick_depth, ch[co].name, buf);
+        return;
+    }
+    ppd->pick_level = mission_clamp(ppd->pick_level, ch[co].level);
+    list_lengths(buf, ASIZE(buf), 1, 1);
+    say(cn, "How many level %d demons, %s: %s?", ppd->pick_level, ch[co].name, buf);
 }
 
 static void offer_levels(int cn, int co, int type) {
     char buf[512];
-    int n, len = 0;
+    int n, marked, len = 0;
 
     if (type == MISSION_DIG) {
         for (n = mission_depth_low(ch[co].level); n <= mission_depth_high(ch[co].level); n += 10) len = sapp(buf, ASIZE(buf), len, "%s\260c4level %d\260c0", len ? ", " : "", n);
@@ -241,9 +258,12 @@ static void offer_levels(int cn, int co, int type) {
         return;
     }
 
-    for (n = 0; n < 7; n++) len = sapp(buf, ASIZE(buf), len, "%s\260c4%s\260c0 (%d)", n ? ", " : "", diff_name[n], mission_difficulty(n, ch[co].level));
+    for (n = 0; n < 7; n++) {
+        marked = n == 0 || n == 2 || n == 3 || n == 6;
+        len = sapp(buf, ASIZE(buf), len, marked ? "%s\260c4%s\260c0 (%d)" : "%s%s (%d)", n ? ", " : "", diff_name[n], mission_difficulty(n, ch[co].level));
+    }
 
-    say(cn, "I can send you against demons from level %d to %d, %s: %s. Or name one yourself, like \260c4level %d\260c0.",
+    say(cn, "I can send you against demons from level %d to %d, %s: %s. Or name one yourself, like level %d.",
         mission_low(ch[co].level), mission_high(ch[co].level), ch[co].name, buf, mission_clamp(ch[co].level, ch[co].level));
 }
 
@@ -305,6 +325,7 @@ static void pay_mission(int cn, int co, struct military_ppd *ppd) {
     give_exp_bonus(co, r.exp);
     ppd->normal_exp += r.exp;
     ppd->military_pts += r.points;
+    ppd->offered = is_dig(&mis) ? MISSION_DIG + 1 : MISSION_DEMONS + 1; // "another" is one of the same kind
     army_promotion(cn, co);
 }
 
@@ -364,6 +385,10 @@ void military_master_driver(int cn, int ret, int lastact) {
                 remove_message(cn, msg);
                 continue;
             }
+            if (mission_solved(&ppd->mis)) {
+                pay_mission(cn, co, ppd);
+                ppd->master_state = 2;
+            }
             if (ppd->master_state == 0) {
                 if (ppd->mis.count) {
                     say(cn, "Ah, hello %s. Any luck with your mission? Would you like to \260c4hear\260c0 it again, or to \260c4end\260c0 it?", ch[co].name);
@@ -379,7 +404,6 @@ void military_master_driver(int cn, int ret, int lastact) {
                 say(cn, "Hello again, %s. I might have a \260c4mission\260c0 for you.", ch[co].name);
                 ppd->master_state = 2;
             }
-            if (mission_solved(&ppd->mis)) pay_mission(cn, co, ppd);
         }
 
         // talk back
@@ -396,7 +420,7 @@ void military_master_driver(int cn, int ret, int lastact) {
                 ppd->master_state = 0;
                 break;
             case 10:
-                if (may_offer(cn, co, ppd)) offer_mission(cn, co, ppd, MISSION_DEMONS);
+                if (may_offer(cn, co, ppd)) offer_mission(cn, co, ppd, ppd->offered == MISSION_DIG + 1 ? MISSION_DIG : MISSION_DEMONS);
                 break;
             case 11:
             case 12:
@@ -432,6 +456,11 @@ void military_master_driver(int cn, int ret, int lastact) {
                 break;
             case 23:
                 if (may_offer(cn, co, ppd)) offer_levels(cn, co, ppd->offered == MISSION_DIG + 1 ? MISSION_DIG : MISSION_DEMONS);
+                break;
+            case 25:
+                if (!may_offer(cn, co, ppd)) break;
+                if (ppd->offered) offer_lengths(cn, co, ppd);
+                else offer_mission(cn, co, ppd, MISSION_DEMONS);
                 break;
             case 24:
                 if (!level && type < 0 && !ppd->offered) break; // just a number, he may be talking to somebody else
