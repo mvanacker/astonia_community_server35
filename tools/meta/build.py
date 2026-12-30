@@ -54,6 +54,7 @@ class Build:
         self.weapon, self.armor, self.tag = weapon, armor, tag
         self.exp = park_exp(level) if exp is None else exp
         self.arch = level >= ARCH_FROM if arch is None else arch
+        self.without = ()  # policies this build may not use, to test a school of magic on its own
         self.policies = []  # ways to play that were worth something, best last
         g = {}
         gives = gear_of(level, self.arch).gives
@@ -72,7 +73,7 @@ class Build:
     def copy(self, r=None, items=None, weapon=None, armor=None):
         b = Build(self.cls, self.level, r or self.r, self.items if items is None else items, weapon or self.weapon, armor or self.armor,
                   self.exp, self.arch, self.tag)
-        b.policies = list(self.policies)
+        b.policies, b.without = list(self.policies), self.without
         return b
 
     def shares(self):
@@ -176,9 +177,10 @@ def usual(b):
     f = b.f
     top = max(f['lightning'], f['fire'], f['freeze'], 1)
     melee = b.r.get(V['attack'], 0) > 5
-    return e.policy(shield=50 if f['magicshield'] else 0, freeze=int(f['freeze'] > 0.7 * top), warcry=int(f['warcry'] > 0.6 * max(1, f['immunity'])),
+    p = e.policy(shield=50 if f['magicshield'] else 0, freeze=int(f['freeze'] > 0.7 * top), warcry=int(f['warcry'] > 0.6 * max(1, f['immunity'])),
                     flash=int(f['lightning'] > 0.8 * top), ball=int(f['lightning'] > 0.8 * top), fire=int(f['fire'] > 0.8 * top),
                     ring=int(f['fire'] > 0.8 * top), dist=1 if melee else 4)
+    return tuple(0 if n in b.without else x for n, x in zip(e.POLICY, p))
 
 
 def choices(b):
@@ -192,7 +194,7 @@ def choices(b):
     if has('lightning'): out += [('flash', (0, 1)), ('ball', (0, 1))]
     if has('fire'): out += [('fire', (0, 1)), ('ring', (0, 1, 2))]
     if has('magicshield') and f['mana'] > 5: out.append(('reserve', (0, 50, 100)))
-    return out
+    return [x for x in out if x[0] not in b.without]
 
 
 def nudges(b, rng, count):

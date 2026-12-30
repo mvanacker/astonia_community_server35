@@ -12,7 +12,7 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 | Show a result again | `python tools/meta/meta.py show tools/meta/out/46_1.json` |
 | Did two searches find the same strength? | `python tools/meta/meta.py cross out/46_1.json out/46_2.json` (50% means yes) |
 | Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3` |
-| Does any archetype beat the mix when bred against it alone? | `python tools/meta/meta.py claims out/46_1.json` |
+| How well does each known style (pure fire, attack/parry, ...) do against the mix? | `python tools/meta/meta.py claims out/46_1.json` |
 | Warriors against Seyan'Du, both at their best | `python tools/meta/meta.py classes --level 46 --pair warrior,seyan` |
 | Another rule | `--set flash_cost=9000 heal_slot=1 potions=5` on `run` or `classes`; the names are `RULES` in `engine.py` |
 

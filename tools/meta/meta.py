@@ -346,21 +346,28 @@ def classes(level, one, two, sd, minutes, rule, exp=None, arch=None, log=print):
     return dict(level=level, one=one, two=two, value=value, settled=min(dry) >= 5, mixes=[[(w, b.data()) for w, b in x] for x in top])
 
 
-def claims(d, rule, rng, only=None):
-    """Every archetype as a start, bred against the mix alone: a longer search for a counter than run makes."""
+SPELLS = dict(lightning=('flash', 'ball'), fire=('fire', 'ring'), freeze=('freeze',), warcry=('warcry',), heal=('heal',))
+CLAIMS = [('warrior', 'attack parry'), ('warrior', 'attack immunity'), ('warrior', 'warcry immunity'), ('mage', 'lightning freeze'), ('mage', 'lightning'),
+          ('mage', 'fire'), ('mage', 'freeze'), ('mage', 'fire freeze'), ('seyan', 'attack parry'), ('seyan', 'attack immunity'),
+          ('seyan', 'lightning freeze'), ('seyan', 'fire'), ('seyan', 'attack freeze')]
+
+
+def claims(d, rule, rng, minutes, only=None):
+    """How well does each known style do against the mix, bred against it, casting nothing but what it is about?"""
     mix = mix_of(d)
     t = sum(w for w, _ in mix)
     mix = [(w / t, b) for w, b in mix]
     lead = mix[0][1]
-    out = []
-    for cls, main in ARCHETYPES:
+    for cls, main in CLAIMS:
         if only and only not in f'{cls} {main}': continue
-        b = bld.sketch(cls, d['level'], main.split(), rng, lead.exp, lead.arch)
-        b, _ = climb(b, mix, rng, rule, 14, 80)
-        real = sum(w * Match(b, o, rule).again(b, o, 600, rule) for w, o in mix)
-        out.append((real, f'{cls} {main}', b))
-        print(f'{100 * real:5.1f}%  from {cls} {main}: {b.name()}', flush=True)
-    return out
+        begin, best = time.time(), (0, None)
+        while time.time() - begin < minutes * 60 / len(CLAIMS):
+            b = bld.sketch(cls, d['level'], main.split(), rng, lead.exp, lead.arch)
+            b.without = tuple(x for s, ways in SPELLS.items() if s not in main for x in ways)
+            b, _ = climb(b, mix, rng, rule, 14, 80)
+            real = sum(w * Match(b, o, rule).again(b, o, 600, rule) for w, o in mix)
+            best = max(best, (real, b), key=lambda x: x[0])
+        print(f'{d["level"]}: {100 * best[0]:5.1f}%  {cls} {main} only ({best[1].name() if best[1] else "never won"})', flush=True)
 
 
 def main():
@@ -394,7 +401,7 @@ def main():
         json.dump(got, open(os.path.join(a.out, f'classes_{a.level}_{a.pair.replace(",", "_")}_{a.seed}.json'), 'w'))
     for d in data:
         if a.what == 'show': show(d)
-        if a.what == 'claims': claims(d, e.ints(d['rules']), random.Random(a.seed))
+        if a.what == 'claims': claims(d, e.ints(d['rules']), random.Random(a.seed), a.minutes)
     if a.what == 'cross':
         for i, x in enumerate(data):
             for y in data[i + 1:]: print(f'{x["level"]}/{x["seed"]} against {y["level"]}/{y["seed"]}: {100 * cross(x, y, rule):.1f}%')
