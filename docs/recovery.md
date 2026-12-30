@@ -35,7 +35,7 @@ Changing `struct item`: see docs/saves.md.
 
 In `src/recoveryrule.h`: `RECOVERY_KEEP`, `RECOVERY_PAUSE`, `RECOVERY_PER_USE` (1 for a single item each time), `RECOVERY_MAX` (a bigger number needs no migration).
 
-The trash bin still refuses anything worth more than 25 gold, and auto looting never destroys such things. A single +1 already prices gear above that.
+The trash bin takes anything not flagged `IF_NOJUNK`, however valuable, as long as it can be recovered: money and quest items worth more than 25 gold are still refused. Looting never destroys anything worth more than 25 gold by itself (`LOOT_MAXVALUE`); a single +1 already prices gear above that. The bin pays a third of the price but never more than 8G 35S (`JUNK_MAXPAID` in player.c). Shops pay at least three quarters, so it is never the better sale, and whoever destroyed something precious can still afford to take it back.
 
 ## Messages
 

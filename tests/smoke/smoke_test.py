@@ -203,8 +203,8 @@ def looting(g):
 
 
 def recovery():
-    """Item recovery (src/recovery.c, docs/recovery.md): two swords go into
-    the trash bin, survive a new login, come back exactly as they were, and
+    """Item recovery (src/recovery.c, docs/recovery.md): three swords go into
+    the trash bin, an enhanced one among them, survive a new login, come back exactly as they were, and
     a second recovery is refused."""
     def enter():
         g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
@@ -218,11 +218,15 @@ def recovery():
         g.wait_for(lambda: any(t.endswith("c5.") for t in g.text[n:]), 5)  # its last line
         return [t for t in g.text[n:] if "ITEMDESC" not in t]
 
-    def destroy(name):
+    def destroy(name, strength=0):
         """Creates an item and bins it. Returns its sprite and description."""
         slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
         g.say("/create " + name)
         g.wait_for(lambda: g.citem is not None, 5)
+        if strength:
+            n = len(g.text)
+            g.say("/itemmod 2 Strength %d" % strength)
+            g.wait_for(lambda: any("Base Value" in t for t in g.text[n:]), 5)
         g.swap(slot)
         g.wait_for(lambda: slot in g.items, 5)
         sprite, text = g.items[slot][0], describe(slot)
@@ -245,34 +249,45 @@ def recovery():
     n = len(g.text)
     dear = destroy("sword10q3")
     check(said("/recover", n), "the bin says how to get it back (%r)" % g.text[n:])
+    # money can't be recovered, so the bin doesn't take much of it
+    n = len(g.text)
+    g.say("/gold 30")
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.junk()
+    check(said("could not be recovered", n) and g.citem is not None, "the bin refuses 30 gold (%r)" % g.text[n:])
+    slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+    g.swap(slot)  # goes into the purse
+    g.wait_for(lambda: g.citem is None, 5)
     destroy("sword1q1")
+    best = destroy("sword1q1", 5)
+    check(any("Strength" in t and "+5" in t for t in best[1]) and any("Base Value: 412" in t for t in best[1]), "one was enhanced and worth far more than 25G (%r)" % best[1])
     logout(g)
 
     g = enter()
-    check(g.items == bag, "both are gone from the inventory after a new login")
-    check(g.wait_for(lambda: g.gold is not None and gold is not None and g.gold == gold + 738 + 227 + 13, 5), "the bin paid for all three (gold %s -> %s)" % (gold, g.gold))
+    check(g.items == bag, "all are gone from the inventory after a new login")
+    check(g.wait_for(lambda: g.gold is not None and gold is not None and g.gold == gold + 738 + 227 + 13 + 835, 5), "the bin paid for all four, at most 8G 35S each (gold %s -> %s)" % (gold, g.gold))
     g.recovery_list()
     check(g.wait_for(lambda: g.recovery_lists(), 5), "answers EXT_CL_RECOVERY with a list")
     wait, items = g.recovery_lists()[-1] if g.recovery_lists() else (None, [])
-    check(wait == 0 and [(i[1], i[3]) for i in items] == [(dear[0], 738), (cheap[0], 227)], "it has the dearer sword first and not the plain iron one (%r)" % ((wait, items),))
+    check(wait == 0 and [(i[1], i[3]) for i in items] == [(best[0], 835), (dear[0], 738), (cheap[0], 227)], "it has the enhanced sword first, then the dearer one, and not the plain iron one (%r)" % ((wait, items),))
     g.recovery_take(999999)
     check(g.wait_for(lambda: g.recovery_results() == [(3, 1)], 5), "an item that isn't in the list is refused (%r)" % g.recovery_results())
 
     n = len(g.text)
     g.say("/recover")
-    check(said("1: ", n) and said("2: ", n) and not any("3: " in t for t in g.text[n:]), "/recover lists two items (%r)" % g.text[n:])
+    check(said("1: ", n) and said("3: ", n) and not any("4: " in t for t in g.text[n:]), "/recover lists three items (%r)" % g.text[n:])
     n = len(g.text)
-    g.say("/recover take 1 2")
-    check(said("Recovered 2 items", n) and g.wait_for(lambda: len(g.items) == len(bag) + 2, 5), "/recover take brings both back (%r)" % g.text[n:])
+    g.say("/recover take 1-3")
+    check(said("Recovered 3 items", n) and g.wait_for(lambda: len(g.items) == len(bag) + 3, 5), "/recover take brings all three back (%r)" % g.text[n:])
     new = sorted(s for s in g.items if s not in bag)
-    check([(g.items[s][0], describe(s)) for s in new] == [dear, cheap], "with the same looks and stats")
+    check([(g.items[s][0], describe(s)) for s in new] == [best, dear, cheap], "with the same looks and stats")
     check(g.wait_for(lambda: g.gold == gold + 13, 5), "and what the bin paid for them is returned (gold %s)" % g.gold)
 
     # used up for 30 days, also after a new login
     destroy("sword2q3")
     logout(g)
     g = enter()
-    check(len(g.items) == len(bag) + 2, "both are still there after a new login")
+    check(len(g.items) == len(bag) + 3, "all three are still there after a new login")
     g.recovery_list()
     g.wait_for(lambda: g.recovery_lists(), 5)
     wait, items = g.recovery_lists()[-1] if g.recovery_lists() else (0, [])
@@ -286,7 +301,7 @@ def recovery():
     g.say("/recover take 1")
     check(said("again in 30 days", n), "in the chat, too (%r)" % g.text[n:])
     g.pump(0.5)
-    check(len(g.items) == len(bag) + 2, "and nothing comes back")
+    check(len(g.items) == len(bag) + 3, "and nothing comes back")
     logout(g)
 
 
