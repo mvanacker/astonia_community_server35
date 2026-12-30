@@ -60,6 +60,7 @@
 #include "recovery.h"
 #include "recoveryrule.h"
 #include "worn.h"
+#include "regen.h"
 #include "preconnect.h"
 
 #define SERVER_PROTOCOL_VERSION 4
@@ -2835,6 +2836,7 @@ void tick_player(void) {
                 if (player[n]) loot_tick(n);
                 if (player[n]) player_map(n);
                 if (player[n]) worn_send(n);
+                if (player[n]) regen_send(n);
                 if (player[n]) player_stats(n);
                 if (player[n]) player_act(n);
                 break;

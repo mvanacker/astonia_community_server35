@@ -37,6 +37,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 4 | `EXT_SV_AREA`: area pre-connect, exit hints and the view-only connection (see "Area pre-connect") | |
 | 5 | `EXT_SV_WORN`: what a player character in view wears | |
 | 6 | `EXT_SV_LOOT`: looting (see docs/looting.md) | `EXT_CL_RECOVERY`: destroyed items, its first byte says what (docs/recovery.md) |
+| 7 | `EXT_SV_COMBAT`: is the player in combat | |
 | 11 | `EXT_SV_RECOVERY`: destroyed items that can be taken back (see docs/recovery.md) | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
@@ -55,6 +56,10 @@ Payload, 4 bytes plus 5 per item, little-endian:
 | after the sprites | 1 each | how strongly the item is enchanted, same order: its highest modifier other than armor, weapon, speed, demon, light and cold, 0 for a plain item. Cloth has one sprite for all strengths, so this is what a client can dress a mage by. Older servers leave these bytes out |
 
 It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NAME` for a character makes the client forget its outfit (the number may now belong to someone else); the server sends the outfit again in the same tick if it is a player.
+
+### `EXT_SV_COMBAT` (7): in combat
+
+In combat a player regenerates neither hp nor mana; out of it he does, standing or walking (`src/regen.h` has the rule). Sent to protocol 4 clients when it changes; until the first one arrives the client is out of combat. Payload, 1 byte: 0 out of combat, 1 in combat or less than 4 seconds after, 2 the same against players, 10 seconds. A trap, poison or logging in counts as 1. Tested by `tests/smoke/smoke_test.py` (`regeneration()`).
 
 ### `EXT_SV_INTENT` (2): enemy intent
 
