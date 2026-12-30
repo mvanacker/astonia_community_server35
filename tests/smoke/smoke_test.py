@@ -154,9 +154,8 @@ def regeneration():
     check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
-    g.pump(0.5)
-    left = time.time()
-    check(g.combat() == 1 and g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
+    left = time.time()  # in combat until now (last check); how long it lasts depends on when the wolf last hit
+    check(g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
     hp = g.hp
     check(g.wait_for(lambda: g.hp > hp, 3), "and regenerating (hp %s -> %s)" % (hp, g.hp))
     g.say("/immortal")
