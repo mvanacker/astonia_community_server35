@@ -521,6 +521,11 @@ int save_char(int cn, int area) {
             continue;
         }
 
+        if (dlen + 8 + dat->size > (int)sizeof(ddata)) { // all blocks we know of fit, so this is a bug
+            elog("save_char: no room for data block %X (%d bytes) of %s", dat->ID, dat->size, ch[cn].name);
+            continue;
+        }
+
         *(unsigned int *)(ddata + dlen) = dat->ID;
         dlen += 4;
         *(unsigned int *)(ddata + dlen) = dat->size;
