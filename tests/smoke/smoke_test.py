@@ -175,11 +175,6 @@ def missions():
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
-    untrained = {v: g.values[v] for v in (6, 14, 18, 5)}  # Strength, Hand, Attack, Agility
-    for v in untrained:
-        for _ in range(25):
-            g.raise_value(v)
-        g.pump(0.5)
     g.text.clear()
     counted = lambda: any("Mission kill, 49 to go" in t for t in g.text)
     end = time.time() + 240
@@ -255,13 +250,9 @@ def missions():
     else:
         ask("end", "You haven't dug any of it")
 
-    # leave him as he came: stronger, he kills the wolf that regeneration() needs alive, and Carlos near Maren puts a key in his hand
-    for v, value in untrained.items():
-        g.say("/setskill Godtest %d %d" % (v, value))
-        g.pump(0.3)
-    check(g.wait_for(lambda: all(g.values[v] == value for v, value in untrained.items()), 5), "the training is undone")
+    # not to Maren: Carlos next to her would put a key in his hand
     goto(126, 179, 1)
-    check(g.citem is None, "and nothing is in his hand (%r)" % (g.citem,))
+    check(g.citem is None, "nothing is in his hand (%r)" % (g.citem,))
     logout(g)
 
 
@@ -297,18 +288,22 @@ def regeneration():
 
     g.say("/immortal")
     g.pump(0.3)
-    g.say("/goto Wolf")
-    g.pump(1.0)
-    home = (g.x, g.y)
-    check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat")
-    g.pump(0.3)
-    hp, after, steps = pace(12, home)
+    # Godtest hits back by itself and may kill the wolf, which rightly ends the fight: then the next wolf gets its turn
+    for _ in range(5):
+        g.say("/goto Wolf")
+        g.pump(1.0)
+        home = (g.x, g.y)
+        if not check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat"): break
+        g.pump(0.3)
+        n = len(g.ext)
+        hp, after, steps = pace(12, home)
+        if g.combat() == 1 and not [1 for sub, _ in g.ext[n:] if sub == ac.EXT_SV_COMBAT]: break
+        log("the fight ended before the 12 s were over")
     check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
-    g.pump(0.5)
-    left = time.time()
-    check(g.combat() == 1 and g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
+    left = time.time()  # in combat until now (last check); how long it lasts depends on when the wolf last hit
+    check(g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
     hp = g.hp
     check(g.wait_for(lambda: g.hp > hp, 3), "and regenerating (hp %s -> %s)" % (hp, g.hp))
     g.say("/immortal")
