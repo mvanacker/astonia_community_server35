@@ -232,8 +232,8 @@ def run(level, sd, way, minutes, margin, rule, exp=None, arch=None, log=print, m
         # from whom to climb: the mix in turn, and now and then an outsider
         order = sorted(range(len(pool)), key=lambda i: -q[i])
         if turn % 6 == 5 and pool[order[0]].cls != 'mage': parent = bld.twin(pool[order[0]], rng)
-        elif turn % 3 == 2: parent = bench[turn // 3 % len(bench)]
-        else: parent = pool[order[(turn - turn // 3) % max(1, len(mix))]]
+        elif turn % 2: parent = bench[turn // 2 % len(bench)]
+        else: parent = pool[order[turn // 2 % max(1, len(mix))]]
         turn += 1
         b, _ = climb(parent, mix, rng, rule, 10, 80)
         b.tag = parent.tag
@@ -357,7 +357,7 @@ def claims(d, rule, rng, minutes, only=None):
     mix = mix_of(d)
     t = sum(w for w, _ in mix)
     mix = [(w / t, b) for w, b in mix]
-    lead = mix[0][1]
+    lead, found = mix[0][1], []
     for cls, main in CLAIMS:
         if only and only not in f'{cls} {main}': continue
         begin, best = time.time(), (0, None)
@@ -368,6 +368,8 @@ def claims(d, rule, rng, minutes, only=None):
             real = sum(w * Match(b, o, rule).again(b, o, 600, rule) for w, o in mix)
             best = max(best, (real, b), key=lambda x: x[0])
         print(f'{d["level"]}: {100 * best[0]:5.1f}%  {cls} {main} only ({best[1].name() if best[1] else "never won"})', flush=True)
+        if best[1]: found.append(dict(share=1 / len(CLAIMS), wins=best[0], style=f'{cls} {main}', name=best[1].name(), build=best[1].data()))
+    return dict(level=d['level'], seed=d['seed'], mix=found)
 
 
 def main():
@@ -399,9 +401,11 @@ def main():
         got = [classes(a.level, x, y, a.seed, a.minutes, rule, log=lambda s: print(s, flush=True))
                for x, y in [a.pair.split(',')]]
         json.dump(got, open(os.path.join(a.out, f'classes_{a.level}_{a.pair.replace(",", "_")}_{a.seed}.json'), 'w'))
-    for d in data:
+    for f, d in zip(a.files, data):
         if a.what == 'show': show(d)
-        if a.what == 'claims': claims(d, e.ints(d['rules']), random.Random(a.seed), a.minutes)
+        if a.what == 'claims':
+            got = claims(d, e.ints(d['rules']), random.Random(a.seed), a.minutes)
+            json.dump(got, open(f.replace('.json', '_claims.json'), 'w'))  # run can go on from these
     if a.what == 'cross':
         for i, x in enumerate(data):
             for y in data[i + 1:]: print(f'{x["level"]}/{x["seed"]} against {y["level"]}/{y["seed"]}: {100 * cross(x, y, rule):.1f}%')

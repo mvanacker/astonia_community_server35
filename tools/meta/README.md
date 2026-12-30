@@ -11,7 +11,7 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 | Several levels and seeds at once | `python tools/meta/runs.py "15 24 34 46" "1 2"` (`JOBS=8` at most; logs and results in `tools/meta/out`) |
 | Show a result again | `python tools/meta/meta.py show tools/meta/out/46_1.json` |
 | Did two searches find the same strength? | `python tools/meta/meta.py cross out/46_1.json out/46_2.json` (50% means yes) |
-| Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3` |
+| Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3`; the files `claims` writes work too |
 | How well does each known style (pure fire, attack/parry, ...) do against the mix? | `python tools/meta/meta.py claims out/46_1.json` |
 | Warriors against Seyan'Du, both at their best | `python tools/meta/meta.py classes --level 46 --pair warrior,seyan` |
 | Another rule | `--set flash_cost=9000 heal_slot=1 potions=5` on `run` or `classes`; the names are `RULES` in `engine.py` |
@@ -30,3 +30,23 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
 - Best quality weapons and metal armor at every level, arch from 25. No poison, demons, pulses or profession bonuses.
 - The search is local. A mix is "no better answer found", not a proof.
+
+## Results, 3.5 rules, no potions (December 2026)
+The mixes are in `mixes/<level>.json` (`show` prints them). They come from four searches per level: two from different seeds and starts, one that went on from both, and one more that also got the best counters of every known style.
+
+| Level | Mix | Warrior beats Seyan'Du | Warrior beats mage | Mage beats Seyan'Du | Best counter found afterwards |
+|---|---|---|---|---|---|
+| 5 | Seyan'Du attack/immunity with Lightning | 8% | 86% | 8% | 53% |
+| 15 | Seyan'Du attack/immunity with Lightning or parry | 2% | 7% | 14% | 51% |
+| 24 | mage 41%, Seyan'Du 59% | 3% | 1% | 43% | 51% |
+| 34 | mage 84%, warrior 16% | 32% | 4% | 99% | 60% |
+| 46 | mage 66%, warrior attack/immunity 34% | 30% | 20% | 99% | 68% |
+| 64 | mage 65%, Seyan'Du attack/immunity 34% | 82% | 2% | 58% | 44% |
+| 92 | warrior 56%, mage 45% | 81% | 66% | 21% | 50% |
+| 160 | warrior 57%, mage 43% | 75% | 65% | 25% | 63% |
+
+The mage is the same everywhere: Lightning, Immunity and Magic Shield. The last column is the best win rate of any style bred against the final mix (`claims`; at 5 and 15 from the last search itself). Class columns are separate searches with the best builds of both sides (`classes`), many stopped by the time limit.
+
+How far to trust it: which kinds of build are in the mix is stable between searches, the exact builds and shares are not. Two independent searches at one level found the same kinds but beat each other by up to 87 to 13, and counters found afterwards still win 60 to 68% at 34, 46 and 160. Treat 34 against 46 or a 60:40 share as noise, 0 against 99 as a finding. How people play matters as much: playing well against playing by habit moves a matchup by 16 to 38 points on average, and up to 100.
+
+What the rules around the fight change: at 64 and above many fights run into the 90 seconds. At 64 a limit of 180 seconds, or draws instead of holding the middle, left the same mix, and at 92 draws did too. Five potions each make every fight run out of time and move the mix: Seyan'Du at 92, freeze mages at 24.
