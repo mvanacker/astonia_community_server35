@@ -503,7 +503,7 @@ static void test_spells(void) {
         ch[FOE].value[0][V_IMMUNITY] = imm = atleast(0, pwr + rnd(-90, 90));
         map[101 + 100 * MAXMAP].ch = 0;
         map[101 + 100 * MAXMAP].flags = 0;
-        k = rnd(2, 20);
+        k = rnd(1, 20);
         place(FOE, 100 + k, 100);
         ch[ME].act1 = 100 + k;
         ch[ME].act2 = 100;

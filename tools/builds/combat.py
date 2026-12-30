@@ -77,6 +77,7 @@ SPEED
   endurance_cost_raw(action, mode) -> int
   speed_breakpoints(mode, base, lo, hi) -> [(speed, ticks)]
   slowed_speed(speed, slow) -> int
+  fireball_period(speed, mode='normal', ring=False) -> int ticks from one to the next
   slow_seconds_lost(speed, slow, seconds, mode='normal', base='attack') -> float
 REGENERATION
   regen_per_second(skill) -> float points          Regenerate or Meditate total
@@ -90,7 +91,7 @@ STEALTH
   escape_percent(stealth, perceptions, slowed=False) -> int per try, 1 try/s
 DEATH
   death_loss(exp, exp_used=None) -> int
-  level_of(exp), exp_for(level), max_enemy_gap() ...
+  level_of(exp) -> int; exp_for(level) -> int
 DERIVED
   hits_to_kill(hp, shield, hit_points, shieldper) -> int
   melee_time_to_kill(att, dfn, position=0) -> float seconds
@@ -142,6 +143,7 @@ HEAL_TICK = TICKS // 4
 DURATION_DIV = 120  # act.c DURATION
 FIRE_BLOCK_TICKS = TICKS  # act.c act_fireball, act_firering: no second one for 1 s after the launch
 BALL_BLOCK_TICKS = TICKS  # act.c act_ball
+FIREBALL_MIN_DISTANCE = 2  # effect.c ef_fireball: vanishes when it meets something next to the caster, use the ring
 
 # area in tiles around the centre. Lightning loops run to < +5, so it reaches
 # 5 tiles towards lower x and y but only 4 towards higher (effect.c check_strike_near).

@@ -64,6 +64,8 @@ def reach(a):
 
 def fireball(a, got):
     fire, imm, dist = a
+    if dist < c.FIREBALL_MIN_DISTANCE:
+        return got[0] == 0
     # one tile a tick, from the middle of one tile to the edge of the other
     return got[:2] == [1, c.fireball_raw(fire, imm)] and tuple(got[2:5]) == c.HURT['fireball'] and abs(got[5] - dist) <= 1
 
