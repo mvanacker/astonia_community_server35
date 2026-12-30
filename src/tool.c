@@ -30,6 +30,7 @@
 #include "map.h"
 #include "notify.h"
 #include "tool.h"
+#include "weaponrule.h"
 #include "shrine.h"
 #include "military.h"
 #include "prof.h"
@@ -1963,11 +1964,26 @@ void player_use_recall(int cn) {
     }
 }
 
+// Would a worn weapon be fine if it needed no weapon skill? Such a weapon is
+// left in the hand: weapons got skill requirements while players had them on.
+static int lacks_only_weapon_skill(int cn, int in) {
+    int place, value, ok;
+
+    if (!weaponrule_need(it + in, &place)) return 0;
+    value = it[in].mod_value[place];
+    it[in].mod_value[place] = 0;
+    ok = can_wear(cn, in, WN_RHAND);
+    it[in].mod_value[place] = value;
+    return ok;
+}
+
 int check_can_wear_item(int cn) {
     int in, n;
 
     for (n = 0; n < 12; n++) {
-        if ((in = ch[cn].item[n]) && !can_wear(cn, in, n) && give_char_item(cn, in)) {
+        if ((in = ch[cn].item[n]) && !can_wear(cn, in, n)) {
+            if (n == WN_RHAND && lacks_only_weapon_skill(cn, in)) continue;
+            if (!give_char_item(cn, in)) continue;
             dlog(cn, in, "non-wearable item removed");
             ch[cn].item[n] = 0;
         }

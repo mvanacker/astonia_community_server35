@@ -6,7 +6,8 @@
 Every build is offense and defense (warrior) or Fire and Magic Shield (mage) kept level, with these floors:
 hp level + 10 (at most 100), warrior Surround 1.5 x level, mage mana 1.5 x level (at most 100) and Meditate level (at most 90), and Immunity
 that stops the spells of a demon some levels below, at or above his own ('bold': no Immunity asked).
-'bolt': a mage with Lightning in place of Fire and Duration 1.5 x level."""
+'bolt': a mage with Lightning in place of Fire and Duration 1.5 x level.
+A warrior also tries his weapon skill at the next ten, for the next weapon, and keeps what hurts a demon of his level more."""
 
 import json
 import os
@@ -14,6 +15,8 @@ import sys
 
 import builds
 import character as c
+import combat
+import demons
 from demons import need_immunity
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pent_builds.json')
@@ -34,7 +37,13 @@ def find(cls, level, gear, kind, seconds, bold=None):
     goal = 'offense,defense' if cls == 'warrior' else 'lightning,magicshield' if bolt else 'fire,magicshield'
     if kind.endswith('tough'): goal, floors = 'immunity', floors + [s.terms(t, int(bold[t] * TOUGH)) for t in goal.split(',')]
     b = builds.solve(s, s.goals(goal), floors, seconds=seconds)
-    return b and dict({n: b.f[c.V[n]] for n in KEEP}, fight=b.f[c.V[s.weapon]])
+    skill = c.V[s.weapon]
+    if b and cls == 'warrior' and b.r[skill] < 90:
+        foe = min(demons.demons().values(), key=lambda d: abs(d['level'] - level))
+        pain = lambda x: combat.melee_dps({n: x.f[c.V[n]] for n in ('offense', 'weapon', 'speed')}, foe)
+        x = builds.solve(s, s.goals(goal), floors, seconds=seconds, raised={skill: (b.r[skill] // 10 + 1) * 10})
+        if x and pain(x) > pain(b): b = x
+    return b and dict({n: b.f[c.V[n]] for n in KEEP}, fight=b.f[skill], held=c.held_weapon(s.weapon, b.r[skill], b.f[skill]))
 
 
 def main():

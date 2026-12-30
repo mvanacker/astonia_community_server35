@@ -16,12 +16,22 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
 fi
 echo "PASS save format checks"
+
+for f in 'int check_requirements(' 'int can_wear(' 'static int lacks_only_weapon_skill(' 'int check_can_wear_item('; do
+    sed -n "/^$f/,/^}/p" src/tool.c | grep . || { echo "FAIL no $f in src/tool.c" >&2; exit 1; }
+done > "$out/weaponrule_cut.inc"
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/weaponrule_test" tests/unit/weaponrule_test.c src/weaponrule.c
+if ! "$out/weaponrule_test"; then
+    echo "FAIL weapon values and requirements"
+    exit 1
+fi
+echo "PASS weapon values and requirements"
 
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mirror_test" tests/unit/mirror_test.c src/mirror.c
 if ! "$out/mirror_test"; then
