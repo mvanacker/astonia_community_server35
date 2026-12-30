@@ -42,7 +42,7 @@ typedef struct { int on, ball, owner, x, y, dx, dy, stop, str, near; } Shot;
 typedef struct {
     Char c[MAXC];
     Shot s[MAXP];
-    int n, tick;
+    int n, tick, flying;
     int claim, held[2]; // the spawner in the middle: whose it is, and for how long it was each team's
     const int32_t *r;
     uint64_t rng;
@@ -158,6 +158,8 @@ static void strikes(Fight *g, int owner, int x, int y, int str, int *near) {
 }
 
 static void shots(Fight *g) {
+    if (!g->flying) return;
+    g->flying = 0;
     for (int k = 0; k < MAXP; k++) {
         Shot *s = &g->s[k];
         if (!s->on) continue;
@@ -184,6 +186,7 @@ static void shots(Fight *g) {
                     hurt(g, j, spell_raw(s->str, immunity(c), g->r[R_FIREDMG]), s->owner, 10, 60, 85);
             }
         }
+        g->flying |= s->on;
         if (s->on && s->ball) strikes(g, s->owner, s->x >> 10, s->y >> 10, s->str, &s->near);
     }
 }
@@ -196,6 +199,7 @@ static void shoot(Fight *g, int i, int ball) {
         if (g->s[k].on) continue;
         g->s[k] = (Shot){1, ball, i, c->x * 1024 + 512, c->y * 1024 + 512, dx * u / m, dy * u / m,
                          g->tick + (ball ? 5 * TICKS : TICKS), row(c)[ball ? FLASH : FIRE], 0};
+        g->flying = 1;
         return;
     }
 }
@@ -477,6 +481,23 @@ static void finish(Fight *g, int i) {
     c->end = now;
 }
 
+// the next tick at which anything can happen
+static int next_event(const Fight *g) {
+    int t = g->tick + 1, n = (g->tick / 48 + 1) * 48;
+    if (g->flying) return t;
+    for (int i = 0; i < g->n; i++) {
+        const Char *c = &g->c[i];
+        if (c->act == DEAD) continue;
+        n = imin(n, c->end);
+        if (c->hleft) n = imin(n, c->hnext);
+        if (c->hleft2) n = imin(n, c->hnext2);
+        if (c->fslow) n = imin(n, c->fend);
+        if (c->wslow) n = imin(n, c->wend);
+        if (c->flash_end > g->tick) n = imin(n, g->n > 2 ? t : (g->tick / 4 + 1) * 4); // it strikes every 4th tick
+    }
+    return imax(n, t);
+}
+
 /* n fights of team A against team B. fa, pa: na fighters and policies. out:
  * wins of A, draws, seconds, fights that ran into the time limit, then what each team did (S_*), summed. */
 void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter *fb, const int32_t *pb, const int32_t *r,
@@ -506,7 +527,8 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
         }
         int begun = g.tick, alive[2] = {1, 1};
         while (alive[0] && alive[1] && g.tick < begun + r[R_LIMIT]) {
-            g.tick++;
+            int was = g.tick, next = next_event(&g);
+            g.tick = imin(next, begun + r[R_LIMIT]);
             for (int q = 0; q < g.n; q++) {
                 int i = (q + first) % g.n;
                 Char *c = &g.c[i];
@@ -531,7 +553,7 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
                     if (in[0] && in[1]) g.claim = 1 + rnd(&g, 2);
                     else if (in[0] || in[1]) g.claim = in[0] ? 1 : 2;
                 }
-                if (g.claim) g.held[g.claim - 1]++;
+                if (g.claim) g.held[g.claim - 1] += g.tick - was;
             }
             alive[0] = alive[1] = 0;
             for (int i = 0; i < g.n; i++) { // everybody's blows of this tick count, so both can fall

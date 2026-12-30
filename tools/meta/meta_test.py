@@ -1,6 +1,6 @@
 """The fight engine against known answers: tools/builds/combat.py (itself
 checked against the server's C code), hand-computed fights, and mirror fights.
-Usage: python tools/meta/meta_test.py   (under 20 s, needs numpy and a C compiler)"""
+Usage: python tools/meta/meta_test.py   (under 20 s, needs a C compiler)"""
 
 import ctypes
 import os
@@ -22,10 +22,8 @@ def check(name, got, want, tol=0.0):
 
 def flat(**f):
     """A fighter with the same finals under any Warcry."""
-    t = e.np.zeros((e.ROWS, len(e.STATS)), e.np.int32)
     base = dict(hp=50, endurance=25, mana=0, stealth=10, perception=10)
-    for s, x in {**base, **f}.items(): t[:, e.STATS.index(s)] = x
-    return t
+    return e.ints([{**base, **f}.get(s, 0) for s in e.STATS] * e.ROWS)
 
 
 DUMMY = e.policy(dist=-1)
@@ -89,7 +87,7 @@ for cls, kind in (('warrior', 'attack parry'), ('mage', 'lightning freeze'), ('m
 # teams work: two against one of the same kind is far better than even
 b = bld.sketch('warrior', 40, ['attack', 'parry'], rng)
 p = bld.usual(b)
-win = e.fight(e.np.stack([b.tab, b.tab]), p + p, b.tab, p, 300)
+win = e.fight([b.tab, b.tab], p + p, b.tab, p, 300)
 check('two against one', win, 1.0, 0.02)
 
 print('PASS' if not BAD else f'{len(BAD)} FAILED')

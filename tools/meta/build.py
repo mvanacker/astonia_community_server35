@@ -5,7 +5,7 @@ import engine as e
 import character as c
 
 V, NAME = c.V, c.NAME
-ARCH_FROM = 30  # assumption: labs open at 10 to 25, then the Gatekeeper
+ARCH_FROM = 25  # as in builds.py: the last labyrinth opens at 25, then the Gatekeeper
 ATT = [V[s] for s in ('wis', 'int', 'agi', 'str')]
 WEAPONS = {'warrior': ('sword', 'twohand'), 'seyan': ('sword', 'twohand'), 'mage': ('dagger', 'staff')}
 ARMORS = {'warrior': ('plate', 'light'), 'seyan': ('plate', 'light'), 'mage': ('cloth',)}
@@ -64,7 +64,7 @@ class Build:
         self.fixed = {V['armor']: av, V['speed']: sp, V['weapon']: wv, V['defense']: dfn}
         self.g = g
         self.tab = e.table(cls, r, g, level, weapon, self.fixed)
-        self.f = dict(zip(e.STATS, (int(x) for x in self.tab[0])))
+        self.f = dict(zip(e.STATS, self.tab))
         self.key = (cls, self.arch, exp, weapon, armor, tuple(sorted(r.items())), self.items)
 
     def used(self): return sum(raised_cost(s, x) for s, x in self.r.items())

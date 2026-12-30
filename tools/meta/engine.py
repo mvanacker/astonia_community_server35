@@ -12,9 +12,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
-
-import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'builds'))
@@ -56,7 +53,11 @@ def _load():
 
 
 LIB = _load()
-_I32 = ctypes.POINTER(ctypes.c_int32)
+
+
+def ints(values):
+    values = list(values)
+    return (ctypes.c_int32 * len(values))(*values)
 
 
 def rules(**change):
@@ -64,7 +65,7 @@ def rules(**change):
     for k, v in change.items():
         if k not in r: raise KeyError(k)
         r[k] = v
-    return np.array(list(r.values()), np.int32)
+    return ints(r.values())
 
 
 def policy(**change):
@@ -75,35 +76,32 @@ def policy(**change):
 
 def table(cls, r, gear, level, weapon, fixed):
     """The finals the engine wants: one row per point Warcry takes off the attributes."""
-    out = np.zeros((ROWS, len(STATS)), np.int32)
+    out = []
     bless = c.bless_of(cls, r, gear)
     for k in range(ROWS):
         g = dict(gear)
         for a in ('wis', 'int', 'agi', 'str'): g[V[a]] = g.get(V[a], 0) - k
         f = c.finals(cls, r, g, bless, level, weapon, fixed)
-        for i, s in enumerate(STATS): out[k, i] = f.get(V[s], 0)
-        if out[k, -1]: out[k, -1] = f[V[weapon]] + 2 * f[V['surround']] - 20
-    return out
+        row = [f.get(V[s], 0) for s in STATS]
+        if row[-1]: row[-1] = f[V[weapon]] + 2 * f[V['surround']] - 20
+        out += row
+    return ints(out)
 
 
 def fight(tab_a, pol_a, tab_b, pol_b, n=200, seed=1, rule=None, full=False):
-    """Win rate of A (a draw counts half). Teams: 3-dimensional tables and a policy per fighter."""
-    ta, tb = np.asarray(tab_a, np.int32), np.asarray(tab_b, np.int32)
-    na, nb = (1 if ta.ndim == 2 else len(ta)), (1 if tb.ndim == 2 else len(tb))
-    ta, tb = np.ascontiguousarray(ta), np.ascontiguousarray(tb)
-    pa, pb = np.array(pol_a, np.int32).ravel(), np.array(pol_b, np.int32).ravel()
-    if len(pa) != na * len(POLICY) or len(pb) != nb * len(POLICY) or na + nb > 16: raise ValueError('one policy each, 16 fighters at most')
-    r = RULE if rule is None else rule
-    out = np.zeros(4 + 2 * len(DONE))
-    LIB.fights(na, ta.ctypes.data_as(_I32), pa.ctypes.data_as(_I32), nb, tb.ctypes.data_as(_I32), pb.ctypes.data_as(_I32),
-               r.ctypes.data_as(_I32), int(n), ctypes.c_uint64(seed), out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)))
-    COUNT.n = getattr(COUNT, 'n', 0) + n
-    out /= n
-    win = out[0] + out[1] / 2
+    """Win rate of A (a draw counts half). Teams: a list of tables, and the policies one after the other."""
+    size = ROWS * len(STATS)
+    if isinstance(tab_a, list): tab_a = ints(x for t in tab_a for x in t)
+    if isinstance(tab_b, list): tab_b = ints(x for t in tab_b for x in t)
+    na, nb = len(tab_a) // size, len(tab_b) // size
+    if len(pol_a) != na * len(POLICY) or len(pol_b) != nb * len(POLICY) or na + nb > 16: raise ValueError('one policy each, 16 fighters at most')
+    out = (ctypes.c_double * (4 + 2 * len(DONE)))()
+    LIB.fights(na, tab_a, ints(pol_a), nb, tab_b, ints(pol_b), RULE if rule is None else rule, int(n), ctypes.c_uint64(seed), out)
+    win = (out[0] + out[1] / 2) / n
     if not full: return win
     k = len(DONE)
-    return dict(win=win, draw=out[1], seconds=out[2], late=out[3], a=dict(zip(DONE, out[4:4 + k])), b=dict(zip(DONE, out[4 + k:])))
+    done = [x / n for x in out]
+    return dict(win=win, draw=done[1], seconds=done[2], late=done[3], a=dict(zip(DONE, done[4:4 + k])), b=dict(zip(DONE, done[4 + k:])))
 
 
 RULE = rules()
-COUNT = threading.local()

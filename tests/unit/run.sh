@@ -125,6 +125,20 @@ else
     echo "SKIP build calculator characters and search: no python3 here, see tests/unit/README.md"
 fi
 
+# tools/meta/fight.c (the metagame simulator's fights) against tools/builds/combat.py
+if command -v python3 > /dev/null; then
+    if ! CC=$CC python3 tools/meta/meta_test.py; then
+        echo "FAIL fight simulator: make tools/meta/fight.c follow the rule change"
+        exit 1
+    fi
+    echo "PASS fight simulator"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL fight simulator: python3 is missing"
+    exit 1
+else
+    echo "SKIP fight simulator: no python3 here, run tools/meta/meta_test.py"
+fi
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"

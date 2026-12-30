@@ -48,7 +48,7 @@ def best_play(a, b, plays, start, rule, n=40):
     """The best way for a to play against b, who mixes plays [(share, policy)]."""
     s = seed()
 
-    def score(p): return sum(w * judge(a, p, b, q, n, s, rule) for w, q in plays)
+    def score(p): return sum(w * judge(a, p, b, q, max(12, int(n * w)), s, rule) for w, q in plays)
     best, top = None, -9
     for p in start:
         x = score(p)
@@ -116,7 +116,7 @@ class Match:
     def again(self, a, b, n, rule):
         """The same plays in fresh fights: free of the search's luck."""
         t = sum(w * v for w, _ in self.plays_a for v, _ in self.plays_b)
-        return sum(w * v * e.fight(a.tab, p, b.tab, q, n, seed(), rule) for w, p in self.plays_a for v, q in self.plays_b) / t
+        return sum(w * v * e.fight(a.tab, p, b.tab, q, max(20, int(n * w * v / t)), seed(), rule) for w, p in self.plays_a for v, q in self.plays_b) / t
 
 
 # ----- builds against a mix -----
@@ -138,7 +138,13 @@ def against(b, mix, rule):
 
 
 def screen(b, ways, n, s, rule):
-    return sum(w * v * u * judge(b, p, o, q, n, s, rule) for w, o, pa, pb in ways for v, p in pa for u, q in pb)
+    """b against the mix with the plays known so far; n fights per enemy, shared out over the plays."""
+    total = 0.0
+    for w, o, pa, pb in ways:
+        pairs = [(v * u, p, q) for v, p in pa for u, q in pb if v * u > 0.06] or [(1, pa[0][1], pb[0][1])]
+        t = sum(x for x, _, _ in pairs)
+        total += w * sum(x / t * judge(b, p, o, q, max(8, int(n * x / t)), s, rule) for x, p, q in pairs)
+    return total
 
 
 def climb(b, mix, rng, rule, rounds, count, log=None):
@@ -147,12 +153,12 @@ def climb(b, mix, rng, rule, rounds, count, log=None):
     dry = 0
     for r in range(rounds):
         s = seed()
-        here = screen(b, ways, 60, s, rule)
-        tried = [(screen(x, ways, 60, s, rule), i, x) for i, x in enumerate(bld.nudges(b, rng, count))]
+        here = screen(b, ways, 40, s, rule)
+        tried = [(screen(x, ways, 40, s, rule), i, x) for i, x in enumerate(bld.nudges(b, rng, count))]
         tried = [x for x in sorted(tried, reverse=True, key=lambda t: t[:2])[:10] if x[0] > here]
         s = seed()
-        here = screen(b, ways, 500, s, rule)
-        tried = [(screen(x, ways, 500, s, rule), i, x) for _, i, x in tried]
+        here = screen(b, ways, 300, s, rule)
+        tried = [(screen(x, ways, 300, s, rule), i, x) for _, i, x in tried]
         gain, _, x = max(tried, default=(0, 0, None), key=lambda t: t[:2])
         if x is not None and gain > here + 0.003:
             b, dry = x, 0
@@ -323,7 +329,7 @@ def main():
         print(f)
     for d in data:
         if a.what == 'show': show(d)
-        if a.what == 'claims': claims(d, e.np.array(d['rules'], e.np.int32), random.Random(a.seed))
+        if a.what == 'claims': claims(d, e.ints(d['rules']), random.Random(a.seed))
     if a.what == 'cross':
         for i, x in enumerate(data):
             for y in data[i + 1:]: print(f'{x["level"]}/{x["seed"]} against {y["level"]}/{y["seed"]}: {100 * cross(x, y, rule):.1f}%')
