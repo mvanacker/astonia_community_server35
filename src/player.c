@@ -56,6 +56,7 @@
 #include "config.h"
 #include "telemetry.h"
 #include "ext.h"
+#include "worn.h"
 #include "preconnect.h"
 
 #define SERVER_PROTOCOL_VERSION 4
@@ -1857,6 +1858,7 @@ static void player_map(int nr) {
                     if (!player[nr]) return;
 
                     set_player_knows_name(nr, co, 1);
+                    player[nr]->wornsig[co] = 0; // a name makes the client forget the gear, worn_send() follows
                 }
 
                 // char effects
@@ -2822,6 +2824,7 @@ void tick_player(void) {
                 break;
             case ST_NORMAL:
                 if (player[n]) player_map(n);
+                if (player[n]) worn_send(n);
                 if (player[n]) player_stats(n);
                 if (player[n]) player_act(n);
                 break;

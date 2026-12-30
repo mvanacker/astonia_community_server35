@@ -64,6 +64,13 @@ if ! "$out/intent_test"; then
     exit 1
 fi
 echo "PASS enemy intent"
+
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/worn_test" tests/unit/worn_test.c src/worn.c
+if ! "$out/worn_test"; then
+    echo "FAIL worn items"
+    exit 1
+fi
+echo "PASS worn items"
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm
 if ! "$out/hitchance_test"; then
     echo "FAIL hit chance breakdown"

@@ -24,6 +24,7 @@
 #define EXT_SV_INTENT 2 // enemy intent / attack telegraphs (Phase 2)
 #define EXT_SV_ITEMIMPACT 3 // item-impact tooltip numbers (Phase 2)
 #define EXT_SV_AREA 4 // smooth area transitions, if the server needs to say more (Phase 2)
+#define EXT_SV_WORN 5 // what a player character in view wears (worn.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed

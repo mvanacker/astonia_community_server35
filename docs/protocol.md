@@ -35,8 +35,23 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 2 | `EXT_SV_INTENT`: enemy intent / telegraphs | `EXT_CL_ITEMIMPACT`: ask for an item's impact |
 | 3 | `EXT_SV_ITEMIMPACT`: item-impact numbers | |
 | 4 | `EXT_SV_AREA`: area pre-connect, exit hints and the view-only connection (see "Area pre-connect") | |
+| 5 | `EXT_SV_WORN`: what a player character in view wears | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
+
+### `EXT_SV_WORN` (5): what others wear
+
+The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Never for the client's own character (it has `SV_SETITEM`) and never for monsters and NPCs, so getting the message also says "this is a player". Neck and rings are left out. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).
+
+Payload, 4 bytes plus 4 per item, little-endian:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 2 | character number (as in the map's `cn`) |
+| 2 | 2 | slot mask: bit n set means slot n (`WN_*` in `server.h`) has an item |
+| 4 | 4 each | item sprite, one per set bit, lowest slot first |
+
+It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NAME` for a character makes the client forget its outfit (the number may now belong to someone else); the server sends the outfit again in the same tick if it is a player.
 
 ### `EXT_SV_INTENT` (2): enemy intent
 

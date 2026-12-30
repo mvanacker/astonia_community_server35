@@ -71,6 +71,49 @@ def db_value(sql):
     return out.stdout.strip()
 
 
+def worn_items():
+    """What other players wear (EXT_SV_WORN, src/worn_net.c): one character
+    watches another put a breastplate on and take it off again."""
+    watcher = login()
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    g.say("/goto %d %d 1" % (watcher.x + 2, watcher.y))
+    g.pump(1.0)
+
+    def both(cond, timeout=5):
+        end = time.time() + timeout
+        while time.time() < end:
+            g.pump(0.05)
+            watcher.pump(0.05)
+            if cond():
+                return True
+        return False
+
+    seen = lambda: watcher.find_character("Godtest")
+    if not check(both(lambda: seen() and watcher.worn(seen()["cn"]) is not None), "sees Godtest arrive, with what they wear (at %s, watcher %s)" % ((g.x, g.y), (watcher.x, watcher.y))):
+        return
+    cn = seen()["cn"]
+    before = watcher.worn(cn)
+    log("Godtest wears %r" % before)
+    players = {cn}
+    told = {struct.unpack_from("<H", p)[0] for sub, p in watcher.ext if sub == ac.EXT_SV_WORN}
+    check(told == players, "only other players' gear is sent, not NPCs' or our own (told %r, player %r)" % (told, players))
+
+    g.say("/create armor10q1")
+    both(lambda: g.citem is not None)
+    plate = g.citem[0] if g.citem else None
+    g.swap(4)  # WN_BODY
+    check(plate and both(lambda: watcher.worn(cn).get(4) == plate), "sees the breastplate go on (sprite %r, worn %r)" % (plate, watcher.worn(cn)))
+    n = len(watcher.ext)
+    both(lambda: False, 1.0)
+    check(not [1 for sub, _ in watcher.ext[n:] if sub == ac.EXT_SV_WORN], "nothing is sent while the gear stays the same")
+    g.swap(4)
+    check(both(lambda: watcher.worn(cn) == before), "sees it come off again (worn %r)" % watcher.worn(cn))
+    logout(g)
+    logout(watcher)
+
+
 def preconnect():
     """Area pre-connect (src/preconnect.c, docs/protocol.md): near the step
     trap from Cameron to Aston the server hints the exit with a pass; a
@@ -468,6 +511,7 @@ def main():
     except ac.LoginRefused as e:
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
+    worn_items()
     preconnect()
 
     print()

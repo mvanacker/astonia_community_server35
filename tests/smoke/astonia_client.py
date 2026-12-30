@@ -73,6 +73,7 @@ CL_SWAP = 3
 
 # SV_EXT / CL_EXT sub-codes (src/ext.h)
 EXT_SV_ITEMIMPACT = 3
+EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
 EXT_CL_ITEMIMPACT = 2
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -602,6 +603,17 @@ class Client:
             out = {"cn": vals[0], "shown": bool(vals[1] & 1), "percent": vals[2]}
             out.update(zip(HITCHANCE_FIELDS, vals[3:]))
             return out
+        return None
+
+    def worn(self, cn: int):
+        """What character cn wears as {slot: sprite} from the latest EXT_SV_WORN, None if none arrived."""
+        for sub, p in reversed(self.ext):
+            if sub != EXT_SV_WORN or struct.unpack_from("<H", p)[0] != cn:
+                continue
+            slots = [n for n in range(16) if struct.unpack_from("<H", p, 2)[0] >> n & 1]
+            if len(p) != 4 + 4 * len(slots):
+                raise ValueError("EXT_SV_WORN with length %d for %d items" % (len(p), len(slots)))
+            return dict(zip(slots, struct.unpack_from("<%dI" % len(slots), p, 4)))
         return None
 
     def ask_item_impact(self, slot: int, tag: int = 0):
