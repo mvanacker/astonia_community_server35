@@ -41,15 +41,16 @@ Add new sub-codes at the end of the lists in `ext.h` and here, and describe each
 
 ### `EXT_SV_WORN` (5): what others wear
 
-The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Never for the client's own character (it has `SV_SETITEM`) and never for monsters and NPCs, so getting the message also says "this is a player". Neck and rings are left out. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).
+The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Also for the client's own character (for the enchants; its items come with `SV_SETITEM`). Never for monsters and NPCs, so getting the message also says "this is a player". Neck and rings are left out. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).
 
-Payload, 4 bytes plus 4 per item, little-endian:
+Payload, 4 bytes plus 5 per item, little-endian:
 
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | character number (as in the map's `cn`) |
 | 2 | 2 | slot mask: bit n set means slot n (`WN_*` in `server.h`) has an item |
 | 4 | 4 each | item sprite, one per set bit, lowest slot first |
+| after the sprites | 1 each | how strongly the item is enchanted, same order: its highest modifier other than armor, weapon, speed, demon, light and cold, 0 for a plain item. Cloth has one sprite for all strengths, so this is what a client can dress a mage by. Older servers leave these bytes out |
 
 It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NAME` for a character makes the client forget its outfit (the number may now belong to someone else); the server sends the outfit again in the same tick if it is a player.
 
