@@ -429,7 +429,7 @@ class Problem:
         return worst
 
     # ----- packing the mods into items -----
-    def pack(self, d, budget):
+    def pack(self, d, budget, quick=False):
         """Items for the demands within the exp budget, or None. self.sure says
         whether None is proven (every set of items ruled out) or only not found."""
         self.sure = True
@@ -469,7 +469,8 @@ class Problem:
         fill()
         while total > budget and items:
             before, best = total, None
-            outs = [(i,) for i in range(len(items))] + [(i, j) for i in range(len(items)) for j in range(i)]
+            outs = [(i,) for i in range(len(items))]
+            if not quick: outs += [(i, j) for i in range(len(items)) for j in range(i)]
             for out in outs:
                 taken, put = [items[i] for i in out], []
                 for t in taken: add(t, -1)
@@ -489,6 +490,7 @@ class Problem:
                 items.append(t)
             fill()
         if total <= budget: return items
+        if quick: return None
 
         # try every set of items, as long as it takes no more than PACK_TRIES steps
         while items: add(items.pop(), -1)
@@ -524,13 +526,13 @@ class Problem:
         self.sure = tries <= PACK_TRIES
         return None
 
-    def build(self, point, goal):
+    def build(self, point, goal, quick=False):
         """A real build for a point, checked with the full rules, or None."""
         self.sure = True
         got = self.feasible(point, point, goal)
         if not got: return None
         d, budget = got
-        items = self.pack(d, budget)
+        items = self.pack(d, budget, quick)
         if items is None: return None
         g = {}
         for t in items:
@@ -685,15 +687,34 @@ class Problem:
                         if q == p or self.feasible(q, q, val + 1) is None: continue
                         p, val, moved = q, self._top(q, q, val + 1), True
                         break
-            g, back = val, 1
-            while g >= floor and not (self.best and self.best.goal >= g):
-                b = self.build(p, g)
-                if b:
-                    self.best = b
-                    break
-                g, back = g - back, back + 1
+            for share in (1.0, 0.95, 0.9, 0.8, 0.65, 0.4, 0.0):  # less is easier to find items for
+                q = tuple(int(l + (x - l) * share) for x, l in zip(p, lo))
+                val = self._top(q, q, floor) if self.feasible(q, q, floor) else floor - 1
+                g, back = val, 1
+                while g >= floor and not (self.best and self.best.goal >= g):
+                    b = self.build(q, g, True)
+                    if b:
+                        self.best, self.point = b, q
+                        break
+                    g, back = g - back, back + 1
+                if self.best and share < 0.9: break
             if turn == 0: self._set_price(lo, hi)
             if time.time() > until: break
+        self._polish(lo, hi, time.time() + 0.6 * (until - begin))
+
+    def _polish(self, lo, hi, until):
+        """Walk on from the best build, counting only what items allow."""
+        moved = bool(self.best)
+        while moved:
+            moved = False
+            for step in (6, 3, 2, 1):
+                moves = [(i, x) for i in range(len(lo)) for x in (step, -step)]
+                for t in [(x,) for x in moves] + [(x, y) for x in moves for y in moves if x[0] < y[0]]:
+                    if time.time() > until: return
+                    q = list(self.point)
+                    for i, x in t: q[i] = min(hi[i], max(lo[i], q[i] + x))
+                    b = self.build(tuple(q), self.best.goal + 1, True)
+                    if b: self.best, self.point, moved = b, tuple(q), True
 
 class Build:
     """One finished build; every number comes from character.finals()."""

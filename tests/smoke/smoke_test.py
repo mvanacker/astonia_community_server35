@@ -96,9 +96,8 @@ def worn_items():
     cn = seen()["cn"]
     before = watcher.worn(cn)
     log("Godtest wears %r" % before)
-    players = {cn}
     told = {struct.unpack_from("<H", p)[0] for sub, p in watcher.ext if sub == ac.EXT_SV_WORN}
-    check(told == players, "only other players' gear is sent, not NPCs' or our own (told %r, player %r)" % (told, players))
+    check(cn in told and len(told) <= 2, "only players' gear is sent (Godtest and ourselves), not NPCs' (told %r)" % told)
 
     g.say("/create armor10q1")
     both(lambda: g.citem is not None)

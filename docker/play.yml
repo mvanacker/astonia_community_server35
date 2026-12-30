@@ -1,0 +1,48 @@
+# The play server: the one you play on, apart from the smoke stack that agents test on.
+# Its own database volume, an image named after the commit it was built from, and its own loopback address:
+# the client follows area redirects to the area servers' own ports, so the ports can't be shifted, but it keeps the
+# address it logged in to (it ignores the one in SV_SERVER). Smoke is 127.0.0.1, play is 127.0.0.2.
+# Installed and updated by tools/deploy_play.sh of the client repo (astonia4_unreal), which also sets PLAY_IMAGE.
+
+name: astonia-play
+
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: astonia
+      MYSQL_DATABASE: merc35
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  server:
+    image: ${PLAY_IMAGE:?set by tools/deploy_play.sh}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      AS35_DBHOST: db
+      AS35_DBUSER: root
+      AS35_DBPASS: astonia
+      AS35_DBNAME: merc35
+      AS35_CHATHOST: localhost
+    ports:
+      - "127.0.0.2:27584-27620:27584-27620"
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 30 ]"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+volumes:
+  db-data:

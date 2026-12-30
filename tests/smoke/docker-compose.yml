@@ -35,7 +35,8 @@ services:
       ASAN_OPTIONS: detect_leaks=0:abort_on_error=0
       UBSAN_OPTIONS: print_stacktrace=1
     ports:
-      - "27584-27620:27584-27620"
+      # this computer only, and only 127.0.0.1: the play server (docker/play.yml) has the same ports on 127.0.0.2
+      - "127.0.0.1:27584-27620:27584-27620"
     healthcheck:
       # Healthy once every area server from the entrypoint's list is running.
       test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 30 ]"]
