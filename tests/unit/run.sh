@@ -103,7 +103,7 @@ echo "PASS area pre-connect"
 for area in cameron aston; do
     $CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc $([ $area = aston ] && echo -DASTON) \
         -o "$out/dialogue_test" tests/unit/dialogue_test.c tests/unit/dialogue_stubs.c \
-        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/$area.c
+        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/$area.c
     if ! "$out/dialogue_test"; then
         echo "FAIL dialogue window and markers ($area.c)"
         exit 1

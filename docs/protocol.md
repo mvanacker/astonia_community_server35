@@ -209,7 +209,7 @@ Kind 2, close: kind u8, window id u32, reason u8.
 
 | Reason | Meaning |
 |---|---|
-| 1 | too far away: opening needs 10 tiles, staying 12. The client walks closer first |
+| 1 | too far away: opening needs a distance of 10, staying 12, measured by `char_dist()`: twice the longer of the two axes plus the shorter one, so a straight tile counts 2 and a diagonal one 3 (5 and 6 straight tiles, 3 and 4 diagonal ones). The client walks closer first |
 | 2 | out of sight |
 | 3 | the player got hurt |
 | 4 | the NPC or the player left or died |

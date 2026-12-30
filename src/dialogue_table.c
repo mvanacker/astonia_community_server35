@@ -264,6 +264,7 @@ char *dlg_opener(int driver) {
     if (driver == CDR_RUBY) return "repeat";
     if (driver == CDR_MILITARY_MASTER) return "repeat";
     if (driver == CDR_PROFESSOR) return "teach";
+    if (driver == CDR_RESPEC) return "unlearn";
     return NULL;
 }
 

@@ -33,6 +33,8 @@
 #include "misc2_ppd.h"
 #include "questlog.h"
 #include "ext.h"
+#include "skill.h"
+#include "respec.h"
 #include "dialogue.h"
 
 // server.h hides these behind its own allocator; the test may use them
@@ -267,6 +269,8 @@ int do_bless(int cn, int co) {
 }
 int getfirst_char_sector(int x, int y) {
     return 0;
+}
+void update_char(int cn) {
 }
 int getfirst_char(void) {
     return NPC;
@@ -983,6 +987,28 @@ static void test_others(void) {
 
 #else
 
+// Maren says what she does and costs, offers the dearest values, and the rest can be typed
+static void test_maren(void) {
+    struct page *p;
+
+    setup(CDR_RESPEC);
+    ch[PC].gold = 5000;
+    p = open_npc(PC);
+    check(p->kind == 1 && p->choices == 1 && find_choice(p, "Farewell") == 0, "nothing to lower yet, but a way out");
+
+    ch[PC].value[1][V_SWORD] = 40;
+    ch[PC].value[1][V_PARRY] = 30;
+    ch[PC].value[1][V_ATTACK] = 50;
+    ch[PC].value[1][V_WARCRY] = 20;
+    ch[PC].exp_used = calc_exp(PC);
+    p = open_npc(PC);
+    check(strstr(p->text, "unlearn sword") && strstr(p->text, "12G 0S") && !spoken[0], "Maren explains: %s", p->text);
+    check(p->choices == 4 && strstr(p->choice[0].label, "Lower Attack to 49") && find_choice(p, "Farewell") == 3, "her choices, first %s", p->choice[0].label);
+    p = choose_label(PC, "Lower Sword to 39");
+    check(ch[PC].value[1][V_SWORD] == 39 && ch[PC].gold == 3800 && ch[PC].exp_used == calc_exp(PC), "Sword lowered once (%d, gold %d)", ch[PC].value[1][V_SWORD], ch[PC].gold);
+    check(strstr(p->text, "Thy Sword is 39 now") && strstr(spoken, "Thy Sword is 39 now") && find_choice(p, "Lower Sword to 38") >= 0, "and she says so: %s", p->text);
+}
+
 static void test_aston(void) {
     struct page *p;
 
@@ -1075,6 +1101,7 @@ int main(void) {
     test_others();
 #else
     test_aston();
+    test_maren();
 #endif
     test_marker_messages();
 

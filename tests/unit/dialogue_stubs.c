@@ -14,6 +14,7 @@
     }
 
 NOT_CALLED(change_area)
+NOT_CALLED(check_levelup)
 NOT_CALLED(do_use)
 NOT_CALLED(fight_driver_attack_visible)
 NOT_CALLED(fight_driver_follow_invisible)
@@ -22,13 +23,10 @@ NOT_CALLED(fight_driver_set_home)
 NOT_CALLED(fight_driver_update)
 NOT_CALLED(is_closed)
 NOT_CALLED(move_driver)
-NOT_CALLED(raise_cost)
-NOT_CALLED(raise_value)
 NOT_CALLED(regenerate_driver)
 NOT_CALLED(sector_hear_shout)
 NOT_CALLED(spell_self_driver)
 NOT_CALLED(standard_message_driver)
-NOT_CALLED(update_char)
 NOT_CALLED(use_driver)
 NOT_CALLED(use_item)
 NOT_CALLED(use_item_at)
@@ -46,10 +44,7 @@ NOT_CALLED(remove_item_light)
 NOT_CALLED(remove_lights)
 NOT_CALLED(reset_dlight)
 NOT_CALLED(reset_los)
-NOT_CALLED(respec_fee)
-NOT_CALLED(respec_unlearn)
 NOT_CALLED(set_char)
 
 void *con, *map;
 int minute;
-char skill[65536];

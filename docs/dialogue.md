@@ -27,12 +27,13 @@ What the player sees and what happens when:
 - **Done quests** the quest log can reopen: "Is there old work I could do again?", then the quest (or a page of up to 4). Same rules as in the quest log (10 times, one per series), less exp each time, no gold.
 - **Quests that depend on others**: the driver stays silent as before; no marker, and no offer.
 - **Level**: early quests stay open at any level (decided by the user 2026-12-30); only Kelly (22, 56) and Thomas (19) look at the level, as before. Below the quest log's recommended level the marker carries a bit, so the client can draw a duller exclamation mark, and the quest box has the level range.
-- **Walking away** more than 12 tiles, losing sight, dying, logging out or changing area closes the window. Nothing is lost: the state is where the driver left it.
+- **Walking away** more than 6 straight tiles (4 diagonal ones; `char_dist()` over 12), losing sight, dying, logging out or changing area closes the window. Nothing is lost: the state is where the driver left it.
 - **Fights**: talking never protects or stops you. Losing hitpoints closes the window.
 - **Two players at once**: every player has their own window and the NPC serves both; without a window the old rule stays (one listener at a time).
+- **Maren** explains what unlearning does, what it costs and how to type it. Up to three choices lower the values that give back the most experience (the server doesn't record what was raised last); the rest are typed, since a character has far more than fit.
 - **Merchants**: a click opens the store at once, with no page in between.
 - **Words the NPC marks** in its text (colour 4: "advice", "Aye", Ruby's modifiers) become choices by themselves. That covers James, Sir Jones, Ruby, the Governor and the professors without a line of data; a word that isn't marked stays a secret.
-- **NPCs whose words need a name or amount** (bank, trader, club master, arena managers, Maren), and the Gatekeeper: marker only for now, they stay typed. Their windows need input fields.
+- **NPCs whose words need a name or amount** (bank, trader, club master, arena managers), and the Gatekeeper: marker only for now, they stay typed. Their windows need input fields.
 
 Markers, highest first: question mark (can hand in), exclamation mark (has quest text you haven't heard), waiting (your quest is open), bag (merchant), useful, none. James and Thomas get the exclamation mark although the quest is handed in elsewhere, since that is where it starts.
 
@@ -95,7 +96,7 @@ Never offered by the window, on purpose:
 
 - Everyone in Cameron and Aston: "how are you", "what's up", "hello", "hail".
 - The shrike talisman for Yoakin (hand it over), which the quest log doesn't know either.
-- Maren: "unlearn" and a skill. Bank, trader, clubs and arenas: their words with names and amounts.
+- Bank, trader, clubs and arenas: their words with names and amounts.
 - "trade" said to a merchant by name still works.
 - Outside these two areas: the four demon names below Aston (below_aston.c), the lizard greeting and dice names (nomad.c), bribes, threats and passes of Exkordon's guards (exkordon.c), "thousand gold" and "five thousand silver" (brannington.c), "pay 10000g" (caligar.c), the chatter of the fire army (fdemon.c), Yendor and the shrines (random.c), the words of the warped world (warped.c), and the riddle words of the Labyrinth (lab1.c to lab5.c). Keep them out of the tables when those areas get windows.
 - Dead words: "promise", "word", "oath" (cameron.c), "list" and "money" (aston.c) are in the word lists, but nothing answers them.

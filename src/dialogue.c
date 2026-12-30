@@ -39,9 +39,12 @@
 #include "cameron.h"
 #include "questlog.h"
 #include "ext.h"
+#include "skill.h"
+#include "respec.h"
 #include "dialogue.h"
 
-#define OPEN_DIST 10 // most NPCs don't talk to anyone further away
+// char_dist(): a straight tile counts 2, a diagonal one 3
+#define OPEN_DIST 10 // 5 straight tiles, most NPCs don't talk to anyone further away
 #define CLOSE_DIST 12
 #define BUSY_WAIT (TICKS * 3) // how long to wait for an NPC that is walking or casting
 #define MAX_STEPS 40 // driver calls per page, far more than the longest briefing has lines
@@ -290,6 +293,20 @@ static int find_ingredient(struct dlg_session *s) {
     return -1;
 }
 
+// Maren: a few values to unlearn; any other one can be typed.
+static void add_unlearn(struct dlg_session *s) {
+    int v[DLG_MAX_CHOICES - 1], n, count, value;
+    char buf[LABEL_MAX];
+    struct dlg_choice *c;
+
+    count = respec_suggest(s->cn, v, DLG_MAX_CHOICES - 1);
+    for (n = 0; n < count; n++) {
+        value = ch[s->cn].value[1][v[n]] - 1;
+        snprintf(buf, sizeof(buf), "Lower %s to %d, %d exp back.", skill[v[n]].name, value, raise_cost(v[n], value));
+        if ((c = add_choice(s, DLG_CHOICE_WORD, 0, buf))) snprintf(c->word, sizeof(c->word), "unlearn %s", skill[v[n]].name);
+    }
+}
+
 static void make_choices(struct dlg_session *s) {
     const struct dlg_quest *q, *old;
     int driver = ch[s->npc].driver, state, row = 0, n, repeat;
@@ -309,7 +326,11 @@ static void make_choices(struct dlg_session *s) {
     if (driver == CDR_GWENDYLON && has_item(s->cn, IID_CALIGARLETTER)) add_choice(s, DLG_CHOICE_GIVE, IID_CALIGARLETTER, "Hand over Kelly's letter.");
 
     repeat = add_words(s);
-    if (dlg_opener(driver)) return; // their words lead on, and the window has its own way out
+    if (driver == CDR_RESPEC) add_unlearn(s);
+    if (dlg_opener(driver)) { // their words lead on
+        add_choice(s, DLG_CHOICE_BYE, 0, "Farewell.");
+        return;
+    }
 
     if (q && !s->briefed && (repeat || state >= q->wait) && questlog_isopen(s->cn, q->qnr)) add_choice(s, DLG_CHOICE_AGAIN, 0, "Tell me again.");
 
