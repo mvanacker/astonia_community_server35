@@ -367,10 +367,12 @@ def demon_kinds():
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
+    # monsters run from somebody much stronger, and the level follows from the skills raised so far
+    for skill, value in (("Hitpoints", 40), ("Sword", 1), ("Attack", 1)):
+        g.say("/setskill Godtest %s %d" % (skill, value))
     g.say("/setlevel 12")
-    g.say("/setskill Godtest Hitpoints 200")
-    g.say("/setskill Godtest Regenerate 100")
-    check(g.wait_for(lambda: (g.hp or 0) >= 150, 60), "ready for the demons (%s hp)" % g.hp)
+    g.say("/heal")
+    g.pump(0.5)
 
     dist = lambda c: max(abs(c["x"] - g.x), abs(c["y"] - g.y))
     demons = lambda: [c for c in g.characters() if c["name"] == "Demon"]
@@ -391,10 +393,12 @@ def demon_kinds():
 
     g.send_ext(ac.EXT_CL_KINDS, b"\x01")
     g.pump(1.0)
-    seen, blow, ball, end, n = {}, None, None, time.time() + 300, 0
+    seen, blow, ball, end, n = {}, None, None, time.time() + 240, 0
     while time.time() < end and not (blow and ball and len(seen) == 3):
         visit(spots[n % len(spots)])
         n += 1
+        g.say("/heal")
+        g.pump(0.2)
         came, stay, cast = time.time(), 2, 0
         while time.time() < min(came + stay, end):
             hp, before = g.hp, len(g.intents())
@@ -406,7 +410,8 @@ def demon_kinds():
             if any(dist(c) < 10 and c["sprite"] in ([] if blow else [big]) + ([] if ball else [caster]) for c in here): stay = 12  # to see him at work
             blow = blow or next((i for i in g.intents()[before:] if i["kind"] == "heavy blow"), None)
             if g.hp < hp and time.time() - cast < 2 and not any(dist(c) < 2 for c in here): ball = ball or hp - g.hp
-    log("kinds seen (sprite: level): %r after %d pentagrams" % (seen, n))
+    me = g.find_character("Godtest")
+    log("kinds seen (sprite: level): %r after %d pentagrams, we are level %s with %s hp" % (seen, n, me and me["level"], g.hp))
     check(set(seen) == {small, big, caster}, "a client that knows the kinds meets small, big and casting demons (%r)" % seen)
     check(blow and blow["ticks"] >= 36 and blow["radius"] == 1 and blow["target"] == 0, "a big one announces its heavy blow at a tile in time (%r)" % blow)
     check(ball, "a caster's fireball hurts from a distance (%r hp)" % ball)
