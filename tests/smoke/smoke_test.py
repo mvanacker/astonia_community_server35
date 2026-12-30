@@ -156,6 +156,8 @@ def regeneration():
         hp, after, steps = pace(12, home)
         if g.combat() == 1 and not [1 for sub, _ in g.ext[n:] if sub == ac.EXT_SV_COMBAT]: break
         log("the fight ended before the 12 s were over")
+        g.say("/goto 126 179")  # run.sh leaves out the walks before this jump: whoever is hit hits back, and the next walk waits
+        g.pump(0.5)
     check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
