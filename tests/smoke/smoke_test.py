@@ -113,6 +113,61 @@ def worn_items():
     logout(watcher)
 
 
+def regeneration():
+    """Regeneration out of combat (src/regen.h): hp come back while walking,
+    but not while a wolf is after us; EXT_SV_COMBAT says which it is."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+
+    def pace(seconds, home):
+        """Walk to and fro without a rest, to another side if the way is blocked; returns the hp at the start and the end, and the steps.
+        Each order waits until the last walk has ended: run.sh fails on orders that had to wait for a step."""
+        hp, steps, at, end, order = g.hp, 0, (g.x, g.y), time.time() + seconds, 0
+        sides = ((2, 0), (0, 0), (-2, 0), (0, 0), (0, 2), (0, 0), (0, -2), (0, 0))
+        while time.time() < end:
+            dx, dy = sides[order % len(sides)]
+            goal, moved, order = (home[0] + dx, home[1] + dy), time.time(), order + 1
+            if at == goal: continue
+            g.move(*goal)
+            while at != goal and time.time() < moved + 1.6:  # no step for so long: something is in the way
+                g.pump(0.05)
+                if (g.x, g.y) != at:
+                    steps, at, moved = steps + 1, (g.x, g.y), time.time()
+            g.pump(0.15)
+        return hp, g.hp, steps
+
+    g.say("/setskill Godtest Hitpoints 200")  # raises the maximum only: now there is something to regenerate
+    home = (g.x, g.y)
+    check(g.wait_for(lambda: g.combat() == 0, 10), "out of combat a few seconds after logging in")
+    hp, after, steps = pace(5, home)
+    check(steps >= 6 and after >= hp + 5, "regenerates while walking (hp %s -> %s in 5 s and %d steps)" % (hp, after, steps))
+
+    g.say("/immortal")
+    g.pump(0.3)
+    # Godtest hits back by itself and may kill the wolf, which rightly ends the fight: then the next wolf gets its turn
+    for _ in range(5):
+        g.say("/goto Wolf")
+        g.pump(1.0)
+        home = (g.x, g.y)
+        if not check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat"): break
+        g.pump(0.3)
+        n = len(g.ext)
+        hp, after, steps = pace(12, home)
+        if g.combat() == 1 and not [1 for sub, _ in g.ext[n:] if sub == ac.EXT_SV_COMBAT]: break
+        log("the fight ended before the 12 s were over")
+    check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
+
+    g.say("/goto 126 179")
+    left = time.time()  # in combat until now (last check); how long it lasts depends on when the wolf last hit
+    check(g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
+    hp = g.hp
+    check(g.wait_for(lambda: g.hp > hp, 3), "and regenerating (hp %s -> %s)" % (hp, g.hp))
+    g.say("/immortal")
+    g.pump(0.3)
+    logout(g)
+
+
 def looting(g):
     """Area looting, auto looting and trash (src/looting.c) on Baby Bears,
     which carry a small tooth: trash if one says so."""
@@ -121,25 +176,38 @@ def looting(g):
         g.loot(0, bytes([flags]))
         return g.wait_for(lambda: g.loot_answers(0) == [bytes([flags])], 5)
 
-    def bear():
-        """Kills one, returns where its body lies."""
-        g.say("/goto Baby Bear")
-        g.pump(1.0)
-        near = [c for c in g.characters() if c["name"] == "Baby Bear" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 4]
-        if not near:
-            check(False, "goes to a Baby Bear (at %s)" % ((g.x, g.y),))
-            return None
-        cn, at = near[0]["cn"], None
+    def fight(cn):
+        """Attacks until it is gone, returns where it was last."""
+        at, end = None, time.time() + 40
         g.attack(cn)
-        end = time.time() + 40
         while time.time() < end:
-            now = [c for c in g.characters() if c["cn"] == cn and c["name"] == "Baby Bear"]
+            now = [c for c in g.characters() if c["cn"] == cn]
             if not now:
                 break
             at = (now[0]["x"], now[0]["y"])
             g.pump(0.2)
-        check(time.time() < end, "kills it at %s" % (at,))
+        return at if time.time() < end else None
+
+    def near(names, tiles):
+        return [c for c in g.characters() if c["name"] in names and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= tiles]
+
+    def bear():
+        """Kills one, returns where its body lies."""
+        g.say("/goto Baby Bear")
         g.pump(1.0)
+        found = near(("Baby Bear",), 4)
+        if not found:
+            check(False, "goes to a Baby Bear (at %s)" % ((g.x, g.y),))
+            return None
+        at = fight(found[0]["cn"])
+        check(at, "kills it at %s" % (at,))
+        # others come running, and whoever is hit fights back and lets go of the body
+        for _ in range(6):
+            g.pump(1.0)
+            more = near(("Baby Bear", "Mama Bear", "Wolf"), 8)
+            if not more:
+                break
+            fight(more[0]["cn"])
         return at
 
     def said(words, since):
@@ -149,7 +217,7 @@ def looting(g):
     g.say("/setskill Godtest Sword 60")
     g.say("/setskill Godtest Attack 60")
     g.loot(0)
-    check(g.wait_for(lambda: g.loot_answers(0) == [b"\0"], 5), "looting switches are off for a new character (%r)" % g.loot_answers(0))
+    check(g.wait_for(lambda: g.loot_answers(0) == [bytes([ac.LOOT_AREA])], 5), "a new character has area looting and nothing else (%r)" % g.loot_answers(0))
 
     # trash stays on the body, then without the switch it is taken
     check(switches(ac.LOOT_AREA | ac.LOOT_JUNK), "the server keeps the looting switches")
@@ -164,7 +232,7 @@ def looting(g):
         switches(ac.LOOT_AREA)
         g.loot(3)
         check(g.wait_for(lambda: said("Tooth", n), 5), "take all takes it when it isn't trash (%r)" % g.text[n:])
-        check(g.wait_for(lambda: len(g.items) == len(bag) + 1, 5), "into the backpack")
+        check(g.wait_for(lambda: len(g.items) > len(bag), 5), "into the backpack")
 
     # one item put straight into the backpack, as older clients do
     switches(ac.LOOT_JUNK)
@@ -184,7 +252,7 @@ def looting(g):
     n = len(g.text)
     bag = dict(g.items)
     if bear():
-        check(g.wait_for(lambda: said("Tooth", n) and len(g.items) == len(bag) + 1, 5), "auto looting picks the tooth up (%r)" % g.text[n:])
+        check(g.wait_for(lambda: said("Tooth", n) and len(g.items) > len(bag), 5), "auto looting picks the tooth up (%r)" % g.text[n:])
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     g.say("/immortal")
 def parties():
@@ -338,6 +406,157 @@ def parties():
     until(lambda: False, 2.0)
     for c in everybody:
         c.close()
+
+
+def meet_lydia(name):
+    """Log in one of the test's god characters and walk up to Lydia (area 1)."""
+    c = ac.Client(HOST, name, PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)
+    c.say("/create treasure_11")  # her potion, on the cursor
+    check(c.wait_for(lambda: c.citem is not None, 5), "%s has the potion" % name)
+    c.say("/goto 103 129")
+    check(c.wait_for(lambda: c.find_character("Lydia") is not None, 10), "%s sees Lydia" % name)
+    return c, (c.find_character("Lydia") or {"cn": 0})["cn"]
+
+
+def dialogue():
+    """Lydia's quest (docs/dialogue.md) twice: only through the window's
+    choices, and only by typing and handing over, which gets no window or
+    marker messages at all."""
+    said = lambda c, text: any(text in line for line in c.text)
+    chatter = lambda c: [sub for sub, _ in c.ext if sub in (ac.EXT_SV_MARKER, ac.EXT_SV_DIALOG)]
+
+    c, lydia = meet_lydia("Dialogtest")
+    c.subscribe_dialog()
+    check(c.wait_for(lambda: c.marker(lydia) == 2, 5), "Lydia's marker says the potion can be handed in (%d)" % c.marker(lydia))
+    page = c.open_dialog(lydia)
+    if check(page and page["kind"] == "page", "clicking Lydia opens a window (%r)" % page):
+        check("my head" in page["text"] and "fled west" in page["text"], "with her whole briefing")
+        check(page["quests"] and page["quests"][0]["title"] == "Lydia's Potion" and page["quests"][0]["have"] == 1, "and the quest: %r" % page["quests"])
+        page = c.choose(page, "Hand over the potion")
+        check(page and page["kind"] == "page" and "feels so much better" in page["text"], "handing in gets her thanks (%r)" % page)
+        check(said(c, "feels so much better"), "which she also says aloud")
+        check(c.wait_for(lambda: c.marker(lydia) == 0, 5), "her marker goes (%d)" % c.marker(lydia))
+        page = c.choose(page, "Farewell")
+        check(page and page["kind"] == "close" and page["reason"] == 5, "farewell closes the window")
+        page = c.open_dialog(lydia)
+        if check(page and page["kind"] == "page", "it opens again"):
+            c.say("/goto 125 150")
+            check(c.wait_for(lambda: c.dialogs()[-1]["kind"] == "close", 5), "leaving closes the window (%r)" % c.dialogs()[-1])
+    check(c.open_dialog(60000)["reason"] == 8, "nobody there: no window")
+    logout(c)
+
+    c, lydia = meet_lydia("Typetest")
+    check(c.wait_for(lambda: said(c, "fled west"), 60), "Lydia tells her story line by line")
+    c.text.clear()
+    c.say("Lydia, repeat")
+    check(c.wait_for(lambda: said(c, "horrible headache"), 20), "and again when asked to repeat")
+    c.give(lydia)
+    check(c.wait_for(lambda: said(c, "feels so much better"), 20), "takes the potion")
+    check(not chatter(c), "a client that didn't subscribe gets no markers or windows (%r)" % chatter(c))
+    logout(c)
+def recovery():
+    """Item recovery (src/recovery.c, docs/recovery.md): three swords go into
+    the trash bin, an enhanced one among them, survive a new login, come back exactly as they were, and
+    a second recovery is refused."""
+    def enter():
+        g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        g.connect(timeout=30)
+        g.pump(1.0)
+        return g
+
+    def describe(slot):
+        n = len(g.text)
+        g.look_inv(slot)
+        g.wait_for(lambda: any(t.endswith("c5.") for t in g.text[n:]), 5)  # its last line
+        return [t for t in g.text[n:] if "ITEMDESC" not in t]
+
+    def destroy(name, strength=0):
+        """Creates an item and bins it. Returns its sprite and description."""
+        slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+        g.say("/create " + name)
+        g.wait_for(lambda: g.citem is not None, 5)
+        if strength:
+            n = len(g.text)
+            g.say("/itemmod 2 Strength %d" % strength)
+            g.wait_for(lambda: any("Base Value" in t for t in g.text[n:]), 5)
+        g.swap(slot)
+        g.wait_for(lambda: slot in g.items, 5)
+        sprite, text = g.items[slot][0], describe(slot)
+        g.swap(slot)
+        g.wait_for(lambda: g.citem is not None and slot not in g.items, 5)
+        g.junk()
+        check(g.wait_for(lambda: g.citem is None, 5), "%s goes into the trash bin" % name)
+        return sprite, text
+
+    def said(words, since):
+        return g.wait_for(lambda: any(words in t for t in g.text[since:]), 5)
+
+    g = enter()
+    if g.citem:  # worn_items() leaves its breastplate on the cursor
+        g.junk()
+        g.wait_for(lambda: g.citem is None, 5)
+        g.pump(0.5)
+    bag, gold = dict(g.items), g.gold
+    cheap = destroy("sword1q3")
+    n = len(g.text)
+    dear = destroy("sword10q3")
+    check(said("/recover", n), "the bin says how to get it back (%r)" % g.text[n:])
+    # money can't be recovered, so the bin doesn't take much of it
+    n = len(g.text)
+    g.say("/gold 30")
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.junk()
+    check(said("could not be recovered", n) and g.citem is not None, "the bin refuses 30 gold (%r)" % g.text[n:])
+    slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+    g.swap(slot)  # goes into the purse
+    g.wait_for(lambda: g.citem is None, 5)
+    destroy("sword1q1")
+    best = destroy("sword1q1", 5)
+    check(any("Strength" in t and "+5" in t for t in best[1]) and any("Base Value: 412" in t for t in best[1]), "one was enhanced and worth far more than 25G (%r)" % best[1])
+    logout(g)
+
+    g = enter()
+    check(g.items == bag, "all are gone from the inventory after a new login")
+    check(g.wait_for(lambda: g.gold is not None and gold is not None and g.gold == gold + 738 + 227 + 13 + 835, 5), "the bin paid for all four, at most 8G 35S each (gold %s -> %s)" % (gold, g.gold))
+    g.recovery_list()
+    check(g.wait_for(lambda: g.recovery_lists(), 5), "answers EXT_CL_RECOVERY with a list")
+    wait, items = g.recovery_lists()[-1] if g.recovery_lists() else (None, [])
+    check(wait == 0 and [(i[1], i[3]) for i in items] == [(best[0], 835), (dear[0], 738), (cheap[0], 227)], "it has the enhanced sword first, then the dearer one, and not the plain iron one (%r)" % ((wait, items),))
+    g.recovery_take(999999)
+    check(g.wait_for(lambda: g.recovery_results() == [(3, 1)], 5), "an item that isn't in the list is refused (%r)" % g.recovery_results())
+
+    n = len(g.text)
+    g.say("/recover")
+    check(said("1: ", n) and said("3: ", n) and not any("4: " in t for t in g.text[n:]), "/recover lists three items (%r)" % g.text[n:])
+    n = len(g.text)
+    g.say("/recover take 1-3")
+    check(said("Recovered 3 items", n) and g.wait_for(lambda: len(g.items) == len(bag) + 3, 5), "/recover take brings all three back (%r)" % g.text[n:])
+    new = sorted(s for s in g.items if s not in bag)
+    check([(g.items[s][0], describe(s)) for s in new] == [best, dear, cheap], "with the same looks and stats")
+    check(g.wait_for(lambda: g.gold == gold + 13, 5), "and what the bin paid for them is returned (gold %s)" % g.gold)
+
+    # used up for 30 days, also after a new login
+    destroy("sword2q3")
+    logout(g)
+    g = enter()
+    check(len(g.items) == len(bag) + 3, "all three are still there after a new login")
+    g.recovery_list()
+    g.wait_for(lambda: g.recovery_lists(), 5)
+    wait, items = g.recovery_lists()[-1] if g.recovery_lists() else (0, [])
+    check(29 * 86400 < wait <= 30 * 86400 and len(items) == 1, "the next recovery is 30 days away, the list holds only the new item (%r)" % ((wait, items),))
+    if items:
+        g.recovery_take(items[0][0])
+        check(g.wait_for(lambda: g.recovery_results() == [(2, 1)], 5), "a second recovery is refused (%r)" % g.recovery_results())
+    n = len(g.text)
+    g.say("/recover")
+    said("again in", n)
+    g.say("/recover take 1")
+    check(said("again in 30 days", n), "in the chat, too (%r)" % g.text[n:])
+    g.pump(0.5)
+    check(len(g.items) == len(bag) + 3, "and nothing comes back")
+    logout(g)
 
 
 def daylight(level):
@@ -759,8 +978,11 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     worn_items()
+    dialogue()
+    recovery()
     parties()
     daylight(255)
+    regeneration()
     preconnect()
     daylight(0)
 

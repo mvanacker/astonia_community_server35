@@ -4,7 +4,7 @@ Who may open a body has not changed: its owner or killer, for as long as the bod
 
 ## What a player can switch on
 
-All off for a character that never chose. Kept in the character's data block `DRD_LOOT_PPD` (one int, `LOOT_*` bits), so no save format changed; older servers ignore the block.
+Until a character first sets them only `LOOT_AREA` is on, which changes nothing for older clients. Kept in the character's data block `DRD_LOOT_PPD` (one int, `LOOT_*` bits), so no save format changed; older servers ignore the block.
 
 | Bit | Name | Meaning |
 |---|---|---|
@@ -21,7 +21,7 @@ All off for a character that never chose. Kept in the character's data block `DR
 
 ## Trash
 
-`loot_trash()` is the one judgement. Never trash: quest items, money, bonded items, anything flagged `IF_NOJUNK`, `IF_NODROP` or `IF_NODEPOT`, anything with an item ID (keys, heads, stones), orbs and potions, anything worth more than 25 gold (the trash bin's limit), and any kind of item not listed above.
+`loot_trash()` is the one judgement. Never trash: quest items, money, bonded items, anything flagged `IF_NOJUNK`, `IF_NODROP` or `IF_NODEPOT`, anything with an item ID (keys, heads, stones), orbs and potions, anything worth more than 25 gold (only the player can destroy that, with the trash bin), and any kind of item not listed above.
 
 - "Take all" and auto looting leave trash on the body.
 - A single item put straight into the backpack (`CL_CONTAINER_FAST`, what older clients use) is destroyed if it is trash, with a line in the chat. Nothing is paid for it.

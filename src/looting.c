@@ -25,13 +25,14 @@
 #include "tool.h"
 #include "lootrule.h"
 #include "looting.h"
+#include "recovery.h"
 
 #define MAXBODIES 24 // in one window; the reach is 9 x 9 tiles
 #define AUTO_TICKS 6 // each player looks around four times a second
 #define REQUESTS_PER_TICK 8
 
 struct loot_ppd {
-    int flags; // LOOT_*
+    int flags; // LOOT_*, LOOT_CHOSEN once the player set them
 };
 
 struct loot_state {
@@ -59,7 +60,8 @@ static struct loot_state *state_of(int nr) {
 static int loot_flags(int cn) {
     struct loot_ppd *ppd = set_data(cn, DRD_LOOT_PPD, sizeof(struct loot_ppd));
 
-    return ppd ? ppd->flags & LOOT_ALL : 0;
+    if (!ppd) return 0;
+    return ppd->flags & LOOT_CHOSEN ? ppd->flags & LOOT_ALL : LOOT_START;
 }
 
 // The container of a body cn may open, 0: it isn't one or they may not. The
@@ -312,7 +314,7 @@ void loot_receive(int nr, const unsigned char *data, int len) {
 
     switch (data[0]) {
     case LOOT_CL_FLAGS: // [flags], without them only the question
-        if (len > 1 && (ppd = set_data(cn, DRD_LOOT_PPD, sizeof(struct loot_ppd)))) ppd->flags = data[1] & LOOT_ALL;
+        if (len > 1 && (ppd = set_data(cn, DRD_LOOT_PPD, sizeof(struct loot_ppd)))) ppd->flags = (data[1] & LOOT_ALL) | LOOT_CHOSEN;
         send_flags(nr);
         break;
     case LOOT_CL_NEAR: // [x][y]
@@ -380,6 +382,7 @@ void loot_picked(int cn, int in, int ct) {
     dlog(cn, in, "destroyed %s as trash", it[in].name);
     for (n = 30; n < INVENTORYSIZE; n++)
         if (ch[cn].item[n] == in) ch[cn].item[n] = 0;
+    recovery_store(cn, in, 0);
     destroy_item(in);
     ch[cn].flags |= CF_ITEMS;
 }

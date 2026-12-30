@@ -17,6 +17,7 @@
 #include "btrace.h"
 #include "talk.h"
 #include "database.h"
+#include "dialogue.h"
 
 // this is the low level "send text to character" routine ALL other functions MUST use
 // make sure you use log_char(cn,type,"%s",text) if text is NOT a format string.
@@ -42,6 +43,8 @@ int log_char(int cn, int type, int dat1, char *format, ...) {
     // make sure the text is legal - we don't want any control characters in it!
     for (n = 0; n < len; n++)
         if (!isprint(buf[n]) && buf[n] != 176 && buf[n] > 31) buf[n] = ' ';
+
+    if (type == LOG_SYSTEM) dlg_note(cn, (char *)buf);
 
     if (ch[cn].flags & CF_PLAYER) {
         nr = ch[cn].player;
@@ -145,6 +148,8 @@ int holler(int cn, char *format, ...) {
 
     if (strchr(buf, '"')) return 0;
 
+    if (dlg_capture(cn, (char *)buf)) return len;
+
     if (ch[cn].flags & CF_PLAYER) dlog(cn, 0, "hollers: \"%s\"", buf);
 
     return log_area(ch[cn].x, ch[cn].y, LOG_SHOUT, cn, HOLLERDIST, "%s hollers: \"%s\"", ch[cn].name, buf);
@@ -172,6 +177,8 @@ int shout(int cn, char *format, ...) {
 
     if (strchr(buf, '"')) return 0;
 
+    if (dlg_capture(cn, (char *)buf)) return len;
+
     if (ch[cn].flags & CF_PLAYER) dlog(cn, 0, "shouts: \"%s\"", buf);
 
     return log_area(ch[cn].x, ch[cn].y, LOG_SHOUT, cn, SHOUTDIST, "%s shouts: \"%s\"", ch[cn].name, buf);
@@ -187,6 +194,8 @@ int say(int cn, char *format, ...) {
     va_end(args);
 
     if (len == 1020) return 0;
+
+    if (dlg_capture(cn, (char *)buf)) return len;
 
     if (ch[cn].flags & CF_PLAYER) dlog(cn, 0, "says: \"%s\"", buf);
 
@@ -207,6 +216,8 @@ int emote(int cn, char *format, ...) {
 
     if (strchr(buf, '"')) return 0;
 
+    if (dlg_capture(cn, (char *)buf)) return len;
+
     if (ch[cn].flags & CF_PLAYER) dlog(cn, 0, "emotes: \"%s\"", buf);
 
     return log_area(ch[cn].x, ch[cn].y, LOG_INFO, cn, EMOTEDIST, "%s %s.", ch[cn].name, buf);
@@ -225,6 +236,8 @@ int quiet_say(int cn, char *format, ...) {
 
     if (strchr(buf, '"')) return 0;
 
+    if (dlg_capture(cn, (char *)buf)) return len;
+
     return log_area(ch[cn].x, ch[cn].y, LOG_TALK, cn, QUIETSAYDIST, "%s says: \"%s\"", ch[cn].name, buf);
 }
 
@@ -240,6 +253,8 @@ int whisper(int cn, char *format, ...) {
     if (len == 1020) return 0;
 
     if (strchr(buf, '"')) return 0;
+
+    if (dlg_capture(cn, (char *)buf)) return len;
 
     if (ch[cn].flags & CF_PLAYER) dlog(cn, 0, "whispers: \"%s\"", buf);
 
@@ -258,6 +273,8 @@ int murmur(int cn, char *format, ...) {
     if (len == 1020) return 0;
 
     if (strchr(buf, '"')) return 0;
+
+    if (dlg_capture(cn, (char *)buf)) return len;
 
     if (ch[cn].flags & CF_PLAYER) dlog(cn, 0, "murmers: \"%s\"", buf);
 

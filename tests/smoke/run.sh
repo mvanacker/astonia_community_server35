@@ -39,6 +39,8 @@ $COMPOSE exec -T server /entrypoint.sh create_account smoke@test.invalid smokepa
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Smoketest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Savetest FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Godtest MWG
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Dialogtest MWG # plays Lydia's quest through the dialogue window
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Typetest MWG # and by typing
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Fighttest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Healtest FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Oldtest MW
@@ -82,7 +84,12 @@ else
 fi
 
 echo "Checking move delay..."
-waits=$($COMPOSE logs server | grep -o "ev=move_wait id=[0-9]* ticks=[0-9]*" | sed 's/.*ticks=//' || true)
+# Not the walks with a wolf after us (regeneration() in smoke_test.py: from the /goto before it to "/goto 126 179"):
+# whoever is hit while he stands still hits back, and his next walk rightly waits for that blow.
+waits=$($COMPOSE logs server | awk '
+    /: goto [0-9]+ [0-9]+/ { if (!/: goto 126 179 /) printf "%s", part; part = "" }
+    /ev=move_wait/ { sub(/.*ticks=/, ""); part = part $0 + 0 "\n" }
+    END { printf "%s", part }')
 if [ -n "$waits" ] && ! echo "$waits" | grep -qv '^1$'; then
     echo "PASS every walk started 1 tick after its move order ($(echo "$waits" | wc -l) walks)"
 else

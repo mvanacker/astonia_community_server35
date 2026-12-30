@@ -50,6 +50,13 @@ if ! "$out/party_test"; then
 fi
 echo "PASS parties"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/recoveryrule_test" tests/unit/recoveryrule_test.c src/recoveryrule.c src/lootrule.c
+if ! "$out/recoveryrule_test"; then
+    echo "FAIL item recovery rules"
+    exit 1
+fi
+echo "PASS item recovery rules"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/respec_test" tests/unit/respec_test.c src/respec.c src/skill.c
 if ! "$out/respec_test"; then
     echo "FAIL respec"
@@ -84,6 +91,21 @@ if ! "$out/worn_test"; then
     exit 1
 fi
 echo "PASS worn items"
+
+# in the real server, so it needs the finished build (CI runs make first)
+if make -q server35 runtime/generic/simple_baddy.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/regen_test.sh; then
+        echo "FAIL regeneration out of combat"
+        exit 1
+    fi
+    echo "PASS regeneration out of combat"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL regeneration out of combat: run make first"
+    exit 1
+else
+    echo "SKIP regeneration out of combat: no finished build here, run make first"
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm
 if ! "$out/hitchance_test"; then
     echo "FAIL hit chance breakdown"
@@ -104,6 +126,18 @@ if ! "$out/preconnect_test"; then
     exit 1
 fi
 echo "PASS area pre-connect"
+
+# with the real NPC drivers, see tests/unit/dialogue_test.c
+for area in cameron aston; do
+    $CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc $([ $area = aston ] && echo -DASTON) \
+        -o "$out/dialogue_test" tests/unit/dialogue_test.c tests/unit/dialogue_stubs.c \
+        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/$area.c
+    if ! "$out/dialogue_test"; then
+        echo "FAIL dialogue window and markers ($area.c)"
+        exit 1
+    fi
+done
+echo "PASS dialogue window and markers"
 
 # tools/builds/combat.py (the build calculator's formulas) against the real code
 if command -v python3 > /dev/null; then

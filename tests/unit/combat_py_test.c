@@ -23,6 +23,7 @@
 #include "impact.h"
 #include "terrain.h"
 #include "do.h"
+#include "regen.h"
 
 #define ME 1
 #define FOE 2
@@ -672,7 +673,11 @@ static void test_actions(void) {
         do_idle(ME, TICKS);
         t = rnd(90, 102); // 96 ticks of waiting are not enough, 97 are
         ch[ME].regen_ticker = ticker - t;
-        act_idle(ME);
+        act_idle(ME); // endurance
+        ticker -= t;
+        regen_reset(ME);
+        ticker += t;
+        for (m = 0; m < TICKS; m++) regen_tick(ME); // hp and mana, regen.h
         printf("rest %d %d %d = %d %d %d\n", ch[ME].value[0][V_REGENERATE], ch[ME].value[0][V_MEDITATE], t, ch[ME].hp - 1000, ch[ME].mana, ch[ME].endurance);
     }
 }

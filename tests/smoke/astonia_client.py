@@ -74,13 +74,20 @@ CL_SWAP = 3
 # SV_EXT / CL_EXT sub-codes (src/ext.h)
 EXT_SV_ITEMIMPACT = 3
 EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
+EXT_SV_COMBAT = 7  # is our character in combat (src/regen.h)
 EXT_CL_ITEMIMPACT = 2
 EXT_SV_LOOT = 6  # area and auto looting (docs/looting.md)
 EXT_CL_LOOT = 3
+EXT_SV_RECOVERY = 11  # destroyed items to take back (docs/recovery.md)
+EXT_CL_RECOVERY = 6
 LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2, 4, 8, 16, 32
+EXT_CL_DIALOG = 4  # dialogue window (src/dialogue.h, docs/protocol.md)
+EXT_SV_MARKER = 8
+EXT_SV_DIALOG = 9
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
+CL_GIVE = 25
 CL_DROP = 5
 CL_TEXT = 8
 CL_RAISE = 15
@@ -88,6 +95,8 @@ CL_USE = 9
 CL_WARCRY = 19
 CL_TICKER = 33
 CL_CONTAINER_FAST = 34
+CL_LOOK_INV = 22
+CL_JUNK_ITEM = 30
 
 FIXED_LEN = {
     SV_SCROLL_UP: 1, SV_SCROLL_DOWN: 1, SV_SCROLL_LEFT: 1, SV_SCROLL_RIGHT: 1,
@@ -135,6 +144,40 @@ def parse_item_impact(p: bytes) -> dict:
         sit, enemies, dn, dw, tn, tw = struct.unpack_from("<BBiiii", p, 6 + 18 * i)
         rows.append({"situation": sit, "enemies": enemies, "dealt_now": dn, "dealt_new": dw, "taken_now": tn, "taken_new": tw})
     return {"slot": slot, "tag": tag, "status": status, "level": level, "rows": rows}
+
+
+def parse_dialog(p: bytes) -> dict:
+    """EXT_SV_DIALOG: a page of the dialogue window, or its end (docs/protocol.md)."""
+    pos = 0
+
+    def get(fmt):
+        nonlocal pos
+        vals = struct.unpack_from("<" + fmt, p, pos)
+        pos += struct.calcsize("<" + fmt)
+        return vals if len(vals) > 1 else vals[0]
+
+    def text(fmt="B"):
+        nonlocal pos
+        n = get(fmt)
+        pos += n
+        if pos > len(p):
+            raise ValueError("EXT_SV_DIALOG string past the end")
+        return p[pos - n:pos].decode("latin-1")
+
+    kind, wid = get("BI")
+    if kind == 2:
+        return {"kind": "close", "id": wid, "reason": get("B")}
+    out = {"kind": "page", "id": wid, "page": get("H"), "cn": get("H"), "text": text("H"), "quests": [], "choices": []}
+    for _ in range(get("B")):
+        q = dict(zip(("qnr", "state", "minlevel", "maxlevel", "exp", "money", "have", "need"), get("BBBBIIBB")))
+        q["title"], q["goal"], q["reward"] = text(), text(), text()
+        out["quests"].append(q)
+    for _ in range(get("B")):
+        nr, type_ = get("BB")
+        out["choices"].append({"nr": nr, "type": type_, "label": text()})
+    if pos != len(p):
+        raise ValueError("EXT_SV_DIALOG with %d bytes, %d parsed" % (len(p), pos))
+    return out
 
 
 def parse_area(p: bytes) -> dict:
@@ -259,12 +302,13 @@ def _decode_map_cmd(buf: bytes, p: int, last: int, tiles: list) -> tuple:
                 n += 6
             t["isprite"] = isprite & 0x7FFFFFFF
         if b & 8:
+            t["seen"] = buf[p + n] != 0  # the flags are 0 for a tile out of sight
             n += 2 if buf[p + n] else 1
     return n, c
 
 
 def _empty_tile() -> dict:
-    return {"gsprite": 0, "isprite": 0, "csprite": 0, "cn": 0, "action": 0, "health": 0, "dir": 0}
+    return {"gsprite": 0, "isprite": 0, "csprite": 0, "cn": 0, "action": 0, "health": 0, "dir": 0, "seen": False}
 
 
 class Client:
@@ -605,13 +649,14 @@ class Client:
         return live
 
     def characters(self) -> list:
-        """Characters in view: dicts with x, y, cn, name, level, sprite, health."""
+        """Characters in view: dicts with x, y, cn, name, level, sprite, health.
+        The server doesn't clear a tile that goes out of sight, so who stood there before is no longer true."""
         out = []
         if self.x is None:
             return out
         w = 2 * self.dist + 1
         for i, t in enumerate(self.tiles):
-            if t["csprite"]:
+            if t["csprite"] and t["seen"]:
                 name, level = self.names.get(t["cn"], ("", 0))
                 out.append({"x": i % w + self.x - self.dist, "y": i // w + self.y - self.dist, "cn": t["cn"], "name": name, "level": level, "sprite": t["csprite"], "health": t["health"]})
         return out
@@ -673,12 +718,54 @@ class Client:
             return dict(zip(slots, struct.unpack_from("<%dI" % len(slots), p, 4)))
         return None
 
+    def combat(self) -> int:
+        """Is our character in combat, so it doesn't regenerate: 0 no, 1 yes, 2 against players (EXT_SV_COMBAT)."""
+        states = [p[0] for sub, p in self.ext if sub == EXT_SV_COMBAT]
+        return states[-1] if states else 0
+
     def loot(self, kind: int, payload: bytes = b""):
         """EXT_CL_LOOT: 0 switches, 1 bodies near, 2 take, 3 take all, 4 look (docs/looting.md)."""
         self.send_ext(EXT_CL_LOOT, bytes([kind]) + payload)
 
     def loot_answers(self, kind: int) -> list:
         return [p[1:] for sub, p in self.ext if sub == EXT_SV_LOOT and p[0] == kind]
+
+    def junk(self):
+        """Throw the item on the cursor into the trash bin."""
+        self.send(bytes([CL_JUNK_ITEM]))
+
+    def look_inv(self, slot: int):
+        """Ask for the description of inventory slot `slot`; it arrives as text."""
+        self.send(bytes([CL_LOOK_INV, slot]))
+
+    def recovery_list(self):
+        """Ask what can be taken back (EXT_CL_RECOVERY 0, docs/recovery.md)."""
+        self.send_ext(EXT_CL_RECOVERY, b"\0")
+
+    def recovery_take(self, *ids):
+        """Take the items with these ids back."""
+        self.send_ext(EXT_CL_RECOVERY, struct.pack("<B%dI" % len(ids), 1, *ids))
+
+    def recovery_lists(self) -> list:
+        """The lists received so far as (seconds to wait, [(id, sprite, age, paid, worth, name)]), oldest first."""
+        out = []
+        for sub, p in self.ext:
+            if sub != EXT_SV_RECOVERY or p[0] != 0:
+                continue
+            _, wait, _, count = struct.unpack_from("<BIBB", p)
+            at, items = 7, []
+            for _ in range(count):
+                *fields, length = struct.unpack_from("<5IB", p, at)
+                items.append((*fields, p[at + 21:at + 21 + length].decode("latin-1")))
+                at += 21 + length
+            if at != len(p):
+                raise ValueError("EXT_SV_RECOVERY list of %d bytes, read %d" % (len(p), at))
+            out.append((wait, items))
+        return out
+
+    def recovery_results(self) -> list:
+        """The (code, count) of every answer to recovery_take()."""
+        return [(p[1], p[2]) for sub, p in self.ext if sub == EXT_SV_RECOVERY and p[0] == 1]
 
     def use(self, x: int, y: int):
         """Walk to (x, y) and use what is there."""
@@ -687,6 +774,42 @@ class Client:
     def take_fast(self, slot: int):
         """From the open container straight into the backpack."""
         self.send(bytes([CL_CONTAINER_FAST, slot]))
+
+    def subscribe_dialog(self, features: int = 3):
+        """Ask for markers (1) and dialogue windows (2)."""
+        self.send_ext(EXT_CL_DIALOG, bytes([0, features]))
+
+    def marker(self, cn: int) -> int:
+        """The marker above character cn (0: none)."""
+        for sub, p in reversed(self.ext):
+            if sub == EXT_SV_MARKER and struct.unpack_from("<H", p)[0] == cn:
+                return p[2]
+        return 0
+
+    def dialogs(self) -> list:
+        """Every EXT_SV_DIALOG received so far, parsed, oldest first."""
+        return [parse_dialog(p) for sub, p in self.ext if sub == EXT_SV_DIALOG]
+
+    def _next_dialog(self, payload: bytes, timeout: float):
+        n = len(self.dialogs())
+        self.send_ext(EXT_CL_DIALOG, payload)
+        self.wait_for(lambda: len(self.dialogs()) > n, timeout)
+        return (self.dialogs()[n:] or [None])[-1]
+
+    def open_dialog(self, cn: int, timeout: float = 5):
+        """Click a character: the first page, or the close that answers it; None if nothing came."""
+        return self._next_dialog(struct.pack("<BH", 1, cn), timeout)
+
+    def choose(self, page: dict, label: str, timeout: float = 5):
+        """Take the choice whose label contains the text."""
+        for c in page["choices"]:
+            if label in c["label"]:
+                return self._next_dialog(struct.pack("<BIHB", 2, page["id"], page["page"], c["nr"]), timeout)
+        raise ValueError("no choice %r in %r" % (label, page["choices"]))
+
+    def give(self, cn: int):
+        """Hand the item on the cursor to character cn (walks there)."""
+        self.send(struct.pack("<BH", CL_GIVE, cn))
 
     def party(self):
         """Our party as {name: member}, roster and updates applied; {} if we

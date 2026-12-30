@@ -44,6 +44,7 @@
 #include "argon.h"
 #include "config.h"
 #include "preconnect.h"
+#include "regen.h"
 #include "party.h"
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
@@ -527,6 +528,11 @@ int save_char(int cn, int area) {
         if (!(dat->ID & PERSISTENT_PLAYER_DATA)) continue;
         if (dat->ID == DRD_DEPOT_PPD) {
             save_depot(ch[cn].sID, dat->data, ch[cn].ID, area);
+            continue;
+        }
+
+        if (dlen + 8 + dat->size > (int)sizeof(ddata)) { // all blocks we know of fit, so this is a bug
+            elog("save_char: no room for data block %X (%d bytes) of %s", dat->ID, dat->size, ch[cn].name);
             continue;
         }
 
@@ -1846,6 +1852,7 @@ void tick_login(void) {
     ch[cn].action = ch[cn].duration = ch[cn].step = 0;
     ch[cn].player = 0;
     ch[cn].regen_ticker = ticker;
+    regen_reset(cn);
 
     if (!(ch[cn].flags & CF_GOD)) ch[cn].flags &= ~(CF_INVISIBLE | CF_IMMORTAL | CF_INFRARED);
 

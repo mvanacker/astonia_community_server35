@@ -283,11 +283,14 @@ def show(d):
     print('in short: ' + ', '.join(f'{100 * w:.0f}% {n}' for n, w in sorted(kinds.items(), key=lambda t: -t[1])))
     print('who beats whom (row wins):')
     for x, row in zip(d['mix'], d['wins']): print(f'  {bld.load(x["build"]).name():36s} ' + ' '.join(f'{100 * v:4.0f}' for v in row))
-    a, b = mix_of(d), e.ints(d['rules'])
+    a, b = mix_of(d), rules_of(d)
     late = sum(w * v * e.fight(x.tab, x.policies[-1], y.tab, y.policies[-1], 100, 5, b, True)['late'] for w, x in a for v, y in a) / sum(w for w, _ in a) ** 2
     print(f'{100 * late:.0f}% of the fights in the mix run out of time')
     print('left out:')
     for x in sorted(d['others'], key=lambda x: -x['wins'])[:12]: print(f'  wins {100 * x["wins"]:4.1f}%  {bld.load(x["build"]).name()}  (from {x["tag"]})')
+
+
+def rules_of(d): return e.ints(d['rules'] + [0] * (len(e.RULES) - len(d['rules'])))  # a file from before regen_wait: 3.5
 
 
 def mix_of(d): return [(x['share'], bld.load(x['build'])) for x in d['mix']]
@@ -404,7 +407,7 @@ def main():
     for f, d in zip(a.files, data):
         if a.what == 'show': show(d)
         if a.what == 'claims':
-            got = claims(d, e.ints(d['rules']), random.Random(a.seed), a.minutes)
+            got = claims(d, rules_of(d), random.Random(a.seed), a.minutes)
             json.dump(got, open(f.replace('.json', '_claims.json'), 'w'))  # run can go on from these
     if a.what == 'cross':
         for i, x in enumerate(data):

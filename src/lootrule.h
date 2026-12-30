@@ -17,8 +17,10 @@
 #define LOOT_JUNK 32 // trash: other worthless things
 #define LOOT_TRASH (LOOT_LOWGEAR | LOOT_NOSTATS | LOOT_FLASKS | LOOT_JUNK)
 #define LOOT_ALL 63
+#define LOOT_CHOSEN 256 // only in the save: the player has set the switches
+#define LOOT_START LOOT_AREA // until then
 
-#define LOOT_MAXVALUE (25 * 100) // nothing worth more is trash, the trash bin's limit as well
+#define LOOT_MAXVALUE (25 * 100) // nothing worth more is trash: looting never destroys it by itself, only the player with the trash bin
 
 #define LOOT_REACH 4 // steps from the opened body, or from the player
 
