@@ -25,7 +25,7 @@
 #define EXT_SV_ITEMIMPACT 3 // item-impact tooltip numbers (Phase 2)
 #define EXT_SV_AREA 4 // smooth area transitions, if the server needs to say more (Phase 2)
 #define EXT_SV_WORN 5 // what a player character in view wears (worn.h)
-#define EXT_SV_COMBAT 6 // is the player in combat, which stops regeneration (regen.h)
+#define EXT_SV_COMBAT 7 // is the player in combat, which stops regeneration (regen.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed

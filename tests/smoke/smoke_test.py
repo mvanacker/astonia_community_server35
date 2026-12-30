@@ -121,14 +121,16 @@ def regeneration():
     g.pump(1.0)
 
     def pace(seconds, home):
-        """Walk up and down without a rest; returns the hp at the start and the end, and the steps.
+        """Walk to and fro without a rest, to another side if the way is blocked; returns the hp at the start and the end, and the steps.
         Each order waits until the last walk has ended: run.sh fails on orders that had to wait for a step."""
-        hp, steps, at, end, east = g.hp, 0, (g.x, g.y), time.time() + seconds, True
+        hp, steps, at, end, order = g.hp, 0, (g.x, g.y), time.time() + seconds, 0
+        sides = ((2, 0), (0, 0), (-2, 0), (0, 0), (0, 2), (0, 0), (0, -2), (0, 0))
         while time.time() < end:
-            goal, moved = (home[0] + (2 if east else 0), home[1]), time.time()
+            dx, dy = sides[order % len(sides)]
+            goal, moved, order = (home[0] + dx, home[1] + dy), time.time(), order + 1
+            if at == goal: continue
             g.move(*goal)
-            east = not east
-            while at != goal and time.time() < moved + 1:  # a second without a step: somebody is in the way
+            while at != goal and time.time() < moved + 0.8:  # no step for so long: something is in the way
                 g.pump(0.05)
                 if (g.x, g.y) != at:
                     steps, at, moved = steps + 1, (g.x, g.y), time.time()
@@ -148,8 +150,8 @@ def regeneration():
     home = (g.x, g.y)
     check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat")
     g.pump(0.3)
-    hp, after, steps = pace(5, home)
-    check(after <= hp and g.combat() == 1, "doesn't regenerate while it is after us (hp %s -> %s in 5 s and %d steps)" % (hp, after, steps))
+    hp, after, steps = pace(8, home)
+    check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 8 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
     g.pump(0.5)

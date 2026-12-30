@@ -74,7 +74,7 @@ CL_SWAP = 3
 # SV_EXT / CL_EXT sub-codes (src/ext.h)
 EXT_SV_ITEMIMPACT = 3
 EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
-EXT_SV_COMBAT = 6  # is our character in combat (src/regen.h)
+EXT_SV_COMBAT = 7  # is our character in combat (src/regen.h)
 EXT_CL_ITEMIMPACT = 2
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
