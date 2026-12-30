@@ -226,12 +226,13 @@ def _decode_map_cmd(buf: bytes, p: int, last: int, tiles: list) -> tuple:
                 n += 6
             t["isprite"] = isprite & 0x7FFFFFFF
         if b & 8:
+            t["seen"] = buf[p + n] != 0  # the flags are 0 for a tile out of sight
             n += 2 if buf[p + n] else 1
     return n, c
 
 
 def _empty_tile() -> dict:
-    return {"gsprite": 0, "isprite": 0, "csprite": 0, "cn": 0, "action": 0, "health": 0, "dir": 0}
+    return {"gsprite": 0, "isprite": 0, "csprite": 0, "cn": 0, "action": 0, "health": 0, "dir": 0, "seen": False}
 
 
 class Client:
@@ -569,13 +570,14 @@ class Client:
         return live
 
     def characters(self) -> list:
-        """Characters in view: dicts with x, y, cn, name, level, sprite, health."""
+        """Characters in view: dicts with x, y, cn, name, level, sprite, health.
+        The server doesn't clear a tile that goes out of sight, so who stood there before is no longer true."""
         out = []
         if self.x is None:
             return out
         w = 2 * self.dist + 1
         for i, t in enumerate(self.tiles):
-            if t["csprite"]:
+            if t["csprite"] and t["seen"]:
                 name, level = self.names.get(t["cn"], ("", 0))
                 out.append({"x": i % w + self.x - self.dist, "y": i // w + self.y - self.dist, "cn": t["cn"], "name": name, "level": level, "sprite": t["csprite"], "health": t["health"]})
         return out
