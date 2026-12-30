@@ -88,6 +88,7 @@ OBJS=.obj/server.o .obj/io.o .obj/libload.o .obj/tool.o .obj/sleep.o \
 OBJS+=.obj/intent.o .obj/intent_hook.o
 OBJS+=.obj/hitchance.o .obj/hitchance_net.o
 OBJS+=.obj/worn.o .obj/worn_net.o
+OBJS+=.obj/regen.o .obj/regen_hook.o
 OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
 

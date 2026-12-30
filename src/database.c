@@ -44,6 +44,7 @@
 #include "argon.h"
 #include "config.h"
 #include "preconnect.h"
+#include "regen.h"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, primary key (area,x,y), key to_area (to_area))"
 #define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
 
@@ -1829,6 +1830,7 @@ void tick_login(void) {
     ch[cn].action = ch[cn].duration = ch[cn].step = 0;
     ch[cn].player = 0;
     ch[cn].regen_ticker = ticker;
+    regen_reset(cn);
 
     if (!(ch[cn].flags & CF_GOD)) ch[cn].flags &= ~(CF_INVISIBLE | CF_IMMORTAL | CF_INFRARED);
 

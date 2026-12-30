@@ -74,6 +74,7 @@ CL_SWAP = 3
 # SV_EXT / CL_EXT sub-codes (src/ext.h)
 EXT_SV_ITEMIMPACT = 3
 EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
+EXT_SV_COMBAT = 6  # is our character in combat (src/regen.h)
 EXT_CL_ITEMIMPACT = 2
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -615,6 +616,11 @@ class Client:
                 raise ValueError("EXT_SV_WORN with length %d for %d items" % (len(p), len(slots)))
             return dict(zip(slots, struct.unpack_from("<%dI" % len(slots), p, 4)))
         return None
+
+    def combat(self) -> int:
+        """Is our character in combat, so it doesn't regenerate: 0 no, 1 yes, 2 against players (EXT_SV_COMBAT)."""
+        states = [p[0] for sub, p in self.ext if sub == EXT_SV_COMBAT]
+        return states[-1] if states else 0
 
     def ask_item_impact(self, slot: int, tag: int = 0):
         """Ask what equipping the item in inventory slot `slot` (or

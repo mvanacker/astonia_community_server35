@@ -113,6 +113,52 @@ def worn_items():
     logout(watcher)
 
 
+def regeneration():
+    """Regeneration out of combat (src/regen.h): hp come back while walking,
+    but not while a wolf is after us; EXT_SV_COMBAT says which it is."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+
+    def pace(seconds, home):
+        """Walk up and down without a rest; returns the hp at the start and the end, and the steps."""
+        hp, steps, at, end, east = g.hp, 0, (g.x, g.y), time.time() + seconds, True
+        while time.time() < end:
+            g.move(home[0] + (2 if east else 0), home[1])
+            east = not east
+            for _ in range(8):
+                g.pump(0.05)
+                if (g.x, g.y) != at:
+                    steps, at = steps + 1, (g.x, g.y)
+        return hp, g.hp, steps
+
+    g.say("/setskill Godtest Hitpoints 200")  # raises the maximum only: now there is something to regenerate
+    home = (g.x, g.y)
+    check(g.wait_for(lambda: g.combat() == 0, 10), "out of combat a few seconds after logging in")
+    hp, after, steps = pace(5, home)
+    check(steps >= 6 and after >= hp + 5, "regenerates while walking (hp %s -> %s in 5 s and %d steps)" % (hp, after, steps))
+
+    g.say("/immortal")
+    g.pump(0.3)
+    g.say("/goto Wolf")
+    g.pump(1.0)
+    home = (g.x, g.y)
+    check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat")
+    g.pump(0.3)
+    hp, after, steps = pace(5, home)
+    check(after <= hp and g.combat() == 1, "doesn't regenerate while it is after us (hp %s -> %s in 5 s and %d steps)" % (hp, after, steps))
+
+    g.say("/goto 126 179")
+    g.pump(0.5)
+    left = time.time()
+    check(g.combat() == 1 and g.wait_for(lambda: g.combat() == 0, 8), "out of combat again after getting away (%.1f s)" % (time.time() - left))
+    hp = g.hp
+    check(g.wait_for(lambda: g.hp > hp, 3), "and regenerating (hp %s -> %s)" % (hp, g.hp))
+    g.say("/immortal")
+    g.pump(0.3)
+    logout(g)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -528,6 +574,7 @@ def main():
 
     worn_items()
     daylight(255)
+    regeneration()
     preconnect()
     daylight(0)
 
