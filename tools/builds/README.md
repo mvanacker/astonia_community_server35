@@ -19,7 +19,7 @@ Which spread of experience and item mods gives the most of what you want? Plain 
 `--json` gives the same as data. Goals separated by commas are kept level (the lowest is maximized); `offense` is weapon skill + 2 x Attack, `defense` weapon skill + 2 x Parry (Magic Shield for mages), as the game counts them.
 
 ## How exact is it?
-The search is branch and bound with proof: "proven best" means no other spread or set of items does better under the assumptions below. When the time limit (`--seconds`, default 20) ends it first, it says how much better the best could still be at most. One or two goals with demands take around a second; three or more shared values (attack/parry plus speed plus survival, attack/immunity) often stop with an open 1 to 3%, builds with Rage in the goal more.
+The search is branch and bound with proof: "proven best" means no other spread or set of items does better under the assumptions below. When the time limit (`--seconds`, default 20) ends it first, it says how much better the best could still be at most. One or two goals with demands take around a second; three or more shared values (attack/parry plus speed plus survival, attack/immunity) often stop with 1 to 3% open, more with weaker gear (slots become scarce) or with Rage in the goal.
 
 ## Assumptions, all editable
 - **Gear** (`--gear`): `max`, the default, fills eleven slots with the highest mods the level may wear, gold enhanced (works at 120%). `typical` (70% of that, quality as found) and `drops` (only the six slots whose items drop with mods) are guesses. Finer: `--slots`, `--strength`, `--eff`, `--item-max`.
