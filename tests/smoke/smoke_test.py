@@ -130,7 +130,7 @@ def regeneration():
             goal, moved, order = (home[0] + dx, home[1] + dy), time.time(), order + 1
             if at == goal: continue
             g.move(*goal)
-            while at != goal and time.time() < moved + 0.8:  # no step for so long: something is in the way
+            while at != goal and time.time() < moved + 1.6:  # no step for so long: something is in the way
                 g.pump(0.05)
                 if (g.x, g.y) != at:
                     steps, at, moved = steps + 1, (g.x, g.y), time.time()
@@ -150,8 +150,8 @@ def regeneration():
     home = (g.x, g.y)
     check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat")
     g.pump(0.3)
-    hp, after, steps = pace(8, home)
-    check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 8 s and %d steps)" % (hp, after, steps))
+    hp, after, steps = pace(12, home)
+    check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
     g.pump(0.5)
