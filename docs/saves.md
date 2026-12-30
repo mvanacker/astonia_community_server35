@@ -21,6 +21,8 @@ The build fails on the `_Static_assert`s in `src/save.c` as soon as either struc
 2. Add the migration from the previous version to `migrations[]` in `save.c`: it gets the old blobs and rewrites them in place (reallocate if they grow).
 3. Add a test for it to `tests/unit/save_test.c` with a blob in the old layout.
 
+Struct item is also in the `ppd` blob: `struct recovery_ppd` (src/recoveryrule.h, block `DRD_RECOVERY_PPD`) holds the items a player destroyed. The migration must convert those too; a second `_Static_assert`, in `src/recoveryrule.c`, stops the build until you have. `RECOVERY_FORMAT` in the block guards against reading a layout this server doesn't know: such items are left alone.
+
 ## Changing persistent player data
 
 The `ppd` records have no size check at login: `set_data()` grows a record that is too short with zeros. Adding fields at the end is therefore safe. Moving, removing or reinterpreting fields needs a new version and a migration, written against frozen copies of the old and new layout. Pin the current struct to the newest copy with a `_Static_assert`, as `struct military_ppd` does.

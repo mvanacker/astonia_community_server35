@@ -14,7 +14,7 @@ Open items for the Astonia 4 work on this fork. The plan itself is the roadmap; 
 
 - **Grave keeper, storing side.** Only delivery (graves table to depot at login) is tested; `grave_store()` runs when a body decays after 30 minutes, which no test waits for. Make the decay time configurable and add a smoke step where a character dies.
 - **Bodies at area shutdown.** A player body still on the map when its area server stops is lost with its items; hand them to `grave_store()` on shutdown too.
-- **A grave keeper NPC.** Items go straight to the depot now; an NPC in Aston to talk to (and a place to see what was recovered) would make it visible in the world.
+- **A grave keeper NPC.** Items go straight to the depot now; an NPC in Aston to talk to (and a place to see what was recovered) would make it visible in the world. The same NPC could answer "recover" by calling `recovery_command()` (docs/recovery.md).
 - **Calibrate bot detection, then retire the Macro Daemon.** The thresholds in botcheck.h (gap spread under 15%, under 10% new tiles in 256 moves, 6 hours without a 15 minute break) come from reasoning, not data. Check `bot_suspect` lines against real players (and known bots) once there are any; when the false-positive rate is low, remove the Macro Daemon quiz (zones/generic/macro.chr, base.c).
 
 ## Client

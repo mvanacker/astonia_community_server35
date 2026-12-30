@@ -57,6 +57,8 @@
 #include "telemetry.h"
 #include "ext.h"
 #include "looting.h"
+#include "recovery.h"
+#include "recoveryrule.h"
 #include "worn.h"
 #include "preconnect.h"
 
@@ -875,19 +877,25 @@ static void check_lag(int nr) {
     }
 }
 
+#define JUNK_MAXPAID (25 * 100)
+
 static void cl_junk_item(int nr) {
     int cn, in, tmp;
 
     cn = player[nr]->cn;
 
     if ((in = ch[cn].citem) && !(it[in].flags & IF_NOJUNK)) {
-        if (it[in].value > 25 * 100) {
-            log_char(cn, LOG_SYSTEM, 0, "You cannot junk anything worth more than 25G. Please go to a shop to sell it, or drop it on the ground.");
+        // whatever could not come back: money on the cursor, a dear quest item
+        if (it[in].value > JUNK_MAXPAID && !recovery_keeps(it + in)) {
+            log_char(cn, LOG_SYSTEM, 0, "This is worth more than %dG and could not be recovered, so the trash bin doesn't take it.", JUNK_MAXPAID / 100);
             return;
         }
-        tmp = (int)(it[in].value * 0.334);
+        // a third of the price, but never more than for 25G: the bin is no shop,
+        // and recovering the item (recovery.c) means returning this
+        tmp = (int)(min(it[in].value, JUNK_MAXPAID) * 0.334);
         dlog(cn, in, "junked %s (%s) for %.2fG", it[in].name, it[in].description, tmp / 100.0);
         if (tmp > 0) give_money(cn, tmp, "junk recycling");
+        if (recovery_store(cn, in, tmp)) log_char(cn, LOG_SYSTEM, 0, "Destroyed: %s. /recover can bring it back for %d days.", it[in].name, RECOVERY_KEEP / RECOVERY_DAY);
         ch[cn].citem = 0;
         destroy_item(in);
 
