@@ -20,5 +20,6 @@ int killshare_counts(int dam, int total); // in combat.c (pure)
 
 void killshare_record(int victim, int attacker, int dam);
 void killshare_award(int victim, int killer);
+int killshare_most(int victim, int killer);
 
 #endif

@@ -1,0 +1,254 @@
+/*
+ * Unit test for src/mission.c: the governor's missions pay strictly per
+ * demon and per unit of silver, however the work is split over missions, which
+ * levels a character may ask for, what players can type, and the army ranks.
+ */
+
+#include <stdio.h>
+#include <string.h>
+
+#include "mission.h"
+
+static int failures = 0, checks = 0;
+
+static void expect(const char *what, int got, int want) {
+    checks++;
+    if (got == want) return;
+    printf("FAIL %s: got %d, want %d\n", what, got, want);
+    failures++;
+}
+
+struct purse {
+    struct mission_rest rest;
+    struct mission_reward sum;
+};
+
+static void hand_in(struct purse *p, const struct mission *m, int mercenary) {
+    struct mission_reward r;
+
+    mission_pay(m, mercenary, &p->rest, &r);
+    p->sum.exp += r.exp;
+    p->sum.points += r.points;
+    p->sum.pay += r.pay;
+}
+
+// Take a mission for count demons, slay done of them, hand it in.
+static void play(struct purse *p, int count, int done, int level, int mercenary) {
+    struct mission m = {.count = count, .level = level, .points = MISSION_POINTS};
+    int n;
+
+    for (n = 0; n < done; n++) mission_kill(&m, level);
+    hand_in(p, &m, mercenary);
+}
+
+// The same for silver, dug in one go.
+static void dig(struct purse *p, int count, int done, int depth, int mercenary) {
+    struct mission m = {.count = count, .level = depth, .points = MISSION_POINTS, .type = MISSION_DIG, .per = mission_silver[depth / 10 - 1]};
+
+    expect("everything dug counts", mission_dig(&m, depth, done), done);
+    hand_in(p, &m, mercenary);
+}
+
+static void same(const char *what, const struct purse *a, const struct purse *b) {
+    char buf[128];
+
+    snprintf(buf, sizeof(buf), "%s: exp", what);
+    expect(buf, a->sum.exp, b->sum.exp);
+    snprintf(buf, sizeof(buf), "%s: points", what);
+    expect(buf, a->sum.points, b->sum.points);
+    snprintf(buf, sizeof(buf), "%s: money", what);
+    expect(buf, a->sum.pay, b->sum.pay);
+    snprintf(buf, sizeof(buf), "%s: fractions kept", what);
+    expect(buf, memcmp(&a->rest, &b->rest, sizeof(a->rest)), 0);
+}
+
+static void test_linear(void) {
+    int level, merc, n;
+
+    // the rewards players are told about, at the table's starting values
+    struct purse hundred = {0};
+    play(&hundred, 100, 100, 50, 0);
+    expect("100 level 50 demons: exp", hundred.sum.exp, 5000);
+    expect("100 level 50 demons: points", hundred.sum.points, 8);
+    expect("no Mercenary, no money", hundred.sum.pay, 0);
+    struct purse paid = {0};
+    play(&paid, 100, 100, 50, 25);
+    expect("100 level 50 demons, Mercenary 25: silver", paid.sum.pay, 10416);
+
+    for (level = MISSION_MIN_LEVEL; level <= MISSION_MAX_LEVEL; level++) {
+        for (merc = 0; merc <= 25; merc++) {
+            struct purse one = {0}, two = {0}, eight = {0}, early = {0}, single = {0};
+
+            play(&one, 400, 400, level, merc);
+            play(&two, 200, 200, level, merc), play(&two, 200, 200, level, merc);
+            for (n = 0; n < 8; n++) play(&eight, 50, 50, level, merc);
+            play(&early, 400, 137, level, merc), play(&early, 200, 1, level, merc), play(&early, 400, 262, level, merc);
+            for (n = 0; n < 400; n++) play(&single, 50, 1, level, merc);
+            same("2 x 200 and 400", &two, &one);
+            same("8 x 50 and 400", &eight, &one);
+            same("ended early and 400", &early, &one);
+            same("400 x one demon and 400", &single, &one);
+
+            struct purse a = {0}, b = {0};
+            play(&a, 100, 100, level, merc), play(&a, 100, 100, level, merc);
+            play(&b, 200, 200, level, merc);
+            same("2 x 100 and 200", &a, &b);
+        }
+    }
+}
+
+static void test_silver(void) {
+    struct mission m = {.count = 400, .level = 40, .points = 8, .type = MISSION_DIG, .per = 8}, any = {.count = 100, .type = MISSION_DIG_ANYWHERE, .per = 2};
+    struct mission demons = {.count = 50, .level = 40, .points = 8, .per = 1};
+    int depth, merc, n;
+
+    for (depth = 10; depth <= MISSION_DEPTHS * 10; depth += 10) {
+        int per = mission_silver[depth / 10 - 1];
+
+        expect("MISSION_SILVER divides MISSION_PARTS", MISSION_PARTS % per, 0);
+        expect("half the shortest mission is a length nobody offers", mission_valid_length(mission_length[0] * per / 2, per), 0);
+        for (merc = 0; merc <= 25; merc += 5) {
+            struct purse demon = {0}, one = {0}, eight = {0}, early = {0}, single = {0};
+
+            play(&demon, 400, 400, depth, merc);
+            dig(&one, 400 * per, 400 * per, depth, merc);
+            for (n = 0; n < 8; n++) dig(&eight, 50 * per, 50 * per, depth, merc);
+            dig(&early, 400 * per, 133, depth, merc), dig(&early, 100 * per, 7, depth, merc), dig(&early, 400 * per, 400 * per - 140, depth, merc);
+            for (n = 0; n < 400 * per; n++) dig(&single, 50 * per, 1, depth, merc);
+            same("silver worth 400 demons and 400 demons", &one, &demon);
+            same("silver, 8 short ones and a long one", &eight, &one);
+            same("silver, ended early and one go", &early, &one);
+            same("silver, unit by unit and one go", &single, &one);
+        }
+    }
+
+    expect("silver from another part does not count", mission_dig(&m, 50, 10) + mission_dig(&m, 30, 10), 0);
+    expect("demons do not count for silver", mission_kill(&m, 40), 0);
+    expect("silver does not count for demons", mission_dig(&demons, 40, 10), 0);
+    expect("dug", mission_dig(&m, 40, 390), 390);
+    expect("no more than agreed counts", mission_dig(&m, 40, 25), 10);
+    expect("solved", mission_solved(&m), 1);
+    expect("nothing after that", mission_dig(&m, 40, 25), 0);
+    expect("a 3.5 mission takes silver from everywhere", mission_dig(&any, 10, 5) + mission_dig(&any, 80, 5), 10);
+
+    expect("first silver golem", mission_mine_depth(1), 10);
+    expect("last silver golem", mission_mine_depth(8), 80);
+    expect("first gold golem", mission_mine_depth(9), 10);
+    expect("last gold golem", mission_mine_depth(16), 80);
+
+    expect("45 from", mission_depth_low(45), 40);
+    expect("45 to", mission_depth_high(45), 50);
+    expect("40 from", mission_depth_low(40), 30);
+    expect("40 to", mission_depth_high(40), 50);
+    expect("a beginner digs in the first part", mission_depth_low(7) == 10 && mission_depth_high(7) == 10, 1);
+    expect("above the last golems the last part", mission_depth_low(120) == 80 && mission_depth_high(120) == 80, 1);
+    expect("level 45 is no part of the Mine", mission_depth_clamp(45, 45) == 45, 0);
+    for (n = 1; n <= 200; n++) {
+        expect("there is always a part to offer", mission_depth_low(n) <= mission_depth_high(n), 1);
+        expect("and the default one is a part", mission_depth_clamp(n / 10 * 10, n) % 10, 0);
+    }
+}
+
+static void test_kills(void) {
+    struct mission none = {0}, m = {.count = 50, .level = 40, .points = 8};
+    struct purse p = {0};
+    int n;
+
+    expect("no mission, nothing counts", mission_kill(&none, 0), 0);
+    expect("no mission is not solved", mission_solved(&none), 0);
+    expect("a level above does not count", mission_kill(&m, 41), 0);
+    expect("a level below does not count", mission_kill(&m, 39), 0);
+    for (n = 0; n < 49; n++) mission_kill(&m, 40);
+    expect("one short", mission_solved(&m), 0);
+    expect("the last one counts", mission_kill(&m, 40), 1);
+    expect("solved", mission_solved(&m), 1);
+    expect("more than agreed do not count", mission_kill(&m, 40), 0);
+    expect("nor add up", m.done, 50);
+
+    play(&p, 100, 0, 40, 25);
+    expect("ended without a kill: nothing", p.sum.exp + p.sum.points + p.sum.pay + p.rest.exp + p.rest.points + p.rest.pay, 0);
+}
+
+static void test_levels(void) {
+    int level, n;
+
+    expect("50 from", mission_low(50), 40);
+    expect("50 to", mission_high(50), 60);
+    expect("weakest demons", mission_low(9), 7);
+    expect("strongest demons", mission_high(97), 102);
+    expect("above the last demons only the last ones, from", mission_low(150), 102);
+    expect("above the last demons only the last ones, to", mission_high(150), 102);
+    expect("far below is lifted to the limit", mission_clamp(7, 90), 80);
+    expect("far above too", mission_clamp(102, 20), 30);
+    expect("hard is his own level", mission_difficulty(3, 50), 50);
+    expect("very easy", mission_difficulty(0, 50), 41);
+    expect("insane", mission_difficulty(6, 50), 59);
+    for (level = 1; level <= 200; level++) {
+        expect("there is always something to offer", mission_low(level) <= mission_high(level), 1);
+        for (n = 0; n < 7; n++) expect("the old words stay within the limits", mission_difficulty(n, level), mission_clamp(mission_difficulty(n, level), level));
+    }
+    for (n = 0; n < MISSION_LENGTH_CNT; n++) expect("length offered", mission_valid_length(mission_length[n], 1), 1);
+    expect("length 0", mission_valid_length(0, 1), 0);
+    expect("length 75", mission_valid_length(75, 1), 0);
+}
+
+static void words(const char *text, int understood, int count, int level, int type) {
+    char word[20][256], buf[256], *tok;
+    int cnt = 0, c, l, t;
+
+    snprintf(buf, sizeof(buf), "%s", text);
+    for (tok = strtok(buf, " "); tok; tok = strtok(NULL, " ")) snprintf(word[cnt++], 256, "%s", tok);
+    expect(text, mission_words(word, cnt, &c, &l, &t), understood);
+    if (!understood) return;
+    expect(text, c, count);
+    expect(text, l, level);
+    expect(text, t, type);
+}
+
+static void test_words(void) {
+    words("200", 1, 200, 0, -1);
+    words("200 demons", 1, 200, 0, MISSION_DEMONS);
+    words("level 45", 1, 0, 45, -1);
+    words("200 level 45", 1, 200, 45, -1);
+    words("200 45", 1, 200, 45, -1);
+    words("level 45 200 demons", 1, 200, 45, MISSION_DEMONS);
+    words("slay 100 demons of level 100 please", 1, 100, 100, MISSION_DEMONS);
+    words("sell 200 potions", 0, 0, 0, -1);
+    words("1 2 3", 0, 0, 0, -1);
+    words("-5", 0, 0, 0, -1);
+    words("99999999999999", 0, 0, 0, -1);
+    words("demons", 1, 0, 0, MISSION_DEMONS);
+    words("silver", 1, 0, 0, MISSION_DIG);
+    words("400 silver", 1, 400, 0, MISSION_DIG);
+    words("400 units of silver level 40", 1, 400, 40, MISSION_DIG);
+    words("dig 800 silver in the level 40 mine", 1, 800, 40, MISSION_DIG);
+    words("sell silver", 0, 0, 0, MISSION_DIG);
+    words("level", 0, 0, 0, -1);
+    words("50x", 0, 0, 0, -1);
+}
+
+static void test_ranks(void) {
+    int n;
+
+    for (n = 1; n <= ARMY_RANKS; n++) {
+        expect("one point short of a rank", army_rank_for(n * n * n - 1), n - 1);
+        expect("exactly the points of a rank", army_rank_for(n * n * n), n);
+    }
+    expect("Warlord", army_rank_for(13824), ARMY_RANK_RULES);
+    expect("the last rank", army_rank_for(97336), 46);
+    expect("nothing above it", army_rank_for(2000000000), 46);
+    expect("no points", army_rank_for(0), 0);
+    expect("negative points", army_rank_for(-1), 0);
+}
+
+int main(void) {
+    test_linear();
+    test_silver();
+    test_kills();
+    test_levels();
+    test_words();
+    test_ranks();
+
+    fprintf(stderr, "%d checks, %d failures\n", checks, failures);
+    return failures ? 1 : 0;
+}

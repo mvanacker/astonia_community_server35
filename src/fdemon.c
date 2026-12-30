@@ -648,11 +648,7 @@ void platoon_exp(int cn, int cm, int amount, int pts, struct farmy_ppd *ppd) {
     ppd2 = set_data(cm, DRD_MILITARY_PPD, sizeof(struct military_ppd));
     ppd2->military_pts += pts;
 
-    rank = cbrt(ppd2->military_pts);
-    if (rank < 24 && rank > get_army_rank_int(cm)) {
-        set_army_rank(cm, rank);
-        say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(cm), ch[cm].name);
-    }
+    army_promotion(cn, cm);
 }
 
 #define AT_YESNO 1

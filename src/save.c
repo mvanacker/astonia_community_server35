@@ -9,18 +9,123 @@
 
 #include "server.h"
 #include "save.h"
+#include "drdata.h"
+#include "military.h"
 
 _Static_assert(sizeof(struct character) == SAVE_CHAR_SIZE, "struct character changed: bump SAVE_VERSION and add a save migration (see save.h)");
 _Static_assert(sizeof(struct item) == SAVE_ITEM_SIZE, "struct item changed: bump SAVE_VERSION and add a save migration (see save.h)");
 
+// ---- version 1 to 2: the governor's missions without a daily limit ----
+
+// DRD_MILITARY_PPD as versions 1 and 2 save it. Frozen: a later change of
+// struct military_ppd gets its own migration.
+struct military_v1 {
+    int master_state, military_pts, normal_exp, mission_yday;
+    struct {
+        int type, left, level, pts, exp;
+    } mis[7];
+    int took_mission, took_yday, solved_mission, solved_yday;
+};
+
+struct military_v2 {
+    int master_state, military_pts, normal_exp;
+    int exp_rest, points_rest, pay_rest;
+    int count, done, level, points, started, type, per;
+    int pick_level, pick_depth, offered;
+};
+
+_Static_assert(sizeof(struct military_ppd) == sizeof(struct military_v2), "struct military_ppd changed: bump SAVE_VERSION and add a save migration (see save.h)");
+
+// A mission to find silver, type 3: "left" is what is still to find, exp
+// the whole amount, and any part of the Mine counted. How much there was to
+// find grew with the level, 10 to 20, 50 to 100, 250 to 500, 1000 to 2000 or
+// 2000 to 4000 units per 10 levels, so the amount tells the level.
+static void migrate_silver(int amount, int left, int pts, struct military_v2 *new) {
+    static const int per[8] = {2, 4, 6, 8, 12, 14, 16, 24}; // MISSION_SILVER of version 2
+    int most, depth;
+
+    if (left < 0) left = 0;
+    if (amount < 1 || left > amount) return;
+
+    if (pts <= 1) most = 20;
+    else if (pts <= 2) most = 100;
+    else if (pts <= 4) most = 500;
+    else if (pts <= 10) most = 2000;
+    else most = 4000;
+    depth = min(8, (amount + most - 1) / most);
+
+    new->type = 2; // MISSION_DIG_ANYWHERE
+    new->count = amount;
+    new->done = amount - left;
+    new->level = depth * 10;
+    new->per = per[depth - 1];
+    new->points = ((long long)pts * 100 * new->per + amount - 1) / amount;
+}
+
+// Points stay as they are. A running mission goes on with the demons slain
+// or silver found so far, and pays at least the points he was promised.
+static void migrate_military(const struct military_v1 *old, struct military_v2 *new) {
+    int nr = old->took_mission - 1, left;
+
+    memset(new, 0, sizeof(*new));
+    new->master_state = old->master_state;
+    new->military_pts = old->military_pts;
+    new->normal_exp = old->normal_exp;
+
+    if (nr < 0 || nr > 6 || (old->mis[nr].type != 1 && old->mis[nr].type != 3)) return;
+
+    left = old->solved_mission ? 0 : old->mis[nr].left;
+    if (old->mis[nr].type == 3) {
+        migrate_silver(old->mis[nr].exp, left, old->mis[nr].pts, new);
+        return;
+    }
+    if (old->mis[nr].level < 1) return;
+
+    new->count = old->mis[nr].exp / old->mis[nr].level; // exp was number * level
+    if (new->count < 1 || left < 0 || left > new->count) {
+        new->count = 0;
+        return;
+    }
+    new->done = new->count - left;
+    new->level = old->mis[nr].level;
+    new->points = (old->mis[nr].pts * 100 + new->count - 1) / new->count;
+    new->per = 1;
+    new->pick_level = new->level;
+}
+
+static const char *migrate_1_to_2(struct save_blobs *b) {
+    struct military_v1 old;
+    struct military_v2 new;
+    int pos, size, id;
+
+    for (pos = 0; pos + 8 <= b->ppd_len; pos += 8 + size) {
+        memcpy(&id, b->ppd + pos, 4);
+        memcpy(&size, b->ppd + pos + 4, 4);
+        if (size < 0 || size > b->ppd_len - pos - 8) return "persistent data is cut off";
+        if (id != (int)DRD_MILITARY_PPD || size != sizeof(old)) continue;
+
+        memcpy(&old, b->ppd + pos + 8, sizeof(old));
+        migrate_military(&old, &new);
+
+        // the new record is smaller: write it and move the rest up
+        memcpy(b->ppd + pos + 8, &new, sizeof(new));
+        memmove(b->ppd + pos + 8 + sizeof(new), b->ppd + pos + 8 + size, b->ppd_len - pos - 8 - size);
+        b->ppd_len -= size - sizeof(new);
+        size = sizeof(new);
+        memcpy(b->ppd + pos + 4, &size, 4);
+    }
+    return NULL;
+}
+
 // A migration turns blobs written at version n into blobs of version n + 1,
-// in place (reallocate b->chr or b->itm if the layout grows). It returns
+// in place (reallocate the blob if the layout grows). It returns
 // NULL on success or a short reason. Only played characters are migrated;
 // a new character's blob holds nothing but its flags.
 typedef const char *(*save_migration)(struct save_blobs *b);
 
 static const save_migration migrations[SAVE_VERSION] = {
     NULL, // version 0 never existed; 1 is the original 3.5 layout
+    migrate_1_to_2,
 };
 
 // Number of items a character's blob says it carries.

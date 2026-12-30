@@ -170,54 +170,20 @@ int check_first_kill(int cn, int nr) {
     return 0;
 }
 
+// Count demon co for the governor's mission of cn.
 void check_military_solve(int cn, int co) {
     struct military_ppd *ppd;
-    int nr;
+    int left;
 
     if (!(ch[cn].flags & CF_PLAYER)) return;
+    if (!((ch[co].class >= 52 && ch[co].class <= 84) || (ch[co].class >= 107 && ch[co].class <= 170) || (ch[co].class >= 388 && ch[co].class <= 403))) return; // not a pent demon
 
     if (!(ppd = set_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
+    if (!mission_kill(&ppd->mis, ch[co].level)) return;
 
-    if (ppd->took_mission && !ppd->solved_mission) {
-        nr = ppd->took_mission - 1;
-
-        switch (ppd->mis[nr].type) {
-        case 1:
-            if ((ch[co].class >= 52 && ch[co].class <= 84) || (ch[co].class >= 107 && ch[co].class <= 170) || (ch[co].class >= 388 && ch[co].class <= 403)) { // its a pent demon
-                if (ch[co].level == ppd->mis[nr].opt2) {
-                    ppd->mis[nr].opt1--;
-                    if (ppd->mis[nr].opt1) {
-                        if (ppd->mis[nr].opt1 < 10 ||
-                            (ppd->mis[nr].opt1 < 100 && ppd->mis[nr].opt1 % 5 == 0) ||
-                            (ppd->mis[nr].opt1 % 10 == 0)) {
-                            log_char(cn, LOG_SYSTEM, 0, "\260c1Mission kill, %d to go.", ppd->mis[nr].opt1);
-                        }
-                    } else {
-                        log_char(cn, LOG_SYSTEM, 0, "You solved your mission. Talk to the governor to claim your reward.");
-                        ppd->solved_mission = 1;
-                    }
-                }
-            }
-            break;
-        case 2:
-            if (ch[co].class >= 85 && ch[co].class <= 100) { // its a sewer ratling
-                if (ch[co].level == ppd->mis[nr].opt2) {
-                    ppd->mis[nr].opt1--;
-                    if (ppd->mis[nr].opt1) {
-                        if (ppd->mis[nr].opt1 < 10 ||
-                            (ppd->mis[nr].opt1 < 100 && ppd->mis[nr].opt1 % 5 == 0) ||
-                            (ppd->mis[nr].opt1 % 10 == 0)) {
-                            log_char(cn, LOG_SYSTEM, 0, "\260c1Mission kill, %d to go.", ppd->mis[nr].opt1);
-                        }
-                    } else {
-                        log_char(cn, LOG_SYSTEM, 0, "You solved your mission. Talk to the governor to claim your reward.");
-                        ppd->solved_mission = 1;
-                    }
-                }
-            }
-            break;
-        }
-    }
+    left = ppd->mis.count - ppd->mis.done;
+    if (!left) log_char(cn, LOG_SYSTEM, 0, "You solved your mission. Talk to the governor to claim your reward.");
+    else if (ppd->mis.done == 1 || left < 10 || (left < 100 && left % 5 == 0) || left % 10 == 0) log_char(cn, LOG_SYSTEM, 0, "\260c1Mission kill, %d to go.", left);
 }
 
 // kill char cn. if co is set, he gets the fame (blame?) for the kill.
@@ -237,7 +203,7 @@ int kill_char(int cn, int co) {
     if (co && ch[cn].flags) {
         killshare_award(cn, co);
         give_first_kill(co, cn);
-        check_military_solve(co, cn);
+        check_military_solve(killshare_most(cn, co), cn);
         register_kill_in_section(co, cn);
     }
 

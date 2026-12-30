@@ -835,8 +835,32 @@ static char *rankname[] = {
     "Knight of Astonia", //21
     "Baron of Astonia", //22
     "Earl of Astonia", //23
-    "Warlord of Astonia" //24	lvl 125
+    "Warlord of Astonia", //24	lvl 125
+    // Astonia 4: titles only, no rule counts them (ARMY_RANK_RULES)
+    "High Warlord of Astonia", //25	15,625 points
+    "Demon Hunter", //26
+    "Demon Slayer", //27
+    "Demon Bane", //28
+    "Scourge of Demons", //29
+    "Terror of Demons", //30	27,000
+    "Warden of the Earth Pentagrams", //31
+    "Warden of the Fire Pentagrams", //32
+    "Warden of the Ice Pentagrams", //33
+    "Master of the Pentagrams", //34
+    "Shield of Cameron", //35	42,875
+    "Shield of Aston", //36
+    "Shield of Exkordon", //37
+    "Shield of Brannington", //38
+    "Shield of Astonia", //39
+    "Sword of Astonia", //40	64,000
+    "Guardian of the Realm", //41
+    "Champion of the Realm", //42
+    "Hero of the Realm", //43
+    "Legend of the Realm", //44
+    "Champion of Ishtar", //45	91,125
+    "Hand of Ishtar" //46	97,336
 };
+_Static_assert(ARRAYSIZE(rankname) == ARMY_RANKS + 1, "every army rank needs a name (mission.h)");
 
 struct rank_ppd {
     int army_rank;
@@ -888,7 +912,7 @@ int look_char(int cn, int co) {
             if (!(ppd = set_data(co, DRD_RANK_PPD, sizeof(struct rank_ppd)))) return 0; // OOPS
 
             if (ppd->army_rank) {
-                len = sapp(buf, ASIZE(buf), len, "%s is a %s in the Imperial Army. ", ch[co].name, rankname[ppd->army_rank]);
+                len = sapp(buf, ASIZE(buf), len, "%s is a %s in the Imperial Army. ", ch[co].name, get_army_rank_string(co));
             }
             len += show_clan_info(cn, co, buf + len, ASIZE(buf) - len);
             len += show_club_info(cn, co, buf + len, ASIZE(buf) - len);
@@ -916,27 +940,27 @@ int set_army_rank(int cn, int rank) {
 
     if (!(ppd = set_data(cn, DRD_RANK_PPD, sizeof(struct rank_ppd)))) return 0; // OOPS
 
-    ppd->army_rank = min(24, rank);
+    ppd->army_rank = min(ARMY_RANKS, rank);
 
     return 1;
 }
 
+// rank as the rules count it, at most ARMY_RANK_RULES
 int get_army_rank_int(int cn) {
+    return min(ARMY_RANK_RULES, get_army_rank_full(cn));
+}
+
+// rank with the titles above Warlord
+int get_army_rank_full(int cn) {
     struct rank_ppd *ppd;
 
     if (!(ppd = set_data(cn, DRD_RANK_PPD, sizeof(struct rank_ppd)))) return 0; // OOPS
 
-    if (ppd->army_rank > 24) ppd->army_rank = 24;
-
-    return ppd->army_rank;
+    return max(0, min(ARMY_RANKS, ppd->army_rank));
 }
 
 char *get_army_rank_string(int cn) {
-    struct rank_ppd *ppd;
-
-    if (!(ppd = set_data(cn, DRD_RANK_PPD, sizeof(struct rank_ppd)))) return ""; // OOPS
-
-    return rankname[min(24, ppd->army_rank)];
+    return rankname[get_army_rank_full(cn)];
 }
 
 int bigdir(int dir) {
@@ -1633,10 +1657,30 @@ void remove_destroy_char(int cn) {
     destroy_char(cn);
 }
 
+// Give co the rank his military points are worth and tell everybody. cn is
+// the NPC who says so, 0 for none.
+void army_promotion(int cn, int co) {
+    struct military_ppd *ppd;
+    char buf[256];
+    int rank;
+
+    if (!(ppd = set_data(co, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
+
+    rank = army_rank_for(ppd->military_pts);
+    if (rank <= get_army_rank_full(co)) return;
+
+    set_army_rank(co, rank);
+    if (cn) say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(co), ch[co].name);
+    else log_char(co, LOG_SYSTEM, 0, "You've been promoted to %s!", get_army_rank_string(co));
+
+    if (rank > 9) {
+        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
+        server_chat(6, buf);
+    }
+}
+
 void give_military_pts(int cn, int co, int pts, int exps) {
     struct military_ppd *ppd;
-    int rank;
-    char buf[256];
 
     if (!(ppd = set_data(co, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
 
@@ -1644,39 +1688,12 @@ void give_military_pts(int cn, int co, int pts, int exps) {
     ppd->normal_exp += exps;
 
     ppd->military_pts += pts;
-    rank = cbrt(ppd->military_pts);
-    while (rank < 25 && rank > get_army_rank_int(co)) {
-        set_army_rank(co, rank);
-        say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(co), ch[co].name);
-        if (get_army_rank_int(co) > 9) {
-            snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
-            server_chat(6, buf);
-        }
-    }
+    army_promotion(cn, co);
     dlog(co, 0, "got %d military pts, %d exp", pts, exps);
 }
 
 void give_military_pts_no_npc(int co, int pts, int exps) {
-    struct military_ppd *ppd;
-    int rank;
-    char buf[256];
-
-    if (!(ppd = set_data(co, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
-
-    give_exp(co, exps);
-    ppd->normal_exp += exps;
-
-    ppd->military_pts += pts;
-    rank = cbrt(ppd->military_pts);
-    if (rank < 25 && rank > get_army_rank_int(co)) {
-        set_army_rank(co, rank);
-        log_char(co, LOG_SYSTEM, 0, "You've been promoted to %s!", get_army_rank_string(co));
-        if (get_army_rank_int(co) > 9) {
-            snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
-            server_chat(6, buf);
-        }
-    }
-    dlog(co, 0, "got %d military pts, %d exp", pts, exps);
+    give_military_pts(0, co, pts, exps);
 }
 
 int create_drop_char(char *name, int x, int y) {
