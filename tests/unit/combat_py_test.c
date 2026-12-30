@@ -336,6 +336,13 @@ static void test_melee(void) {
         if (n % 50 == 0) reset();
         ch[ME].value[0][V_OFFENSE] = 300;
         ch[ME].value[0][V_WEAPON] = rnd(0, 900);
+        ch[ME].item[WN_RHAND] = 1; // a sword, and mods that aren't in the hand
+        memset(it + 1, 0, sizeof(struct item));
+        it[1].flags = IF_USED | IF_WNRHAND | IF_SWORD;
+        it[1].mod_index[0] = V_ATTACK, it[1].mod_value[0] = 7;
+        it[1].mod_index[1] = V_WEAPON, it[1].mod_value[1] = rnd(0, 2140);
+        ch[ME].value[0][V_WEAPON] += it[1].mod_value[1];
+        ch[FOE].level = rnd(1, 120);
         hits = 0;
         ch[ME].act1 = FOE;
         ch[ME].value[1][V_RAGE] = 1;
@@ -343,7 +350,7 @@ static void test_melee(void) {
         ch[ME].rage = rnd(0, 150000);
         k = ch[ME].rage;
         act_attack(ME);
-        printf("swing %d = %d %d %d %d\n", ch[ME].value[0][V_WEAPON], hit[0].dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
+        printf("swing %d %d %d = %d %d %d %d\n", ch[ME].value[0][V_WEAPON], it[1].mod_value[1], ch[FOE].level, hit[0].dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
         printf("rage_after_swing %d %d = %d\n", k, ch[ME].value[0][V_RAGE], ch[ME].rage);
         k = ch[ME].rage;
         reduce_rage(ME);
@@ -369,11 +376,12 @@ static void test_melee(void) {
 
     for (n = 0; n < 3000; n++) {
         me.offense = rnd(0, 600), me.defense = rnd(0, 600), me.surround = 0;
-        me.weapon = rnd(0, 900), me.armor = rnd(0, 900), me.speed = rnd(-100, 300), me.rage = 0, me.hp = 100;
+        me.weapon = rnd(0, 900), me.armor = rnd(0, 900), me.speed = rnd(-100, 300), me.rage = 0, me.hp = 100, me.held = n % 4 ? rnd(0, 2200) : 0, me.weapon += me.held, me.level = rnd(1, 125);
         foe = me;
         foe.defense = me.offense + rnd(-200, 200), foe.armor = rnd(0, 900);
+        printf("weapon_against %d %d %d = %d\n", me.weapon + 700, me.weapon, n % 130, combat_weapon_against(me.weapon + 700, me.weapon, n % 130));
         printf("melee_hit_avg %d %d = %.9f\n", me.weapon, foe.armor, impact_hit_damage(me.weapon, foe.armor));
-        printf("melee_dps %d %d %d %d %d = %.9f\n", me.offense, foe.defense, me.weapon, foe.armor, me.speed,
+        printf("melee_dps %d %d %d %d %d %d %d = %.9f\n", me.offense, foe.defense, me.weapon, foe.armor, me.speed, me.held, foe.level,
                impact_dps(&me, me.offense, &foe, 0));
     }
 }

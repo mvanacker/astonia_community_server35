@@ -31,13 +31,13 @@ def melee_diff(a):
 
 
 def swing(a, got):
-    possible = {0} | {c._div(c.hit_damage_raw(a[0], roll), c.ATTACK_DIV) for roll in range(3, 19)}
+    possible = {0} | {c._div(c.hit_damage_raw(c.weapon_against(*a), roll), c.ATTACK_DIV) for roll in range(3, 19)}
     return got[0] in possible and tuple(got[1:]) == c.HURT['melee']
 
 
 def dps(a):
-    off, dfn, weapon, armor, speed = a
-    return [c.melee_dps({'offense': off, 'weapon': weapon, 'speed': speed}, {'defense': dfn, 'armor': armor}) * 1000]
+    off, dfn, weapon, armor, speed, held, level = a
+    return [c.melee_dps({'offense': off, 'weapon': weapon, 'speed': speed, 'held': held}, {'defense': dfn, 'armor': armor, 'level': level}) * 1000]
 
 
 def death(a):
@@ -146,7 +146,7 @@ WANT = {
 }
 for name, fn in SPELL.items():
     WANT[name] = lambda a, fn=fn: [fn(a[0], c.effective_immunity(a[1], a[2]))]
-for name in ('skill_percent', 'hit_chance', 'hit_percent', 'position_bonus', 'tactics_bonus', 'action_ticks', 'weapon_value',
+for name in ('weapon_against', 'skill_percent', 'hit_chance', 'hit_percent', 'position_bonus', 'tactics_bonus', 'action_ticks', 'weapon_value',
              'rage_after_swing', 'rage_after_other', 'level_of', 'exp_for', 'heal_replaces'):
     WANT[name] = direct(getattr(c, name))
 CHECK = {'swing': swing, 'fireball': fireball, 'flash': flash, 'ball': ball, 'escape': escape}

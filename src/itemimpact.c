@@ -49,12 +49,17 @@ static void trial_end(void) {
 
 // The numbers the combat code reads, from the values update_char() made.
 static void trial_read(int cn, int has_fists, struct impact_fighter *f) {
+    int fists;
+
     update_char(cn);
+    fists = has_fists ? fist_weapon_value(cn) : 0; // update_char() leaves it out without CF_PLAYER
 
     f->offense = ch[cn].value[0][V_OFFENSE];
     f->defense = ch[cn].value[0][V_DEFENSE];
     f->surround = get_surround_attack_skill(cn);
-    f->weapon = ch[cn].value[0][V_WEAPON] + (has_fists ? fist_weapon_value(cn) : 0); // update_char() leaves it out without CF_PLAYER
+    f->weapon = ch[cn].value[0][V_WEAPON] + fists;
+    f->held = held_weapon_value(cn) + fists;
+    f->level = ch[cn].level;
     f->armor = ch[cn].value[0][V_ARMOR];
     f->speed = ch[cn].value[0][V_SPEED];
     // rage grows by a twentieth of what's missing with every swing, so in

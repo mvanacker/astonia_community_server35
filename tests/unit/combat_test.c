@@ -387,6 +387,8 @@ int main(void) {
             rec("damage", "%d %d %d", a, b, combat_hit_damage(a, b));
             n++;
         }
+    for (a = 0; a <= 2140; a += 107)
+        for (b = 0; b <= 120; b += 5) rec("weapon_against", "%d %d %d", a, b, combat_weapon_against(300 + a, a, b));
     for (a = 0; a <= 60000; a += 1733)
         for (b = 0; b <= 600; b += 23)
             for (c = 1; c <= 20; c += 9)

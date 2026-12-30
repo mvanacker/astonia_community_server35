@@ -19,6 +19,8 @@ struct impact_fighter {
     int defense; // V_DEFENSE
     int surround; // surround-hit attack value (get_surround_attack_skill), 0 = no surround hits
     int weapon; // V_WEAPON
+    int held; // the part of it that is in the hand (held_weapon_value)
+    int level;
     int armor; // V_ARMOR
     int speed; // V_SPEED
     int rage; // ch.rage during a sustained fight (POWERSCALE units), 0 without rage

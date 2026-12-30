@@ -64,7 +64,7 @@ double impact_dps(const struct impact_fighter *att, int attack, const struct imp
     double per_swing;
 
     per_swing = impact_hit_percent(attack, att->rage, def->defense, def->rage, position_bonus) / 100.0 *
-        impact_hit_damage(att->weapon, def->armor);
+        impact_hit_damage(combat_weapon_against(att->weapon, att->held, def->level), def->armor);
 
     return per_swing * TICKS / impact_swing_ticks(att->speed);
 }

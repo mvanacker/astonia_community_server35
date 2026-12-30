@@ -245,7 +245,7 @@ def fight(p, foes, rng):
             for n, d in enumerate([aim] + [x for x in close if x is not aim][:3]):
                 off = (s['offense'] if not n else p.surround) + skill
                 if n and not s.get('surround'): break
-                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(s['weapon'], roll(), d.s['armor'])
+                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(k.weapon_against(s['weapon'], s['held'], d.level), roll(), d.s['armor'])
         elif pact == 'ring':
             for d in close: d.hp -= k.fireball_hit(s['fire'], d.s['immunity'], d.s['armor'], True)
             pblock = now + TICKS
@@ -456,7 +456,7 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
 def ceiling(level, pent, missions='linear'):
     """Kills and exp per hour of somebody who kills everything with one blow and never needs rest: what walking,
     touching and respawns allow."""
-    s = dict(hp=9999, mana=0, endurance=9999, offense=9999, defense=9999, weapon=99999, armor=9999, speed=200, surround=9999, fight=9999, immunity=9999)
+    s = dict(hp=9999, mana=0, endurance=9999, offense=9999, defense=9999, weapon=99999, held=0, armor=9999, speed=200, surround=9999, fight=9999, immunity=9999)
     return simulate('warrior', s, level, pent, 'normal', 8.0, missions, 1, dict(loot=0.3, active=1.0))
 
 

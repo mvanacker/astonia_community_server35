@@ -11,6 +11,7 @@
 
 #include "server.h"
 #include "btrace.h"
+#include "combat.h"
 #include "impact.h"
 
 static int failed;
@@ -108,6 +109,20 @@ static void test_hand_checked(void) {
     CHECK_EQ((int)(3 * 0.49 * 2050 * 1.5 + 0.5), r.dealt);
 }
 
+// A weapon counts in proportion to the usual one of the target's level.
+static void test_weapon_against(void) {
+    static const int usual[][2] = {{1, 10}, {6, 10}, {10, 22}, {25, 51}, {50, 94}, {60, 104}, {120, 104}}; // level, points
+    int n, level;
+
+    for (n = 0; n < (int)(sizeof(usual) / sizeof(usual[0])); n++) {
+        level = usual[n][0];
+        CHECK_EQ(500 + 300, combat_weapon_against(usual[n][1] * 20 + 300, usual[n][1] * 20, level)); // the usual weapon: 25 points, and Strength in full
+        CHECK_EQ(250, combat_weapon_against(usual[n][1] * 10, usual[n][1] * 10, level)); // half of it
+        CHECK_EQ(1000, combat_weapon_against(usual[n][1] * 60, usual[n][1] * 60, level)); // never more than 50 points
+        CHECK_EQ(446, combat_weapon_against(446, 0, level)); // a monster's weapon spell
+    }
+}
+
 static void test_monotonic(void) {
     struct impact_fighter a = base_fighter(), b = base_fighter();
     struct impact_result r;
@@ -169,6 +184,7 @@ static void test_monotonic(void) {
 
 int main(void) {
     test_hand_checked();
+    test_weapon_against();
     test_monotonic();
 
     if (failed) {

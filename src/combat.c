@@ -35,6 +35,20 @@ int combat_hit_chance(int diff) {
     return skilldiff2percent(diff / 3);
 }
 
+// Weapon value of a hit on someone of this level. Astonia 3's weapons reach
+// from 8 to 107 points, while life and armor are those of 3.5, whose weapons
+// all have about 25. So what is in the hand (held, a part of weapon) counts
+// in proportion to the usual weapon of the target's level: that one hits like
+// 25 points, one twice as good like 50, and that is the most. Strength and
+// spells count in full. All in V_WEAPON units, 20 per point.
+int combat_weapon_against(int weapon, int held, int level) {
+    int usual; // hundredths of a point: 10 up to level 6, 22 at 10, 51 at 25, 94 at 50, 104 from 56 on
+
+    if (held <= 0) return weapon;
+    usual = max(1000, min(min(320 * level - 1000, 800 + 172 * level), 10400));
+    return weapon - held + min(1000, held * 2500 / usual);
+}
+
 // Damage of a hit before armor, in POWERSCALE units, given the 3d6 roll.
 int combat_hit_damage(int weapon, int roll3d6) {
     int dam = weapon * POWERSCALE / 20 + roll3d6 * POWERSCALE;

@@ -24,7 +24,7 @@ The search is branch and bound with proof: "proven best" means no other spread o
 ## Assumptions, all editable
 - **Gear** (`--gear`): `max`, the default, fills eleven slots with the highest mods the level may wear, gold enhanced (works at 120%). `typical` (70% of that, quality as found) and `drops` (only the six slots whose items drop with mods) are guesses. Finer: `--slots`, `--strength`, `--eff`, `--item-max`.
 - Items only carry the stat combinations of `special_item.c` (`--any-combo` lifts that). All mods on one item are equal, because orbs raise them together. No potions: they count inside the same 50% cap, so they add nothing on top of maxed gear.
-- Weapons are mithril, of the highest tier the raised weapon skill allows (tier 1 at 1, tier 2 at 10, tier 10 at 90); `hand` fights with bare hands. The search itself doesn't see the steps: to train for the next weapon, demand it, or raise it with `next`.
+- Weapons are mithril, of the highest tier the raised weapon skill allows (tier 1 at 1, tier 2 at 10, tier 10 at 90); `hand` fights with bare hands. A weapon hits in proportion to the usual one of the target's level (`combat.weapon_against`), so 25 points against somebody of your level is about normal. The search itself doesn't see the steps: to train for the next weapon, demand it, or raise it with `next`.
 - Metal armor is the heaviest of the best quality; `--armor light` trades 4.5 armor for 89 speed points.
 - A character is arch from level 25 on (`--no-arch`), and has the exp of the start of the level (`--exp end`, or a number).
 - `--survive` counts hits that land, without Rage.

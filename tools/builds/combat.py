@@ -40,6 +40,7 @@ MELEE HIT
   melee_diff(offense, defense, rage_att=0, rage_def=0, position=0,
              dark_att=False, dark_def=False, terrain_att='none',
              terrain_def='none') -> int
+  weapon_against(weapon, held, level) -> int       what a weapon is worth against that level
   hit_damage_raw(weapon, roll3d6) -> int           before armor, before / 10
   after_armor_raw(dam, armor, armordiv, armorper) -> int
   shield_absorb_raw(dam, shield_raw, shieldper) -> int
@@ -299,6 +300,17 @@ def melee_diff(offense, defense, rage_att=0, rage_def=0, position=0, dark_att=Fa
     return vcn - vco
 
 
+def weapon_against(weapon, held, level):
+    """combat.c combat_weapon_against: V_WEAPON for a hit on someone of this level; held = the part of it in the hand."""
+    if held <= 0: return weapon
+    usual = max(1000, min(320 * level - 1000, 800 + 172 * level, 10400))
+    return weapon - held + min(1000, _div(held * 2500, usual))
+
+
+def _weapon(att, dfn):
+    return weapon_against(att.get('weapon', 0), att.get('held', 0), dfn.get('level', 0))
+
+
 def hit_damage_raw(weapon, roll3d6):
     """combat.c combat_hit_damage, before armor and before / ATTACK_DIV."""
     return max(0, _div(weapon * POWERSCALE, 20) + roll3d6 * POWERSCALE)
@@ -347,7 +359,7 @@ def melee_dps(att, dfn, position=0, attack=None, mode='normal'):
     attack: another attack value, such as att['surround'] for a neighbour."""
     offense = att.get('offense', 0) if attack is None else attack
     diff = melee_diff(offense, dfn.get('defense', 0), rage_full_raw(att), rage_full_raw(dfn), position)
-    return (hit_percent(diff) / 100.0 * melee_hit_avg(att.get('weapon', 0), dfn.get('armor', 0))
+    return (hit_percent(diff) / 100.0 * melee_hit_avg(_weapon(att, dfn), dfn.get('armor', 0))
             * TICKS / action_ticks(att.get('speed', 0), mode, 'attack'))
 
 
@@ -719,7 +731,7 @@ def melee_time_to_kill(att, dfn, position=0, mode='normal'):
     """Expected seconds: average hits needed over the hit chance, back to back swings, full rage."""
     diff = melee_diff(att.get('offense', 0), dfn.get('defense', 0), rage_full_raw(att), rage_full_raw(dfn), position)
     hits = hits_to_kill(dfn['hp'], _shield_raw(dfn) / POWERSCALE,
-                        melee_hit_avg(att.get('weapon', 0), dfn.get('armor', 0)), HURT['melee'][2])
+                        melee_hit_avg(_weapon(att, dfn), dfn.get('armor', 0)), HURT['melee'][2])
     if hits is None:
         return None
     return hits * 100 / hit_percent(diff) * action_ticks(att.get('speed', 0), mode, 'attack') / TICKS

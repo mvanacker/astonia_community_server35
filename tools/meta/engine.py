@@ -16,6 +16,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'builds'))
 import character as c  # noqa: E402
+from combat import weapon_against  # noqa: E402
 
 V = c.V
 ROWS = 13
@@ -82,6 +83,8 @@ def table(cls, r, gear, level, weapon, fixed):
         g = dict(gear)
         for a in ('wis', 'int', 'agi', 'str'): g[V[a]] = g.get(V[a], 0) - k
         f = c.finals(cls, r, g, bless, level, weapon, fixed)
+        if fixed.get(V['weapon']) == c.BEST:  # everybody is of the same level
+            f[V['weapon']] = weapon_against(f[V['weapon']], c.held_weapon(weapon, r.get(V[weapon], 0), f[V[weapon]]), level)
         row = [f.get(V[s], 0) for s in STATS]
         if row[-1]: row[-1] = f[V[weapon]] + 2 * f[V['surround']] - 20
         out += row

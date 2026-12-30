@@ -11,6 +11,7 @@ int create_char_nr(int tmp, int tmpa);
 int create_char(char *name, int tmpa);
 void update_char(int cn);
 int fist_weapon_value(int cn);
+int held_weapon_value(int cn);
 int alloc_char(void);
 void free_char(int cn);
 int alloc_char_detached(void);

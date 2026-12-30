@@ -1763,6 +1763,17 @@ int fist_weapon_value(int cn) {
     return weaponrule_fists(ch[cn].value[0][V_HAND]);
 }
 
+// The part of V_WEAPON that is in the hand: the weapon, or a player's fists.
+int held_weapon_value(int cn) {
+    int in = ch[cn].item[WN_RHAND], n, held = 0;
+
+    if (in)
+        for (n = 0; n < MAXMOD; n++)
+            if (it[in].mod_index[n] == V_WEAPON) held += it[in].mod_value[n];
+    if (ch[cn].flags & CF_PLAYER) held += fist_weapon_value(cn);
+    return held;
+}
+
 int destroy_items(int cn) {
     int n, in;
 
