@@ -449,7 +449,7 @@ static int deliver_graves(int cID, struct depot_ppd *depot) {
 
     while ((row = mysql_fetch_row(result))) {
         len = mysql_fetch_lengths(result);
-        if (!row[0] || !row[1] || !row[2] || atoi(row[2]) != SAVE_VERSION || len[1] != sizeof(struct item)) {
+        if (!row[0] || !row[1] || !row[2] || atoi(row[2]) < SAVE_ITEM_VERSION || atoi(row[2]) > SAVE_VERSION || len[1] != sizeof(struct item)) {
             elog("deliver_graves: cannot read grave item %s for cID %d (version %s), kept", row[0] ? row[0] : "?", cID, row[2] ? row[2] : "?");
             continue;
         }

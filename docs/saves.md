@@ -21,6 +21,21 @@ The build fails on the `_Static_assert`s in `src/save.c` as soon as either struc
 2. Add the migration from the previous version to `migrations[]` in `save.c`: it gets the old blobs and rewrites them in place (reallocate if they grow).
 3. Add a test for it to `tests/unit/save_test.c` with a blob in the old layout.
 
+## Changing persistent player data
+
+The `ppd` records have no size check at login: `set_data()` grows a record that is too short with zeros. Adding fields at the end is therefore safe. Moving, removing or reinterpreting fields needs a new version and a migration, written against frozen copies of the old and new layout. Pin the current struct to the newest copy with a `_Static_assert`, as `struct military_ppd` does.
+
+| Version | Change |
+|---|---|
+| 1 | the 3.5 layout |
+| 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain so far |
+
+`SAVE_ITEM_VERSION` is the oldest version whose `struct item` equals today's. Items kept in the `graves` table carry the version they were written with and are delivered if it is not older than that.
+
+A character saved by a newer version cannot log in on an older server, so going back to an older server after an update with a new version needs the database backup from before it.
+
+## Same size, other meaning
+
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
 ## Not covered yet

@@ -255,6 +255,7 @@ class Client:
         self.mirror = None
         self.protocol = None
         self.gold = None
+        self.exp = None
         self.hp = None
         self.items = {}
         self.citem = None  # item held on the mouse cursor: (sprite, flags) or None
@@ -478,6 +479,8 @@ class Client:
             self.values[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_GOLD:
             self.gold = struct.unpack_from("<I", buf, p + 1)[0]
+        elif c == SV_EXP:
+            self.exp = struct.unpack_from("<I", buf, p + 1)[0]
         elif c == SV_SETHP:
             self.hp = struct.unpack_from("<h", buf, p + 1)[0]
         elif c == SV_SETITEM:

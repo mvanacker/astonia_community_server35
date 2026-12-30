@@ -194,6 +194,20 @@ int main(void) {
     expect("oldest forgotten", exp_got[11], 0);
     expect("newest counted", exp_got[11 + KILLSHARE_SLOTS + 1] > 0, 1);
 
+    // a governor's mission counts a monster once, for who did most of it
+    reset();
+    make(MON, 0, 40, 10), make(A, 1, 35, 11), make(B, 1, 35, 12), make(NPC, 0, 40, 12);
+    expect("no damage known: the killer", killshare_most(MON, B), B);
+    killshare_record(MON, A, 5000);
+    killshare_record(MON, B, 5000);
+    expect("a draw: the killer", killshare_most(MON, A), A);
+    expect("a draw: the killer, the other way round", killshare_most(MON, B), B);
+    killshare_record(MON, A, 1);
+    expect("the last hit is not enough", killshare_most(MON, B), A);
+    expect("an NPC takes the last hit", killshare_most(MON, NPC), A);
+    ch[A].x = 100;
+    expect("gone: the next one", killshare_most(MON, B), B);
+
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

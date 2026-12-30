@@ -24,6 +24,8 @@
 #include "military.h"
 #include "chat.h"
 #include "statistics.h"
+#include "strbuf.h"
+#include "telemetry.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -68,14 +70,8 @@ struct qa qa[] = {
     {{"what", "is", "your", "name", NULL}, NULL, 1},
     {{"who", "are", "you", NULL}, NULL, 1},
     {{"repeat", NULL}, NULL, 2},
-    {{"favor", NULL}, NULL, 3},
-    {{"small", NULL}, NULL, 4},
-    {{"medium", NULL}, NULL, 5},
-    {{"big", NULL}, NULL, 6},
-    {{"huge", NULL}, NULL, 7},
-    {{"vast", NULL}, NULL, 8},
-    {{"pay", NULL}, NULL, 9},
     {{"mission", NULL}, NULL, 10},
+    {{"another", NULL}, NULL, 10},
     {{"very", "easy", NULL}, NULL, 11},
     {{"easy", NULL}, NULL, 12},
     {{"normal", NULL}, NULL, 13},
@@ -84,17 +80,25 @@ struct qa qa[] = {
     {{"impossible", NULL}, NULL, 16},
     {{"insane", NULL}, NULL, 17},
     {{"failed", NULL}, NULL, 18},
+    {{"end", NULL}, NULL, 18},
+    {{"end", "mission", NULL}, NULL, 18},
+    {{"stop", NULL}, NULL, 18},
     {{"hear", NULL}, NULL, 19},
+    {{"progress", NULL}, NULL, 19},
     {{"reset", NULL}, NULL, 20},
     {{"promote", NULL}, NULL, 21},
-    {{"finish", NULL}, NULL, 22}};
+    {{"finish", NULL}, NULL, 22},
+    {{"level", NULL}, NULL, 23},
+    {{"levels", NULL}, NULL, 23}};
 
 void lowerstrcpy(char *dst, char *src) {
     while (*src) *dst++ = tolower(*src++);
     *dst = 0;
 }
 
-int analyse_text_driver(int cn, int type, char *text, int co) {
+// Returns an answer code: those of qa[], or 24 with *count and *level set
+// if he named a number of demons or their level.
+int analyse_text_driver(int cn, int type, char *text, int co, int *count, int *level) {
     char word[256];
     char wordlist[20][256];
     int n, w, q;
@@ -159,18 +163,14 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
                     default:
                         return qa[q].answer_code;
                     }
-                break;
+                return 42;
             }
         }
+        if (mission_words(wordlist, w, count, level)) return 24;
     }
 
     return 42;
 }
-
-struct military_master_data {
-    int current_victim;
-    int last_save;
-};
 
 static char *diff_name[7] = {
     "very easy",
@@ -181,189 +181,113 @@ static char *diff_name[7] = {
     "impossible",
     "insane"};
 
-int maxpentlevel = 102;
-
-// base mission - must generate a mission all the time
-void generate_demon_mission(int lvl, struct military_ppd *ppd) {
-    int step;
-
-    if (lvl < 20) step = 1;
-    else if (lvl < 50) step = 2;
-    else step = 3;
-
-    ppd->mis[0].type = 1; // slay pent demon
-    ppd->mis[0].opt1 = 75 + RANDOM(126); // 75 to 200 of them
-    ppd->mis[0].opt2 = min(maxpentlevel, lvl - step * 3); // at level lvl-3
-    ppd->mis[0].pts = 7; // worth one military point
-    ppd->mis[0].exp = ppd->mis[0].opt1 * ppd->mis[0].opt2; // number of demons * demonlevel / 2
-
-    ppd->mis[1].type = 1;
-    ppd->mis[1].opt1 = 75 + RANDOM(126);
-    ppd->mis[1].opt2 = min(maxpentlevel, lvl - step * 2);
-    ppd->mis[1].pts = 8;
-    ppd->mis[1].exp = ppd->mis[1].opt1 * ppd->mis[1].opt2;
-
-    ppd->mis[2].type = 1;
-    ppd->mis[2].opt1 = 75 + RANDOM(126);
-    ppd->mis[2].opt2 = min(maxpentlevel, lvl - step * 1);
-    ppd->mis[2].pts = 9;
-    ppd->mis[2].exp = ppd->mis[2].opt1 * ppd->mis[2].opt2;
-
-    ppd->mis[3].type = 1;
-    ppd->mis[3].opt1 = 75 + RANDOM(126);
-    ppd->mis[3].opt2 = min(maxpentlevel, lvl + step * 0);
-    ppd->mis[3].pts = 10;
-    ppd->mis[3].exp = ppd->mis[3].opt1 * ppd->mis[3].opt2;
-
-    ppd->mis[4].type = 1;
-    ppd->mis[4].opt1 = 75 + RANDOM(126);
-    ppd->mis[4].opt2 = min(maxpentlevel, lvl + step * 1);
-    ppd->mis[4].pts = 11;
-    ppd->mis[4].exp = ppd->mis[4].opt1 * ppd->mis[4].opt2;
-
-    ppd->mis[5].type = 1;
-    ppd->mis[5].opt1 = 75 + RANDOM(126);
-    ppd->mis[5].opt2 = min(maxpentlevel, lvl + step * 2);
-    ppd->mis[5].pts = 12;
-    ppd->mis[5].exp = ppd->mis[5].opt1 * ppd->mis[5].opt2;
-
-    ppd->mis[6].type = 1;
-    ppd->mis[6].opt1 = 75 + RANDOM(126);
-    ppd->mis[6].opt2 = min(maxpentlevel, lvl + step * 3);
-    ppd->mis[6].pts = 13;
-    ppd->mis[6].exp = ppd->mis[6].opt1 * ppd->mis[6].opt2;
-}
-
-// additional misison - may overwrite one or more
-void generate_mine_mission(int lvl, struct military_ppd *ppd) {
-    double level;
-
-    level = min(maxpentlevel, lvl);
-    level = level / 10.0;
-
-    // starts at level 12, open end
-    switch (RANDOM(5)) {
-    case 0:
-        if (lvl < 12) break;
-        ppd->mis[0].type = 3; // find silver
-        ppd->mis[0].opt1 = (int)((10 + RANDOM(11)) * level);
-        ppd->mis[0].opt2 = 0; // no option
-        ppd->mis[0].pts = 1; // worth one military point
-        ppd->mis[0].exp = ppd->mis[0].opt1;
-        break;
-
-    case 1:
-        if (lvl < 12) break;
-        ppd->mis[1].type = 3; // find silver
-        ppd->mis[1].opt1 = (int)((50 + RANDOM(51)) * level);
-        ppd->mis[1].opt2 = 0; // no option
-        ppd->mis[1].pts = 2; // worth 2 military points
-        ppd->mis[1].exp = ppd->mis[1].opt1;
-        break;
-
-    case 2:
-        if (lvl < 12) break;
-        ppd->mis[2].type = 3; // find silver
-        ppd->mis[2].opt1 = (int)((250 + RANDOM(251)) * level);
-        ppd->mis[2].opt2 = 0; // no option
-        ppd->mis[2].pts = 4; // worth 4 military points
-        ppd->mis[2].exp = ppd->mis[2].opt1;
-        break;
-
-    case 3:
-        lvl++;
-        if (lvl < 12) break;
-        ppd->mis[3].type = 3; // find silver
-        ppd->mis[3].opt1 = (int)((1000 + RANDOM(1001)) * level);
-        ppd->mis[3].opt2 = 0; // no option
-        ppd->mis[3].pts = 10; // worth 10 military points
-        ppd->mis[3].exp = ppd->mis[3].opt1; // normal experience worth
-        break;
-
-    case 4:
-        lvl += 2;
-        if (lvl < 12) break;
-        ppd->mis[4].type = 3; // find silver
-        ppd->mis[4].opt1 = (int)((2000 + RANDOM(2001)) * level);
-        ppd->mis[4].opt2 = 0; // no option
-        ppd->mis[4].pts = 25; // worth 25 military points
-        ppd->mis[4].exp = ppd->mis[4].opt1;
-        break;
-    }
-}
-
-void generate_mission(int cn, struct military_ppd *ppd) {
-    int lvl, rank;
+// Ask him how many demons he wants to slay, of the level he chose.
+static void offer_mission(int cn, int co, struct military_ppd *ppd) {
+    char buf[256];
+    int n, len = 0, rank;
 
     // adjust military exp for rank if the player gained a rank elsewhere
-    rank = get_army_rank_int(cn);
+    rank = get_army_rank_int(co);
     if (rank * rank * rank > ppd->military_pts) ppd->military_pts = rank * rank * rank;
+    army_promotion(cn, co); // points from before there were ranks above Warlord
 
-    lvl = cbrt(ppd->military_pts) * 5 + 5;
-    if (lvl < 7) lvl = 7;
+    ppd->pick_level = mission_clamp(ppd->pick_level ? ppd->pick_level : ch[co].level, ch[co].level);
+    ppd->offered = 1;
 
-    generate_demon_mission(lvl, ppd);
+    for (n = 0; n < MISSION_LENGTH_CNT; n++) len = sapp(buf, ASIZE(buf), len, "%s\260c4%d\260c0", !n ? "" : n == MISSION_LENGTH_CNT - 1 ? " or "
+                                                                                                                                        : ", ",
+                                                        mission_length[n]);
 
-    ppd->mission_yday = yday + 1;
+    say(cn, "I need demons slain in the Pentagram Quest, %s, and I pay the same for every one of them: %d experience for a level %d demon, and %d military points for a hundred. How many will you take on: %s? You may also ask for demons of another \260c4level\260c0.",
+        ch[co].name, ppd->pick_level * MISSION_EXP_PERCENT / 100, ppd->pick_level, MISSION_POINTS, buf);
 }
 
-void offer_missions(int cn, int co, struct military_ppd *ppd) {
-    int n;
+static void offer_levels(int cn, int co) {
+    char buf[512];
+    int n, len = 0;
 
-    for (n = 0; n < 7; n++) {
+    for (n = 0; n < 7; n++) len = sapp(buf, ASIZE(buf), len, "%s\260c4%s\260c0 (%d)", n ? ", " : "", diff_name[n], mission_difficulty(n, ch[co].level));
 
-        switch (ppd->mis[n].type) {
-        case 1:
-            say(cn, "I have an \260c4%s\260c0 mission for you, %s. It is to slay %d level %d demons in the Pentagram Quest.",
-                diff_name[n],
-                ch[co].name,
-                ppd->mis[n].opt1,
-                ppd->mis[n].opt2);
-            break;
-        case 2:
-            say(cn, "I have an \260c4%s\260c0 mission for you, %s. It is to slay %d level %d ratlings in the Sewers.",
-                diff_name[n],
-                ch[co].name,
-                ppd->mis[n].opt1,
-                ppd->mis[n].opt2);
-            break;
-        case 3:
-            say(cn, "I have an \260c4%s\260c0 mission for you, %s. It is to find %d units of silver in the Mine.",
-                diff_name[n],
-                ch[co].name,
-                ppd->mis[n].opt1);
-            break;
-        }
-    }
+    say(cn, "I can send you against demons from level %d to %d, %s: %s. Or name one yourself, like \260c4level %d\260c0.",
+        mission_low(ch[co].level), mission_high(ch[co].level), ch[co].name, buf, mission_clamp(ch[co].level, ch[co].level));
 }
 
-void display_mission(int cn, int co, int nr, struct military_ppd *ppd) {
-    switch (ppd->mis[nr].type) {
-    case 1:
-        say(cn, "Your mission is to slay %d level %d demons in the Pentagram Quest.",
-            ppd->mis[nr].opt1,
-            ppd->mis[nr].opt2);
-        break;
-    case 2:
-        say(cn, "Your mission is to slay %d level %d ratlings in the Sewers.",
-            ppd->mis[nr].opt1,
-            ppd->mis[nr].opt2);
-        break;
-    case 3:
-        say(cn, "Your mission is to find %d units of silver in the Mine.",
-            ppd->mis[nr].opt1);
-        break;
+static void display_mission(int cn, struct military_ppd *ppd) {
+    say(cn, "Your mission is to slay %d level %d demons in the Pentagram Quest. You have slain %d, %d to go. You can \260c4end\260c0 it any time and get paid for those you have slain.",
+        ppd->mis.count, ppd->mis.level, ppd->mis.done, ppd->mis.count - ppd->mis.done);
+}
+
+static void take_mission(int cn, int co, struct military_ppd *ppd, int count) {
+    bzero(&ppd->mis, sizeof(ppd->mis));
+    ppd->mis.count = count;
+    ppd->mis.level = ppd->pick_level;
+    ppd->mis.points = MISSION_POINTS;
+    ppd->mis.started = realtime;
+    ppd->offered = 0;
+
+    dlog(co, 0, "took mission: %d level %d demons", count, ppd->mis.level);
+    display_mission(cn, ppd);
+}
+
+// Pay for the demons he has slain, all of them or not, and clear the mission.
+static void pay_mission(int cn, int co, struct military_ppd *ppd) {
+    struct mission mis = ppd->mis;
+    struct mission_reward r;
+    char money[80] = "";
+
+    bzero(&ppd->mis, sizeof(ppd->mis));
+    if (!mis.done) {
+        say(cn, "You haven't slain a single one of them, %s. I'll remove that mission from your record. Would you like to get another \260c4mission\260c0?", ch[co].name);
+        return;
     }
+
+    mission_pay(&mis, ch[co].prof[P_MERCENARY], &ppd->points_rest, &ppd->pay_rest, &r);
+
+    tel("mission", "id=%d lvl=%d demon=%d done=%d count=%d secs=%d exp=%d pts=%d pay=%d",
+        ch[co].ID, ch[co].level, mis.level, mis.done, mis.count, mis.started ? realtime - mis.started : -1, r.exp, r.points, r.pay);
+
+    if (r.pay) {
+        ch[co].gold += r.pay;
+        stats_update(co, 0, r.pay);
+        ch[co].flags |= CF_ITEMS;
+        snprintf(money, sizeof(money), ", and %.2fG for a mercenary", r.pay / 100.0);
+    }
+    say(cn, "%s, %s. %d of %d demons slain: that is %d experience and %d military points%s. Would you like \260c4another\260c0 mission?",
+        mission_solved(&mis) ? "Well done" : "Fair enough", ch[co].name, mis.done, mis.count, r.exp, r.points, money);
+
+    dlog(co, 0, "mission paid: %d of %d level %d demons, %d exp, %d military pts, %d silver", mis.done, mis.count, mis.level, r.exp, r.points, r.pay);
+    give_exp_bonus(co, r.exp);
+    ppd->normal_exp += r.exp;
+    ppd->military_pts += r.points;
+    army_promotion(cn, co);
+}
+
+// Whether he can be offered a mission now; tells him why not.
+static int may_offer(int cn, int co, struct military_ppd *ppd) {
+    if (ppd->mis.count) {
+        say(cn, "You already have a mission, %s. Would you like to \260c4hear\260c0 it again, or to \260c4end\260c0 it?", ch[co].name);
+        return 0;
+    }
+    if (!get_army_rank_int(co)) {
+        say(cn, "But you don't even belong to the army, %s. Talk to Seymour about enrollment.", ch[co].name);
+        return 0;
+    }
+    return 1;
+}
+
+static int pick_level(int cn, int co, struct military_ppd *ppd, int level) {
+    if (level != mission_clamp(level, ch[co].level)) {
+        say(cn, "I can only send you against demons from level %d to %d, %s.", mission_low(ch[co].level), mission_high(ch[co].level), ch[co].name);
+        return 0;
+    }
+    ppd->pick_level = level;
+    return 1;
 }
 
 void military_master_driver(int cn, int ret, int lastact) {
-    struct military_master_data *dat;
     struct military_ppd *ppd;
-    int co, res, n, rank, pts;
+    int co, res, count = 0, level = 0;
     struct msg *msg, *next;
-
-    dat = set_data(cn, DRD_MILITARYMASTER, sizeof(struct military_master_data));
-    if (!dat) return; // oops...
 
     // loop through our messages
     for (msg = ch[cn].msg; msg; msg = next) {
@@ -387,11 +311,8 @@ void military_master_driver(int cn, int ret, int lastact) {
                 continue;
             }
             if (ppd->master_state == 0) {
-                if (ppd->took_mission) {
-                    say(cn, "Ah, hello %s. Any luck with your mission? Or would you like to \260c4hear\260c0 it again? Or have you \260c4failed\260c0 to complete it?", ch[co].name);
-                    ppd->master_state = 2;
-                } else if (ppd->solved_yday == yday + 1) {
-                    say(cn, "I don't have another mission for you today, %s.", ch[co].name);
+                if (ppd->mis.count) {
+                    say(cn, "Ah, hello %s. Any luck with your mission? Would you like to \260c4hear\260c0 it again, or to \260c4end\260c0 it?", ch[co].name);
                     ppd->master_state = 2;
                 } else if (get_army_rank_int(co)) {
                     say(cn, "Hello, %s. I might have a \260c4mission\260c0 for you.", ch[co].name);
@@ -404,44 +325,7 @@ void military_master_driver(int cn, int ret, int lastact) {
                 say(cn, "Hello again, %s. I might have a \260c4mission\260c0 for you.", ch[co].name);
                 ppd->master_state = 2;
             }
-            if (ppd->solved_mission) {
-                ppd->solved_mission = 0;
-                ppd->solved_yday = ppd->took_yday;
-                ppd->took_yday = 0;
-                n = ppd->took_mission - 1;
-                ppd->took_mission = 0;
-                give_exp_bonus(co, ppd->mis[n].exp);
-
-                if (ch[co].prof[P_MERCENARY]) {
-                    int pay;
-
-                    pay = (ppd->mis[n].exp / 5 + 2000) * ch[co].prof[P_MERCENARY] / 6;
-                    ch[co].gold += pay;
-                    stats_update(co, 0, pay);
-                    ch[co].flags |= CF_ITEMS;
-                    say(cn, "Well done, %s. You've solved your mission! Your pay is %.2fG.", ch[co].name, pay / 100.0);
-                } else {
-                    say(cn, "Well done, %s. You've solved your mission!", ch[co].name);
-                }
-
-                pts = ppd->mis[n].pts;
-                ppd->military_pts += pts;
-                dlog(co, 0, "mil exp=%d from governor", pts);
-
-                ppd->normal_exp += ppd->mis[n].exp;
-
-                rank = cbrt(ppd->military_pts);
-                if (rank < 25 && rank > get_army_rank_int(co)) {
-                    char buf[256];
-
-                    set_army_rank(co, rank);
-                    say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(co), ch[co].name);
-                    if (get_army_rank_int(co) > 9) {
-                        snprintf(buf, sizeof(buf), "0000000000\260c10Grats: %s is a %s now!", ch[co].name, get_army_rank_string(co));
-                        server_chat(6, buf);
-                    }
-                }
-            }
+            if (mission_solved(&ppd->mis)) pay_mission(cn, co, ppd);
         }
 
         // talk back
@@ -451,27 +335,14 @@ void military_master_driver(int cn, int ret, int lastact) {
                 remove_message(cn, msg);
                 continue;
             }
-            res = analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, msg->dat3);
+            res = analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, msg->dat3, &count, &level);
 
             switch (res) {
             case 2:
                 ppd->master_state = 0;
                 break;
             case 10:
-                if (ppd->took_mission) {
-                    say(cn, "You already have a mission. Would you like to \260c4hear\260c0 it again?");
-                    break;
-                }
-                if (ppd->solved_yday == yday + 1) {
-                    say(cn, "I don't have another mission for you today, %s.", ch[co].name);
-                    break;
-                }
-                if (!get_army_rank_int(co)) {
-                    say(cn, "But you don't even belong to the army, %s. Talk to Seymour about enrollment.", ch[co].name);
-                    break;
-                }
-                if (ppd->mission_yday != yday + 1) generate_mission(co, ppd);
-                offer_missions(cn, co, ppd);
+                if (may_offer(cn, co, ppd)) offer_mission(cn, co, ppd);
                 break;
             case 11:
             case 12:
@@ -480,41 +351,22 @@ void military_master_driver(int cn, int ret, int lastact) {
             case 15:
             case 16:
             case 17:
-                if (ppd->took_mission) {
-                    say(cn, "You already have a mission, %s. Would you like to \260c4hear\260c0 it again?", ch[co].name);
-                    break;
-                }
-                if (ppd->solved_yday == yday + 1) {
-                    say(cn, "I don't have another mission for you today, %s.", ch[co].name);
-                    break;
-                }
-                if (ppd->mission_yday != yday + 1) {
-                    say(cn, "I haven't offered you that kind of mission today, %s.", ch[co].name);
-                    break;
-                }
-                display_mission(cn, co, res - 11, ppd);
-                ppd->took_mission = res - 10;
-                ppd->took_yday = yday + 1;
+                if (!may_offer(cn, co, ppd)) break;
+                ppd->pick_level = mission_difficulty(res - 11, ch[co].level);
+                offer_mission(cn, co, ppd);
                 break;
             case 18:
-                if (!ppd->took_mission) {
-                    say(cn, "But you did not take any \260c4mission\260c0, %s.", ch[co].name);
-                    break;
-                }
-                say(cn, "So, you failed? Well, %s, I'll remove that mission from your record. Would you like to get another \260c4mission\260c0?", get_army_rank_string(co));
-                ppd->took_mission = 0;
+                if (!ppd->mis.count) say(cn, "But you did not take any \260c4mission\260c0, %s.", ch[co].name);
+                else pay_mission(cn, co, ppd);
                 break;
             case 19:
-                if (!ppd->took_mission) {
-                    say(cn, "But you do not have a \260c4mission\260c0 yet, %s.", get_army_rank_string(co));
-                }
-                display_mission(cn, co, ppd->took_mission - 1, ppd);
+                if (!ppd->mis.count) say(cn, "But you do not have a \260c4mission\260c0 yet, %s.", ch[co].name);
+                else display_mission(cn, ppd);
                 break;
             case 20:
                 if (!(ch[co].flags & CF_GOD)) break;
-                ppd->solved_yday = 0;
-                ppd->mission_yday = 0;
-                ppd->took_mission = 0;
+                bzero(&ppd->mis, sizeof(ppd->mis));
+                ppd->pick_level = ppd->offered = 0;
                 break;
             case 21:
                 if (!(ch[co].flags & CF_GOD)) break;
@@ -522,7 +374,21 @@ void military_master_driver(int cn, int ret, int lastact) {
                 break;
             case 22:
                 if (!(ch[co].flags & CF_GOD)) break;
-                ppd->solved_mission = 1;
+                ppd->mis.done = ppd->mis.count;
+                break;
+            case 23:
+                if (may_offer(cn, co, ppd)) offer_levels(cn, co);
+                break;
+            case 24:
+                if (!level && !ppd->offered) break; // just a number, he may be talking to somebody else
+                if (!may_offer(cn, co, ppd)) break;
+                if (level && !pick_level(cn, co, ppd, level)) break;
+                if (count && !mission_valid_length(count)) {
+                    say(cn, "I don't have a mission for %d demons, %s.", count, ch[co].name);
+                    count = 0;
+                }
+                if (!count) offer_mission(cn, co, ppd);
+                else take_mission(cn, co, ppd, count);
                 break;
             }
         }

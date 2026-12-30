@@ -23,7 +23,10 @@ import pentmap as pm
 HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
-MAX_DEMON = 102  # military.c maxpentlevel
+MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 102  # mission.h
+MISSION_POINTS = 0.08  # military points per demon, mission.h
+DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
+RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
 
 ASSUME = {  # name: (value, low, high): what a player does, guesses
     'loot': (1.0, 0.3, 3.0),       # seconds per kill for picking the next target and looting
@@ -31,7 +34,7 @@ ASSUME = {  # name: (value, low, high): what a player does, guesses
     'walk': (1.15, 1.0, 1.5),      # real way / shortest way
     'trip': (300, 120, 600),       # seconds to the governor in Aston and back
     'active': (0.85, 0.7, 1.0),    # share of the hour really spent playing (chat, selling, repairs)
-    'length': (500, 200, 1000),    # demons per mission where the player picks the length ('linear')
+    'length': (400, 50, 400),      # demons per mission where the player picks the length ('linear')
     'potion': (40, 0, 64),         # hp of a healing potion, drunk below 40% hp by the normal and daring player
     'online': (1, 1, 4),           # players in the area: more pentagrams per solve (pents.c set_pent_solve_cnt)
 }
@@ -57,6 +60,12 @@ def demon_levels(pent): return pent * 2 + 5, pent * 2 + 6  # pents.c pent_driver
 
 
 def may_touch(level, pent): return level <= pent * 2 + 18  # pents.c pent_driver
+
+
+def mission_demon(level, pent):
+    """The demon level somebody hunting at this pentagram level asks the governor for, None if he offers neither. mission.c"""
+    clamp = lambda x: max(MISSION_MIN, min(MISSION_MAX, x))
+    return next((d for d in demon_levels(pent)[::-1] if clamp(level - MISSION_BELOW) <= d <= clamp(level + MISSION_ABOVE)), None)
 
 
 def solve_count(rng, online, total):
@@ -251,9 +260,9 @@ def fight(p, foes, rng):
 
 # ----- a stretch of penting -----
 def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None):
-    """One player alone in the area of one pentagram level. missions: 'day' (one per game day of 2 h, military.c
-    solved_yday), 'free' (3.5's missions without that limit), 'linear' (no limit, he picks the length, the pay per
-    demon stays) or None. Returns totals and the exp per hour of each source."""
+    """One player alone in the area of one pentagram level. missions: 'day' (3.5: one per game day of 2 h, 75 to
+    200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
+    limit, he picks the length and a demon level near his own) or None. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
     stats = {'speed': 0, 'offense': 0, **stats}
     a.update(assume or {})
@@ -269,6 +278,9 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     r = dict(kills=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
              walk=0.0, wait=0.0, trip=0.0, uncapped=0)
     low, mission, day_solved, trip_due = [], None, -1, True
+    if missions == 'linear' and not mission_level:
+        mission_level = mission_demon(level, pent)
+        if not mission_level: missions = None
 
     def advance(dt):  # what the timers of the pentagrams did, every 2 to 7 s: pents.c pent_driver
         nonlocal t
@@ -366,6 +378,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         r['exp_mission'] += mission[2] * part
     low.sort()
     h = t / 3600
+    r['points'] = r['exp_mission'] / mission[1] * MISSION_POINTS if missions == 'linear' else r['missions'] * DAY_POINTS
     r['potions'] = p.drunk
     r = {x: v / h if x != 'uncapped' else v / max(1, r['solves']) for x, v in r.items()}
     r['exp'] = sum(v for x, v in r.items() if x.startswith('exp_'))
@@ -457,6 +470,26 @@ def hours_to(data, style, gear, key, marks=(25, 50, 100), start=10):
     return out
 
 
+def rank_hours(data, style='normal', gear='typical', key='linear', start=10):
+    """Hours until each rank for somebody who starts at a level with no points and does nothing else, levelling as he goes."""
+    get = (lambda r: r) if key == 'day' else (lambda r: r[key])
+    at = lambda what: [(lv, mean(data, lv, style, gear, lambda r: get(r)[what])) for lv in LEVELS]
+    curve = {what: [x for x in at(what) if x[1] is not None] for what in ('exp', 'points')}
+
+    def rate(what, level):
+        lo = max([x for x in curve[what] if x[0] <= level], default=curve[what][0])
+        hi = min([x for x in curve[what] if x[0] >= level], default=curve[what][-1])
+        return lo[1] if hi[0] == lo[0] else lo[1] + (hi[1] - lo[1]) * (level - lo[0]) / (hi[0] - lo[0])
+    out, level, exp, points, hours = {}, start, float(start ** 4), 0.0, 0.0
+    while len(out) < RANKS:
+        e, p = rate('exp', level), rate('points', level)
+        dt = min(((level + 1) ** 4 - exp) / e, ((len(out) + 1) ** 3 - points) / p)
+        hours, exp, points = hours + dt, exp + e * dt, points + p * dt
+        if points >= (len(out) + 1) ** 3 - 1e-6: out[len(out) + 1] = (hours, level)
+        if exp >= (level + 1) ** 4 - 1e-6: level += 1
+    return out
+
+
 def table(head, rows):
     rows = [head] + [[str(x) for x in r] for r in rows]
     width = [max(len(r[n]) for r in rows) for n in range(len(head))]
@@ -487,7 +520,7 @@ def show(data):
                              n(r['cap5']), n(r['free']['exp']), f(r['free']['missions'], 1), n(r['linear']['exp']), f(lv / r['exp'], 1) if r['exp'] else '-', f(r['low'])])
             table('level|demon|build|kills|kill exp|pents|solver|missions|exp/h|cap +5|no limit|mis/h|linear|hours|low hp'.split('|'), rows)
     levels = sorted({x['level'] for x in data})
-    for key, name in (('day', "3.5's daily mission"), ('linear', 'unlimited linear missions')):
+    for key, name in (('day', "3.5's daily mission"), ('linear', 'missions now, unlimited and linear')):
         get = (lambda r: r['exp']) if key == 'day' else (lambda r: r[key]['exp'])
         for style in STYLES:
             print(f'Death loss, {style}, warrior and mage averaged (from 80 on warrior), {name}: % of all exp | % of the level that cost so many minutes')
@@ -511,6 +544,9 @@ def show(data):
             h = hours_to(data, style, gear, key)
             rows.append([style, gear, key] + [n(h[x]) for x in (25, 50, 100)])
     table(['style', 'gear', 'missions', 'to 25', 'to 50', 'to 100'], rows)
+    print('Hours to an army rank from level 10 without points, nothing but penting and missions, normal, typical gear')
+    now, old = rank_hours(data), rank_hours(data, key='day')
+    table(['rank', 'points', "3.5's daily mission", 'now', 'level then'], [[n, f'{n ** 3:,}', f'{old[n][0]:,.0f}', f'{now[n][0]:,.0f}', now[n][1]] for n in now if n in (1, 3, 5, 8, 10, 12, 15, 18, 20, 24, 25, 30, 35, 40, 46)])
     ceilings()
 
 

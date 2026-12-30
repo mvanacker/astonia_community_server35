@@ -16,7 +16,7 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
@@ -91,6 +91,13 @@ if ! "$out/preconnect_test"; then
     exit 1
 fi
 echo "PASS area pre-connect"
+
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mission_test" tests/unit/mission_test.c src/mission.c
+if ! "$out/mission_test"; then
+    echo "FAIL governor missions"
+    exit 1
+fi
+echo "PASS governor missions"
 
 # tools/builds/combat.py (the build calculator's formulas) against the real code
 if command -v python3 > /dev/null; then

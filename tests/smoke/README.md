@@ -16,6 +16,8 @@ When the protocol changes, update `astonia_client.py`: its command lengths mirro
 
 The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`) and follows area changes mid-game. The god character Godtest uses that to read the map in Cameron, fight the Wolf in the woods (a live run of the hit rolls), `/goto` Aston and have Maren unlearn a skill.
 
+Governor missions: Godtest gets the military record of a 3.5 save written into the database (save version 1 with a running mission), ends that mission for its share, takes a new one by typing it, slays a demon in Earth Pents and ends it early.
+
 What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on and take it off.
 
 Area pre-connect (docs/protocol.md): Godtest stands next to the step trap from Cameron to Aston, gets the exit hint, opens a view of Aston with its pass (`Viewer` in `astonia_client.py`), checks the view and that no character appeared there, that reused, forged and malformed passes are refused, then steps through and prints how long the view stood in for the real map. `run.sh` checks from the server log that the view was not counted as a player online.

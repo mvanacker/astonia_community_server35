@@ -113,6 +113,99 @@ def worn_items():
     logout(watcher)
 
 
+def old_mission(name, points, level, total, left):
+    """Give a logged-out character the save of a 3.5 server: a Second Lieutenant's
+    military record with a running mission (save version 1, src/save.c)."""
+    rank_id, military_id = 0x81000029, 0x81000047  # DRD_RANK_PPD, DRD_MILITARY_PPD
+    blob = bytes.fromhex(db_value("select hex(ppd) from chars where name='%s'" % name))
+    data = zlib.decompressobj().decompress(blob[12:]) if blob else b""
+    keep, pos = b"", 0
+    while pos < len(data):
+        ID, size = struct.unpack_from("<II", data, pos)
+        if ID not in (rank_id, military_id):
+            keep += data[pos:pos + 8 + size]
+        pos += 8 + size
+    missions = [1, left, level, 10, total * level] * 7  # type, still to slay, level, points, exp
+    military = struct.pack("<43i", 2, points, 0, 0, *missions, 4, 1, 0, 0)
+    data = keep + struct.pack("<III", rank_id, 4, 5) + struct.pack("<II", military_id, len(military)) + military
+    z = zlib.compressobj(1)
+    packed = z.compress(data) + z.flush(zlib.Z_SYNC_FLUSH)
+    blob = struct.pack("<III", 0x84736251, len(data), len(packed)) + packed
+    db_value("update chars set save_version=1, ppd=X'%s' where name='%s'" % (blob.hex(), name))
+
+
+def missions():
+    """The governor's missions (src/military.c, src/mission.c): one from a 3.5
+    save goes on and is ended early for its share, then a new one is taken by
+    typing it, gains a demon in the pentagram area and is ended early too."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    old_mission("Godtest", points=1000, level=40, total=150, left=120)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+
+    def goto(x, y, area):
+        g.say("/goto %d %d %d" % (x, y, area))
+        g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
+        g.pump(1.0)
+
+    def hears(what, timeout=10):
+        return g.wait_for(lambda: any(what in t for t in g.text), timeout)
+
+    def ask(words, answer):
+        g.text.clear()
+        g.say(words)
+        return check(hears(answer), "governor, '%s': '%s' (got %r)" % (words, answer, g.text[-3:]))
+
+    goto(169, 174, 3)
+    require(g.find_character("Governor") is not None, "sees the governor of Aston (at %s)" % ((g.x, g.y),))
+    ask("hear", "slay 150 level 40 demons in the Pentagram Quest. You have slain 30, 120 to go")
+    exp = g.exp
+    ask("end", "30 of 150 demons slain: that is 1200 experience and 2 military points")
+    check(g.wait_for(lambda: g.exp == exp + 1200, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
+    ask("end", "you did not take any")
+
+    ask("mission", "8 military points for a hundred")
+    check(any("promoted to Second Lieutenant" in t for t in g.text), "points from the old save give the rank they are worth")
+    ask("level 102", "I can only send you against demons from level")
+    ask("75", "I don't have a mission for 75 demons")
+    ask("50 level 12", "slay 50 level 12 demons in the Pentagram Quest. You have slain 0, 50 to go")
+    ask("mission", "You already have a mission")
+
+    # one level 12 demon in Earth Pents; whatever else comes along is slain too
+    g.say("/immortal")
+    for v in (6, 14, 18, 5):  # Strength, Hand, Attack, Agility
+        for _ in range(25):
+            g.raise_value(v)
+        g.pump(0.5)
+    g.text.clear()
+    counted = lambda: any("Mission kill, 49 to go" in t for t in g.text)
+    end = time.time() + 240
+    while not counted() and time.time() < end:
+        for x, y in ((142, 3), (158, 3), (166, 7), (183, 7), (139, 3), (154, 3)):
+            goto(x, y, 4)
+            near = [c for c in g.characters() if c["name"] == "Demon" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 8]
+            near.sort(key=lambda c: c["level"] != 12)
+            if near:
+                cn = near[0]["cn"]
+                g.attack(cn)
+                g.wait_for(lambda: counted() or not [c for c in g.characters() if c["cn"] == cn and c["health"]], 40)
+                g.pump(0.5)
+            if counted() or time.time() > end:
+                break
+    check(counted(), "a level 12 demon counts for the mission (got %r)" % g.text[-5:])
+    g.say("/immortal")
+
+    goto(169, 174, 3)
+    ask("progress", "You have slain 1, 49 to go")
+    ask("failed", "1 of 50 demons slain: that is 12 experience and 0 military points")
+    ask("100 level 12", "slay 100 level 12 demons in the Pentagram Quest. You have slain 0, 100 to go")
+    ask("end", "You haven't slain a single one of them")
+    goto(132, 172, 3)
+    logout(g)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -526,6 +619,7 @@ def main():
     except ac.LoginRefused as e:
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
+    missions()
     worn_items()
     daylight(255)
     preconnect()

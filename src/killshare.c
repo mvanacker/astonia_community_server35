@@ -80,3 +80,22 @@ void killshare_award(int victim, int killer) {
 
     for (n = 0; n < cnt; n++) give_exp_bonus(who[n], killshare_split(kill_score(victim, who[n]), cnt));
 }
+
+// The player who did most of the damage to victim, else its killer. A
+// governor's mission counts a monster once, for him: nobody can have the
+// killing done by others and take the last hit.
+int killshare_most(int victim, int killer) {
+    struct killshare *ks;
+    int n, best = killer, dam = 0;
+
+    if (!(ks = get_data(victim, DRD_KILLSHARE, sizeof(struct killshare)))) return killer;
+
+    for (n = 0; n < KILLSHARE_SLOTS; n++) {
+        if (!still_here(victim, &ks->hit[n])) continue;
+        if (ks->hit[n].dam > dam || (ks->hit[n].dam == dam && ks->hit[n].cn == killer)) {
+            best = ks->hit[n].cn;
+            dam = ks->hit[n].dam;
+        }
+    }
+    return best;
+}

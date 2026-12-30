@@ -19,4 +19,5 @@ Open items for the Astonia 4 work on this fork. The plan itself is the roadmap; 
 
 ## Client
 
+- **Ranks above Warlord.** The server has 46 army ranks since the governor's missions have no limit; the community client's list (`_game_rankname` in gui/display.c) ends at Warlord and shows that for everything above. Give both clients the names from `rankname[]` in src/tool.c.
 - **New sounds.** The Unreal client gets the original 3.5 sounds first. Replace them one at a time with fuller versions that keep their character, then add what 3.5 never had: footsteps that depend on the ground, sounds of the place (birds, wind, echo in dungeons), and music only at rare moments.
