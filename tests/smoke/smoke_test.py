@@ -121,15 +121,18 @@ def regeneration():
     g.pump(1.0)
 
     def pace(seconds, home):
-        """Walk up and down without a rest; returns the hp at the start and the end, and the steps."""
+        """Walk up and down without a rest; returns the hp at the start and the end, and the steps.
+        Each order waits until the last walk has ended: run.sh fails on orders that had to wait for a step."""
         hp, steps, at, end, east = g.hp, 0, (g.x, g.y), time.time() + seconds, True
         while time.time() < end:
-            g.move(home[0] + (2 if east else 0), home[1])
+            goal, moved = (home[0] + (2 if east else 0), home[1]), time.time()
+            g.move(*goal)
             east = not east
-            for _ in range(8):
+            while at != goal and time.time() < moved + 1:  # a second without a step: somebody is in the way
                 g.pump(0.05)
                 if (g.x, g.y) != at:
-                    steps, at = steps + 1, (g.x, g.y)
+                    steps, at, moved = steps + 1, (g.x, g.y), time.time()
+            g.pump(0.15)
         return hp, g.hp, steps
 
     g.say("/setskill Godtest Hitpoints 200")  # raises the maximum only: now there is something to regenerate
