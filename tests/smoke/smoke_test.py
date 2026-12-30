@@ -145,12 +145,17 @@ def regeneration():
 
     g.say("/immortal")
     g.pump(0.3)
-    g.say("/goto Wolf")
-    g.pump(1.0)
-    home = (g.x, g.y)
-    check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat")
-    g.pump(0.3)
-    hp, after, steps = pace(12, home)
+    # Godtest hits back by itself and may kill the wolf, which rightly ends the fight: then the next wolf gets its turn
+    for _ in range(5):
+        g.say("/goto Wolf")
+        g.pump(1.0)
+        home = (g.x, g.y)
+        if not check(g.wait_for(lambda: g.combat() == 1, 10), "a wolf comes: in combat"): break
+        g.pump(0.3)
+        n = len(g.ext)
+        hp, after, steps = pace(12, home)
+        if g.combat() == 1 and not [1 for sub, _ in g.ext[n:] if sub == ac.EXT_SV_COMBAT]: break
+        log("the fight ended before the 12 s were over")
     check(steps >= 3 and after <= hp and g.combat() == 1, "walks and doesn't regenerate while it is after us (hp %s -> %s in 12 s and %d steps)" % (hp, after, steps))
 
     g.say("/goto 126 179")
