@@ -548,9 +548,9 @@ def show(data):
             h = hours_to(data, style, gear, key)
             rows.append([style, gear, key] + [n(h[x]) for x in (25, 50, 100)])
     table(['style', 'gear', 'missions', 'to 25', 'to 50', 'to 100'], rows)
-    print('Hours to an army rank from level 10 without points, nothing but penting and missions, normal, typical gear')
+    print('Hours to an army rank from level 10 without points, nothing but penting and missions, normal, typical gear.\nAbove level 90 at the points per hour of level 90, alone he earns none there')
     now, old = rank_hours(data), rank_hours(data, key='day')
-    table(['rank', 'points', "3.5's daily mission", 'now', 'level then'], [[n, f'{n ** 3:,}', f'{old[n][0]:,.0f}', f'{now[n][0]:,.0f}', now[n][1]] for n in now if n in (1, 3, 5, 8, 10, 12, 15, 18, 20, 24, 25, 30, 35, 40, 46)])
+    table(['rank', 'points', "3.5's daily mission", 'now', 'level then'], [[n, f'{n ** 3:,}', f'{old[n][0]:,.0f}', f'{now[n][0]:,.0f}', now[n][1] if now[n][1] < 100 else '100+'] for n in now if n in (1, 3, 5, 8, 10, 12, 15, 18, 20, 24, 25, 30, 35, 40, 46)])
     ceilings()
 
 
