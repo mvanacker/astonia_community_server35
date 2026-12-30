@@ -202,6 +202,44 @@ def missions():
     ask("failed", "1 of 50 demons slain: that is 20 experience and 0 military points")
     ask("100 level 20", "slay 100 level 20 demons in the Pentagram Quest. You have slain 0, 100 to go")
     ask("end", "You haven't slain a single one of them")
+
+    # silver counts only when it comes out of a wall of that part of the Mine; 1 wall in 15 has any, so not every run finds some
+    ask("silver", "I need silver, Godtest, dug by yourself in the level")
+    ask("level 90", "You can dig in these parts of the Mine for me")
+    ask("75 silver level 20", "I don't have a mission for 75 units of silver")
+    ask("200 silver level 20", "dig 200 units of silver in the level 20 part of the Mine. You have dug 0, 200 to go")
+    goto(234, 202, 12)
+    g.say("/immortal")
+    g.text.clear()
+    found = lambda: any("You found" in t and "Silver" in t for t in g.text)
+    opened, end = 0, time.time() + 150
+    while not found() and time.time() < end:
+        golem = g.find_character("Silver Golem")
+        if golem:
+            g.attack(golem["cn"])
+            g.pump(1.0)
+            continue
+        walls = [(abs(x - g.x) + abs(y - g.y), x, y) for x in range(g.x - 8, g.x + 9) for y in range(g.y - 8, g.y + 9)
+                 if (g.tile(x, y) or {}).get("isprite") in range(15070, 15094)]
+        if not walls:
+            break
+        _, x, y = min(walls)
+        g.use(x, y)
+        if g.wait_for(lambda: found() or not g.tile(x, y) or not g.tile(x, y)["isprite"], 6):
+            opened += 1
+    g.pump(0.5)
+    check(opened > 2, "walls of the Mine can be dug away (%d)" % opened)
+    dug = [int(t.split("Mission silver: ")[1].split()[0]) for t in g.text if "Mission silver: " in t]
+    if found():
+        check(dug and 6 <= dug[0] <= 18, "silver from the wall counts for the mission (got %r)" % g.text[-5:])
+    else:
+        log("no silver in %d walls, counting it was not tried" % opened)
+    g.say("/immortal")
+    goto(169, 174, 3)
+    if dug:
+        ask("end", "%d of 200 units of silver dug: that is %d experience and 0 military points" % (dug[0], dug[0] * 5))
+    else:
+        ask("end", "You haven't dug any of it")
     goto(132, 172, 3)
     logout(g)
 

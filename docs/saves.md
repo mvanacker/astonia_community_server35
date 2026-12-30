@@ -28,7 +28,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 | Version | Change |
 |---|---|
 | 1 | the 3.5 layout |
-| 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain so far |
+| 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain or the silver found so far |
 
 `SAVE_ITEM_VERSION` is the oldest version whose `struct item` equals today's. Items kept in the `graves` table carry the version they were written with and are delivered if it is not older than that.
 

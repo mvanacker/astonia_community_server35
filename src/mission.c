@@ -10,6 +10,7 @@
 #include "mission.h"
 
 const int mission_length[MISSION_LENGTH_CNT] = MISSION_LENGTHS;
+const int mission_silver[MISSION_DEPTHS] = MISSION_SILVER;
 
 int mission_low(int level) {
     int low = level - MISSION_BELOW;
@@ -45,59 +46,106 @@ int mission_difficulty(int nr, int level) {
     return mission_clamp(level + (nr - 3) * step, level);
 }
 
-int mission_valid_length(int count) {
+int mission_valid_length(int count, int per) {
     int n;
 
     for (n = 0; n < MISSION_LENGTH_CNT; n++)
-        if (mission_length[n] == count) return 1;
+        if (mission_length[n] * per == count) return 1;
 
     return 0;
 }
 
+// The first and the last part of the Mine stay open to those the limits
+// would leave with nothing, as the weakest and strongest demons do.
+int mission_depth_low(int level) {
+    int low = (level - MISSION_BELOW + 9) / 10 * 10;
+
+    if (low < 10) return 10;
+    if (low > MISSION_DEPTHS * 10) return MISSION_DEPTHS * 10;
+    return low;
+}
+
+int mission_depth_high(int level) {
+    int high = (level + MISSION_ABOVE) / 10 * 10;
+
+    if (high < 10) return 10;
+    if (high > MISSION_DEPTHS * 10) return MISSION_DEPTHS * 10;
+    return high;
+}
+
+int mission_depth_clamp(int depth, int level) {
+    depth = (depth + 5) / 10 * 10;
+    if (depth < mission_depth_low(level)) return mission_depth_low(level);
+    if (depth > mission_depth_high(level)) return mission_depth_high(level);
+    return depth;
+}
+
+// Miners 1 to 8 are the silver golems of level 10 to 80, 9 to 16 the gold
+// golems behind them.
+int mission_mine_depth(int miner) {
+    return miner < 1 ? 0 : (miner - 1) % MISSION_DEPTHS * 10 + 10;
+}
+
 int mission_kill(struct mission *m, int demon) {
-    if (m->done >= m->count || demon != m->level) return 0;
+    if (m->type != MISSION_DEMONS || m->done >= m->count || demon != m->level) return 0;
 
     m->done++;
     return 1;
+}
+
+int mission_dig(struct mission *m, int depth, int amount) {
+    if (m->type != MISSION_DIG_ANYWHERE && (m->type != MISSION_DIG || depth != m->level)) return 0;
+
+    if (amount > m->count - m->done) amount = m->count - m->done;
+    if (amount < 1) return 0;
+
+    m->done += amount;
+    return amount;
 }
 
 int mission_solved(const struct mission *m) {
     return m->count > 0 && m->done >= m->count;
 }
 
-// What the demons slain so far are worth. points_rest (hundredths of a
-// point) and pay_rest (silver / MISSION_PAY_DIV) carry the fractions from
-// one mission to the next.
-void mission_pay(const struct mission *m, int mercenary, int *points_rest, int *pay_rest, struct mission_reward *r) {
-    int sum;
-
-    r->exp = m->done * m->level * MISSION_EXP_PERCENT / 100;
-
-    sum = m->done * m->points + *points_rest;
-    r->points = sum / 100;
-    *points_rest = sum % 100;
-
-    r->pay = 0;
-    if (mercenary > 0) {
-        sum = m->done * (m->level + MISSION_PAY_BASE) * mercenary + *pay_rest;
-        r->pay = sum / MISSION_PAY_DIV;
-        *pay_rest = sum % MISSION_PAY_DIV;
-    }
+static int whole(long long sum, int div, int *rest) {
+    sum += *rest;
+    *rest = sum % div;
+    return sum / div;
 }
 
-// Understand "200", "200 demons", "level 45", "200 level 45" or "200 45".
-// Sets what was named, the other stays 0. Returns 0 if the words are not
-// about a mission.
-int mission_words(char word[][256], int cnt, int *count, int *level) {
-    static const char *filler[] = {"demon", "demons", "of", "at", "slay", "please", "mission", "a", NULL};
+// Pay for what was done so far. Every demon or its silver is
+// MISSION_PARTS parts, and what is left of the division is carried over in
+// *rest, so it does not matter how the work is split over missions.
+void mission_pay(const struct mission *m, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
+    long long parts = (long long)m->done * MISSION_PARTS / (m->per > 0 ? m->per : 1);
+
+    r->exp = whole(parts * m->level * MISSION_EXP_PERCENT, 100 * MISSION_PARTS, &rest->exp);
+    r->points = whole(parts * m->points, 100 * MISSION_PARTS, &rest->points);
+    r->pay = mercenary > 0 ? whole(parts * (m->level + MISSION_PAY_BASE) * mercenary, MISSION_PAY_DIV * MISSION_PARTS, &rest->pay) : 0;
+}
+
+// Understand "200", "200 demons", "level 45", "200 level 45", "200 45",
+// "silver", "400 silver" or "400 silver level 40". Sets what was named, the
+// others stay 0, *type -1. Returns 0 if the words are not about a mission.
+int mission_words(char word[][256], int cnt, int *count, int *level, int *type) {
+    static const char *filler[] = {"of", "at", "in", "the", "mine", "slay", "dig", "for", "units", "please", "mission", "a", NULL};
     int n, f, nr, is_level = 0;
     char *end;
 
     *count = *level = 0;
+    *type = -1;
 
     for (n = 0; n < cnt; n++) {
         if (!strcmp(word[n], "level") || !strcmp(word[n], "lvl")) {
             is_level = 1;
+            continue;
+        }
+        if (!strcmp(word[n], "demon") || !strcmp(word[n], "demons")) {
+            *type = MISSION_DEMONS;
+            continue;
+        }
+        if (!strcmp(word[n], "silver")) {
+            *type = MISSION_DIG;
             continue;
         }
         for (f = 0; filler[f]; f++)
@@ -114,7 +162,7 @@ int mission_words(char word[][256], int cnt, int *count, int *level) {
         } else *count = nr;
     }
 
-    return *count || *level;
+    return *count || *level || *type != -1;
 }
 
 // Rank n takes n * n * n points.

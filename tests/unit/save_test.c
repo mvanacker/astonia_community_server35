@@ -32,6 +32,8 @@ static void number(const char *what, int got, int want) {
 
 enum { V1_SIZE = 172 }; // master_state, points, exp given, mission_yday, 7 missions of 5 ints, took, took_yday, solved, solved_yday
 
+static int v1_type = 1; // 1: slay demons, 3: find silver
+
 static struct save_blobs v1_save(int nr, int left, int level, int points, int exp, int solved) {
     static struct character c;
     static int ppd[100];
@@ -45,7 +47,7 @@ static struct save_blobs v1_save(int nr, int left, int level, int points, int ex
     *p++ = 2, *p++ = 1500, *p++ = 77777, *p++ = 200;
     for (n = 0; n < 7; n++) {
         *p++ = 1, *p++ = 100 + n, *p++ = 60 + n, *p++ = 7 + n, *p++ = (100 + n) * (60 + n);
-        if (n == nr - 1) p[-4] = left, p[-3] = level, p[-2] = points, p[-1] = exp;
+        if (n == nr - 1) p[-5] = v1_type, p[-4] = left, p[-3] = level, p[-2] = points, p[-1] = exp;
     }
     *p++ = nr, *p++ = 200, *p++ = solved, *p++ = 199;
     *p++ = DRD_FIRSTKILL_PPD, *p++ = 8, *p++ = 123, *p++ = 456; // and one after it
@@ -69,7 +71,7 @@ static const struct military_ppd *migrated(const char *what, struct save_blobs *
 static void test_missions(void) {
     const struct military_ppd *m;
     struct save_blobs b;
-    int points_rest = 0, pay_rest = 0;
+    struct mission_rest rest = {0};
     struct mission_reward r;
     struct mission done;
 
@@ -82,15 +84,15 @@ static void test_missions(void) {
     number("demon level", m->mis.level, 40);
     done = m->mis;
     done.done = done.count;
-    mission_pay(&done, 0, &points_rest, &pay_rest, &r);
+    mission_pay(&done, 0, &rest, &r);
     number("pays the exp he was promised", r.exp, 6000);
     number("and the points", r.points, 10);
 
     b = v1_save(7, 0, 63, 13, 75 * 63, 1);
     m = migrated("version 1, solved but not handed in", &b);
     number("is solved", mission_solved(&m->mis), 1);
-    points_rest = pay_rest = 0;
-    mission_pay(&m->mis, 0, &points_rest, &pay_rest, &r);
+    memset(&rest, 0, sizeof(rest));
+    mission_pay(&m->mis, 0, &rest, &r);
     number("exp of a short insane one", r.exp, 4725);
     number("points of a short insane one", r.points, 13);
 
@@ -103,6 +105,42 @@ static void test_missions(void) {
     m = migrated("version 1, damaged mission", &b);
     number("a damaged mission is dropped", m->mis.count, 0);
     number("the points stay", m->military_pts, 1500);
+
+    v1_type = 3;
+    b = v1_save(4, 1000, 0, 10, 6000, 0); // 1000 to 2000 per 10 levels: level 30 at least
+    m = migrated("version 1, running silver mission", &b);
+    number("silver in all", m->mis.count, 6000);
+    number("already found", m->mis.done, 5000);
+    number("points stay with it", m->military_pts, 1500);
+    done = m->mis;
+    number("silver from every part still counts", mission_dig(&done, 10, 400) + mission_dig(&done, 80, 600), 1000);
+    number("then it is solved", mission_solved(&done), 1);
+    memset(&rest, 0, sizeof(rest));
+    mission_pay(&done, 0, &rest, &r);
+    number("at least the exp he was promised, 1 per unit", r.exp >= 6000, 1);
+    number("and the points he was promised", r.points, 10);
+
+    b = v1_save(1, 0, 0, 1, 18, 1);
+    m = migrated("version 1, solved silver mission", &b);
+    number("is solved", mission_solved(&m->mis), 1);
+    memset(&rest, 0, sizeof(rest));
+    mission_pay(&m->mis, 0, &rest, &r);
+    number("and pays its point", r.points, 1);
+
+    b = v1_save(5, 40000, 0, 25, 40800, 0); // the largest there could be, level 102
+    m = migrated("version 1, the largest silver mission", &b);
+    number("silver dug", m->mis.done, 800);
+    number("counted as the last part", m->mis.level, 80);
+
+    b = v1_save(5, 500, 0, 25, 400, 0);
+    m = migrated("version 1, damaged silver mission", &b);
+    number("is dropped", m->mis.count, 0);
+
+    v1_type = 2;
+    b = v1_save(1, 5, 11, 3, 100, 0);
+    m = migrated("version 1, ratling mission", &b);
+    number("nobody ever got one, dropped", m->mis.count, 0);
+    v1_type = 1;
 
     b = v1_save(4, 120, 40, 10, 6000, 0);
     b.ppd_len -= 4;

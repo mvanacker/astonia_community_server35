@@ -15,13 +15,13 @@ struct military_ppd {
     int military_pts; // exp gained towards ranks
     int normal_exp; // exp given out
 
-    int points_rest; // fractions of a point and of a silver piece
-    int pay_rest; // not paid out yet, see mission_pay()
+    struct mission_rest rest;
 
     struct mission mis;
 
     int pick_level; // demon level he asked for last, 0: none yet
-    int offered; // bool: the governor has asked him how many
+    int pick_depth; // and part of the Mine, 10 .. 80
+    int offered; // the governor has asked him how many: MISSION_DEMONS or MISSION_DIG + 1, 0: he has not
 };
 
 #endif

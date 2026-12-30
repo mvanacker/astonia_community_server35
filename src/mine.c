@@ -25,6 +25,7 @@
 #include "player_driver.h"
 #include "prof.h"
 #include "clan.h"
+#include "military.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -48,8 +49,29 @@ int driver(int type, int nr, int obj, int ret, int lastact) {
     }
 }
 
+// Count silver he just dug for the governor's mission of cn. Only minewall()
+// calls this: silver that was bought, split, stored or taken from a golem
+// never counts.
+static void check_military_silver(int cn, int depth, int amount) {
+    struct military_ppd *ppd;
+    int left;
+
+    if (!(ch[cn].flags & CF_PLAYER)) return;
+    if (!(ppd = set_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
+    if (!ppd->mis.count || ppd->mis.type == MISSION_DEMONS || mission_solved(&ppd->mis)) return;
+
+    if (!(amount = mission_dig(&ppd->mis, depth, amount))) {
+        log_char(cn, LOG_SYSTEM, 0, "The governor wants silver from the level %d part of the Mine, this doesn't count.", ppd->mis.level);
+        return;
+    }
+
+    left = ppd->mis.count - ppd->mis.done;
+    if (!left) log_char(cn, LOG_SYSTEM, 0, "You solved your mission. Talk to the governor to claim your reward.");
+    else log_char(cn, LOG_SYSTEM, 0, "\260c1Mission silver: %d units, %d to go.", amount, left);
+}
+
 void minewall(int in, int cn) {
-    int in2, amount, co;
+    int in2, amount, dug = 0, co;
     char buf[80];
 
     if (!cn) {
@@ -119,6 +141,7 @@ void minewall(int in, int cn) {
                 if (!in2) elog("silver not found");
 
                 amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];
+                dug = amount; // without the bonus of the Miner, an hour must pay everybody the same
                 if (ch[cn].prof[P_MINER]) amount += amount * ch[cn].prof[P_MINER] / 10;
                 if (!amount && in2) {
                     destroy_item(in2);
@@ -145,6 +168,7 @@ void minewall(int in, int cn) {
                 ch[cn].flags |= CF_ITEMS;
 
                 log_char(cn, LOG_SYSTEM, 0, "You found %d units of %s.", amount, it[in2].name);
+                if (it[in2].drdata[0] == 1) check_military_silver(cn, mission_mine_depth(it[in].drdata[2]), dug);
             }
 
             if (!RANDOM(10)) {

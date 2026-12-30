@@ -9,6 +9,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'builds'))
 import demons as dm
 import exprate as e
+import minerate
 import pentmap as pm
 
 # the lines the model copies: when one changes, exprate.py has to follow
@@ -21,8 +22,10 @@ LINES = {
     'mission.h': ['#define MISSION_LENGTHS {50, 100, 200, 400}', f'#define MISSION_BELOW {e.MISSION_BELOW} ', f'#define MISSION_ABOVE {e.MISSION_ABOVE} ',
                   f'#define MISSION_MIN_LEVEL {e.MISSION_MIN} ', f'#define MISSION_MAX_LEVEL {e.MISSION_MAX} ', '#define MISSION_EXP_PERCENT 100 ',
                   f'#define MISSION_POINTS {round(e.MISSION_POINTS * 100)} ', f'#define ARMY_RANKS {e.RANKS} '],
-    'mission.c': ['if (m->done >= m->count || demon != m->level) return 0;', '(rank + 1) * (rank + 1) * (rank + 1) <= points'],
+    'mission.c': ['m->done >= m->count || demon != m->level) return 0;', '(rank + 1) * (rank + 1) * (rank + 1) <= points'],
     'death.c': ['if (cclev && cclev <= cnlev + 10) return cnlev;', 'if (!mission_kill(&ppd->mis, ch[co].level)) return;'],
+    'mine.c': [f'if (!RANDOM({minerate.SILVER_ONE_IN})) {{', f'if (!RANDOM({minerate.MINER_ONE_IN})) {{', 'amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];',
+               f'if (it[in].drdata[3] == {minerate.DIGS}) {{', 'ch[cn].endurance -= POWERSCALE / 4'],
     'date.c': ['#define DAYLEN (60 * 60 * 2)'],
     'combat.c': ['return total_exp / 25;'],
     'tool.c': ['return pow(level + 1, 4) - pow(level, 4);'],
@@ -71,4 +74,7 @@ check(e.simulate('mage', stats, 50, 10, 'normal', 1.0, 'linear')['exp_mission'] 
 check(a['kills'] < e.ceiling(50, 18)['kills'], 'no more kills than the area allows')
 check(abs(a['exp'] - sum(v for n, v in a.items() if n.startswith('exp_'))) < 1e-6, 'the sources add up')
 check(not e.simulate('mage', stats, 120, 48, 'normal', 1.0, None)['exp'], 'nothing but missions at 120')
+for depth, walls, golems, deaths, silver, points, exp in minerate.rows():
+    got = silver / minerate.mission_silver()[depth] * e.MISSION_POINTS
+    check(0.75 < got / points < 1.25 and not deaths, f'an hour in the level {depth} Mine earns the points of an hour of demon missions: {got:.1f}, {points:.1f}')
 print(f'exp per hour model: rules, zones and limits hold ({len(d)} demons)')
