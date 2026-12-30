@@ -33,9 +33,10 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 |---|---|---|
 | 1 | `EXT_SV_HITCHANCE`: hit chance and modifiers | `EXT_CL_HITCHANCE`: ask for a hit chance (if needed) |
 | 2 | `EXT_SV_INTENT`: enemy intent / telegraphs | `EXT_CL_ITEMIMPACT`: ask for an item's impact |
-| 3 | `EXT_SV_ITEMIMPACT`: item-impact numbers | |
+| 3 | `EXT_SV_ITEMIMPACT`: item-impact numbers | `EXT_CL_LOOT`: looting, its first byte says what (docs/looting.md) |
 | 4 | `EXT_SV_AREA`: area pre-connect, exit hints and the view-only connection (see "Area pre-connect") | |
 | 5 | `EXT_SV_WORN`: what a player character in view wears | |
+| 6 | `EXT_SV_LOOT`: looting (see docs/looting.md) | |
 | 10 | `EXT_SV_PARTY`: the party's members and invitations | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.

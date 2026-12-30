@@ -14,6 +14,7 @@
 #include "talk.h"
 #include "see.h"
 #include "container.h"
+#include "looting.h"
 #include "log.h"
 #include "libload.h"
 #include "database.h"
@@ -1331,7 +1332,11 @@ int container(int cn, int pos, int flag, int fast) {
         it[in2].contained = ct;
         it[in2].carried = 0;
 
-        if (fast) store_citem(cn);
+        if (fast) {
+            int gear = in && !(it[in].flags & IF_MONEY); // money is gone once stored
+
+            if (store_citem(cn) && gear) loot_picked(cn, in, ct);
+        }
 
         ch[cn].flags |= CF_ITEMS;
     } else {

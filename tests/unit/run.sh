@@ -37,6 +37,12 @@ if ! "$out/killshare_test"; then
 fi
 echo "PASS shared kill exp"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lootrule_test" tests/unit/lootrule_test.c src/lootrule.c
+if ! "$out/lootrule_test"; then
+    echo "FAIL looting rules"
+    exit 1
+fi
+echo "PASS looting rules"
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/party_test" tests/unit/party_test.c src/party_logic.c
 if ! "$out/party_test"; then
     echo "FAIL parties"
