@@ -1,0 +1,54 @@
+"""Reasonable pent builds for exprate.py, found once with the solver and kept in pent_builds.json.
+
+    python exprate_builds.py            # all, about 30 minutes on one core
+    python exprate_builds.py mage [50]  # one class (and level)
+
+Every build is offense and defense (warrior) or Fire and Magic Shield (mage) kept level, with these floors:
+hp level + 10 (at most 100), warrior Surround 1.5 x level, mage mana 1.5 x level (at most 100) and Meditate level (at most 90), and Immunity
+that stops the spells of a demon some levels below, at or above his own ('bold': no Immunity asked).
+'bolt': a mage with Lightning in place of Fire and Duration 1.5 x level."""
+
+import json
+import os
+import sys
+
+import builds
+import character as c
+from demons import need_immunity
+
+FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pent_builds.json')
+LEVELS = (10, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120)
+SAFE = {'bold': None, 'safe-8': -8, 'safe-4': -4, 'safe': 0, 'safe+4': 4}  # immune to a demon of level + this
+RAGE = {70: 120, 80: 150, 90: 170, 100: 170, 110: 170, 120: 170}  # Rage only pays once Attack and Parry near their caps
+TOUGH = 0.92  # 'tough': this share of the bold build's goals, the rest into Immunity, where gear and caps don't allow immune
+KEEP = 'hp endurance mana offense defense weapon armor speed surround immunity fire lightning magicshield regenerate meditate perception rage duration'.split()
+
+
+def find(cls, level, gear, kind, seconds, bold=None):
+    s = builds.Setup(cls, level, gear=gear)
+    floors = [s.terms('hp', max(25, min(100, level + 10)))]
+    if SAFE.get(kind.split()[-1]) is not None: floors.append(s.terms('immunity', need_immunity(min(102, max(7, level + SAFE[kind.split()[-1]])))))
+    bolt = kind.startswith('bolt')
+    if cls == 'warrior': floors += [s.terms('surround', level * 3 // 2)] + ([s.terms('rage', RAGE[level])] if level in RAGE else [])
+    else: floors += [s.terms('mana', max(25, min(100, level * 3 // 2))), s.terms('meditate', min(90, level))] + ([s.terms('duration', min(150, level * 3 // 2))] if bolt else [])
+    goal = 'offense,defense' if cls == 'warrior' else 'lightning,magicshield' if bolt else 'fire,magicshield'
+    if kind.endswith('tough'): goal, floors = 'immunity', floors + [s.terms(t, int(bold[t] * TOUGH)) for t in goal.split(',')]
+    b = builds.solve(s, s.goals(goal), floors, seconds=seconds)
+    return b and dict({n: b.f[c.V[n]] for n in KEEP}, fight=b.f[c.V[s.weapon]])
+
+
+def main():
+    out = json.load(open(FILE)) if os.path.exists(FILE) else {}
+    for level in LEVELS:
+        for cls in ('warrior', 'mage'):
+            if sys.argv[1:] not in ([], [cls], [cls, str(level)]): continue
+            for gear in ('typical', 'max'):
+                kinds = list(SAFE) + ['tough'] * (level >= (60 if cls == 'mage' else 90)) + ['bolt', 'bolt safe-8', 'bolt tough'] * (cls == 'mage' and level >= 50)
+                for kind in kinds:
+                    b = find(cls, level, gear, kind, 4, out.get(f'{cls} {level} {gear} {"bolt" if "bolt" in kind else "bold"}'))
+                    out[f'{cls} {level} {gear} {kind}'] = b
+                    print(cls, level, gear, kind, b, flush=True)
+            json.dump(out, open(FILE, 'w'), indent=0)
+
+
+if __name__ == '__main__': main()

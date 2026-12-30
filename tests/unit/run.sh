@@ -117,6 +117,10 @@ if command -v python3 > /dev/null; then
         echo "FAIL build calculator search"
         exit 1
     fi
+    if ! python3 tests/unit/exprate_test.py; then
+        echo "FAIL exp per hour model: make tools/builds/exprate.py follow the rule change"
+        exit 1
+    fi
     echo "PASS build calculator characters and search"
 elif [ -n "${CI:-}" ]; then
     echo "FAIL build calculator characters: python3 is missing"

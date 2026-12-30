@@ -1,0 +1,67 @@
+"""tools/builds/exprate.py (exp per hour of penting): its rules against the text of the server code, the demons and
+pentagrams it reads from zones/, and a few limits every simulated hour must keep. Usage: exprate_test.py"""
+
+import os
+import random
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'builds'))
+import demons as dm
+import exprate as e
+import pentmap as pm
+
+# the lines the model copies: when one changes, exprate.py has to follow
+LINES = {
+    'pents.c': ['if (ch[cn].level > level * 2 + 6 + 12) {', 'value = level * 50 + nr;', 'if (didsolve) nppd->bonus += value * 2;',
+                'nppd->pent_worth[n] = value / 5;', 'nppd->pent_worth[5] = value;', 'nppd->bonus += value / 2 + RANDOM(value);',
+                'nppd->bonus += level;', 'solve = 12 + (cnt + 1) * 4 + RANDOM((cnt + 1) * 7);', 'if (solve > total - total / 4) solve = total - total / 4;',
+                'min(level_value(ch[cn].level) / 6, exp)', 'if (!RANDOM(35)) cnt = 1;', 'ticker + RANDOM(TICKS * 5) + TICKS * 2',
+                'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'maxspawn = 1;', '"penter%d", level * 2 + RANDOM(2)'],
+    'military.c': ['int maxpentlevel = 102;', 'ppd->mis[3].opt1 = 75 + RANDOM(126);', 'ppd->mis[3].exp = ppd->mis[3].opt1 * ppd->mis[3].opt2;',
+                   'if (ppd->solved_yday == yday + 1) {', 'lvl = cbrt(ppd->military_pts) * 5 + 5;'],
+    'death.c': ['if (cclev && cclev <= cnlev + 10) return cnlev;', 'if (ch[co].level == ppd->mis[nr].opt2) {'],
+    'date.c': ['#define DAYLEN (60 * 60 * 2)'],
+    'combat.c': ['return total_exp / 25;'],
+    'tool.c': ['return pow(level + 1, 4) - pow(level, 4);'],
+}
+
+
+def check(ok, what):
+    if not ok: sys.exit(f'FAIL exp per hour: {what}')
+
+
+for file, lines in LINES.items():
+    text = open(f'{ROOT}/src/{file}').read()
+    for line in lines: check(line in text, f'src/{file} no longer has: {line}')
+
+d = dm.demons()
+check(sorted(d) == list(range(2, 98)), 'demons penter2 to penter97')
+check(all(x['level'] == x['comment'] == n + 5 for n, x in d.items()), 'demon levels as in the zone files')
+check(pm.levels() == list(range(1, 49)) and all(len(pm.area(nr)[1]) == 16 for nr in pm.AREAS), 'pentagram levels 1 to 48, 16 in each area')
+check(all(x < pm.FAR / 2 for row in pm.distances(20) for x in row), 'every pentagram can be reached')
+
+check([e.kill_exp(50, x) for x in (30, 60, 61)] == [50, 50, 0], 'kill exp stops more than 10 levels above')
+check(e.kill_exp(50, 30, cap=5) == 35, 'the +5 cap that 3.5 does not have')
+check(e.may_touch(114, 48) and not e.may_touch(115, 48), 'the last pentagram closes at 115')
+
+
+class Never(random.Random):
+    def randrange(self, *a): return 1  # no lucky pentagram
+
+
+p = e.Purse(Never())
+for nr in range(1, 7): p.add(10, nr, 1, nr, nr == 6)  # five of one color, a sixth, and the solve
+own, solver, full = p.solve(50)
+check((round(own), round(solver), full) == (sum((500 + n) // 5 for n in range(1, 6)) + 506 + 60, 1012, 1012 + 501 + 60 + 506 + 0), f'a solve by hand: {own, solver, full}')
+own, solver, _ = p.solve(3)
+check(round(own + solver) == e.level_value(3) // 6, 'the cap of a sixth of a level')
+
+stats = e.BUILDS['mage 50 typical safe']
+a, b = (e.simulate('mage', stats, 50, 18, 'normal', 4.0, m) for m in ('day', None))
+check(a == e.simulate('mage', stats, 50, 18, 'normal', 4.0, 'day'), 'the same seed gives the same hour')
+check(0 < a['missions'] <= 0.5 and not b['exp_mission'], 'at most one mission per game day')
+check(a['kills'] < e.ceiling(50, 18)['kills'], 'no more kills than the area allows')
+check(abs(a['exp'] - sum(v for n, v in a.items() if n.startswith('exp_'))) < 1e-6, 'the sources add up')
+check(not e.simulate('mage', stats, 120, 48, 'normal', 1.0, None)['exp'], 'nothing but missions at 120')
+print(f'exp per hour model: rules, zones and limits hold ({len(d)} demons)')

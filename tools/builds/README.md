@@ -29,5 +29,24 @@ The search is branch and bound with proof: "proven best" means no other spread o
 - `--survive` counts hits that land, without Rage.
 - `rank` is a rough duel: both stand next to each other, use their fastest way to kill, freeze or warcry is up all the time, mana runs out. No stealth, running, healing or groups, so it undersells Warcry.
 
+## Experience per hour (`exprate.py`)
+How much a player earns by killing demons in the pentagram areas, lighting pentagrams and doing the governor's missions, alone, at each level. **Every number is modelled, none is measured.** The rules are the server's, how somebody plays is a guess.
+
+| Question | Command |
+|---|---|
+| The tables, with the loss at death that costs 15, 45, 60 or 120 minutes | `python exprate.py show` (reads `exprate.json`) |
+| Simulate everything again after a rule change | `python exprate.py run` (about 8 minutes on one core) |
+| One case | `python exprate.py one --class warrior --level 50 --style normal --gear max --missions linear` |
+| Another guess | add `--set walk=1.4 --set loot=2` (names in `ASSUME`) |
+| Which guess moves the result most | `python exprate.py sweep --level 50` |
+| Kill exp capped at your own level + 5 | add `--cap 5` |
+| New builds | `python exprate_builds.py` (about 30 minutes, writes `pent_builds.json`) |
+
+- **Fight**: ticks as on the server. Demons spend their mana as `fight_driver_attack_enemy()` ranks it (Freeze and Warcry, Heal below half, fire or lightning), then hit. The player swings with Surround Hit, or uses Fire Ring, Fireball or Lightning, Magic Shield, and rests in between. Nobody kites, flees or freezes, so mages fall short above level 70: the averages take only the warrior from 80 on. From 100 on nobody alone survives the demons that still pay, and what is left is missions against lower ones. No clan bonus, professions, or help from others.
+- **Pentagrams**: the real positions and walking distances from the zone files, one demon each, one more when touched, resets and the slow respawn by the timers of `pents.c`, 20 to 33 pentagrams per solve when alone.
+- **Missions**: `day` is 3.5 (one per game day, which is 2 real hours), `free` the same missions without that limit, `linear` without limit and as long as he likes at the same pay per demon. Only demons of the exact level count, half of those in an area. It is assumed that the rank offers a mission of the level he hunts.
+- **Styles**: `prudent` only goes where his Immunity stops the spells, never under half his hp. `normal` takes what pays most without dying, at most 15 potions an hour. `daring` takes the highest demons he survives, 60 potions an hour.
+- **Builds**: `typical` and `max` gear as above, offense and defense level (warrior) or attack spell and Magic Shield level (mage), with floors for hp, Immunity, mana, Surround Hit and Rage, see `exprate_builds.py`.
+
 ## Files
-`builds.py` commands, `solver.py` search, `character.py` character and item rules, `combat.py` combat rules.
+`exprate.py` the penting model, `exprate_builds.py` its builds, `demons.py` the demons and `pentmap.py` the pentagrams read from zones/. `builds.py` commands, `solver.py` search, `character.py` character and item rules, `combat.py` combat rules.
