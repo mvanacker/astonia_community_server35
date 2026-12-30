@@ -1,0 +1,32 @@
+# Metagame simulator, stage 1: duels
+
+Which builds win at a level when everybody may pick the best answer? Builds fight each other in a small engine with the server's combat rules, a search nudges their exp and item mods, and what survives is an approximate Nash equilibrium: a mix of builds that no further nudge beats by more than a margin.
+
+Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
+
+| Question | Command (from the repo root) |
+|---|---|
+| Is the engine still right? | `python tools/meta/meta_test.py` (2 s, also in `tests/unit/run.sh`) |
+| What is the mix at level 46? | `python tools/meta/meta.py run --level 46 --seed 1` (5 to 20 minutes on one core, `--minutes` limits it) |
+| Several levels and seeds at once | `python tools/meta/runs.py "15 24 34 46" "1 2"` (`JOBS=8` at most; logs and results in `tools/meta/out`) |
+| Show a result again | `python tools/meta/meta.py show tools/meta/out/46_1.json` |
+| Did two searches find the same strength? | `python tools/meta/meta.py cross out/46_1.json out/46_2.json` (50% means yes) |
+| Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3` |
+| Does any archetype beat the mix when bred against it alone? | `python tools/meta/meta.py claims out/46_1.json` |
+| Warriors against Seyan'Du, both at their best | `python tools/meta/meta.py classes --level 46 --pair warrior,seyan` |
+| Another rule | `--set flash_cost=9000 heal_slot=1 potions=5` on `run` or `classes`; the names are `RULES` in `engine.py` |
+
+## How it works
+- `fight.c`: the fight, 24 ticks a second, 20 to 60 microseconds each. Hits, armor, spells, speed, Rage, Freeze, Warcry, Magic Shield, heal over time, fleeing and mana follow the C code of the server (each function names its source). Teams up to 16 work already, for stage 2.
+- `build.py`: builds from `tools/builds/character.py`: all exp short of the next level (a parked alt), eleven items at the highest mods the level allows.
+- `meta.py`, per matchup: both sides search how to play (distance, which spells, when to renew the shield, mana kept back, holding the middle or not), answering each other for up to three rounds. The result is the value of that small game, not one player's best against a fool.
+- `meta.py`, over builds: start with 15 archetypes (`--start solver` takes them from the build calculator), solve the win matrix, then climb from the builds in the mix and from outsiders with 80 nudges a round. A build that beats the mix by more than `--margin` (0.03) in fresh fights joins. It stops after 9 searches in a row that found nothing.
+
+## What is simplified
+- An open square field of 21 x 21 tiles without obstacles, in daylight, nobody hidden. Duelists start 6 to 10 tiles apart, blessed, with full Magic Shield and no Rage.
+- 90 seconds. Then the winner is whoever held the middle (within 2 tiles, as at a clan spawner, looked at every 2 seconds) for at least a third of the fight longer, else whoever has the larger share of hp left. This rule decides fights between two turtles, so it matters; `--set hold=0` makes them draws.
+- Players are simple: they follow a fixed order of priorities, always target the nearest enemy, know the cooldowns, and need 0 to 4 ticks extra per spell. Nobody dodges fireballs on purpose or baits.
+- Movement picks the best next tile; no path finding.
+- No potions unless `potions` is set; heals and potions share a slot as in 3.5.
+- Best quality weapons and metal armor at every level, arch from 25. No poison, demons, pulses or profession bonuses.
+- The search is local. A mix is "no better answer found", not a proof.

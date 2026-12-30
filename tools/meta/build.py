@@ -81,9 +81,13 @@ class Build:
         return sorted(((raised_cost(s, x) / u, NAME[s]) for s, x in self.r.items() if raised_cost(s, x) > 0.03 * u), reverse=True)
 
     def name(self):
-        """What it is, read from where its exp went: the two or three dearest skills."""
-        s = [n for _, n in self.shares() if n not in ('wis', 'int', 'agi', 'str', 'hp', 'mana', 'endurance', 'sword', 'twohand', 'dagger', 'staff')]
-        return f'{self.cls} ' + '/'.join(s[:3])
+        """What it is: its three highest skills that decide fights."""
+        s = sorted((-self.f[n], n) for n in ('lightning', 'fire', 'freeze', 'warcry', 'immunity', 'magicshield') if self.f[n])
+        s += [(-self.g_final(n), n) for n in ('attack', 'parry') if self.cls != 'mage']
+        return f'{self.cls} ' + '/'.join(n for _, n in sorted(s)[:3])
+
+    def g_final(self, n):
+        return c.finals(self.cls, self.r, self.g, c.bless_of(self.cls, self.r, self.g), self.level, self.weapon, self.fixed)[V[n]]
 
     def show(self):
         full = c.finals(self.cls, self.r, self.g, c.bless_of(self.cls, self.r, self.g), self.level, self.weapon, self.fixed)

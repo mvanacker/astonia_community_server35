@@ -4,6 +4,7 @@ build helps against the mix (double oracle, an approximate Nash equilibrium).
     python tools/meta/meta.py run --level 46 --seed 1        about 5 to 15 minutes, one core
     python tools/meta/meta.py show out/46_1.json             the mix, the builds, who beats whom
     python tools/meta/meta.py cross out/46_1.json out/46_2.json   do two runs agree?
+    python tools/meta/meta.py classes --level 46 --pair warrior,seyan   class against class, best builds on both sides
     python tools/meta/meta.py claims out/46_1.json           the best of each archetype against the mix
 See README.md.
 """
@@ -203,10 +204,10 @@ def from_solver(cls, main, level, exp, arch):
     return bld.Build(cls, level, r, more, weapon, bld.ARMORS[cls][0], exp, arch)
 
 
-def run(level, sd, way, minutes, margin, rule, exp=None, arch=None, log=print):
+def run(level, sd, way, minutes, margin, rule, exp=None, arch=None, log=print, more=()):
     begin, rng = time.time(), random.Random(sd)
     SEED[0] = sd * 7919
-    pool, match = starts(level, rng, way, exp, arch), {}
+    pool, match = starts(level, rng, way, exp, arch) + list(more), {}
 
     def value(i, j):
         if i == j: return 0.5
@@ -273,9 +274,9 @@ def show(d):
         print(f'{100 * x["share"]:5.1f}%  {b.show()}')
         print('        plays ' + '; '.join(' '.join(f'{k}={v}' for k, v in zip(e.POLICY, p) if v and k != 'fast') for p in b.policies[-2:]))
     print('who beats whom (row wins):')
-    for x, row in zip(d['mix'], d['wins']): print(f'  {x["name"][:44]:44s} ' + ' '.join(f'{100 * v:4.0f}' for v in row))
+    for x, row in zip(d['mix'], d['wins']): print(f'  {bld.load(x["build"]).name():36s} ' + ' '.join(f'{100 * v:4.0f}' for v in row))
     print('left out:')
-    for x in sorted(d['others'], key=lambda x: -x['wins'])[:12]: print(f'  wins {100 * x["wins"]:4.1f}%  {x["name"]}  (from {x["tag"]})')
+    for x in sorted(d['others'], key=lambda x: -x['wins'])[:12]: print(f'  wins {100 * x["wins"]:4.1f}%  {bld.load(x["build"]).name()}  (from {x["tag"]})')
 
 
 def mix_of(d): return [(x['share'], bld.load(x['build'])) for x in d['mix']]
@@ -288,8 +289,51 @@ def cross(d1, d2, rule):
     return sum(w * v * Match(x, y, rule).again(x, y, 500, rule) for w, x in a for v, y in b) / ta / tb
 
 
+def classes(level, one, two, sd, minutes, rule, exp=None, arch=None, log=print):
+    """Class against class, both sides with the best builds found: the value for class one."""
+    begin, rng = time.time(), random.Random(sd)
+    SEED[0] = sd * 7919
+    pool = [b for b in starts(level, rng, 'sketch', exp, arch)]
+    side = [[b for b in pool if b.cls == x] for x in (one, two)]
+    known = {}
+
+    def cell(i, j):
+        if (i, j) not in known:
+            m = Match(side[0][i], side[1][j], rule)
+            learn(side[0][i], m.plays_a)
+            learn(side[1][j], m.plays_b)
+            known[i, j] = m.again(side[0][i], side[1][j], 400, rule)
+        return known[i, j]
+    dry, turn = [0, 0], 0
+    while True:
+        m = np.array([[cell(i, j) for j in range(len(side[1]))] for i in range(len(side[0]))])
+        q = solve(m)
+        value = float(q[0] @ m @ q[1])
+        if time.time() - begin > minutes * 60 or min(dry) >= 4: break
+        # the side that found something last lets the other one answer
+        me = turn % 2 if dry[0] == dry[1] else int(dry[1] < dry[0])
+        turn += 1
+        mix = [(w, b) for w, b in zip(q[1 - me], side[1 - me]) if w > 0.05]
+        t = sum(w for w, _ in mix)
+        mix = [(w / t, b) for w, b in mix]
+        mean = (m @ q[1], 1 - q[0] @ m)[me]
+        order = np.argsort(-mean)
+        parent = side[me][order[0] if dry[me] % 2 == 0 else rng.randrange(len(order))]
+        b, _ = climb(parent, mix, rng, rule, 8, 80)
+        real = sum(w * Match(b, o, rule).again(b, o, 800, rule) for w, o in mix)
+        if real > (value, 1 - value)[me] + 0.03:
+            b.tag = parent.tag
+            side[me].append(b)
+            dry = [0, 0]
+        else: dry[me] += 1
+    top = [[(float(w), b) for w, b in sorted(zip(q[k], side[k]), key=lambda x: -x[0]) if w > 0.05] for k in (0, 1)]
+    log(f'level {level}: {one} wins {100 * value:.0f}% against {two} ({"settled" if min(dry) >= 4 else "not settled"}, {time.time() - begin:.0f} s)  '
+        + ' | '.join(', '.join(f'{100 * w:.0f}% {b.name()}' for w, b in x[:3]) for x in top))
+    return dict(level=level, one=one, two=two, value=value, settled=min(dry) >= 4, mixes=[[(w, b.data()) for w, b in x] for x in top])
+
+
 def claims(d, rule, rng, only=None):
-    """Each archetype forced to keep at least half of what it is about, bred against the mix for a while."""
+    """Every archetype as a start, bred against the mix alone: a longer search for a counter than run makes."""
     mix = mix_of(d)
     t = sum(w for w, _ in mix)
     mix = [(w / t, b) for w, b in mix]
@@ -307,7 +351,7 @@ def claims(d, rule, rng, only=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('run', 'show', 'cross', 'claims'))
+    ap.add_argument('what', choices=('run', 'show', 'cross', 'claims', 'classes'))
     ap.add_argument('files', nargs='*')
     ap.add_argument('--level', type=int)
     ap.add_argument('--seed', type=int, default=1)
@@ -315,6 +359,7 @@ def main():
     ap.add_argument('--minutes', type=float, default=15)
     ap.add_argument('--margin', type=float, default=0.03)
     ap.add_argument('--out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out'))
+    ap.add_argument('--pair', default='warrior,seyan', help='for classes')
     ap.add_argument('--set', nargs='*', default=[], help='rules, such as potions=5 heal_slot=1 (engine.RULES)')
     a = ap.parse_args()
     changed = {k: int(v) for k, v in (x.split('=') for x in a.set)}
@@ -322,11 +367,17 @@ def main():
     data = [json.load(open(f)) for f in a.files]
     if a.what == 'run':
         os.makedirs(a.out, exist_ok=True)
-        d = run(a.level, a.seed, a.start, a.minutes, a.margin, rule, log=lambda s: print(s, flush=True))
+        d = run(a.level, a.seed, a.start, a.minutes, a.margin, rule, more=[b for x in data for _, b in mix_of(x)], log=lambda s: print(s, flush=True))
         f = os.path.join(a.out, f'{a.level}_{a.seed}' + ''.join('_' + x.replace('=', '') for x in a.set) + '.json')
         json.dump(d, open(f, 'w'))
         show(d)
         print(f)
+        data = []
+    if a.what == 'classes':
+        os.makedirs(a.out, exist_ok=True)
+        got = [classes(a.level, x, y, a.seed, a.minutes, rule, log=lambda s: print(s, flush=True))
+               for x, y in [a.pair.split(',')]]
+        json.dump(got, open(os.path.join(a.out, f'classes_{a.level}_{a.pair.replace(",", "_")}_{a.seed}.json'), 'w'))
     for d in data:
         if a.what == 'show': show(d)
         if a.what == 'claims': claims(d, e.ints(d['rules']), random.Random(a.seed))
