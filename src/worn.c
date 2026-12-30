@@ -7,7 +7,12 @@
 #include "worn.h"
 
 // server.h, which the unit test does without
-enum { MOD_ARMOR = 7, MOD_WEAPON = 8, MOD_LIGHT = 11, MOD_SPEED = 12, MOD_DEMON = 36, MOD_COLD = 39 };
+#define MOD_ARMOR 7
+#define MOD_WEAPON 8
+#define MOD_LIGHT 11
+#define MOD_SPEED 12
+#define MOD_DEMON 36
+#define MOD_COLD 39
 
 int worn_power(const short *mod_index, const short *mod_value, int mods) {
     int n, high = 0;

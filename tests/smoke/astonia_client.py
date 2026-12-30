@@ -611,7 +611,7 @@ class Client:
             if sub != EXT_SV_WORN or struct.unpack_from("<H", p)[0] != cn:
                 continue
             slots = [n for n in range(16) if struct.unpack_from("<H", p, 2)[0] >> n & 1]
-            if len(p) != 4 + 4 * len(slots):
+            if len(p) != 4 + 5 * len(slots):  # sprites, then an enchant byte each
                 raise ValueError("EXT_SV_WORN with length %d for %d items" % (len(p), len(slots)))
             return dict(zip(slots, struct.unpack_from("<%dI" % len(slots), p, 4)))
         return None
