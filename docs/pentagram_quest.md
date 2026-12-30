@@ -17,3 +17,14 @@ NPC drops are the only source of (enhance-able) equipment, and not all NPCs even
 ## Military Points
 Each governor mission gives the player 7-13 mil-pts. While sufficient at lower levels it quickly becomes too little to keep your rank rising along with your level.
 
+
+## The kinds of earth demons (Astonia 4)
+Each earth pentagram (area 4) calls one group instead of one demon. All numbers are in the tables of `src/demonkind.c`; a demon is made from its template `penterN` and changed into its kind, so level, class, Immunity and drops stay the same.
+
+| Kind | Hit points | Speed | Fights | Kill exp |
+|---|---|---|---|---|
+| small | 35% | a step in 7 ticks (3.5's demon: 9 to 10) | weaker blows, no spells | 25% of its level |
+| big | 150% | a step in 14 to 15 ticks | ordinary blows and, every 6 s, a heavy one that lands after 1.75 s on the 3x3 tiles around where you stood | 160% |
+| caster | 50% | a step in 11 to 12 ticks | fireballs as strong as before, 60% more mana; backs off for 2 s, then stands for 6 | 95% |
+
+Groups: three small ones 40%, a big one 20%, a caster 25%, a caster behind two small ones 15%. A group drops as much as one demon did (its first carries it), and counts once for a governor's mission, with its last demon. The first kill bonus is the full 5 x level for any kind. The next group comes when the last one is dead.

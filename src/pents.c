@@ -20,6 +20,8 @@
 #include "clan.h"
 #include "act.h"
 #include "skill.h"
+#include "do.h"
+#include "demonkind.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -311,9 +313,55 @@ void pentenhance_char(int cn) {
     }
 }
 
-void pent_driver(int in, int cn) {
-    int co, ser, level, n, status, color, cnt = 0, maxspawn, areastatus;
+// Call demon penter<nr> to a pentagram. Only the first of a group carries what
+// the template drops, so a group drops as much as one demon. Returns 0 if
+// there is no room.
+static int pent_spawn(int in, int nr, int kind, int others) {
     char name[80];
+    int co, n, it_nr;
+
+    snprintf(name, sizeof(name), "penter%d", nr);
+    co = create_char(name, 0);
+    if (!co) return 0;
+    ch[co].flags &= ~CF_RESPAWN;
+
+    if (!item_drop_char(in, co)) {
+        destroy_char(co);
+        return 0;
+    }
+
+    ch[co].tmpx = ch[co].x;
+    ch[co].tmpy = ch[co].y;
+
+    if (others) {
+        for (n = 30; n < INVENTORYSIZE; n++) {
+            if (!(it_nr = ch[co].item[n])) continue;
+            remove_item_char(it_nr);
+            destroy_item(it_nr);
+        }
+    }
+
+    update_char(co);
+
+    if (ch[co].value[0][V_BLESS]) bless_someone(co, ch[co].value[0][V_BLESS], BLESSDURATION);
+
+    ch[co].hp = ch[co].value[0][V_HP] * POWERSCALE;
+    ch[co].endurance = ch[co].value[0][V_ENDURANCE] * POWERSCALE;
+    ch[co].mana = ch[co].value[0][V_MANA] * POWERSCALE;
+    ch[co].lifeshield = ch[co].value[0][V_MAGICSHIELD] * POWERSCALE / MAGICSHIELDMOD;
+
+    ch[co].dir = DX_RIGHTDOWN;
+    ch[co].flags |= CF_NONOTIFY;
+
+    if (kind) demonkind_make(co, kind);
+
+    return co;
+}
+
+void pent_driver(int in, int cn) {
+    int co, ser, level, n, status, color, cnt = 0, nr, areastatus;
+    int came[DEMONKIND_GROUP];
+    const struct demonkind_group *group;
 
     if (!init_done) {
         pent_init();
@@ -362,7 +410,7 @@ void pent_driver(int in, int cn) {
                 return; // no spawn on solve
             } else add_pent(cn, in, 0);
 
-            cnt = 3; // spawn three on activate
+            cnt = 1; // spawn on activate
         } else return;
     } else { // if (!cn) ...
         call_item(it[in].driver, in, 0, ticker + RANDOM(TICKS * 5) + TICKS * 2);
@@ -373,7 +421,7 @@ void pent_driver(int in, int cn) {
                 remove_item_light(in);
                 it[in].mod_value[0] = 10;
                 add_item_light(in);
-                cnt = 3; // spawn three on reset
+                cnt = 1; // spawn on reset
             } else return;
         } else if (status && areastatus != areaser[level]) { // pent is active, but area has been solved
             if (ticker - lastareasolve[level] > TICKS * 60 || !RANDOM(10)) {
@@ -382,55 +430,35 @@ void pent_driver(int in, int cn) {
                 remove_item_light(in);
                 it[in].mod_value[0] = 10;
                 add_item_light(in);
-                cnt = 3; // spawn three on reset
+                cnt = 1; // spawn on reset
             } else return;
         } else if (!status) { // pent is not active, but quest has not been solved
-            if (!RANDOM(35)) cnt = 1; // spawn one on normal timer call
+            if (!RANDOM(35)) cnt = 1; // spawn on normal timer call
             else return;
         } else return;
     }
 
     if (!cnt) return; // sanity check
 
-    maxspawn = 1;
-
-    for (n = 0; n < maxspawn; n++) {
+    // one group at a time: the next one comes when all of the last are gone
+    for (n = 0; n < DEMONKIND_GROUP; n++) {
         co = *(unsigned short *)(it[in].drdata + 6 + n * 4);
         ser = *(unsigned short *)(it[in].drdata + 8 + n * 4);
-
-        if (!co || !ch[co].flags || (unsigned short)ch[co].serial != (unsigned short)ser) {
-            snprintf(name, sizeof(name), "penter%d", level * 2 + RANDOM(2));
-            co = create_char(name, 0);
-            if (!co) break;
-            ch[co].flags &= ~CF_RESPAWN;
-
-            if (item_drop_char(in, co)) {
-
-                ch[co].tmpx = ch[co].x;
-                ch[co].tmpy = ch[co].y;
-
-                update_char(co);
-
-                if (ch[co].value[0][V_BLESS]) bless_someone(co, ch[co].value[0][V_BLESS], BLESSDURATION);
-
-                ch[co].hp = ch[co].value[0][V_HP] * POWERSCALE;
-                ch[co].endurance = ch[co].value[0][V_ENDURANCE] * POWERSCALE;
-                ch[co].mana = ch[co].value[0][V_MANA] * POWERSCALE;
-                ch[co].lifeshield = ch[co].value[0][V_MAGICSHIELD] * POWERSCALE / MAGICSHIELDMOD;
-
-                ch[co].dir = DX_RIGHTDOWN;
-                ch[co].flags |= CF_NONOTIFY;
-
-                *(unsigned short *)(it[in].drdata + 6 + n * 4) = co;
-                *(unsigned short *)(it[in].drdata + 8 + n * 4) = ch[co].serial;
-                cnt--;
-                if (cnt < 1) break; // only cnt spawns per call
-            } else {
-                destroy_char(co);
-                break;
-            }
-        }
+        if (co && ch[co].flags && (unsigned short)ch[co].serial == (unsigned short)ser) return;
     }
+
+    // earth pentagrams call the kinds of demonkind.c, the others one demon as in 3.5
+    group = areaID == 4 ? demonkind_pick(RANDOM(100)) : NULL;
+    nr = level * 2 + RANDOM(2);
+    for (n = cnt = 0; n < (group ? DEMONKIND_GROUP : 1); n++) {
+        if (group && group->kind[n] == DEMONKIND_NONE) continue;
+        if (!(co = pent_spawn(in, nr, group ? group->kind[n] : DEMONKIND_NONE, cnt))) break;
+
+        *(unsigned short *)(it[in].drdata + 6 + cnt * 4) = co;
+        *(unsigned short *)(it[in].drdata + 8 + cnt * 4) = ch[co].serial;
+        came[cnt++] = co;
+    }
+    if (group) demonkind_mates(came, cnt);
 }
 
 void pentboss_door_driver(int in, int cn) {
@@ -481,7 +509,67 @@ void pentboss_door_driver(int in, int cn) {
     }
 }
 
+// too strong for us: the common driver runs away (drvlib.c)
+static int outclassed(int cn, int co) {
+    int diff = (int)ch[co].level - (int)ch[cn].level;
+
+    return diff > 13 && diff > (int)ch[cn].level / 4;
+}
+
+static int step_away(int cn, int co) {
+    static const int turn[3] = {0, 1, 7};
+    int dir, n;
+
+    if (!(dir = offset2dx(ch[co].x, ch[co].y, ch[cn].x, ch[cn].y))) return 0;
+    for (n = 0; n < 3; n++)
+        if (do_walk(cn, (dir - 1 + turn[n]) % 8 + 1)) return 1;
+    return 0; // in a corner
+}
+
+// Casters keep their distance: they back off for a while, then stand, so one
+// can always catch them. Casting, stepping aside for a clear line, resting
+// and fighting hand to hand without mana is the common driver's work.
+static int caster(int cn, int co, struct demonkind_data *dat) {
+    int dist = tile_char_dist(cn, co);
+
+    if (dist <= CASTER_NEAR && demonkind_may_backoff(&dat->backoff, ticker) && step_away(cn, co)) return 1;
+    if (ch[cn].mana < FIREBALLCOST || dist < 2) return 0;
+    if (dist > CASTER_FAR) return distance_driver(cn, co, CASTER_FAR);
+    if (!may_add_spell(cn, IDR_FIRE)) return do_idle(cn, TICKS / 4); // between two fireballs
+
+    return 0;
+}
+
+static int big(int cn, int co, struct demonkind_data *dat) {
+    if (tile_char_dist(cn, co) > 1) return 0;
+    if (dat->smashed && ticker - dat->smashed < SMASH_PAUSE) return 0;
+    if (!do_smash(cn, co)) return 0;
+
+    dat->smashed = ticker;
+    return 1;
+}
+
+// What a kind does before the common driver. Returns 1 if it is acting.
+static int penter_kind(int cn) {
+    struct demonkind_data *dat;
+    int co;
+
+    if (!(dat = get_data(cn, DRD_DEMONKIND, sizeof(struct demonkind_data)))) {
+        // those the map places, one of each level
+        if (areaID == 4) demonkind_make(cn, RANDOM(2) ? DEMONKIND_BIG : DEMONKIND_CASTER);
+        return 0;
+    }
+    if (dat->kind != DEMONKIND_BIG && dat->kind != DEMONKIND_CASTER) return 0;
+
+    if (!fight_driver_nearest(cn)) return 0; // the usual case, hundreds of them stand around
+    fight_driver_update(cn);
+    if (!(co = fight_driver_nearest(cn)) || outclassed(cn, co)) return 0;
+
+    return dat->kind == DEMONKIND_BIG ? big(cn, co, dat) : caster(cn, co, dat);
+}
+
 void penter(int cn, int ret, int lastact) {
+    if (penter_kind(cn)) return;
     char_driver(CDR_SIMPLEBADDY, CDT_DRIVER, cn, ret, lastact);
 }
 

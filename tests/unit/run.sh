@@ -72,6 +72,13 @@ if ! "$out/luck_test"; then
 fi
 echo "PASS fair randomness"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/demonkind_test" tests/unit/demonkind_test.c src/demonkind.c src/demonkind_hook.c
+if ! "$out/demonkind_test"; then
+    echo "FAIL kinds of demons"
+    exit 1
+fi
+echo "PASS kinds of demons"
+
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/intent_test" tests/unit/intent_test.c src/intent.c
 if ! "$out/intent_test"; then
     echo "FAIL enemy intent"

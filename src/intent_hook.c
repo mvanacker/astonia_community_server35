@@ -47,6 +47,9 @@ static int estimate_damage(int cn, int co, int kind) {
         dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], MELEE_AVG_ROLL) / ATTACK_DIV;
         dam = combat_after_armor(dam, ch[co].value[0][V_ARMOR], ATTACK_DIV, 75);
         break;
+    case INTENT_SMASH:
+        dam = combat_after_armor(smash_damage(cn, MELEE_AVG_ROLL), ch[co].value[0][V_ARMOR], ATTACK_DIV, 75);
+        break;
     case INTENT_FIREBALL:
     case INTENT_FIRERING:
         dam = fireball_damage(cn, co, spellpower(cn, V_FIRE));
@@ -112,6 +115,7 @@ void intent_check(int cn) {
         break;
     case INTENT_EARTHRAIN:
     case INTENT_EARTHMUD:
+    case INTENT_SMASH:
         m.x = ch[cn].act1 % MAXMAP;
         m.y = ch[cn].act1 / MAXMAP;
         break;
@@ -123,7 +127,7 @@ void intent_check(int cn) {
     if (m.x < 1 || m.x > MAXMAP - 2 || m.y < 1 || m.y > MAXMAP - 2) return;
 
     if (!hit) {
-        // a spell at a tile or an area: only if a player is in it
+        // a spell or heavy blow at a tile or an area: only if a player is in it
         co = map[m.x + m.y * MAXMAP].ch;
         if (is_player_target(cn, co) && !intent_centred_on_caster(kind)) m.target = co;
         if (!(hit = find_player_near(cn, m.x, m.y, m.radius))) return;

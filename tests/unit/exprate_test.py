@@ -17,10 +17,11 @@ LINES = {
                 'nppd->pent_worth[n] = value / 5;', 'nppd->pent_worth[5] = value;', 'nppd->bonus += value / 2 + RANDOM(value);',
                 'nppd->bonus += level;', 'solve = 12 + (cnt + 1) * 4 + RANDOM((cnt + 1) * 7);', 'if (solve > total - total / 4) solve = total - total / 4;',
                 'min(level_value(ch[cn].level) / 6, exp)', 'if (!RANDOM(35)) cnt = 1;', 'ticker + RANDOM(TICKS * 5) + TICKS * 2',
-                'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'maxspawn = 1;', '"penter%d", level * 2 + RANDOM(2)'],
+                'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'areaID == 4 ? demonkind_pick(RANDOM(100)) : NULL;', 'nr = level * 2 + RANDOM(2);', '"penter%d", nr'],
     'military.c': ['int maxpentlevel = 102;', 'ppd->mis[3].opt1 = 75 + RANDOM(126);', 'ppd->mis[3].exp = ppd->mis[3].opt1 * ppd->mis[3].opt2;',
                    'if (ppd->solved_yday == yday + 1) {', 'lvl = cbrt(ppd->military_pts) * 5 + 5;'],
     'death.c': ['if (cclev && cclev <= cnlev + 10) return cnlev;', 'if (ch[co].level == ppd->mis[nr].opt2) {'],
+    'demonkind.c': ['return blow * (250 + level * 2) / 100;', 'return max(1, percent(score, demonkind_rule[kind].worth));', 'value[V_HP] = max(3, percent(value[V_HP], r->hp));'],
     'date.c': ['#define DAYLEN (60 * 60 * 2)'],
     'combat.c': ['return total_exp / 25;'],
     'tool.c': ['return pow(level + 1, 4) - pow(level, 4);'],
@@ -40,6 +41,17 @@ check(sorted(d) == list(range(2, 98)), 'demons penter2 to penter97')
 check(all(x['level'] == x['comment'] == n + 5 for n, x in d.items()), 'demon levels as in the zone files')
 check(pm.levels() == list(range(1, 49)) and all(len(pm.area(nr)[1]) == 16 for nr in pm.AREAS), 'pentagram levels 1 to 48, 16 in each area')
 check(all(x < pm.FAR / 2 for row in pm.distances(20) for x in row), 'every pentagram can be reached')
+
+rules, groups, _ = dm.kinds()
+check(len(rules) == 4 and sum(w for w, _ in groups) == 100 and {k for _, g in groups for k in g} == {1, 2, 3}, f'the kinds of src/demonkind.c: {rules, groups}')
+for n in range(2, 34):  # the earth demons, every level
+    old, small, big, caster = (dm.demons(k)[n] for k in range(4))
+    check(small['level'] == big['level'] == caster['level'] == old['level'], 'a kind keeps the level of its template')
+    check(small['hp'] < caster['hp'] < old['hp'] < big['hp'] and small['speed'] > old['speed'] + 100 > big['speed'] + 150, f'small, big and caster at {n + 5}')
+    check(caster['fire'] == old['fire'] and not small.get('fire') and not big.get('fire'), 'only casters throw fire, as strong as before')
+s = e.BUILDS['warrior 25 typical safe-8']
+a, b = (sum(e.simulate('warrior', s, 25, 8, 'normal', 4.0, None, x, kinds=k)['exp'] for x in range(6)) for k in (False, True))
+check(0.8 < b / a < 1.2, f'about the same exp per hour as with one demon each: {b / a:.2f}')
 
 check([e.kill_exp(50, x) for x in (30, 60, 61)] == [50, 50, 0], 'kill exp stops more than 10 levels above')
 check(e.kill_exp(50, 30, cap=5) == 35, 'the +5 cap that 3.5 does not have')

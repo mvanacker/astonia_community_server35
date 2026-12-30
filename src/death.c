@@ -6,6 +6,7 @@
 
 #include "server.h"
 #include "killshare.h"
+#include "demonkind.h"
 #include "combat.h"
 #include "log.h"
 #include "telemetry.h"
@@ -123,7 +124,7 @@ static void give_first_kill(int cn, int co) {
 
     ppd->kill[index] |= mask;
 
-    give_exp_bonus(cn, kill_score(co, cn) * 5);
+    give_exp_bonus(cn, kill_score_level(ch[co].level, ch[cn].level) * 5); // the same for every kind of demon
 
     if (ch[co].flags & CF_HASNAME) {
         log_char(cn, LOG_SYSTEM, 0, "You just killed %s for the first time. Congratulations!", ch[co].name);
@@ -236,7 +237,7 @@ int kill_char(int cn, int co) {
     if (co && ch[cn].flags) {
         killshare_award(cn, co);
         give_first_kill(co, cn);
-        check_military_solve(co, cn);
+        if (demonkind_counts(cn)) check_military_solve(co, cn);
         register_kill_in_section(co, cn);
     }
 
@@ -699,7 +700,7 @@ int kill_score(int cn, int cc) {
     // no experience for killing players
     if (ch[cn].flags & CF_PLAYER) return 0;
 
-    return kill_score_level(ch[cn].level, cc ? ch[cc].level : 0);
+    return demonkind_score(cn, kill_score_level(ch[cn].level, cc ? ch[cc].level : 0));
 }
 
 void delayed_hurt_callback(int cn, int serial, int dam, int armorper, int shieldper) {

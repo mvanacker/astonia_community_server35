@@ -40,12 +40,14 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | Another guess | add `--set walk=1.4 --set loot=2` (names in `ASSUME`) |
 | Which guess moves the result most | `python exprate.py sweep --level 50` |
 | Kill exp capped at your own level + 5 | add `--cap 5` |
+| Earth pentagrams with 3.5's one demon against the kinds, and one fight with each group | `python exprate.py kinds --level 25` (about 5 minutes a level) |
 | New builds | `python exprate_builds.py` (about 30 minutes, writes `pent_builds.json`) |
 
 - **Fight**: ticks as on the server. Demons spend their mana as `fight_driver_attack_enemy()` ranks it (Freeze and Warcry, Heal below half, fire or lightning), then hit. The player swings with Surround Hit, or uses Fire Ring, Fireball or Lightning, Magic Shield, and rests in between. Nobody kites, flees or freezes, so mages fall short above level 70: the averages take only the warrior from 80 on. From 100 on nobody alone survives the demons that still pay, and what is left is missions against lower ones. No clan bonus, professions, or help from others.
 - **Pentagrams**: the real positions and walking distances from the zone files, one demon each, one more when touched, resets and the slow respawn by the timers of `pents.c`, 20 to 33 pentagrams per solve when alone.
 - **Missions**: `day` is 3.5 (one per game day, which is 2 real hours), `free` the same missions without that limit, `linear` without limit and as long as he likes at the same pay per demon. Only demons of the exact level count, half of those in an area. It is assumed that the rank offers a mission of the level he hunts.
 - **Styles**: `prudent` only goes where his Immunity stops the spells, never under half his hp. `normal` takes what pays most without dying, at most 15 potions an hour. `daring` takes the highest demons he survives, 60 potions an hour.
+- **Kinds of earth demons** (docs/pentagram_quest.md): the tables are read from `src/demonkind.c`. Guesses, both in `ASSUME`: a player steps out of 7 in 10 heavy blows (`dodge`), and a caster behind others has a clear line 4 in 10 times (`clear`).
 - **Builds**: `typical` and `max` gear as above, offense and defense level (warrior) or attack spell and Magic Shield level (mage), with floors for hp, Immunity, mana, Surround Hit and Rage, see `exprate_builds.py`.
 
 ## Files

@@ -37,6 +37,7 @@
 #include "mem.h"
 #include "intent_hook.h"
 #include "hitchance.h"
+#include "demonkind.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -507,6 +508,36 @@ static int act_attack(int cn) {
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
 
+    return 1;
+}
+
+// what clients see: a heavy blow is a very slow swing
+int act_shown(int action) {
+    return action == AC_SMASH ? AC_ATTACK3 : action;
+}
+
+// damage of a heavy blow before armor, with this 3d6 roll
+int smash_damage(int cn, int roll) {
+    return demonkind_smash(combat_hit_damage(ch[cn].value[0][V_WEAPON], roll) / ATTACK_DIV, ch[cn].level);
+}
+
+// A heavy blow hits whoever still stands around the tile it was aimed at. No
+// defense helps, only armor and the magic shield: the telegraph is the chance.
+static int act_smash(int cn) {
+    int x, y, co, xc, yc;
+
+    xc = ch[cn].act1 % MAXMAP;
+    yc = ch[cn].act1 / MAXMAP;
+
+    sound_area(xc, yc, 7);
+    for (y = max(1, yc - SMASH_RADIUS); y <= min(MAXMAP - 2, yc + SMASH_RADIUS); y++) {
+        for (x = max(1, xc - SMASH_RADIUS); x <= min(MAXMAP - 2, xc + SMASH_RADIUS); x++) {
+            if (!(co = map[x + y * MAXMAP].ch) || co == cn) continue;
+            if (!can_attack(cn, co) || !char_see_char(cn, co)) continue;
+            hurt(co, smash_damage(cn, die(3, 6)), cn, ATTACK_DIV, 75, 90);
+            if (!ch[cn].flags) return 0; // hurt might kill cn, too
+        }
+    }
     return 1;
 }
 
@@ -1351,6 +1382,8 @@ static int act(int cn) {
         return act_earthmud(cn);
     case AC_FIRERING:
         return act_firering(cn);
+    case AC_SMASH:
+        return act_smash(cn);
 
     default:
         elog("act(): unknown action %d for character %s (%d)", ch[cn].action, ch[cn].name, cn);

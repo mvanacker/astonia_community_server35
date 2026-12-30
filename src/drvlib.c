@@ -1685,6 +1685,25 @@ int fight_driver_attack_visible(int cn, int nomove) {
     }
 }
 
+// the closest visible enemy, 0 if there is none. Assumes that the data is up
+// to date. For drivers that do something of their own before the common one.
+int fight_driver_nearest(int cn) {
+    struct fight_driver_data *dat;
+    int n, co, best = 0, bdist = 0, dist;
+
+    if (!(dat = get_data(cn, DRD_FIGHTDRIVER, sizeof(struct fight_driver_data)))) return 0;
+
+    for (n = 0; n < 10; n++) {
+        if (!(co = dat->enemy[n].cn) || !dat->enemy[n].visible) continue;
+        dist = char_dist(cn, co);
+        if (!best || dist < bdist) {
+            best = co;
+            bdist = dist;
+        }
+    }
+    return best;
+}
+
 // will hunt down one invisible enemy
 // assumes that the data is up to date
 // returns 1 if it is acting (called do_xxx), 0 if no action was needed

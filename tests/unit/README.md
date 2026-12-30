@@ -44,6 +44,10 @@ python tests/unit/builds_test.py ref.txt
 python tests/unit/builds_solver_test.py 60
 ```
 
+## demonkind_test
+
+`demonkind_test.c` checks `src/demonkind.c` and `src/demonkind_hook.c`, the kinds of earth demons: at every level a pentagram calls about the experience and hit points of one demon of 3.5 on average, only casters have fire, a group counts once for a mission, level and class stay, a caster backs off only part of the time, and clients that don't know the new sprites get the old one.
+
 ## exprate_test
 
 `exprate_test.py` checks `tools/builds/exprate.py`, the model of exp per hour in the pentagrams: the lines of `src/` it copies its rules from must still be there, the demons and pentagrams read from `zones/` must have the levels written there, a solve worked out by hand must agree, and a simulated hour must stay within what respawns and the daily mission allow. Plain Python, 5 seconds.

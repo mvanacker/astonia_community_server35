@@ -305,6 +305,64 @@ def recovery():
     logout(g)
 
 
+def demon_kinds():
+    """The kinds of demons in the earth pentagrams (src/demonkind.h): old
+    clients see 3.5's demon, a client that says so the three kinds; a big one
+    announces its heavy blow, and a caster's fireball hurts from a distance."""
+    small, big, caster = 700, 701, 702
+    # beside some pentagrams of level 2 (demons of level 9 and 10), zones/4/pents.map
+    spots = [(92, 12), (109, 12), (66, 15), (76, 15), (107, 17), (67, 18), (121, 18), (82, 19), (92, 24), (101, 24), (107, 25), (116, 25), (74, 28), (81, 30),
+             (101, 30), (112, 31), (106, 36), (70, 37), (94, 38), (87, 41), (100, 42), (119, 44), (64, 46), (71, 46), (117, 49), (72, 50), (89, 51), (110, 55)]
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    g.say("/setlevel 12")
+    g.say("/setskill Godtest Hitpoints 200")
+    g.pump(0.5)
+
+    dist = lambda c: max(abs(c["x"] - g.x), abs(c["y"] - g.y))
+    demons = lambda: [c for c in g.characters() if c["name"] == "Demon"]
+
+    def visit(spot):
+        g.say("/goto %d %d 4" % spot)
+        return g.wait_for(lambda: dist({"x": spot[0], "y": spot[1]}) <= 3 and g.login_done, 30)
+
+    if not check(visit(spots[0]), "goes to the earth pentagrams (at %s)" % ((g.x, g.y),)):
+        g.close()
+        return
+    old = set()
+    for spot in spots[1:6]:
+        visit(spot)
+        g.pump(1.0)
+        old |= {c["sprite"] for c in demons()}
+    check(old == {27}, "a client that doesn't know the kinds sees 3.5's demon (sprites %s)" % sorted(old))
+
+    g.send_ext(ac.EXT_CL_KINDS, b"\x01")
+    g.pump(1.0)
+    seen, blow, ball, end, n = {}, None, None, time.time() + 300, 0
+    while time.time() < end and not (blow and ball and len(seen) == 3):
+        visit(spots[n % len(spots)])
+        n += 1
+        came, stay, cast = time.time(), 2, 0
+        while time.time() < min(came + stay, end):
+            hp, before = g.hp, len(g.intents())
+            g.pump(0.1)
+            here = demons()
+            for c in here:
+                seen.setdefault(c["sprite"], c["level"])
+                if c["sprite"] == caster and c["action"] in (10, 11) and dist(c) > 1: cast = time.time()
+            if any(dist(c) < 10 and c["sprite"] in ([] if blow else [big]) + ([] if ball else [caster]) for c in here): stay = 12  # to see him at work
+            blow = blow or next((i for i in g.intents()[before:] if i["kind"] == "heavy blow"), None)
+            if g.hp < hp and time.time() - cast < 2 and not any(dist(c) < 2 for c in here): ball = ball or hp - g.hp
+    log("kinds seen (sprite: level): %r after %d pentagrams" % (seen, n))
+    check(set(seen) == {small, big, caster}, "a client that knows the kinds meets small, big and casting demons (%r)" % seen)
+    check(blow and blow["ticks"] >= 36 and blow["radius"] == 1 and blow["target"] == 0, "a big one announces its heavy blow at a tile in time (%r)" % blow)
+    check(ball, "a caster's fireball hurts from a distance (%r hp)" % ball)
+    g.say("/goto 128 179 1")
+    g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)
+    logout(g)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -725,6 +783,7 @@ def main():
 
     worn_items()
     recovery()
+    demon_kinds()
     daylight(255)
     preconnect()
     daylight(0)

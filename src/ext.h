@@ -32,6 +32,7 @@
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
 #define EXT_CL_ITEMIMPACT 2 // ask for the impact of an item
 #define EXT_CL_LOOT 3 // area and auto looting (looting.h)
+#define EXT_CL_KINDS 7 // the client can draw the kinds of demons (demonkind.h)
 #define EXT_CL_RECOVERY 6 // list, take back or describe destroyed items (recovery.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below

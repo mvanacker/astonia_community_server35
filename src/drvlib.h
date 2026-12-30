@@ -394,6 +394,8 @@ int fight_driver_set_dist(int cn, int home_dist, int char__dist, int stop_dist);
 int fight_driver_set_home(int cn, int x, int y);
 int fight_driver_reset(int cn);
 int fight_driver_flee(int cn);
+int fight_driver_nearest(int cn);
+int distance_driver(int cn, int co, int distance);
 int dist_from_home(int cn, int co);
 int is_wearing(int cn, int dr0, int dr1, int dr2, int dr3, int dr4);
 void destroy_item(int in);

@@ -5,6 +5,7 @@
  */
 
 #include "act.h"
+#include "demonkind.h"
 #include "intent.h"
 
 int intent_kind(int action) {
@@ -29,6 +30,8 @@ int intent_kind(int action) {
         return INTENT_EARTHRAIN;
     case AC_EARTHMUD:
         return INTENT_EARTHMUD;
+    case AC_SMASH:
+        return INTENT_SMASH;
     default:
         return INTENT_NONE;
     }
@@ -56,6 +59,8 @@ int intent_radius(int kind) {
         return 1;
     case INTENT_EARTHMUD:
         return 1;
+    case INTENT_SMASH:
+        return SMASH_RADIUS;
     default:
         return 0;
     }
@@ -79,6 +84,7 @@ int intent_worth_showing(int ticks) {
 
 int intent_telegraphed(int kind, int danger) {
     if (kind == INTENT_NONE || kind == INTENT_MELEE) return 0;
+    if (kind == INTENT_SMASH) return 1;
     return danger >= INTENT_MIN_DANGER;
 }
 
@@ -95,6 +101,7 @@ static int default_danger(int kind) {
     case INTENT_FIRERING:
     case INTENT_WARCRY: // a stun leaves you helpless
     case INTENT_EARTHRAIN:
+    case INTENT_SMASH:
         return INTENT_DANGER_HIGH;
     default:
         return INTENT_DANGER_LOW;

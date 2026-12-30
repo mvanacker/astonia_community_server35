@@ -216,7 +216,7 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // aston
     case 4:
-        maxchars = 1024;
+        maxchars = 1600; // 652 pentagrams call about 2.1 demons each (demonkind.c)
         break; // epents
     case 5:
         maxchars = 768;
