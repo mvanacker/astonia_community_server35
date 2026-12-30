@@ -43,3 +43,7 @@ docker run --rm -v "$PWD:/w" -w /w astonia-builder:latest tests/unit/builds_test
 python tests/unit/builds_test.py ref.txt
 python tests/unit/builds_solver_test.py 60
 ```
+
+## exprate_test
+
+`exprate_test.py` checks `tools/builds/exprate.py`, the model of exp per hour in the pentagrams: the lines of `src/` it copies its rules from must still be there, the demons and pentagrams read from `zones/` must have the levels written there, a solve worked out by hand must agree, and a simulated hour must stay within what respawns and the daily mission allow. Plain Python, 5 seconds.

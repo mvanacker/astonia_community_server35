@@ -1,0 +1,561 @@
+#!/usr/bin/env python3
+"""Modelled experience per hour of penting plus governor missions, solo. See README.md.
+
+    python exprate.py run                 # simulate every level, class and style, writes exprate.json (minutes)
+    python exprate.py show                # the tables from exprate.json
+    python exprate.py one --class warrior --level 50 --style normal [--gear max] [--set walk=2 ...]
+    python exprate.py sweep --level 50    # which assumption moves the result most
+
+Everything here is a model. The rules are the server's (each function names its source), how a player behaves is
+a guess, listed in ASSUME."""
+
+import argparse
+import json
+import os
+import random
+from functools import lru_cache
+
+import character as c
+import combat as k
+import demons as dm
+import pentmap as pm
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TICKS = k.TICKS
+DAY = 7200  # seconds of a game day, date.c DAYLEN
+MAX_DEMON = 102  # military.c maxpentlevel
+
+ASSUME = {  # name: (value, low, high): what a player does, guesses
+    'loot': (1.0, 0.3, 3.0),       # seconds per kill for picking the next target and looting
+    'touch': (0.7, 0.4, 1.5),      # seconds to use a pentagram
+    'walk': (1.15, 1.0, 1.5),      # real way / shortest way
+    'trip': (300, 120, 600),       # seconds to the governor in Aston and back
+    'active': (0.85, 0.7, 1.0),    # share of the hour really spent playing (chat, selling, repairs)
+    'length': (500, 200, 1000),    # demons per mission where the player picks the length ('linear')
+    'potion': (40, 0, 64),         # hp of a healing potion, drunk below 40% hp by the normal and daring player
+    'online': (1, 1, 4),           # players in the area: more pentagrams per solve (pents.c set_pent_solve_cnt)
+}
+STYLES = {  # pull: guards within so many steps join; rest: hp, mana share before the next fight; potions: at most per hour
+    'prudent': dict(pull=6, rest=0.9, potions=0, kinds=('safe-8', 'safe-4', 'safe', 'safe+4', 'tough', 'bolt safe-8', 'bolt tough')),
+    'normal': dict(pull=8, rest=0.75, potions=15, kinds=('bold', 'safe-8', 'safe-4', 'safe', 'tough', 'bolt', 'bolt safe-8', 'bolt tough')),
+    'daring': dict(pull=8, rest=0.9, potions=60, kinds=('bold', 'safe-8', 'safe-4', 'safe', 'tough', 'bolt', 'bolt safe-8', 'bolt tough')),
+}
+
+
+# ----- the rules -----
+def level_value(level): return (level + 1) ** 4 - level ** 4  # tool.c level_value
+
+
+def kill_exp(demon, level, cap=None):
+    """death.c kill_score_level: the monster's level, nothing once you are more than 10 above it. No cap for
+    monsters above you in 3.5; cap=5 tries the remembered 'own level + 5'."""
+    if level > demon + 10: return 0
+    return demon if cap is None else min(demon, level + cap)
+
+
+def demon_levels(pent): return pent * 2 + 5, pent * 2 + 6  # pents.c pent_driver: penter(2n), penter(2n + 1)
+
+
+def may_touch(level, pent): return level <= pent * 2 + 18  # pents.c pent_driver
+
+
+def solve_count(rng, online, total):
+    """pents.c set_pent_solve_cnt"""
+    return min(12 + (online + 1) * 4 + rng.randrange((online + 1) * 7), total - total // 4)
+
+
+class Purse:
+    """What one player has coming at the next solve. pents.c add_pent, solve_pents"""
+
+    def __init__(self, rng): self.rng, self.top, self.sixth, self.bonus, self.solver, self.status = rng, [], None, 0, 0, 0
+
+    def add(self, pent, nr, color, spot, last):
+        value = pent * 50 + nr
+        if last: self.solver += value * 2
+        if all(v != value for v, _, _ in self.top):
+            if not self.status:
+                self.top = sorted(self.top + [(value, color, spot)], key=lambda x: -x[0])[:5]
+                if len(self.top) == 5 and len({x[1] for x in self.top}) == 1: self.status = 1
+            elif self.sixth is None or self.sixth < value: self.sixth = value
+        if not self.rng.randrange(50): self.bonus += value // 2 + self.rng.randrange(value)
+        self.bonus += pent
+
+    def solve(self, level):
+        """(exp without the solver's part, the solver's part) after the cap, and the uncapped sum"""
+        own = sum(v // 5 for v, _, _ in self.top) + (self.sixth or 0) + self.bonus
+        full = own + self.solver
+        paid = min(level_value(level) // 6, full)
+        return paid * own / full, paid * self.solver / full, full
+
+
+# ----- a fight -----
+@lru_cache(None)
+def ticks(speed, fast, base): return k.action_ticks(speed, 'fast' if fast else 'normal', base)
+
+
+class Player:
+    def __init__(self, cls, stats, rng):
+        self.cls, self.s, self.rng = cls, stats, rng
+        self.maxhp, self.maxmana, self.maxend = stats['hp'], stats.get('mana', 0), stats.get('endurance', 0)
+        self.maxshield = stats.get('magicshield', 0) / 2
+        self.hp, self.mana, self.end, self.shield = self.maxhp, self.maxmana, self.maxend, self.maxshield
+        self.surround = k.surround_skill(stats['fight'], stats.get('surround', 0))
+        self.fslow = self.wslow = (0, 0, 0)  # until, speed, attributes
+        self.potion, self.drunk = 0, 0
+        self.rage, self.bolt = 0.0, stats.get('lightning', 0) > stats.get('fire', 0)
+
+    def fast(self, cost=0.25):
+        if self.end < 1: return False
+        self.end -= cost
+        return True
+
+    def hurt(self, dam, per):
+        a = min(dam * per / 100, self.shield)
+        self.shield -= a
+        self.hp -= dam - a
+
+    def slow(self, now):
+        f = self.fslow[1] if self.fslow[0] > now else 0
+        w, att = self.wslow[1:] if self.wslow[0] > now else (0, 0)
+        return min(f, w), att
+
+    def rest(self, share):
+        """Seconds of standing still to be ready again. act.c act_idle"""
+        want = lambda have, full: 0 if have >= full * share else full - have
+        hp, mana = want(self.hp, self.maxhp), want(self.mana, self.maxmana)
+        if self.maxshield and self.shield < self.maxshield * share: mana = self.maxmana - self.mana + self.maxshield - self.shield
+        if not hp and not mana and self.end > self.maxend * 0.3: return 0
+        t = 4 + max(hp / k.regen_per_second(self.s.get('regenerate', 0)), mana / k.regen_per_second(self.s.get('meditate', 0)),
+                    (self.maxend - self.end) / k.endurance_per_second())
+        self.hp, self.mana, self.end, self.shield = self.maxhp, self.maxmana, self.maxend, self.maxshield
+        return t
+
+
+class Demon:
+    def __init__(self, stats, near, level):
+        self.s, self.level = stats, level
+        self.hp, self.mana = stats['hp'], stats['mana']
+        self.near = near  # tick at which he stands beside the player
+        self.next, self.act, self.block = 0, None, 0
+        self.flash = self.heal = 0  # until
+        self.rate = 0
+
+
+@lru_cache(None)
+def spells_on(imm, armor, fire, flash):
+    """(raw fireball, fireball, ring, lightning per second) a demon does to the player"""
+    raw = k.fireball_raw(fire, imm) if fire else 0
+    return (raw, k.hurt_raw(raw, armor, 0, 'fireball')[0] / 1000, k.hurt_raw(raw, armor, 0, 'firering')[0] / 1000,
+            k.lightning_dps(flash, imm, armor) if flash else 0)
+
+
+@lru_cache(None)
+def hit(weapon, roll, armor): return k.melee_hit_raw(weapon, roll, armor) / 1000
+
+
+def fight(p, foes, rng):
+    """Seconds until all are dead; p.hp below 0.5: he died. Demons do what drvlib.c fight_driver_attack_enemy ranks
+    highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows."""
+    s, now, pnext, pact, pblock, last, flash, sip = p.s, 0, 0, None, 0, 0, 0, 0
+    armor = s['armor']
+    roll = lambda: rng.randint(1, 6) + rng.randint(1, 6) + rng.randint(1, 6)
+    foes = list(foes)
+    aim = None
+    while foes:
+        now = min([pnext] + [d.next for d in foes])
+        slow, att = p.slow(now)
+        rage = int(p.rage / 4)  # balance.h RAGEMOD: on offense, defense and Immunity
+        skill, imm = int(att * 1.8) + rage, s.get('immunity', 0) + rage  # a point off every attribute is 0.6 off each skill
+        lit = [d for d in foes if d.near <= now + TICKS] if flash > last else []
+        for d in lit: d.hp -= k.lightning_dps(s['lightning'], d.s['immunity'], d.s['armor'], len(lit)) * (min(now, flash) - last) / TICKS
+        if sip > last: p.hp = min(p.maxhp, p.hp + p.potion * 31 / 32 * (min(now, sip) - last) / k.HEAL_TICKS)
+        for d in foes:  # what runs: lightning on him, heal on them
+            if d.flash > last:
+                p.hurt(spells_on(imm, armor, 0, d.s['lightning'])[3] * (min(now, d.flash) - last) / TICKS, 85)
+            if d.heal > last: d.hp = min(d.s['hp'], d.hp + d.rate * (min(now, d.heal) - last))
+        last = now
+        for d in foes:
+            if d.next > now: continue
+            raw, ball, ring, _ = spells_on(imm, armor, d.s.get('fire', 0), 0)
+            if d.act == 'hit':
+                diff = d.s['offense'] - s['defense'] - skill
+                if rng.randrange(100) < k.hit_percent(diff): p.hurt(hit(d.s['weapon'], roll(), armor), 90)
+            elif d.act == 'ball': p.hurt(ball, 85)
+            elif d.act == 'ring': p.hurt(ring, 80)
+            elif d.act == 'freeze': p.fslow = (now + k.FREEZE_TICKS, k.freeze_slow(d.s['freeze'], imm), 0)
+            elif d.act == 'warcry':
+                p.wslow = (now + k.WARCRY_TICKS,) + k.warcry_slow(d.s['warcry'], imm)
+                p.hp -= k.warcry_damage(d.s['warcry'], imm)
+            elif d.act == 'flash': d.flash = now + k.FLASH_TICKS
+            elif d.act == 'heal': d.heal, d.act = now + k.HEAL_TICKS, None
+            sp, beside = d.s['speed'], d.near <= now
+            t12, d.act = ticks(sp, False, 12), None
+            if d.s.get('freeze') and d.near <= now + 2 * TICKS:
+                if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6
+                elif d.s['endurance'] >= 12 and p.wslow[0] <= now and k.warcry_slow(d.s['warcry'], imm)[0]: d.act = 'warcry'
+                elif d.mana >= 2 and d.hp < d.s['hp'] / 2 and d.heal <= now:
+                    m = min(d.s['heal'], d.mana)
+                    d.act, d.mana, d.rate = 'heal', d.mana - m, m / 2 / k.HEAL_TICKS
+                elif d.mana >= 6 and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6
+            elif d.s.get('fire') and d.mana >= 6 and d.block <= now and raw >= (100 if beside else 1000):
+                d.act, d.mana, d.block = 'ring' if beside else 'ball', d.mana - 6, now + t12 // (1 if beside else 2) + TICKS
+                if not beside: d.near += t12
+            if not d.act and beside: d.act = 'hit'
+            d.next = now + (t12 if d.act else max(1, min(6, d.near - now)))
+        foes = [d for d in foes if d.hp >= 0.5 or d is aim and pnext <= now]
+        if p.hp < 0.5 or not foes: break
+        if p.potion and p.hp < p.maxhp * 0.4 and sip <= now:  # costs no time, base.c potion_driver
+            sip = now + k.HEAL_TICKS
+            p.drunk += 1
+        if pnext > now: continue
+        # the player: what he just finished, then the next thing
+        close = [d for d in foes if d.near <= now]
+        dead = []
+        if pact == 'hit' and aim in close:
+            for n, d in enumerate([aim] + [x for x in close if x is not aim][:3]):
+                off = (s['offense'] if not n else p.surround) + skill
+                if n and not s.get('surround'): break
+                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(s['weapon'], roll(), d.s['armor'])
+        elif pact == 'ring':
+            for d in close: d.hp -= k.fireball_hit(s['fire'], d.s['immunity'], d.s['armor'], True)
+            pblock = now + TICKS
+        elif pact == 'ball':  # 3x3 at the impact: half of the others stand in it
+            dam = [d for n, d in enumerate(foes) if d is aim or rng.random() < 0.5]
+            for d in dam: d.hp -= k.fireball_hit(s['fire'], d.s['immunity'], d.s['armor'])
+            pblock = now + TICKS - 6
+        elif pact == 'flash': flash = now + int(k.flash_seconds(s.get('duration', 0)) * TICKS)
+        elif pact == 'shield':
+            m = min(p.mana, p.maxshield - p.shield)
+            p.mana -= m
+            p.shield += m
+        if pact == 'hit': p.rage += (s.get('rage', 0) - p.rage) / 20  # act.c increase_rage
+        foes = [d for d in foes if d.hp >= 0.5]
+        close = [d for d in close if d.hp >= 0.5]
+        speed, pact, base = s['speed'] + slow, None, 6
+        if p.cls == 'mage':
+            if p.shield < p.maxshield * 0.4 and p.mana >= 8 and (p.shield < 6 or p.mana >= 14): pact, base = 'shield', 12
+            elif p.bolt:
+                if p.mana >= 6 and flash <= now and any(d.near <= now + TICKS for d in foes):
+                    pact, base = 'flash', 12
+                    p.mana -= 6
+            elif p.mana >= 6 and pblock <= now and foes:
+                pact, base = ('ring' if close else 'ball'), 12
+                p.mana -= 6
+                aim = foes[0]
+        if not pact and close:
+            pact, base = 'hit', 12
+            aim = aim if aim in close else close[0]
+        pnext = now + (ticks(speed, p.fast(0.5 if pact == 'hit' else 0.25), base) if pact else 3)
+    return now / TICKS
+
+
+# ----- a stretch of penting -----
+def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None):
+    """One player alone in the area of one pentagram level. missions: 'day' (one per game day of 2 h, military.c
+    solved_yday), 'free' (3.5's missions without that limit), 'linear' (no limit, he picks the length, the pay per
+    demon stays) or None. Returns totals and the exp per hour of each source."""
+    a = {n: v[0] for n, v in ASSUME.items()}
+    stats = {'speed': 0, 'offense': 0, **stats}
+    a.update(assume or {})
+    st, rng = STYLES[style], random.Random(seed * 1000 + level)
+    p, dist = Player(cls, stats, rng), pm.distances(pent)
+    p.potion = a['potion'] if st['potions'] else 0
+    n, total = len(dist), sum(len(x) for x in pm.area(pm.area_of(pent))[1].values())
+    pair = [dm.demons()[pent * 2], dm.demons()[pent * 2 + 1]]
+    touch = may_touch(level, pent)
+    guard, state, color = [rng.choice(pair) for _ in range(n)], [0] * n, [rng.randint(1, 3) for _ in range(n)]  # state 1 active, 2 waits for reset
+    purse, want, active, done = Purse(rng), solve_count(rng, a['online'], total), 0, 0
+    t, solved_at, area_at, at, end = 0.0, -999, -999, 0, hours * 3600
+    r = dict(kills=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
+             walk=0.0, wait=0.0, trip=0.0, uncapped=0)
+    low, mission, day_solved, trip_due = [], None, -1, True
+
+    def advance(dt):  # what the timers of the pentagrams did, every 2 to 7 s: pents.c pent_driver
+        nonlocal t
+        dt /= a['active']
+        t += dt
+        calls = dt / 4.5
+        for i in range(n):
+            if state[i] == 2:
+                if t - solved_at > 60 or t - area_at > 60 > t - solved_at or rng.random() > 0.9 ** calls:
+                    state[i] = 0
+                    guard[i] = guard[i] or rng.choice(pair)
+            elif not state[i] and not guard[i] and rng.random() > (34 / 35) ** calls: guard[i] = rng.choice(pair)
+
+    def breathe():
+        sec = p.rest(st['rest'])
+        r['rest'] += sec
+        p.rage *= 0.96 ** (sec / 2)  # act.c reduce_rage: 1/25 per step and per idle action
+        advance(sec)
+
+    def battle(foes):
+        nonlocal mission
+        sec = fight(p, foes, rng) + a['loot'] * len(foes)
+        r['fight'] += sec
+        advance(sec)
+        low.append(max(0, p.hp) / p.maxhp)
+        if p.hp < 0.5:
+            r['deaths'] += 1
+            p.hp = 0
+            return
+        for d in foes:
+            r['kills'] += 1
+            r['exp_kill'] += kill_exp(d.level, level, cap)
+            if mission and d.level == mission[1]:  # death.c check_military_solve: that exact level, whatever your own is
+                mission[0] -= 1
+
+    while t < end:
+        if missions and trip_due and (missions != 'day' or int(t // DAY) != day_solved):
+            r['trip'] += a['trip']
+            advance(a['trip'])
+            p.rest(1)
+            demons = a['length'] if missions == 'linear' else 75 + rng.randrange(126)  # military.c generate_demon_mission
+            lv = mission_level or demon_levels(pent)[1]
+            mission, trip_due, taken = [demons, lv, demons * lv], False, int(t // DAY)
+        breathe()
+        goals = [i for i in range(n) if (not state[i] if touch else guard[i])]
+        if not goals:
+            r['wait'] += 3
+            advance(3)
+            continue
+        goal = min(goals, key=lambda i: dist[at][i])
+        steps = dist[at][goal] * a['walk']
+        sec = steps * ticks(stats['speed'], p.end > 5, 8) / TICKS
+        p.end = max(0, p.end - steps / 4)
+        p.rage *= 0.96 ** steps
+        r['walk'] += sec
+        advance(sec)
+        at = goal
+        foes = [i for i in range(n) if guard[i] and dist[goal][i] <= st['pull']][:4]
+        foes.sort(key=lambda i: dist[goal][i])
+        if foes:
+            battle([Demon(guard[i], int((5 + dist[goal][i]) * ticks(guard[i]['speed'], False, 8) * 0.6), guard[i]['level']) for i in foes])
+            if p.hp:
+                for i in foes: guard[i] = None
+        if p.hp and touch and not state[goal]:
+            breathe()  # touching calls the next one
+            r['wait'] += a['touch']
+            advance(a['touch'])
+            state[goal], active, done = 1, active + 1, done + 1
+            if done >= n:  # the whole level is lit: it alone starts over
+                state, done, area_at = [2 if x == 1 else x for x in state], 0, t
+            purse.add(pent, goal + 1, color[goal], goal, active >= want)
+            if active >= want:
+                own, solver, full = purse.solve(level)
+                r['solves'] += 1
+                r['exp_pent'] += own
+                r['exp_solve'] += solver
+                r['uncapped'] += full
+                if purse.status:
+                    for _, _, i in purse.top: color[i] = rng.randint(1, 3)
+                state, active, done, solved_at = [2 if x else 0 for x in state], 0, 0, t
+                purse, want = Purse(rng), solve_count(rng, a['online'], total)
+            elif not guard[goal]:  # touching calls one demon
+                x = rng.choice(pair)
+                battle([Demon(x, 12, x['level'])])
+        if mission and mission[0] <= 0 and not trip_due: 
+            trip_due, day_solved = True, taken
+            r['missions'] += 1  # handed in on the next trip
+            r['exp_mission'] += mission[2]
+        if not p.hp:  # dead: 5 minutes to be back
+            p.rest(1)
+            advance(300)
+    if mission and not trip_due:  # the part of the last one that is done
+        part = min(1, 1 - mission[0] * mission[1] / mission[2])
+        r['missions'] += part
+        r['exp_mission'] += mission[2] * part
+    low.sort()
+    h = t / 3600
+    r['potions'] = p.drunk
+    r = {x: v / h if x != 'uncapped' else v / max(1, r['solves']) for x, v in r.items()}
+    r['exp'] = sum(v for x, v in r.items() if x.startswith('exp_'))
+    r['low'] = low[len(low) // 100] if low else 1
+    r.update(pent=pent, demon=demon_levels(pent)[1])
+    return r
+
+
+# ----- the best place for a style -----
+BUILDS = json.load(open(f'{HERE}/pent_builds.json')) if os.path.exists(f'{HERE}/pent_builds.json') else {}
+
+
+def allowed(style, r):
+    """prudent: never under half his hp; normal: never dies, 1 fight in 100 goes under 25%; daring: at most one death in 4 hours"""
+    if style == 'prudent': return not r['deaths'] and r['low'] >= 0.5
+    if r['potions'] > STYLES[style]['potions']: return False
+    if style == 'normal': return not r['deaths'] and r['low'] >= 0.25
+    return r['deaths'] <= 0.25
+
+
+def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=None, cap=None):
+    """The build and pentagram level that pay most within the style; daring: the highest level he survives."""
+    quick = []
+    for kind in STYLES[style]['kinds']:
+        stats = BUILDS.get(f'{cls} {level} {gear} {kind}')
+        if not stats: continue
+        fails = 0
+        for pent in pm.levels():
+            d = demon_levels(pent)[0]
+            if level < 90 and d + 10 < level: continue
+            if level >= 90 and (pent < 25 or pent % 2): continue  # where kills no longer pay, missions still do
+            if style == 'prudent' and stats.get('immunity', 0) < dm.need_immunity(d + 1): continue
+            r = simulate(cls, stats, level, pent, style, 1.0, None, 7, assume, cap)
+            if not allowed(style, r):
+                fails += 1
+                if fails > 2: break
+                continue
+            worth = r['exp'] + r['kills'] * (d + 1) / 4  # and what missions may add
+            quick.append(((pent, worth) if style == 'daring' else (worth,), kind, stats, pent))
+    full = []
+    for _, kind, stats, pent in sorted(quick, key=lambda x: x[0], reverse=True):
+        r = simulate(cls, stats, level, pent, style, hours, missions, 1, assume, cap)
+        if allowed(style, r): full.append(dict(r, kind=kind))
+        if len(full) == (1 if style == 'daring' else 4): break
+    return max(full, key=lambda r: r['exp'], default=None)
+
+
+def ceiling(level, pent, missions='linear'):
+    """Kills and exp per hour of somebody who kills everything with one blow and never needs rest: what walking,
+    touching and respawns allow."""
+    s = dict(hp=9999, mana=0, endurance=9999, offense=9999, defense=9999, weapon=99999, armor=9999, speed=200, surround=9999, fight=9999, immunity=9999)
+    return simulate('warrior', s, level, pent, 'normal', 8.0, missions, 1, dict(loot=0.3, active=1.0))
+
+
+# ----- tables -----
+LEVELS = (10, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120)
+MINUTES = (15, 45, 60, 120)
+
+
+def run(levels, out):
+    data = []
+    for level in levels:
+        for cls in ('warrior', 'mage'):
+            for style, gear in [(s, 'typical') for s in STYLES] + [('normal', 'max'), ('daring', 'max')]:
+                r = best(cls, level, style, gear)
+                if r:
+                    stats = BUILDS[f'{cls} {level} {gear} {r["kind"]}']
+                    more = lambda **kw: simulate(cls, stats, level, r['pent'], style, **dict(dict(hours=8.0, seed=1), **kw))
+                    r['free'], r['linear'] = more(missions='free'), more(missions='linear')
+                    r['cap5'] = more(missions='day', cap=5)['exp']
+                    r['build'] = stats
+                data.append(dict(cls=cls, level=level, style=style, gear=gear, r=r))
+                print(cls, level, style, gear, r and (r['demon'], round(r['exp']), round(r['free']['exp']), round(r['linear']['exp'])), flush=True)
+        json.dump(data, open(out, 'w'))
+    return data
+
+
+def hours_to(data, style, gear, key, marks=(25, 50, 100), start=10):
+    """Hours from level 10, exp per hour between the simulated levels interpolated, warrior and mage averaged."""
+    pts = [(lv, mean(data, lv, style, gear, lambda r: r['exp'] if key == 'day' else r[key]['exp'])) for lv in LEVELS]
+    pts = [x for x in pts if x[1]]
+    out, total = {}, 0.0
+    for level in range(start, max(marks)):
+        lo = max([x for x in pts if x[0] <= level], default=pts[0])
+        hi = min([x for x in pts if x[0] >= level], default=pts[-1])
+        e = lo[1] if hi[0] == lo[0] else lo[1] + (hi[1] - lo[1]) * (level - lo[0]) / (hi[0] - lo[0])
+        total += level_value(level) / e
+        if level + 1 in marks: out[level + 1] = total
+    return out
+
+
+def table(head, rows):
+    rows = [head] + [[str(x) for x in r] for r in rows]
+    width = [max(len(r[n]) for r in rows) for n in range(len(head))]
+    print('\n'.join('| ' + ' | '.join(x.rjust(w) for x, w in zip(r, width)) + ' |' for r in rows[:1] + [['-' * w for w in width]] + rows[1:]) + '\n')
+
+
+def mean(data, level, style, gear, get):
+    """Average of warrior and mage; from 80 on the warrior alone, the model's mage doesn't kite and dies in the ice."""
+    v = [get(x['r']) for x in data if (level < 80 or x['cls'] == 'warrior') and (x['level'], x['style'], x['gear']) == (level, style, gear) and x['r']]
+    return sum(v) / len(v) if v else None
+
+
+def show(data):
+    n = lambda v: '-' if v is None else f'{v:,.0f}'
+    f = lambda v, d=2: '-' if v is None else f'{v:.{d}f}'
+    for style, gear in [(s, 'typical') for s in STYLES] + [('normal', 'max'), ('daring', 'max')]:
+        for cls in ('warrior', 'mage'):
+            print(f'{style}, {gear} gear, {cls}: per hour, one mission per game day (2 h). hours: per level')
+            rows = []
+            for x in data:
+                r = x['r']
+                if (x['cls'], x['style'], x['gear']) != (cls, style, gear): continue
+                if not r:
+                    rows.append([x['level']] + ['-'] * 14)
+                    continue
+                lv = level_value(x['level'])
+                rows.append([x['level'], r['demon'], r['kind'], n(r['kills']), n(r['exp_kill']), n(r['exp_pent']), n(r['exp_solve']), n(r['exp_mission']), n(r['exp']),
+                             n(r['cap5']), n(r['free']['exp']), f(r['free']['missions'], 1), n(r['linear']['exp']), f(lv / r['exp'], 1) if r['exp'] else '-', f(r['low'])])
+            table('level|demon|build|kills|kill exp|pents|solver|missions|exp/h|cap +5|no limit|mis/h|linear|hours|low hp'.split('|'), rows)
+    levels = sorted({x['level'] for x in data})
+    for key, name in (('day', "3.5's daily mission"), ('linear', 'unlimited linear missions')):
+        get = (lambda r: r['exp']) if key == 'day' else (lambda r: r[key]['exp'])
+        for style in STYLES:
+            print(f'Death loss, {style}, warrior and mage averaged (from 80 on warrior), {name}: % of all exp | % of the level that cost so many minutes')
+            rows = []
+            for level in levels:
+                e = mean(data, level, style, 'typical', get)
+                if not e: continue
+                rows.append([level, n(e), n(level ** 4 / 25 / e * 60)] + [f(e * m / 60 / level ** 4 * 100, 3) for m in MINUTES]
+                            + [f(e * m / 60 / level_value(level) * 100) for m in MINUTES] + [f(e / level, 0)])
+            table(['level', 'exp/h', '4% now, min'] + [f'all {m}m' for m in MINUTES] + [f'lvl {m}m' for m in MINUTES] + ['exp/h / level'], rows)
+    print('Solves: exp of one solve as % of a level and of its cap (a sixth of a level)')
+    rows = []
+    for level in levels:
+        u = mean(data, level, 'normal', 'typical', lambda r: r['uncapped'])
+        if u: rows.append([level, n(u), f(u / level_value(level) * 100), f(u / (level_value(level) // 6) * 100, 1)])
+    table(['level', 'solve', '% of level', '% of cap'], rows)
+    print('Hours of penting from level 10 to a level, no quests')
+    rows = []
+    for style, gear in (('prudent', 'typical'), ('normal', 'typical'), ('normal', 'max'), ('daring', 'max')):
+        for key in ('day', 'free', 'linear'):
+            h = hours_to(data, style, gear, key)
+            rows.append([style, gear, key] + [n(h[x]) for x in (25, 50, 100)])
+    table(['style', 'gear', 'missions', 'to 25', 'to 50', 'to 100'], rows)
+    ceilings()
+
+
+def ceilings():
+    print('What the areas allow: one blow each, no rest, Speed 200, 0.3 s per kill for looting')
+    rows = []
+    for level, pent in ((20, 7), (50, 22), (70, 32), (90, 42), (110, 48), (120, 48)):
+        r = ceiling(level, pent)
+        rows.append([level, r['demon'], f"{r['kills']:,.0f}", f"{r['solves']:.1f}", f"{r['kills'] / 2 / 137.5:.1f}", f"{r['exp']:,.0f}"])
+    table(['level', 'demon', 'kills/h', 'solves/h', "3.5 missions' worth/h", 'exp/h, linear missions'], rows)
+
+
+def one(a):
+    r = best(a.cls, a.level, a.style, a.gear, a.missions, assume=dict((x.split('=')[0], float(x.split('=')[1])) for x in a.set), cap=a.cap)
+    print(json.dumps(r, indent=1))
+
+
+def sweep(a):
+    """Every assumption at its low and high end, the rest as given; the place stays the same."""
+    r = best(a.cls, a.level, a.style, a.gear)
+    stats = BUILDS[f'{a.cls} {a.level} {a.gear} {r["kind"]}']
+    print(f'{a.cls} {a.level} {a.style}: {r["exp"]:,.0f} exp/h')
+    rows = []
+    for name, (_, lo, hi) in ASSUME.items():
+        v = [simulate(a.cls, stats, a.level, r['pent'], a.style, hours=8, assume={name: x}, missions='linear' if name == 'length' else 'day')['exp'] for x in (lo, hi)]
+        rows.append([name, lo, hi] + [f'{(x / r["exp"] - 1) * 100:+.0f}%' for x in v])
+    table(['assumption', 'low', 'high', 'exp/h at low', 'at high'], rows)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep'))
+    ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
+    ap.add_argument('--level', type=int, choices=LEVELS)
+    ap.add_argument('--style', choices=list(STYLES), default='normal')
+    ap.add_argument('--gear', choices=('typical', 'max'), default='typical')
+    ap.add_argument('--missions', choices=('day', 'free', 'linear'), default='day')
+    ap.add_argument('--cap', type=int, help='kill exp at most your own level + this (not in 3.5)')
+    ap.add_argument('--set', action='append', default=[], metavar='NAME=N', help='another value for one of ' + ', '.join(ASSUME))
+    ap.add_argument('--file', default=f'{HERE}/exprate.json')
+    a = ap.parse_args()
+    if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
+    elif a.cmd == 'show': show(json.load(open(a.file)))
+    elif not a.level: ap.error('--level is needed')
+    else: (one if a.cmd == 'one' else sweep)(a)
+
+
+if __name__ == '__main__': main()
