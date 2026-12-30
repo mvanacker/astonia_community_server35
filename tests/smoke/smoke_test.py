@@ -172,25 +172,38 @@ def looting(g):
         g.loot(0, bytes([flags]))
         return g.wait_for(lambda: g.loot_answers(0) == [bytes([flags])], 5)
 
-    def bear():
-        """Kills one, returns where its body lies."""
-        g.say("/goto Baby Bear")
-        g.pump(1.0)
-        near = [c for c in g.characters() if c["name"] == "Baby Bear" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 4]
-        if not near:
-            check(False, "goes to a Baby Bear (at %s)" % ((g.x, g.y),))
-            return None
-        cn, at = near[0]["cn"], None
+    def fight(cn):
+        """Attacks until it is gone, returns where it was last."""
+        at, end = None, time.time() + 40
         g.attack(cn)
-        end = time.time() + 40
         while time.time() < end:
-            now = [c for c in g.characters() if c["cn"] == cn and c["name"] == "Baby Bear"]
+            now = [c for c in g.characters() if c["cn"] == cn]
             if not now:
                 break
             at = (now[0]["x"], now[0]["y"])
             g.pump(0.2)
-        check(time.time() < end, "kills it at %s" % (at,))
+        return at if time.time() < end else None
+
+    def near(names, tiles):
+        return [c for c in g.characters() if c["name"] in names and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= tiles]
+
+    def bear():
+        """Kills one, returns where its body lies."""
+        g.say("/goto Baby Bear")
         g.pump(1.0)
+        found = near(("Baby Bear",), 4)
+        if not found:
+            check(False, "goes to a Baby Bear (at %s)" % ((g.x, g.y),))
+            return None
+        at = fight(found[0]["cn"])
+        check(at, "kills it at %s" % (at,))
+        # others come running, and whoever is hit fights back and lets go of the body
+        for _ in range(6):
+            g.pump(1.0)
+            more = near(("Baby Bear", "Mama Bear", "Wolf"), 8)
+            if not more:
+                break
+            fight(more[0]["cn"])
         return at
 
     def said(words, since):
@@ -200,7 +213,7 @@ def looting(g):
     g.say("/setskill Godtest Sword 60")
     g.say("/setskill Godtest Attack 60")
     g.loot(0)
-    check(g.wait_for(lambda: g.loot_answers(0) == [b"\0"], 5), "looting switches are off for a new character (%r)" % g.loot_answers(0))
+    check(g.wait_for(lambda: g.loot_answers(0) == [bytes([ac.LOOT_AREA])], 5), "a new character has area looting and nothing else (%r)" % g.loot_answers(0))
 
     # trash stays on the body, then without the switch it is taken
     check(switches(ac.LOOT_AREA | ac.LOOT_JUNK), "the server keeps the looting switches")
@@ -215,7 +228,7 @@ def looting(g):
         switches(ac.LOOT_AREA)
         g.loot(3)
         check(g.wait_for(lambda: said("Tooth", n), 5), "take all takes it when it isn't trash (%r)" % g.text[n:])
-        check(g.wait_for(lambda: len(g.items) == len(bag) + 1, 5), "into the backpack")
+        check(g.wait_for(lambda: len(g.items) > len(bag), 5), "into the backpack")
 
     # one item put straight into the backpack, as older clients do
     switches(ac.LOOT_JUNK)
@@ -235,7 +248,7 @@ def looting(g):
     n = len(g.text)
     bag = dict(g.items)
     if bear():
-        check(g.wait_for(lambda: said("Tooth", n) and len(g.items) == len(bag) + 1, 5), "auto looting picks the tooth up (%r)" % g.text[n:])
+        check(g.wait_for(lambda: said("Tooth", n) and len(g.items) > len(bag), 5), "auto looting picks the tooth up (%r)" % g.text[n:])
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     g.say("/immortal")
 
