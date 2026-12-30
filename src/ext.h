@@ -28,12 +28,14 @@
 #define EXT_SV_LOOT 6 // area and auto looting (looting.h)
 #define EXT_SV_MARKER 8 // quest marker above a character in view (dialogue.h)
 #define EXT_SV_DIALOG 9 // dialogue window: a page, or close it (dialogue.h)
+#define EXT_SV_RECOVERY 11 // destroyed items that can be taken back (recovery.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
 #define EXT_CL_ITEMIMPACT 2 // ask for the impact of an item
 #define EXT_CL_LOOT 3 // area and auto looting (looting.h)
 #define EXT_CL_DIALOG 4 // dialogue window: subscribe, open, choose, close (dialogue.h)
+#define EXT_CL_RECOVERY 6 // list, take back or describe destroyed items (recovery.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below
 // protocol 4. Returns 1 if sent.

@@ -25,6 +25,7 @@
 #include "tool.h"
 #include "lootrule.h"
 #include "looting.h"
+#include "recovery.h"
 
 #define MAXBODIES 24 // in one window; the reach is 9 x 9 tiles
 #define AUTO_TICKS 6 // each player looks around four times a second
@@ -381,6 +382,7 @@ void loot_picked(int cn, int in, int ct) {
     dlog(cn, in, "destroyed %s as trash", it[in].name);
     for (n = 30; n < INVENTORYSIZE; n++)
         if (ch[cn].item[n] == in) ch[cn].item[n] = 0;
+    recovery_store(cn, in, 0);
     destroy_item(in);
     ch[cn].flags |= CF_ITEMS;
 }

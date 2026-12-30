@@ -44,6 +44,13 @@ if ! "$out/lootrule_test"; then
 fi
 echo "PASS looting rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/recoveryrule_test" tests/unit/recoveryrule_test.c src/recoveryrule.c src/lootrule.c
+if ! "$out/recoveryrule_test"; then
+    echo "FAIL item recovery rules"
+    exit 1
+fi
+echo "PASS item recovery rules"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/respec_test" tests/unit/respec_test.c src/respec.c src/skill.c
 if ! "$out/respec_test"; then
     echo "FAIL respec"
