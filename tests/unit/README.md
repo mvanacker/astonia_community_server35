@@ -33,3 +33,13 @@ The builder image has no Python. Locally, let it write the results and compare t
 docker run --rm -v "$PWD:/w" -w /w astonia-builder:latest tests/unit/combat_py_test.sh out.txt
 python tests/unit/combat_py_check.py < out.txt
 ```
+
+## builds_test and builds_solver_test
+
+`builds_test.sh` checks `tools/builds/character.py`: it cuts `update_char()`, the item level rule and the orb strength rule out of `src/create.c` and `src/tool.c`, links `src/skill.c` and `src/balance.c`, sends 20,000 random characters (all classes, arch or not, with worn, plain and gold enhanced items and Bless) through them and compares every final value, about 780,000 in all. The skill table, raise costs and the list of item stat combinations are compared too. `builds_solver_test.py [rounds] [seed]` solves small random problems with `tools/builds/solver.py` and by trying every spread and every set of items; the answers must be equal.
+
+```
+docker run --rm -v "$PWD:/w" -w /w astonia-builder:latest tests/unit/builds_test.sh /w/ref.txt
+python tests/unit/builds_test.py ref.txt
+python tests/unit/builds_solver_test.py 60
+```
