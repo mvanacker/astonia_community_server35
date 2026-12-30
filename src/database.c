@@ -44,6 +44,10 @@
 #include "argon.h"
 #include "config.h"
 #include "preconnect.h"
+#include "party.h"
+#define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
+#define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
+#define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, primary key (area,x,y), key to_area (to_area))"
 #define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
 
@@ -74,6 +78,7 @@
 #define DT_UPDATEGLOBAL 25
 #define DT_LOADDEPOT 26
 #define DT_PRECONNECT 27 // Astonia 4: area pre-connect passes (preconnect.c)
+#define DT_PARTY 28 // Astonia 4: parties (party.c)
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -281,6 +286,11 @@ int init_database(void) {
     // cross-area exits of all areas, for pairing edge exits (preconnect.c)
     if (mysql_query(&mysql, AREA_EXITS_TABLE)) {
         elog("Could not create table area_exits: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    // parties, their members and open invitations (party.c)
+    if (mysql_query(&mysql, PARTY_TABLE) || mysql_query(&mysql, PARTY_MEMBER_TABLE) || mysql_query(&mysql, PARTY_INVITE_TABLE)) {
+        elog("Could not create the party tables: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
 
@@ -715,6 +725,10 @@ int add_task(void *task, int len) {
 
 int db_preconnect(char *opt1, char *opt2) {
     return add_query(DT_PRECONNECT, opt1, opt2, 0);
+}
+
+int db_party(char *opt1, char *opt2) {
+    return add_query(DT_PARTY, opt1, opt2, 0);
 }
 
 int change_area(int cn, int area, int x, int y) {
@@ -1185,6 +1199,9 @@ static void db_thread_sub(void) {
             break;
         case DT_PRECONNECT:
             preconnect_db(opt1, opt2);
+            break;
+        case DT_PARTY:
+            party_db(opt1, opt2);
             break;
         }
 

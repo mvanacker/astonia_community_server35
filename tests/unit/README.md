@@ -15,6 +15,10 @@ Checks the combat rules in `src/combat.c` (hit chance, damage, armor, magic shie
 
 When you change a rule on purpose, update the oracle if it still describes the old code (or delete it once the rule has moved on), run `tests/unit/run.sh --update`, and commit the new golden file with the change, so the diff shows what the change does.
 
+## party_test.c and killshare_test.c
+
+The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool.
+
 ## luck_test.c
 
 Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.

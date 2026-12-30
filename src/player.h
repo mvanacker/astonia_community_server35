@@ -112,6 +112,7 @@ struct player {
 
     unsigned char nameflag[TOTAL_MAXCHARS / 8]; // flag is set if client has the name for character X
     unsigned int wornsig[TOTAL_MAXCHARS]; // worn_signature() the client was sent for character X, 0: nothing yet
+    unsigned char party_sent; // the client was told its party once (party.c)
 
     unsigned int exp, exp_used, gold, mil_exp;
     unsigned int speed_mode, fight_mode;

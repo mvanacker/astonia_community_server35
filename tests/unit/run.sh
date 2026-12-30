@@ -37,6 +37,13 @@ if ! "$out/killshare_test"; then
 fi
 echo "PASS shared kill exp"
 
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/party_test" tests/unit/party_test.c src/party_logic.c
+if ! "$out/party_test"; then
+    echo "FAIL parties"
+    exit 1
+fi
+echo "PASS parties"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/respec_test" tests/unit/respec_test.c src/respec.c src/skill.c
 if ! "$out/respec_test"; then
     echo "FAIL respec"

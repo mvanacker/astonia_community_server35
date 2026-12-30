@@ -10,6 +10,7 @@
 
 #include "server.h"
 #include "drdata.h"
+#include "party.h"
 #include "killshare.h"
 #include "btrace.h"
 
@@ -56,6 +57,21 @@ int kill_score(int cn, int cc) {
     return 0;
 }
 
+static int party[TESTCHARS]; // 0: none
+static int idle[TESTCHARS]; // party.c leaves out members who are idle or gone
+
+int party_id(int cn) {
+    return party[cn];
+}
+
+int party_near(int ID, int co, int who[PARTY_MAX]) {
+    int cn, cnt = 0;
+
+    for (cn = 1; cn < TESTCHARS && cnt < PARTY_MAX; cn++)
+        if (party[cn] == ID && !idle[cn] && char_dist(cn, co) <= KILLSHARE_RANGE) who[cnt++] = cn;
+    return cnt;
+}
+
 // ----- test helpers -----
 
 static int failures = 0, checks = 0;
@@ -76,6 +92,8 @@ static void reset(void) {
     }
     memset(ch, 0, sizeof(struct character) * TESTCHARS);
     memset(exp_got, 0, sizeof(exp_got));
+    memset(party, 0, sizeof(party));
+    memset(idle, 0, sizeof(idle));
     ticker = 100000;
 }
 
@@ -85,6 +103,140 @@ static void make(int cn, int player, int level, int x) {
     ch[cn].serial = 1000 + cn;
     ch[cn].x = x;
     ch[cn].y = 10;
+}
+
+// four level 35 players: A, B and C next to the monster (level 40), S a stranger
+enum { M = 10,
+       PA = 1,
+       PB = 2,
+       PC = 3,
+       PD = 4,
+       S = 5 };
+
+static void scene(void) {
+    int n;
+
+    reset();
+    make(M, 0, 40, 10);
+    for (n = PA; n <= S; n++) make(n, 1, 35, 11);
+}
+
+static void parties(void) {
+    int k, own, extra, base, all;
+
+    // a healer who never hits gets the same as a fighter
+    scene();
+    party[PA] = party[PB] = 7;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("party of two, fighter", exp_got[PA], 25);
+    expect("party of two, healer", exp_got[PB], 25);
+
+    // the same party gets the same when both fight: nothing to gain from tapping
+    scene();
+    party[PA] = party[PB] = 7;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, PB, 5000);
+    killshare_award(M, PA);
+    expect("party of two, both fight", exp_got[PA], 25);
+
+    // a stranger who did his part gets what he would without the healers
+    scene();
+    party[PA] = party[PB] = party[PC] = 7;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, S, 5000);
+    killshare_award(M, PA);
+    expect("stranger beside a party", exp_got[S], 25);
+    expect("fighter beside a stranger", exp_got[PA], 15); // (25 + 2 * 10) / 3
+    expect("healer beside a stranger", exp_got[PC], 15);
+
+    // a party that only tapped gets nothing, however many stand there
+    scene();
+    party[PA] = party[PB] = party[PC] = 7;
+    killshare_record(M, PA, 500);
+    killshare_record(M, S, 9500);
+    killshare_award(M, S);
+    expect("tapping party", exp_got[PA] + exp_got[PB] + exp_got[PC], 0);
+    expect("stranger keeps all", exp_got[S], 40);
+
+    // members who each did a little count together, as one hitter
+    scene();
+    party[PA] = party[PB] = 7;
+    killshare_record(M, PA, 700);
+    killshare_record(M, PB, 700);
+    killshare_record(M, S, 8600);
+    killshare_award(M, S);
+    expect("small hits, stranger", exp_got[S], 25);
+    expect("small hits, party", exp_got[PA], 17); // (25 + 10) / 2
+    expect("small hits, party too", exp_got[PB], 17);
+
+    // two parties
+    scene();
+    party[PA] = party[PB] = 7;
+    party[PC] = party[PD] = 8;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, PC, 5000);
+    killshare_award(M, PC);
+    expect("first party", exp_got[PB], 17);
+    expect("second party", exp_got[PD], 17);
+
+    // far away or idle: no share, and nobody else loses anything
+    scene();
+    party[PA] = party[PB] = party[PC] = 7;
+    ch[PB].x = 60;
+    idle[PC] = 1;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("member far away", exp_got[PB], 0);
+    expect("idle member", exp_got[PC], 0);
+    expect("alone after all", exp_got[PA], 40);
+
+    // a strong friend kills for a weak one: nothing for the weak one
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PA].level = 60;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("too strong friend", exp_got[PA], 0);
+    expect("carried", exp_got[PB], 0);
+
+    // a monster far above the supporter counts as KILLSHARE_LIFT levels above him
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PB].level = 10;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("strong friend's own share", exp_got[PA], 25);
+    expect("low supporter", exp_got[PB], 12); // 62% of level 20
+
+    // but whoever did his part of the damage gets it all, as before
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PB].level = 10;
+    killshare_record(M, PA, 8000);
+    killshare_record(M, PB, 2000);
+    killshare_award(M, PA);
+    expect("low fighter", exp_got[PB], 25);
+
+    // a supporter too high for the monster gets nothing and costs nothing
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PB].level = 60;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("high supporter", exp_got[PB], 0);
+    expect("helped by a high supporter", exp_got[PA], 40);
+
+    // together never more than the pool of killshare_split(), and the same
+    // as killshare_split() for a party on its own
+    for (base = 1000; base <= 200000; base += 66333)
+        for (k = 1; k <= KILLSHARE_SLOTS; k++)
+            for (own = 1; own <= k && own <= PARTY_MAX; own++)
+                for (extra = 0; own + extra <= PARTY_MAX; extra++) {
+                    all = (k - own) * killshare_split(base, k) + (own + extra) * killshare_party(base, k, own, extra);
+                    if (all > base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100) expect("pool", all, base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100);
+                    if (k == own) expect("party alone", killshare_party(base, k, own, extra), killshare_split(base, k + extra));
+                }
 }
 
 int main(void) {
@@ -193,6 +345,8 @@ int main(void) {
     killshare_award(MON, 11 + KILLSHARE_SLOTS + 1);
     expect("oldest forgotten", exp_got[11], 0);
     expect("newest counted", exp_got[11 + KILLSHARE_SLOTS + 1] > 0, 1);
+
+    parties();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

@@ -277,3 +277,30 @@ int killshare_counts(int dam, int total) {
     if (dam <= 0) return 0;
     return (long long)dam * 100 >= (long long)total * KILLSHARE_MIN_PERCENT;
 }
+
+// Exp for one member of a party: hitters players did the damage, own of them
+// are in this party, extra more of its members are near and support. The
+// party pools the shares of its own hitters plus the bonus its supporters
+// add, and splits that evenly. Everybody together gets exactly the pool of
+// killshare_split() for hitters + extra players, and players outside the
+// party get what they would without the supporters.
+int killshare_party(int base, int hitters, int own, int extra) {
+    int each;
+
+    if (base <= 0 || own <= 0) return 0;
+
+    each = base * (own * (100 + KILLSHARE_BONUS * (hitters - 1)) + KILLSHARE_BONUS * extra * hitters) / (100 * hitters * (own + extra));
+    if (each < 1) each = 1;
+
+    return each;
+}
+
+// The monster level that counts for a party member who did no real damage,
+// 0: no exp. The 10-level rule goes by the strongest member who did the
+// killing, and a monster far above the supporter counts as a weaker one:
+// being near a strong friend is no way to level.
+int killshare_support_level(int victim, int own, int strongest) {
+    if (own > victim + 10 || strongest > victim + 10) return 0;
+
+    return victim < own + KILLSHARE_LIFT ? victim : own + KILLSHARE_LIFT;
+}

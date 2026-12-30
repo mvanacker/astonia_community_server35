@@ -29,6 +29,7 @@
 #include "lostcon.h"
 #include "sector.h"
 #include "ignore.h"
+#include "party.h"
 #include "clanlog.h"
 #include "tell.h"
 #include "respawn.h"
@@ -948,6 +949,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/maxlag <seconds> - set delay for lag control");
     log_char(cn, LOG_SYSTEM, 0, "/murmur <text> - like say, but only within close range");
     log_char(cn, LOG_SYSTEM, 0, "/notells - do not receive any tells (toggle)");
+    log_char(cn, LOG_SYSTEM, 0, "/party - play together: /party help lists the party commands");
     log_char(cn, LOG_SYSTEM, 0, "/relation <nr> - show clan <nr>'s relations");
     log_char(cn, LOG_SYSTEM, 0, "/say <text> - makes your character say <text>");
     log_char(cn, LOG_SYSTEM, 0, "/set <spell nr> <key> - change spell key mappings");
@@ -1655,6 +1657,8 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         showhurt = 1 - showhurt;
         return 1;
     }
+
+    if ((len = party_command(cn, ptr)) >= 0) return len;
 
     if ((len = cmdcmp(ptr, "join", 0))) {
         int nr;

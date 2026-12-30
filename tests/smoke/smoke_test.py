@@ -113,6 +113,159 @@ def worn_items():
     logout(watcher)
 
 
+def parties():
+    """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
+    a kill with a member who does nothing but stand there, talk, change area,
+    drop the connection and come back, hand over the lead, kick and leave."""
+    def enter(name, version=ac.CLIENT_PROTOCOL_VERSION):
+        c = ac.Client(HOST, name, PASSWORD, log=log, version=version)
+        c.connect(timeout=30)
+        return c
+
+    god, a, b = enter("Godtest"), enter("Fighttest"), enter("Healtest")
+    old = enter("Oldtest", ac.CLIENT_PROTOCOL_VERSION - 1)  # a client that knows nothing of parties
+    everybody = [god, a, b, old]
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in everybody:
+                if c.connected:
+                    c.pump(0.03)
+            if cond():
+                return True
+        return bool(cond())
+
+    def heard(c, text):
+        return any(text in t for t in c.text)
+
+    def names(c):
+        return sorted(c.party() or {})
+
+    check(until(lambda: a.party() == {} and b.party() == {}), "after login the client is told it has no party")
+    a.say("/p hello")
+    check(until(lambda: heard(a, "You are not in a party.")), "no party, no party chat")
+
+    # an invitation, declined; asking again right away is refused
+    a.say("/invite Healtest")
+    check(until(lambda: heard(b, "invites you to a party")), "Healtest hears of the invitation")
+    check(until(lambda: b.party_invites()) and b.party_invites()[-1]["name"] == "Fighttest", "and the client gets it too (%r)" % b.party_invites())
+    b.say("/decline")
+    check(until(lambda: heard(a, "declined your invitation")), "Fighttest hears the no")
+    a.say("/invite Healtest")
+    check(until(lambda: heard(a, "declined a moment ago")), "asking again right away is refused")
+    b.say("/accept")
+    check(until(lambda: heard(b, "no invitation to accept")), "a declined invitation can't be accepted")
+
+    # ignored players can't invite; the other way round works
+    b.say("/ignore Oldtest")
+    until(lambda: heard(b, "Added to ignore list"))
+    old.say("/invite Healtest")
+    check(until(lambda: heard(old, "Healtest is not listening")) and not any(i["name"] == "Oldtest" for i in b.party_invites()), "an ignored player's invitation doesn't arrive")
+    b.say("/invite Fighttest")
+    until(lambda: heard(a, "invites you to a party"))
+    a.say("/accept")
+    check(until(lambda: names(a) == names(b) == ["Fighttest", "Healtest"]), "accepting makes a party (%r, %r)" % (names(a), names(b)))
+    check(b.party()["Healtest"]["leader"] and not a.party()["Fighttest"]["leader"], "the one who invited leads")
+
+    a.say("/p ready?")
+    check(until(lambda: heard(b, "ready?")) and not heard(god, "ready?") and not heard(old, "ready?"), "party chat reaches the party and nobody else")
+
+    # a member without the new client
+    a.say("/invite Oldtest")
+    check(until(lambda: heard(a, "Only the party's leader can invite")), "only the leader invites")
+    b.say("/party invite Oldtest")
+    until(lambda: heard(old, "invites you to a party"))
+    old.say("/accept Healtest")
+    check(until(lambda: len(names(a)) == len(names(b)) == 3) and not old.ext, "a protocol 3 client joins and gets no SV_EXT")
+    old.text.clear()
+    old.say("/party")
+    check(until(lambda: heard(old, "Fighttest, level")), "/party lists the members (%r)" % old.text[-4:])
+
+    # a kill: Fighttest fights, Healtest stands beside, Oldtest is far away
+    god.say("/goto Wolf")
+    until(lambda: any(c["name"] == "Wolf" for c in god.characters()), 5)
+    god.pump(0.5)
+    for skill, value in (("Attack", 25), ("Sword", 25), ("Parry", 25)):
+        god.say("/setskill Fighttest %s %d" % (skill, value))
+        until(lambda: False, 0.3)
+    god.say("/summon Healtest")
+    until(lambda: False, 0.5)
+    god.say("/summon Fighttest")
+    until(lambda: False, 1.0)
+    god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
+    until(lambda: (god.x, god.y) == (126, 179))
+    exp = {c: c.exp for c in everybody}
+    wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
+    check(wolf is not None, "Fighttest is beside the Wolf (at %s)" % ((a.x, a.y),))
+    if wolf:
+        a.attack(wolf["cn"])
+        check(until(lambda: a.exp > exp[a] and b.exp > exp[b], 40), "the kill gives exp to both (fighter +%d, supporter +%d, Wolf level %d)" % (a.exp - exp[a], b.exp - exp[b], wolf["level"]))
+        check(old.exp == exp[old] and god.exp == exp[god], "and to nobody far away or outside the party (%r)" % {c.name.decode(): c.exp - exp[c] for c in everybody})
+
+    # another area: still in the party, hp still known, no position
+    god.say("/goto 8 22 1")
+    until(lambda: (god.x, god.y) == (8, 22))
+    god.say("/summon Healtest")
+    until(lambda: b.x is not None and abs(b.x - 8) < 4 and abs(b.y - 22) < 4)
+    b.move(4, 22)
+    check(until(lambda: b.area_changes == 1, 30), "Healtest walks to Aston")
+    check(until(lambda: b.party() and names(b) == ["Fighttest", "Healtest", "Oldtest"], 10), "after an area change the party is still there (%r)" % names(b))
+    check(until(lambda: a.party()["Healtest"]["area"] == 3 and a.party()["Healtest"]["online"], 15), "Fighttest sees Healtest in area 3 (%r)" % a.party()["Healtest"])
+    check(a.party()["Healtest"]["hp"] > 0 and a.party()["Healtest"]["x"] == 0 and a.party()["Healtest"]["cn"] == 0, "with hp but without a position")
+    check(until(lambda: b.party()["Fighttest"]["area"] == 1 and b.party()["Fighttest"]["online"], 15), "and the other way round (%r)" % b.party()["Fighttest"])
+    b.text.clear()
+    a.say("/p over there?")
+    check(until(lambda: heard(b, "over there?")), "party chat crosses areas")
+
+    # a lost connection: still a member, offline, and back again
+    b.close()
+    check(until(lambda: not a.party()["Healtest"]["online"], 45), "a member who lost the connection shows as offline")
+    everybody.remove(b)
+    b = enter("Healtest")
+    everybody.append(b)
+    check(until(lambda: names(b) == ["Fighttest", "Healtest", "Oldtest"], 10) and b.party()["Healtest"]["leader"], "back in the game, back in the party, still the leader")
+
+    # the lead, kicking, leaving, the end
+    b.say("/party leader Fighttest")
+    check(until(lambda: a.party()["Fighttest"]["leader"] and b.party()["Fighttest"]["leader"], 10), "the lead can be handed over, across areas")
+    a.say("/party kick Oldtest")
+    check(until(lambda: heard(old, "You were removed from the party")) and until(lambda: names(b) == ["Fighttest", "Healtest"]), "the leader can remove a member")
+
+    # the arena in Aston: a warcry spares the member while there is someone
+    # else to fight, and hits when the two are alone (a duel)
+    god.say("/setskill Fighttest Warcry 40")
+    god.say("/goto 8 22 1")
+    until(lambda: (god.x, god.y) == (8, 22))
+    god.say("/summon Fighttest")
+    until(lambda: abs(a.x - 8) < 4 and abs(a.y - 22) < 4)
+    a.move(4, 22)
+    until(lambda: a.area_changes == 1, 30)
+    god.say("/goto 198 224 3")
+    until(lambda: god.area_changes == 2, 30)
+    for name in ("Fighttest", "Healtest"):
+        god.say("/summon %s" % name)
+        until(lambda: False, 1.0)
+    cry = "You hear Fighttest's warcry"
+    a.warcry()
+    check(until(lambda: heard(god, cry)) and not until(lambda: heard(b, cry), 1.0), "in the arena a warcry hits the stranger and spares the party (at %s, %s, %s)" % ((god.x, god.y), (a.x, a.y), (b.x, b.y)))
+    god.say("/goto 132 172 3")
+    until(lambda: (god.x, god.y) == (132, 172))
+    until(lambda: False, 5.0)  # endurance
+    a.warcry()
+    check(until(lambda: heard(b, cry)), "alone in the arena the two can duel")
+
+    a.say("/party leave")
+    check(until(lambda: a.party() == {} and b.party() == {}, 10) and heard(b, "the party is over"), "when only one is left the party is over")
+    if os.environ.get("SMOKE_DB_CMD"):
+        check(db_value("select count(*) from party") == "0" and db_value("select count(*) from party_member") == "0", "and gone from the database")
+    for c in everybody:
+        c.say("/logout")
+    until(lambda: False, 2.0)
+    for c in everybody:
+        c.close()
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -527,6 +680,7 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     worn_items()
+    parties()
     daylight(255)
     preconnect()
     daylight(0)

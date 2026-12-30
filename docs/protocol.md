@@ -36,6 +36,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 3 | `EXT_SV_ITEMIMPACT`: item-impact numbers | |
 | 4 | `EXT_SV_AREA`: area pre-connect, exit hints and the view-only connection (see "Area pre-connect") | |
 | 5 | `EXT_SV_WORN`: what a player character in view wears | |
+| 10 | `EXT_SV_PARTY`: the party's members and invitations | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -53,6 +54,35 @@ Payload, 4 bytes plus 5 per item, little-endian:
 | after the sprites | 1 each | how strongly the item is enchanted, same order: its highest modifier other than armor, weapon, speed, demon, light and cold, 0 for a plain item. Cloth has one sprite for all strengths, so this is what a client can dress a mage by. Older servers leave these bytes out |
 
 It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NAME` for a character makes the client forget its outfit (the number may now belong to someone else); the server sends the outfit again in the same tick if it is a player.
+
+### `EXT_SV_PARTY` (10): the party
+
+For health bars, markers and an invitation window (`docs/groups.md` has the rules). Commands go the old way, as chat text (`/invite`, `/accept`, `/party leave`, ...). Sent to protocol 4 clients: a roster soon after every login and area change, also if there is no party, and whenever the members change; in between only updates, at most 4 a second and only for members something changed for. Until the first roster arrives keep showing the old one. The first byte is the kind, all values little-endian:
+
+| Kind | Payload after the kind |
+|---|---|
+| 1 roster | party id u32 (0: no party), most members u8, count u8, then per member the record below, name length u8, name |
+| 2 update | count u8, then that many records; members not named are unchanged |
+| 3 invitation | inviter's character id u32, seconds left u16, name length u8, name. Answer with `/accept <name>` or `/decline <name>`. May come again after an area change |
+
+Member record, 18 bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | character id, the same in every area |
+| 4 | 1 | flags: 1 leader, 2 this is you, 4 online |
+| 5 | 2 | character number (as in the map's `cn`), 0 if not near |
+| 7 | 1 | level |
+| 8 | 1 | class: 1 warrior, 2 mage, 4 arch (1 + 2 is a Seyan'Du) |
+| 9 | 1 | hp in percent (at least 1 while alive) |
+| 10 | 1 | mana in percent |
+| 11 | 1 | area, 0 if offline |
+| 12 | 1 | mirror |
+| 13 | 2 | x, 0 if not near |
+| 15 | 2 | y |
+| 17 | 1 | spare |
+
+Near means in the same area and mirror and at most 40 tiles away. hp and mana of members in other areas are up to 2 seconds old.
 
 ### `EXT_SV_INTENT` (2): enemy intent
 

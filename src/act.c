@@ -37,6 +37,7 @@
 #include "mem.h"
 #include "intent_hook.h"
 #include "hitchance.h"
+#include "party.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -615,7 +616,7 @@ static int act_firering(int cn) {
         for (x = xs; x <= xe; x++) {
             extern int showspell;
             if (!(co = map[x + y * MAXMAP].ch) || cn == co) continue;
-            if (!can_attack(cn, co)) continue;
+            if (!can_attack(cn, co) || party_spares(cn, co)) continue;
 
             create_show_effect(EF_BURN, co, ticker, ticker + 8, 20, 0);
 
@@ -905,7 +906,7 @@ static int act_bless(int cn, int flag) {
 static void warcry_someone(int cn, int co, int pwr) {
     int fre, in, endtime, dam, str;
 
-    if (!can_attack(cn, co)) return;
+    if (!can_attack(cn, co) || party_spares(cn, co)) return;
 
     if (!(fre = add_same_spell(co, IDR_WARCRY))) return;
 
@@ -1043,7 +1044,7 @@ static int ice_curse(int co, int str, int max) {
 static void freeze_someone(int cn, int co) {
     int in, fre = -1, endtime, str, duration;
 
-    if (!can_attack(cn, co)) return;
+    if (!can_attack(cn, co) || party_spares(cn, co)) return;
     if (!char_see_char(cn, co)) return;
 
     str = freeze_value(cn, co);
