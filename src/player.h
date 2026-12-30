@@ -111,6 +111,7 @@ struct player {
     unsigned int citem_sprite, citem_flags; // current item (mouse cursor) sprite and flags
 
     unsigned char nameflag[TOTAL_MAXCHARS / 8]; // flag is set if client has the name for character X
+    unsigned int wornsig[TOTAL_MAXCHARS]; // worn_signature() the client was sent for character X, 0: nothing yet
 
     unsigned int exp, exp_used, gold, mil_exp;
     unsigned int speed_mode, fight_mode;
