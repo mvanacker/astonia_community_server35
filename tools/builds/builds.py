@@ -225,6 +225,18 @@ def solve(s, goals, floors=(), survive=None, speed=None, raised=None, seconds=20
     return Problem(s.cls, s.level, s.arch, goals, floors, s.exp, s.gear, s.weapon, survive, s.fixed, raised, speed).solve(seconds)
 
 
+def why_not(s, floors, survive, speed, raised, seconds):
+    """Which demand is out of reach, each tried alone and then together."""
+    out = []
+    for t in floors:
+        b = solve(s, [Term(t.w, t.const, None, t.label)], seconds=min(5, seconds))
+        if b and b.goal + b.gap < t.at_least: out.append(f'{t.label} >= {t.at_least} is out of reach, the most is {b.goal}' + (f' to {b.goal + b.gap}' if b.gap else ''))
+    if speed is not None and not solve(s, s.goals('hp'), (), None, speed, seconds=min(5, seconds)): out.append(f'no build with speed {speed} found')
+    if survive and not solve(s, s.goals('hp'), (), survive, seconds=min(5, seconds)): out.append('no build found that survives that many hits')
+    return 'no build of this level meets the demands (or none was found in time)\n' + \
+        ('\n'.join(out) or 'each demand can be met alone, but not all together')
+
+
 def cmd_best(a):
     s = Setup(a.cls, a.level, a.arch, a.gear, a.weapon, a.armor, a.exp, slots=a.slots, strength=a.strength, eff=a.eff,
               item_max=a.item_max, any_combo=a.any_combo)
@@ -233,7 +245,9 @@ def cmd_best(a):
     notes, floors, speed, rules = [], [], None, []
     for x in a.min:
         k, v = x.split('=')
-        if k == 'speed': speed = int(v)
+        if k == 'speed':
+            speed = int(v)
+            notes.append(f'speed >= {speed}')
         else: floors.append(s.terms(k, int(v)))
     for x in a.casts:
         n, _, k = x.partition(':')
@@ -262,7 +276,7 @@ def cmd_best(a):
         if b2:
             b2.gap, notes = b2.gap, notes + [f'{a.goal} kept at {b.goal}' + (f' (at most {b.gap} better exists)' if b.gap else ' (proven best)')]
             b = b2
-    if not b: sys.exit('no build of this level meets the demands (or none was found in time)')
+    if not b: sys.exit(why_not(s, floors, survive, speed, raised, a.seconds))
     r = report(b, s, notes, costs)
     print(json.dumps(r, indent=1)) if a.json else show(r)
 
