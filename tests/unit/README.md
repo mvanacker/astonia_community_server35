@@ -22,3 +22,14 @@ Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still come
 ## impact_test.c
 
 Checks the expected damage per second behind the item-impact tooltip (`src/impact.c`): hand-checked hit chances, average 3d6 hits after armor, swing speed, duels and packs with position bonuses and surround hits, and monotonicity (more weapon, offense or speed never lowers damage dealt; more armor or defense never raises damage taken; a bigger pack never hurts less).
+
+## combat_py_test
+
+Checks the formulas of the build calculator, `tools/builds/combat.py`, against the game: `combat_py_test.c` runs the real source files (act.c, balance.c, combat.c, create.c, death.c, do.c, effect.c, escape.c, see.c, tool.c and others) in a small world with a player and a few monsters and prints what they do, about 130,000 results; `combat_py_check.py` asks the Python functions the same questions. When you change a combat rule, change the function in `combat.py` that names it.
+
+The builder image has no Python. Locally, let it write the results and compare them outside:
+
+```
+docker run --rm -v "$PWD:/w" -w /w astonia-builder:latest tests/unit/combat_py_test.sh out.txt
+python tests/unit/combat_py_check.py < out.txt
+```

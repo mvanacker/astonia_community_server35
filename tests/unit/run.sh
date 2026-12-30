@@ -92,6 +92,20 @@ if ! "$out/preconnect_test"; then
 fi
 echo "PASS area pre-connect"
 
+# tools/builds/combat.py (the build calculator's formulas) against the real code
+if command -v python3 > /dev/null; then
+    if ! tests/unit/combat_py_test.sh; then
+        echo "FAIL build calculator formulas: make tools/builds/combat.py follow the rule change"
+        exit 1
+    fi
+    echo "PASS build calculator formulas"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL build calculator formulas: python3 is missing"
+    exit 1
+else
+    echo "SKIP build calculator formulas: no python3 here, see tests/unit/combat_py_test.sh"
+fi
+
 if [ "${1:-}" = "--update" ]; then
     cp "$out/combat.txt" tests/unit/combat_golden.txt
     echo "updated tests/unit/combat_golden.txt"
