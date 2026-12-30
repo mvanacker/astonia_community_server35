@@ -19,3 +19,10 @@ void destroy_item_byID(int cn, int ID);
 int questlog_count(int cn, int qnr);
 int questlog_scale(int cnt, int ex);
 void questlog_close(int cn, int qnr);
+
+// for the dialogue window and the markers
+char *questlog_name(int qnr);
+void questlog_levels(int qnr, int *minlevel, int *maxlevel);
+int questlog_isopen(int cn, int qnr);
+int questlog_exp(int cn, int qnr); // what finishing it now would give
+int questlog_can_reopen(int cn, int qnr); // would questlog_reopen() do it?
