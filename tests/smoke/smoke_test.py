@@ -223,6 +223,10 @@ def recovery():
         return g.wait_for(lambda: any(words in t for t in g.text[since:]), 5)
 
     g = enter()
+    if g.citem:  # worn_items() leaves its breastplate on the cursor
+        g.junk()
+        g.wait_for(lambda: g.citem is None, 5)
+        g.pump(0.5)
     bag, gold = dict(g.items), g.gold
     cheap = destroy("sword1q3")
     n = len(g.text)
