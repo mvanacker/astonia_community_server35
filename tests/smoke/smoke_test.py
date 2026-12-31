@@ -173,20 +173,45 @@ def class_picks():
         c.say(words)
         return check(hears(c, answer), "%s (%r)" % (what, c.text[-3:]))
 
-    def bear(c):
-        """Next to a Baby Bear that isn't hurt yet; its number."""
-        for _ in range(6):
-            c.say("/goto Baby Bear")
-            c.pump(1.0)
-            found = [x for x in c.characters() if x["name"] == "Baby Bear" and x["health"] == 100 and max(abs(x["x"] - c.x), abs(x["y"] - c.y)) <= 5]
-            if found: return found[0]["cn"]
+    def bears(c, cn=None):
+        return [x for x in c.characters() if x["name"] == "Baby Bear" and x["health"] and cn in (None, x["cn"])]
+
+    def beside(c, x):
+        c.say("/goto %d %d" % (x["x"], x["y"]))
+        c.pump(0.5)
+
+    def bear(c, unhurt=True, limit=60):
+        """Goes beside a Baby Bear, one that isn't hurt yet; its number."""
+        end = time.time() + limit
+        while time.time() < end:
+            good = [x for x in bears(c) if x["health"] == 100 or not unhurt]
+            near = [x for x in good if max(abs(x["x"] - c.x), abs(x["y"] - c.y)) <= 2]
+            if near: return near[0]["cn"]
+            if good: beside(c, good[0])
+            else:
+                c.say("/goto Baby Bear")
+                c.pump(1.0)
         return None
 
-    def hurts(c, words, cn, what, health=100):
-        """Does it hurt character cn before our own blows do? He is gone if killed."""
-        c.say(words)
-        def left(): return next((x["health"] for x in c.characters() if x["cn"] == cn), 0)
-        return check(c.wait_for(lambda: left() < health, 5), "%s (health %s)" % (what, left()))
+    def again(c, act, done, limit=60, each=2.5):
+        """Bears walk about and trees stand in the way, so one try proves nothing: acts until it is done or the time is up."""
+        end = time.time() + limit
+        while time.time() < end:
+            act()
+            if c.wait_for(done, each): return True
+        return False
+
+    def hurts(c, words, skill, cn, what):
+        """Does it hurt character cn? Typed first, which goes to whoever is nearest, then aimed at cn, from beside him."""
+        said = []
+        def left(): return next((x["health"] for x in bears(c, cn)), 0)
+        def act():
+            if not said:
+                said.append(words)
+                return c.say(words)
+            for x in bears(c, cn): beside(c, x)
+            c.send_ext(ac.EXT_CL_CLASS, struct.pack("<BBH", 4, skill, cn))
+        return check(again(c, act, lambda: left() < 100), "%s (health %s, %r)" % (what, left(), c.text[-3:]))
 
     g = enter("Godtest")
     check(state(g) is None, "no word about class picks while they are off")
@@ -222,17 +247,20 @@ def class_picks():
     cn = bear(p)
     if check(cn, "goes to a Baby Bear"):
         p.ext.clear()
-        hurts(p, "/charge", cn, "Charge hits it")
+        hurts(p, "/charge", V_CHARGE, cn, "Charge hits it")
         check([1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and struct.unpack_from("<H", d, 2)[0] > 0], "and has to wait before the next one")
         me = p.find_character("Picktest")["cn"]
         check([1 for s in seen(p, V_CHARGE) if s[0] == me and s[2] > 0 and s[3] == cn], "clients are told of the charge (%r)" % seen(p, V_CHARGE))
         check([1 for s in seen(p, 1) if s[0] == cn and s[2] > 0], "and that the bear can't be stunned again yet (%r)" % seen(p, 1))
-    if bear(p):
-        me = lambda: p.find_character("Picktest")
-        p.say("/whirlwind")
-        spins = p.wait_for(lambda: me() and me()["action"] == 6, 3)
-        check(spins, "Whirlwind spins (action %s)" % (me() and me()["action"]))
-        check(p.wait_for(lambda: len(seen(p, V_WHIRLWIND)) >= 2, 5) and [s[1] for s in seen(p, V_WHIRLWIND)[:2]] == [2, 1], "clients are told of both turns (%r)" % seen(p, V_WHIRLWIND))
+    me = p.find_character("Picktest")["cn"]
+    p.ext.clear()
+    turns = lambda: [s[1] for s in seen(p, V_WHIRLWIND) if s[0] == me]
+    acts = []
+    def spun():
+        acts.append((p.find_character("Picktest") or {}).get("action"))
+        return len(turns()) >= 2
+    check(again(p, lambda: p.say("/whirlwind"), spun) and turns()[:2] == [2, 1], "Whirlwind spins, and clients are told of both turns (%r)" % turns())
+    check(6 in acts, "which older clients see as a blow (%r)" % sorted(set(acts), key=str))
 
     p.say("/goto 132 172 3")
     p.wait_for(lambda: p.login_done and (p.x, p.y) == (132, 172), 30)
@@ -246,10 +274,9 @@ def class_picks():
     p.say("/goto 126 179 1")
     p.wait_for(lambda: p.login_done and (p.x, p.y) == (126, 179), 30)
     p.pump(1.0)
-    if bear(p):
+    if check(bear(p, unhurt=False), "goes to the bears again"):
         p.ext.clear()
-        p.say("/standard")
-        check(p.wait_for(lambda: p.find_character("Battle Standard"), 5), "plants a standard (%r)" % p.text[-3:])
+        check(again(p, lambda: p.say("/standard"), lambda: p.find_character("Battle Standard")), "plants a standard (%r)" % p.text[-3:])
         check(p.wait_for(lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and d[1] > 0], 3), "and is stronger beside it")
         it = p.find_character("Battle Standard")
         check(it and [1 for s in seen(p, V_BANNER) if s[0] == it["cn"] and s[1] == 3 and s[3] == 1], "clients are told how far it reaches and that it helps him (%r)" % seen(p, V_BANNER)[-2:])
@@ -266,9 +293,9 @@ def class_picks():
     cn = bear(m)
     if check(cn, "goes to a Baby Bear"):
         m.ext.clear()
-        hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
-        check([s[3] > 0 for s in seen(m, V_FREEZE)] == [False, True], "clients are told which effect is a Frostbolt (%r)" % seen(m, V_FREEZE))
-        check([1 for s in seen(m, 2) if s[0] == cn and s[1] == 1] or m.find_character("Baby Bear") is None, "and that it slows (%r)" % seen(m, 2))
+        hurts(m, "/frostbolt", V_FREEZE, cn, "a Frostbolt hits it")
+        check({s[3] > 0 for s in seen(m, V_FREEZE)} == {False, True}, "clients are told which effect is a Frostbolt (%r)" % seen(m, V_FREEZE))
+        check([1 for s in seen(m, 2) if s[0] == cn and s[1] == 1], "and that it slows (%r)" % seen(m, 2))
     leave(m)
 
     p = enter("Picktest")
