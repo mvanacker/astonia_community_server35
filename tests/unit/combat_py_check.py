@@ -22,6 +22,11 @@ def melee_values(a):
             c.surround_skill(fight, surround)]
 
 
+def weapon_against(a):
+    weapon, held, fists, dense = a
+    return [c.weapon_against({'weapon': weapon, 'held': held, 'fists': fists}, {'kind': dense})]
+
+
 def melee_diff(a):
     off, dfn, rage_a, rage_d, facing, behind, light_a, light_d, infra, terr_a, terr_d, _ = a
     diff = c.melee_diff(off, dfn, rage_a, rage_d, c.position_bonus(facing, behind),
@@ -31,7 +36,7 @@ def melee_diff(a):
 
 
 def swing(a, got):
-    possible = {0} | {c._div(c.hit_damage_raw(a[0], roll), c.ATTACK_DIV) for roll in range(3, 19)}
+    possible = {0} | {c._div(c.hit_damage_raw(weapon_against(a)[0], roll), c.ATTACK_DIV) for roll in range(3, 19)}
     return got[0] in possible and tuple(got[1:]) == c.HURT['melee']
 
 
@@ -131,7 +136,7 @@ def escape(a, got):
 
 SPELL = {'resist_raw': c.resist_raw, 'fireball_raw': c.fireball_raw, 'strike_raw': c.strike_raw}
 WANT = {
-    'melee_values': melee_values, 'melee_diff': melee_diff, 'melee_dps': dps, 'death': death, 'warcry': warcry,
+    'weapon_against': weapon_against, 'melee_values': melee_values, 'melee_diff': melee_diff, 'melee_dps': dps, 'death': death, 'warcry': warcry,
     'freeze': freeze, 'reach': reach, 'firering': firering, 'heal': heal, 'magicshield': magicshield, 'action': action,
     'step': step, 'rest': rest, 'sees': sees,
     'terrain': lambda a: list(c.TERRAIN[' '.join(a)]),

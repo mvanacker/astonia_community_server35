@@ -16,6 +16,7 @@
 #include "drvlib.h"
 #include "prof.h"
 #include "create.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -328,6 +329,7 @@ void professor_driver(int cn, int ret, int lastact) {
                     }
                     if (!learn_prof(cn, co, dat->nr)) break;
                     ch[co].gold -= dat->quest_option * 100;
+                    econ_gold(co, ECON_FEE, -dat->quest_option * 100);
                     ch[co].flags |= CF_ITEMS;
                     break;
                 default:
@@ -342,6 +344,7 @@ void professor_driver(int cn, int ret, int lastact) {
                 }
                 if (!improve_prof(cn, co, dat->nr)) break;
                 ch[co].gold -= dat->improve_cost * prof[dat->nr].step * 100;
+                econ_gold(co, ECON_FEE, -dat->improve_cost * prof[dat->nr].step * 100);
                 ch[co].flags |= CF_ITEMS;
                 break;
             }
