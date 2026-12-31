@@ -1430,10 +1430,15 @@ def party_missions():
     for c in (a, b):  # or demons of other pentagrams come running, and count as well
         c.say("/invisible")
         check(until(lambda: heard(c, "Invisible is on")), "is invisible")
-    kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
+    earlier = {a: [], b: []}  # what they were told before their last change of area, which empties their text
+    counted = lambda c, left: sum("Mission kill, %d to go" % left in t for t in earlier[c] + c.text)
+    kills = lambda: (counted(a, 7), counted(b, 7))
     for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):
         # by way of Cameron: whoever arrives in an area counts as helping for 2 minutes; Healtest can't heal somebody invisible, and visible they draw other demons
+        until(lambda: False, 0.5)
         for c in (a, b):
+            earlier[c] += c.text
+            c.text.clear()
             c.say("/goto 126 179 1")
         until(lambda: all(c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 6 for c in (a, b)), 30)
         until(lambda: False, 0.5)
@@ -1455,7 +1460,7 @@ def party_missions():
             until(lambda: kills()[of] or (cn and cn not in left()), 5)
         check(until(lambda: kills()[of], 2), "a group of level %d demons counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
     until(lambda: False, 0.5)
-    check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two groups, one for each")
+    check(kills() == (1, 1) and not counted(a, 6) and not counted(b, 6), "two groups, one for each (%r)" % (kills(),))
 
     for c in (a, b):
         c.say("/immortal")
