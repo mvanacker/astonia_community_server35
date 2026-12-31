@@ -163,28 +163,66 @@ def class_picks():
         p = got[-1]
         return p[1], {p[6 + 6 * n]: p[9 + 6 * n] if p[8 + 6 * n] else None for n in range(p[5])}
 
+    def seen(c, what):
+        """[(character, value, ticks, number)] of the EXT_SV_CLASS 3 about this"""
+        return [struct.unpack_from("<HBHI", p, 2) for sub, p in c.ext if sub == ac.EXT_SV_CLASS and p[0] == 3 and p[1] == what]
+
     def hears(c, what, timeout=5):
         return c.wait_for(lambda: any(what in t for t in c.text), timeout)
+
+    def sees(c, what, timeout=10):
+        """Every message may come a moment after the one before it, so nothing is looked at only once."""
+        return c.wait_for(lambda: bool(what()), timeout)
+
+    def number(c, name):
+        c.wait_for(lambda: c.find_character(name), 10)
+        return (c.find_character(name) or {"cn": 0})["cn"]
 
     def ask(c, words, answer, what):
         c.text.clear()
         c.say(words)
         return check(hears(c, answer), "%s (%r)" % (what, c.text[-3:]))
 
-    def bear(c):
-        """Next to a Baby Bear that isn't hurt yet; its number."""
-        for _ in range(6):
-            c.say("/goto Baby Bear")
-            c.pump(1.0)
-            found = [x for x in c.characters() if x["name"] == "Baby Bear" and x["health"] == 100 and max(abs(x["x"] - c.x), abs(x["y"] - c.y)) <= 5]
-            if found: return found[0]["cn"]
+    def bears(c, cn=None):
+        return [x for x in c.characters() if x["name"] == "Baby Bear" and x["health"] and cn in (None, x["cn"])]
+
+    def beside(c, x):
+        c.say("/goto %d %d" % (x["x"], x["y"]))
+        c.pump(0.5)
+
+    def bear(c, unhurt=True, limit=60):
+        """Goes beside a Baby Bear, one that isn't hurt yet; its number."""
+        end = time.time() + limit
+        while time.time() < end:
+            good = [x for x in bears(c) if x["health"] == 100 or not unhurt]
+            near = [x for x in good if max(abs(x["x"] - c.x), abs(x["y"] - c.y)) <= 2]
+            if near: return near[0]["cn"]
+            if good: beside(c, good[0])
+            else:
+                c.say("/goto Baby Bear")
+                c.pump(1.0)
         return None
 
-    def hurts(c, words, cn, what, health=100):
-        """Does it hurt character cn before our own blows do? He is gone if killed."""
-        c.say(words)
-        def left(): return next((x["health"] for x in c.characters() if x["cn"] == cn), 0)
-        return check(c.wait_for(lambda: left() < health, 5), "%s (health %s)" % (what, left()))
+    def again(c, act, done, limit=60, each=2.5):
+        """Bears walk about and trees stand in the way, so one try proves nothing: acts until it is done or the time is up."""
+        end = time.time() + limit
+        while time.time() < end:
+            act()
+            if c.wait_for(done, each): return True
+        return False
+
+    def hurts(c, words, skill, mark, cn, what):
+        """Does it hurt character cn? Typed first, which goes to whoever is nearest, then aimed at cn, from beside him.
+        He may also strike back at the bear by himself, so what the skill leaves on it (mark, EXT_SV_CLASS 3) has to come too."""
+        said = []
+        def left(): return next((x["health"] for x in bears(c, cn)), 0)
+        def act():
+            if not said:
+                said.append(words)
+                return c.say(words)
+            for x in bears(c, cn): beside(c, x)
+            c.send_ext(ac.EXT_CL_CLASS, struct.pack("<BBH", 4, skill, cn))
+        return check(again(c, act, lambda: left() < 100 and [1 for s in seen(c, mark) if s[0] == cn]), "%s (health %s, %r)" % (what, left(), c.text[-3:]))
 
     g = enter("Godtest")
     check(state(g) is None, "no word about class picks while they are off")
@@ -199,13 +237,13 @@ def class_picks():
     before = dict(g.values)
     logout(g)
     g = enter("Godtest")
-    check(state(g) and state(g)[0] == 3 and None not in state(g)[1].values(), "an old character keeps every skill of the class (%r)" % (state(g),))
-    check(all(g.values.get(v) == before.get(v) for v in range(41)), "with the same values")
+    check(sees(g, lambda: state(g) and state(g)[0] == 3 and None not in state(g)[1].values()), "an old character keeps every skill of the class (%r)" % (state(g),))
+    check(sees(g, lambda: all(g.values.get(v) == before.get(v) for v in range(41))), "with the same values")
     logout(g)
 
     p = enter("Picktest")
     check(hears(p, "Thou mayest choose a warrior skill: Warcry, Whirlwind, Charge, Battle Standard"), "a new warrior is asked to choose (%r)" % p.text[-3:])
-    check(state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: None, V_CHARGE: None, V_BANNER: None}) and not p.values.get(V_WARCRY), "and knows none of the four (%r)" % (state(p),))
+    check(sees(p, lambda: state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: None, V_CHARGE: None, V_BANNER: None}) and not p.values.get(V_WARCRY)), "and knows none of the four (%r)" % (state(p),))
     ask(p, "/class pick charge", "Thou hast learned Charge", "picks Charge")
     p.send_ext(ac.EXT_CL_CLASS, bytes([2, V_WHIRLWIND]))
     check(hears(p, "The second choice comes at level 10"), "not a second one yet (%r)" % p.text[-3:])
@@ -215,18 +253,26 @@ def class_picks():
     ask(p, "/class raise charge 9", "Charge is 10 now", "raises Charge")
     p.send(struct.pack("<BH", ac.CL_RAISE, V_WARCRY))
     p.pump(1.0)
-    check(p.values.get(V_CHARGE) == 10 and not p.values.get(V_WARCRY), "a skill not chosen can't be raised")
+    check(sees(p, lambda: p.values.get(V_CHARGE) == 10) and not p.values.get(V_WARCRY), "a skill not chosen can't be raised")
 
     cn = bear(p)
     if check(cn, "goes to a Baby Bear"):
         p.ext.clear()
-        hurts(p, "/charge", cn, "Charge hits it")
-        check([1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and struct.unpack_from("<H", d, 2)[0] > 0], "and has to wait before the next one")
-    if bear(p):
-        me = lambda: p.find_character("Picktest")
-        p.say("/whirlwind")
-        spins = p.wait_for(lambda: me() and me()["action"] == 6, 3)
-        check(spins, "Whirlwind spins (action %s)" % (me() and me()["action"]))
+        hurts(p, "/charge", V_CHARGE, 1, cn, "Charge hits it")
+        check(sees(p, lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and struct.unpack_from("<H", d, 2)[0] > 0]), "and has to wait before the next one")
+        me = number(p, "Picktest")
+        check(sees(p, lambda: [1 for s in seen(p, V_CHARGE) if s[0] == me and s[2] > 0 and s[3] == cn]), "clients are told of the charge (%r)" % seen(p, V_CHARGE))
+        check(sees(p, lambda: [1 for s in seen(p, 1) if s[0] == cn and s[2] > 0]), "and that the bear can't be stunned again yet (%r)" % seen(p, 1))
+    me = number(p, "Picktest")
+    p.ext.clear()
+    turns = lambda: [s[1] for s in seen(p, V_WHIRLWIND) if s[0] == me]
+    acts = []
+    def spun():
+        acts.append((p.find_character("Picktest") or {}).get("action"))
+        return len(turns()) >= 2 and 6 in acts
+    again(p, lambda: p.say("/whirlwind"), spun)
+    check(turns()[:2] == [2, 1], "Whirlwind spins, and clients are told of both turns (%r)" % turns())
+    check(6 in acts, "which older clients see as a blow (%r)" % sorted(set(acts), key=str))
 
     p.say("/goto 132 172 3")
     p.wait_for(lambda: p.login_done and (p.x, p.y) == (132, 172), 30)
@@ -240,35 +286,37 @@ def class_picks():
     p.say("/goto 126 179 1")
     p.wait_for(lambda: p.login_done and (p.x, p.y) == (126, 179), 30)
     p.pump(1.0)
-    if bear(p):
+    if check(bear(p, unhurt=False), "goes to the bears again"):
         p.ext.clear()
-        p.say("/standard")
-        check(p.wait_for(lambda: p.find_character("Battle Standard"), 5), "plants a standard (%r)" % p.text[-3:])
-        check(p.wait_for(lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and d[1] > 0], 3), "and is stronger beside it")
+        check(again(p, lambda: p.say("/standard"), lambda: p.find_character("Battle Standard")), "plants a standard (%r)" % p.text[-3:])
+        check(p.wait_for(lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and d[1] > 0], 10), "and is stronger beside it")
+        it = number(p, "Battle Standard")
+        check(it and sees(p, lambda: [1 for s in seen(p, V_BANNER) if s[0] == it and s[1] == 3 and s[3] == 1]), "clients are told how far it reaches and that it helps him (%r)" % seen(p, V_BANNER)[-2:])
     leave(p)
     p = enter("Picktest")
-    check(state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: 1, V_CHARGE: None, V_BANNER: exp}), "the choice survives a new login (%r)" % (state(p),))
+    check(sees(p, lambda: state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: 1, V_CHARGE: None, V_BANNER: exp})), "the choice survives a new login (%r)" % (state(p),))
     leave(p)
 
     m = enter("Bolttest")
     check(hears(m, "Thou mayest choose a mage skill: Lightning, Fire, Freeze, Heal"), "a new mage is asked to choose (%r)" % m.text[-3:])
     ask(m, "/class pick freeze", "Thou hast learned Freeze", "picks Freeze")
+    check(sees(m, lambda: m.values.get(44) == 1), "and has Pulse as well, a basic skill like Bless (%r)" % m.values.get(44))
     m.say("/setskill Bolttest Freeze 60")
     m.say("/setskill Bolttest Mana 60")  # for more than one bolt
     m.say("/immortal")
     cn = bear(m)
-    for _ in range(4):  # it flies past a bear that walks another way
-        m.say("/frostbolt")
-        if not cn or m.wait_for(lambda: next((x["health"] for x in m.characters() if x["cn"] == cn), 0) < 100, 3): break
-        cn = bear(m) or cn
-    if check(cn, "goes to a Baby Bear"): hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
+    if check(cn, "goes to a Baby Bear"):
+        m.ext.clear()
+        hurts(m, "/frostbolt", V_FREEZE, 2, cn, "a Frostbolt hits it")
+        check(sees(m, lambda: {s[3] > 0 for s in seen(m, V_FREEZE)} == {False, True}), "clients are told which effect is a Frostbolt (%r)" % seen(m, V_FREEZE))
+        check(sees(m, lambda: [1 for s in seen(m, 2) if s[0] == cn and s[1] == 1]), "and that it slows (%r)" % seen(m, 2))
     leave(m)
 
     p = enter("Picktest")
     ask(p, "/classpicks off", "Class picks are off in area 1", "switched off again")
     leave(p)
     p = enter("Picktest")
-    check(state(p) is None and p.values.get(V_WARCRY) == 1 and not p.values.get(V_WHIRLWIND) and not p.values.get(V_BANNER), "with the switch off the warrior is one of 3.5: Warcry %s, Whirlwind %s, Standard %s" % tuple(p.values.get(v) for v in (V_WARCRY, V_WHIRLWIND, V_BANNER)))
+    check(sees(p, lambda: p.values.get(V_WARCRY) == 1) and state(p) is None and not p.values.get(V_WHIRLWIND) and not p.values.get(V_BANNER), "with the switch off the warrior is one of 3.5: Warcry %s, Whirlwind %s, Standard %s" % tuple(p.values.get(v) for v in (V_WARCRY, V_WHIRLWIND, V_BANNER)))
     leave(p)
 
 
@@ -800,6 +848,173 @@ def binding():
         blue(c, x, y)
     for c in everybody:
         leave(c)
+
+
+def force_weld():
+    """Brundar, the smith in Aston (src/gearsmith.c, docs/forceweld.md): moves
+    a stat between two rings and unbinds the result again. An offer is
+    forgotten by logging out, and doesn't hold for other items."""
+    KEEP, DONOR = 30, 31  # the first two places of the backpack
+
+    def enter():
+        g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        g.connect(timeout=30)
+        g.pump(1.0)
+        return g
+
+    def ask(words):
+        n = len(g.text)
+        g.say(words)
+        answers = lambda: [t for t in g.text[n:] if "Brundar" in t and "Greetings" not in t]
+        g.wait_for(answers, 5)
+        return " ".join(answers())
+
+    def look(slot):
+        n = len(g.text)
+        g.look_inv(slot)
+        g.wait_for(lambda: len(g.text) > n, 3)
+        g.pump(0.3)
+        return " ".join(g.text[n:])
+
+    def create(name):
+        g.say("/create " + name)
+        return g.wait_for(lambda: g.citem is not None, 5)
+
+    def stow(slot):
+        """The cursor into this slot, and what was there somewhere else."""
+        had = slot in g.items
+        g.swap(slot)
+        if had:
+            g.pump(0.5)
+            g.swap(free_slot(g))
+        return g.wait_for(lambda: g.citem is None, 5)
+
+    def ring(slot, stat, plus):
+        if g.citem:  # Carlos nearby hands out a key
+            stow(free_slot(g))
+        create("plain_gold_ring")
+        g.say("/itemmod 0 %s %d" % (stat, plus))
+        g.pump(0.5)
+        stow(slot)
+
+    g = enter()
+    g.say("/goto 132 171 3")
+    if not check(g.wait_for(lambda: g.login_done and (g.x, g.y) == (132, 171), 30), "in Aston for the smith (at %s)" % ((g.x, g.y),)):
+        return
+    g.pump(1.0)
+    smith = g.find_character("Brundar")
+    check(smith is not None, "Brundar is there (%r)" % (smith,))
+    if g.citem:
+        stow(free_slot(g))
+
+    # two essences, put together
+    pile = free_slot(g)
+    create("essence")
+    stow(pile)
+    create("essence")
+    g.use_inv(pile)
+    check(g.wait_for(lambda: g.citem is None, 5) and "2 Demon Essences" in look(pile), "two essences make one stack (%r)" % g.text[-3:])
+
+    ring(KEEP, "Attack", 3)
+    ring(DONOR, "Parry", 3)
+    said = ask("weld")
+    check("weld Parry" in said.replace("\xb0c4", ""), "he says what he can do (%r)" % said)
+    said = ask("weld parry")
+    check("Attack +3, Parry +3" in said and "1 Demon Essence, you have 2" in said, "and shows it beforehand (%r)" % said)
+
+    # in the middle of it: to another area, out of the game and back
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 2, 30)
+    g.pump(1.0)
+    logout(g)
+    g = enter()
+    g.say("/goto 132 171 3")
+    g.wait_for(lambda: g.find_character("Brundar") is not None and pile in g.items, 30)
+    g.pump(1.0)
+    said = ask("confirm weld")
+    check("Tell me first" in said and DONOR in g.items and "2 Demon Essences" in look(pile), "nothing was done, and the offer is gone (%r)" % said)
+
+    # another ring in the donor's place
+    ask("weld parry")
+    ring(DONOR, "Parry", 3)
+    said = ask("confirm weld")
+    check("not the items" in said and DONOR in g.items, "the offer doesn't hold for another ring (%r)" % said)
+
+    ask("weld parry")
+    said = ask("confirm weld")
+    check("It is done" in said and g.wait_for(lambda: DONOR not in g.items, 5), "the weld uses up the second ring (%r)" % said)
+    said = look(KEEP)
+    check("Attack +3" in said and "Parry +3" in said and "Bound to your account" in said, "both stats on one ring, bound (%r)" % said)
+    check("1 Demon Essence." in look(pile), "for one essence (%r)" % g.text[-3:])
+    check("Tell me first" in ask("confirm weld"), "and only once")
+
+    said = ask("unbind")
+    check("Attack +2, Parry +2" in said, "what unbinding costs (%r)" % said)
+    said = ask("confirm unbind")
+    check("It is done" in said and g.wait_for(lambda: pile not in g.items, 5), "unbound, for the last essence (%r)" % said)
+    said = look(KEEP)
+    check("Attack +2" in said and "Bound to" not in said, "weaker and free again (%r)" % said)
+
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 2, 30)
+    logout(g)
+
+
+def gear_caps():
+    """In the labyrinth and the random dungeons a worn item gives no more than
+    what is reasonable there (src/gearcap.c): a ring with Attack +8 counts in
+    full in Cameron, as +4 in the first part of the labyrinth and in a
+    dungeon of level 12, and in full again outside."""
+    V_ATTACK, LEFT_RING = 18, 11
+
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    god, c = enter("Godtest"), enter("Othertest")
+    god.say("/god Othertest")
+    god.wait_for(lambda: any("Othertest" in t for t in god.text), 10)
+    logout(god)
+
+    c.pump(1.0)
+    c.say("/setlevel 25")
+    c.say("/setskill Othertest Attack 40")
+    c.pump(1.0)
+    if c.citem:
+        c.swap(free_slot(c))
+        c.pump(0.5)
+    if LEFT_RING in c.items:
+        c.swap(LEFT_RING)
+        c.wait_for(lambda: c.citem is not None, 5)
+        c.swap(free_slot(c))
+        c.wait_for(lambda: c.citem is None, 5)
+    bare = c.totals.get(V_ATTACK)
+    c.say("/create plain_gold_ring")
+    c.wait_for(lambda: c.citem is not None, 5)
+    c.say("/itemmod 0 Attack 8")
+    c.pump(0.5)
+    c.swap(LEFT_RING)
+    more = lambda: c.totals.get(V_ATTACK, 0) - bare
+    if not check(c.wait_for(lambda: more() >= 8, 5), "the ring gives its full bonus outside (Attack %s, %s without)" % (c.totals.get(V_ATTACK), bare)):
+        return
+    full = more()
+
+    def go(x, y, area):
+        c.say("/goto %d %d %d" % (x, y, area))
+        return c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 4, 30)
+
+    check(go(27, 242, 22) and c.wait_for(lambda: more() == 4, 5), "+4 in the first part of the labyrinth (%s)" % more())
+    check(any("no item gives more than +4" in t for t in c.text), "and says so (%r)" % c.text[-3:])
+    check(go(247, 247, 14) and c.wait_for(lambda: more() == full, 5), "in full again at the entrance of the dungeons (%s)" % more())
+    c.pump(1.0)
+    at = (c.x, c.y)
+    c.say("create 12")
+    check(c.wait_for(lambda: abs(c.x - at[0]) + abs(c.y - at[1]) > 20, 15), "a dungeon of level 12 (at %s)" % ((c.x, c.y),))
+    check(c.wait_for(lambda: more() == 4, 5), "+4 in there (%s)" % more())
+    check(go(126, 179, 1) and c.wait_for(lambda: more() == full, 5), "in full again in Cameron (%s)" % more())
+    logout(c)
 
 
 def parties():
@@ -2359,6 +2574,8 @@ def main():
     dialogues_elsewhere()
     recovery()
     binding()
+    force_weld()
+    gear_caps()
     parties()
     party_missions()
     group_loot()

@@ -2,13 +2,9 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
-struct special_item {
-    char *name;
-    int mod_index[3];
-    int chance;
-    unsigned long long needflag;
-    int the;
-};
+#include "server.h"
+#include "special_item.h"
+#include "tool.h"
 
 #define SP_MANY 1000
 #define SP_SOME 250
@@ -142,6 +138,7 @@ struct special_item special_item[] = {
     {"Smart Survical", {V_HP, V_IMMUNITY, V_INT}, SP_RARE, 0, 0},
     {"Durability", {V_PARRY, V_HP, -1}, SP_FEW, 0, 0},
     {"Survival", {V_HP, V_MANA, -1}, SP_FEW, 0, 0}};
+const int special_items = ARRAYSIZE(special_item);
 
 char *item_strength_text(int strength) {
     char *str_desc;

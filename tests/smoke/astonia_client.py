@@ -338,7 +338,7 @@ class Client:
         self._area_t0 = None
         self._map_counts = None  # (ms, tiles with ground) per tick after SV_LOGINDONE
         self.keepalive = False  # send CL_TICKER before SV_LOGINDONE too (a viewer never gets one)
-        self.ext_before_change = []  # self.ext as it was when the last SV_SERVER arrived
+        self.ext_before_change = []  # self.ext as it was when the last area change began
         self.early = None  # (port, socket) of a login announced ahead
         self.reset_state()
 
@@ -368,6 +368,7 @@ class Client:
         self.mana = None
         self.effects = []  # types of the effects shown (SV_CEFFECT), in order
         self.values = {}  # value number -> bought value (SV_SETVAL1)
+        self.totals = {}  # with gear, spells and attributes (SV_SETVAL0)
         self.ext = []  # SV_EXT messages as (sub-code, payload), oldest first
 
     # ----- connection -----
@@ -589,6 +590,8 @@ class Client:
             if dist != self.dist:
                 self.dist = dist
                 self.tiles = [_empty_tile() for _ in range((2 * dist + 1) ** 2)]
+        elif c == SV_SETVAL0:
+            self.totals[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_SETVAL1:
             self.values[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_GOLD:
@@ -618,8 +621,9 @@ class Client:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
         elif c == SV_SERVER:
-            self.ext_before_change = list(self.ext)
             if self.login_done:  # mid-game area change: time it
+                # not at further redirects on the way there, which come with an empty list
+                self.ext_before_change = list(self.ext)
                 self._area_t0 = time.time()
                 self.area_timing = {}
             self.redirect_port = struct.unpack_from("<H", buf, p + 5)[0]

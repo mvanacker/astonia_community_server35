@@ -16,6 +16,12 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
+# grep -q ends at the first match: what still writes to it fails then, and with it the pipe (pipefail)
+if grep -nE '\| *grep -[A-Za-z]*q' tests/smoke/run.sh; then
+    echo "FAIL tests/smoke/run.sh pipes into grep -q, use <<<"
+    exit 1
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
@@ -45,6 +51,19 @@ if ! "$out/pulse_test"; then
     exit 1
 fi
 echo "PASS Pulse rules"
+
+GEAR="src/gearrule.c src/special_item.c src/bondrule.c"
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearrule_test" tests/unit/gearrule_test.c $GEAR
+if ! "$out/gearrule_test"; then
+    echo "FAIL force weld rules"
+    exit 1
+fi
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearsmith_test" tests/unit/gearsmith_test.c src/gearsmith.c $GEAR
+if ! "$out/gearsmith_test"; then
+    echo "FAIL force weld"
+    exit 1
+fi
+echo "PASS force weld"
 
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mirror_test" tests/unit/mirror_test.c src/mirror.c
 if ! "$out/mirror_test"; then
