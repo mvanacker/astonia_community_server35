@@ -26,7 +26,7 @@ What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on
 
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
-The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages.
+The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages. Then Godtest talks to Sanwyn (three papers, one by one), William and Kalanur, to see the windows work in the other area servers.
 
 Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
 

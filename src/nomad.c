@@ -24,6 +24,7 @@
 #include "database.h"
 #include "act.h"
 #include "nomad_ppd.h"
+#include "dialogue.h"
 #include "questlog.h"
 
 // library helper functions needed for init
@@ -146,18 +147,6 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
 }
 
 //----------
-
-struct nomad_data {
-    int nr;
-    int dice_skill, min_bet, max_bet;
-    int lasttalk;
-
-    int play_with;
-    int play_timer;
-    int bet;
-    int my_throw;
-    int max_loss;
-};
 
 void set_salt_data(int in) {
     if (*(unsigned int *)(it[in].drdata + 0) >= 10000) it[in].sprite = 13212;
@@ -285,7 +274,7 @@ int nomad_2(int cn, int co, struct nomad_ppd *ppd, int nr) {
         ppd->nomad_state[nr]++;
         return 1;
     case 1:
-        say(cn, "I have a nice collection of dice. I'd sell thee a set of \260c4cheap dice\260c0 for 200 ounces of salt, or a set of \260c4mediocre dice\260c0 for 500 ounces, or a set of \260c4 good dice\260c0 for 1200 ounces.");
+        say(cn, "I have a nice collection of dice. I'd sell thee a set of \260c4cheap dice\260c0 for 200 ounces of salt, or a set of \260c4mediocre dice\260c0 for 500 ounces, or a set of \260c4good dice\260c0 for 1200 ounces.");
         ppd->nomad_state[nr]++;
         return 1;
     case 2:
@@ -808,7 +797,7 @@ void nomad(int cn, int ret, int lastact) {
 
         if (msg->type == NT_CHAR) {
             co = msg->dat1;
-            if ((ch[co].flags & CF_PLAYER) && ticker - dat->lasttalk > TICKS * 5 && char_dist(cn, co) < 12 && char_see_char(cn, co) && (ppd = set_data(co, DRD_NOMAD_PPD, sizeof(struct nomad_ppd)))) {
+            if ((ch[co].flags & CF_PLAYER) && (ticker - dat->lasttalk > TICKS * 5 || dlg_talking(cn, co)) && char_dist(cn, co) < 12 && char_see_char(cn, co) && (ppd = set_data(co, DRD_NOMAD_PPD, sizeof(struct nomad_ppd)))) {
                 switch (dat->nr) {
                 case 1:
                     didsay = nomad_1(cn, co, ppd, dat->nr);

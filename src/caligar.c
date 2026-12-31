@@ -26,6 +26,8 @@
 #include "player_driver.h"
 #include "light.h"
 #include "arkhata.h"
+#include "caligar_ppd.h"
+#include "dialogue.h"
 #include "econ.h"
 
 // library helper functions needed for init
@@ -149,24 +151,6 @@ int analyse_text_driver(int cn, int type, char *text, int co) {
 
 //-----------------------
 
-struct caligar_ppd {
-    int guard_state;
-    int guard_last_talk;
-    int glori_state;
-    int glori_last_talk;
-    int watch_flag;
-    int obelisk_flag;
-    int arquin_state;
-    int arquin_last_talk;
-    int smith_state;
-    int smith_last_talk;
-    int homden_state;
-    int homden_last_talk;
-    int amazon_flag;
-    int guard2_last_talk;
-    unsigned char door_flag[4];
-};
-
 void guard_driver(int cn, int ret, int lastact) {
     struct caligar_ppd *ppd;
     int co, in, me;
@@ -220,7 +204,7 @@ void guard_driver(int cn, int ret, int lastact) {
                 continue;
             }
 
-            if (realtime - ppd->guard_last_talk < 3) {
+            if (!dlg_talking(cn, co) && realtime - ppd->guard_last_talk < 3) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -444,7 +428,7 @@ void glori_driver(int cn, int ret, int lastact) {
                 continue;
             }
 
-            if (realtime - ppd->glori_last_talk < 4) {
+            if (!dlg_talking(cn, co) && realtime - ppd->glori_last_talk < 4) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -693,7 +677,7 @@ void arquin_driver(int cn, int ret, int lastact) {
                 continue;
             }
 
-            if (realtime - ppd->arquin_last_talk < 4) {
+            if (!dlg_talking(cn, co) && realtime - ppd->arquin_last_talk < 4) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -839,7 +823,7 @@ void smith_driver(int cn, int ret, int lastact) {
                 continue;
             }
 
-            if (realtime - ppd->smith_last_talk < 4) {
+            if (!dlg_talking(cn, co) && realtime - ppd->smith_last_talk < 4) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -886,7 +870,7 @@ void smith_driver(int cn, int ret, int lastact) {
                 didsay = 1;
                 break;
             case 7:
-                quiet_say(cn, "Well I forged you a key for 5000g, a hand written dictionary like this must be worth at least the double. So \260c04pay 10000g\260c0 must be a fair price don't you think?");
+                quiet_say(cn, "Well I forged you a key for 5000g, a hand written dictionary like this must be worth at least the double. So \260c4pay 10000g\260c0 must be a fair price don't you think?");
                 ppd->smith_state++;
                 ppd->smith_last_talk = realtime;
                 didsay = 1;
@@ -959,6 +943,7 @@ void smith_driver(int cn, int ret, int lastact) {
                     ch[co].gold -= 5000 * 100;
                     econ_gold(co, ECON_FEE, -5000 * 100);
                     ch[co].flags |= CF_ITEMS;
+                    log_char(co, LOG_SYSTEM, 0, "You pay 5000 gold and receive a key.");
                 } else quiet_say(cn, "You do not appear to have all the neccessary parts.");
                 break;
             case 4:
@@ -985,6 +970,7 @@ void smith_driver(int cn, int ret, int lastact) {
                 ch[co].gold -= 10000 * 100;
                 econ_gold(co, ECON_FEE, -10000 * 100);
                 ch[co].flags |= CF_ITEMS;
+                log_char(co, LOG_SYSTEM, 0, "You pay 10000 gold and receive a dictionary.");
                 break;
             }
         }
@@ -1047,7 +1033,7 @@ void homden_driver(int cn, int ret, int lastact) {
                 continue;
             }
 
-            if (realtime - ppd->homden_last_talk < 4) {
+            if (!dlg_talking(cn, co) && realtime - ppd->homden_last_talk < 4) {
                 remove_message(cn, msg);
                 continue;
             }

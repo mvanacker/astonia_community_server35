@@ -19,6 +19,7 @@
 #include "libload.h"
 #include "misc2_ppd.h"
 #include "questlog.h"
+#include "dialogue.h"
 #include "econ.h"
 
 #define BRANFO_EXP_BASE 10000
@@ -198,12 +199,12 @@ void aristocrat_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 4) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 4) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -387,12 +388,12 @@ void yoatin_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 4) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 4) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
