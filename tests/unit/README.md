@@ -27,6 +27,10 @@ Every marked attack of the demon lords (`src/lordattack.c`) against a player on 
 
 The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is.
 
+## lootshare_test.c
+
+Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the real code; `lootshare_test.sh` links the files. After each step every item must be in exactly one place. Checks that a kill with nobody to share it with leaves the monster's things, money and dice untouched and the body open for the same players as before; what each member of a party of 2 to 6 finds; that shares survive the end of the party and somebody leaving, and go with the body; and the odds, over 20,000 kills for each size. A mission's demon lord dies through the real `kill_char()`: his stones are there for each member, his essence for the hunted alone.
+
 ## luck_test.c
 
 Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.

@@ -79,6 +79,7 @@ EXT_SV_WORN = 5  # what a player character in view wears (src/worn.h)
 EXT_SV_COMBAT = 7  # is our character in combat (src/regen.h)
 EXT_CL_ITEMIMPACT = 2
 EXT_SV_LOOT = 6  # area and auto looting (docs/looting.md)
+EXT_SV_LOOTSHARE = 12  # bodies in which each member of a party has a share (docs/looting.md)
 EXT_CL_LOOT = 3
 EXT_SV_RECOVERY = 11  # destroyed items to take back (docs/recovery.md)
 EXT_CL_RECOVERY = 6
@@ -355,7 +356,7 @@ class Client:
         self.hp = None
         self.items = {}
         self.con_cnt = 0  # slots of the open body, chest or shop, 0: closed
-        self.container = {}  # slot -> sprite of the open body, chest or shop
+        self._slots = {}  # slot -> sprite, see container
         self.citem = None  # item held on the mouse cursor: (sprite, flags) or None
         self.text = []
         self.exit_reason = None
@@ -607,13 +608,11 @@ class Client:
         elif c == SV_CONTAINER:
             sprite = struct.unpack_from("<I", buf, p + 2)[0]
             if sprite:
-                self.container[buf[p + 1]] = sprite
+                self._slots[buf[p + 1]] = sprite
             else:
-                self.container.pop(buf[p + 1], None)
+                self._slots.pop(buf[p + 1], None)
         elif c == SV_CONCNT:
             self.con_cnt = buf[p + 1]
-            if not self.con_cnt:
-                self.container = {}
         elif c == SV_SETCITEM:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
@@ -765,12 +764,25 @@ class Client:
         states = [p[0] for sub, p in self.ext if sub == EXT_SV_COMBAT]
         return states[-1] if states else 0
 
+    @property
+    def container(self) -> dict:
+        """Slot -> sprite of the open body, chest or shop, {} if none is open. The server only sends the slots
+        that differ from the last window, also when that one was closed in between, so they are kept."""
+        return self._slots if self.con_cnt else {}
+
     def loot(self, kind: int, payload: bytes = b""):
         """EXT_CL_LOOT: 0 switches, 1 bodies near, 2 take, 3 take all, 4 look (docs/looting.md)."""
         self.send_ext(EXT_CL_LOOT, bytes([kind]) + payload)
 
     def loot_answers(self, kind: int) -> list:
         return [p[1:] for sub, p in self.ext if sub == EXT_SV_LOOT and p[0] == kind]
+
+    def loot_shares(self) -> dict:
+        """Our shares of the party's kills around us: {(x, y): 0 nothing left, 1 something, 2 only trash}."""
+        last = next((p for sub, p in reversed(self.ext) if sub == EXT_SV_LOOTSHARE and p[0] == 0), b"\0\0")
+        if len(last) != 2 + 5 * last[1]:
+            raise ValueError("EXT_SV_LOOTSHARE of %d bytes for %d bodies" % (len(last), last[1]))
+        return {(x, y): state for x, y, state in struct.iter_unpack("<HHB", last[2:])}
 
     def junk(self):
         """Throw the item on the cursor into the trash bin."""

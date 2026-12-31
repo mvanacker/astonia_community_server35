@@ -43,6 +43,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 9 | `EXT_SV_DIALOG`: dialogue window: a page, or close it | |
 | 11 | `EXT_SV_RECOVERY`: destroyed items that can be taken back (see docs/recovery.md) | |
 | 10 | `EXT_SV_PARTY`: the party's members and invitations | |
+| 12 | `EXT_SV_LOOTSHARE`: bodies in which the player has a share of his party's kill (see docs/looting.md, "Group loot") | |
 | 12 | | `EXT_CL_CLASS`: class skills: pick, change, use |
 | 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
 
@@ -65,7 +66,7 @@ It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NA
 
 ### `EXT_CL_KINDS` (7): the kinds of demons
 
-One byte, 1: this client has models for the demon sprites 700 (small), 701 (big) and 702 (caster); 703 to 705 are kept for fire demons, 706 to 708 for ice demons. Send it once after every login (`SV_LOGINDONE`), area changes included; the server then sends the map in view again. Without it a client gets sprite 27, 3.5's demon, for all of them, on the map and for bodies (`100000 + sprite * 1000 + frame`). The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 27. Rules in `src/demonkind.h`.
+One byte, 1: this client has models for the demon sprites 700 (small), 701 (big) and 702 (caster) of the earth pentagrams, 703 to 705 of the fire and 706 to 708 of the ice pentagrams. Send it once after every login (`SV_LOGINDONE`), area changes included; the server then sends the map in view again. Without it a client gets 3.5's demon, sprite 27, 157 or 39, on the map and for bodies (`100000 + sprite * 1000 + frame`). The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 3.5's. Rules in `src/demonkind.h`.
 
 ### Pulse: an old spell with a new number
 

@@ -8,6 +8,7 @@
 #include <ctype.h>
 
 #include "server.h"
+#include "lootshare.h"
 #include "log.h"
 #include "notify.h"
 #include "direction.h"
@@ -2272,10 +2273,7 @@ void fortressguard_driver(int cn, int ret, int lastact) {
             dat->creation_time = ticker;
             fight_driver_set_dist(cn, dat->startdist, dat->chardist, dat->stopdist);
 
-            if (ch[cn].item[30] && (ch[cn].flags & CF_NOBODY)) {
-                ch[cn].flags &= ~(CF_NOBODY);
-                ch[cn].flags |= CF_ITEMDEATH;
-            }
+            loot_on_ground(cn);
             break;
 
         case NT_CHAR:
