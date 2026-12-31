@@ -14,11 +14,13 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 | Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3`; the files `claims` writes work too |
 | How well does each known style (pure fire, attack/parry, ...) do against the mix? | `python tools/meta/meta.py claims out/46_1.json` |
 | Warriors against Seyan'Du, both at their best | `python tools/meta/meta.py classes --level 46 --pair warrior,seyan` |
-| Does every class pick win something (`docs/classes.md`)? | `python tools/meta/picks.py --level 50 --minutes 15 --seed 1` breeds a build for each of the 48 combinations, `--show` prints the file again, `--groups` lets the same builds fight four against four |
+| Does every class pick win something (`docs/classes.md`)? | `python tools/meta/picks.py --level 50 --minutes 15 --seed 1` breeds a build for each of the 48 combinations, `--show` prints the file again, `--groups` lets the same builds fight four against four. Duels say nothing about Heal and Freeze, see the next line |
+| What are Heal and Freeze worth to a party? | `python tools/meta/support.py run --level 50 --seed 1` (`--goal lord` for a mission's lord), `polish` goes on from all seeds, `show tools/meta/out/support_*.json` prints them |
 | Another rule | `--set flash_cost=9000 heal_slot=1 potions=5` on `run` or `classes`; the names are `RULES` in `engine.py` |
 
 ## How it works
 - `fight.c`: the fight, 24 ticks a second, 20 to 60 microseconds each. Hits, armor, spells, speed, Rage, Freeze, Warcry, Magic Shield, heal over time, fleeing and mana follow the C code of the server (each function names its source). Teams up to 16 work already, for stage 2.
+- `support.c` and `support.py`: a party of three or four in dense pentagrams for hours, and against a demon lord (see "Parties" below).
 - `build.py`: builds from `tools/builds/character.py`: all exp short of the next level (a parked alt), eleven items at the highest mods the level allows.
 - `meta.py`, per matchup: both sides search how to play (distance, which spells, when to renew the shield, mana kept back, holding the middle or not), answering each other for up to three rounds. The result is the value of that small game, not one player's best against a fool.
 - `meta.py`, over builds: start with 15 archetypes (`--start solver` takes them from the build calculator), solve the win matrix, then climb from the builds in the mix and from outsiders with 80 nudges a round. A build that beats the mix by more than `--margin` (0.03) in fresh fights joins. It stops after 9 searches in a row that found nothing.
@@ -34,6 +36,19 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
 - Weapons of the best quality the raised skill allows, metal armor of the best at every level, arch from 25. No poison, demons, pulses or profession bonuses.
 - The search is local. A mix is "no better answer found", not a proof.
+
+- **Duels say little about support picks.** Heal and Freeze are for the others in a party, so read the table of `picks.py` in `docs/classes.md` for the damage picks only.
+
+## Parties
+`support.py` compares parties that differ in one mage: two of the same damage picks, or one of them and one with Heal, Freeze or both. Beside them stand one warrior, two warriors, a warrior and a third mage, or one more mage. A search breeds builds, orders, pentagram level, how many groups they take on at once and how long they rest, for the exp of an hour less what deaths cost, or for the time a lord takes. Each party is searched several times, then `polish` goes on from all results and lets the parties take over each other's members, so that a party is not worse only because its search was.
+
+- Heal on a friend follows the server: 1 mana a point, half the skill over 8 seconds, health first and then Magic Shield, a second one doesn't add up. Whom to heal and from how much life on is part of the search.
+- Pentagrams, pay, missions and the breaks of players come from `tools/builds/exprate.py`, the demons' ways of fighting from `src/demonkind.h` and `src/missionlord.c`, the shares of a party from `src/combat.c`.
+- Gear is `typical` (70% of the best mods) unless `--gear max`. `--harder 200` doubles the damage the party takes, to see from where on support pays.
+- Simplified: an open field for each fight, everybody stays together, a fixed chance to step out of a marked attack, no potions, no Seyan'Du, a dead member is back after 5 minutes.
+- How far to trust it: after `polish` the parties of one level lie within about 5% of each other where nothing speaks for a difference; single searches before it were up to 25% off. At level 100 lords without a warrior still differ between searches.
+
+The results are in `docs/classes.md`: one support mage costs a party almost nothing, and gains it something only where the demons are more dangerous than today's.
 
 ## Results, 3.5 rules, no potions (December 2026)
 The mixes are in `mixes/<level>.json` (`show` prints them). They come from four searches per level: two from different seeds and starts, one that went on from both, and one more that also got the best counters of every known style.
