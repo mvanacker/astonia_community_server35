@@ -19,7 +19,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="F900F9000F0001"   # x=249, y=249, a=15, quiet=1
+arg="F900F9000F000100000000000003"   # x=249, y=249, a=15, quiet=1, the passage lies in the north of its land
 ;
 
 link_random_dungeon:

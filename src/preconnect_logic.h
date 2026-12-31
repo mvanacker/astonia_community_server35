@@ -39,6 +39,7 @@ struct pc_exit {
     int min_level, max_level; // the door's level limits (0: none)
     int archonly; // only arches may pass
     int branonly; // only arches who have seen the Brannington transport
+    int side; // PC_SIDE_*: where its passage lies when that is not one of the map's borders (PC_SIDE_NONE: the border tells)
     int group; // index of the first exit with the same area and arrival (one passage)
     int paired; // an edge passage that meets one of the other area (pc_pair_exits())
     int dx, dy; // paired: seam offset, other area minus this area
@@ -50,8 +51,10 @@ struct pc_exit {
 // with the same target and arrival) near this map's border is paired with
 // a passage of the target area that leads back, when each side's arrival
 // lies near the other side's exits and the two lie on opposite borders
-// (east meets west, north meets south). Both sides then use one seam
-// offset: the passages' inner edges meet across the crossing axis and
+// (east meets west, north meets south). A passage further inland or in a
+// corner of the map says on which side of its land it lies (pc_exit.side):
+// past it the maker of the map has nothing one can reach from there. Both
+// sides then use one seam offset: the passages' inner edges meet across the crossing axis and
 // their middles line up along the border. Computed the same way from both
 // sides, the offsets are each other's negation.
 #define PC_MAP_MIN 1 // first and last tiles a character may stand on
@@ -64,6 +67,7 @@ struct pc_exit {
 struct pc_link {
     int area, x, y; // the exit, in its own area
     int to_area, tx, ty; // where it leads
+    int side; // as in struct pc_exit
 };
 
 // Set group on each exit.
@@ -97,6 +101,8 @@ int pc_pick_exit(const struct pc_exit *exits, int count, const struct pc_who *w,
 // The same with paired edge exits first, from PC_SEAM_RADIUS on: the land
 // across the border belongs to the picture all the time, a door inland
 // matters only to the one who stands at it (nearer, within PC_DOOR_RADIUS).
+// Who stands on this area's own land past an inland passage gets no view of
+// it: the next area would lie over the ground under his feet.
 int pc_pick_hint(const struct pc_exit *exits, int count, const struct pc_who *w);
 
 // which border a passage lies on

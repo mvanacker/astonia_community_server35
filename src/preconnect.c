@@ -122,6 +122,7 @@ static void list_exits(void) {
         e->max_level = it[in].max_level;
         e->archonly = it[in].drdata[10];
         e->branonly = it[in].drdata[11];
+        e->side = it[in].drdata[13];
     }
     pc_group_exits(exits, nexits);
     xlog("preconnect: %d exits to other areas", nexits);
@@ -138,7 +139,7 @@ static unsigned int pairing_epoch; // hints issued under an older pairing are re
 
 // write our exits to area_exits (database thread does the work)
 static void publish_exits(void) {
-    static char buf[PC_MAX_EXITS * 40 + 64];
+    static char buf[PC_MAX_EXITS * 44 + 64];
     int n, len, size = sizeof(buf);
     char opt[32];
 
@@ -148,7 +149,7 @@ static void publish_exits(void) {
         return;
     }
     for (n = len = 0; n < nexits; n++) {
-        len += snprintf(buf + len, size - len, "%s(%d,%d,%d,%d,%d,%d)", n ? "," : "", areaID, exits[n].x, exits[n].y, exits[n].area, exits[n].tx, exits[n].ty);
+        len += snprintf(buf + len, size - len, "%s(%d,%d,%d,%d,%d,%d,%d)", n ? "," : "", areaID, exits[n].x, exits[n].y, exits[n].area, exits[n].tx, exits[n].ty, exits[n].side);
     }
     db_preconnect(opt, buf);
 }
@@ -791,7 +792,7 @@ static void db_check(char *opt1, char *opt2) {
 // replace this area's rows in area_exits ("P area", values)
 static void db_publish(char *opt1, char *values) {
     int area = atoi(opt1 + 2);
-    static char sql[PC_MAX_EXITS * 40 + 128];
+    static char sql[PC_MAX_EXITS * 44 + 128];
     char buf[128];
 
     snprintf(buf, sizeof(buf), "delete from area_exits where area=%d", area);
@@ -800,7 +801,7 @@ static void db_publish(char *opt1, char *values) {
         return;
     }
     if (!*values) return;
-    snprintf(sql, sizeof(sql), "insert ignore into area_exits (area,x,y,to_area,tx,ty) values %s", values);
+    snprintf(sql, sizeof(sql), "insert ignore into area_exits (area,x,y,to_area,tx,ty,side) values %s", values);
     if (mysql_query_con(&mysql, sql)) elog("preconnect: could not publish exits: %s", mysql_error(&mysql));
 }
 
@@ -812,20 +813,21 @@ static void db_links(char *opt1) {
     MYSQL_RES *result;
     MYSQL_ROW row;
 
-    snprintf(buf, sizeof(buf), "select area,x,y,to_area,tx,ty from area_exits where to_area=%d and area<>%d order by area,y,x", area, area);
+    snprintf(buf, sizeof(buf), "select area,x,y,to_area,tx,ty,side from area_exits where to_area=%d and area<>%d order by area,y,x", area, area);
     if (mysql_query_con(&mysql, buf)) {
         elog("preconnect: could not read area_exits: %s", mysql_error(&mysql));
         return;
     }
     if (!(result = mysql_store_result_cnt(&mysql))) return;
     while ((row = mysql_fetch_row(result)) && cnt < PC_MAX_LINKS) {
-        if (!row[0] || !row[1] || !row[2] || !row[3] || !row[4] || !row[5]) continue;
+        if (!row[0] || !row[1] || !row[2] || !row[3] || !row[4] || !row[5] || !row[6]) continue;
         l[cnt].area = atoi(row[0]);
         l[cnt].x = atoi(row[1]);
         l[cnt].y = atoi(row[2]);
         l[cnt].to_area = atoi(row[3]);
         l[cnt].tx = atoi(row[4]);
         l[cnt].ty = atoi(row[5]);
+        l[cnt].side = atoi(row[6]);
         cnt++;
     }
     mysql_free_result_cnt(result);

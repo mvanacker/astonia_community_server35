@@ -66706,19 +66706,16 @@ flag=MF_NEUTRAL
 
 field="192,77"
 gsprite=12006
-fsprite=16022
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
 field="193,77"
 gsprite=12007
-fsprite=16020
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
 field="194,77"
 gsprite=12008
-fsprite=16022
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -67591,7 +67588,6 @@ flag=MF_NEUTRAL
 
 field="194,78"
 gsprite=12002
-fsprite=16022
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -68495,13 +68491,11 @@ flag=MF_NEUTRAL
 
 field="195,79"
 gsprite=12003
-fsprite=16020
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
 field="196,79"
 gsprite=12004
-fsprite=16022
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -69349,7 +69343,6 @@ flag=MF_NEUTRAL
 
 field="190,80"
 gsprite=12007
-fsprite=16020
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -69375,13 +69368,11 @@ flag=MF_NEUTRAL
 
 field="196,80"
 gsprite=12007
-fsprite=16020
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
 field="197,80"
 gsprite=12008
-fsprite=16020
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -70225,7 +70216,6 @@ flag=MF_NEUTRAL
 
 field="190,81"
 gsprite=12001
-fsprite=16021
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -71096,7 +71086,6 @@ flag=MF_NEUTRAL
 
 field="190,82"
 gsprite=12004
-fsprite=16020
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -71969,7 +71958,6 @@ flag=MF_NEUTRAL
 
 field="191,83"
 gsprite=12008
-fsprite=16020
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
@@ -72837,16 +72825,19 @@ flag=MF_NEUTRAL
 field="190,84"
 gsprite=12001
 flag=MF_NEUTRAL
+fsprite=16020
+flag=MF_MOVEBLOCK
 
 field="191,84"
 gsprite=12002
-fsprite=16022
 flag=MF_MOVEBLOCK
 flag=MF_NEUTRAL
 
 field="192,84"
 gsprite=12000
 flag=MF_NEUTRAL
+fsprite=16021
+flag=MF_MOVEBLOCK
 
 field="193,84"
 gsprite=12001
@@ -72867,14 +72858,20 @@ flag=MF_NEUTRAL
 field="197,84"
 gsprite=789851874
 flag=MF_NEUTRAL
+fsprite=16020
+flag=MF_MOVEBLOCK
 
 field="198,84"
 gsprite=12000
 flag=MF_NEUTRAL
+fsprite=16022
+flag=MF_MOVEBLOCK
 
 field="199,84"
 gsprite=12001
 flag=MF_NEUTRAL
+fsprite=16021
+flag=MF_MOVEBLOCK
 
 field="200,84"
 gsprite=12002
@@ -73930,14 +73927,20 @@ field="189,85"
 gsprite=12003
 flag=MF_SIGHTBLOCK
 flag=MF_NEUTRAL
+fsprite=16020
+flag=MF_MOVEBLOCK
 
 field="190,85"
 gsprite=12004
 flag=MF_NEUTRAL
+fsprite=16021
+flag=MF_MOVEBLOCK
 
 field="191,85"
 gsprite=12005
 flag=MF_NEUTRAL
+fsprite=16021
+flag=MF_MOVEBLOCK
 
 field="192,85"
 gsprite=12003
@@ -73948,37 +73951,39 @@ flag=MF_NEUTRAL
 field="193,85"
 gsprite=12004
 flag=MF_NEUTRAL
+fsprite=16021
+flag=MF_MOVEBLOCK
 
 field="194,85"
 gsprite=790048485
 flag=MF_NEUTRAL
+it=link_to_swamp
 
 field="195,85"
 gsprite=12013
 flag=MF_NEUTRAL
+it=link_to_swamp
 
 field="196,85"
 gsprite=12014
 flag=MF_NEUTRAL
+it=link_to_swamp
 
 field="197,85"
 gsprite=12015
-it=link_to_swamp
 flag=MF_NEUTRAL
+it=link_to_swamp
 
 field="198,85"
 gsprite=12003
-it=link_to_swamp
 flag=MF_NEUTRAL
 
 field="199,85"
 gsprite=12004
-it=link_to_swamp
 flag=MF_NEUTRAL
 
 field="200,85"
 gsprite=12005
-it=link_to_swamp
 flag=MF_NEUTRAL
 
 field="201,85"
@@ -75002,22 +75007,18 @@ flag=MF_NEUTRAL
 
 field="194,86"
 gsprite=12008
-it=link_to_swamp
 flag=MF_NEUTRAL
 
 field="195,86"
 gsprite=12016
-it=link_to_swamp
 flag=MF_NEUTRAL
 
 field="196,86"
 gsprite=12017
-it=link_to_swamp
 flag=MF_NEUTRAL
 
 field="197,86"
 gsprite=12018
-it=link_to_swamp
 flag=MF_NEUTRAL
 
 field="198,86"

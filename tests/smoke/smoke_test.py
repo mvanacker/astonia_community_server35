@@ -944,6 +944,60 @@ def border():
     logout(g)
 
 
+def open_borders():
+    """The other places where two areas meet on open ground, at their
+    borders or inland: each side hints the other with a mirrored passage, a
+    walk goes over to the mirrored spot, and who stands on the area's own
+    land past an inland passage gets no view across."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    for _ in range(2):  # it toggles
+        g.say("/immortal")
+        g.pump(0.6)
+        if any("Immortal is on" in str(t) for t in g.text[-3:]):
+            break
+
+    def hinted(area, box, side):
+        def right():
+            h = g.area_hint() or {}
+            return h.get("area") == area and h.get("flags") == 3 and h.get("box") == box and h.get("side") == side
+        ok = g.wait_for(right, 20)
+        h = g.area_hint() or {}
+        check(ok, "area %s is hinted across the passage %s (got %r)" % (area, box, {k: h.get(k) for k in ("area", "box", "side", "flags")}))
+        return ok
+
+    for here, start, box, side, trap, there, back, back_side, off in (
+            (3, (196, 88), (194, 85, 197, 85), 3, (196, 85), 15, (251, 253, 254, 253), 4, (57, 168)),
+            (15, (184, 9), (184, 4, 185, 4), 3, (184, 4), 16, (247, 254, 248, 254), 4, (63, 250)),
+            (17, (5, 124), (1, 123, 1, 125), 1, (1, 124), 19, (253, 251, 253, 253), 2, (252, 128)),
+            (10, (222, 70), (218, 63, 218, 69), 1, (218, 66), 11, (240, 236, 240, 242), 2, (22, 173))):
+        g.say("/goto %d %d %d" % (start + (here,)))
+        if not g.wait_for(lambda: (g.x, g.y) == start and g.login_done, 30):
+            check(False, "goes to %s in area %d (at %s)" % (start, here, (g.x, g.y)))
+            continue
+        if not hinted(there, box, side):
+            continue
+        at = (trap[0] + off[0], trap[1] + off[1])
+        changes = g.area_changes
+        for _ in range(10):  # an ice demon's freeze ends a walk: click again, but only on this side
+            if g.area_changes == changes:
+                g.move(*trap)
+            ok = g.wait_for(lambda: g.login_done and (g.x, g.y) == at, 3)
+            if ok:
+                break
+        check(ok, "from area %d he walks straight on into area %d (at %s, not %s)" % (here, there, (g.x, g.y), at))
+        if ok:
+            hinted(here, back, back_side)
+    g.say("/goto 192 50 3")
+    g.wait_for(lambda: (g.x, g.y) == (192, 50) and g.login_done, 30)
+    g.pump(3.0)
+    check((g.area_hint() or {}).get("area") != 15, "in the field behind Aston's swamp road there is no swamp (hint %r)" % (g.area_hint(),))
+    g.say("/immortal")
+    g.pump(0.5)
+    logout(g)
+
+
 def preconnect():
     """Area pre-connect (src/preconnect.c, docs/protocol.md): near the step
     trap from Cameron to Aston the server hints the exit with a pass; a
@@ -1360,6 +1414,7 @@ def main():
     regeneration()
     preconnect()
     border()
+    open_borders()
     daylight(0)
 
     print()

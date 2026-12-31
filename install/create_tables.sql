@@ -114,6 +114,7 @@ CREATE TABLE area_exits (
   to_area int(11) NOT NULL,
   tx int(11) NOT NULL,
   ty int(11) NOT NULL,
+  side int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (area,x,y),
   KEY to_area (to_area)
 );
