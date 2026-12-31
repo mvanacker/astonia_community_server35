@@ -256,13 +256,15 @@ static void test_rank_names(void) {
     expect("below the first", army_rank_name(-1) == army_rank_name(0), 1);
 }
 
+static int dense = 0;
+
 static void lords(int times, int count, int demon, int level, struct mission_reward *sum) {
     struct mission_rest rest = {0, 0, 0};
     struct mission_reward r;
 
     memset(sum, 0, sizeof(*sum));
     while (times--) {
-        mission_lord_pay(count, demon, MISSION_POINTS, level, 30, &rest, &r);
+        mission_lord_pay(count, demon, MISSION_POINTS, level, 30, dense, &rest, &r);
         sum->exp += r.exp;
         sum->points += r.points;
         sum->pay += r.pay;
@@ -300,16 +302,24 @@ static void test_lord(void) {
     expect("exp of 1000 lords", a.exp, 102300);
     expect("points of 1000 lords", a.points, 248);
 
+    dense = 1;
+    lords(1000, 50, 33, 40, &b);
+    expect("exp in dense pents", b.exp, 102300 * LORD_EXP_DENSE / 100);
+    expect("points are the same there", b.points, a.points);
+    expect("and money", b.pay, a.pay);
+    dense = 0;
+    expect("more health there", mission_lord_health(100, 400, 1), LORD_HEALTH_DENSE * 400);
+
     expect("share", mission_lord_share(400, 45, 40), 50 + 100 + 75);
     expect("none less for weaker demons", mission_lord_share(400, 30, 40), 150);
 
     for (hp = 0, n = 50; n <= 500; n += 50) {
-        expect("health grows with the mission", mission_lord_health(100, n) > hp, 1);
-        hp = mission_lord_health(100, n);
+        expect("health grows with the mission", mission_lord_health(100, n, 0) > hp, 1);
+        hp = mission_lord_health(100, n, 0);
     }
-    expect("the health of 12 demons after 400", mission_lord_health(100, 400), 1200);
-    expect("never weaker than a demon", mission_lord_health(100, 10), 100);
-    expect("fits a character", mission_lord_health(5000, 400), 30000);
+    expect("the health of 12 demons after 400", mission_lord_health(100, 400, 0), 1200);
+    expect("never weaker than a demon", mission_lord_health(100, 10, 0), 100);
+    expect("fits a character", mission_lord_health(5000, 400, 0), 30000);
 
     expect("attacks after 50", mission_lord_attacks(50), 1);
     expect("attacks after 100", mission_lord_attacks(100), 2);

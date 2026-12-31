@@ -36,6 +36,7 @@
 #include "intent_hook.h"
 #include "lordattack.h"
 #include "missionlord.h"
+#include "demonkind.h"
 #include "party.h"
 #include "sector.h"
 #include "telemetry.h"
@@ -74,6 +75,7 @@ struct lord_data { // on the lord
     int hit; // and the last one the hunted was still standing on
     int hits, misses;
     int over; // he stands still until then
+    int dense; // came in dense pents
     int slain; // by the hunted, who may loot him
 };
 
@@ -166,8 +168,10 @@ static void come(int cn, int ID, int unused1, int unused2, int unused3) {
     ch[co].tmpy = ch[co].y;
     ch[co].dir = DX_RIGHTDOWN;
 
-    update_char(co);
-    ch[co].value[1][V_HP] += mission_lord_health(ch[co].value[0][V_HP], ppd->count) - ch[co].value[0][V_HP];
+    dat->dense = pents_dense_here();
+    if (dat->dense) demonkind_make(co, DEMONKIND_LORD); // no armor, and weapons count in full
+    else update_char(co);
+    ch[co].value[1][V_HP] += mission_lord_health(ch[co].value[0][V_HP], ppd->count, dat->dense) - ch[co].value[0][V_HP];
     update_char(co);
     ch[co].hp = ch[co].value[0][V_HP] * POWERSCALE;
     ch[co].mana = ch[co].endurance = 0; // see missionlord_driver()
@@ -184,7 +188,7 @@ static void come(int cn, int ID, int unused1, int unused2, int unused3) {
     lo->serial = ch[co].serial;
 
     log_char(cn, LOG_SYSTEM, 0, "\260c3A lord of the demons has come for you! Leave the ground he marks before he strikes.");
-    tel("lord", "what=came id=%d lvl=%d demon=%d count=%d hp=%d", ch[cn].ID, ch[cn].level, ch[co].level, dat->count, ch[co].value[0][V_HP]);
+    tel("lord", "what=came dense=%d id=%d lvl=%d demon=%d count=%d hp=%d", dat->dense, ch[cn].ID, ch[cn].level, ch[co].level, dat->count, ch[co].value[0][V_HP]);
 }
 
 static void call(int cn) {
@@ -466,7 +470,7 @@ void missionlord_died(int cn, int co) {
 
     dat->slain = 1;
 
-    mission_lord_pay(dat->count, ch[cn].level, dat->points, ch[owner].level, ch[owner].prof[P_MERCENARY], &ppd->rest, &r);
+    mission_lord_pay(dat->count, ch[cn].level, dat->points, ch[owner].level, ch[owner].prof[P_MERCENARY], dat->dense, &ppd->rest, &r);
     if (r.pay) {
         ch[owner].gold += r.pay;
         econ_gold(owner, ECON_MISSION, r.pay);

@@ -1,7 +1,7 @@
 # Pents
 
 ## Kill Experience
-One big source of experience in pents is kill exp. You get the demon's level in exp (i.e. a level 12 demon gives you 12 experience points).
+One big source of experience in pents is kill exp, by the rules of Astonia 3 (see "Dense pents" below). With dense pents off it is 3.5's: the demon's level in exp (a level 12 demon gives you 12 experience points), nothing from 11 levels above him on.
 
 A governor mission essentially mirrors the kill exp you get for demons at the chosen level. In the end, that is a 50% kill exp bonus, since you get demons of two different levels in each section.
 
@@ -12,12 +12,12 @@ Solves are rather unpredictable as they depend on the number of players in the a
 Pents are the main source of the stones needed to enhance items.
 
 ## Equipment
-NPC drops are the only source of (enhance-able) equipment, and not all NPCs even drop special items. The demons in pents are the **best source of special items**.
+NPC drops are the only source of (enhance-able) equipment, and not all NPCs even drop special items. The demons in pents are the **best source of special items**, and with dense pents of armor and weapons too.
 
 ## Military Points
 Governor missions pay strictly per demon (`src/mission.h` holds all numbers): 8 military points per 100 demons, the demon's level as experience, and money for the Mercenary profession. The player picks 50, 100, 200 or 400 demons and their level, within 10 of his own, as often as he likes. A mission ended early pays its share, and fractions are kept for the next one, so it never matters how the demons are split up.
 
-Instead of demons he can dig for silver in the Mine (say "silver"). So many units count as one demon of the same level and pay exactly what that demon pays: `MISSION_SILVER`, one number for each part of the Mine (golems of level 10 to 80). They are set so that an hour of digging earns about the points of an hour of demon missions, which `tools/builds/minerate.py` estimates. Only silver that comes out of a wall of the agreed part counts, for whoever opened it, before the bonus of the Miner profession. Silver bought, split, stored or taken from golems never counts. The digger keeps all of it.
+Instead of demons he can dig for silver in the Mine (say "silver"). So many units count as one demon of the same level and pay exactly what that demon pays: `MISSION_SILVER`, one number for each part of the Mine (golems of level 10 to 80). They are set so that an hour of digging earns about the points of an hour of demon missions in dense pents, which `tools/builds/minerate.py` estimates. Only silver that comes out of a wall of the agreed part counts, for whoever opened it, before the bonus of the Miner profession. Silver bought, split, stored or taken from golems never counts. The digger keeps all of it.
 
 Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) count in the rules, ranks 25 to 46 (97,336 points) are titles. All names stand in one table, `rankname` in `src/mission.c`.
 
@@ -26,7 +26,7 @@ A demon counts for one mission only: that of the player who did most of the dama
 ## The demon lord
 When a player has slain the last demon of a governor's mission, the ground trembles, and five seconds later a demon lord comes to him: Earth, Fire or Ice, after the area. The mission itself is solved and paid as before; the lord is a fight on top. All numbers are in `src/mission.h` (`LORD_*`), the attacks in `src/lordattack.h`, the rest in `src/missionlord.c`.
 
-- **He** has the level and skills of the mission's demons and the health of 3 of them per 100 (`LORD_HEALTH`): 1.5 after 50, 12 after 400. He casts nothing but his marked attacks. Silver missions and missions ended early bring no lord.
+- **He** has the level and skills of the mission's demons and more health by the length of the mission. In dense pents (below) he has no armor like the demons there, weapons count in full against him, and he has the health of 8 of 3.5's demons per 100 (`LORD_HEALTH_DENSE`): 4 after 50, 32 after 400. With `/pents old` he keeps his armor and has 3 per 100 (`LORD_HEALTH`): 1.5 after 50, 12 after 400. By the model that is a fight of 15 to 50 seconds after 50 demons and of 2 to 8 minutes after 400 at the player's own level, longer against stronger demons. He casts nothing but his marked attacks. Silver missions and missions ended early bring no lord.
 - **Whom he hunts**: the player whose mission it was. He strikes back at whoever strikes him, others may help, and the demons around stay out of it. If he can't reach or see the hunted for 8 seconds he appears near him again.
 - **Marked attacks**, one every 7 seconds: he stands still and marks the ground, 2 seconds later whoever stands on a mark is hit as by the spell of a demon 1.5 times as skilled. The hunted always stands on a mark at first and can always walk out. Every attack that misses him gives him 15% of his hp and 60% of his mana back, since nothing regenerates in a fight. A longer mission's lord knows more attacks (`LORD_ATTACKS`: 1, 2, 3 and 4 after 50, 100, 200 and 400 demons):
 
@@ -36,10 +36,49 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 | Fire: a circle of fireballs from himself | 8 | 8, then 8 between them | three times 8 | 12, then 12 between them |
 | Ice: lightning balls along lanes through you | one lane 3 wide | that and a narrow one across | both diagonals, then both straight | a lane, then the two beside it |
 
-- **Reward**, at once: a share of what the mission pays (exp, military points, Mercenary money): 5%, 2.5% more per 100 demons, 1.5% more per level the demons are above the player. So a lord after 400 pays 15%, one after 50 6.2%, and ten short missions never beat a long one. Then the kill exp, the pay for a normal demon and its loot, one stone per 50 demons (at least one), and rare essence with a chance of 0.2% per demon: 10% after 50, 80% after 400, 100% after 500. Kills of normal demons stay strictly linear.
+- **Reward**, at once: a share of what the mission pays (exp, military points, Mercenary money): 5%, 2.5% more per 100 demons, 1.5% more per level the demons are above the player. In dense pents he pays 2.5 times the exp of that (`LORD_EXP_DENSE`), as an hour there pays so much more; points and money stay. So a lord after 400 pays 15%, one after 50 6.2%, and ten short missions never beat a long one. Then the kill exp, the pay for a normal demon and its loot, one stone per 50 demons (at least one), and rare essence with a chance of 0.2% per demon: 10% after 50, 80% after 400, 100% after 500. Kills of normal demons stay strictly linear.
 - **In a party** the hunted is paid, if the kill is his as a mission's demon would be: he, or somebody in his party, did most of the damage and he is near, not idle and within the 10 levels. The others get their usual share of the kill exp. One mission brings one lord, so a party gets no more of them than its kills are worth.
 - **Losing**: if the hunted dies or is saved while the lord is out, by whatever, the lord has what he wanted and is gone. If the player leaves the area or the game, or nobody has hit the lord for 3 minutes, he goes too, but stays owed (saved as `DRD_LORD_PPD`) and comes back, unhurt, after the next demon of that level. One lord is owed at a time, the greatest (demons x level).
 
 Rare essence is made in `src/essence.c` (`essence_drop()`), which comes with the bound gear. A server without it drops none.
 
 How long he takes and what he pays by level and length: `python tools/builds/exprate.py lords`.
+
+## Dense pents (Astonia 4)
+Every pentagram of the three areas (earth 4, fire 7, ice 9) calls a group of demons with less life instead of 3.5's one demon, so a warrior cuts through them in about 2 blows each. All numbers are in `src/demonkind.h` and the tables of `src/demonkind.c`. A demon is made from its template `penterN` and changed into its kind, so level, class, Immunity and drops stay the same.
+
+### The switch
+| Where | How |
+|---|---|
+| The whole server, at the start | `dense_pents=0` in a config file, or `AS35_DENSE_PENTS=0`. On (1) without it |
+| One area, while it runs | a god says `/pents old` or `/pents dense` there; `/pents` alone tells which it is. Until that area server restarts |
+
+After `/pents` the demons at each pentagram are replaced within 2 to 7 seconds. The 32 demons that stand on the map by themselves keep their kind until they are slain. Off means 3.5: one demon, its life, armor, exp and drops, a call in 35, and weapons that count as in 3.5.
+
+### The demons
+| Kind | Hit points | Speed | Fights | Kill exp |
+|---|---|---|---|---|
+| small | 40% | a step in 7 ticks (3.5's demon: 9 to 10) | weaker blows, no spells | 1x |
+| big | 147% | a step in 14 to 15 ticks | ordinary blows and, every 6 s, a heavy one that lands after 1.75 s on the 3x3 tiles around where you stood | 3x |
+| caster, earth and fire | 40% | a step in 11 to 12 ticks | fireballs as strong as before, 60% more mana; backs off for 2 s, then stands for 6 | 1x |
+| caster, ice | 40% | as before | 3.5's ice demon: Freeze, Lightning, Warcry and Heal | 1x |
+
+None of them has armor. Kill exp is the demon's level times the kind's factor times what Astonia 3 paid for the difference in levels: 100% for a demon 5 or more levels above you, 5% less for each level less, so 75% at your own level and 60% at 3 below, then 40%, 20% and nothing from 6 below on. The first kill bonus is the full 5 x level for any kind.
+
+Groups: three small ones 40%, a caster behind two small ones 25%, a big and a small one 25%, five small ones 10%. That is 2.95 demons to a pentagram. An empty pentagram calls the next group with one timer call in 25 (every 2 to 7 s), once all of the last group are dead, and at once when it is touched or reset.
+
+A group drops as much as one demon did (its first carries it), and counts once for a governor's mission, with its last demon.
+
+They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 1,760 and 1,600 characters.
+
+### Weapons
+Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
+
+### Drops
+| What | How often |
+|---|---|
+| Any slot | 1 in 4 of the magic items demons carry is made from the 21 kinds of Astonia 3, armor, helmets and weapons included. The tier of armor and weapons goes by the demon's level: 1 up to 9, then one more every 7 levels, 10 from 66 on. The others are 3.5's ring, cape, belt, amulet or boots |
+| Demon armor | 1 group in 2,000 carries a piece of Astonia 3's demon armor: `zones/generic/demonskin.itm`, three sets (earth, fire, ice). The metal pieces protect like tier 5, 8 and 10, the cloth ones like cloth, none can be enhanced |
+
+### Clients
+A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons. Fire and ice demons keep their one sprite until there are bodies for them.

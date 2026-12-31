@@ -196,6 +196,7 @@
 #define DRD_KILLSHARE MAKE_DRD(DEV_ID_A4, 1) // on monsters: which players hurt them (killshare.c)
 #define DRD_RESPECDRIVER MAKE_DRD(DEV_ID_A4, 2) // Maren, the respec NPC in Aston
 #define DRD_LOOT_PPD MAKE_DRD(DEV_ID_A4, 3 | PERSISTENT_PLAYER_DATA) // looting switches (looting.c)
+#define DRD_DEMONKIND MAKE_DRD(DEV_ID_A4, 5) // on pentagram demons: their kind and group (demonkind.h)
 #define DRD_RECOVERY_PPD MAKE_DRD(DEV_ID_A4, 4 | PERSISTENT_PLAYER_DATA) // destroyed items (recovery.c)
 #define DRD_LORD_PPD MAKE_DRD(DEV_ID_A4, 13 | PERSISTENT_PLAYER_DATA) // the demon lord a player has coming (missionlord.c)
 #define DRD_LORDOUT MAKE_DRD(DEV_ID_A4, 14) // on players: their lord who is out now

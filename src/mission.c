@@ -117,8 +117,8 @@ static int whole(long long sum, int div, int *rest) {
     return sum / div;
 }
 
-static void pay(long long parts, int level, int points, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
-    r->exp = whole(parts * level * MISSION_EXP_PERCENT, 100 * MISSION_PARTS, &rest->exp);
+static void pay(long long parts, long long exp_parts, int level, int points, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
+    r->exp = whole(exp_parts * level * MISSION_EXP_PERCENT, 100 * MISSION_PARTS, &rest->exp);
     r->points = whole(parts * points, 100 * MISSION_PARTS, &rest->points);
     r->pay = mercenary > 0 ? whole(parts * (level + MISSION_PAY_BASE) * mercenary, MISSION_PAY_DIV * MISSION_PARTS, &rest->pay) : 0;
 }
@@ -127,11 +127,13 @@ static void pay(long long parts, int level, int points, int mercenary, struct mi
 // MISSION_PARTS parts, and what is left of the division is carried over in
 // *rest, so it does not matter how the work is split over missions.
 void mission_pay(const struct mission *m, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
-    pay((long long)m->done * MISSION_PARTS / (m->per > 0 ? m->per : 1), m->level, m->points, mercenary, rest, r);
+    long long parts = (long long)m->done * MISSION_PARTS / (m->per > 0 ? m->per : 1);
+
+    pay(parts, parts, m->level, m->points, mercenary, rest, r);
 }
 
-int mission_lord_health(int demon_hp, int count) {
-    int hp = demon_hp * count * LORD_HEALTH / 100;
+int mission_lord_health(int demon_hp, int count, int dense) {
+    int hp = demon_hp * count * (dense ? LORD_HEALTH_DENSE : LORD_HEALTH) / 100;
 
     return hp < demon_hp ? demon_hp : (hp > 30000 ? 30000 : hp); // character values are shorts
 }
@@ -164,8 +166,10 @@ int mission_lord_rain(int demon) {
     return LORD_RAIN_BASE + demon / LORD_RAIN_LEVEL;
 }
 
-void mission_lord_pay(int count, int demon, int points, int level, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
-    pay((long long)count * mission_lord_share(count, demon, level) * MISSION_PARTS / 1000, demon, points, mercenary, rest, r);
+void mission_lord_pay(int count, int demon, int points, int level, int mercenary, int dense, struct mission_rest *rest, struct mission_reward *r) {
+    long long parts = (long long)count * mission_lord_share(count, demon, level) * MISSION_PARTS / 1000;
+
+    pay(parts, dense ? parts * LORD_EXP_DENSE / 100 : parts, demon, points, mercenary, rest, r);
 }
 
 // Understand "200", "200 demons", "level 45", "200 level 45", "200 45",
