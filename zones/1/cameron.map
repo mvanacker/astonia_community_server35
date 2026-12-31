@@ -17018,12 +17018,15 @@ flag=MF_MOVEBLOCK
 
 field="2,19"
 gsprite=12005
+it=city_exit2
 
 field="3,19"
 gsprite=12003
+it=city_exit2
 
 field="4,19"
 gsprite=12004
+it=city_exit2
 
 field="5,19"
 gsprite=12005
@@ -17817,12 +17820,15 @@ flag=MF_MOVEBLOCK
 
 field="2,20"
 gsprite=12008
+it=city_exit2
 
 field="3,20"
 gsprite=12006
+it=city_exit2
 
 field="4,20"
 gsprite=12007
+it=city_exit2
 
 field="5,20"
 gsprite=12008
