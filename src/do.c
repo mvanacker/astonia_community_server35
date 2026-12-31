@@ -497,6 +497,12 @@ int do_give(int cn, int dir) {
         return 0;
     }
 
+    if (it[in].armory) {
+        log_char(cn, LOG_SYSTEM, 0, "The %s belongs to your clan's armory. Hand it back with /armory return.", it[in].name);
+        error = ERR_ACCESS_DENIED;
+        return 0;
+    }
+
     if ((it[in].flags & IF_BONDTAKE) && ((ch[cn].flags & CF_GOD) || (ch[co].flags & CF_GOD))) {
         it[in].ownerID = ch[co].ID;
     }
@@ -1316,6 +1322,11 @@ int container(int cn, int pos, int flag, int fast) {
         in2 = ch[cn].citem;
         if (it[in2].flags & IF_QUEST) {
             error = ERR_QUESTITEM;
+            return 0;
+        }
+        if (it[in2].armory) {
+            log_char(cn, LOG_SYSTEM, 0, "The %s belongs to your clan's armory.", it[in2].name);
+            error = ERR_ACCESS_DENIED;
             return 0;
         }
 

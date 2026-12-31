@@ -20,6 +20,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `essence` | a demon lord leaves essence behind (`essence_drop()`) | `id lvl` of who killed it, `lord` (its level), `n` |
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
+| `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |
 | `grouploot` | a party's kill gave loot to more than one member (docs/looting.md) | `id` (the killer), `class lvl` (of the monster), `members`, `items worth` (things made for the others and their value in silver), `gold` (silver beyond what the monster had) |
 | `classpick` | a player chooses or changes a class skill (`docs/classes.md`) | `id lvl`, `what` (pick, change, or anew: an old character gives up having them all), `skill from` (numbers of `src/server.h`, 0: none), `essence` (paid) |

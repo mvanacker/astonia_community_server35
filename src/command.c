@@ -12,6 +12,7 @@
 #include "demonkind.h"
 #include "recovery.h"
 #include "gearsmith.h"
+#include "armory.h"
 #include "talk.h"
 #include "log.h"
 #include "tool.h"
@@ -937,6 +938,7 @@ static void cmd_sort(int cn, char *ptr) {
 static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/channels - lists the available chat channels");
     log_char(cn, LOG_SYSTEM, 0, "/clan - show information about the clans");
+    log_char(cn, LOG_SYSTEM, 0, "/armory - gear your clan lends to its members (/armory help for details)");
     log_char(cn, LOG_SYSTEM, 0, "/clanlog - check the clanlogs (/clanlog -h for details)");
     log_char(cn, LOG_SYSTEM, 0, "/clearaliases - deletes ALL aliases");
     log_char(cn, LOG_SYSTEM, 0, "/clearignore - deletes ALL entries from ignore list");
@@ -2290,6 +2292,11 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         log_char(cn, LOG_SYSTEM, 0, "NoWho %s.", (ch[cn].flags & CF_NOWHO) ? "enabled" : "disabled");
         return 1;
     }
+    if ((len = cmdcmp(ptr, "armory", 4))) {
+        armory_command(cn, ptr + len);
+        return 1;
+    }
+
     if ((len = cmdcmp(ptr, "weld", 4))) {
         gearsmith_command(cn, ptr + len);
         return 1;
