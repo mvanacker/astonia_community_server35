@@ -147,6 +147,8 @@ void missionlord_won(int cn) {
 }
 void tel_death(int cn, int co, const char *kind) {
 }
+void tel_death_loss(int cn, int loss) {
+}
 
 // ----- wrapped game functions (ld --wrap) -----
 
@@ -439,19 +441,21 @@ static void test_hurt(void) {
     }
 
     for (n = 0; n < 1000; n++) { // dying: the threshold and the exp, through a shutdown save
-        int exp, used, hp;
+        int exp, used, hp, level;
 
         reset();
         shutdown_at = realtime = 5000;
         exp = rnd(0, 1) ? rnd(0, 3000) : rnd(0, 100000000);
         used = exp + (rnd(0, 1) ? rnd(0, 1 + exp / 3) : 0);
         hp = rnd(0, 1000);
+        level = rnd(1, 120);
+        ch[ME].level = level;
         ch[ME].exp = exp;
         ch[ME].exp_used = used;
         ch[ME].hp = 5000 + hp;
         ch[ME].resta = 2; // reborn in another area: change_area() ends it
         __real_hurt(ME, 5000, FOE, 1, 0, 0);
-        printf("death %d %d %d = %d %d\n", exp, used, hp, ch[ME].hp == POWERSCALE && hp != POWERSCALE, exp - (int)ch[ME].exp);
+        printf("death %d %d %d %d = %d %d\n", level, exp, used, hp, ch[ME].hp == POWERSCALE && hp != POWERSCALE, exp - (int)ch[ME].exp);
     }
     shutdown_at = 0;
     for (n = 0; n < 1000; n++) {

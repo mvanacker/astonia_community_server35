@@ -22,6 +22,7 @@ int combat_shield_absorb(int dam, int lifeshield, int shieldper);
 int skilldiff2percent(int diff);
 int speed(int speedy, int mode, int ticks);
 int speed2(int speedy, int mode, int ticks);
-int death_loss(int total_exp);
+int death_loss(int level, int exp, int exp_used);
+double death_minutes(int level, int loss);
 
 #endif

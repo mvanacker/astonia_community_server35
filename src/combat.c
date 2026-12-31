@@ -252,9 +252,34 @@ int speed2(int speedy, int mode, int ticks) {
     return ticks;
 }
 
-// calculate exp lost due to death
-int death_loss(int total_exp) {
-    return total_exp / 25;
+// Exp lost by dying (Astonia 4, docs/economy.md "Death penalty"). 3.5 took 4% of everything. It is meant to cost
+// playing time instead: DEATH_FACTOR is the one number to tune, the rest gives it the shape of exp per hour by level.
+// Whoever is still behind from earlier deaths loses less, as in 3.5. Never more than somebody has.
+#define DEATH_FACTOR 8
+#define DEATH_FIRST_LEVEL 10 // nothing below
+
+int death_loss(int level, int exp, int exp_used) {
+    int loss, behind = exp_used - exp;
+
+    if (level < DEATH_FIRST_LEVEL || exp <= 0) return 0;
+
+    loss = DEATH_FACTOR * min(level, 70) * min(level, 60);
+    if (behind > 0) loss = loss * 3 / (behind / loss + 4);
+
+    return min(loss, exp);
+}
+
+// Minutes a normal player with typical gear needs to earn that much alone, for the telemetry: dense pentagrams and
+// missions, from tools/builds/exprate.py (the "dense" of exprate.json)
+double death_minutes(int level, int loss) {
+    static const int per_hour[] = {16800, 16800, 27800, 39300, 51500, 69400, 75100, 92800, 100000, 84400, 39700}; // at level 0, 10, 20...
+    int n = max(level, 0) / 10, last = sizeof(per_hour) / sizeof(per_hour[0]) - 1;
+    double exp;
+
+    if (n >= last) exp = per_hour[last];
+    else exp = per_hour[n] + (per_hour[n + 1] - per_hour[n]) * (level - n * 10) / 10.0;
+
+    return loss * 60 / exp;
 }
 
 // Exp each of n players gets from a kill worth base exp alone. The pool

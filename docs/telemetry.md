@@ -12,6 +12,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `leave` | a character leaves it (logout, area change, lag-out) | `id lvl secs` (time on this server), `dexp dgold` (change since entering), `cmds` (client commands received), `imean_ms isd_ms` (mean and spread of the gaps between commands) |
 | `levelup` | a player gains a level | `id lvl exp` |
 | `death` | a player dies without a save | `id lvl x y saves killer klvl kplayer` |
+| `deathloss` | what it cost, right after `death` (or `saved` just before a shutdown) and not when a player killed him | `id lvl loss mins` (minutes of typical play to earn it back, by the model of `tools/builds/exprate.py`), `debt` (exp he was behind already) |
 | `saved` | a save keeps a player alive | same as `death`, no killer |
 | `move_wait` | a player's walk starts after a move command | `id ticks` (ticks the command waited for the previous action, usually the 4-tick idle, to end) |
 | `bot_suspect` | a player shows signs of a bot (botcheck.c), at most every 10 minutes unless a new sign appears | `id timing path marathon` (0/1 each), `gap_mean` (ticks), `gap_cv` (spread of the gaps, permille of the mean), `distinct` (permille of the last 256 moves that went to a new tile), `active_min`. Staff see the same with `/suspects`. Nobody is punished automatically |
