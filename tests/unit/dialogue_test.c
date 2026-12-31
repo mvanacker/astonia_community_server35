@@ -11,6 +11,7 @@
  */
 
 #include "dialogue_world.h"
+#include "gearsmith.h"
 
 // ----- 1. markers against the drivers -----
 
@@ -482,6 +483,28 @@ static void test_others(void) {
 
 #else
 
+// what the smith does is tested in gearsmith_test.c, here only that his words become choices
+int gearsmith_hears(int cn, const char *line, char *reply, size_t size) {
+    if (strstr(line, "\"weld\"")) snprintf(reply, size, "I can move \260c4weld Attack\260c0, \260c4weld Parry\260c0 or \260c4weld Immunity\260c0.");
+    else if (strstr(line, "\"weld Parry\"")) snprintf(reply, size, "It takes 5. \260c4confirm weld\260c0 to do it.");
+    else if (strstr(line, "\"confirm weld\"")) snprintf(reply, size, "It is done.");
+    else return 0;
+    return 1;
+}
+
+static void test_smith(void) {
+    struct page *p;
+
+    setup(CDR_GEARSMITH);
+    p = open_npc(PC);
+    check(p->kind == 1 && p->choices == 3 && find_choice(p, "Weld") == 0 && find_choice(p, "Unbind") == 1, "the smith offers both: %s", p->text);
+    p = choose_label(PC, "Weld");
+    check(p->choices == 4 && find_choice(p, "Weld Immunity") == 2 && find_choice(p, "Farewell") == 3, "a choice per stat: %s", p->text);
+    p = choose_label(PC, "Weld Parry");
+    p = choose_label(PC, "Confirm weld");
+    check(strstr(p->text, "It is done") != NULL, "confirmed: %s", p->text);
+}
+
 // Maren says what she does and costs, offers the dearest values, and the rest can be typed
 static void test_maren(void) {
     struct page *p;
@@ -599,6 +622,7 @@ int main(void) {
 #else
     test_aston();
     test_maren();
+    test_smith();
 #endif
     test_marker_messages();
 

@@ -167829,6 +167829,7 @@ flag=MF_PEACE
 
 field="131,169"
 gsprite=59580
+ch=aston_smith
 flag=MF_INDOORS
 flag=MF_PEACE
 

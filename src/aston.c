@@ -30,6 +30,7 @@
 #include "statistics.h"
 #include "player.h"
 #include "respec.h"
+#include "gearsmith.h"
 #include "classpick.h"
 #include "econ.h"
 
@@ -1636,6 +1637,56 @@ void respec_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
+// The smith: force welds and unbinding (gearsmith.c).
+struct gearsmith_driver_data {
+    int last_talk;
+};
+
+void gearsmith_driver(int cn, int ret, int lastact) {
+    struct gearsmith_driver_data *dat;
+    struct msg *msg, *next;
+    char reply[800];
+    int co, talkdir = 0;
+
+    if (!(dat = set_data(cn, DRD_GEARSMITHDRIVER, sizeof(struct gearsmith_driver_data)))) return;
+
+    for (msg = ch[cn].msg; msg; msg = next) {
+        next = msg->next;
+
+        if (msg->type == NT_CHAR) {
+            co = msg->dat1;
+            if ((ch[co].flags & CF_PLAYER) && ch[co].driver != CDR_LOSTCON && co != cn && ticker > dat->last_talk + TICKS * 20 && char_dist(cn, co) <= 6 && char_see_char(cn, co)) {
+                quiet_say(cn, "Greetings, %s. I can \260c4weld\260c0 a stat from one item to another of the same kind, or \260c4unbind\260c0 what is bound to your account. Demon Essence is my price.", ch[co].name);
+                dat->last_talk = ticker;
+                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+            }
+        }
+
+        if (msg->type == NT_TEXT) {
+            co = msg->dat3;
+            if (msg->dat1 != LOG_SYSTEM && msg->dat1 != LOG_INFO && co != cn && (ch[co].flags & CF_PLAYER) && char_dist(cn, co) <= 12 && char_see_char(cn, co) && gearsmith_hears(co, (char *)msg->dat2, reply, sizeof(reply))) {
+                quiet_say(cn, "%s", reply);
+                dat->last_talk = ticker;
+                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+            }
+        }
+
+        remove_message(cn, msg);
+    }
+
+    if (ch[cn].citem) { // may_have() lets nobody hand him anything of worth; don't keep it
+        destroy_item(ch[cn].citem);
+        ch[cn].citem = 0;
+    }
+    if (talkdir) turn(cn, talkdir);
+
+    if (dat->last_talk + TICKS * 30 < ticker) {
+        if (secure_move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, DX_DOWN, ret, lastact)) return;
+    }
+
+    do_idle(cn, TICKS);
+}
+
 void immortal_dead(int cn, int co) {
     charlog(cn, "I JUST DIED! I'M SUPPOSED TO BE IMMORTAL!");
 }
@@ -1966,6 +2017,9 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
     case CDR_RESPEC:
         respec_driver(cn, ret, lastact);
         return 1;
+    case CDR_GEARSMITH:
+        gearsmith_driver(cn, ret, lastact);
+        return 1;
 
     default:
         return 0;
@@ -2016,6 +2070,7 @@ int ch_died_driver(int nr, int cn, int co) {
         immortal_dead(cn, co);
         return 1;
     case CDR_RESPEC:
+    case CDR_GEARSMITH:
         immortal_dead(cn, co);
         return 1;
 
@@ -2043,6 +2098,7 @@ int ch_respawn_driver(int nr, int cn) {
     case CDR_CARLOS:
         return 1;
     case CDR_RESPEC:
+    case CDR_GEARSMITH:
         return 1;
 
     default:

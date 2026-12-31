@@ -1,0 +1,30 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Force weld, unbinding and the shrines of welding (Astonia 4): what players
+ * see and what happens to their items. The rules are in gearrule.h, the
+ * explanation is in docs/forceweld.md.
+ */
+
+#ifndef GEARSMITH_H
+#define GEARSMITH_H
+
+#include <stddef.h>
+
+#define GEARSMITH_KEEP 30 // backpack: the item that is worked on
+#define GEARSMITH_DONOR 31 // the one that is used up
+#define GEARSMITH_TIME 120 // seconds to confirm
+
+// Something cn said to the smith, as in 'Name says: "weld"'. If it is meant
+// for him, does it, puts the smith's answer in reply and returns 1.
+int gearsmith_hears(int cn, const char *line, char *reply, size_t size);
+
+// cn used a shrine of welding (which one: nr). The rest goes through the
+// command /weld, as a shrine has no ears.
+void gearsmith_shrine(int cn, int in, int nr);
+void gearsmith_command(int cn, const char *args);
+
+// cn used a shrine of enhancement: 1 if it helped an orb
+int gearsmith_orb_shrine(int cn, int depth);
+
+#endif
