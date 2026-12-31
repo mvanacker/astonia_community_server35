@@ -198,6 +198,7 @@
 #define DRD_LOOT_PPD MAKE_DRD(DEV_ID_A4, 3 | PERSISTENT_PLAYER_DATA) // looting switches (looting.c)
 #define DRD_DEMONKIND MAKE_DRD(DEV_ID_A4, 5) // on pentagram demons: their kind and group (demonkind.h)
 #define DRD_RECOVERY_PPD MAKE_DRD(DEV_ID_A4, 4 | PERSISTENT_PLAYER_DATA) // destroyed items (recovery.c)
+#define DRD_SEAM_PPD MAKE_DRD(DEV_ID_A4, 6 | PERSISTENT_PLAYER_DATA) // combat and regeneration on the way over a paired border (regen_hook.c); 5 is taken by DRD_DEMONKIND
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn
 int del_data(int cn, int ID); // remove data block ID from cn

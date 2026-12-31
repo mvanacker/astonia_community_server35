@@ -85534,6 +85534,7 @@ flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+it=link_to_palace
 
 field="219,63"
 gsprite=1405091840
@@ -86855,6 +86856,7 @@ flag=MF_INDOORS
 field="218,64"
 gsprite=21375
 flag=MF_INDOORS
+it=link_to_palace
 
 field="219,64"
 gsprite=1405157376
@@ -88174,10 +88176,10 @@ flag=MF_INDOORS
 field="218,65"
 gsprite=21378
 flag=MF_INDOORS
+it=link_to_palace
 
 field="219,65"
 gsprite=21376
-it=link_to_palace
 flag=MF_INDOORS
 
 field="220,65"
@@ -89482,12 +89484,11 @@ flag=MF_INDOORS
 
 field="218,66"
 gsprite=21372
-it=link_to_palace
 flag=MF_INDOORS
+it=link_to_palace
 
 field="219,66"
 gsprite=21370
-it=link_to_palace
 flag=MF_INDOORS
 
 field="220,66"
@@ -90794,13 +90795,12 @@ flag=MF_SOUNDBLOCK
 
 field="217,67"
 gsprite=21374
-it=link_to_palace
 flag=MF_INDOORS
 
 field="218,67"
 gsprite=21375
-it=link_to_palace
 flag=MF_INDOORS
+it=link_to_palace
 
 field="219,67"
 gsprite=21373
@@ -92103,6 +92103,7 @@ flag=MF_SOUNDBLOCK
 field="218,68"
 gsprite=21378
 flag=MF_INDOORS
+it=link_to_palace
 
 field="219,68"
 gsprite=21376
@@ -93396,6 +93397,7 @@ flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+it=link_to_palace
 
 field="219,69"
 gsprite=21370

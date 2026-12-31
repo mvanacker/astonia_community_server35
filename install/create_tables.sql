@@ -96,6 +96,11 @@ CREATE TABLE preconnect (
   created int(11) NOT NULL,
   expires int(11) NOT NULL,
   used tinyint(4) NOT NULL default 0,
+  light int(11) NOT NULL default 0,
+  x0 int(11) NOT NULL default 0,
+  y0 int(11) NOT NULL default 0,
+  x1 int(11) NOT NULL default 0,
+  y1 int(11) NOT NULL default 0,
   PRIMARY KEY (ID),
   UNIQUE KEY pass (pass),
   KEY expires (expires)
@@ -109,6 +114,7 @@ CREATE TABLE area_exits (
   to_area int(11) NOT NULL,
   tx int(11) NOT NULL,
   ty int(11) NOT NULL,
+  side int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (area,x,y),
   KEY to_area (to_area)
 );

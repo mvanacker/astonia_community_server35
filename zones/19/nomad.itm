@@ -3,7 +3,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="0D007D00110001"   # x=13, y=125, a=17, quiet=1
+arg="04007C00110001"   # x=4, y=124, a=17, quiet=1
 ;
 
 dice0:

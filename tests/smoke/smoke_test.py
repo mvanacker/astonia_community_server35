@@ -1022,6 +1022,104 @@ def daylight(level):
     logout(g)
 
 
+def border():
+    """What makes a paired border invisible (docs/protocol.md, "Area
+    pre-connect"): the land across is hinted before it comes into view, the
+    view's eye follows the player along the passage and never leaves it, a
+    login announced ahead is quick and lands without a detour, and a player
+    who was out of combat arrives out of combat."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    g.say("/goto 48 23 1")
+    require(g.wait_for(lambda: (g.x, g.y) == (48, 23) and g.login_done, 30), "goes 44 tiles east of the border to Aston (at %s)" % ((g.x, g.y),))
+    ok = g.wait_for(lambda: (g.area_hint() or {}).get("flags", 0) == 3, 15)
+    hint = g.area_hint() or {}
+    check(ok and hint.get("area") == 3 and hint.get("box") == (2, 19, 4, 27) and hint.get("side") == 1, "the border is hinted before it comes into view, with its passage 2,19 to 4,27 in the west (got %r)" % ({k: hint.get(k) for k in ("area", "box", "side", "flags")},))
+    if not ok:
+        g.close()
+        return
+    v = ac.Viewer(HOST, hint["port"], "Godtest", hint["pass"], log=log)
+    v.open()
+    require(v.wait_for(lambda: v.accepted, 10), "the view opens")
+    for says, at, what in (((48, 27), (251, 245), "level with the player"), ((48, 60), (251, 245), "at the end of the passage when he is further along"), ((-150, 21), (249, 239), "no deeper than the passage whatever he says")):
+        v.player_at(says[0] + 247, says[1] + 218)
+        check(v.wait_for(lambda: (v.x, v.y) == at, 5), "the view's eye stands %s (at %s)" % (what, (v.x, v.y)))
+    v.player_at(8 + 247, 22 + 218)
+    g.say("/goto 8 22 1")
+    g.wait_for(lambda: (g.x, g.y) == (8, 22), 10)
+    require(v.wait_for(lambda: (v.x, v.y) == (251, 240), 5), "and back at his row")
+    g.wait_for(lambda: g.combat() == 0, 15)
+    g.announce(hint["port"])
+    g.pump(1.0)
+    check(db_value("select current_area from chars where name='Godtest'") == "1" if os.environ.get("SMOKE_DB_CMD") else True, "a login announced ahead changes nothing yet")
+    g.move(4, 22)
+    ok = g.wait_for(lambda: g.area_changes == 1 and g.login_done and (g.x, g.y) == (251, 240), 30)
+    t = g.area_timing or {}
+    check(ok and g.hops == 0, "he walks over, straight into Aston (at %s, %d detours)" % ((g.x, g.y), g.hops))
+    print("    announced login: %s ms from SV_SERVER to SV_LOGINDONE" % t.get("logindone"))
+    g.pump(1.0)
+    check(g.combat() == 0, "he arrives out of combat, as he left (state %r)" % g.combat())
+    back = g.area_hint() or {}
+    check(back.get("area") == 1 and back.get("flags") == 3 and back.get("side") == 2, "and is hinted the way back at once (got %r)" % ({k: back.get(k) for k in ("area", "flags", "side")},))
+    v.close()
+    logout(g)
+
+
+def open_borders():
+    """The other places where two areas meet on open ground, at their
+    borders or inland: each side hints the other with a mirrored passage, a
+    walk goes over to the mirrored spot, and who stands on the area's own
+    land past an inland passage gets no view across."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    for _ in range(2):  # it toggles
+        g.say("/immortal")
+        g.pump(0.6)
+        if any("Immortal is on" in str(t) for t in g.text[-3:]):
+            break
+
+    def hinted(area, box, side):
+        def right():
+            h = g.area_hint() or {}
+            return h.get("area") == area and h.get("flags") == 3 and h.get("box") == box and h.get("side") == side
+        ok = g.wait_for(right, 20)
+        h = g.area_hint() or {}
+        check(ok, "area %s is hinted across the passage %s (got %r)" % (area, box, {k: h.get(k) for k in ("area", "box", "side", "flags")}))
+        return ok
+
+    for here, start, box, side, trap, there, back, back_side, off in (
+            (3, (196, 88), (194, 85, 197, 85), 3, (196, 85), 15, (251, 253, 254, 253), 4, (57, 168)),
+            (15, (184, 9), (184, 4, 185, 4), 3, (184, 4), 16, (247, 254, 248, 254), 4, (63, 250)),
+            (17, (5, 124), (1, 123, 1, 125), 1, (1, 124), 19, (253, 251, 253, 253), 2, (252, 128)),
+            (10, (222, 70), (218, 63, 218, 69), 1, (218, 66), 11, (240, 236, 240, 242), 2, (22, 173))):
+        g.say("/goto %d %d %d" % (start + (here,)))
+        if not g.wait_for(lambda: (g.x, g.y) == start and g.login_done, 30):
+            check(False, "goes to %s in area %d (at %s)" % (start, here, (g.x, g.y)))
+            continue
+        if not hinted(there, box, side):
+            continue
+        at = (trap[0] + off[0], trap[1] + off[1])
+        changes = g.area_changes
+        for _ in range(10):  # an ice demon's freeze ends a walk: click again, but only on this side
+            if g.area_changes == changes:
+                g.move(*trap)
+            ok = g.wait_for(lambda: g.login_done and (g.x, g.y) == at, 3)
+            if ok:
+                break
+        check(ok, "from area %d he walks straight on into area %d (at %s, not %s)" % (here, there, (g.x, g.y), at))
+        if ok:
+            hinted(here, back, back_side)
+    g.say("/goto 192 50 3")
+    g.wait_for(lambda: (g.x, g.y) == (192, 50) and g.login_done, 30)
+    g.pump(3.0)
+    check((g.area_hint() or {}).get("area") != 15, "in the field behind Aston's swamp road there is no swamp (hint %r)" % (g.area_hint(),))
+    g.say("/immortal")
+    g.pump(0.5)
+    logout(g)
+
+
 def preconnect():
     """Area pre-connect (src/preconnect.c, docs/protocol.md): near the step
     trap from Cameron to Aston the server hints the exit with a pass; a
@@ -1045,9 +1143,9 @@ def preconnect():
         g.close()
         return
     log("hint: %s" % {k: v for k, v in hint.items() if k != "pass"})
-    # the nearest of Cameron's traps at x 4 (21-26 tie at 4 tiles), its spot mirrored into Aston
+    # the nearest of Cameron's traps at x 4 (19-26 tie at 4 tiles), its spot mirrored into Aston
     hx, hy = hint["x"], hint["y"]
-    check(hint.get("ex") == 4 and 21 <= (hint.get("ey") or 0) <= 26 and (hint.get("dx"), hint.get("dy"), hint.get("flags")) == (247, 218, 1), "the hint is for a paired trap at x 4 with seam offset 247,218 (got %r)" % ({k: hint.get(k) for k in ("ex", "ey", "dx", "dy", "flags")},))
+    check(hint.get("ex") == 4 and 19 <= (hint.get("ey") or 0) <= 26 and (hint.get("dx"), hint.get("dy"), hint.get("flags")) == (247, 218, 3), "the hint is for a paired trap at x 4 with seam offset 247,218 (got %r)" % ({k: hint.get(k) for k in ("ex", "ey", "dx", "dy", "flags")},))
     check(hint["area"] == 3 and (hx, hy) == (hint.get("ex", 0) + 247, hint.get("ey", 0) + 218), "the hint leads to Aston at the trap's mirrored spot (got area %d at %d,%d)" % (hint["area"], hx, hy))
 
     db = bool(os.environ.get("SMOKE_DB_CMD"))
@@ -1100,6 +1198,8 @@ def preconnect():
     check(g.area_changes == 1 and me.get("dir") == DX_LEFT, "in Aston the character still faces west and stays (dir %r, %d area changes)" % (me.get("dir"), g.area_changes))
     g.wait_for(lambda: "map_full" in (g.area_timing or {}), 5)
     v.stop()
+    there = v.find_character("Godtest")
+    check(ok and there and v.worn(there["cn"]) is not None, "the view shows Godtest arrive, with what they wear (%r)" % (there and v.worn(there["cn"]),))
     t = g.area_timing or {}
     if ok:
         same = total = 0
@@ -1436,6 +1536,8 @@ def main():
     regeneration()
     demon_kinds()
     preconnect()
+    border()
+    open_borders()
     daylight(0)
 
     print()

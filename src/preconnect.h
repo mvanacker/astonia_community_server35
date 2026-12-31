@@ -15,12 +15,24 @@
 // low byte: protocol version; sent in place of the login magic 0x8fd461xx
 #define PRECONNECT_MAGIC 0x8fd46a00
 
+// the same for a login announced ahead: name and password as in a login,
+// which follows later on the same connection
+#define PRELOGIN_MAGIC 0x8fd46b00
+
 // once per tick from the main loop: exit hints and viewers
 void preconnect_tick(void);
 
 // read_login(): a viewer login (magic PRECONNECT_MAGIC). Takes the login
 // data from the input buffer.
 void preconnect_login(int nr, const char *name, const char *pass, unsigned int magic);
+
+// read_login(): name and password of a login to come (magic PRELOGIN_MAGIC)
+void preconnect_early(int nr, const char *name, char *password);
+
+// player_map() of a viewer: did the light come along with the player since
+// the last call, and how much of it falls on a tile
+int preconnect_view_moved(int nr);
+int preconnect_view_light(int nr, int x, int y);
 
 // tick_player(): input and checks of a viewer (state ST_VIEWER). Its map
 // is sent by tick_player() while player[nr]->cn is set (the viewer is live).

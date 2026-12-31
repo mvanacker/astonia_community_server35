@@ -14,6 +14,15 @@
 #undef NEED_PLAYER_STRUCT
 #include "ext.h"
 #include "regen.h"
+#include "drdata.h"
+#include "drvlib.h"
+#include "preconnect_logic.h"
+
+struct seam_ppd {
+    int fight, pvp; // ticks his regeneration still waits
+    int busy; // ticks since regen_ticker
+    int left; // unix time he left, 0: nothing carried
+};
 
 static struct regen_mark marks[TOTAL_MAXCHARS];
 
@@ -36,6 +45,33 @@ void regen_reset(int cn) {
     marks[cn].serial = ch[cn].serial;
     marks[cn].fight = marks[cn].pvp = 0;
     regen_note(marks + cn, ticker, 0);
+}
+
+void regen_carry(int cn) {
+    struct seam_ppd *ppd = set_data(cn, DRD_SEAM_PPD, sizeof(struct seam_ppd));
+    struct regen_mark *mark;
+
+    if (!ppd || !is_char(cn)) return;
+    mark = mark_of(cn);
+    ppd->fight = max(0, mark->fight - ticker);
+    ppd->pvp = max(0, mark->pvp - ticker);
+    ppd->busy = max(0, ticker - ch[cn].regen_ticker);
+    ppd->left = time_now;
+}
+
+void regen_arrive(int cn, int seam) {
+    struct seam_ppd *ppd = get_data(cn, DRD_SEAM_PPD, sizeof(struct seam_ppd));
+    int since;
+
+    if (!ppd || !ppd->left) return;
+    if (seam && is_char(cn)) {
+        since = max(0, time_now - ppd->left - 1); // whole seconds only: in doubt he waits
+        marks[cn].fight = marks[cn].pvp = 0;
+        if (ppd->fight > 0) marks[cn].fight = ticker + pc_carry_ticks(ppd->fight, since, TICKS, REGEN_TIME_PVP);
+        if (ppd->pvp > 0) marks[cn].pvp = ticker + pc_carry_ticks(ppd->pvp, since, TICKS, REGEN_TIME_PVP);
+        ch[cn].regen_ticker = ticker - min(ppd->busy, REGEN_TIME + 1);
+    }
+    ppd->left = 0;
 }
 
 void regen_fight(int cn, int co) {

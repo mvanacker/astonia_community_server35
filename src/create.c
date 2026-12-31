@@ -1424,35 +1424,28 @@ static void calc_daylight(void) {
     }
 }
 
+// The two outermost tiles all around are closed. Astonia 4: a road into the next
+// area may run to the last tile, so the inner ring stays open under a step trap.
+static void close_border(int x, int y) {
+    int m = x + y * MAXMAP, in = map[m].it;
+
+    if (in && (it[in].flags & IF_STEPACTION) && x > 0 && x < MAXMAP - 1 && y > 0 && y < MAXMAP - 1) return;
+    map[m].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
+    map[m].flags &= ~MF_FIRETHRU;
+}
+
 void add_map_border(void) {
-    int x, y;
+    int n;
 
-    for (x = 0; x < MAXMAP; x++) {
-        map[x + 0 * MAXMAP].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[x + 0 * MAXMAP].flags &= ~MF_FIRETHRU;
-
-        map[x + 1 * MAXMAP].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[x + 1 * MAXMAP].flags &= ~MF_FIRETHRU;
-
-        map[x + (MAXMAP - 1) * MAXMAP].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[x + (MAXMAP - 1) * MAXMAP].flags &= ~MF_FIRETHRU;
-
-        map[x + (MAXMAP - 2) * MAXMAP].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[x + (MAXMAP - 2) * MAXMAP].flags &= ~MF_FIRETHRU;
-    }
-
-    for (y = 0; y < MAXMAP; y++) {
-        map[y * MAXMAP + 0].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[y * MAXMAP + 0].flags &= ~MF_FIRETHRU;
-
-        map[y * MAXMAP + 1].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[y * MAXMAP + 1].flags &= ~MF_FIRETHRU;
-
-        map[y * MAXMAP + MAXMAP - 1].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[y * MAXMAP + MAXMAP - 1].flags &= ~MF_FIRETHRU;
-
-        map[y * MAXMAP + MAXMAP - 2].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK | MF_SHOUTBLOCK | MF_SOUNDBLOCK;
-        map[y * MAXMAP + MAXMAP - 2].flags &= ~MF_FIRETHRU;
+    for (n = 0; n < MAXMAP; n++) {
+        close_border(n, 0);
+        close_border(n, 1);
+        close_border(n, MAXMAP - 2);
+        close_border(n, MAXMAP - 1);
+        close_border(0, n);
+        close_border(1, n);
+        close_border(MAXMAP - 2, n);
+        close_border(MAXMAP - 1, n);
     }
 }
 
