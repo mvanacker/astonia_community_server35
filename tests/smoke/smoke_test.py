@@ -721,7 +721,27 @@ def helps(helper, name):
 
 
 def free_slot(c):
-    return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items)
+    """An empty place in the backpack. In a full one (what monsters leave
+    varies from run to run) something it holds most of, teeth or stones, is
+    dropped on the ground. What is on the cursor stays there."""
+    bag = range(BACKPACK_FIRST_SLOT, 70)
+    empty = lambda: next((s for s in bag if s not in c.items), None)
+    if empty() is not None:
+        return empty()
+    sprites = [c.items[s][0] for s in bag]
+    for slot in sorted(bag, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:5]:
+        held = c.citem
+        c.swap(slot)
+        c.pump(0.5)
+        dropped = drop_beside(c)
+        c.pump(0.5)
+        if held or not dropped:  # back onto the cursor, or into its place
+            c.swap(slot)
+            c.pump(0.5)
+        if empty() is not None:
+            log("the backpack of %s was full, dropped one from slot %d" % (c.name.decode(), slot))
+            return empty()
+    require(False, "room in the backpack of %s" % c.name.decode())
 
 
 def drop_beside(c, others=()):
@@ -1820,7 +1840,7 @@ def recovery():
 
     def destroy(name, strength=0):
         """Creates an item and bins it. Returns its sprite and description."""
-        slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+        slot = free_slot(g)
         g.say("/create " + name)
         g.wait_for(lambda: g.citem is not None, 5)
         if strength:
@@ -1855,7 +1875,7 @@ def recovery():
     g.wait_for(lambda: g.citem is not None, 5)
     g.junk()
     check(said("could not be recovered", n) and g.citem is not None, "the bin refuses 30 gold (%r)" % g.text[n:])
-    slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+    slot = free_slot(g)
     g.swap(slot)  # goes into the purse
     g.wait_for(lambda: g.citem is None, 5)
     destroy("sword1q1")
@@ -2772,14 +2792,11 @@ def main():
             return None
         return [r for r in g.item_impacts() if r["tag"] == tag][-1]
 
-    def free_slot():
-        return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
-
     g.say("/create sword1q1")
     g.wait_for(lambda: g.citem is not None, 5)
     weak = impact(ac.ITEMIMPACT_CURSOR, 1)
     check(weak is not None and weak["status"] in (0, 1) and [r["situation"] for r in weak["rows"]] == [1, 2, 3], "item impact answers for the cursor item with three situations (got %r)" % (weak,))
-    weak_slot = free_slot()
+    weak_slot = free_slot(g)
     g.swap(weak_slot)
     g.wait_for(lambda: g.citem is None, 5)
     g.say("/create sword10q3")
@@ -2790,12 +2807,12 @@ def main():
         log("1 target: sword1q1 %d -> %d, sword10q3 %d -> %d (dealt, 1000 = 1 HP/s)" % (w["dealt_now"], w["dealt_new"], s["dealt_now"], s["dealt_new"]))
         check(s["dealt_new"] > w["dealt_new"] > 0 and s["dealt_now"] == w["dealt_now"], "a strictly better sword shows more damage dealt (%d > %d)" % (s["dealt_new"], w["dealt_new"]))
         check(all(r["taken_now"] == r["dealt_now"] for r in strong["rows"] if r["situation"] == 3), "against a copy of yourself, damage dealt equals damage taken")
-    strong_slot = free_slot()
+    strong_slot = free_slot(g)
     g.swap(strong_slot)
     g.wait_for(lambda: g.citem is None, 5)
     pack = impact(strong_slot, 3)
     check(pack is not None and strong is not None and pack["rows"] == strong["rows"], "the same sword asked for by backpack slot gives the same numbers")
-    empty = impact(free_slot(), 4)
+    empty = impact(free_slot(g), 4)
     check(empty is not None and empty["status"] == 3 and not empty["rows"], "an empty slot answers 'empty' (got %r)" % (empty,))
 
     # a fight runs the hit rolls (fair randomness bags, src/luck.c); the
