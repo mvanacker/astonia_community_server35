@@ -496,6 +496,16 @@ static int pent_switch(int in, int level) {
     return 1;
 }
 
+// Who came, for the god who chose them: tests tell them from others by the number.
+static void tell_group(int cn, int in) {
+    char who[80] = "";
+    int n, co, len = 0;
+
+    for (n = 0; n < DEMONKIND_GROUP; n++)
+        if ((co = pent_demon(in, n))) len += snprintf(who + len, sizeof(who) - len, " %d", co);
+    log_char(cn, LOG_SYSTEM, 0, "The pentagram calls the group you chose:%s.", len ? who : " nobody");
+}
+
 void pent_driver(int in, int cn) {
     const struct demonkind_group *chosen = NULL;
     int level, n, co, status, color, cnt = 0, areastatus;
@@ -588,7 +598,7 @@ void pent_driver(int in, int cn) {
     }
 
     pent_call(in, level, chosen);
-    if (chosen) log_char(cn, LOG_SYSTEM, 0, "The pentagram calls the group you chose.");
+    if (chosen) tell_group(cn, in);
 }
 
 void pentboss_door_driver(int in, int cn) {
