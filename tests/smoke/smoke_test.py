@@ -213,16 +213,20 @@ def class_picks():
 
     def hurts(c, words, skill, mark, cn, what):
         """Does it hurt character cn? Typed first, which goes to whoever is nearest, then aimed at cn, from beside him.
-        He may also strike back at the bear by himself, so what the skill leaves on it (mark, EXT_SV_CLASS 3) has to come too."""
+        He may also strike back at the bear by himself, so what the skill leaves on it (mark, EXT_SV_CLASS 3) has to come too.
+        If that blow kills it first, the next bear is the one; returns which it was."""
         said = []
         def left(): return next((x["health"] for x in bears(c, cn)), 0)
         def act():
             if not said:
                 said.append(words)
                 return c.say(words)
+            nonlocal cn
+            if not bears(c, cn): cn = bear(c, limit=20) or cn
             for x in bears(c, cn): beside(c, x)
             c.send_ext(ac.EXT_CL_CLASS, struct.pack("<BBH", 4, skill, cn))
-        return check(again(c, act, lambda: left() < 100 and [1 for s in seen(c, mark) if s[0] == cn]), "%s (health %s, %r)" % (what, left(), c.text[-3:]))
+        check(again(c, act, lambda: left() < 100 and [1 for s in seen(c, mark) if s[0] == cn]), "%s (health %s, %r)" % (what, left(), c.text[-3:]))
+        return cn
 
     g = enter("Godtest")
     check(state(g) is None, "no word about class picks while they are off")
@@ -258,7 +262,7 @@ def class_picks():
     cn = bear(p)
     if check(cn, "goes to a Baby Bear"):
         p.ext.clear()
-        hurts(p, "/charge", V_CHARGE, 1, cn, "Charge hits it")
+        cn = hurts(p, "/charge", V_CHARGE, 1, cn, "Charge hits it")
         check(sees(p, lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and struct.unpack_from("<H", d, 2)[0] > 0]), "and has to wait before the next one")
         me = number(p, "Picktest")
         check(sees(p, lambda: [1 for s in seen(p, V_CHARGE) if s[0] == me and s[2] > 0 and s[3] == cn]), "clients are told of the charge (%r)" % seen(p, V_CHARGE))
@@ -307,7 +311,7 @@ def class_picks():
     cn = bear(m)
     if check(cn, "goes to a Baby Bear"):
         m.ext.clear()
-        hurts(m, "/frostbolt", V_FREEZE, 2, cn, "a Frostbolt hits it")
+        cn = hurts(m, "/frostbolt", V_FREEZE, 2, cn, "a Frostbolt hits it")
         check(sees(m, lambda: {s[3] > 0 for s in seen(m, V_FREEZE)} == {False, True}), "clients are told which effect is a Frostbolt (%r)" % seen(m, V_FREEZE))
         check(sees(m, lambda: [1 for s in seen(m, 2) if s[0] == cn and s[1] == 1]), "and that it slows (%r)" % seen(m, 2))
     leave(m)
