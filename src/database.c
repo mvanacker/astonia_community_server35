@@ -49,7 +49,8 @@
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
-#define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, primary key (area,x,y), key to_area (to_area))"
+#define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, side int not null default 0, primary key (area,x,y), key to_area (to_area))"
+#define AREA_EXITS_COLUMNS "alter table area_exits add column if not exists side int not null default 0"
 #define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, light int not null default 0, x0 int not null default 0, y0 int not null default 0, x1 int not null default 0, y1 int not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
 #define PRECONNECT_COLUMNS "alter table preconnect add column if not exists light int not null default 0, add column if not exists x0 int not null default 0, add column if not exists y0 int not null default 0, add column if not exists x1 int not null default 0, add column if not exists y1 int not null default 0"
 
@@ -292,6 +293,10 @@ int init_database(void) {
     // cross-area exits of all areas, for pairing edge exits (preconnect.c)
     if (mysql_query(&mysql, AREA_EXITS_TABLE)) {
         elog("Could not create table area_exits: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    if (mysql_query(&mysql, AREA_EXITS_COLUMNS)) { // from before inland passages said their side
+        elog("Could not add the columns of table area_exits: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     // parties, their members and open invitations (party.c)

@@ -117,6 +117,11 @@ static int middle(int lo, int hi) {
     return (lo + hi) / 2;
 }
 
+// the border a passage lies on: said by its exits, else the nearest one
+static int passage_side(const struct box *b, int side) {
+    return side >= SIDE_W && side <= SIDE_S ? side : box_side(b);
+}
+
 int pc_pair_exits(struct pc_exit *exits, int count, int own_area, const struct pc_link *links, int nlinks) {
     int n, m, k, g, cnt = 0, sa, sb, d, bestd, bdx, bdy, found;
     struct box a = {0, 0, 0, 0}, b = {0, 0, 0, 0};
@@ -128,7 +133,7 @@ int pc_pair_exits(struct pc_exit *exits, int count, int own_area, const struct p
 
         for (n = g, k = 0; n < count; n++)
             if (exits[n].group == g) box_add(&a, exits[n].x, exits[n].y, !k++);
-        if ((sa = box_side(&a)) == SIDE_NONE) continue;
+        if ((sa = passage_side(&a, exits[g].side)) == SIDE_NONE) continue;
 
         found = 0;
         bestd = bdx = bdy = 0;
@@ -141,7 +146,7 @@ int pc_pair_exits(struct pc_exit *exits, int count, int own_area, const struct p
 
             for (k = m, n = 0; k < nlinks; k++)
                 if (links[k].to_area == own_area && links[k].area == l->area && links[k].tx == l->tx && links[k].ty == l->ty) box_add(&b, links[k].x, links[k].y, !n++);
-            sb = box_side(&b);
+            sb = passage_side(&b, l->side);
             if (!opposite(sa, sb)) continue;
             if (box_dist(&b, exits[g].tx, exits[g].ty) > PC_PAIR_REACH) continue; // we arrive near their exits
             if (box_dist(&a, l->tx, l->ty) > PC_PAIR_REACH) continue; // and they arrive near ours
@@ -180,7 +185,24 @@ int pc_passage(const struct pc_exit *exits, int count, int n, struct pc_box *b) 
     b->y0 = a.y0;
     b->x1 = a.x1;
     b->y1 = a.y1;
-    return box_side(&a);
+    return passage_side(&a, exits[n].side);
+}
+
+// on our own land, but past an inland passage
+static int past(const struct pc_exit *exits, int count, int n, const struct pc_who *w) {
+    struct pc_box b;
+
+    if (exits[n].side == PC_SIDE_NONE) return 0;
+    switch (pc_passage(exits, count, n, &b)) {
+    case PC_SIDE_W:
+        return w->x < b.x0;
+    case PC_SIDE_E:
+        return w->x > b.x1;
+    case PC_SIDE_N:
+        return w->y < b.y0;
+    default:
+        return w->y > b.y1;
+    }
 }
 
 int pc_pick_hint(const struct pc_exit *exits, int count, const struct pc_who *w) {
@@ -191,6 +213,7 @@ int pc_pick_hint(const struct pc_exit *exits, int count, const struct pc_who *w)
         d = exit_dist(exits + n, w);
         if (d > PC_SEAM_RADIUS || !pc_may_pass(exits + n, w)) continue;
         if (best >= 0 && d >= bestd) continue;
+        if (past(exits, count, n, w)) continue;
         best = n;
         bestd = d;
     }

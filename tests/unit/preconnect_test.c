@@ -168,6 +168,7 @@ static int to_links(const struct pc_exit *ex, int n, int area, struct pc_link *l
         l[i].to_area = ex[i].area;
         l[i].tx = ex[i].tx;
         l[i].ty = ex[i].ty;
+        l[i].side = ex[i].side;
     }
     return n;
 }
@@ -227,6 +228,48 @@ static void test_pairing(void) {
     expect("passages on the same border don't pair", pc_pair_exits(aston, na, 3, lc, nc), 0);
 }
 
+// Two areas that meet inland: Aston's road to the swamp.
+static void test_inland(void) {
+    static struct pc_exit aston[8], swamp[8];
+    static struct pc_link la[8], ls[8];
+    struct pc_who w = {198, 95, 10, 0, 0};
+    struct pc_box b;
+    int na = 0, ns = 0, i;
+
+    add_block(aston, &na, 194, 85, 197, 85, 15, 249, 249);
+    add_block(swamp, &ns, 251, 253, 254, 253, 3, 198, 87);
+    pc_group_exits(aston, na);
+    pc_group_exits(swamp, ns);
+    to_links(aston, na, 3, la);
+    to_links(swamp, ns, 15, ls);
+    expect("inland and nothing said: no pair", pc_pair_exits(aston, na, 3, ls, ns), 0);
+    expect("nor from the other side", pc_pair_exits(swamp, ns, 15, la, na), 0);
+
+    for (i = 0; i < na; i++) aston[i].side = PC_SIDE_N;
+    to_links(aston, na, 3, la);
+    expect("in the corner of the map the east border is nearer", pc_pair_exits(aston, na, 3, ls, ns), 0);
+    for (i = 0; i < ns; i++) swamp[i].side = PC_SIDE_S;
+    to_links(swamp, ns, 15, ls);
+    expect("a side makes it one", pc_pair_exits(aston, na, 3, ls, ns), 4);
+    expect("and for the swamp", pc_pair_exits(swamp, ns, 15, la, na), 4);
+    expect("one offset", aston[0].dx == 57 && aston[0].dy == 168 && swamp[0].dx == -57 && swamp[0].dy == -168, 1);
+    expect("the side goes into the hint", pc_passage(aston, na, 0, &b), PC_SIDE_N);
+
+    expect("the road is hinted", pc_pick_hint(aston, na, &w) >= 0, 1);
+    w.y = 85;
+    expect("on the passage too", pc_pick_hint(aston, na, &w) >= 0, 1);
+    w.x = 192;
+    w.y = 50;
+    i = pc_pick_hint(aston, na, &w);
+    expect("not in the field the swamp would cover", i, -1);
+    w.x = 230;
+    w.y = 250;
+    expect("a border passage has no such land", pc_pick_hint(swamp, ns, &w) >= 0, 1);
+
+    for (i = 0; i < na; i++) aston[i].side = PC_SIDE_S;
+    expect("both in the south: no pair", pc_pair_exits(aston, na, 3, ls, ns), 0);
+}
+
 // Which exit is hinted when there is a border nearby, and what a view across it shows.
 static void test_seam_view(void) {
     static struct pc_exit ex[64], other[64];
@@ -282,6 +325,7 @@ static void test_seam_view(void) {
 int main(void) {
     test_seam_view();
     test_pairing();
+    test_inland();
     test_pick();
     test_may_pass();
     test_pass();
