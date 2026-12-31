@@ -32,6 +32,7 @@
 #include "misc_ppd.h"
 #include "clan.h"
 #include "party.h"
+#include "classfight.h"
 #include "escape.h"
 
 #define DUR_COMBAT_ACTION 12 // ex 8
@@ -734,7 +735,8 @@ int do_heal(int cn, int co) {
         return 0;
     }
 
-    ch[cn].mana -= str;
+    if (classfight_heals(cn)) str = classfight_heal_cast(cn, co);
+    else ch[cn].mana -= str;
     ch[cn].dir = bigdir(ch[cn].dir);
 
     if (cn == co) {

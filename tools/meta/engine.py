@@ -21,13 +21,14 @@ from combat import weapon_elsewhere  # noqa: E402
 V = c.V
 ROWS = 13
 STATS = ('hp endurance mana armor weapon offense defense speed immunity magicshield lightning fire freeze warcry heal '
-         'duration meditate regenerate stealth perception rage surround').split()
-POLICY = ('shield', 'heal', 'freeze', 'warcry', 'flash', 'fire', 'ball', 'ring', 'dist', 'reserve', 'fast', 'swing', 'hold')
+         'duration meditate regenerate stealth perception rage whirlwind charge banner fight surround').split()
+POLICY = ('shield', 'heal', 'freeze', 'warcry', 'flash', 'fire', 'ball', 'ring', 'dist', 'reserve', 'fast', 'swing', 'hold', 'frost', 'whirl', 'charge', 'banner')
 RULES = dict(size=21, near=6, far=10, limit=90 * 24, react=4, potions=0, pot_hp=64, pot_mana=64, pot_end=64,
              fire_cost=6000, flash_cost=6000, freeze_cost=6000, warcry_cost=12000, fire_dmg=8, flash_dmg=5,
-             heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1, regen_wait=240)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
+             heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1, regen_wait=240, class_skills=0)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
+# class_skills=1: the class picks' rules (src/classskill.c): Frostbolt, the new Heal, resistance after a stun or freeze
 DONE = ('hp', 'shield', 'swings', 'hits', 'fireballs', 'flashes', 'balls', 'rings', 'freezes', 'warcries', 'shields',
-        'heals', 'potions', 'steps')
+        'heals', 'potions', 'steps', 'frostbolts', 'spins', 'charges', 'standards')
 
 
 def _compiler():
@@ -38,7 +39,7 @@ def _compiler():
 
 def _load():
     src = os.path.join(HERE, 'fight.c')
-    code = open(src, 'rb').read()
+    code = b''.join(open(os.path.join(HERE, *x), 'rb').read() for x in (('fight.c',), ('..', '..', 'src', 'classskill.c'), ('..', '..', 'src', 'classskill.h'), ('..', '..', 'src', 'balance.h')))
     ext = '.dll' if os.name == 'nt' else '.so'
     out = os.path.join(tempfile.gettempdir(), 'astonia_fight_' + hashlib.sha256(code).hexdigest()[:16] + ext)
     if not os.path.exists(out):
@@ -70,7 +71,7 @@ def rules(**change):
 
 
 def policy(**change):
-    p = dict(shield=0, heal=0, freeze=0, warcry=0, flash=0, fire=0, ball=0, ring=0, dist=1, reserve=0, fast=1, swing=1, hold=1)
+    p = dict(shield=0, heal=0, freeze=0, warcry=0, flash=0, fire=0, ball=0, ring=0, dist=1, reserve=0, fast=1, swing=1, hold=1, frost=0, whirl=0, charge=0, banner=0)
     p.update(change)
     return tuple(p[k] for k in POLICY)
 
@@ -86,7 +87,8 @@ def table(cls, r, gear, level, weapon, fixed):
         if fixed.get(V['weapon']) == c.BEST:  # against players a weapon counts as in 3.5
             held = c.held_weapon(weapon, r.get(V[weapon], 0), f[V[weapon]])
             f[V['weapon']] += weapon_elsewhere(held, weapon == 'hand') - held
-        row = [f.get(V[s], 0) for s in STATS]
+        row = [f.get(V.get(s), 0) for s in STATS]  # 'fight' is the weapon skill in use
+        row[-2] = f[V[weapon]]
         if row[-1]: row[-1] = f[V[weapon]] + 2 * f[V['surround']] - 20
         out += row
     return ints(out)
