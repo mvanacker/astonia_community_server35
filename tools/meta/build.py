@@ -61,8 +61,7 @@ class Build:
         for combo in self.items:
             for s in combo: g[s] = g.get(s, 0) + gives[len(combo)]
         av, sp = c.ARMOR[armor]
-        wv, dfn = c.WEAPON[weapon]
-        self.fixed = {V['armor']: av, V['speed']: sp, V['weapon']: wv, V['defense']: dfn}
+        self.fixed = {V['armor']: av, V['speed']: sp, V['weapon']: c.BEST}
         self.g = g
         self.tab = e.table(cls, r, g, level, weapon, self.fixed)
         self.f = dict(zip(e.STATS, self.tab))
