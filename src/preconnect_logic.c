@@ -200,8 +200,10 @@ int pc_pick_hint(const struct pc_exit *exits, int count, const struct pc_who *w)
 }
 
 void pc_eye(const struct pc_box *b, int x, int y, int *ex, int *ey) {
-    *ex = x < b->x0 ? b->x0 : x > b->x1 ? b->x1 : x;
-    *ey = y < b->y0 ? b->y0 : y > b->y1 ? b->y1 : y;
+    *ex = x < b->x0 ? b->x0 : x;
+    if (*ex > b->x1) *ex = b->x1;
+    *ey = y < b->y0 ? b->y0 : y;
+    if (*ey > b->y1) *ey = b->y1;
 }
 
 int pc_torch(int strength, int x, int y, int eye_x, int eye_y, int tx, int ty) {
