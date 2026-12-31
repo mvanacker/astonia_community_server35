@@ -98,6 +98,7 @@ CL_DROP = 5
 CL_TEXT = 8
 CL_RAISE = 15
 CL_USE = 9
+CL_USE_INV = 16
 CL_WARCRY = 19
 CL_TICKER = 33
 CL_CONTAINER_FAST = 34
@@ -363,6 +364,7 @@ class Client:
         self.tiles = [_empty_tile() for _ in range((2 * self.dist + 1) ** 2)]
         self.names = {}  # cn -> (name, level) from SV_NAME
         self.values = {}  # value number -> bought value (SV_SETVAL1)
+        self.totals = {}  # with gear, spells and attributes (SV_SETVAL0)
         self.ext = []  # SV_EXT messages as (sub-code, payload), oldest first
 
     # ----- connection -----
@@ -583,6 +585,8 @@ class Client:
             if dist != self.dist:
                 self.dist = dist
                 self.tiles = [_empty_tile() for _ in range((2 * dist + 1) ** 2)]
+        elif c == SV_SETVAL0:
+            self.totals[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_SETVAL1:
             self.values[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_GOLD:
@@ -784,6 +788,10 @@ class Client:
     def look_inv(self, slot: int):
         """Ask for the description of inventory slot `slot`; it arrives as text."""
         self.send(bytes([CL_LOOK_INV, slot]))
+
+    def use_inv(self, slot: int):
+        """Use the item in inventory slot `slot` (on the one on the cursor, if there is one)."""
+        self.send(bytes([CL_USE_INV, slot]))
 
     def recovery_list(self):
         """Ask what can be taken back (EXT_CL_RECOVERY 0, docs/recovery.md)."""

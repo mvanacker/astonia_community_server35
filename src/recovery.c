@@ -22,6 +22,7 @@
 #include "ext.h"
 #include "log.h"
 #include "statistics.h"
+#include "bond.h"
 #include "talk.h"
 #include "tool.h"
 #include "recoveryrule.h"
@@ -75,6 +76,7 @@ int recovery_store(int cn, int in, int paid) {
 
     if (!(ch[cn].flags & CF_PLAYER) || !recovery_keeps(it + in)) return 0; // no need for a data block
     if ((it[in].flags & IF_BONDTAKE) && it[in].ownerID != ch[cn].ID) return 0; // could not come back
+    if (!bond_mine(cn, in) || it[in].armory) return 0;
     if (!(ppd = kept(cn))) return 0;
 
     return recovery_add(ppd, it + in, paid, time_now);

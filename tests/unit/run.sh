@@ -16,13 +16,19 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
 fi
 echo "PASS save format checks"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/bond_test" tests/unit/bond_test.c src/bondrule.c src/lootrule.c src/recoveryrule.c
+if ! "$out/bond_test"; then
+    echo "FAIL bound items"
+    exit 1
+fi
+echo "PASS bound items"
 for f in 'int check_requirements(' 'int can_wear(' 'static int lacks_only_weapon_skill(' 'int check_can_wear_item('; do
     sed -n "/^$f/,/^}/p" src/tool.c | grep . || { echo "FAIL no $f in src/tool.c" >&2; exit 1; }
 done > "$out/weaponrule_cut.inc"
@@ -32,6 +38,26 @@ if ! "$out/weaponrule_test"; then
     exit 1
 fi
 echo "PASS weapon values and requirements"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c
+if ! "$out/armoryrule_test"; then
+    echo "FAIL clan armory rules"
+    exit 1
+fi
+echo "PASS clan armory rules"
+
+GEAR="src/gearrule.c src/special_item.c src/bondrule.c"
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearrule_test" tests/unit/gearrule_test.c $GEAR
+if ! "$out/gearrule_test"; then
+    echo "FAIL force weld rules"
+    exit 1
+fi
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearsmith_test" tests/unit/gearsmith_test.c src/gearsmith.c $GEAR
+if ! "$out/gearsmith_test"; then
+    echo "FAIL force weld"
+    exit 1
+fi
+echo "PASS force weld"
 
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mirror_test" tests/unit/mirror_test.c src/mirror.c
 if ! "$out/mirror_test"; then

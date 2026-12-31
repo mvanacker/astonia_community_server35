@@ -117,6 +117,7 @@ int create_money_item(int amount) {
     return in;
 }
 char *bignumber(int val) { return "some"; }
+int bond_mine(int cn, int in) { return 1; } // nothing a monster leaves is bound
 int can_carry(int cn, int in, int quiet) {
     int n;
 

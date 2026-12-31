@@ -34,6 +34,9 @@
 #include "player_driver.h"
 #include "sector.h"
 #include "statistics.h"
+#include "gearcap.h"
+#include "gearrule.h"
+#include "gearsmith.h"
 #include "econ.h"
 
 int warrior_tab[] = {
@@ -649,7 +652,7 @@ void build_shrine(int x, int y, int level) {
         build_shrine_sub(x, y, level, 1, "Shrine of Indecisiveness", 59392);
         break;
     case 12:
-        build_shrine_sub(x, y, level, 73, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 73, "Shrine of Enhancement", 59394);
         break;
     case 13:
         build_shrine_sub(x, y, level, 31, "Shrine of Living on the Edge", 59395);
@@ -664,7 +667,7 @@ void build_shrine(int x, int y, int level) {
     case 17:
         break;
     case 18:
-        build_shrine_sub(x, y, level, 21, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 21, "Shrine of Enhancement", 59394);
         break;
     case 19:
         break;
@@ -682,13 +685,13 @@ void build_shrine(int x, int y, int level) {
         build_shrine_sub(x, y, level, 2, "Shrine of Indecisiveness", 59392);
         break;
     case 25:
-        build_shrine_sub(x, y, level, 74, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 74, "Shrine of Enhancement", 59394);
         break;
     case 26:
         build_shrine_sub(x, y, level, 32, "Shrine of Living on the Edge", 59395);
         break;
     case 27:
-        build_shrine_sub(x, y, level, 22, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 22, "Shrine of Enhancement", 59394);
         break;
     case 28:
         break;
@@ -701,7 +704,7 @@ void build_shrine(int x, int y, int level) {
     case 31:
         break;
     case 32:
-        build_shrine_sub(x, y, level, 23, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 23, "Shrine of Enhancement", 59394);
         break;
     case 33:
         break;
@@ -709,7 +712,7 @@ void build_shrine(int x, int y, int level) {
         build_shrine_sub(x, y, level, 13, "Shrine of Bribes", 59393);
         break;
     case 35:
-        build_shrine_sub(x, y, level, 75, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 75, "Shrine of Enhancement", 59394);
         break;
     case 36:
         build_shrine_sub(x, y, level, 33, "Shrine of Living on the Edge", 59395);
@@ -734,13 +737,13 @@ void build_shrine(int x, int y, int level) {
         build_shrine_sub(x, y, level, 4, "Shrine of Indecisiveness", 59392);
         break;
     case 44:
-        build_shrine_sub(x, y, level, 76, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 76, "Shrine of Enhancement", 59394);
         break;
     case 45:
         build_shrine_sub(x, y, level, 65, "Shrine of the Jobless", 59401);
         break;
     case 46:
-        build_shrine_sub(x, y, level, 24, "Shrine of Welding", 59394);
+        build_shrine_sub(x, y, level, 24, "Shrine of Enhancement", 59394);
         break;
     case 47:
         break;
@@ -1182,6 +1185,8 @@ int create_maze(int base, int level, int show) {
 void destroy_dungeon(int nr) {
     int xf, yf, xt, yt, x, y;
 
+    gearcap_dungeon(nr, 0);
+
     xf = (nr % 4) * 61 + 2;
     xt = xf + 60;
     yf = (nr / 4) * 61 + 2;
@@ -1253,6 +1258,7 @@ void create_dungeon(int cn, int co, int level, struct master_data *dat) {
     do {
         destroy_dungeon(bestn);
     } while (!create_maze(RANDOM(12345678), level, 0));
+    gearcap_dungeon(bestn, level);
 
     say(cn, "This dungeon will collapse in %.2f minutes.", DUNGEONTIME / (TICKS * 60.0));
 
@@ -1543,212 +1549,20 @@ void shrine_bribes(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
     sendquestlog(cn, ch[cn].player);
 }
 
-int can_receive_mod(int in) {
-    // no special items
-    if (it[in].driver) return 0;
-    if (it[in].ID != IID_GENERIC_SPECIAL && it[in].ID != IID_HARDKILL && it[in].ID != 0) return 0;
-    if (it[in].flags & IF_NOENHANCE) return 0;
-
-    return in;
-}
-
-int can_give_mod(int in) {
-    int n;
-
-    // no special items
-    if (it[in].driver) return 0;
-    if (it[in].ID != IID_GENERIC_SPECIAL && it[in].ID != IID_HARDKILL && it[in].ID != 0) return 0;
-    if (it[in].flags & IF_NOENHANCE) return 0;
-
-    for (n = 0; n < MAXMOD; n++) {
-        if (!it[in].mod_value[n]) continue;
-        if (it[in].mod_index[n] < 0) continue;
-        switch (it[in].mod_index[n]) {
-        case V_WEAPON:
-            continue;
-        case V_ARMOR:
-            continue;
-        case V_SPEED:
-            continue;
-        case V_DEMON:
-            continue;
-        case V_LIGHT:
-            continue;
-        case V_OFFENSE:
-            continue;
-        case V_DEFENSE:
-            continue;
-        case V_COLD:
-            continue;
-
-        default:
-            return in;
-        }
-    }
-    return 0;
-}
-
 void shrine_welding(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
-    int in1 = 0, in2 = 0, tmp, cnt;
-    int n, v, m;
-
     if (ch[cn].level + ch[cn].level / 4 + 2 < level) {
         log_char(cn, LOG_SYSTEM, 0, "You are not powerful enough to use this shrine.");
         return;
     }
-
-    for (n = cnt = 0; n < 12; n++) {
-        if ((tmp = ch[cn].item[n]) && can_give_mod(tmp)) cnt++;
-    }
-    if (!cnt) {
-        log_char(cn, LOG_SYSTEM, 0, "You feel a cold hand touch your equipment. After it has touched all your items, it leaves with a laugh of contempt.");
+    if (level >= WELD_SHRINE_DEPTH) { // used up when the player confirms the weld
+        gearsmith_shrine(cn, in, nr);
         return;
     }
-
-    cnt = RANDOM(cnt);
-
-    for (n = 0; n < 12; n++) {
-        if ((tmp = ch[cn].item[n]) && (in2 = can_give_mod(tmp)) && !cnt--) break;
-        if (cnt < 0) break;
-    }
-
-    for (n = cnt = 0; n < 12; n++) {
-        if ((tmp = ch[cn].item[n]) && tmp != in2 && can_receive_mod(tmp)) cnt++;
-    }
-    if (!cnt) {
-        log_char(cn, LOG_SYSTEM, 0, "You feel a cold hand touch your equipment. After it has touched all your items, it leaves with a laugh of regret.");
+    if (!gearsmith_orb_shrine(cn, level)) {
+        log_char(cn, LOG_SYSTEM, 0, "A warm hand searches your backpack for an Orb of Enhancement, and leaves disappointed.");
         return;
     }
-    cnt = RANDOM(cnt);
-
-    for (n = 0; n < 12; n++) {
-        if ((tmp = ch[cn].item[n]) && tmp != in2 && (in1 = can_receive_mod(tmp)) && !cnt--) break;
-    }
-
-    dlog(cn, in1, "Used shrine of welding (lvl %d): Welding %s (%d) with %s (%d)(1)", level, it[in1].name, in1, it[in2].name, in2);
-    dlog(cn, in2, "Used shrine of welding (lvl %d): Welding %s (%d) with %s (%d)(2)", level, it[in1].name, in1, it[in2].name, in2);
-
-    log_char(cn, LOG_SYSTEM, 0, "You feel a burning hand touch your %s and your %s.", it[in1].name, it[in2].name);
-
-    n = m = 0;
-    while (n < MAXMOD && m < MAXMOD) {
-        v = it[in1].mod_index[n];
-        if (v == V_ARMOR) {
-            n++;
-            continue;
-        }
-        if (v == V_WEAPON) {
-            n++;
-            continue;
-        }
-        if (v == V_LIGHT) {
-            n++;
-            continue;
-        }
-        if (v == V_SPEED) {
-            n++;
-            continue;
-        }
-        if (v == V_DEFENSE) {
-            n++;
-            continue;
-        }
-        if (v == V_OFFENSE) {
-            n++;
-            continue;
-        }
-        if (v == V_COLD) {
-            n++;
-            continue;
-        }
-        if (v == V_DEMON) {
-            n++;
-            continue;
-        }
-        if (it[in1].mod_index[n] < 0) { // a requirement stays with its item
-            n++;
-            continue;
-        }
-        if (it[in1].mod_value[n] < 0) {
-            n++;
-            continue;
-        }
-
-        v = it[in2].mod_index[m];
-        if (v == V_ARMOR) {
-            m++;
-            continue;
-        }
-        if (v == V_WEAPON) {
-            m++;
-            continue;
-        }
-        if (v == V_LIGHT) {
-            m++;
-            continue;
-        }
-        if (v == V_SPEED) {
-            m++;
-            continue;
-        }
-        if (v == V_DEFENSE) {
-            m++;
-            continue;
-        }
-        if (v == V_OFFENSE) {
-            m++;
-            continue;
-        }
-        if (v == V_COLD) {
-            m++;
-            continue;
-        }
-        if (v == V_DEMON) {
-            m++;
-            continue;
-        }
-        if (it[in2].mod_index[m] < 0) {
-            m++;
-            continue;
-        }
-        if (it[in2].mod_value[m] < 0) {
-            m++;
-            continue;
-        }
-
-        tmp = it[in1].mod_index[n];
-        it[in1].mod_index[n] = it[in2].mod_index[m];
-        it[in2].mod_index[m] = tmp;
-
-        tmp = it[in1].mod_value[n];
-        it[in1].mod_value[n] = it[in2].mod_value[m];
-        it[in2].mod_value[m] = tmp;
-
-        n++;
-        m++;
-    }
-    tmp = it[in1].complexity;
-    it[in1].complexity = it[in2].complexity;
-    it[in2].complexity = tmp;
-
-    tmp = it[in1].quality;
-    it[in1].quality = it[in2].quality;
-    it[in2].quality = tmp;
-
-    tmp = it[in1].value;
-    it[in1].value = it[in2].value;
-    it[in2].value = tmp;
-
-    set_item_requirements(in1);
-    set_item_name(in1);
-    set_item_requirements(in2);
-    set_item_name(in2);
-
-    it[in1].flags |= IF_FORCEUPDATE;
-    it[in2].flags |= IF_FORCEUPDATE;
-
-    ch[cn].flags |= CF_ITEMS;
-
+    dlog(cn, in, "Used shrine of enhancement (lvl %d)", level);
     shrine_set(nr, ppd);
     sendquestlog(cn, ch[cn].player);
 }

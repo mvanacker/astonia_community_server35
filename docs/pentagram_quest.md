@@ -52,6 +52,7 @@ Every pentagram of the three areas (earth 4, fire 7, ice 9) calls a group of dem
 |---|---|
 | The whole server, at the start | `dense_pents=0` in a config file, or `AS35_DENSE_PENTS=0`. On (1) without it |
 | One area, while it runs | a god says `/pents old` or `/pents dense` there; `/pents` alone tells which it is. Until that area server restarts |
+| For tests, one area | a god says `/pents group 1` there: a pentagram he touches calls the first group of the table in `src/demonkind.c`, in place of the one that is there. `/pents group 1 20` asks for level 20, `/pents group 0` is as rolled again. Other players and the timers are not concerned. Until that area server restarts |
 
 After `/pents` the demons at each pentagram are replaced within 2 to 7 seconds. The 32 demons that stand on the map by themselves keep their kind until they are slain. Off means 3.5: one demon, its life, armor, exp and drops, a call in 35, and weapons that count as in 3.5.
 

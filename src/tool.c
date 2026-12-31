@@ -49,6 +49,8 @@
 #include "club.h"
 #include "btrace.h"
 #include "spell.h"
+#include "bond.h"
+#include "special_item.h"
 
 int _get_complexity_cost(struct item *in);
 
@@ -294,6 +296,7 @@ int check_requirements(int cn, int in) {
     if ((it[in].needs_class & 8) && !(ch[cn].flags & CF_ARCH)) return 0;
 
     if ((it[in].flags & IF_BONDWEAR) && it[in].ownerID != ch[cn].ID) return 0;
+    if (!bond_mine(cn, in)) return 0;
 
     return 1;
 }
@@ -403,6 +406,10 @@ int can_carry(int cn, int in, int quiet) {
     }
 
     if ((it[in].flags & IF_BONDTAKE) && it[in].ownerID != ch[cn].ID) return 0;
+    if (!bond_mine(cn, in)) {
+        if (!quiet) log_char(cn, LOG_SYSTEM, 0, "The %s is bound to another account.", it[in].name);
+        return 0;
+    }
 
     return 1;
 }
@@ -791,6 +798,12 @@ int look_item(int cn, struct item *in, int slot) {
     if (in->flags & IF_BONDTAKE) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can take it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
     if (in->flags & IF_BONDWEAR) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can wear it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
 
+    if (in->armory) log_char(cn, LOG_SYSTEM, 0, "Borrowed from your clan's armory (#%u).", in->armory);
+    else if (in->flags & IF_BONDACCOUNT) {
+        if (bond_allows(in, ch[cn].sID)) log_char(cn, LOG_SYSTEM, 0, "Bound to your account: only your own characters can use it.");
+        else log_char(cn, LOG_SYSTEM, 0, "Bound to another account.");
+    }
+
     if (in->flags & IF_QUEST) log_char(cn, LOG_SYSTEM, 0, "This is a quest item. You cannot drop it or give it away.");
     if (in->flags & IF_NOENHANCE) log_char(cn, LOG_SYSTEM, 0, "This item resists magic, so you cannot enhance it using orbs or shrines.");
 
@@ -1056,14 +1069,13 @@ char *strcasestr(const char *haystack, const char *needle) {
     return NULL;
 }
 
-#include "special_item.c"
 #include "econ.h"
 
-void set_item_requirements_sub(int in) {
+void item_requirements(struct item *in) {
     int lvl, sum, high, n;
 
     for (n = sum = high = 0; n < MAXMOD; n++) {
-        switch (it[in].mod_index[n]) {
+        switch (in->mod_index[n]) {
         case V_WEAPON:
             break;
         case V_ARMOR:
@@ -1077,9 +1089,9 @@ void set_item_requirements_sub(int in) {
         case V_COLD:
             break;
         default:
-            if (it[in].mod_index[n] >= 0 && it[in].mod_value[n] > 0) {
-                high = max(high, it[in].mod_value[n]);
-                sum += it[in].mod_value[n];
+            if (in->mod_index[n] >= 0 && in->mod_value[n] > 0) {
+                high = max(high, in->mod_value[n]);
+                sum += in->mod_value[n];
             }
             break;
         }
@@ -1117,94 +1129,72 @@ void set_item_requirements_sub(int in) {
         break;
     case 10:
         lvl = 30;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 11:
         lvl = 33;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 12:
         lvl = 36;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 13:
         lvl = 40;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 14:
         lvl = 43;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 15:
         lvl = 46;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 16:
         lvl = 50;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 17:
         lvl = 53;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 18:
         lvl = 56;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 19:
         lvl = 60;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 20:
         lvl = 63;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 21:
         lvl = 66;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 22:
         lvl = 70;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 23:
         lvl = 73;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     default:
         lvl = 76;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     }
 
     lvl += sum - high;
-    it[in].min_level = lvl;
+    in->min_level = lvl;
 }
 
-int level2maxitem(int level) {
-
-    if (level < 2) return 0;
-    if (level < 3) return 1;
-    if (level < 5) return 2;
-    if (level < 10) return 3;
-    if (level < 15) return 4;
-    if (level < 17) return 5;
-    if (level < 20) return 6;
-    if (level < 23) return 7;
-    if (level < 26) return 8;
-    if (level < 30) return 9;
-    if (level < 33) return 10;
-    if (level < 36) return 11;
-    if (level < 40) return 12;
-    if (level < 43) return 13;
-    if (level < 46) return 14;
-    if (level < 50) return 15;
-    if (level < 53) return 16;
-    if (level < 56) return 17;
-    if (level < 60) return 18;
-    if (level < 63) return 19;
-
-    return 20;
+void set_item_requirements_sub(int in) {
+    item_requirements(it + in);
 }
 
 void set_item_requirements(int in) {
@@ -1219,7 +1209,7 @@ void set_legacy_item_lvl(int in, int cn) {
 int find_item_type(int in) {
     int n, m, s, dead, cnt, need;
 
-    for (n = 0; n < ARRAYSIZE(special_item); n++) {
+    for (n = 0; n < special_items; n++) {
         for (m = dead = cnt = 0; m < MAXMOD; m++) {
             if ((s = it[in].mod_index[m]) < 0) continue;
             if (it[in].mod_value[m] < 1) continue;
@@ -1295,7 +1285,7 @@ static int enchant_new(char *base, int maxchance) {
     str_desc = item_strength_text(strength);
 
     // find all fitting items
-    for (nr = tot = 0; nr < ARRAYSIZE(special_item); nr++) {
+    for (nr = tot = 0; nr < special_items; nr++) {
         if (special_item[nr].needflag && (it[in].flags & IF_WEAPON) && !(it[in].flags & special_item[nr].needflag)) continue;
         if (maxchance < special_item[nr].chance) continue;
         tot += special_item[nr].chance;
@@ -1306,13 +1296,13 @@ static int enchant_new(char *base, int maxchance) {
     cnt = RANDOM(tot);
 
     // find correct item
-    for (nr = tot = 0; nr < ARRAYSIZE(special_item); nr++) {
+    for (nr = tot = 0; nr < special_items; nr++) {
         if (special_item[nr].needflag && (it[in].flags & IF_WEAPON) && !(it[in].flags & special_item[nr].needflag)) continue;
         if (maxchance < special_item[nr].chance) continue;
         tot += special_item[nr].chance;
         if (tot > cnt) break;
     }
-    if (nr == ARRAYSIZE(special_item)) {
+    if (nr == special_items) {
         elog("create_special_item(): dice wrong");
         return 0;
     }
