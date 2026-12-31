@@ -788,6 +788,12 @@ def dialogues_elsewhere():
     g.connect(timeout=30)
     g.pump(1.0)
 
+    slot = next(n for n in range(30, 110) if n not in g.items)
+    held = g.citem is not None
+    if held:  # left over from the tests before: the papers need his hand
+        g.swap(slot)
+        check(g.wait_for(lambda: g.citem is None, 5), "his hand is empty (%r)" % (g.citem,))
+
     def visit(name, x, y, area):
         changes = g.area_changes
         g.say("/goto %d %d %d" % (x, y, area))
@@ -828,6 +834,9 @@ def dialogues_elsewhere():
     g.say("/goto 126 179 1")
     check(g.wait_for(lambda: g.area_changes > changes and g.login_done, 30), "back in Cameron")
     g.pump(1.0)
+    if held:
+        g.swap(slot)
+        check(g.wait_for(lambda: g.citem is not None, 5), "and holds what he held before")
     logout(g)
 
 
