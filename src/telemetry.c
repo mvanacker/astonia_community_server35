@@ -19,6 +19,7 @@
 #include "player.h"
 #include "date.h"
 #include "telemetry.h"
+#include "econ.h"
 
 void tel(const char *event, const char *format, ...) {
     va_list args;
@@ -108,4 +109,5 @@ void tel_input(int nr) {
 // Called once per tick: player count once a minute.
 void tel_tick(void) {
     if (ticker % (TICKS * 60) == 0) tel("online", "players=%d", online);
+    if (ticker % ECON_FLUSH == 0) econ_flush();
 }

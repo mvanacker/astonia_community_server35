@@ -30,6 +30,7 @@
 #include "statistics.h"
 #include "player.h"
 #include "respec.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -438,6 +439,7 @@ int collect_heads(int cn, int co) {
     if (cnt) {
         say(cn, "Ah. %d heads. I'll give you %.2fG for them.", cnt, sum / 100.0);
         ch[co].gold += sum;
+        econ_gold(co, ECON_HEADS, sum);
         stats_update(co, 0, sum);
         ch[co].flags |= CF_ITEMS;
         return 1;
@@ -744,6 +746,7 @@ void kelly_driver(int cn, int ret, int lastact) {
 
                     quiet_say(cn, "Oh thank you so much, %s! I don't think I can ever repay you for your effort. However, I can give you these 5,000 gold coins.", ch[co].name);
                     ch[co].gold += 5000 * 100;
+                    econ_gold(co, ECON_QUEST, 5000 * 100);
                     stats_update(co, 0, 5000 * 100);
                     ch[co].flags |= CF_ITEMS;
 
@@ -1013,7 +1016,7 @@ void astro2_driver(int cn, int ret, int lastact) {
                     destroy_item_byID(co, IID_AREA2_ASTRONOTE);
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA3_MOONIES);
+                        in = create_reward_item(co, MONEY_AREA3_MOONIES, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else {
@@ -1289,7 +1292,7 @@ void sir_jones_driver(int cn, int ret, int lastact) {
                     ppd->crypt_state++;
                     didsay = 1;
                     if (ppd->crypt_bonus && questlog_count(co, 18) == 1) {
-                        in = create_money_item(MONEY_AREA3_VAMPIRE1);
+                        in = create_reward_item(co, MONEY_AREA3_VAMPIRE1, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                     FALLTHROUGH;

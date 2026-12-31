@@ -17,7 +17,16 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `bot_suspect` | a player shows signs of a bot (botcheck.c), at most every 10 minutes unless a new sign appears | `id timing path marathon` (0/1 each), `gap_mean` (ticks), `gap_cv` (spread of the gaps, permille of the mean), `distinct` (permille of the last 256 moves that went to a new tile), `active_min`. Staff see the same with `/suspects`. Nobody is punished automatically |
 | `mission` | the governor pays for a mission, finished or ended early | `id lvl`, `type` (demons or silver), `demon` (level of the demons or of the part of the Mine), `done count` (slain or units dug, agreed), `secs` (since it was taken, -1 unknown), `exp pts pay` (silver) |
 | `lord` | the demon lord after a mission (missionlord.c) | `what`: `came`, `slain`, `lost` (the kill was not the hunted's), `won` (the hunted died or was saved), `left` (`why`). `id lvl` of the hunted, `demon` his level, `count` of the mission, `hp`, `secs` the fight took; for `slain` also `exp pts pay stones essence`, `hits misses` of his marked attacks, `party` |
+| `gold` | every 5 minutes and at a shutdown, one line per source and band of levels that moved gold for good | `src`, `lvl` (first level of the band: 20 is 20 to 29), `n` (how often), `in out` (silver that came into purses and left them) |
+| `biggold` | a single sum of 1,000G or more, at once (it is in the sums too) | `id lvl src amount` (silver, negative: paid) |
+| `item` | an item worth 100G or more comes into the game or leaves it | `id lvl src`, `act` (new or gone), `value` (silver), `item` (its ID), `name` |
 | `online` | once a minute | `players` |
+
+Sources of `gold` and `item` (`src/econ.h`): `loot` (monsters' bodies; what is put back counts as out), `chest`, `quest`, `heads` (the swamp beast heads bought in Aston), `shop`, `mission`, `shrine`, `junk` (trash bin and recovery), `fee` (professors, unlearning, gatekeeper, fines), `clan` (into and out of clan and club money: moved, not made), `decay` (left on the ground; level 0), `god` (staff, whatever they did). Gold that only changes hands (players, bank, graves, the cursor) is not counted. Not covered for items: rewards NPCs hand over, orbs and materials used up, chests; the item log (`ilog`) has every movement of every item. Adding up costs a few instructions per event and nothing per tick; a new faucet needs one `econ_gold()` line. The gold in the world grows by all `in` minus all `out` without `clan`; more than that is a leak or a dupe:
+
+```
+docker compose logs server | grep ' ev=gold ' | grep -v 'src=clan\|src=god' | sed 's/.*in=\([0-9]*\) out=\([0-9]*\).*/\1 \2/' | awk '{i += $1; o += $2} END {print (i - o) / 100 "G"}'
+```
 
 A session spanning several areas is the sequence of `login`/`leave` pairs with the same `id`. Very small `isd_ms` with many `cmds` (machine-regular input) is a bot signal for the anti-macro work in Phase 1.
 

@@ -39,6 +39,7 @@
 #include "party.h"
 #include "sector.h"
 #include "telemetry.h"
+#include "econ.h"
 
 #define LORD_COMES (TICKS * 5) // after the last demon
 #define LORD_FIRST (TICKS * 3) // his first marked attack, after he came
@@ -468,6 +469,7 @@ void missionlord_died(int cn, int co) {
     mission_lord_pay(dat->count, ch[cn].level, dat->points, ch[owner].level, ch[owner].prof[P_MERCENARY], &ppd->rest, &r);
     if (r.pay) {
         ch[owner].gold += r.pay;
+        econ_gold(owner, ECON_MISSION, r.pay);
         stats_update(owner, 0, r.pay);
         ch[owner].flags |= CF_ITEMS;
         snprintf(money, sizeof(money), " and %.2fG", r.pay / 100.0);

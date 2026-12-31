@@ -29,6 +29,7 @@
 #include "questlog.h"
 #include "dialogue.h"
 #include "statistics.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -415,7 +416,7 @@ void gwendylon_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_SKULL1);
+                        in = create_reward_item(co, MONEY_AREA1_SKULL1, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else if (it[in].ID == IID_AREA1_WOODSKULL && ppd && ppd->gwendy_state >= 6 && ppd->gwendy_state <= 9) {
@@ -432,7 +433,7 @@ void gwendylon_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_SKULL2);
+                        in = create_reward_item(co, MONEY_AREA1_SKULL2, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else if (it[in].ID == IID_AREA1_MAGESKULL && ppd && ppd->gwendy_state >= 10 && ppd->gwendy_state <= 12) {
@@ -448,7 +449,7 @@ void gwendylon_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_SKULL3);
+                        in = create_reward_item(co, MONEY_AREA1_SKULL3, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else if (it[in].ID == IID_AREA1_WARLOCKSKULL && ppd && ppd->gwendy_state >= 13 && ppd->gwendy_state <= 16) {
@@ -465,7 +466,7 @@ void gwendylon_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_SKULL4);
+                        in = create_reward_item(co, MONEY_AREA1_SKULL4, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else if (it[in].ID == IID_CALIGARLETTER) {
@@ -662,7 +663,7 @@ void yoakin_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_BEARTOOTH);
+                        in = create_reward_item(co, MONEY_AREA1_BEARTOOTH, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else if (it[in].ID == IID_SHRIKE_TALISMAN && ppd && ppd->shrike_state == 0) {
@@ -2039,6 +2040,7 @@ void reskin_driver(int cn, int ret, int lastact) {
                             quiet_say(cn, "Ah, a nice %s thou found there. Here, this is for thy trouble.", it[in].name);
 
                             ch[co].gold += it[in].value * 5;
+                            econ_gold(co, ECON_QUEST, it[in].value * 5);
                             stats_update(co, 0, it[in].value * 5);
                             ch[co].flags |= CF_ITEMS;
 
@@ -2435,7 +2437,7 @@ void guiwynn_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_MADMAGE1);
+                        in = create_reward_item(co, MONEY_AREA1_MADMAGE1, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else if (it[in].ID == IID_AREA1_MADNOTE && ppd && ppd->guiwynn_state >= 6 && ppd->guiwynn_state <= 8) {
@@ -2454,7 +2456,7 @@ void guiwynn_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_MADMAGE2);
+                        in = create_reward_item(co, MONEY_AREA1_MADMAGE2, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else {
@@ -2712,7 +2714,7 @@ void logain_driver(int cn, int ret, int lastact) {
                     ch[cn].citem = 0;
 
                     if (tmp == 1) {
-                        in = create_money_item(MONEY_AREA1_MADKNIGHT);
+                        in = create_reward_item(co, MONEY_AREA1_MADKNIGHT, ECON_QUEST);
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else {

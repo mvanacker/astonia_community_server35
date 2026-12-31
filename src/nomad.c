@@ -709,8 +709,8 @@ void nomad_bet(int cn, struct nomad_data *dat, int co, int val, struct nomad_ppd
 
     if (ppd->open_bet) {
         d1 = ppd->open_roll1;
-        d2 = ppd->open_roll1;
-        d3 = ppd->open_roll1;
+        d2 = ppd->open_roll2;
+        d3 = ppd->open_roll3;
     } else {
         d1 = lucky_die(6, dat->dice_skill);
         d2 = lucky_die(6, dat->dice_skill);
