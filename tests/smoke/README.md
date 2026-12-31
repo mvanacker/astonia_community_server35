@@ -18,6 +18,8 @@ The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`
 
 Governor missions: Godtest gets the military record of a 3.5 save written into the database (save version 1 with a running mission), ends that mission for its share, takes a new one by typing it, slays a demon in Earth Pents and ends it early. Then the same for silver: he digs in the Mine until a wall holds some, at most 150 seconds (1 wall in 15 does, so now and then a run finds none and only checks the talking and the digging). Last, the same Governor in the dialogue window: taking and ending a mission by its choices alone.
 
+Area looting (docs/looting.md): Godtest kills the Mad Knights that come running, opens one of the bodies and empties three of them; the window has to go on with the next body each time.
+
 What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on and take it off.
 
 The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages.

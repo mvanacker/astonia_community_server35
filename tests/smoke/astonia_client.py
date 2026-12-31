@@ -307,6 +307,7 @@ class Client:
         self.exp = None
         self.hp = None
         self.items = {}
+        self.con_cnt = 0  # slots of the open body, chest or shop, 0: closed
         self.container = {}  # slot -> sprite of the open body, chest or shop
         self.citem = None  # item held on the mouse cursor: (sprite, flags) or None
         self.text = []
@@ -546,8 +547,10 @@ class Client:
                 self.container[buf[p + 1]] = sprite
             else:
                 self.container.pop(buf[p + 1], None)
-        elif c == SV_CONCNT and not buf[p + 1]:
-            self.container = {}
+        elif c == SV_CONCNT:
+            self.con_cnt = buf[p + 1]
+            if not self.con_cnt:
+                self.container = {}
         elif c == SV_SETCITEM:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None

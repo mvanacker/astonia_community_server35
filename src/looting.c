@@ -119,6 +119,26 @@ static int bodies_near(int cn, int x, int y, int *list, int max) {
     return cnt;
 }
 
+int loot_next_body(int cn, int x, int y) {
+    int list[MAXBODIES], n, cnt, nr = ch[cn].player;
+
+    if (!(ch[cn].flags & CF_PLAYER) || nr < 1 || nr >= MAXPLAYER || !player[nr] || player[nr]->client_version < EXT_PROTOCOL) return 0;
+    if (!(loot_flags(cn) & LOOT_AREA) || (map[x + y * MAXMAP].flags & MF_MOVEBLOCK)) return 0;
+
+    cnt = bodies_near(cn, x, y, list, MAXBODIES);
+    for (n = 0; n < cnt; n++)
+        if (list[n] == ch[cn].con_in) return list[n];
+
+    return cnt ? list[0] : 0;
+}
+
+// Where the player opened the window: the tile he faces, see use_item()
+static void open_place(int cn, int *x, int *y) {
+    if (!dx2offset(ch[cn].dir, x, y, NULL)) *x = *y = 0;
+    *x += ch[cn].x;
+    *y += ch[cn].y;
+}
+
 // The body the player has open, 0: none
 static int open_body(int cn) {
     int in = ch[cn].con_in;
@@ -128,11 +148,16 @@ static int open_body(int cn) {
 
 // All bodies whose things the player may reach for right now, the open one first
 static int bodies_open(int cn, int *list) {
-    int in = open_body(cn), cnt = 1;
+    int near[MAXBODIES], in = open_body(cn), n, cnt = 1, m, x, y;
 
     if (!in) return 0;
     list[0] = in;
-    if (loot_flags(cn) & LOOT_AREA) cnt += bodies_near(cn, it[in].x, it[in].y, list + 1, MAXBODIES - 1);
+    if (loot_flags(cn) & LOOT_AREA) {
+        open_place(cn, &x, &y); // still the reach of this tile, also when the window has gone on to another body
+        m = bodies_near(cn, x, y, near, MAXBODIES);
+        for (n = 0; n < m && cnt < MAXBODIES; n++)
+            if (near[n] != in) list[cnt++] = near[n];
+    }
 
     return cnt;
 }
@@ -269,12 +294,14 @@ static void send_places(int nr, int kind, int x, int y, const int *list, int cnt
 
 // The body on x,y if its things are within the player's reach now
 static int body_at(int cn, int x, int y) {
-    int list[MAXBODIES], i, cnt = bodies_open(cn, list);
+    int list[MAXBODIES], i, px, py, cnt = bodies_open(cn, list);
 
     for (i = 0; i < cnt; i++)
         if (it[list[i]].x == x && it[list[i]].y == y) return list[i];
 
-    return 0;
+    // clients name the body in the window by the place that was clicked
+    open_place(cn, &px, &py);
+    return cnt && x == px && y == py ? list[0] : 0;
 }
 
 static void take_one(int cn, struct loot_state *s, int body, int slot, int to_hand) {
