@@ -51,6 +51,10 @@ STYLES = {  # pull: guards within so many steps join; rest: hp, mana share befor
 }
 
 
+PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 is what /autopulse does, 6 brings mages up to a tenth more exp
+PULSE_KINDS = [f'{p} {x}' for p in ('pulse-', 'pulse', 'pulse+') for x in ('safe-8', 'safe-4', 'safe', 'bold', 'tough')]  # exprate_builds.py
+
+
 # ----- the rules -----
 def level_value(level): return (level + 1) ** 4 - level ** 4  # tool.c level_value
 
@@ -314,7 +318,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
         if p.cls == 'mage':
             cast = k.pulse_strength(s.get('pulse', 0), p.mana)
             gain = sum(d.hp for d in pulse_reach(s, cast, foes, now, 0.72, 0.95)) if p.mana > 1 else 0
-            if gain * 0.95 > k.pulse_cost(cast):  # drvlib.c fight_driver_pulse_value, what /autopulse does
+            if gain and gain * 0.95 + PULSE_WORTH > k.pulse_cost(cast):  # with 0 it is drvlib.c fight_driver_pulse_value, what /autopulse does
                 pact, base = 'pulse', 12
                 p.mana -= k.pulse_cost(cast)
             elif p.shield < p.maxshield * 0.4 and p.mana >= 8 and (p.shield < 6 or p.mana >= 14): pact, base = 'shield', 12
@@ -398,7 +402,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     guard, state, color = [call(rng, pent, kinds) for _ in range(n)], [0] * n, [rng.randint(1, 3) for _ in range(n)]  # state 1 active, 2 waits for reset
     purse, want, active, done = Purse(rng), solve_count(rng, a['online'], total), 0, 0
     t, solved_at, area_at, at, end = 0.0, -999, -999, 0, hours * 3600
-    r = dict(kills=0, demons=0, acts=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
+    r = dict(pulses=0, kills=0, demons=0, acts=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
              walk=0.0, wait=0.0, trip=0.0, uncapped=0)
     low, mission, day_solved, trip_due = [], None, -1, True
     if missions == 'linear' and not mission_level:
@@ -431,7 +435,8 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         sec = fight(p, foes, rng, a['dodge'], a['clear']) + a['loot'] * (len(groups) + 0.3 * (len(foes) - len(groups)))
         r['fight'] += sec
         r['acts'] += p.acts  # swings, spells and shields
-        p.acts = 0
+        r['pulses'] += p.pulsed  # demons slain by them
+        p.acts = p.pulsed = 0
         p.calm = -1e9  # nothing during the fight
         advance(sec)
         p.calm = a['loot']  # the last one is looted in peace
@@ -530,17 +535,18 @@ def allowed(style, r):
     return r['deaths'] <= 0.25
 
 
-def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=None, cap=None, moving=False, kinds=False):
-    """The build and pentagram level that pay most within the style; daring: the highest level he survives."""
+def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=None, cap=None, moving=False, kinds=False, several=None):
+    """The build and pentagram level that pay most within the style; daring: the highest level he survives.
+    several: only these kinds of builds, and all four that were looked at closely."""
     quick = []
-    for kind in STYLES[style]['kinds']:
+    for kind in several or STYLES[style]['kinds']:
         stats = BUILDS.get(f'{cls} {level} {gear} {kind}')
         if not stats: continue
         fails = 0
         for pent in pm.levels():
             d = demon_levels(pent)[0]
             if level < 90 and d + 10 < level: continue
-            if level >= 90 and (pent < 25 or pent % 2): continue  # where kills no longer pay, missions still do
+            if level >= 90 and (pent < 25 or pent % 2 and not several): continue  # where kills no longer pay, missions still do
             if style == 'prudent' and stats.get('immunity', 0) < dm.need_immunity(d + 1): continue
             r = simulate(cls, stats, level, pent, style, 1.0, None, 7, assume, cap, moving=moving, kinds=kinds)
             if not allowed(style, r):
@@ -555,7 +561,7 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
         r = simulate(cls, stats, level, pent, style, hours, missions, 1, assume, cap, moving=moving, kinds=kinds)
         if allowed(style, r): full.append(dict(r, kind=kind))
         if len(full) == (1 if style == 'daring' else 4): break
-    return max(full, key=lambda r: r['exp'], default=None)
+    return full if several else max(full, key=lambda r: r['exp'], default=None)
 
 
 def ceiling(level, pent, missions='linear'):
@@ -745,6 +751,35 @@ def lords(data, style, gear, runs=8):
         table(['level', 'class', 'demons', '50', '100', '200', '400'], rows)
 
 
+def compare_pulse(levels, style, gear, runs=16):
+    """Exp per hour in dense pents of a warrior, a mage without Pulse and one with it, each with the build and place that pay him most,
+    averaged over stretches of 8 hours; then the lord after 100 demons of his own level."""
+    rows = []
+    for level in levels:
+        row, base = [level], None
+        for cls, kinds in (('warrior', STYLES[style]['kinds']), ('mage', STYLES[style]['kinds']), ('mage', PULSE_KINDS)):
+            found = []
+            for r in best(cls, level, style, gear, 'linear', moving='short', kinds=True, several=kinds):
+                v = [simulate(cls, BUILDS[f'{cls} {level} {gear} {r["kind"]}'], level, r['pent'], style, missions='linear', seed=x, moving='short', kinds=True) for x in range(1, runs + 1)]
+                found.append(dict({n: sum(x[n] for x in v) / runs for n in ('exp', 'demon', 'deaths', 'demons', 'rest', 'fight', 'pulses')}, kind=r['kind']))
+            r = max(found, key=lambda r: r['exp'], default=None)
+            if not r:
+                row += ['-'] * 4
+                continue
+            build, sec, won = BUILDS[f'{cls} {level} {gear} {r["kind"]}'], 0, 0
+            for seed in range(40):
+                rng = random.Random(seed)
+                p = Player(cls, dict({'offense': 0, 'speed': 0}, **build), rng)
+                p.potion = ASSUME['potion'][0]
+                t, w = lord_fight(p, 100, max(MISSION_MIN, min(MISSION_MAX, level)), rng, LORD_DODGE[style], True)
+                sec, won = sec + t, won + w
+            base = base or r['exp']
+            row += [r['kind'] + (f" ({build['pulse']})" if r['kind'] in PULSE_KINDS else ''), round(r['demon']), f"{r['exp']:,.0f} ({r['exp'] / base * 100:.0f}%)", f'{sec / 40:.0f} s' + (f' {won * 100 // 40}%' if won < 40 else '')]
+            print('#', level, cls, r, flush=True)
+        rows.append(row)
+    table('level|warrior|demon|exp/h|lord|mage|demon|exp/h|lord|with Pulse|demon|exp/h|lord'.split('|'), rows)
+
+
 def compare_kinds(levels, style, gear):
     """Exp per hour with 3.5's one demon per pentagram and with dense pents, both with Astonia 4's regeneration and missions. Both may use every place best() finds under
     either rule; the average of 24 stretches of 8 hours decides, so chance doesn't look like a change. Then one group each."""
@@ -801,9 +836,9 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords'))
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'pulse'))
     ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
-    ap.add_argument('--level', type=int, choices=LEVELS)
+    ap.add_argument('--level', type=int, choices=(8,) + LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
     ap.add_argument('--gear', choices=('typical', 'max'), default='typical')
     ap.add_argument('--missions', choices=('day', 'free', 'linear'), default='day')
@@ -816,6 +851,7 @@ def main():
     elif a.cmd == 'show': show(json.load(open(a.file)))
     elif a.cmd == 'lords': lords(json.load(open(a.file)), a.style, a.gear)
     elif a.cmd == 'regen': compare([a.level] if a.level else (10, 25, 50, 70, 90), a.style, a.gear)
+    elif a.cmd == 'pulse': compare_pulse([a.level] if a.level else (8,) + LEVELS[:-2], a.style, a.gear)
     elif a.cmd == 'kinds': compare_kinds([a.level] if a.level else LEVELS[:-3], a.style, a.gear)
     elif not a.level: ap.error('--level is needed')
     else: (one if a.cmd == 'one' else sweep)(a)

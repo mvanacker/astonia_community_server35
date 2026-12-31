@@ -78,7 +78,7 @@ Mages and Seyan'Du have the skill Pulse again (`src/pulse.h`, `docs/pentagram_qu
 | Effect 22, `cef_pulseback` (`nr`, `type`, `cn`, `x`, `y`) | life drawn from the slain character `cn` to the caster on tile `x`, `y`, 7 ticks. One for each demon it slew: the sign that it worked |
 | Settings | text commands `/autopulse` (cast by itself whenever it brings more mana than it costs) and `/nopulse` (not while the lost connection fights on) |
 
-Useful on the action bar: it reaches demons within 2 tiles (a square) that have at most 75% of their life left, and slays those with less than its power. Power in points of life = strength x (100 + 4 x (Pulse - Immunity)) / 1000, at least a tenth of the strength / 10, where strength is Pulse, or 8 x mana if that is less. It costs strength / 8 mana.
+Useful on the action bar: it reaches demons within 2 tiles (a square) that have at most 75% of their life left, and slays those with less than its power. Power in points of life = strength x (100 + 4 x (Pulse - Immunity)) / 1000, at least strength / 100, where strength is Pulse, or 8 x mana if that is less. It costs strength / 8 mana.
 
 ### `EXT_SV_COMBAT` (7): in combat
 

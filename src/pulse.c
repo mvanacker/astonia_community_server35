@@ -7,8 +7,8 @@
 #include "server.h"
 #include "pulse.h"
 
-int pulse_works_on(int demon, int player) {
-    if (demon) return 1;
+int pulse_works_on(int dense_demon, int player) {
+    if (dense_demon) return 1;
     return PULSE_ELSEWHERE > (player ? 1 : 0);
 }
 

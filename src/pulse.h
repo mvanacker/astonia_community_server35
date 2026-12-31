@@ -29,8 +29,8 @@
 // too, 2: players too, as in Astonia 3
 #define PULSE_ELSEWHERE 0
 
-// demon: one of dense pentagrams, player: a player
-int pulse_works_on(int demon, int player);
+// dense_demon: one of dense pentagrams, player: a player
+int pulse_works_on(int dense_demon, int player);
 
 // Strength of a spell cast with this Pulse and mana
 int pulse_strength(int skill, int mana);
