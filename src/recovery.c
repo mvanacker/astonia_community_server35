@@ -26,6 +26,7 @@
 #include "tool.h"
 #include "recoveryrule.h"
 #include "recovery.h"
+#include "econ.h"
 
 #define SHORT_LIST 10 // entries /recover shows, the rest with "/recover list"
 #define LOOK_TEXT 4000 // ITEMDESC number of look answers, plus what the client sent (0 to 999)
@@ -119,10 +120,11 @@ static int take_back(int cn, struct recovery_ppd *ppd, const int *ids, int cnt, 
         ch[cn].item[n] = in[i];
         it[in[i]].carried = cn;
         if (it[in[i]].driver) call_item(it[in[i]].driver, in[i], 0, ticker + 1); // as at login
+        econ_item(cn, ECON_JUNK, in[i], 1);
         dlog(cn, in[i], "recovered %s (%s), destroyed %d minutes ago", it[in[i]].name, it[in[i]].description, (time_now - ppd->slot[slots[i]].time) / 60);
     }
     if (*price) {
-        take_money(cn, *price);
+        take_money_for(cn, *price, ECON_JUNK);
         stats_update(cn, 0, -*price);
     }
     recovery_done(ppd, slots, cnt, time_now);

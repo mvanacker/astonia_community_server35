@@ -26,6 +26,7 @@
 #include "chat.h"
 #include "database.h"
 #include "classpick.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -305,6 +306,7 @@ static int enter_test(int cn, int class) {
     if (n == ARRAYSIZE(room_start)) {
         log_char(cn, LOG_SYSTEM, 0, "Sorry, the gatekeeper is busy at the moment. Please come back later.");
         ch[cn].gold += 100 * 100;
+        econ_gold(cn, ECON_FEE, 100 * 100);
         return 1;
     }
 

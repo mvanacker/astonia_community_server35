@@ -1,0 +1,650 @@
+/*
+ * Places where gold or items were doubled or lost (docs/economy.md), in the
+ * real server: everything the Makefile links, on an empty map, with the real
+ * drivers. The database is a list of the queries that were sent and a few
+ * canned answers. Built by tests/unit/economy_test.sh, needs a finished `make`.
+ */
+
+#include <dlfcn.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <zlib.h>
+#include <mysql/mysql.h>
+
+#include "server.h"
+#include "act.h"
+#include "clan.h"
+#include "command.h"
+#include "container.h"
+#include "create.h"
+#include "database.h"
+#include "date.h"
+#include "death.h"
+#include "depot.h"
+#include "direction.h"
+#include "do.h"
+#include "drdata.h"
+#include "drvlib.h"
+#include "econ.h"
+#include "effect.h"
+#include "item_id.h"
+#include "libload.h"
+#include "log.h"
+#include "los.h"
+#include "map.h"
+#include "mem.h"
+#include "misc_ppd.h"
+#include "nomad_ppd.h"
+#include "notify.h"
+#include "path.h"
+#include "player.h"
+#include "save.h"
+#include "sector.h"
+#include "store.h"
+#include "timer.h"
+#include "tool.h"
+
+extern int maxchars, maxitem, maxeffect;
+extern struct clan clan[];
+extern struct player **player;
+extern int this_clan_changed[];
+int init_container(void);
+int init_prof(void);
+int init_store(void);
+int die_char(int cn, int co, int ispk);
+void cmd_logout(int cn);
+void shutdown_save(void);
+
+static int failures, checks;
+static const char *where = "";
+
+static void check(int ok, const char *what) {
+    checks++;
+    if (ok) return;
+    failures++;
+    printf("FAIL %s: %s\n", where, what);
+}
+
+// ----- the database -----
+
+#define MAXSENT 256
+static char *sent[MAXSENT]; // the start of every query
+static int sent_cnt;
+
+struct answer { // to a query: one row or none
+    int rows;
+    char *data[16];
+    unsigned long len[16];
+    char number[2][16];
+};
+static struct answer now;
+
+static struct character db_chr; // the row of table chars
+static int db_current; // its current_area
+static struct item db_grave; // the row of table graves
+static int db_has_grave;
+
+static int asked(const char *start) {
+    int n, cnt = 0;
+
+    for (n = 0; n < sent_cnt; n++) cnt += !strncmp(sent[n], start, strlen(start));
+    return cnt;
+}
+
+static void col(int n, const char *text) {
+    now.data[n] = (char *)text;
+    now.len[n] = text ? strlen(text) : 0;
+}
+
+int __wrap_mysql_query(MYSQL *my, const char *q) {
+    if (sent_cnt < MAXSENT) sent[sent_cnt++] = strndup(q, 300);
+    memset(&now, 0, sizeof(now));
+
+    if (!strncmp(q, "select count(*)", 15)) {
+        col(0, "0");
+        now.rows = 1;
+    } else if (!strncmp(q, "select ID,server,port", 21)) { // the areas: this one, mirror 1
+        snprintf(now.number[0], sizeof(now.number[0]), "%d", areaID);
+        snprintf(now.number[1], sizeof(now.number[1]), "%d", time_now);
+        col(0, now.number[0]), col(1, "1"), col(2, "1"), col(3, now.number[1]), col(4, "1"), col(5, "0");
+        now.rows = 1;
+    } else if (!strncmp(q, "select sID,chr", 14)) {
+        snprintf(now.number[0], sizeof(now.number[0]), "%d", areaID);
+        snprintf(now.number[1], sizeof(now.number[1]), "%d", SAVE_VERSION);
+        col(0, "77"), col(2, "none"), col(3, "Testman"), col(4, db_current ? now.number[0] : "0"), col(5, now.number[0]), col(6, "4711"), col(7, "none");
+        col(8, "1"), col(9, "1"), col(10, "0"), col(11, "0"), col(12, now.number[1]);
+        now.data[1] = (char *)&db_chr;
+        now.len[1] = sizeof(db_chr);
+        now.rows = 1;
+    } else if (!strncmp(q, "select password", 15)) {
+        col(0, "x"), col(1, "N"), col(2, "0"), col(3, "0"), col(4, "Logged"), col(5, "0");
+        now.rows = 1;
+    } else if (!strncmp(q, "select data,area", 16)) { // nobody has the depot
+        col(1, "-1"), col(2, "-1"), col(3, "-1");
+        now.rows = 1;
+    } else if (!strncmp(q, "select ID,item", 14) && db_has_grave) {
+        snprintf(now.number[0], sizeof(now.number[0]), "%d", SAVE_VERSION);
+        col(0, "1"), col(2, now.number[0]);
+        now.data[1] = (char *)&db_grave;
+        now.len[1] = sizeof(db_grave);
+        now.rows = 1;
+    }
+    return 0;
+}
+MYSQL_RES *__wrap_mysql_store_result(MYSQL *my) {
+    static struct answer answers[64]; // more than are read at the same time
+    static int next;
+    struct answer *a = answers + next++ % 64;
+    int n;
+
+    *a = now;
+    for (n = 0; n < 16; n++) // the numbers live in the answer itself
+        if (a->data[n] == now.number[0] || a->data[n] == now.number[1]) a->data[n] += (char *)a - (char *)&now;
+    return (MYSQL_RES *)a;
+}
+void __wrap_mysql_free_result(MYSQL_RES *res) {}
+MYSQL_ROW __wrap_mysql_fetch_row(MYSQL_RES *res) {
+    struct answer *a = (struct answer *)res;
+
+    return a->rows > 0 && a->rows-- ? a->data : NULL;
+}
+unsigned long *__wrap_mysql_fetch_lengths(MYSQL_RES *res) { return ((struct answer *)res)->len; }
+my_ulonglong __wrap_mysql_num_rows(MYSQL_RES *res) { return ((struct answer *)res)->rows; }
+my_ulonglong __wrap_mysql_affected_rows(MYSQL *my) { return 1; }
+unsigned int __wrap_mysql_errno(MYSQL *my) { return 0; }
+const char *__wrap_mysql_error(MYSQL *my) { return ""; }
+unsigned long __wrap_mysql_real_escape_string(MYSQL *my, char *to, const char *from, unsigned long len) {
+    strcpy(to, "data");
+    return 4;
+}
+int __wrap_argon2id_verify_password(const char *stored, const char *pass, const char *pepper) { return 1; }
+
+// everything that waits for the database thread, there is none here
+static void db_run(void) { tick_login(); }
+
+// ----- who left, and with what -----
+
+static int left_cnt, left_items, left_gold;
+
+static int carries(int cn) {
+    int n, cnt = ch[cn].citem != 0;
+
+    for (n = 0; n < INVENTORYSIZE; n++) cnt += ch[cn].item[n] != 0;
+    return cnt;
+}
+
+void __wrap_tel_leave(int cn) {
+    left_cnt++;
+    left_gold = ch[cn].gold;
+    left_items = carries(cn);
+}
+
+// ----- what the telemetry and the players are told -----
+
+static char told[32][300];
+static int told_cnt;
+
+static void tell(const char *start, const char *format, va_list args) {
+    int len;
+
+    if (told_cnt == ARRAYSIZE(told)) return;
+    len = snprintf(told[told_cnt], sizeof(told[0]), "%s ", start);
+    vsnprintf(told[told_cnt++] + len, sizeof(told[0]) - len, format, args);
+}
+
+void __wrap_tel(const char *event, const char *format, ...) {
+    va_list args;
+
+    va_start(args, format);
+    tell(event, format, args);
+    va_end(args);
+}
+
+int __wrap_log_char(int cn, int type, int dat, const char *format, ...) {
+    va_list args;
+
+    va_start(args, format);
+    tell("log", format, args);
+    va_end(args);
+    return 1;
+}
+
+static int was_told(const char *text) {
+    int n;
+
+    for (n = 0; n < told_cnt; n++)
+        if (strstr(told[n], text)) return 1;
+    return 0;
+}
+
+// ----- the world -----
+
+static int player_at(int x, int y) {
+    static int ID = 5000;
+    int cn = create_char("new_warrior_m", 0);
+
+    if (!cn) {
+        printf("FAIL no template for a player\n");
+        exit(1);
+    }
+    ch[cn].flags |= CF_USED | CF_ALIVE | CF_PLAYER;
+    ch[cn].ID = ch[cn].sID = ID++;
+    snprintf(ch[cn].name, sizeof(ch[cn].name), "Player");
+    ch[cn].level = 20;
+    ch[cn].exp = ch[cn].exp_used = 200000;
+    ch[cn].resta = areaID + 1; // dying and leaving send him away from here
+    ch[cn].restx = ch[cn].resty = 10;
+    ch[cn].mirror = 1;
+    set_data(cn, DRD_MISC_PPD, sizeof(struct misc_ppd)); // nobody is saved without data of his own
+    update_char(cn);
+    ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
+    if (!drop_char(cn, x, y, 0)) {
+        printf("FAIL no room for a player at %d,%d\n", x, y);
+        exit(1);
+    }
+    return cn;
+}
+
+static int npc_at(int x, int y, int driver) {
+    int cn = player_at(x, y);
+
+    ch[cn].flags &= ~CF_PLAYER;
+    ch[cn].driver = driver;
+    return cn;
+}
+
+static int give(int cn, const char *item) {
+    int in = create_item((char *)item);
+
+    if (!in || !give_char_item(cn, in)) {
+        printf("FAIL could not give %s\n", item);
+        exit(1);
+    }
+    return in;
+}
+
+static void fill(int cn) {
+    int n;
+
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (ch[cn].item[n]) continue;
+        it[ch[cn].item[n] = create_item("torch")].carried = cn;
+    }
+    if (!ch[cn].citem) it[ch[cn].citem = create_item("torch")].carried = cn;
+}
+
+static int items(void) {
+    int n, cnt = 0;
+
+    for (n = 1; n < MAXITEM; n++) cnt += it[n].flags != 0;
+    return cnt;
+}
+
+static void begin(const char *name) {
+    int n, next;
+
+    where = name;
+    for (n = getfirst_char(); n; n = next) {
+        next = getnext_char(n);
+        remove_destroy_char(n);
+    }
+    for (n = 1; n < MAXITEM; n++) {
+        if (!it[n].flags) continue;
+        remove_item(n);
+        destroy_item(n);
+    }
+    for (n = 0; n < MAXMAP * MAXMAP; n++) map[n].flags = 0;
+    db_run();
+    sent_cnt = left_cnt = told_cnt = 0;
+    ticker += 100;
+}
+
+// ----- the tests -----
+
+// Gold out of the clan bank and into a purse, and the server goes down right after.
+static void clan_bank(void) {
+    begin("clan bank at a shutdown");
+    areaID = 13;
+    found_clan("Testers", 0, 3);
+    this_clan_changed[3] = 0;
+    clan[3].depot.money = 1000;
+
+    clan_money_change(3, -400, 0);
+    shutdown_save();
+    db_run();
+    check(asked("update clans set") == 1, "the clan is saved too");
+    areaID = 40;
+}
+
+static void body_at_shutdown(void) {
+    int cn, in;
+
+    begin("body at a shutdown");
+    cn = player_at(30, 30);
+    in = give(cn, "torch");
+    ch[cn].gold = 12345;
+    die_char(cn, 0, 0);
+    check(it[in].flags && it[in].contained, "his things lie in the body");
+    shutdown_save();
+    db_run();
+    check(asked("insert into graves") >= 2, "the grave keeper has the torch and the gold");
+}
+
+static void clubmaster(void) {
+    int cn, co, other, in, theirs, n;
+
+    begin("a gift to the clubmaster");
+    cn = npc_at(30, 30, CDR_CLUBMASTER);
+    co = player_at(31, 30);
+    other = player_at(33, 33);
+
+    // an item of somebody else whose number is that of the player
+    it[co] = it[theirs = create_item("torch")];
+    free_item(theirs);
+    theirs = co;
+    ch[other].item[40] = theirs;
+    it[theirs].carried = other;
+
+    in = create_item("torch");
+    ch[cn].citem = in;
+    it[in].carried = cn;
+    notify_char(cn, NT_GIVE, co, 0, 0);
+    for (n = 0; n < 3; n++) char_driver(CDR_CLUBMASTER, CDT_DRIVER, cn, 0, 0);
+
+    check(it[in].flags && it[in].carried == co && !ch[cn].citem, "he gives it back");
+    check(it[theirs].carried == other, "and leaves the things of others alone");
+}
+
+static void clan_vault(void) {
+    int cn, co, theirs, other;
+
+    begin("a jewel for a full backpack");
+    cn = npc_at(5, 5, CDR_CLANVAULT);
+    co = player_at(31, 30);
+    other = player_at(33, 33);
+    found_clan("Raided", 0, 1);
+    found_clan("Raiders", 0, 2);
+    clan[1].treasure.jewels = clan[2].treasure.jewels = 500;
+    ch[co].clan = 2;
+    ch[co].clan_serial = clan_serial(2);
+    fill(co);
+
+    it[co] = it[theirs = create_item("torch")];
+    free_item(theirs);
+    ch[other].item[40] = co;
+    it[co].carried = other;
+
+    char_driver(CDR_CLANVAULT, CDT_DEAD, cn, co, 0);
+    check(clan[1].treasure.jewels < 500, "the vault was robbed");
+    check(it[co].flags != 0, "the things of others stay in the world");
+}
+
+static void shop(void) {
+    int cn, co, before;
+
+    begin("a shop and a player who can't carry");
+    cn = npc_at(30, 30, 0);
+    co = player_at(31, 30);
+    give(cn, "torch");
+    check(create_store(cn, 0), "it opens");
+    ch[co].gold = 100000;
+    store[ch[cn].store]->ware[0].item.flags |= IF_BONDTAKE; // for somebody else
+    before = items();
+    check(!sell(cn, co, 0), "no deal");
+    check(items() == before, "nothing left over");
+    check(ch[co].gold == 100000, "nothing paid");
+}
+
+static void no_room_for_a_body(void) {
+    int cn, before, n, x, y;
+
+    begin("no room for a body");
+    cn = player_at(30, 30);
+    give(cn, "torch");
+    for (n = 0; n < 12 && ch[cn].item[n]; n++);
+    it[ch[cn].item[n] = create_item("torch")].carried = cn;
+    ch[cn].gold = 12345;
+    before = carries(cn);
+    for (y = 20; y < 41; y++)
+        for (x = 20; x < 41; x++) map[x + y * MAXMAP].flags |= MF_MOVEBLOCK;
+    die_char(cn, 0, 0);
+    check(left_cnt == 1, "he is saved and leaves for his rest point");
+    check(left_items == before && left_gold == 12345, "with his things and his gold");
+}
+
+// A character without a single item: packing nothing wrote over the stack and took the area server down.
+static void naked(void) {
+    int cn, n;
+
+    begin("a character who carries nothing");
+    cn = player_at(30, 30);
+    for (n = 0; n < INVENTORYSIZE; n++) {
+        if (!ch[cn].item[n]) continue;
+        destroy_item(ch[cn].item[n]);
+        ch[cn].item[n] = 0;
+    }
+    check(save_char(cn, 0), "he can be saved");
+    db_run();
+    check(asked("update chars set chr=") == 1, "and is");
+}
+
+static void logout_dying(void) {
+    int cn;
+
+    begin("/logout while dying");
+    cn = player_at(30, 30);
+    map[30 + 30 * MAXMAP].flags |= MF_RESTAREA;
+    ch[cn].flags |= CF_DEAD;
+    cmd_logout(cn);
+    check(ch[cn].flags & CF_DEAD, "he stays to die");
+    ch[cn].flags &= ~CF_DEAD;
+    cmd_logout(cn);
+    check(!ch[cn].flags, "the living may go");
+}
+
+static void login(void) {
+    memset(&db_chr, 0, sizeof(db_chr));
+    db_chr.flags = CF_PLAYER | CF_WARRIOR | CF_MALE;
+    call_area_load();
+    db_run();
+    sent_cnt = 0;
+}
+
+static void reconnect(void) {
+    int cn, got, area, mirror, ID;
+
+    begin("back after a lost connection");
+    login();
+    cn = player_at(30, 30);
+    ch[cn].ID = 4711;
+    ch[cn].driver = CDR_LOSTCON;
+    db_current = 1;
+    db_has_grave = 1;
+    db_grave.flags = IF_USED | IF_TAKE;
+
+    check(!find_login("Testman", "secret", &area, &got, &mirror, &ID, 1, NULL), "wait");
+    db_run();
+    check(find_login("Testman", "secret", &area, &got, &mirror, &ID, 1, NULL) == 1 && got == cn, "he gets his character");
+    check(!asked("update depot set area=40"), "the depot isn't taken for a character that doesn't get it");
+    check(!asked("delete from graves"), "the grave keeper keeps his things");
+    db_current = db_has_grave = 0;
+}
+
+static void login_nobody_waits_for(void) {
+    int cn, area, mirror, ID;
+
+    begin("gone before the login is done");
+    login();
+    db_has_grave = 1;
+    db_grave.flags = IF_USED | IF_TAKE;
+    check(!find_login("Testman", "secret", &area, &cn, &mirror, &ID, 1, NULL), "wait");
+    db_run();
+    check(asked("update depot set area=40") == 1 && asked("delete from graves") == 1, "the depot is his, with what lay in the grave");
+    sent_cnt = 0;
+
+    ticker += 10;
+    find_login("Somebody", "secret", &area, &cn, &mirror, &ID, 1, NULL);
+    db_run();
+    check(asked("update depot set data=\"data\",area=-1") == 1, "the depot is saved and free again");
+    check(asked("update chars set chr=") == 1, "and the character");
+    db_has_grave = 0;
+}
+
+// The nomad remembers a high throw when the player walks away from it.
+static void dice(void) {
+    struct {
+        int nr, dice_skill, min_bet, max_bet, lasttalk, play_with, play_timer, bet, my_throw, max_loss;
+    } dat = {1, 5, 25, 200, 0, 0, 0, 0, 0, 2000}; // struct nomad_data
+    void (*bet)(int, void *, int, int, struct nomad_ppd *, int);
+    struct nomad_ppd ppd;
+    int cn, co, in, n, sum, wrong = 0, seen = 0;
+    void *lib;
+
+    begin("dice with a nomad");
+    lib = dlopen("runtime/19/nomad.dll", RTLD_NOW);
+    if (!lib || !(bet = (void (*)(int, void *, int, int, struct nomad_ppd *, int))dlsym(lib, "nomad_bet"))) {
+        check(0, "no nomad.dll");
+        return;
+    }
+    cn = npc_at(30, 30, 0);
+    co = player_at(31, 30);
+    in = ch[co].item[40] = create_item("salt");
+    it[in].carried = co;
+    *(unsigned int *)it[in].drdata = 1000;
+
+    for (n = 0; n < 200; n++) {
+        memset(&ppd, 0, sizeof(ppd));
+        dat.play_with = 0;
+        bet(cn, &dat, co, 100, &ppd, 1);
+        if (!ppd.open_bet) continue;
+        seen++;
+        sum = dat.my_throw;
+        dat.play_with = 0; // the player walks away and comes back
+        bet(cn, &dat, co, 200, &ppd, 1);
+        wrong += dat.my_throw != sum;
+    }
+    check(seen > 20, "he throws high now and then");
+    check(!wrong, "the throw is the one the player walked away from");
+}
+
+static void econ(void) {
+    int cn, body, in, money;
+
+    begin("economy telemetry");
+    econ_flush(); // what the other tests moved
+    told_cnt = 0;
+
+    cn = player_at(30, 30);
+    ch[cn].level = 25;
+    ch[cn].gold = 0;
+    give_money(cn, 5000, "a quest");
+    give_money(cn, 700, "a quest");
+    take_money(cn, 1700);
+    check(!told_cnt || !was_told("gold "), "nothing is written while it happens");
+    econ_flush();
+    check(was_told("gold src=quest lvl=20 n=2 in=5700 out=0"), "rewards by level");
+    check(was_told("gold src=fee lvl=20 n=1 in=0 out=1700"), "fees");
+    told_cnt = 0;
+    econ_flush();
+    check(!told_cnt, "a quiet time writes nothing");
+
+    give_money(cn, ECON_BIG, "a quest");
+    check(was_told("biggold id=") && was_told("src=quest amount=100000"), "a big sum has its own line");
+    econ_flush();
+    told_cnt = 0;
+
+    // out of a monster's body, back into it, and out again
+    in = create_item("torch");
+    it[in].value = ECON_ITEM;
+    money = create_money_item(300);
+    body = create_item("dead_body");
+    check(set_item_map(body, 31, 30) && create_item_container(body), "a body");
+    add_item_container(it[body].content, money, 0);
+    add_item_container(it[body].content, in, 1);
+    ch[cn].con_in = body;
+    ch[cn].dir = DX_RIGHT;
+    container(cn, 0, 1, 0);
+    container(cn, 0, 1, 0);
+    container(cn, 0, 1, 0);
+    econ_flush();
+    check(was_told("gold src=loot lvl=20 n=3 in=600 out=300"), "loot, and what is put back");
+    ch[cn].citem = 0;
+    destroy_item(money);
+    told_cnt = 0;
+    container(cn, 1, 1, 0);
+    check(was_told("src=loot act=new value=10000"), "a valuable item");
+
+    it[money = create_money_item(300)].flags |= IF_USED;
+    ch[cn].citem = 0;
+    told_cnt = 0;
+    it[body].flags |= IF_PLAYERBODY;
+    add_item_container(it[body].content, money, 0);
+    container(cn, 0, 1, 0);
+    econ_flush();
+    check(!was_told("gold "), "a player's own things in his grave are nothing new");
+
+    ch[cn].flags &= ~CF_PLAYER;
+    give_money(cn, 5000, "an NPC");
+    ch[cn].flags |= CF_PLAYER | CF_GOD;
+    give_money(cn, 5000, "a god");
+    econ_flush();
+    check(!was_told("src=quest") && was_told("src=god lvl=20 n=1 in=5000"), "NPCs don't count, staff apart");
+}
+
+static void deaths_are_private(void) {
+    int cn, co;
+
+    begin("who sees how often somebody died");
+    cn = player_at(30, 30);
+    co = player_at(31, 30);
+    ch[co].deaths = 17;
+
+    look_char(cn, co);
+    check(was_told("Player (20)") && !was_told("17"), "not another player");
+    check(!was_told("saves") && !was_told("was saved"), "nor how often he was saved");
+    look_char(co, co);
+    check(was_told("died 17 times"), "he himself");
+    told_cnt = 0;
+    ch[cn].flags |= CF_STAFF;
+    look_char(cn, co);
+    check(was_told("died 17 times"), "staff");
+}
+
+int main(void) {
+    maxchars = 384;
+    maxitem = 20480;
+    maxeffect = 1024;
+    areaID = 40;
+    areaM = 1;
+    multi = 0;
+    srand(1);
+    ticker = 100000;
+    time_now = realtime = time(NULL);
+
+    if (!init_mem() || !init_prof() || !init_log() || !init_sector() || !init_los() || !init_timer() || !init_notify() || !init_create() || !init_lib() || !init_path() || !init_effect() || !init_container() || !init_store()) {
+        printf("FAIL the world didn't start\n");
+        return 1;
+    }
+
+    player = xcalloc(sizeof(struct player *) * MAXPLAYER, IM_BASE); // nobody is connected
+
+    clan_bank();
+    body_at_shutdown();
+    clubmaster();
+    clan_vault();
+    shop();
+    no_room_for_a_body();
+    naked();
+    logout_dying();
+    reconnect();
+    login_nobody_waits_for();
+    dice();
+    econ();
+    deaths_are_private();
+
+    printf("economy: %d of %d checks passed\n", checks - failures, checks);
+    return failures != 0;
+}

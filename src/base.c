@@ -43,6 +43,7 @@
 #include "note.h"
 #include "preconnect.h"
 #include "classfight.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -1982,7 +1983,7 @@ void randchest_driver(int in, int cn) {
 
     if (!in2) {
         amount = (RANDOM(it[in].drdata[0]) + 1) * (RANDOM(it[in].drdata[0]) + 1) * 4;
-        in2 = create_money_item(amount);
+        in2 = create_reward_item(cn, amount, ECON_CHEST);
         if (!in2) { // should never happen
             log_char(cn, LOG_SYSTEM, 0, "You didn't find anything.");
             return;
@@ -2418,31 +2419,31 @@ void spade(int in, int cn) {
         switch (ppd->forestbran_done) {
         case 0:
             if (ch[cn].x == 83 && ch[cn].y == 127) {
-                in2 = create_money_item(250 * 100 + RANDOM(250 * 100));
+                in2 = create_reward_item(cn, 250 * 100 + RANDOM(250 * 100), ECON_CHEST);
                 ppd->forestbran_done++;
             }
             break;
         case 1:
             if (ch[cn].x == 94 && ch[cn].y == 222) {
-                in2 = create_money_item(250 * 100 + RANDOM(250 * 100));
+                in2 = create_reward_item(cn, 250 * 100 + RANDOM(250 * 100), ECON_CHEST);
                 ppd->forestbran_done++;
             }
             break;
         case 2:
             if (ch[cn].x == 214 && ch[cn].y == 136) {
-                in2 = create_money_item(250 * 100 + RANDOM(250 * 100));
+                in2 = create_reward_item(cn, 250 * 100 + RANDOM(250 * 100), ECON_CHEST);
                 ppd->forestbran_done++;
             }
             break;
         case 3:
             if (ch[cn].x == 185 && ch[cn].y == 22) {
-                in2 = create_money_item(250 * 100 + RANDOM(250 * 100));
+                in2 = create_reward_item(cn, 250 * 100 + RANDOM(250 * 100), ECON_CHEST);
                 ppd->forestbran_done++;
             }
             break;
         case 4:
             if (ch[cn].x == 165 && ch[cn].y == 79) {
-                in2 = create_money_item(250 * 100 + RANDOM(250 * 100));
+                in2 = create_reward_item(cn, 250 * 100 + RANDOM(250 * 100), ECON_CHEST);
                 ppd->forestbran_done++;
             }
             break;
