@@ -43,6 +43,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 9 | `EXT_SV_DIALOG`: dialogue window: a page, or close it | |
 | 11 | `EXT_SV_RECOVERY`: destroyed items that can be taken back (see docs/recovery.md) | |
 | 10 | `EXT_SV_PARTY`: the party's members and invitations | |
+| 12 | | `EXT_CL_CLASS`: class skills: pick, change, use |
+| 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -93,6 +95,24 @@ Member record, 18 bytes:
 | 17 | 1 | spare |
 
 Near means in the same area and mirror and at most 40 tiles away. hp and mana of members in other areas are up to 2 seconds old.
+
+### Class picks (`EXT_SV_CLASS` 15, `EXT_CL_CLASS` 12)
+
+Which class skills a character chose and may choose (`docs/classes.md`). Nothing is sent while the picks are switched off on the server. Values are little-endian; skills are the numbers of `src/server.h` (20 Warcry, 28 Heal, 29 Freeze, 31 Lightning, 32 Fire, 41 Whirlwind, 42 Charge, 43 Battle Standard). The first byte of the payload is the kind.
+
+| `EXT_SV_CLASS` kind | Payload after the kind |
+|---|---|
+| 1 state | flags u8 (1: picks are on, 2: the character was made before them and has every skill of 3.5), picks open now among the warrior's skills u8, among the mage's u8, price of the next change in demon essences u8, count u8, then per skill: skill u8, pool u8 (0 warrior, 1 mage), chosen u8, raised value u8, total value u16. After every login and area change, every pick or change, and at level 10 |
+| 2 fight | what the standard he stands near adds u8 (0: none), ticks until the next Charge u16, until the next Battle Standard u16. When one of them starts; count down yourself |
+
+| `EXT_CL_CLASS` kind | Payload after the kind |
+|---|---|
+| 1 ask | none, answered by a state |
+| 2 pick | skill u8 |
+| 3 change | skill given up u8, skill learned u8. Only near the trainer, Maren in Aston |
+| 4 use | skill u8 (Whirlwind, Charge, Battle Standard, or Freeze for a Frostbolt), character number u16 as in the map, 0: whoever he fights or is nearest |
+
+The answers in words come as normal text. All of it can also be typed (`/class`, `/whirlwind`, ...), so older clients can play. Such a client sees the actions it knows: Whirlwind and Charge as blows, planting as using, a Frostbolt as a fireball.
 
 ### `EXT_SV_INTENT` (2): enemy intent
 

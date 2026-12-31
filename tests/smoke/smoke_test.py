@@ -148,6 +148,12 @@ def class_picks():
         c.pump(1.0)
         return c
 
+    def leave(c):
+        """From a blue square, for elsewhere he stays in the world for a while and the next login finds him as he was."""
+        c.say("/goto 126 179 1")
+        c.pump(1.0)
+        check("blue square" not in str(logout(c)) and not any("not on a blue square" in x for x in c.text[-3:]), "leaves from a blue square")
+
     def state(c):
         """(flags, {skill: raised if chosen else None}) from the latest EXT_SV_CLASS 1"""
         got = [p for sub, p in c.ext if sub == ac.EXT_SV_CLASS and p[0] == 1]
@@ -223,6 +229,7 @@ def class_picks():
     p.say("/goto 132 172 3")
     p.wait_for(lambda: p.login_done and (p.x, p.y) == (132, 172), 30)
     p.pump(1.0)
+    p.wait_for(lambda: p.combat() == 0, 15)  # Maren wants him calm
     ask(p, "change charge to fireball", "not a skill thy class can choose", "Maren refuses a mage's skill")
     exp = p.values.get(V_CHARGE)
     ask(p, "change charge to battle standard", "forgotten Charge and learned Battle Standard", "Maren changes Charge")
@@ -236,10 +243,10 @@ def class_picks():
         p.say("/standard")
         check(p.wait_for(lambda: p.find_character("Battle Standard"), 5), "plants a standard (%r)" % p.text[-3:])
         check(p.wait_for(lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and d[1] > 0], 3), "and is stronger beside it")
-    logout(p)
+    leave(p)
     p = enter("Picktest")
     check(state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: 1, V_CHARGE: None, V_BANNER: exp}), "the choice survives a new login (%r)" % (state(p),))
-    logout(p)
+    leave(p)
 
     m = enter("Bolttest")
     check(hears(m, "Thou mayest choose a mage skill: Lightning, Fire, Freeze, Heal"), "a new mage is asked to choose (%r)" % m.text[-3:])
@@ -248,14 +255,14 @@ def class_picks():
     m.say("/immortal")
     cn = bear(m)
     if check(cn, "goes to a Baby Bear"): hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
-    logout(m)
+    leave(m)
 
     p = enter("Picktest")
     ask(p, "/classpicks off", "Class picks are off in area 1", "switched off again")
-    logout(p)
+    leave(p)
     p = enter("Picktest")
     check(state(p) is None and p.values.get(V_WARCRY) == 1 and not p.values.get(V_WHIRLWIND) and not p.values.get(V_BANNER), "with the switch off the warrior is one of 3.5: Warcry %s, Whirlwind %s, Standard %s" % tuple(p.values.get(v) for v in (V_WARCRY, V_WHIRLWIND, V_BANNER)))
-    logout(p)
+    leave(p)
 
 
 def missions():

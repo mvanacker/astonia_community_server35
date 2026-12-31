@@ -16,6 +16,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `move_wait` | a player's walk starts after a move command | `id ticks` (ticks the command waited for the previous action, usually the 4-tick idle, to end) |
 | `bot_suspect` | a player shows signs of a bot (botcheck.c), at most every 10 minutes unless a new sign appears | `id timing path marathon` (0/1 each), `gap_mean` (ticks), `gap_cv` (spread of the gaps, permille of the mean), `distinct` (permille of the last 256 moves that went to a new tile), `active_min`. Staff see the same with `/suspects`. Nobody is punished automatically |
 | `mission` | the governor pays for a mission, finished or ended early | `id lvl`, `type` (demons or silver), `demon` (level of the demons or of the part of the Mine), `done count` (slain or units dug, agreed), `secs` (since it was taken, -1 unknown), `exp pts pay` (silver) |
+| `classpick` | a player chooses or changes a class skill (`docs/classes.md`) | `id lvl`, `what` (pick, change, or anew: an old character gives up having them all), `skill from` (numbers of `src/server.h`, 0: none), `essence` (paid) |
 | `online` | once a minute | `players` |
 
 A session spanning several areas is the sequence of `login`/`leave` pairs with the same `id`. Very small `isd_ms` with many `cmds` (machine-regular input) is a bot signal for the anti-macro work in Phase 1.

@@ -13,6 +13,7 @@
 #define TICKS 24
 #define MAXC 16 // fighters in one fight
 #define MAXP 64 // fireballs and lightning balls in the air
+#define STRIKE 3 // tiles lightning reaches
 #define ROWS 13 // finals with 0..12 points off WIS INT AGI STR (Warcry)
 
 // finals of a fighter, one row each; the order is engine.STATS
@@ -152,13 +153,13 @@ static void swing(Fight *g, int i, int j, int offense, int position, int part) {
     hurt(g, j, imax(0, dam) / 10, i, 10, 75, 90);
 }
 
-// effect.c check_strike_near + add_strike: 5 tiles one way, 4 the other
+// effect.c check_strike_near + add_strike: it looks 5 tiles far, but los.c los_can_see(.., 5) only says yes up to 3
 static void strikes(Fight *g, int owner, int x, int y, int str, int *near) {
     int cnt = 0, m = imin(280, imax(1, *near)), multi = m == 1 ? 100 : m == 2 ? 90 : m == 3 ? 80 : m == 4 ? 70 : 280 / m;
     if (g->c[owner].act == WALK) multi = multi * 75 / 100;
     for (int j = 0; j < g->n; j++) {
         Char *c = &g->c[j];
-        if (!enemy(g, owner, j) || c->x < x - 5 || c->x >= x + 5 || c->y < y - 5 || c->y >= y + 5) continue;
+        if (!enemy(g, owner, j) || iabs(c->x - x) > STRIKE || iabs(c->y - y) > STRIKE) continue;
         if (!(g->tick & 3))
             hurt(g, j, spell_raw(str, immunity(c), g->r[R_FLASHDMG]) * multi / (25 * TICKS), owner, 8, 60, 85);
         cnt++;
@@ -415,7 +416,7 @@ static void decide(Fight *g, int i) {
             return;
         }
     }
-    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= 5 && spare >= r[R_FLASHCOST]) {
+    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= STRIKE && spare >= r[R_FLASHCOST]) {
         begin(g, c, FLASHC, 12, 250, 1);
         c->mana -= r[R_FLASHCOST];
         stats(g, i)[S_FLASH]++;
@@ -627,7 +628,7 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
         g.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g, 2);
         int gap = r[R_NEAR] + rnd(&g, r[R_FAR] - r[R_NEAR] + 1), size = r[R_SIZE], first = rnd(&g, g.n);
-        int shift = rnd(&g, 5) - 2, turn = rnd(&g, 2), flip = rnd(&g, 2); // lightning reaches further to one side
+        int shift = rnd(&g, 5) - 2, turn = rnd(&g, 2), flip = rnd(&g, 2);
         g.tick = 1000 + rnd(&g, 8);
         for (int i = 0; i < g.n; i++) {
             Char *c = &g.c[i];

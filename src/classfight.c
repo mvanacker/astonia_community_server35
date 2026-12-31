@@ -86,7 +86,7 @@ static int tile_dist(int cn, int co) {
 }
 
 static int sees_tile(int x1, int y1, int x2, int y2, int dist) {
-    return los_can_see(0, x1, y1, x2, y2, dist + 1);
+    return los_can_see(0, x1, y1, x2, y2, dist + 2); // it says yes to less than its distance minus one
 }
 
 // ----- starting an action -----

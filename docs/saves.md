@@ -32,6 +32,8 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 | 1 | the 3.5 layout |
 | 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain or the silver found so far |
 
+The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
+
 `SAVE_ITEM_VERSION` is the oldest version whose `struct item` equals today's. Items kept in the `graves` table carry the version they were written with and are delivered if it is not older than that.
 
 A character saved by a newer version cannot log in on an older server, so going back to an older server after an update with a new version needs the database backup from before it.

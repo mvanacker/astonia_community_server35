@@ -192,7 +192,7 @@ def usual(b):
     melee = b.r.get(V['attack'], 0) > 5
     p = e.policy(shield=50 if f['magicshield'] else 0, freeze=int(f['freeze'] > 0.7 * top), warcry=int(f['warcry'] > 0.6 * max(1, f['immunity'])),
                     flash=int(f['lightning'] > 0.8 * top), ball=int(f['lightning'] > 0.8 * top), fire=int(f['fire'] > 0.8 * top),
-                    ring=int(f['fire'] > 0.8 * top), dist=1 if melee else 4, whirl=int(f['whirlwind'] > 0), charge=int(f['charge'] > 0), banner=int(f['banner'] > 0),
+                    ring=int(f['fire'] > 0.8 * top), dist=1 if melee else 3, whirl=int(f['whirlwind'] > 0), charge=int(f['charge'] > 0), banner=int(f['banner'] > 0),
                     frost=int(b.picks is not None and f['freeze'] > 0.7 * top), heal=60 if b.picks is not None and f['heal'] > 0.5 * top else 0)
     return tuple(0 if n in b.without else x for n, x in zip(e.POLICY, p))
 
@@ -200,7 +200,7 @@ def usual(b):
 def choices(b):
     """The ways of playing the search may try, by what the build can do."""
     f, has = b.f, lambda s: b.f[s] > 0
-    out = [('dist', (1, 2, 4, 8)), ('swing', (0, 1)), ('hold', (0, 1))]
+    out = [('dist', (1, 2, 3, 5, 8)), ('swing', (0, 1)), ('hold', (0, 1))]
     if has('magicshield'): out.append(('shield', (0, 30, 60, 90)))
     if has('heal'): out.append(('heal', (0, 30, 60, 90)))
     if has('freeze'): out.append(('freeze', (0, 1)))

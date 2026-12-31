@@ -2,6 +2,7 @@
 
     python tools/meta/picks.py --level 50 --minutes 10        warriors and mages, then the Seyan'Du, one core
     python tools/meta/picks.py --show tools/meta/out/picks_*.json
+    python tools/meta/picks.py --groups tools/meta/out/picks_*.json    the same builds, four against four
 
 Every pair gets a build of its own, bred for some rounds against all six
 warriors and six mages at once, everybody as common as everybody else.
@@ -121,6 +122,35 @@ def show(d):
             if t and cls == 'seyan': print(f'    with {SHORT[s]:10s} {sum(t) / len(t):4.0f} on average, {max(t):4.0f} at best')
 
 
+def groups(d, rule, n=80, log=print):
+    """Four against four on the open field: two of each warrior with the same two mages, then two of each mage with the same
+    two warriors; everybody against everybody. Each pair plays the best of the ways known for it. Warcry, Whirlwind and
+    Battle Standard are for this, not for duels. Real rooms with walls: the group simulator (tools/meta/group.c)."""
+    all_ = [bld.load(x) for x in d['builds'][:12]]
+    mean = [sum(w) for w in d['wins'][:12]]
+    best = {c: max((i for i in range(12) if all_[i].cls == c), key=lambda i: mean[i]) for c in ('warrior', 'mage')}
+    print(f'\nlevel {d["level"]}: four against four, wins in percent (average, then against each of the others in the same order)')
+    for cls, other in (('warrior', 'mage'), ('mage', 'warrior')):
+        mates, ways = all_[best[other]], []
+        mine = [b for b in all_ if b.cls == cls]
+        q = bld.usual(mates)
+
+        def play(a, pa, b, pb, k): return e.fight([a.tab, a.tab, mates.tab, mates.tab], pa + pa + q + q, [b.tab, b.tab, mates.tab, mates.tab], pb + pb + q + q, k, meta.seed(), rule)
+        for b in mine: ways.append(bld.usual(b))
+        for _ in range(2):
+            for i, b in enumerate(mine):
+                top = sum(play(b, ways[i], o, w, n, ) for o, w in zip(mine, ways) if o is not b)
+                for name_, values in bld.choices(b):
+                    k = e.POLICY.index(name_)
+                    for v in values:
+                        t = ways[i][:k] + (v,) + ways[i][k + 1:]
+                        x = sum(play(b, t, o, w, n) for o, w in zip(mine, ways) if o is not b)
+                        if x > top + 0.1: top, ways[i] = x, t
+        m = [[0.5 if a is b else play(a, x, b, y, 400) for b, y in zip(mine, ways)] for a, x in zip(mine, ways)]
+        for a, r, w in zip(mine, m, ways):
+            log(f'  2x {name(a):32s}{100 * (sum(r) - 0.5) / 5:4.0f}   ' + ' '.join(f'{100 * x:4.0f}' for x in r) + '   plays ' + ' '.join(k for k, v in zip(e.POLICY, w) if v and k in ('warcry', 'whirl', 'charge', 'banner', 'frost', 'freeze', 'heal', 'flash', 'ball', 'fire', 'ring')))
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--level', type=int, default=50)
@@ -128,9 +158,13 @@ if __name__ == '__main__':
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--set', nargs='*', default=[])
     ap.add_argument('--show', nargs='*')
+    ap.add_argument('--groups', nargs='*', help='four against four with the builds of these files')
     a = ap.parse_args()
     if a.show:
         for f in sorted((x for p in a.show for x in glob.glob(p)), key=lambda f: json.load(open(f))['level']): show(json.load(open(f)))
+        sys.exit()
+    if a.groups:
+        for f in sorted((x for p in a.groups for x in glob.glob(p)), key=lambda f: json.load(open(f))['level']): groups(json.load(open(f)), e.rules(class_skills=1, hold=0, limit=180 * 24))
         sys.exit()
     d = run(a.level, a.minutes, a.seed, e.rules(**{'class_skills': 1, **{k: int(v) for k, v in (x.split('=') for x in a.set)}}), lambda s: print(s, flush=True))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')

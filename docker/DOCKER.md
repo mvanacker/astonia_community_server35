@@ -95,6 +95,7 @@ It is installed, updated, backed up and rolled back by `tools/deploy_play.sh` in
 | `AS35_CHATHOST` | `localhost` | Chat server hostname |
 | `AS35_MIN_CLIENT_VERSION` | `3` | Clients with an older protocol version are refused at login with a "please update" message |
 | `AS35_MIRROR_CAP` | `200` | Players in an area mirror before arrivals go to the next running mirror (mirror 1 fills first) |
+| `AS35_CLASS_PICKS` | `0` | 1: warriors and mages choose 2 of 4 class skills, a Seyan'Du 2 of each side (`docs/classes.md`). The same for every area server |
 
 ### Ports
 
