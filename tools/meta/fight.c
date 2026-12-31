@@ -11,7 +11,9 @@
 #include "../../src/classskill.h" // the class picks play by the server's own numbers
 
 #define TICKS 24
+#ifndef MAXC // support.c needs more
 #define MAXC 16 // fighters in one fight
+#endif
 #define MAXP 64 // fireballs and lightning balls in the air
 #define STRIKE 3 // tiles lightning reaches
 #define ROWS 13 // finals with 0..12 points off WIS INT AGI STR (Warcry)
@@ -119,11 +121,14 @@ static int shield_max(const Char *c) { return row(c)[SHIELD] ? (row(c)[SHIELD] +
 static int power_of(const Char *c, int v) { return classskill_power(row(c)[v], row(c)[FIGHT]); }
 static double *stats(Fight *g, int i) { return g->stat + g->c[i].team * NS; }
 
+static int harder = 100; // support.c: percent of the damage team 0 takes
+
 // death.c hurt
 static void hurt(Fight *g, int i, int dam, int from, int div, int per, int shieldper) {
     Char *c = &g->c[i];
     if (c->act == DEAD) return;
     dam = after_armor(dam, row(c)[ARMOR], div, per);
+    if (!c->team) dam = dam * harder / 100;
     if (dam > 0) {
         int a = c->shield > 0 && shieldper ? imin((int)((int64_t)dam * shieldper / 100), c->shield) : 0;
         c->shield -= a;

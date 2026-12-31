@@ -365,10 +365,14 @@ else
     echo "SKIP build calculator characters and search: no python3 here, see tests/unit/README.md"
 fi
 
-# tools/meta/fight.c (the metagame simulator's fights) against tools/builds/combat.py
+# tools/meta/fight.c (the metagame simulator's fights) against tools/builds/combat.py, support.c (parties) against worked examples
 if command -v python3 > /dev/null; then
     if ! CC=$CC python3 tools/meta/meta_test.py; then
         echo "FAIL fight simulator: make tools/meta/fight.c follow the rule change"
+        exit 1
+    fi
+    if ! CC=$CC python3 tools/meta/support_test.py; then
+        echo "FAIL party simulator: make tools/meta/support.c follow the rule change"
         exit 1
     fi
     echo "PASS fight simulator"

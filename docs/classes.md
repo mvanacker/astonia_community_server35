@@ -44,7 +44,7 @@ Resistance: from the moment a Freeze, a Warcry or a Charge stuns somebody until 
 - Charge and the standard say how long to wait. Warcry, Whirlwind, Charge and the standard cost endurance, which doesn't come back during a fight.
 - Charge needs a straight way to a free tile beside the target. Nobody can charge through a door, a wall, somebody else, or across the border of a peace zone, an arena or a clan area.
 - Whirlwind, the standard and the bolt need a line of sight. The standard helps its owner, his party and, in a clan area, his clan; two standards don't add up, the stronger one counts. It raises Parry, Immunity and Magic Shield, for those who have them, outside the limit of 50% from gear. Whoever may attack the owner may attack the standard; it gives no exp and leaves nothing.
-- For the client a Whirlwind and a Charge look like blows, a Frostbolt like a fireball, and the standard is a statue, until Astonia 4 has graphics of its own.
+- For the classic client a Whirlwind and a Charge look like blows, a Frostbolt like a fireball, and the standard is a statue. The Astonia 4 client draws them its own way.
 
 ## How the picks do in the simulator
 
@@ -77,10 +77,28 @@ Points a second on somebody who only stands there:
 | Freeze + Heal | 0.52 | 0.55 | 1.86 | 3.14 | 3.58 |
 
 - **Lightning is too strong in duels up to 75**, and Lightning with Heal the best mage at 10, 50, 75 and 100. It was the best mage in 3.5 too (`tools/meta/README.md`). Double its mana or a fifth less damage did not change that at 25 and 50 (tried with an earlier Frostbolt and Heal). Its numbers are still 3.5's: a decision for later.
-- **Freeze + Heal is weak**: below Fire and Lightning in damage, as wanted, but it wins only 5 to 36% of its duels, and few group fights. Healing somebody else is not simulated, so its real worth in a group is unknown.
+- **The table is no verdict on Heal and Freeze.** They are there for the others, and in these fights nobody heals a friend. What they are worth to a party is below.
 - Among the warriors no pick is best or worst at every level. Warcry and Whirlwind, the weakest pair in duels, are both meant for groups.
 - Heal on oneself costs 2 mana a point because at 1 the Seyan'Du with Heal beat nearly everybody (79% on average at 50, the best 89%). At 10 every kind of Seyan'Du is still ahead, as in 3.5.
 - **How far to trust it:** one search per level. A second one (seed 4, with a stronger Frostbolt) moved single picks by up to 47 points. Read 90 against 20 as a finding, 60 against 40 as noise. An open field without walls, simple players, no potions.
+
+### Heal and Freeze in a party
+
+`tools/meta/support.py` lets parties hunt in dense pentagrams and fight the lord of a mission: two mages beside one warrior, two warriors, a warrior and a third mage, or just a third mage. One of the two always has Lightning + Fire, the other what stands in the first column. Exp an hour for each member, less what deaths cost, against two damage mages; then the seconds and the deaths for the strongest lord a mission offers (January 2027, average of the four parties):
+
+| Beside a Lightning + Fire mage | 25 | 50 | 75 | 100 | Lord at 50 | Lord at 50, double damage |
+|---|---|---|---|---|---|---|
+| another Lightning + Fire | 23,700 | 43,400 | 65,800 | 53,400 | 56 s, 0.01 | 91 s, 0.13 |
+| Lightning + Heal | 100% | 105% | 100% | 99% | 51 s, 0.00 | 68 s, 0.04 |
+| Fire + Heal | 98% | 106% | 98% | 98% | 67 s, 0.00 | 85 s, 0.04 |
+| Lightning + Freeze | 97% | 105% | 100% | 97% | 55 s, 0.01 | 78 s, 0.13 |
+| Fire + Freeze | 97% | 103% | 98% | 92% | 63 s, 0.01 | 102 s, 0.13 |
+| Freeze + Heal | 91% | 93% | 93% | 96% | 61 s, 0.00 | 88 s, 0.02 |
+
+- **One support mage costs a party almost nothing.** Only the mage who took both support picks earns 4 to 9% less. Differences up to about 5% are noise.
+- **In pentagrams support gains nothing either**: a party of three or four hardly dies there. It fights for a third of the hour and walks, rests or waits for the rest.
+- **Heal pays where it is dangerous.** Against a lord who hits twice as hard as today's, a party with a healer has a third of the deaths or fewer, and with Lightning + Heal it is also a quarter faster. At three and a half times today's damage it has a fifth to two fifths fewer deaths. Today's lord is too weak to need a healer.
+- **Freeze shows no gain of its own**, neither in pentagrams nor against a lord. What it does in fights between players, or to let somebody get away, is not measured here.
 
 ## Code
 
