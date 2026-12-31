@@ -148,6 +148,7 @@ int sell(int cn, int co, int nr) {
     it[in] = store[s]->ware[nr].item;
 
     if (!can_carry(co, in, 0)) {
+        free_item(in);
         error = ERR_NOT_TAKEABLE;
         return 0;
     }

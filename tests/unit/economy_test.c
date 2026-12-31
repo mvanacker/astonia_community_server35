@@ -341,6 +341,22 @@ static void clan_vault(void) {
     check(it[co].flags != 0, "the things of others stay in the world");
 }
 
+static void shop(void) {
+    int cn, co, before;
+
+    begin("a shop and a player who can't carry");
+    cn = npc_at(30, 30, 0);
+    co = player_at(31, 30);
+    give(cn, "torch");
+    check(create_store(cn, 0), "it opens");
+    ch[co].gold = 100000;
+    store[ch[cn].store]->ware[0].item.flags |= IF_BONDTAKE; // for somebody else
+    before = items();
+    check(!sell(cn, co, 0), "no deal");
+    check(items() == before, "nothing left over");
+    check(ch[co].gold == 100000, "nothing paid");
+}
+
 static void no_room_for_a_body(void) {
     int cn, before, n, x, y;
 
@@ -458,6 +474,7 @@ int main(void) {
     body_at_shutdown();
     clubmaster();
     clan_vault();
+    shop();
     no_room_for_a_body();
     naked();
     logout_dying();
