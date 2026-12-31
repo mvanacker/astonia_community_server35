@@ -14,6 +14,7 @@
 #include "depot.h"
 #include "recoveryrule.h"
 #include "weaponrule.h"
+#include "bondrule.h"
 
 _Static_assert(sizeof(struct character) == SAVE_CHAR_SIZE, "struct character changed: bump SAVE_VERSION and add a save migration (see save.h)");
 _Static_assert(sizeof(struct item) == SAVE_ITEM_SIZE, "struct item changed: bump SAVE_VERSION and add a save migration (see save.h)");
@@ -154,6 +155,43 @@ static const char *migrate_2_to_3(struct save_blobs *b) {
     return NULL;
 }
 
+// ---- version 3 to 4: items can be bound to an account ----
+
+// Item blobs in ppd are not aligned, so work on a copy.
+static void unbound(unsigned char *p) {
+    struct item tmp;
+
+    memcpy(&tmp, p, sizeof(tmp));
+    bond_clear(&tmp);
+    memcpy(p, &tmp, sizeof(tmp));
+}
+
+// Nothing saved before is bound, however much it was enhanced: it stays free
+// to trade until its owner enhances it again. Items are in the inventory, the
+// character's depot and the list of destroyed items. The account depot and
+// the graves have no such step: the flag that says "bound" was never set.
+static const char *migrate_3_to_4(struct save_blobs *b) {
+    int pos, size, id, n;
+    unsigned char *data;
+
+    for (n = 0; n + SAVE_ITEM_SIZE <= b->itm_len; n += SAVE_ITEM_SIZE) unbound(b->itm + n);
+
+    for (pos = 0; pos + 8 <= b->ppd_len; pos += 8 + size) {
+        memcpy(&id, b->ppd + pos, 4);
+        memcpy(&size, b->ppd + pos + 4, 4);
+        if (size < 0 || size > b->ppd_len - pos - 8) return "persistent data is cut off";
+        data = b->ppd + pos + 8;
+
+        if (id == (int)DRD_CHARDEPOT_PPD) {
+            for (n = offsetof(struct depot_ppd, itm); n + SAVE_ITEM_SIZE <= size; n += SAVE_ITEM_SIZE) unbound(data + n);
+        }
+        if (id == (int)DRD_RECOVERY_PPD) {
+            for (n = offsetof(struct recovery_ppd, slot); n + (int)sizeof(struct recovery_item) <= size; n += sizeof(struct recovery_item)) unbound(data + n + offsetof(struct recovery_item, item));
+        }
+    }
+    return NULL;
+}
+
 // A migration turns blobs written at version n into blobs of version n + 1,
 // in place (reallocate the blob if the layout grows). It returns
 // NULL on success or a short reason. Only played characters are migrated;
@@ -164,6 +202,7 @@ static const save_migration migrations[SAVE_VERSION] = {
     NULL, // version 0 never existed; 1 is the original 3.5 layout
     migrate_1_to_2,
     migrate_2_to_3,
+    migrate_3_to_4,
 };
 
 // Number of items a character's blob says it carries.
