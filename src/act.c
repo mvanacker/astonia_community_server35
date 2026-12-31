@@ -39,6 +39,7 @@
 #include "hitchance.h"
 #include "regen.h"
 #include "party.h"
+#include "looting.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -1203,6 +1204,12 @@ void check_container_item(int cn) {
     }
 
     m = x + y * MAXMAP;
+
+    // the body he opened is gone, with area looting the next one takes its place
+    if (map[m].it != ch[cn].con_in && (in = loot_next_body(cn, x, y))) {
+        ch[cn].con_in = in;
+        return;
+    }
 
     if (!(in = map[m].it)) {
         ch[cn].con_in = 0;
