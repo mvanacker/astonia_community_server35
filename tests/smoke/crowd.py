@@ -20,9 +20,23 @@ LEVELS = range(12, 17)  # pentagrams with demons of level 29 to 38
 
 
 def pentagrams():
-    fields = (Path(__file__).parent / "../../zones/4/pents.map").read_text(encoding="latin-1").split('field="')[1:]
-    found = [(re.match(r"(\d+),(\d+)", f), re.search(r"it=pentlvl(\d+)", f)) for f in fields]
-    return [(int(at[1]), int(at[2])) for at, it in found if it and int(it[1]) in LEVELS]
+    """(pentagram, floor beside it) for each. Many are in a wall with one way
+    out: /goto onto the pentagram itself fails while a demon steps there, and
+    from another area that ends the login."""
+    fields = {}
+    for part in (Path(__file__).parent / "../../zones/4/pents.map").read_text(encoding="latin-1").split('field="')[1:]:
+        at, _, lines = part.partition('"')
+        fields[tuple(int(n) for n in at.split(","))] = lines
+
+    def floor(at):
+        return at in fields and "flag=MF_MOVEBLOCK" not in fields[at] and "it=" not in fields[at]
+
+    found = []
+    for (x, y), lines in fields.items():
+        level = re.search(r"it=pentlvl(\d+)", lines)
+        if level and int(level[1]) in LEVELS:
+            found.append(((x, y), next(at for at in ((x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)) if floor(at))))
+    return found
 
 
 def far(c, x, y):
@@ -34,8 +48,8 @@ def play(c, spots, slain):
     fought until their life was gone are counted in slain[c]; exp would not
     tell, their skills put these players too far above the demons for any."""
     while True:
-        for x, y in spots:
-            c.say("/goto %d %d %d" % (x, y, AREA))
+        for (x, y), beside in spots:
+            c.say("/goto %d %d %d" % (*beside, AREA))
             yield 0.5
             c.use(x, y)
             yield 1.0
@@ -73,7 +87,7 @@ def main():
         c.pump(0.7)
         c.swap(6)
         c.say("/immortal")
-        c.say("/goto %d %d %d" % (*spots[n * len(spots) // len(names)], AREA))
+        c.say("/goto %d %d %d" % (*spots[n * len(spots) // len(names)][1], AREA))
         c.wait_for(lambda: c.area_changes and c.login_done, 30)
         c.pump(0.2)
         for _, other in players:  # who came before him must not lose his connection
