@@ -21,6 +21,7 @@
 #include "map.h"
 #include "create.h"
 #include "drvlib.h"
+#include "killshare.h"
 #include "libload.h"
 #include "item_id.h"
 #include "misc2_ppd.h"
@@ -1396,25 +1397,15 @@ void arkhataskelly_driver(int cn, int ret, int lastact) {
     char_driver(CDR_SIMPLEBADDY, CDT_DRIVER, cn, ret, lastact);
 }
 
-void arkhataskelly_dead(int cn, int co) {
+static int skelly_hunted; // somebody had the quest
+
+static void arkhataskelly_credit(int cn, int co) {
     struct arkhata_ppd *ppd;
     int n, cc, undead = 0;
 
-    if (!co || !(ch[co].flags & CF_PLAYER)) {
-        ch[cn].respawn = TICKS * 15;
-        return;
-    }
-
     ppd = set_data(co, DRD_ARKHATA_PPD, sizeof(struct arkhata_ppd));
-    if (!ppd) {
-        ch[cn].respawn = TICKS * 15;
-        return;
-    }
-
-    if (ppd->ramin_state != 6) {
-        ch[cn].respawn = TICKS * 15;
-        return;
-    }
+    if (!ppd || ppd->ramin_state != 6) return;
+    skelly_hunted = 1;
 
     for (n = 0; n < 80; n++) {
         if ((cc = skelly_cn[n]) && cc != cn && ch[cc].flags && ch[cc].driver == CDR_ARKHATASKELLY) undead++;
@@ -1426,6 +1417,12 @@ void arkhataskelly_dead(int cn, int co) {
         ppd->ramin_state = 7;
         log_char(co, LOG_SYSTEM, 0, "Well done, you've solved Ramin's quest. Now report back to him.");
     }
+}
+
+void arkhataskelly_dead(int cn, int co) {
+    skelly_hunted = 0;
+    killshare_credit(cn, co, arkhataskelly_credit);
+    if (!skelly_hunted) ch[cn].respawn = TICKS * 15;
 }
 
 void arkhatamonk_driver(int cn, int ret, int lastact) {
@@ -3779,10 +3776,8 @@ void prisoner_driver(int cn, int ret, int lastact) {
     char_driver(CDR_SIMPLEBADDY, CDT_DRIVER, cn, ret, lastact);
 }
 
-void bookeater_dead(int cn, int co) {
+static void bookeater_credit(int cn, int co) {
     struct arkhata_ppd *ppd;
-
-    if (!co || !(ch[co].flags & CF_PLAYER)) return;
 
     ppd = set_data(co, DRD_ARKHATA_PPD, sizeof(struct arkhata_ppd));
     if (!ppd) return;
@@ -4064,7 +4059,7 @@ int ch_died_driver(int nr, int cn, int co) {
         immortal_dead(cn, co);
         return 1;
     case CDR_BOOKEATER:
-        bookeater_dead(cn, co);
+        killshare_credit(cn, co, bookeater_credit);
         return 1;
     case CDR_CAPTAIN:
         immortal_dead(cn, co);

@@ -23,7 +23,7 @@
 #define PARTY_INVITES_IN 5 // open invitations one player can have received
 #define PARTY_AWAY_SECONDS 600 // a member who is offline longer than this has left
 #define PARTY_SEEN_SECONDS 60 // how often online members are written down as seen
-#define PARTY_IDLE_TICKS (60 * TICKS) // standing still this long: no share of kills others make
+#define PARTY_HELP_SECONDS 120 // a blow, a spell or a heal counts this long: later, no share of kills others make
 #define PARTY_VIEW_TILES DISTMAX // clients get the position of members this near
 
 #define PARTY_CHANNEL 14 // chat channel, see cname[] in chat.c
@@ -107,9 +107,13 @@ int party_encode_invite(unsigned char *buf, int cID, int seconds, const char *na
 int party_id(int cn); // the party player cn is in, 0: none
 
 // Which members of a party are near character co (a kill), take part and may
-// share in it: online in this area, alive, connected, not idle, within
+// share in it: online in this area, alive, connected, has helped lately, within
 // KILLSHARE_RANGE. Fills who[] with character numbers, returns how many.
 int party_near(int ID, int co, int who[PARTY_MAX]);
+
+// Player cn struck at co, hit or miss, cast something at him or healed him.
+// Counts as help if co is a monster or a member of his party.
+void party_help(int cn, int co);
 
 // Things that come one at a time go round: when player cn last had a turn
 // (0: not yet), and he takes one now. Forgotten when he leaves the area.

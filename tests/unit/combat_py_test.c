@@ -87,6 +87,9 @@ int pents_dense_here(void) {
 void pentstat_swing(int cn, int co, int dam, int direct) {
 }
 
+void party_help(int cn, int co) {
+}
+
 void set_sector(int x, int y) {
 }
 int sound_area(int x, int y, int type) {

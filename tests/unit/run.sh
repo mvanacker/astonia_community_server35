@@ -106,6 +106,12 @@ if ! CC=$CC tests/unit/lootshare_test.sh; then
 fi
 echo "PASS group loot"
 
+if ! CC=$CC tests/unit/credit_test.sh; then
+    echo "FAIL quest kills in a party"
+    exit 1
+fi
+echo "PASS quest kills in a party"
+
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/party_test" tests/unit/party_test.c src/party_logic.c
 if ! "$out/party_test"; then
     echo "FAIL parties"

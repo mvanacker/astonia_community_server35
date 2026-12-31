@@ -712,8 +712,36 @@ def looting(g):
     g.wait_for(lambda: abs(g.x - 126) + abs(g.y - 179) <= 4, 10)
     switches(ac.LOOT_AUTO)
     g.say("/immortal")
+
+
+def helps(helper, name):
+    """Whoever only stands by must have helped his party in the last 2 minutes
+    (docs/groups.md): he heals a member, which changes nothing else."""
+    helper.heal(((helper.party() or {}).get(name) or {}).get("cn", 0))
+
+
 def free_slot(c):
-    return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items)
+    """An empty place in the backpack. In a full one (what monsters leave
+    varies from run to run) something it holds most of, teeth or stones, is
+    dropped on the ground. What is on the cursor stays there."""
+    bag = range(BACKPACK_FIRST_SLOT, 70)
+    empty = lambda: next((s for s in bag if s not in c.items), None)
+    if empty() is not None:
+        return empty()
+    sprites = [c.items[s][0] for s in bag]
+    for slot in sorted(bag, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:5]:
+        held = c.citem
+        c.swap(slot)
+        c.pump(0.5)
+        dropped = drop_beside(c)
+        c.pump(0.5)
+        if held or not dropped:  # back onto the cursor, or into its place
+            c.swap(slot)
+            c.pump(0.5)
+        if empty() is not None:
+            log("the backpack of %s was full, dropped one from slot %d" % (c.name.decode(), slot))
+            return empty()
+    require(False, "room in the backpack of %s" % c.name.decode())
 
 
 def drop_beside(c, others=()):
@@ -1228,6 +1256,7 @@ def parties():
     for skill, value in (("Attack", 25), ("Sword", 25), ("Parry", 25)):
         god.say("/setskill Fighttest %s %d" % (skill, value))
         until(lambda: False, 0.3)
+    god.say("/setskill Healtest Heal 10")
     for attempt in range(4):
         god.say("/goto Wolf")
         until(lambda: any(c["name"] == "Wolf" for c in god.characters()), 5)
@@ -1243,6 +1272,8 @@ def parties():
             break
     check(wolf is not None, "Fighttest is beside the Wolf (at %s)" % ((a.x, a.y),))
     if wolf:
+        helps(b, "Fighttest")
+        until(lambda: False, 1.0)
         a.attack(wolf["cn"])
         check(until(lambda: a.exp > exp[a] and b.exp > exp[b], 40), "the kill gives exp to both (fighter +%d, supporter +%d, Wolf level %d)" % (a.exp - exp[a], b.exp - exp[b], wolf["level"]))
         check(old.exp == exp[old] and god.exp == exp[god], "and to nobody far away or outside the party (%r)" % {c.name.decode(): c.exp - exp[c] for c in everybody})
@@ -1435,8 +1466,18 @@ def party_missions():
     for c in (a, b):  # or demons of other pentagrams come running, and count as well
         c.say("/invisible")
         check(until(lambda: heard(c, "Invisible is on")), "is invisible")
-    kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
+    earlier = {a: [], b: []}  # what they were told before their last change of area, which empties their text
+    counted = lambda c, left: sum("Mission kill, %d to go" % left in t for t in earlier[c] + c.text)
+    kills = lambda: (counted(a, 7), counted(b, 7))
     for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):
+        # by way of Cameron: whoever arrives in an area counts as helping for 2 minutes; Healtest can't heal somebody invisible, and visible they draw other demons
+        until(lambda: False, 0.5)
+        for c in (a, b):
+            earlier[c] += c.text
+            c.text.clear()
+            c.say("/goto 126 179 1")
+        until(lambda: all(c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 6 for c in (a, b)), 30)
+        until(lambda: False, 0.5)
         for x, y in ((166, 5), (175, 59), (171, 20), (188, 26)):  # far from the demons that stand about on their own; one from next door may still come by
             for c in (a, b):
                 c.say("/goto %d %d 4" % beside_pentagram(4, "pents.map", x, y))
@@ -1455,7 +1496,7 @@ def party_missions():
             until(lambda: kills()[of] or (cn and cn not in left()), 5)
         check(until(lambda: kills()[of], 2), "a group of level %d demons counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
     until(lambda: False, 0.5)
-    check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two groups, one for each")
+    check(kills() == (1, 1) and not counted(a, 6) and not counted(b, 6), "two groups, one for each (%r)" % (kills(),))
 
     for c in (a, b):
         c.say("/immortal")
@@ -1515,6 +1556,9 @@ def group_loot():
         for c in fighters:  # more than 10 levels above the guard means no exp and no share, and the next exp gives back the level his skills are worth
             c.say("/setlevel 12")
         until(lambda: False, 0.3)
+        if len(fighters) > 1:
+            helps(b, "Fighttest")
+            until(lambda: False, 1.0)
         at, end, tick = (guard["x"], guard["y"]), time.time() + 60, 0
         while time.time() < end:
             now = next((c for c in a.characters() if c["cn"] == guard["cn"]), None)
@@ -1796,7 +1840,7 @@ def recovery():
 
     def destroy(name, strength=0):
         """Creates an item and bins it. Returns its sprite and description."""
-        slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+        slot = free_slot(g)
         g.say("/create " + name)
         g.wait_for(lambda: g.citem is not None, 5)
         if strength:
@@ -1831,7 +1875,7 @@ def recovery():
     g.wait_for(lambda: g.citem is not None, 5)
     g.junk()
     check(said("could not be recovered", n) and g.citem is not None, "the bin refuses 30 gold (%r)" % g.text[n:])
-    slot = next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
+    slot = free_slot(g)
     g.swap(slot)  # goes into the purse
     g.wait_for(lambda: g.citem is None, 5)
     destroy("sword1q1")
@@ -2748,14 +2792,11 @@ def main():
             return None
         return [r for r in g.item_impacts() if r["tag"] == tag][-1]
 
-    def free_slot():
-        return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in g.items)
-
     g.say("/create sword1q1")
     g.wait_for(lambda: g.citem is not None, 5)
     weak = impact(ac.ITEMIMPACT_CURSOR, 1)
     check(weak is not None and weak["status"] in (0, 1) and [r["situation"] for r in weak["rows"]] == [1, 2, 3], "item impact answers for the cursor item with three situations (got %r)" % (weak,))
-    weak_slot = free_slot()
+    weak_slot = free_slot(g)
     g.swap(weak_slot)
     g.wait_for(lambda: g.citem is None, 5)
     g.say("/create sword10q3")
@@ -2766,12 +2807,12 @@ def main():
         log("1 target: sword1q1 %d -> %d, sword10q3 %d -> %d (dealt, 1000 = 1 HP/s)" % (w["dealt_now"], w["dealt_new"], s["dealt_now"], s["dealt_new"]))
         check(s["dealt_new"] > w["dealt_new"] > 0 and s["dealt_now"] == w["dealt_now"], "a strictly better sword shows more damage dealt (%d > %d)" % (s["dealt_new"], w["dealt_new"]))
         check(all(r["taken_now"] == r["dealt_now"] for r in strong["rows"] if r["situation"] == 3), "against a copy of yourself, damage dealt equals damage taken")
-    strong_slot = free_slot()
+    strong_slot = free_slot(g)
     g.swap(strong_slot)
     g.wait_for(lambda: g.citem is None, 5)
     pack = impact(strong_slot, 3)
     check(pack is not None and strong is not None and pack["rows"] == strong["rows"], "the same sword asked for by backpack slot gives the same numbers")
-    empty = impact(free_slot(), 4)
+    empty = impact(free_slot(g), 4)
     check(empty is not None and empty["status"] == 3 and not empty["rows"], "an empty slot answers 'empty' (got %r)" % (empty,))
 
     # a fight runs the hit rolls (fair randomness bags, src/luck.c); the

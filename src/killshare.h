@@ -25,6 +25,8 @@ int killshare_support_level(int victim, int own, int strongest); // in combat.c 
 void killshare_record(int victim, int attacker, int dam);
 void killshare_award(int victim, int killer);
 int killshare_looters(int victim, int killer, int who[]); // who finds loot in the body, the killer first; at most PARTY_MAX
+// Credit for a quest: calls credit() for everybody killshare_looters() names, players only. For CDT_DEAD drivers.
+void killshare_credit(int victim, int killer, void (*credit)(int victim, int cn));
 int killshare_most(int victim, int killer);
 int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)); // whose mission the kill counts for
 

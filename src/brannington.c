@@ -18,6 +18,7 @@
 #include "map.h"
 #include "create.h"
 #include "drvlib.h"
+#include "killshare.h"
 #include "tool.h"
 #include "light.h"
 #include "item_id.h"
@@ -2434,10 +2435,8 @@ void shanra_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
-void centinel_dead(int cn, int co) {
+static void centinel_credit(int cn, int co) {
     struct staffer_ppd *ppd;
-
-    if (!(ch[co].flags & CF_PLAYER)) return;
 
     if (!(ppd = set_data(co, DRD_STAFFER_PPD, sizeof(struct staffer_ppd)))) return;
 
@@ -2515,7 +2514,7 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
 int ch_died_driver(int nr, int cn, int co) {
     switch (nr) {
     case CDR_CENTINEL:
-        centinel_dead(cn, co);
+        killshare_credit(cn, co, centinel_credit);
         return 1;
 
     default:

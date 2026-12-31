@@ -970,6 +970,7 @@ static void warcry_someone(int cn, int co, int pwr) {
     if (!can_attack(cn, co) || party_spares(cn, co)) return;
 
     regen_fight(cn, co);
+    party_help(cn, co);
 
     if (!(fre = add_same_spell(co, IDR_WARCRY))) return;
 
@@ -1112,6 +1113,7 @@ static void freeze_someone(int cn, int co) {
     if (!char_see_char(cn, co)) return;
 
     regen_fight(cn, co);
+    party_help(cn, co);
 
     str = freeze_value(cn, co);
     if (str >= 0) return; // no speed ups!
@@ -1273,6 +1275,7 @@ static int act_heal(int cn, int flag) {
     if (str < 1) return 0;
     if (classfight_heals(cn)) classfight_heal(co, str);
     else heal_someone(co, str / 2, 0, 0);
+    party_help(cn, co);
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
     notify_area(ch[cn].x, ch[cn].y, NT_SPELL, cn, V_HEAL, 0);
