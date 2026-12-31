@@ -267,7 +267,7 @@ def class_picks():
     if check(cn, "goes to a Baby Bear"):
         m.ext.clear()
         hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
-        check(len(seen(m, V_FREEZE)) == 1 and seen(m, V_FREEZE)[0][3] > 0, "clients are told which effect is a Frostbolt (%r)" % seen(m, V_FREEZE))
+        check([s[3] > 0 for s in seen(m, V_FREEZE)] == [False, True], "clients are told which effect is a Frostbolt (%r)" % seen(m, V_FREEZE))
         check([1 for s in seen(m, 2) if s[0] == cn and s[1] == 1] or m.find_character("Baby Bear") is None, "and that it slows (%r)" % seen(m, 2))
     leave(m)
 

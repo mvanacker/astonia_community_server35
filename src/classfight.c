@@ -567,6 +567,7 @@ int do_frostbolt(int cn, int co, int serial) {
     ch[cn].act2 = y;
     ch[cn].dir = offset2dx(ch[cn].x, ch[cn].y, x, y);
     start(cn, AC_FROSTBOLT1, DUR_CLASS / 2);
+    show(cn, V_FREEZE, 0, ch[cn].duration, 0, 0);
 
     return 1;
 }
