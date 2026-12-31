@@ -470,20 +470,18 @@ def next_body(g, fight, switches):
     g.ext.clear()
     g.use(*lie[-1])
     check(g.wait_for(lambda: g.container and others(), 10), "their bodies open together (%r, %d things in the others)" % (g.container, others()))
-    left, bag = len(g.container) + others(), len(g.items)
-    total, moved = left, 0
-    while left and g.container:
-        g.take_fast(next(iter(g.container)))
-        left -= 1
-        g.wait_for(lambda: len(g.container) + others() == left, 5)
-        if left and not g.container:
-            moved += 1
-            if not check(g.wait_for(lambda: g.container, 8), "the emptied body goes and the window goes on with the next (%d things left)" % left):
-                return
-            check(len(g.container) + others() == left, "with all that is left (%r, %d in the others)" % (g.container, others()))
-    got = len(g.items) - bag
-    check(moved and not left and total - len(lie) <= got <= total, "everything is taken (%d things, %d in the backpack, the rest was money)" % (total, got))
-    check(g.wait_for(lambda: not g.con_cnt, 8), "and with nothing left it closes")
+    left = len(g.container) + others()
+    for _ in range(min(3, len(lie) - 1)):  # not all: 40 things fit into the backpack
+        for slot in list(g.container):
+            g.take_fast(slot)
+            left -= 1
+        if not check(g.wait_for(lambda: g.container and len(g.container) + others() == left, 10), "the opened body is empty, the window goes on with the next and still has the other %d things (%r, %d in the others)" % (left, g.container, others())):
+            break
+    g.loot(0, bytes([0]))
+    check(g.wait_for(lambda: not g.con_cnt, 5), "without area looting there is no next body, the window closes")
+    g.say("/goto 126 179 1")  # away from the bodies, then back to what looting() left switched on
+    g.wait_for(lambda: abs(g.x - 126) + abs(g.y - 179) <= 4, 10)
+    switches(ac.LOOT_AUTO)
 
 
 def meet_lydia(name):
