@@ -29,6 +29,7 @@
 #include "drdata.h"
 #include "misc_ppd.h"
 #include "clan.h"
+#include "party.h"
 #include "escape.h"
 
 #define DUR_COMBAT_ACTION 12 // ex 8
@@ -944,19 +945,19 @@ int do_ball(int cn, int x, int y) {
     }
 
     m = ch[cn].x + ch[cn].y * MAXMAP;
-    if ((co = map[m + 1].ch) && can_attack(cn, co)) {
+    if ((co = map[m + 1].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
         error = ERR_ILLEGAL_COORDS;
         return 0;
     }
-    if ((co = map[m - 1].ch) && can_attack(cn, co)) {
+    if ((co = map[m - 1].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
         error = ERR_ILLEGAL_COORDS;
         return 0;
     }
-    if ((co = map[m + MAXMAP].ch) && can_attack(cn, co)) {
+    if ((co = map[m + MAXMAP].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
         error = ERR_ILLEGAL_COORDS;
         return 0;
     }
-    if ((co = map[m - MAXMAP].ch) && can_attack(cn, co)) {
+    if ((co = map[m - MAXMAP].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
         error = ERR_ILLEGAL_COORDS;
         return 0;
     }

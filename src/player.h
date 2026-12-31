@@ -117,6 +117,7 @@ struct player {
     // dialogue window and markers (dialogue.h)
     int dlg_features; // what the client asked for, 0: nothing
     unsigned char dlgmark[TOTAL_MAXCHARS]; // marker the client was sent for character X, 0: none
+    unsigned char party_sent; // the client was told its party once (party.c)
 
     unsigned int exp, exp_used, gold, mil_exp;
     unsigned int speed_mode, fight_mode;

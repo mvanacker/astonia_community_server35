@@ -21,5 +21,5 @@ Instead of demons he can dig for silver in the Mine (say "silver"). So many unit
 
 Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) count in the rules, ranks 25 to 46 (97,336 points) are titles.
 
-A demon counts for one mission only: that of the player who did most of the damage.
+A demon counts for one mission only: that of the player who did most of the damage, or in his party that of the member whose turn it is (`docs/groups.md`).
 

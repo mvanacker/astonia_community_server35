@@ -30,6 +30,7 @@
 #define EXT_SV_DIALOG 9 // dialogue window: a page, or close it (dialogue.h)
 #define EXT_SV_COMBAT 7 // is the player in combat, which stops regeneration (regen.h)
 #define EXT_SV_RECOVERY 11 // destroyed items that can be taken back (recovery.h)
+#define EXT_SV_PARTY 10 // the party: members, their state, invitations (party.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed

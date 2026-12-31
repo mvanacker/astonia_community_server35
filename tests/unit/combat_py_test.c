@@ -84,6 +84,9 @@ void killshare_record(int cn, int cc, int dam) {
 int get_char_clan(int cn) {
     return 0;
 }
+int party_spares(int cn, int co) {
+    return 0;
+}
 int clan_alliance_self(int c1, int c2) {
     return 0;
 }

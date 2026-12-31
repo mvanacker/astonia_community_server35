@@ -75,6 +75,7 @@ int mission_depth_low(int level); // levels of the Mine he may ask for: 10, 20 .
 int mission_depth_high(int level);
 int mission_depth_clamp(int depth, int level); // the nearest of them
 int mission_mine_depth(int miner); // level of the golems of a wall, mine.itm drdata[2]
+int mission_wants(const struct mission *m, int demon); // would a demon of this level count
 int mission_kill(struct mission *m, int demon); // 1 if a demon of this level counted
 int mission_dig(struct mission *m, int depth, int amount); // units that counted
 int mission_solved(const struct mission *m);

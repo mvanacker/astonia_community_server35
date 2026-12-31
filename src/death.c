@@ -170,6 +170,13 @@ int check_first_kill(int cn, int nr) {
     return 0;
 }
 
+// Has cn a governor's mission that demon co would count for?
+static int military_wants(int cn, int co) {
+    struct military_ppd *ppd = get_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd));
+
+    return ppd && mission_wants(&ppd->mis, ch[co].level);
+}
+
 // Count demon co for the governor's mission of cn.
 void check_military_solve(int cn, int co) {
     struct military_ppd *ppd;
@@ -203,7 +210,7 @@ int kill_char(int cn, int co) {
     if (co && ch[cn].flags) {
         killshare_award(cn, co);
         give_first_kill(co, cn);
-        check_military_solve(killshare_most(cn, co), cn);
+        check_military_solve(killshare_mission(cn, co, military_wants), cn);
         register_kill_in_section(co, cn);
     }
 

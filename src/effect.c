@@ -19,6 +19,7 @@
 #include "database.h"
 #include "effect.h"
 #include "clan.h"
+#include "party.h"
 #include "act.h"
 
 // ********** effect allocation and freeing *************
@@ -271,7 +272,7 @@ static void ef_fireball_set(int fn, int x, int y) {
     if ((co = map[m].ch)) {
         cn = ef[fn].cn;
 
-        if (!can_attack(cn, co)) return;
+        if (!can_attack(cn, co) || party_spares(cn, co)) return;
 
         if (ch[co].flags & CF_EDEMON) { // earth demons shoot back
             create_fireball(co, ch[co].x, ch[co].y, ch[cn].x, ch[cn].y, ef[fn].strength - 1);
@@ -580,7 +581,7 @@ static void check_strike_near(int fn, int xc, int yc) {
             if ((co = map[x + y * MAXMAP].ch)) {
                 cn = ef[fn].cn;
 
-                if (!can_attack(cn, co)) continue;
+                if (!can_attack(cn, co) || party_spares(cn, co)) continue;
                 if (!is_visible(cn, co)) continue;
 
                 // not through walls

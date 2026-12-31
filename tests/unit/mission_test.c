@@ -156,6 +156,8 @@ static void test_kills(void) {
 
     expect("no mission, nothing counts", mission_kill(&none, 0), 0);
     expect("no mission is not solved", mission_solved(&none), 0);
+    expect("wants its own level", mission_wants(&m, 40), 1);
+    expect("does not want another", mission_wants(&m, 41), 0);
     expect("a level above does not count", mission_kill(&m, 41), 0);
     expect("a level below does not count", mission_kill(&m, 39), 0);
     for (n = 0; n < 49; n++) mission_kill(&m, 40);
