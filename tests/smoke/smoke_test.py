@@ -739,6 +739,7 @@ def group_loot():
         """How many things c finds in the body there, 0 if he can't open it."""
         c.text.clear()
         c.use(*at)
+        until(lambda: not c.con_cnt, 3)  # a click closes the window that is open
         until(lambda: c.container or heard(c, "denied") or heard(c, "nothing for you"), 8)
         until(lambda: False, 0.3)
         return len(c.container)

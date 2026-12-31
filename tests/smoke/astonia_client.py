@@ -351,7 +351,7 @@ class Client:
         self.hp = None
         self.items = {}
         self.con_cnt = 0  # slots of the open body, chest or shop, 0: closed
-        self.container = {}  # slot -> sprite of the open body, chest or shop
+        self._slots = {}  # slot -> sprite, see container
         self.citem = None  # item held on the mouse cursor: (sprite, flags) or None
         self.text = []
         self.exit_reason = None
@@ -598,13 +598,11 @@ class Client:
         elif c == SV_CONTAINER:
             sprite = struct.unpack_from("<I", buf, p + 2)[0]
             if sprite:
-                self.container[buf[p + 1]] = sprite
+                self._slots[buf[p + 1]] = sprite
             else:
-                self.container.pop(buf[p + 1], None)
+                self._slots.pop(buf[p + 1], None)
         elif c == SV_CONCNT:
             self.con_cnt = buf[p + 1]
-            if not self.con_cnt:
-                self.container = {}
         elif c == SV_SETCITEM:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
@@ -742,6 +740,12 @@ class Client:
         """Is our character in combat, so it doesn't regenerate: 0 no, 1 yes, 2 against players (EXT_SV_COMBAT)."""
         states = [p[0] for sub, p in self.ext if sub == EXT_SV_COMBAT]
         return states[-1] if states else 0
+
+    @property
+    def container(self) -> dict:
+        """Slot -> sprite of the open body, chest or shop, {} if none is open. The server only sends the slots
+        that differ from the last window, also when that one was closed in between, so they are kept."""
+        return self._slots if self.con_cnt else {}
 
     def loot(self, kind: int, payload: bytes = b""):
         """EXT_CL_LOOT: 0 switches, 1 bodies near, 2 take, 3 take all, 4 look (docs/looting.md)."""
