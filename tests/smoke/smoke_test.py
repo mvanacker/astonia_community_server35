@@ -1481,11 +1481,10 @@ def crash():
     logout(god)
 
     server = os.environ["SMOKE_SERVER_CMD"].split()
-    started = ["server35", "-a", area, "-e"]
-    subprocess.run(server + ["pkill", "-KILL", "-f", " ".join(started)], check=True)
+    subprocess.run(server + ["pkill", "-KILL", "-f", "server35 -a +%s " % area], check=True)  # it writes its own title, "-a  1"
     a.wait_for(lambda: not a.connected, 10)
     a.close()
-    subprocess.run(server + ["sh", "-c", "nohup ./%s >/proc/1/fd/1 2>&1 &" % " ".join(started)], check=True)
+    subprocess.run(server + ["sh", "-c", "nohup ./server35 -a %s -e >/proc/1/fd/1 2>&1 &" % area], check=True)
     time.sleep(5)
 
     both = god, a = [enter(n, 90) for n in names]
