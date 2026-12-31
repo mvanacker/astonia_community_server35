@@ -239,3 +239,41 @@ void unbind_apply(struct item *in) {
     if (gear_highest(in) < 10) in->needs_class &= ~8; // arches only from +10 on, see item_requirements()
     bond_clear(in);
 }
+
+// ---- gear caps ----
+
+// The highest + a single-stat item can have for this level, the other way
+// round of item_requirements() in tool.c.
+int level2maxitem(int level) {
+
+    if (level < 2) return 0;
+    if (level < 3) return 1;
+    if (level < 5) return 2;
+    if (level < 10) return 3;
+    if (level < 15) return 4;
+    if (level < 17) return 5;
+    if (level < 20) return 6;
+    if (level < 23) return 7;
+    if (level < 26) return 8;
+    if (level < 30) return 9;
+    if (level < 33) return 10;
+    if (level < 36) return 11;
+    if (level < 40) return 12;
+    if (level < 43) return 13;
+    if (level < 46) return 14;
+    if (level < 50) return 15;
+    if (level < 53) return 16;
+    if (level < 56) return 17;
+    if (level < 60) return 18;
+    if (level < 63) return 19;
+
+    return 20;
+}
+
+int cap_in_dungeon(int depth) {
+    return max(1, level2maxitem(depth + CAP_DUNGEON_LEVELS));
+}
+
+int cap_in_lab(int level) {
+    return max(1, level2maxitem(level + CAP_LAB_LEVELS));
+}

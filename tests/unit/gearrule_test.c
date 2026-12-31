@@ -180,12 +180,23 @@ static void test_reachable(void) {
     fprintf(stderr, "%d of %d three-stat items can't be made from three single ones\n", missing, triples);
 }
 
+static void test_caps(void) {
+    int level, d;
+
+    static const int lab[][2] = {{10, 4}, {15, 5}, {20, 7}, {25, 8}, {30, 10}};
+    for (level = 0; level < 5; level++) expect("part of the labyrinth", cap_in_lab(lab[level][0]), lab[level][1]);
+    expect("depth 46", cap_in_dungeon(46), 15);
+    expect("the deepest ones cap nothing", cap_in_dungeon(63) == 20 && cap_in_dungeon(99) == 20, 1);
+    for (d = 1; d < 120; d++) expect("deeper is never less, and always something", cap_in_dungeon(d) >= max(1, cap_in_dungeon(d - 1)), 1);
+}
+
 int main(void) {
     test_check();
     test_apply();
     test_unbind();
     test_numbers();
     test_reachable();
+    test_caps();
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

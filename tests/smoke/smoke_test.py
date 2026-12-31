@@ -912,6 +912,63 @@ def force_weld():
     logout(g)
 
 
+def gear_caps():
+    """In the labyrinth and the random dungeons a worn item gives no more than
+    what is reasonable there (src/gearcap.c): a ring with Attack +8 counts in
+    full in Cameron, as +4 in the first part of the labyrinth and in a
+    dungeon of level 12, and in full again outside."""
+    V_ATTACK, LEFT_RING = 18, 11
+
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    god, c = enter("Godtest"), enter("Othertest")
+    god.say("/god Othertest")
+    god.wait_for(lambda: any("Othertest" in t for t in god.text), 10)
+    logout(god)
+
+    c.pump(1.0)
+    c.say("/setlevel 25")
+    c.say("/setskill Othertest Attack 40")
+    c.pump(1.0)
+    if c.citem:
+        c.swap(free_slot(c))
+        c.pump(0.5)
+    if LEFT_RING in c.items:
+        c.swap(LEFT_RING)
+        c.wait_for(lambda: c.citem is not None, 5)
+        c.swap(free_slot(c))
+        c.wait_for(lambda: c.citem is None, 5)
+    bare = c.totals.get(V_ATTACK)
+    c.say("/create plain_gold_ring")
+    c.wait_for(lambda: c.citem is not None, 5)
+    c.say("/itemmod 0 Attack 8")
+    c.pump(0.5)
+    c.swap(LEFT_RING)
+    more = lambda: c.totals.get(V_ATTACK, 0) - bare
+    if not check(c.wait_for(lambda: more() >= 8, 5), "the ring gives its full bonus outside (Attack %s, %s without)" % (c.totals.get(V_ATTACK), bare)):
+        return
+    full = more()
+
+    def go(x, y, area):
+        c.say("/goto %d %d %d" % (x, y, area))
+        return c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 4, 30)
+
+    check(go(27, 242, 22) and c.wait_for(lambda: more() == 4, 5), "+4 in the first part of the labyrinth (%s)" % more())
+    check(any("no item gives more than +4" in t for t in c.text), "and says so (%r)" % c.text[-3:])
+    check(go(247, 247, 14) and c.wait_for(lambda: more() == full, 5), "in full again at the entrance of the dungeons (%s)" % more())
+    c.pump(1.0)
+    at = (c.x, c.y)
+    c.say("create 12")
+    check(c.wait_for(lambda: abs(c.x - at[0]) + abs(c.y - at[1]) > 20, 15), "a dungeon of level 12 (at %s)" % ((c.x, c.y),))
+    check(c.wait_for(lambda: more() == 4, 5), "+4 in there (%s)" % more())
+    check(go(126, 179, 1) and c.wait_for(lambda: more() == full, 5), "in full again in Cameron (%s)" % more())
+    logout(c)
+
+
 def parties():
     """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
     a kill with a member who does nothing but stand there, talk, change area,
@@ -2373,6 +2430,7 @@ def main():
     recovery()
     binding()
     force_weld()
+    gear_caps()
     parties()
     party_missions()
     group_loot()
