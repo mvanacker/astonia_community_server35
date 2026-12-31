@@ -33,6 +33,7 @@
 #include "player_driver.h"
 #include "sector.h"
 #include "statistics.h"
+#include "gearcap.h"
 #include "gearrule.h"
 #include "gearsmith.h"
 
@@ -1181,6 +1182,8 @@ int create_maze(int base, int level, int show) {
 void destroy_dungeon(int nr) {
     int xf, yf, xt, yt, x, y;
 
+    gearcap_dungeon(nr, 0);
+
     xf = (nr % 4) * 61 + 2;
     xt = xf + 60;
     yf = (nr / 4) * 61 + 2;
@@ -1252,6 +1255,7 @@ void create_dungeon(int cn, int co, int level, struct master_data *dat) {
     do {
         destroy_dungeon(bestn);
     } while (!create_maze(RANDOM(12345678), level, 0));
+    gearcap_dungeon(bestn, level);
 
     say(cn, "This dungeon will collapse in %.2f minutes.", DUNGEONTIME / (TICKS * 60.0));
 

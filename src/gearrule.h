@@ -23,6 +23,15 @@ struct item;
 #define UNBIND_PLUS_PER_ESSENCE 5 // one essence per 5 of the +, rounded up
 #define ORB_SHRINE_PER_DEPTH 100 // strength an orb gains per depth of the shrine
 
+// How much a worn item can give to one stat in the random dungeons and the
+// labyrinth: what an item for a character this many levels above (or, if
+// negative, below) the depth or the part of the labyrinth may have.
+#define CAP_DUNGEON_LEVELS 0
+#define CAP_LAB_LEVELS 0
+
+int cap_in_dungeon(int depth);
+int cap_in_lab(int level);
+
 int weld_essence(int plus); // Demon Essences for a weld of items at this +
 int unbind_essence(int plus);
 int unbind_plus(int plus); // what is left of a stat

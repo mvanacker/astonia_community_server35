@@ -3,6 +3,7 @@
  */
 
 int get_section(int x, int y);
+int get_section_level(int x, int y); // recommended character level, 0: none
 void show_section(int x, int y, int cn);
 void register_npc_to_section(int cn);
 int register_kill_in_section(int cn, int co);
