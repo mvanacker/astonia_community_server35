@@ -1254,6 +1254,7 @@ int container(int cn, int pos, int flag, int fast) {
     }
 
     in = map[x + y * MAXMAP].it;
+    if (in != ch[cn].con_in && (in2 = loot_next_body(cn, x, y))) in = in2; // the window went on to another body
     if (!in) {
         error = ERR_NO_ITEM;
         return 0;

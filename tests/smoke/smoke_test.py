@@ -431,7 +431,59 @@ def looting(g):
     if bear():
         check(g.wait_for(lambda: said("Tooth", n) and len(g.items) > len(bag), 5), "auto looting picks the tooth up (%r)" % g.text[n:])
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
+    next_body(g, fight, switches)
     g.say("/immortal")
+
+
+def next_body(g, fight, switches):
+    """With area looting the window stays open while a body in reach has
+    something in it, also after the emptied body it was opened on is gone
+    (that takes up to 5 seconds)."""
+    def near(names, tiles):
+        return [c for c in g.characters() if c["name"] in names and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= tiles]
+
+    switches(ac.LOOT_AREA)
+    g.say("/goto 151 60 1")  # Mad Knights: they come running and always have armor and a sword
+    g.wait_for(lambda: abs(g.x - 151) + abs(g.y - 60) <= 4, 10)
+    lie, quiet = [], 0
+    while quiet < 2 and len(lie) < 10:
+        found = near(("Mad Knight",), 8)
+        quiet = 0 if found else quiet + 1
+        if found:
+            at = fight(found[0]["cn"])
+            if not check(at, "a Mad Knight dies at %s" % (at,)):
+                return
+            lie.append(at)
+        g.pump(1.0)
+    if not check(len(lie) > 1, "several bodies lie together (%r)" % lie):
+        return
+
+    def others():
+        """How much lies in the other open bodies."""
+        last = (g.loot_answers(2) or [b"\0"])[-1]
+        n, at = 0, 1
+        for _ in range(last[0]):
+            n += last[at + 4]
+            at += 5 + 5 * last[at + 4]
+        return n
+
+    g.ext.clear()
+    g.use(*lie[-1])
+    check(g.wait_for(lambda: g.container and others(), 10), "their bodies open together (%r, %d things in the others)" % (g.container, others()))
+    left, bag = len(g.container) + others(), len(g.items)
+    total, moved = left, 0
+    while left and g.container:
+        g.take_fast(next(iter(g.container)))
+        left -= 1
+        g.wait_for(lambda: len(g.container) + others() == left, 5)
+        if left and not g.container:
+            moved += 1
+            if not check(g.wait_for(lambda: g.container, 8), "the emptied body goes and the window goes on with the next (%d things left)" % left):
+                return
+            check(len(g.container) + others() == left, "with all that is left (%r, %d in the others)" % (g.container, others()))
+    got = len(g.items) - bag
+    check(moved and not left and total - len(lie) <= got <= total, "everything is taken (%d things, %d in the backpack, the rest was money)" % (total, got))
+    check(g.wait_for(lambda: not g.con_cnt, 8), "and with nothing left it closes")
 
 
 def meet_lydia(name):
@@ -921,7 +973,9 @@ def main():
     check(empty is not None and empty["status"] == 3 and not empty["rows"], "an empty slot answers 'empty' (got %r)" % (empty,))
 
     # a fight runs the hit rolls (fair randomness bags, src/luck.c); the
-    # village is a peace zone, so go to the Wolf in the woods
+    # village is a peace zone, so go to the Wolf in the woods, by day: at
+    # night one doesn't see far enough to find the animals
+    g.say("/dlight 255")  # until daylight(0) at the end
     g.say("/goto Wolf")
     g.pump(2.0)
     wolves = [c for c in g.characters() if c["name"] == "Wolf" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 3]
