@@ -1040,6 +1040,10 @@ def open_borders():
             (15, (184, 9), (184, 4, 185, 4), 3, (184, 4), 16, (247, 254, 248, 254), 4, (63, 250)),
             (17, (5, 124), (1, 123, 1, 125), 1, (1, 124), 19, (253, 251, 253, 253), 2, (252, 128)),
             (10, (222, 70), (218, 63, 218, 69), 1, (218, 66), 11, (240, 236, 240, 242), 2, (22, 173))):
+        if here == 10:  # an ice demon there may hold him beside the border for as long as he likes ("You cannot escape!")
+            g.say("/invisible")
+            g.pump(0.6)
+            check(any("Invisible is on" in t for t in g.text[-5:]), "no ice demon sees him (got %r)" % g.text[-3:])
         g.say("/goto %d %d %d" % (start + (here,)))
         if not g.wait_for(lambda: (g.x, g.y) == start and g.login_done, 30):
             check(False, "goes to %s in area %d (at %s)" % (start, here, (g.x, g.y)))
@@ -1057,6 +1061,7 @@ def open_borders():
         check(ok, "from area %d he walks straight on into area %d (at %s, not %s)" % (here, there, (g.x, g.y), at))
         if ok:
             hinted(here, back, back_side)
+    g.say("/invisible")
     g.say("/goto 192 50 3")
     g.wait_for(lambda: (g.x, g.y) == (192, 50) and g.login_done, 30)
     g.pump(3.0)
