@@ -20,6 +20,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |
+| `grouploot` | a party's kill gave loot to more than one member (docs/looting.md) | `id` (the killer), `class lvl` (of the monster), `members`, `items worth` (things made for the others and their value in silver), `gold` (silver beyond what the monster had) |
 | `classpick` | a player chooses or changes a class skill (`docs/classes.md`) | `id lvl`, `what` (pick, change, or anew: an old character gives up having them all), `skill from` (numbers of `src/server.h`, 0: none), `essence` (paid) |
 | `lord` | the demon lord after a mission (missionlord.c) | `what`: `came`, `slain`, `lost` (the kill was not the hunted's), `won` (the hunted died or was saved), `left` (`why`). `id lvl` of the hunted, `dense` (came in dense pents), `demon` his level, `count` of the mission, `hp`, `secs` the fight took; for `slain` also `exp pts pay stones essence`, `hits misses` of his marked attacks, `party` |
 | `gold` | every 5 minutes and at a shutdown, one line per source and band of levels that moved gold for good | `src`, `lvl` (first level of the band: 20 is 20 to 29), `n` (how often), `in out` (silver that came into purses and left them) |

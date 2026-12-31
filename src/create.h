@@ -27,3 +27,7 @@ int destroy_equipment(int cn);
 int lookup_char(char *name);
 int lookup_item(char *name);
 int create_item_nr(int tmp);
+int copy_item(int in);
+const struct item *item_template(int tmp);
+struct loot_table;
+void char_loot_table(int tmp, struct loot_table *t);

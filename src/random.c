@@ -8,6 +8,7 @@
 #include <ctype.h>
 
 #include "server.h"
+#include "lootshare.h"
 #include "terrain.h"
 #include "log.h"
 #include "notify.h"
@@ -394,6 +395,7 @@ int build_enemy(int x, int y, int level) {
     it[in].carried = cn;
     it[in].drdata[0] = level;
     ch[cn].item[30] = in;
+    loot_mark(in, cn, LOOT_FIXED, 0);
 
     // create special equipment bonus to equal that of the average player
     in = create_item("equip1");

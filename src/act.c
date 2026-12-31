@@ -1258,8 +1258,8 @@ void check_container_item(int cn) {
 
     m = x + y * MAXMAP;
 
-    // the body he opened is gone, with area looting the next one takes its place
-    if (map[m].it != ch[cn].con_in && (in = loot_next_body(cn, x, y))) {
+    // the body he opened is gone or holds nothing more for him, with area looting the next one takes its place
+    if ((map[m].it != ch[cn].con_in || container_spent(cn, ch[cn].con_in)) && (in = loot_next_body(cn, x, y))) {
         ch[cn].con_in = in;
         return;
     }
@@ -1298,7 +1298,7 @@ void check_container_item(int cn) {
         return;
     }
 
-    if (con[ct].owner && charID(cn) != con[ct].owner && charID(cn) != con[ct].killer) { // access denied
+    if (!container_for(cn, in) || container_spent(cn, in)) { // access denied, or nothing left for him while others have their share in it
         ch[cn].con_in = 0;
         return;
     }

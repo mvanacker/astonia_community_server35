@@ -63,10 +63,10 @@ A demon counts for one mission, in a party too, so six members don't finish six 
 
 `party_spares()` comes on top, for spells that hit an area (fireball, fire ring, lightning ball, flash, freeze, warcry): they skip members of the caster's party. In a plain arena only while someone from outside the party is there to fight; two members alone in it are having a duel, and everything hits. Swings, Surround hits included, are not changed, so a party is no shield in a clan war.
 
-## For group loot
+## Loot
 
-`party_id(cn)` is the party of a player, `party_near(ID, victim, who)` fills in the members near a kill who may share in it: the same answer the exp split uses, with character numbers in this area. `killshare_award()` shows its use.
+Every member who gets exp for a kill finds loot of his own in the body and takes it himself: docs/looting.md, "Group loot". `party_id(cn)` is the party of a player, `party_near(ID, victim, who)` fills in the members near a kill who may share in it, with character numbers in this area. `killshare_award()` and `killshare_looters()` show their use.
 
 ## Tests
 
-`tests/unit/party_test.c` (rules, messages), `tests/unit/killshare_test.c` (the split, the turns of missions, and that no mix of parties and strangers gets more than the pool), `parties()` in `tests/smoke/smoke_test.py` (four characters, two areas).
+`tests/unit/party_test.c` (rules, messages), `tests/unit/killshare_test.c` (the split, the turns of missions, and that no mix of parties and strangers gets more than the pool), `tests/unit/lootshare_test.c` (group loot), `parties()` and `group_loot()` in `tests/smoke/smoke_test.py` (four characters, two areas).

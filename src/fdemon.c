@@ -9,6 +9,7 @@
 #include <math.h>
 
 #include "server.h"
+#include "lootshare.h"
 #include "log.h"
 #include "notify.h"
 #include "direction.h"
@@ -2410,10 +2411,7 @@ void fdemon_demon(int cn, int ret, int lastact) {
             }
             fight_driver_set_dist(cn, 0, 30, 0);
 
-            if (ch[cn].item[30] && (ch[cn].flags & CF_NOBODY)) {
-                ch[cn].flags &= ~(CF_NOBODY);
-                ch[cn].flags |= CF_ITEMDEATH;
-            }
+            loot_on_ground(cn);
         }
 
         // did we see someone?
