@@ -442,31 +442,34 @@ static void walk_way(int cn, int limit) {
         tick(1);
         ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
     }
+    if (on_way != ways) printf("FAIL %s: he is at %d,%d\n", where, ch[cn].x, ch[cn].y);
     check(on_way == ways, "the player got to where he went");
 }
 
+// A demon attacks whoever comes within 10 tiles of its place (startdist 20)
+// and follows up to 20 tiles from there (stopdist 40).
 static void find_the_way(void) {
     int cn, in, door, n, t;
     char text[120];
 
     walled = 0;
     begin("three small ones, round a fence they see him over");
-    in = pentagram(30, 100, 5);
+    in = pentagram(32, 100, 5);
     for (n = 90; n <= 110; n++) block(35, n, MF_MOVEBLOCK);
-    cn = spawn("Player", 40, 100, CF_PLAYER | CF_WARRIOR);
+    cn = spawn("Player", 39, 100, CF_PLAYER | CF_WARRIOR);
     call_kinds(in, 15, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL);
     t = all_at(cn, 20 * TICKS);
     snprintf(text, sizeof(text), "all beside him in 20 seconds (%d ticks)", t);
     check(t > 0, text);
 
     begin("three small ones, after him round the corner of a wall");
-    in = pentagram(24, 100, 5);
+    in = pentagram(27, 96, 5);
     for (n = 90; n <= 130; n++) block(35, n, MF_MOVEBLOCK | MF_SIGHTBLOCK);
-    cn = spawn("Player", 32, 100, CF_PLAYER | CF_WARRIOR);
+    cn = spawn("Player", 33, 91, CF_PLAYER | CF_WARRIOR);
     call_kinds(in, 15, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL);
-    way[0][0] = 34, way[0][1] = 88;
-    way[1][0] = 38, way[1][1] = 89;
-    way[2][0] = 40, way[2][1] = 105;
+    way[0][0] = 34, way[0][1] = 89;
+    way[1][0] = 36, way[1][1] = 89;
+    way[2][0] = 40, way[2][1] = 100;
     ways = 3;
     walk_way(cn, 30 * TICKS);
     t = all_at(cn, 10 * TICKS);
@@ -474,7 +477,7 @@ static void find_the_way(void) {
     check(t > 0, text);
 
     begin("three small ones, through the door he shut behind him");
-    in = pentagram(24, 100, 5);
+    in = pentagram(27, 100, 5);
     for (n = 1; n < MAXMAP - 1; n++)
         if (n != 100) block(35, n, MF_MOVEBLOCK | MF_SIGHTBLOCK);
     door = create_item("grave_large_door_ds");
@@ -490,28 +493,30 @@ static void find_the_way(void) {
     item_driver(IDR_DOOR, door, cn);
     for (n = t = 0; n < demons; n++) t += ch[member[n]].x < 35;
     check(!it[door].drdata[0] && t == demons, "it is shut before any of them is through");
+    way[1][0] = 41, way[1][1] = 100;
+    ways = 2;
+    walk_way(cn, 10 * TICKS);
     t = all_at(cn, 20 * TICKS);
     snprintf(text, sizeof(text), "all beside him behind the door (%d ticks)", t);
     check(t > 0, text);
 
     begin("a big and a small one together, through a gap");
-    in = pentagram(30, 100, 5);
+    in = pentagram(32, 100, 5);
     for (n = 1; n < MAXMAP - 1; n++)
         if (n != 100) {
             block(35, n, MF_MOVEBLOCK);
             block(36, n, MF_MOVEBLOCK);
-            block(37, n, MF_MOVEBLOCK);
         }
-    cn = spawn("Player", 42, 106, CF_PLAYER | CF_WARRIOR);
+    cn = spawn("Player", 39, 103, CF_PLAYER | CF_WARRIOR);
     call_kinds(in, 15, DEMONKIND_BIG, DEMONKIND_SMALL, DEMONKIND_NONE);
     t = all_at(cn, 20 * TICKS);
     snprintf(text, sizeof(text), "both beside him in 20 seconds (%d ticks)", t);
     check(t > 0, text);
 
     begin("a big and a small one together, round a fence");
-    in = pentagram(30, 100, 5);
+    in = pentagram(32, 100, 5);
     for (n = 94; n <= 106; n++) block(35, n, MF_MOVEBLOCK);
-    cn = spawn("Player", 40, 100, CF_PLAYER | CF_WARRIOR);
+    cn = spawn("Player", 39, 100, CF_PLAYER | CF_WARRIOR);
     call_kinds(in, 15, DEMONKIND_BIG, DEMONKIND_SMALL, DEMONKIND_NONE);
     t = all_at(cn, 25 * TICKS);
     snprintf(text, sizeof(text), "both beside him in 25 seconds (%d ticks)", t);
