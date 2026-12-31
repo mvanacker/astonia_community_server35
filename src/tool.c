@@ -46,6 +46,7 @@
 #include "btrace.h"
 #include "spell.h"
 #include "bond.h"
+#include "special_item.h"
 
 int _get_complexity_cost(struct item *in);
 
@@ -1094,13 +1095,11 @@ char *strcasestr(const char *haystack, const char *needle) {
     return NULL;
 }
 
-#include "special_item.c"
-
-void set_item_requirements_sub(int in) {
+void item_requirements(struct item *in) {
     int lvl, sum, high, n;
 
     for (n = sum = high = 0; n < MAXMOD; n++) {
-        switch (it[in].mod_index[n]) {
+        switch (in->mod_index[n]) {
         case V_WEAPON:
             break;
         case V_ARMOR:
@@ -1114,9 +1113,9 @@ void set_item_requirements_sub(int in) {
         case V_COLD:
             break;
         default:
-            if (it[in].mod_index[n] >= 0 && it[in].mod_value[n] > 0) {
-                high = max(high, it[in].mod_value[n]);
-                sum += it[in].mod_value[n];
+            if (in->mod_index[n] >= 0 && in->mod_value[n] > 0) {
+                high = max(high, in->mod_value[n]);
+                sum += in->mod_value[n];
             }
             break;
         }
@@ -1154,68 +1153,72 @@ void set_item_requirements_sub(int in) {
         break;
     case 10:
         lvl = 30;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 11:
         lvl = 33;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 12:
         lvl = 36;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 13:
         lvl = 40;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 14:
         lvl = 43;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 15:
         lvl = 46;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 16:
         lvl = 50;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 17:
         lvl = 53;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 18:
         lvl = 56;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 19:
         lvl = 60;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 20:
         lvl = 63;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 21:
         lvl = 66;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 22:
         lvl = 70;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     case 23:
         lvl = 73;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     default:
         lvl = 76;
-        it[in].needs_class |= 8;
+        in->needs_class |= 8;
         break;
     }
 
     lvl += sum - high;
-    it[in].min_level = lvl;
+    in->min_level = lvl;
+}
+
+void set_item_requirements_sub(int in) {
+    item_requirements(it + in);
 }
 
 int level2maxitem(int level) {
@@ -1256,7 +1259,7 @@ void set_legacy_item_lvl(int in, int cn) {
 int find_item_type(int in) {
     int n, m, s, dead, cnt, need;
 
-    for (n = 0; n < ARRAYSIZE(special_item); n++) {
+    for (n = 0; n < special_items; n++) {
         for (m = dead = cnt = 0; m < MAXMOD; m++) {
             if ((s = it[in].mod_index[m]) < 0) continue;
             if (it[in].mod_value[m] < 1) continue;
@@ -1380,7 +1383,7 @@ int create_special_item(int strength, int potionprob, int maxchance) {
     str_desc = item_strength_text(strength);
 
     // find all fitting items
-    for (nr = tot = 0; nr < ARRAYSIZE(special_item); nr++) {
+    for (nr = tot = 0; nr < special_items; nr++) {
         if (special_item[nr].needflag && (it[in].flags & IF_WEAPON) && !(it[in].flags & special_item[nr].needflag)) continue;
         if (maxchance < special_item[nr].chance) continue;
         tot += special_item[nr].chance;
@@ -1391,13 +1394,13 @@ int create_special_item(int strength, int potionprob, int maxchance) {
     cnt = RANDOM(tot);
 
     // find correct item
-    for (nr = tot = 0; nr < ARRAYSIZE(special_item); nr++) {
+    for (nr = tot = 0; nr < special_items; nr++) {
         if (special_item[nr].needflag && (it[in].flags & IF_WEAPON) && !(it[in].flags & special_item[nr].needflag)) continue;
         if (maxchance < special_item[nr].chance) continue;
         tot += special_item[nr].chance;
         if (tot > cnt) break;
     }
-    if (nr == ARRAYSIZE(special_item)) {
+    if (nr == special_items) {
         elog("create_special_item(): dice wrong");
         return 0;
     }

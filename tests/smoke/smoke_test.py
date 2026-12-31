@@ -569,6 +569,114 @@ def binding():
         leave(c)
 
 
+def force_weld():
+    """Brundar, the smith in Aston (src/gearsmith.c, docs/forceweld.md): moves
+    a stat between two rings and unbinds the result again. An offer is
+    forgotten by logging out, and doesn't hold for other items."""
+    KEEP, DONOR = 30, 31  # the first two places of the backpack
+
+    def enter():
+        g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        g.connect(timeout=30)
+        g.pump(1.0)
+        return g
+
+    def ask(words):
+        n = len(g.text)
+        g.say(words)
+        answers = lambda: [t for t in g.text[n:] if "Brundar" in t and "Greetings" not in t]
+        g.wait_for(answers, 5)
+        return " ".join(answers())
+
+    def look(slot):
+        n = len(g.text)
+        g.look_inv(slot)
+        g.wait_for(lambda: len(g.text) > n, 3)
+        g.pump(0.3)
+        return " ".join(g.text[n:])
+
+    def create(name):
+        g.say("/create " + name)
+        return g.wait_for(lambda: g.citem is not None, 5)
+
+    def stow(slot):
+        """The cursor into this slot, and what was there somewhere else."""
+        had = slot in g.items
+        g.swap(slot)
+        if had:
+            g.pump(0.5)
+            g.swap(free_slot(g))
+        return g.wait_for(lambda: g.citem is None, 5)
+
+    def ring(slot, stat, plus):
+        create("plain_gold_ring")
+        g.say("/itemmod 0 %s %d" % (stat, plus))
+        g.pump(0.5)
+        stow(slot)
+
+    g = enter()
+    g.say("/goto 132 171 3")
+    if not check(g.wait_for(lambda: g.login_done and (g.x, g.y) == (132, 171), 30), "in Aston for the smith (at %s)" % ((g.x, g.y),)):
+        return
+    g.pump(1.0)
+    smith = g.find_character("Brundar")
+    check(smith is not None, "Brundar is there (%r)" % (smith,))
+    if g.citem:
+        stow(free_slot(g))
+
+    # two essences, put together
+    pile = free_slot(g)
+    create("essence")
+    stow(pile)
+    create("essence")
+    g.use_inv(pile)
+    check(g.wait_for(lambda: g.citem is None, 5) and "2 Demon Essences" in look(pile), "two essences make one stack (%r)" % g.text[-3:])
+
+    ring(KEEP, "Attack", 3)
+    ring(DONOR, "Parry", 3)
+    said = ask("weld")
+    check("weld Parry" in said.replace("\xb0c4", ""), "he says what he can do (%r)" % said)
+    said = ask("weld parry")
+    check("Attack +3, Parry +3" in said and "1 Demon Essence, you have 2" in said, "and shows it beforehand (%r)" % said)
+
+    # in the middle of it: to another area, out of the game and back
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 2, 30)
+    g.pump(1.0)
+    logout(g)
+    g = enter()
+    g.say("/goto 132 171 3")
+    g.wait_for(lambda: g.find_character("Brundar") is not None and pile in g.items, 30)
+    g.pump(1.0)
+    said = ask("confirm weld")
+    check("Tell me first" in said and DONOR in g.items and "2 Demon Essences" in look(pile), "nothing was done, and the offer is gone (%r)" % said)
+
+    # another ring in the donor's place
+    ask("weld parry")
+    ring(DONOR, "Parry", 3)
+    said = ask("confirm weld")
+    check("not the items" in said and DONOR in g.items, "the offer doesn't hold for another ring (%r)" % said)
+
+    ask("weld parry")
+    said = ask("confirm weld")
+    check("It is done" in said and g.wait_for(lambda: DONOR not in g.items, 5), "the weld uses up the second ring (%r)" % said)
+    said = look(KEEP)
+    check("Attack +3" in said and "Parry +3" in said and "Bound to your account" in said, "both stats on one ring, bound (%r)" % said)
+    check("1 Demon Essence." in look(pile), "for one essence (%r)" % g.text[-3:])
+    check("Tell me first" in ask("confirm weld"), "and only once")
+
+    said = ask("unbind")
+    check("Attack +2, Parry +2" in said, "what unbinding costs (%r)" % said)
+    said = ask("confirm unbind")
+    check("It is done" in said and g.wait_for(lambda: pile not in g.items, 5), "unbound, for the last essence (%r)" % said)
+    said = look(KEEP)
+    check("Attack +2" in said and "Bound to" not in said, "weaker and free again (%r)" % said)
+
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 2, 30)
+    logout(g)
+
+
 def parties():
     """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
     a kill with a member who does nothing but stand there, talk, change area,
@@ -1542,6 +1650,7 @@ def main():
     dialogue()
     recovery()
     binding()
+    force_weld()
     parties()
     party_missions()
     daylight(255)
