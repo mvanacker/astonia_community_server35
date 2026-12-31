@@ -2203,7 +2203,7 @@ def death():
     while not died() and time.time() < end:
         x, y = spots[n % len(spots)]
         n += 1
-        g.say("/goto %d %d 7" % (x, y))
+        g.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         g.wait_for(lambda: died() or (abs(g.x - x) + abs(g.y - y) <= 8 and g.login_done), 30)
         g.say("/saves 0")  # a new level brings one
         g.use(x, y)
