@@ -29,8 +29,10 @@ def far(c, x, y):
     return max(abs(c["x"] - x), abs(c["y"] - y))
 
 
-def play(c, spots):
-    """One player, a generator: yields the seconds he waits."""
+def play(c, spots, slain):
+    """One player, a generator: yields the seconds he waits. The demons he
+    fought until their life was gone are counted in slain[c]; exp would not
+    tell, their skills put these players too far above the demons for any."""
     while True:
         for x, y in spots:
             c.say("/goto %d %d %d" % (x, y, AREA))
@@ -45,7 +47,13 @@ def play(c, spots):
                 cn = near[0]["cn"]
                 c.attack(cn)
                 give_up = time.time() + 6
-                while time.time() < give_up and any(d["cn"] == cn and d["health"] for d in c.characters()):
+                health = near[0]["health"]
+                while time.time() < give_up:
+                    now = [d["health"] for d in c.characters() if d["cn"] == cn]
+                    if not now or not now[0]:
+                        slain[c] += bool(now) or health < 100  # dead before our eyes, or wounded and gone
+                        break
+                    health = now[0]
                     yield 0.25
 
 
@@ -53,6 +61,7 @@ def main():
     host, password, seconds, names = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4:]
     spots = pentagrams()
     players = []
+    slain = {}
     for n, name in enumerate(names):
         c = ac.Client(host, name, password)
         c.connect(timeout=30)
@@ -70,10 +79,10 @@ def main():
         for _, other in players:  # who came before him must not lose his connection
             other.pump(0.02)
         # everybody starts somewhere else and goes round
-        players.append((play(c, spots[n * len(spots) // len(names):] + spots[:n * len(spots) // len(names)]), c))
+        slain[c] = 0
+        players.append((play(c, spots[n * len(spots) // len(names):] + spots[:n * len(spots) // len(names)], slain), c))
     print("    %d players are in area %d, %d pentagrams for them" % (len(players), AREA, len(spots)))
 
-    exp = [c.exp for _, c in players]
     wake = [0.0] * len(players)
     end = time.time() + seconds
     while time.time() < end:
@@ -87,8 +96,8 @@ def main():
                 wake[n] = now + next(game)
 
     lost = [names[n] for n, (_, c) in enumerate(players) if not c.connected]
-    idle = [names[n] for n, (_, c) in enumerate(players) if c.exp <= exp[n]]
-    print("    exp each: %s" % " ".join(str(c.exp - exp[n]) for n, (_, c) in enumerate(players)))
+    idle = [names[n] for n, (_, c) in enumerate(players) if not slain[c]]
+    print("    demons slain by each: %s" % " ".join(str(slain[c]) for _, c in players))
     for _, c in players:
         if c.connected:
             c.say("/logout")
