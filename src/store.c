@@ -239,6 +239,11 @@ int buy(int cn, int co) {
         error = ERR_NO_CITEM;
         return 0;
     }
+    if (it[in].armory) {
+        log_char(co, LOG_SYSTEM, 0, "The %s belongs to your clan's armory.", it[in].name);
+        error = ERR_ACCESS_DENIED;
+        return 0;
+    }
 
     if (!(it[in].flags & (IF_QUEST | IF_NODEPOT | IF_BONDTAKE | IF_BONDACCOUNT | IF_LABITEM | IF_MONEY))) { // only add non-quest items to store
         add_item_to_store(s, in);

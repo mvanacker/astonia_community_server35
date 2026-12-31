@@ -130,7 +130,7 @@ static int slots(const struct item *in) {
 }
 
 // Normal gear, or why not. Shrines of welding always had the same rule for ID and driver.
-static int normal_gear(const struct item *in, int account) {
+int gear_normal(const struct item *in, unsigned int account) {
     if (!(in->flags & IF_USED) || !(in->flags & IF_WEAR) || in->driver) return GEAR_SPECIAL;
     if (in->ID && in->ID != IID_GENERIC_SPECIAL && in->ID != IID_HARDKILL) return GEAR_SPECIAL;
     if (in->flags & (IF_NOENHANCE | IF_QUEST | IF_LABITEM | IF_BONDTAKE | IF_BONDWEAR | IF_MONEY | IF_VOID)) return GEAR_SPECIAL;
@@ -169,7 +169,7 @@ int weld_check(const struct item *keep, const struct item *donor, int stat, int 
     int kept[MAXMOD + 1], given[MAXMOD], cnt, n, code;
 
     if (!keep || !donor || keep == donor) return GEAR_NO_ITEMS;
-    if ((code = normal_gear(keep, account)) || (code = normal_gear(donor, account))) return code;
+    if ((code = gear_normal(keep, account)) || (code = gear_normal(donor, account))) return code;
     if (!any_slot && slots(keep) != slots(donor)) return GEAR_SLOT;
     if (!gear_plus(donor)) return GEAR_NO_STATS;
     if (!gear_plus(keep) && !(any_slot && WELD_SHRINE_ONTO_PLAIN)) return GEAR_NO_STATS;
@@ -206,7 +206,7 @@ int unbind_check(const struct item *in, int account) {
     int code;
 
     if (!in) return GEAR_NO_ITEMS;
-    if ((code = normal_gear(in, account))) return code;
+    if ((code = gear_normal(in, account))) return code;
     if (!(in->flags & IF_BONDACCOUNT)) return GEAR_NOT_BOUND;
     if (gear_highest(in) < 2) return GEAR_TOO_WEAK;
     return GEAR_OK;

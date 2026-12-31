@@ -1016,6 +1016,128 @@ def gear_caps():
     logout(c)
 
 
+def armory():
+    """The clan armory (src/armory.c, docs/armory.md): Godtest gives a ring to
+    clan 1, Othertest borrows it and can do nothing with it but wear it. When
+    the loan is over his copy goes, also one from an old save, which is what
+    a server crash would bring back."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        print("SKIP clan armory: needs a clan, which only run.sh can make")
+        return
+    # a new database has no clans; the areas read them every 10 seconds
+    db_value("update clans set data=concat('Smoketesters', repeat(char(0), 60000)) where ID=1")
+    time.sleep(12)
+
+    def enter(name, x, y):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        c.say("/goto %d %d 1" % (x, y))
+        c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 1, 30)
+        c.pump(0.5)
+        if c.citem:
+            c.swap(free_slot(c))
+            c.pump(0.5)
+        return c
+
+    def ask(c, words, answer):
+        """One command that needs the database, a second apart at least."""
+        for x in (god, other):
+            if x.connected:
+                x.pump(0.6)
+        n = len(c.text)
+        c.say("/armory " + words)
+        c.wait_for(lambda: any(answer in t for t in c.text[n:]), 8)
+        return " / ".join(c.text[n:])
+
+    god, other = enter("Godtest", 126, 178), enter("Othertest", 126, 180)
+    for c in (god, other):
+        c.say("/joinclan 1")
+        c.pump(0.5)
+
+    god.say("/create plain_gold_ring")
+    god.wait_for(lambda: god.citem is not None, 5)
+    god.say("/itemmod 0 Attack 3")
+    god.pump(0.5)
+    said = ask(god, "give", "give confirm")
+    check("the clan's for good" in said and god.citem is not None, "giving something away needs a confirmation (%r)" % said)
+    said = ask(god, "give confirm", "in the armory")
+    nr = re.search(r"It is #(\d+) in the armory", said)
+    if not check(nr and god.citem is None, "the clan has the ring (%r)" % said):
+        return
+    nr = int(nr.group(1))
+    said = ask(other, "", "places are taken")
+    check(re.search(r"#%d: Ring \(Attack \+3\), level \d+, free\." % nr, said), "it is on the list (%r)" % said)
+
+    before = dict(other.items)
+    borrowed = lambda: [s for s in other.items if s not in before]
+    said = ask(other, "borrow %d" % nr, "You borrow")
+    if not check(other.wait_for(lambda: len(borrowed()) == 1, 5), "a member borrows it (%r)" % said):
+        return
+    slot = borrowed()[0]
+    check("isn't free" in ask(god, "borrow %d" % nr, "isn't free"), "nobody else can have it now")
+
+    other.swap(slot)
+    other.wait_for(lambda: other.citem is not None, 5)
+    check(drop_beside(other, (god,)) is None and other.citem is not None, "it can't be dropped")
+    other.junk()
+    other.pump(1.0)
+    check(other.citem is not None, "nor thrown away")
+    who = other.find_character("Godtest")
+    if check(who is not None, "Othertest sees Godtest"):
+        n = len(other.text)
+        other.give(who["cn"])
+        check(other.wait_for(lambda: any("belongs to your clan's armory" in t for t in other.text[n:]), 8) and other.citem is not None, "nor given to anybody, not even staff (%r)" % other.text[n:])
+    other.pump(1.0)
+    other.move(126, 180)
+    other.pump(1.5)
+    other.swap(slot)
+    other.wait_for(lambda: other.citem is None, 5)
+
+    logout(other)
+    # what a server that crashes later would go back to
+    db_value("drop table if exists smoke_old_save; create table smoke_old_save select ID,chr,item from chars where name='Othertest'")
+    other = enter("Othertest", 126, 180)
+    other.pump(2.0)
+    check(slot in other.items, "it is still there after a new login")
+
+    said = ask(god, "recall %d" % nr, "is back in the armory")
+    check("is back in the armory" in said and other.wait_for(lambda: slot not in other.items, 10), "called back, it leaves his backpack (%r)" % said)
+
+    logout(other)
+    end = time.time() + 20
+    while db_value("select current_area from chars where name='Othertest'") != "0" and time.time() < end:
+        time.sleep(0.5)
+    db_value("update chars c join smoke_old_save s on s.ID=c.ID set c.chr=s.chr, c.item=s.item; drop table smoke_old_save")
+    other = ac.Client(HOST, "Othertest", PASSWORD, log=log)
+    other.connect(timeout=30)
+    check(other.wait_for(lambda: any("went back to the clan's armory" in t for t in other.text), 10) and slot not in other.items, "a copy from an old save is worthless (%r)" % other.text[-3:])
+    said = ask(god, "", "places are taken")
+    check(re.search(r"#%d: Ring \(Attack \+3\), level \d+, free\." % nr, said), "and the clan still has the one ring (%r)" % said)
+
+    ask(other, "borrow %d" % nr, "You borrow")
+    check(other.wait_for(lambda: slot in other.items, 5), "borrowed again")
+    said = ask(other, "return %d" % nr, "is back in the armory")
+    check("is back in the armory" in said and slot not in other.items, "handed back (%r)" % said)
+
+    # out of the clan, out of its gear
+    ask(other, "borrow %d" % nr, "You borrow")
+    other.wait_for(lambda: slot in other.items, 5)
+    other.say("/joinclan 0")
+    other.pump(1.0)
+    logout(other)
+    other = enter("Othertest", 126, 180)
+    check(other.wait_for(lambda: slot not in other.items and any("went back" in t for t in other.text), 10), "whoever leaves the clan loses it (%r)" % other.text[-3:])
+
+    ask(god, "destroy %d" % nr, "for good")
+    said = ask(god, "destroy %d" % nr, "gone for good")
+    check("gone for good" in said, "the leader throws it away (%r)" % said)
+    god.say("/joinclan 0")
+    god.pump(0.5)
+    logout(god)
+    logout(other)
+
+
 def parties():
     """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
     a kill with a member who does nothing but stand there, talk, change area,
@@ -2478,6 +2600,7 @@ def main():
     binding()
     force_weld()
     gear_caps()
+    armory()
     parties()
     party_missions()
     group_loot()
