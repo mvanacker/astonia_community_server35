@@ -92,7 +92,7 @@ STEALTH
   spot_distance(perception, stealth, light=255) -> int tiles
   escape_percent(stealth, perceptions, slowed=False) -> int per try, 1 try/s
 DEATH
-  death_loss(exp, exp_used=None) -> int
+  death_loss(level, exp, exp_used=None) -> int
   level_of(exp) -> int; exp_for(level) -> int
 DERIVED
   hits_to_kill(hp, shield, hit_points, shieldper) -> int
@@ -706,17 +706,17 @@ def exp_for(level):
     return level ** 4
 
 
-def death_loss(exp, exp_used=None):
-    """death.c kill_char: 4 percent, none below 625 exp or against a player, less
-    while still behind from earlier deaths. A save (one per level, at most 3) avoids
-    it. The body keeps what was carried, worn items stay on."""
-    loss = exp // 25
-    if loss < 25:
+def death_loss(level, exp, exp_used=None):
+    """combat.c death_loss: grows with the level like the exp per hour, up to 70. None below level 10 or against a
+    player, less while still behind from earlier deaths, never more than there is. A save (one per level, at most 3)
+    avoids it. The body keeps what was carried, worn items stay on."""
+    if level < 10 or exp <= 0:
         return 0
+    loss = 8 * min(level, 70) * min(level, 60)
     behind = (exp if exp_used is None else exp_used) - exp
     if behind > 0:
         loss = loss * 3 // (behind // loss + 4)
-    return loss
+    return min(loss, exp)
 
 
 # ----- what a build needs -----

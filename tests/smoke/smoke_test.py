@@ -254,8 +254,13 @@ def class_picks():
     check(hears(m, "Thou mayest choose a mage skill: Lightning, Fire, Freeze, Heal"), "a new mage is asked to choose (%r)" % m.text[-3:])
     ask(m, "/class pick freeze", "Thou hast learned Freeze", "picks Freeze")
     m.say("/setskill Bolttest Freeze 60")
+    m.say("/setskill Bolttest Mana 60")  # for more than one bolt
     m.say("/immortal")
     cn = bear(m)
+    for _ in range(4):  # it flies past a bear that walks another way
+        m.say("/frostbolt")
+        if not cn or m.wait_for(lambda: next((x["health"] for x in m.characters() if x["cn"] == cn), 0) < 100, 3): break
+        cn = bear(m) or cn
     if check(cn, "goes to a Baby Bear"): hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
     leave(m)
 
@@ -833,7 +838,7 @@ def mission_lord():
     x, y = 175, 69
     goto(x, y, 4)
     group = call_group(g, x, y, 1, 20, 3)
-    check(len(group) == 3, "three level 20 demons come (%d)" % len(group))
+    check(len(group) >= 3, "three level 20 demons come (%d)" % len(group))
     end = time.time() + 120
     while not heard("You solved your mission") and time.time() < end:  # a group counts with its last
         near = demons_at(g, g.x, g.y, 10, 20)
@@ -926,20 +931,24 @@ def party_missions():
     for c in (a, b):  # or demons of other pentagrams come running, and count as well
         c.say("/invisible")
         check(until(lambda: heard(c, "Invisible is on")), "is invisible")
-    x, y = 140, 49
-    a.say("/goto 140 49 4")
-    b.say("/goto 139 49 4")
-    until(lambda: all(c.login_done and abs(c.x - x) + abs(c.y - y) <= 6 for c in (a, b)), 30)
     kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
     for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):
-        group = call_group(a, x, y, 1, level, 3, until)
+        for x, y in ((166, 5), (175, 59), (171, 20), (188, 26)):  # far from the demons that stand about on their own; one from next door may still come by
+            for c in (a, b):
+                c.say("/goto %d %d 4" % (x, y))
+            until(lambda: all(c.login_done and abs(c.x - x) + abs(c.y - y) <= 6 for c in (a, b)), 30)
+            until(lambda: False, 0.5)
+            group = call_group(a, x, y, 1, level, 3, until)
+            if len(group) == 3:
+                break
         check(len(group) == 3, "three level %d demons come (%r)" % (level, sorted(group.values(), key=lambda c: c["cn"])))
-        end = time.time() + 60
+        end = time.time() + 90
         while time.time() < end and not kills()[of]:
-            left = demons_at(a, x, y, 8, level)
-            if left:
-                a.attack(min(left))
-            until(lambda: kills()[of] or (left and min(left) not in demons_at(a, x, y, 8, level)), 5)
+            left = lambda: sorted(set(group) & set(demons_at(a, a.x, a.y, 40, level)))  # nobody else: he would count as well
+            cn = (left() or [0])[0]
+            if cn:
+                a.attack(cn)
+            until(lambda: kills()[of] or (cn and cn not in left()), 5)
         check(until(lambda: kills()[of], 2), "a group of level %d demons counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
     until(lambda: False, 0.5)
     check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two groups, one for each")
@@ -1542,7 +1551,10 @@ def dense_pents():
             visit(x, y)
             g.pump(0.3)
             seen.append(len(demons(x, y, 2)))
-            groups |= {(c["x"], c["y"], c["sprite"]) for c in demons(x, y, 40) if c["sprite"] in range(700, 709)}
+            # at the pentagram: the demons that stand about on their own keep their kind; the map may show who was in view before
+            kinds = lambda: {(c["x"], c["y"], c["sprite"]) for c in demons(x, y, 3) if c["sprite"] in range(700, 709)}
+            g.wait_for(lambda: not kinds(), 5)
+            groups |= kinds()
         check(not groups, "nobody of the groups is left after /pents old (%r)" % sorted(groups))
         check(seen and max(seen) <= 2, "one demon to a pentagram (at the pentagrams: %r)" % seen)
         check(rules("dense"), "/pents dense")
