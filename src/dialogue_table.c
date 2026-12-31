@@ -18,6 +18,7 @@
 #include "cameron.h"
 #include "aston.h"
 #include "misc2_ppd.h"
+#include "military.h"
 #include "questlog.h"
 #include "dialogue.h"
 
@@ -302,6 +303,7 @@ static int useful(int cn, int npc) {
 
 int dlg_marker(int cn, int npc, int *flags) {
     const struct dlg_quest *q;
+    struct military_ppd *mil;
     int state = 0, minlevel, maxlevel;
 
     *flags = 0;
@@ -323,6 +325,9 @@ int dlg_marker(int cn, int npc, int *flags) {
         if (ch[cn].level < minlevel) *flags |= DLG_MARKF_LEVEL;
         return DLG_MARK_QUEST;
     }
+
+    if (ch[npc].driver == CDR_MILITARY_MASTER && (mil = set_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd))) && mil->mis.count)
+        return mission_solved(&mil->mis) ? DLG_MARK_HANDIN : DLG_MARK_WAITING;
 
     if (ch[npc].store) return DLG_MARK_MERCHANT;
     if (useful(cn, npc)) return DLG_MARK_USEFUL;

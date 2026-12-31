@@ -15,5 +15,11 @@ Pents are the main source of the stones needed to enhance items.
 NPC drops are the only source of (enhance-able) equipment, and not all NPCs even drop special items. The demons in pents are the **best source of special items**.
 
 ## Military Points
-Each governor mission gives the player 7-13 mil-pts. While sufficient at lower levels it quickly becomes too little to keep your rank rising along with your level.
+Governor missions pay strictly per demon (`src/mission.h` holds all numbers): 8 military points per 100 demons, the demon's level as experience, and money for the Mercenary profession. The player picks 50, 100, 200 or 400 demons and their level, within 10 of his own, as often as he likes. A mission ended early pays its share, and fractions are kept for the next one, so it never matters how the demons are split up.
+
+Instead of demons he can dig for silver in the Mine (say "silver"). So many units count as one demon of the same level and pay exactly what that demon pays: `MISSION_SILVER`, one number for each part of the Mine (golems of level 10 to 80). They are set so that an hour of digging earns about the points of an hour of demon missions, which `tools/builds/minerate.py` estimates. Only silver that comes out of a wall of the agreed part counts, for whoever opened it, before the bonus of the Miner profession. Silver bought, split, stored or taken from golems never counts. The digger keeps all of it.
+
+Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) count in the rules, ranks 25 to 46 (97,336 points) are titles.
+
+A demon counts for one mission only: that of the player who did most of the damage.
 

@@ -16,7 +16,7 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
@@ -121,11 +121,18 @@ if ! "$out/preconnect_test"; then
 fi
 echo "PASS area pre-connect"
 
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mission_test" tests/unit/mission_test.c src/mission.c
+if ! "$out/mission_test"; then
+    echo "FAIL governor missions"
+    exit 1
+fi
+echo "PASS governor missions"
+
 # with the real NPC drivers, see tests/unit/dialogue_test.c
 for area in cameron aston; do
     $CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc $([ $area = aston ] && echo -DASTON) \
         -o "$out/dialogue_test" tests/unit/dialogue_test.c tests/unit/dialogue_stubs.c \
-        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/$area.c
+        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/mission.c src/$area.c
     if ! "$out/dialogue_test"; then
         echo "FAIL dialogue window and markers ($area.c)"
         exit 1

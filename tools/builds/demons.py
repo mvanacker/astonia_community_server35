@@ -14,21 +14,22 @@ _BALANCE = [V[s] for s in 'wis int agi str hand dagger staff sword twohand attac
 _FIXED = {V['armor']: 440, V['weapon']: 446, V['defense']: -9}  # armor_spell_med, weapon_spell_med
 
 
+def monsters(file, pattern):
+    """{name: finals} of the characters in a zone file whose name matches."""
+    out = {}
+    for who, b in blocks(file):
+        if not re.fullmatch(pattern, who): continue
+        r = {V[_ALIAS.get(n.lower(), n.lower())]: int(v) for n, v in re.findall(r'^V_(\w+)=(\d+)', b, re.M) if int(v)}
+        level = c.level_of(sum(c.total_cost(v, x) for v, x in r.items())) + 2  # create.c create_char_nr
+        f = c.finals('monster', r, dict.fromkeys(_BALANCE, int(level / 3.333333333)), level=level, weapon='hand', fixed=_FIXED)
+        out[who] = dict({c.NAME[n]: x for n, x in f.items() if x}, level=level, comment=int(re.search(r'# *lvl (\d+)', b)[1]))
+    return out
+
+
 @lru_cache(None)
 def demons():
     """{number: finals}; penterN stands at pentagram level N / 2 (pents.c pent_driver)."""
-    out = {}
-    for nr, name in AREAS.items():
-        for who, b in blocks(f'{ROOT}/zones/{nr}/{name}.chr'):
-            if not re.fullmatch(r'penter\d+', who): continue
-            r = {V[_ALIAS.get(n.lower(), n.lower())]: int(v) for n, v in re.findall(r'^V_(\w+)=(\d+)', b, re.M) if int(v)}
-            level = c.level_of(sum(c.total_cost(v, x) for v, x in r.items())) + 2  # create.c create_char_nr
-            f = c.finals('monster', r, dict.fromkeys(_BALANCE, int(level / 3.333333333)), level=level, weapon='hand', fixed=_FIXED)
-            d = {c.NAME[n]: x for n, x in f.items() if x}
-            d['level'] = level
-            d['comment'] = int(re.search(r'# *lvl (\d+)', b)[1])
-            out[int(who[6:])] = d
-    return out
+    return {int(who[6:]): d for nr, name in AREAS.items() for who, d in monsters(f'{ROOT}/zones/{nr}/{name}.chr', r'penter\d+').items()}
 
 
 def of_level(level): return next(d for d in demons().values() if d['level'] == level)
