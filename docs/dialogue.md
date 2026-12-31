@@ -108,7 +108,7 @@ Never offered by the window, on purpose:
 - The shrike talisman for Yoakin (hand it over), which the quest log doesn't know either.
 - Bank, trader, clubs and arenas: their words with names and amounts.
 - "trade" said to a merchant by name still works.
-- The four demon names below Aston (below_aston.c), the lizard greeting (nomad.c), bribes and threats for Exkordon's guards (exkordon.c), "bet" with a number (nomad.c), "raise" with a skill (Fiona, arkhata.c), "reset me" (Kelly and others).
+- The four demon names below Aston (below_aston.c), the lizard greeting (nomad.c), "bet" with a number (nomad.c), "raise" with a skill (Fiona, arkhata.c), "reset me" (a god's word for testing). The servants and guards inside Exkordon's palace have no window: "chat", "bribe" and "threaten" are clicked or typed in the chat, because what one of them does depends on having been caught.
 - Not secret, because the NPC marks them: "pay a fee" and "buy pass" (exkordon.c), the dice names (nomad.c), "thousand gold" and "five thousand silver" (brannington.c), "pay 10000g" and "yes, okay" (caligar.c), "aye" and "enter" (arkhata.c).
 - Areas without windows yet: the chatter of the fire army (fdemon.c), Yendor and the shrines (random.c), the words of the warped world (warped.c), and the riddle words of the Labyrinth (lab1.c to lab5.c). Keep them out of the tables when those areas get windows.
 - Dead words: "promise", "word", "oath" (cameron.c), "list" and "money" (aston.c) are in the word lists, but nothing answers them.
