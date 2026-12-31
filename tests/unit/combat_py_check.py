@@ -46,9 +46,9 @@ def dps(a):
 
 
 def death(a):
-    exp, used, hp = a
+    level, exp, used, hp = a
     dead = hp < 500
-    return [int(dead), c.death_loss(exp, used) if dead else 0]
+    return [int(dead), c.death_loss(level, exp, used) if dead else 0]
 
 
 def warcry(a):

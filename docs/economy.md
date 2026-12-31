@@ -1,6 +1,6 @@
 # Economy: where gold, items and experience come from and go
 
-An audit of December 2026: every source and sink, what they are worth per hour, the ways to double or lose things that were found, and a proposal for the death penalty. Live numbers come from the telemetry (`gold`, `biggold` and `item` lines, docs/telemetry.md). Amounts are in G (100 silver); the code counts silver.
+An audit of December 2026: every source and sink, what they are worth per hour, the ways to double or lose things that were found, and the death penalty. Live numbers come from the telemetry (`gold`, `biggold` and `item` lines, docs/telemetry.md). Amounts are in G (100 silver); the code counts silver.
 
 Read the per-hour numbers as a model, nothing here was measured with players. Kills and exp per hour are from `tools/builds/exprate.py` (normal player, typical gear, warrior; it models pentagrams only), mining from `tools/builds/minerate.py`. Drops were measured by creating every monster of every area 1,500 times with the server's own code and adding up what it carried. Merchants pay 75% to 95% of an item's value; 80% is used.
 
@@ -101,27 +101,31 @@ Small losses, left alone: a few NPCs and chests drop a reward when the backpack 
 
 Followed through the code to the end, no way to double or lose anything: bank (amounts beyond the integer range too), purse and `/gold`, merchants' price limits and stacking of equal items in stock, the character's own and the account's depot, swapping in the depot, recovery, giving, taking and dropping, two looters at one body, a body decaying while open, a second login while the first is in the game, saving after an area change, the NPCs' ways of handing things back, trader double returns, alchemy, splitting and enhancing metals, smelters, professions, unlearning, the gatekeeper's refund, becoming a Seyan'Du, labyrinth gold, random shrines, missions, reopened quests, pentagram solves, parties and shared kills, the views into neighbouring areas (they only show).
 
-## Death penalty: a proposal, not built
+## Death penalty
 
-Today a death costs 4% of all experience. In minutes of typical play, from the same model (warrior and mage averaged up to 70, warrior above; pentagrams and missions, no quests):
+Dying costs `8 x min(level, 70) x min(level, 60)` exp, nothing below level 10 (`death_loss()` in `combat.c`; the 8 is `DEATH_FACTOR`, the one number to tune). 3.5 took 4% of all experience: a few minutes at level 10, a week of playing at 80. A constant percentage can't be right for both, neither of all exp nor of the level, so the loss follows what a player earns in an hour, which grows with the level until about 70.
 
-| Level | Exp/h | Today: 4% of all exp | A: 360 x level | B: a minute per level, at most an hour | C: 5% of the current level |
+- Behind from earlier deaths, one loses less, as in 3.5. Five deaths in a row cost 3.2 times one, ten 5.2 times.
+- Never more than somebody has. Killed by a player or in an arena: nothing. A save avoids it. Both as in 3.5.
+- What was worn stays on, the backpack goes into the body and then to the grave keeper.
+
+### In playing time
+
+The aim is 15 minutes to 2 hours from the middle levels on. The formula was chosen with the exp per hour of 3.5's pentagrams. Dense pents (docs/pentagram_quest.md) pay 2 to 4 times as much, so there a death costs less time than intended. Normal player, typical gear, alone, missions included, from `python tools/builds/exprate.py show`:
+
+| Level | Loss | 3.5's pentagrams | Dense pents: exp/h | Now | With 24 instead of 8 |
 |---|---|---|---|---|---|
-| 10 | 5,400 | 400 = 4 min | 3,600 = 40 min | 800 = 9 min | 232 = 3 min |
-| 25 | 14,100 | 15,600 = 1.1 h | 9,000 = 38 min | 5,000 = 21 min | 3,300 = 14 min |
-| 50 | 25,600 | 250,000 = 9.8 h | 18,000 = 42 min | 20,000 = 47 min | 25,800 = 1 h |
-| 70 | 33,900 | 960,000 = 28 h | 25,200 = 45 min | 33,600 = 1 h | 70,100 = 2.1 h |
-| 75 | 29,400 | 1.27 million = 43 h | 25,200 = 51 min | 33,600 = 1.1 h | 86,100 = 2.9 h |
-| 80 | 25,000 | 1.64 million = 65 h | 25,200 = 1 h | 33,600 = 1.3 h | 104,000 = 4.2 h |
-| 90 | 22,400 | 2.62 million = 117 h | 25,200 = 1.1 h | 33,600 = 1.5 h | 148,000 = 6.6 h |
-| 100 | 4,100 | 4 million = 979 h | 25,200 = 6.2 h | 33,600 = 8.2 h | 203,000 = 50 h |
+| 10 | 800 | 9 min | 16,800 | 3 min | 9 min |
+| 20 | 3,200 | | 27,800 | 7 min | 21 min |
+| 25 | 5,000 | 21 min | 37,100 | 8 min | 24 min |
+| 30 | 7,200 | | 39,300 | 11 min | 33 min |
+| 40 | 12,800 | | 51,500 | 15 min | 45 min |
+| 50 | 20,000 | 47 min | 69,400 | 17 min | 52 min |
+| 60 | 28,800 | | 75,100 | 23 min | 1.2 h |
+| 70 | 33,600 | 1 h | 92,800 | 22 min | 1.1 h |
+| 75 | 33,600 | 1.1 h | 96,400 | 21 min | 1 h |
+| 80 | 33,600 | 1.3 h | 100,000 | 20 min | 1 h |
+| 90 | 33,600 | 1.5 h | 84,400 | 24 min | 1.2 h |
+| 100 | 33,600 | 8.2 h | 39,700 | 51 min | 2.5 h |
 
-A and B count the level as 70 above 70, where exp per hour stops growing. As code, B is `8 * min(level, 70) * min(level, 60)`: a player makes about 8 exp x level per minute from 10 to 70.
-
-**Advice: B.** It is felt from the middle levels on, stays within 15 minutes and 2 hours from about level 20 to 95, and lets a newcomer off lightly, where A takes three quarters of level 10 at once. No constant percentage can do this, neither of all exp nor of the level: a level takes 1 hour at 10 and 132 at 90, so C is nothing at the start and a day's play at the top.
-
-- Below level 10: no loss (today none below 5).
-- Above 95 the model finds almost no exp for a normal player alone, so every rule is harsh there; a daring one in the best gear makes 15,900 an hour at 100, for whom B is 2.1 hours. Look again when there are monsters for that level.
-- Dying again while in debt: keep today's rule. Five deaths in a row cost 3.2 times one, ten cost 5.2 times.
-- One place to change: `death_loss()` in `combat.c`, which would get the level as well; `die_char()` and the shutdown save use it, `combat_golden.txt` and the build calculator follow.
-- Check it with the telemetry after some weeks: `death` and `levelup` lines give the real exp per hour by level, and the 8 is the only number to tune.
+**Open: a factor of 24** brings back the times the formula was chosen for. All of this is a model; the telemetry decides. Each death logs a `deathloss` line with the level, the loss and the minutes by this table, and the `levelup` lines give the real exp per hour by level.
