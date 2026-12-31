@@ -93,6 +93,7 @@ OBJS+=.obj/regen.o .obj/regen_hook.o
 OBJS+=.obj/looting.o .obj/lootrule.o
 OBJS+=.obj/dialogue.o .obj/dialogue_table.o
 OBJS+=.obj/recovery.o .obj/recoveryrule.o
+OBJS+=.obj/party.o .obj/party_logic.o
 OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
 OBJS+=.obj/mission.o

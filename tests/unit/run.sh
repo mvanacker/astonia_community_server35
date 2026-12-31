@@ -30,7 +30,7 @@ if ! "$out/mirror_test"; then
 fi
 echo "PASS mirror choice"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/combat.c src/demonkind.c src/demonkind_hook.c -lm
 if ! "$out/killshare_test"; then
     echo "FAIL shared kill exp"
     exit 1
@@ -43,6 +43,12 @@ if ! "$out/lootrule_test"; then
     exit 1
 fi
 echo "PASS looting rules"
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/party_test" tests/unit/party_test.c src/party_logic.c
+if ! "$out/party_test"; then
+    echo "FAIL parties"
+    exit 1
+fi
+echo "PASS parties"
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/recoveryrule_test" tests/unit/recoveryrule_test.c src/recoveryrule.c src/lootrule.c
 if ! "$out/recoveryrule_test"; then

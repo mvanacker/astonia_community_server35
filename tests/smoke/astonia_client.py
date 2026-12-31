@@ -85,6 +85,7 @@ LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2,
 EXT_CL_DIALOG = 4  # dialogue window (src/dialogue.h, docs/protocol.md)
 EXT_SV_MARKER = 8
 EXT_SV_DIALOG = 9
+EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
 CL_GIVE = 25
@@ -92,6 +93,7 @@ CL_DROP = 5
 CL_TEXT = 8
 CL_RAISE = 15
 CL_USE = 9
+CL_WARCRY = 19
 CL_TICKER = 33
 CL_CONTAINER_FAST = 34
 CL_LOOK_INV = 22
@@ -207,6 +209,41 @@ def parse_area(p: bytes) -> dict:
     return m
 
 
+def _party_member(p: bytes, at: int) -> dict:
+    """One 18-byte member record of EXT_SV_PARTY."""
+    f = struct.unpack_from("<IBHBBBBBBHHB", p, at)
+    keys = ("id", "flags", "cn", "level", "class", "hp", "mana", "area", "mirror", "x", "y")
+    m = dict(zip(keys, f))
+    m["leader"], m["you"], m["online"] = bool(m["flags"] & 1), bool(m["flags"] & 2), bool(m["flags"] & 4)
+    return m
+
+
+def parse_party(p: bytes) -> dict:
+    """EXT_SV_PARTY payload: kind roster (id 0: no party), update (only the
+    members that changed) or invite."""
+    kind = p[0]
+    if kind == 1:
+        party, most, count = struct.unpack_from("<IBB", p, 1)
+        at, members = 7, []
+        for _ in range(count):
+            m = _party_member(p, at)
+            n = p[at + 18]
+            m["name"] = p[at + 19:at + 19 + n].decode("latin-1")
+            at += 19 + n
+            members.append(m)
+        if at != len(p):
+            raise ProtocolError("party roster has %d bytes, read %d" % (len(p), at))
+        return {"kind": "roster", "id": party, "max": most, "members": members}
+    if kind == 2:
+        if len(p) != 2 + 18 * p[1]:
+            raise ProtocolError("party update with %d members has %d bytes" % (p[1], len(p)))
+        return {"kind": "update", "members": [_party_member(p, 2 + 18 * i) for i in range(p[1])]}
+    if kind == 3:
+        cid, seconds, n = struct.unpack_from("<IHB", p, 1)
+        return {"kind": "invite", "id": cid, "seconds": seconds, "name": p[8:8 + n].decode("latin-1")}
+    raise ProtocolError("bad EXT_SV_PARTY payload %r" % p[:8])
+
+
 class ProtocolError(Exception):
     pass
 
@@ -305,9 +342,10 @@ class Client:
         self.mirror = None
         self.protocol = None
         self.gold = None
-        self.exp = None
+        self.exp = 0
         self.hp = None
         self.items = {}
+        self.con_cnt = 0  # slots of the open body, chest or shop, 0: closed
         self.container = {}  # slot -> sprite of the open body, chest or shop
         self.citem = None  # item held on the mouse cursor: (sprite, flags) or None
         self.text = []
@@ -547,8 +585,10 @@ class Client:
                 self.container[buf[p + 1]] = sprite
             else:
                 self.container.pop(buf[p + 1], None)
-        elif c == SV_CONCNT and not buf[p + 1]:
-            self.container = {}
+        elif c == SV_CONCNT:
+            self.con_cnt = buf[p + 1]
+            if not self.con_cnt:
+                self.container = {}
         elif c == SV_SETCITEM:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
@@ -643,6 +683,9 @@ class Client:
     def attack(self, cn: int):
         """Attack character cn (keeps attacking until it dies or we get another order)."""
         self.send(struct.pack("<BH", CL_KILL, cn))
+
+    def warcry(self):
+        self.send(bytes([CL_WARCRY]))
 
     def send_ext(self, sub: int, payload: bytes = b""):
         """Send a CL_EXT message (protocol 4)."""
@@ -771,6 +814,24 @@ class Client:
     def give(self, cn: int):
         """Hand the item on the cursor to character cn (walks there)."""
         self.send(struct.pack("<BH", CL_GIVE, cn))
+
+    def party(self):
+        """Our party as {name: member}, roster and updates applied; {} if we
+        have none, None if the server hasn't said yet."""
+        members = None
+        for sub, p in self.ext:
+            if sub != EXT_SV_PARTY:
+                continue
+            m = parse_party(p)
+            if m["kind"] == "roster":
+                members = {x["name"]: x for x in m["members"]}
+            elif m["kind"] == "update":
+                for x in m["members"]:
+                    next(o for o in members.values() if o["id"] == x["id"]).update(x)
+        return members
+
+    def party_invites(self) -> list:
+        return [m for m in (parse_party(p) for sub, p in self.ext if sub == EXT_SV_PARTY) if m["kind"] == "invite"]
 
     def ask_item_impact(self, slot: int, tag: int = 0):
         """Ask what equipping the item in inventory slot `slot` (or

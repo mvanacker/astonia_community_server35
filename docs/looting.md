@@ -19,6 +19,8 @@ Until a character first sets them only `LOOT_AREA` is on, which changes nothing 
 
 `LOOT_REACH` (4) steps on foot from the body that was opened, or from the player for auto looting. Walls and closed doors block, people don't, and a diagonal step doesn't squeeze between two corners. Nothing is taken through a wall.
 
+The window stays open while there is something left: when the body that was opened is gone (an empty one vanishes within 5 seconds), the nearest other one takes its place in `SV_CONTAINER`, and the list in `EXT_SV_LOOT` 2 gets shorter by it (`loot_next_body()`). The reach is still counted from the tile that was clicked, and that tile's x, y keep naming the body in the window. It closes when nothing is left, when the player walks away, and for older clients as before, with the body they opened.
+
 ## Trash
 
 `loot_trash()` is the one judgement. Never trash: quest items, money, bonded items, anything flagged `IF_NOJUNK`, `IF_NODROP` or `IF_NODEPOT`, anything with an item ID (keys, heads, stones), orbs and potions, anything worth more than 25 gold (only the player can destroy that, with the trash bin), and any kind of item not listed above.

@@ -27,6 +27,11 @@ void loot_receive(int nr, const unsigned char *data, int len);
 // bodies around the opened one hold.
 void loot_tick(int nr);
 
+// The body cn opened on x,y is gone: which one does the window show now? The
+// one it shows already, while there is something in it, else the nearest in
+// reach of x,y that cn may open. 0: none, close it.
+int loot_next_body(int cn, int x, int y);
+
 // An item went from container ct straight into cn's backpack: destroys it if
 // it is trash to them.
 void loot_picked(int cn, int in, int ct);

@@ -10,7 +10,9 @@
 
 #include "server.h"
 #include "drdata.h"
+#include "party.h"
 #include "killshare.h"
+#include "demonkind.h"
 #include "btrace.h"
 
 // server.h hides calloc/free behind its own allocator; the test may use them
@@ -31,15 +33,35 @@ int ticker;
 static int exp_got[TESTCHARS];
 static void *block[TESTCHARS];
 
+static struct demonkind_data kind[TESTCHARS]; // of the demons that came in a group
+static int has_kind[TESTCHARS];
+
 void *set_data(int cn, int ID, int size) {
+    if (ID == DRD_DEMONKIND) {
+        has_kind[cn] = 1;
+        return kind + cn;
+    }
     if (ID != DRD_KILLSHARE) return NULL;
     if (!block[cn]) block[cn] = calloc(1, size);
     return block[cn];
 }
 
 void *get_data(int cn, int ID, int size) {
+    if (ID == DRD_DEMONKIND) return has_kind[cn] ? kind + cn : NULL;
     if (ID != DRD_KILLSHARE) return NULL;
     return block[cn];
+}
+
+// what demonkind_hook.c needs besides, for nothing used here
+struct player **player;
+
+void update_char(int cn) {
+}
+
+void set_sector(int x, int y) {
+}
+
+void player_reset_map_cache(int nr) {
 }
 
 int char_dist(int cn, int co) {
@@ -54,6 +76,31 @@ int kill_score(int cn, int cc) {
     if (ch[cn].flags & CF_PLAYER) return 0;
     if (cc && ch[cc].level <= ch[cn].level + 10) return ch[cn].level;
     return 0;
+}
+
+static int party[TESTCHARS]; // 0: none
+static int idle[TESTCHARS]; // party.c leaves out members who are idle or gone
+
+int party_id(int cn) {
+    return party[cn];
+}
+
+int party_near(int ID, int co, int who[PARTY_MAX]) {
+    int cn, cnt = 0;
+
+    for (cn = 1; cn < TESTCHARS && cnt < PARTY_MAX; cn++)
+        if (party[cn] == ID && !idle[cn] && char_dist(cn, co) <= KILLSHARE_RANGE) who[cnt++] = cn;
+    return cnt;
+}
+
+static unsigned int turn[TESTCHARS], turns;
+
+unsigned int party_last_turn(int cn) {
+    return turn[cn];
+}
+
+void party_take_turn(int cn) {
+    turn[cn] = ++turns;
 }
 
 // ----- test helpers -----
@@ -76,6 +123,9 @@ static void reset(void) {
     }
     memset(ch, 0, sizeof(struct character) * TESTCHARS);
     memset(exp_got, 0, sizeof(exp_got));
+    memset(party, 0, sizeof(party));
+    memset(idle, 0, sizeof(idle));
+    memset(turn, 0, sizeof(turn));
     ticker = 100000;
 }
 
@@ -85,6 +135,288 @@ static void make(int cn, int player, int level, int x) {
     ch[cn].serial = 1000 + cn;
     ch[cn].x = x;
     ch[cn].y = 10;
+}
+
+// four level 35 players: A, B and C next to the monster (level 40), S a stranger
+enum { M = 10,
+       PA = 1,
+       PB = 2,
+       PC = 3,
+       PD = 4,
+       S = 5 };
+
+static void scene(void) {
+    int n;
+
+    reset();
+    make(M, 0, 40, 10);
+    for (n = PA; n <= S; n++) make(n, 1, 35, 11);
+}
+
+static void parties(void) {
+    int k, own, extra, base, all;
+
+    // a healer who never hits gets the same as a fighter
+    scene();
+    party[PA] = party[PB] = 7;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("party of two, fighter", exp_got[PA], 25);
+    expect("party of two, healer", exp_got[PB], 25);
+
+    // the same party gets the same when both fight: nothing to gain from tapping
+    scene();
+    party[PA] = party[PB] = 7;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, PB, 5000);
+    killshare_award(M, PA);
+    expect("party of two, both fight", exp_got[PA], 25);
+
+    // a stranger who did his part gets what he would without the healers
+    scene();
+    party[PA] = party[PB] = party[PC] = 7;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, S, 5000);
+    killshare_award(M, PA);
+    expect("stranger beside a party", exp_got[S], 25);
+    expect("fighter beside a stranger", exp_got[PA], 15); // (25 + 2 * 10) / 3
+    expect("healer beside a stranger", exp_got[PC], 15);
+
+    // a party that only tapped gets nothing, however many stand there
+    scene();
+    party[PA] = party[PB] = party[PC] = 7;
+    killshare_record(M, PA, 500);
+    killshare_record(M, S, 9500);
+    killshare_award(M, S);
+    expect("tapping party", exp_got[PA] + exp_got[PB] + exp_got[PC], 0);
+    expect("stranger keeps all", exp_got[S], 40);
+
+    // members who each did a little count together, as one hitter
+    scene();
+    party[PA] = party[PB] = 7;
+    killshare_record(M, PA, 700);
+    killshare_record(M, PB, 700);
+    killshare_record(M, S, 8600);
+    killshare_award(M, S);
+    expect("small hits, stranger", exp_got[S], 25);
+    expect("small hits, party", exp_got[PA], 17); // (25 + 10) / 2
+    expect("small hits, party too", exp_got[PB], 17);
+
+    // two parties
+    scene();
+    party[PA] = party[PB] = 7;
+    party[PC] = party[PD] = 8;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, PC, 5000);
+    killshare_award(M, PC);
+    expect("first party", exp_got[PB], 17);
+    expect("second party", exp_got[PD], 17);
+
+    // far away or idle: no share, and nobody else loses anything
+    scene();
+    party[PA] = party[PB] = party[PC] = 7;
+    ch[PB].x = 60;
+    idle[PC] = 1;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("member far away", exp_got[PB], 0);
+    expect("idle member", exp_got[PC], 0);
+    expect("alone after all", exp_got[PA], 40);
+
+    // a strong friend kills for a weak one: nothing for the weak one
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PA].level = 60;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("too strong friend", exp_got[PA], 0);
+    expect("carried", exp_got[PB], 0);
+
+    // a monster far above the supporter counts as KILLSHARE_LIFT levels above him
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PB].level = 10;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("strong friend's own share", exp_got[PA], 25);
+    expect("low supporter", exp_got[PB], 12); // 62% of level 20
+
+    // but whoever did his part of the damage gets it all, as before
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PB].level = 10;
+    killshare_record(M, PA, 8000);
+    killshare_record(M, PB, 2000);
+    killshare_award(M, PA);
+    expect("low fighter", exp_got[PB], 25);
+
+    // a supporter too high for the monster gets nothing and costs nothing
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PB].level = 60;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("high supporter", exp_got[PB], 0);
+    expect("helped by a high supporter", exp_got[PA], 40);
+
+    // together never more than the pool of killshare_split(), and the same
+    // as killshare_split() for a party on its own
+    for (base = 1000; base <= 200000; base += 66333)
+        for (k = 1; k <= KILLSHARE_SLOTS; k++)
+            for (own = 1; own <= k && own <= PARTY_MAX; own++)
+                for (extra = 0; own + extra <= PARTY_MAX; extra++) {
+                    all = (k - own) * killshare_split(base, k) + (own + extra) * killshare_party(base, k, own, extra);
+                    if (all > base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100) expect("pool", all, base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100);
+                    if (k == own) expect("party alone", killshare_party(base, k, own, extra), killshare_split(base, k + extra));
+                }
+}
+
+// ----- governor's missions go round in a party -----
+
+static int need[TESTCHARS], done[TESTCHARS]; // demons of the monster's level still to slay, slain
+
+static int wants(int cn, int victim) {
+    return need[cn] > 0;
+}
+
+// Members 1..6 next to the monster, no missions yet.
+static void six(void) {
+    int cn;
+
+    reset();
+    memset(need, 0, sizeof(need));
+    memset(done, 0, sizeof(done));
+    for (cn = 1; cn <= 6; cn++) make(cn, 1, 35, 10 + cn), party[cn] = 7;
+}
+
+// Player cn kills k monsters; returns for how many missions they counted.
+static int slay(int cn, int k) {
+    int who, counted = 0;
+
+    while (k--) {
+        make(M, 0, 40, 10);
+        free(block[M]);
+        block[M] = NULL;
+        killshare_record(M, cn, 5000);
+        who = killshare_mission(M, cn, wants);
+        if (!wants(who, M)) continue; // check_military_solve() counts nothing
+        need[who]--;
+        done[who]++;
+        counted++;
+    }
+    return counted;
+}
+
+static void mission_turns(void) {
+    int n;
+
+    // one mission among six: every kill counts for it, whoever kills
+    six();
+    need[4] = 10;
+    expect("one mission", slay(1, 10), 10);
+    expect("one mission, the healer's", done[4], 10);
+    expect("nothing left to count", slay(1, 5), 0);
+
+    // three missions: a third each
+    six();
+    need[1] = need[3] = need[5] = 100;
+    expect("three missions", slay(1, 30), 30);
+    for (n = 1; n <= 5; n += 2) expect("a third each", done[n], 10);
+
+    // six: a sixth each, and never one kill for two
+    six();
+    for (n = 1; n <= 6; n++) need[n] = 100;
+    expect("six missions", slay(1, 60), 60);
+    for (n = 1; n <= 6; n++) expect("a sixth each", done[n], 10);
+
+    // a finished mission drops out of the turn, the others go on evenly
+    six();
+    need[1] = 2, need[2] = need[3] = 100;
+    expect("one finishes", slay(1, 22), 22);
+    expect("finished", done[1], 2);
+    expect("the rest is shared", done[2], 10);
+    expect("the rest is shared evenly", done[3], 10);
+
+    // walking off, idling, leaving: no turn, and no claim on missed ones
+    six();
+    need[1] = need[2] = need[3] = 100;
+    slay(1, 3);
+    ch[2].x = 100;
+    slay(1, 4);
+    expect("walked off", done[2], 1);
+    expect("the others carry on", done[1] * 100 + done[3], 303);
+    ch[2].x = 12;
+    slay(1, 6);
+    expect("back: in turn again, nothing made up for", done[2], 3);
+    idle[3] = 1;
+    n = done[3];
+    slay(1, 6);
+    expect("idle", done[3], n);
+    idle[3] = 0;
+    party[3] = 0;
+    slay(1, 6);
+    expect("left the party", done[3], n);
+
+    // the 10 levels: no turn for who gets no exp, but the fighter himself
+    // counts as without a party
+    six();
+    need[1] = need[2] = 100;
+    ch[2].level = 60;
+    slay(1, 4);
+    expect("supporter too high", done[2], 0);
+    six();
+    need[1] = need[2] = 100;
+    ch[1].level = 60;
+    slay(1, 4);
+    expect("carried by a strong friend", done[2], 0);
+    expect("the strong friend's own", done[1], 4);
+
+    // strangers side by side: who did most of the damage, his party's turn
+    six();
+    make(9, 1, 35, 11);
+    need[9] = need[2] = 10;
+    make(M, 0, 40, 10);
+    killshare_record(M, 9, 6000);
+    killshare_record(M, 1, 4000);
+    expect("the stranger did most", killshare_mission(M, 1, wants), 9);
+    killshare_record(M, 1, 4000);
+    expect("the party did most", killshare_mission(M, 9, wants), 2);
+    need[2] = 0;
+    expect("nobody in the party needs it", killshare_mission(M, 9, wants), 1);
+}
+
+// Small demons in a party, the rule of kill_char(): a group counts as one, with
+// its last, and only that one uses up a turn, whoever slays which of them.
+static void groups_and_turns(void) {
+    static const int demon[DEMONKIND_GROUP] = {20, 21, 22};
+    int g, n, k, who, counted = 0;
+
+    six();
+    need[1] = need[2] = need[3] = 100;
+    for (g = 0; g < 9; g++) {
+        for (n = 0; n < DEMONKIND_GROUP; n++) {
+            free(block[demon[n]]);
+            block[demon[n]] = NULL;
+            make(demon[n], 0, 40, 10);
+            ch[demon[n]].serial = 5000 + g * 10 + n;
+        }
+        memset(kind, 0, sizeof(kind));
+        demonkind_mates(demon, DEMONKIND_GROUP);
+
+        for (n = 0; n < DEMONKIND_GROUP; n++) {
+            k = demon[(n + g) % DEMONKIND_GROUP];
+            killshare_record(k, 1 + (g + n) % 6, 5000);
+            ch[k].flags |= CF_DEAD;
+            expect("only the last of the group counts", demonkind_counts(k), n == DEMONKIND_GROUP - 1);
+            if (!demonkind_counts(k)) continue;
+            who = killshare_mission(k, 1 + (g + n) % 6, wants);
+            need[who]--;
+            done[who]++;
+            counted++;
+        }
+    }
+    expect("nine groups, nine kills", counted, 9);
+    for (n = 1; n <= 3; n++) expect("three groups for each mission", done[n], 3);
 }
 
 int main(void) {
@@ -207,6 +539,10 @@ int main(void) {
     expect("an NPC takes the last hit", killshare_most(MON, NPC), A);
     ch[A].x = 100;
     expect("gone: the next one", killshare_most(MON, B), B);
+
+    parties();
+    mission_turns();
+    groups_and_turns();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

@@ -176,34 +176,42 @@ def missions():
     def group_of_three():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies.
         A pentagram that is touched calls a group at once, unless its last one still lives."""
+        demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
+        met = set()  # they come after him from one pentagram to the next
         # level 19 and 20 pentagrams with no other within 5 tiles, two in ten hold such a group
         for x, y in ((143, 64), (159, 64), (137, 68), (154, 69), (175, 69), (164, 75), (143, 76), (132, 77), (152, 78), (189, 80), (164, 81), (183, 81), (171, 82), (184, 89), (179, 91),
                      (155, 92), (139, 96), (173, 96), (188, 96), (165, 102), (158, 107), (185, 107), (132, 113), (166, 115), (151, 119), (159, 120), (172, 121), (186, 121)):
             g.say("/goto %d %d 4" % (x, y))
             g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
             g.send_ext(ac.EXT_CL_KINDS, b"\x01")
-            g.pump(0.4)
-            demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
-            near = lambda: [c for c in demons() if max(abs(c["x"] - x), abs(c["y"] - y)) <= 3]
-            three = lambda cs: len(cs) == 3 and all(c["sprite"] == 700 and c["level"] == 20 for c in cs)
-            here = near()
-            if not three(here):
-                before = {c["cn"] for c in here}
+            g.pump(0.3)
+            near = lambda size=3: {c["cn"] for c in demons() if max(abs(c["x"] - x), abs(c["y"] - y)) <= size}
+            small = lambda: {c["cn"] for c in demons() if c["sprite"] == 700 and c["level"] == 20} & near()
+            group = small() - met  # called by the clock before he came
+            if len(group) != 3:
+                before = {c["cn"] for c in demons()}
                 g.use(x, y)
-                g.wait_for(lambda: {c["cn"] for c in near()} - before, 2)
-                g.pump(0.2)
-                here = [c for c in near() if c["cn"] not in before]
-            if not three(here):
+                g.wait_for(lambda: near() - before, 4)
+                g.pump(0.1)
+                group = small() - before
+            log("pentagram at %d,%d: %d small level 20 demons" % (x, y, len(group)))
+            met |= near(4)
+            if len(group) != 3:
                 continue
-            group, early, end = {c["cn"] for c in here}, [], time.time() + 90
-            alive = lambda: [c["cn"] for c in demons() if c["cn"] in group]
+            early, end = [], time.time() + 90
+            alive = lambda: sorted(group & {c["cn"] for c in demons()})
             while alive() and time.time() < end:
                 cn = alive()[0]
                 g.attack(cn)
                 g.wait_for(lambda: cn not in alive(), 15)
-                g.pump(0.3)
+                if cn in alive():
+                    continue
+                group.discard(cn)  # for good: the next demon to appear may get his number
                 if alive():
-                    early.append(counted())
+                    g.attack(alive()[0])  # not idle, or he hits back at others
+                    g.pump(0.3)
+                    if alive():
+                        early.append(counted())
             g.wait_for(counted, 3)
             g.pump(0.5)  # a second one would count now
             check(not alive() and counted() and not any(early) and not any("48 to go" in t for t in g.text),
@@ -409,9 +417,12 @@ def looting(g):
 
     def bear():
         """Kills one, returns where its body lies."""
-        g.say("/goto Baby Bear")
-        g.pump(1.0)
-        found = near(("Baby Bear",), 4)
+        for attempt in range(4):  # it may have walked off meanwhile
+            g.say("/goto Baby Bear")
+            g.pump(1.0)
+            found = near(("Baby Bear",), 4)
+            if found:
+                break
         if not found:
             check(False, "goes to a Baby Bear (at %s)" % ((g.x, g.y),))
             return None
@@ -470,7 +481,300 @@ def looting(g):
     if bear():
         check(g.wait_for(lambda: said("Tooth", n) and len(g.items) > len(bag), 5), "auto looting picks the tooth up (%r)" % g.text[n:])
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
+    next_body(g, fight, switches)
     g.say("/immortal")
+def parties():
+    """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
+    a kill with a member who does nothing but stand there, talk, change area,
+    drop the connection and come back, hand over the lead, kick and leave."""
+    def enter(name, version=ac.CLIENT_PROTOCOL_VERSION):
+        c = ac.Client(HOST, name, PASSWORD, log=log, version=version)
+        c.connect(timeout=30)
+        return c
+
+    god, a, b = enter("Godtest"), enter("Fighttest"), enter("Healtest")
+    old = enter("Oldtest", ac.CLIENT_PROTOCOL_VERSION - 1)  # a client that knows nothing of parties
+    everybody = [god, a, b, old]
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in everybody:
+                if c.connected:
+                    c.pump(0.03)
+            if cond():
+                return True
+        return bool(cond())
+
+    def heard(c, text):
+        return any(text in t for t in c.text)
+
+    def names(c):
+        return sorted(c.party() or {})
+
+    check(until(lambda: a.party() == {} and b.party() == {}), "after login the client is told it has no party")
+    a.say("/p hello")
+    check(until(lambda: heard(a, "You are not in a party.")), "no party, no party chat")
+
+    # an invitation, declined; asking again right away is refused
+    a.say("/invite Healtest")
+    check(until(lambda: heard(b, "invites you to a party")), "Healtest hears of the invitation")
+    check(until(lambda: b.party_invites()) and b.party_invites()[-1]["name"] == "Fighttest", "and the client gets it too (%r)" % b.party_invites())
+    b.say("/decline")
+    check(until(lambda: heard(a, "declined your invitation")), "Fighttest hears the no")
+    a.say("/invite Healtest")
+    check(until(lambda: heard(a, "declined a moment ago")), "asking again right away is refused")
+    b.say("/accept")
+    check(until(lambda: heard(b, "no invitation to accept")), "a declined invitation can't be accepted")
+
+    # ignored players can't invite; the other way round works
+    b.say("/ignore Oldtest")
+    until(lambda: heard(b, "Added to ignore list"))
+    old.say("/invite Healtest")
+    check(until(lambda: heard(old, "Healtest is not listening")) and not any(i["name"] == "Oldtest" for i in b.party_invites()), "an ignored player's invitation doesn't arrive")
+    b.say("/invite Fighttest")
+    until(lambda: heard(a, "invites you to a party"))
+    a.say("/accept")
+    check(until(lambda: names(a) == names(b) == ["Fighttest", "Healtest"]), "accepting makes a party (%r, %r)" % (names(a), names(b)))
+    check(b.party()["Healtest"]["leader"] and not a.party()["Fighttest"]["leader"], "the one who invited leads")
+
+    a.say("/p ready?")
+    check(until(lambda: heard(b, "ready?")) and not heard(god, "ready?") and not heard(old, "ready?"), "party chat reaches the party and nobody else")
+
+    # a member without the new client
+    a.say("/invite Oldtest")
+    check(until(lambda: heard(a, "Only the party's leader can invite")), "only the leader invites")
+    b.say("/party invite Oldtest")
+    until(lambda: heard(old, "invites you to a party"))
+    old.say("/accept Healtest")
+    check(until(lambda: len(names(a)) == len(names(b)) == 3) and not old.ext, "a protocol 3 client joins and gets no SV_EXT")
+    old.text.clear()
+    old.say("/party")
+    check(until(lambda: heard(old, "Fighttest, level")), "/party lists the members (%r)" % old.text[-4:])
+
+    # a kill: Fighttest fights, Healtest stands beside, Oldtest is far away.
+    # By day (at night one sees too little), and again if the Wolf walked off
+    god.say("/dlight 255")  # daylight(0) in main() ends it
+    for skill, value in (("Attack", 25), ("Sword", 25), ("Parry", 25)):
+        god.say("/setskill Fighttest %s %d" % (skill, value))
+        until(lambda: False, 0.3)
+    for attempt in range(4):
+        god.say("/goto Wolf")
+        until(lambda: any(c["name"] == "Wolf" for c in god.characters()), 5)
+        god.say("/summon Healtest")
+        until(lambda: False, 0.5)
+        god.say("/summon Fighttest")
+        until(lambda: False, 1.0)
+        god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
+        until(lambda: (god.x, god.y) == (126, 179))
+        exp = {c: c.exp for c in everybody}
+        wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
+        if wolf:
+            break
+    check(wolf is not None, "Fighttest is beside the Wolf (at %s)" % ((a.x, a.y),))
+    if wolf:
+        a.attack(wolf["cn"])
+        check(until(lambda: a.exp > exp[a] and b.exp > exp[b], 40), "the kill gives exp to both (fighter +%d, supporter +%d, Wolf level %d)" % (a.exp - exp[a], b.exp - exp[b], wolf["level"]))
+        check(old.exp == exp[old] and god.exp == exp[god], "and to nobody far away or outside the party (%r)" % {c.name.decode(): c.exp - exp[c] for c in everybody})
+
+    # another area: still in the party, hp still known, no position
+    god.say("/goto 8 22 1")
+    until(lambda: (god.x, god.y) == (8, 22))
+    god.say("/summon Healtest")
+    until(lambda: b.x is not None and abs(b.x - 8) < 4 and abs(b.y - 22) < 4)
+    b.move(4, 22)
+    check(until(lambda: b.area_changes == 1, 30), "Healtest walks to Aston")
+    check(until(lambda: b.party() and names(b) == ["Fighttest", "Healtest", "Oldtest"], 10), "after an area change the party is still there (%r)" % names(b))
+    check(until(lambda: a.party()["Healtest"]["area"] == 3 and a.party()["Healtest"]["online"], 15), "Fighttest sees Healtest in area 3 (%r)" % a.party()["Healtest"])
+    check(a.party()["Healtest"]["hp"] > 0 and a.party()["Healtest"]["x"] == 0 and a.party()["Healtest"]["cn"] == 0, "with hp but without a position")
+    check(until(lambda: b.party()["Fighttest"]["area"] == 1 and b.party()["Fighttest"]["online"], 15), "and the other way round (%r)" % b.party()["Fighttest"])
+    b.text.clear()
+    a.say("/p over there?")
+    check(until(lambda: heard(b, "over there?")), "party chat crosses areas")
+
+    # a lost connection: still a member, offline, and back again
+    b.close()
+    check(until(lambda: not a.party()["Healtest"]["online"], 45), "a member who lost the connection shows as offline")
+    everybody.remove(b)
+    b = enter("Healtest")
+    everybody.append(b)
+    check(until(lambda: names(b) == ["Fighttest", "Healtest", "Oldtest"], 10) and b.party()["Healtest"]["leader"], "back in the game, back in the party, still the leader")
+
+    # the lead, kicking, leaving, the end
+    b.say("/party leader Fighttest")
+    check(until(lambda: a.party()["Fighttest"]["leader"] and b.party()["Fighttest"]["leader"], 10), "the lead can be handed over, across areas")
+    a.say("/party kick Oldtest")
+    check(until(lambda: heard(old, "You were removed from the party")) and until(lambda: names(b) == ["Fighttest", "Healtest"]), "the leader can remove a member")
+
+    # the arena in Aston: a warcry spares the member while there is someone
+    # else to fight, and hits when the two are alone (a duel)
+    god.say("/setskill Fighttest Warcry 40")
+    god.say("/goto 8 22 1")
+    until(lambda: (god.x, god.y) == (8, 22))
+    god.say("/summon Fighttest")
+    until(lambda: abs(a.x - 8) < 4 and abs(a.y - 22) < 4)
+    a.move(4, 22)
+    until(lambda: a.area_changes == 1, 30)
+    god.say("/goto 198 224 3")
+    until(lambda: god.area_changes == 2, 30)
+    for name in ("Fighttest", "Healtest"):
+        god.say("/summon %s" % name)
+        until(lambda: False, 1.0)
+    cry = "You hear Fighttest's warcry"
+    a.warcry()
+    check(until(lambda: heard(god, cry)) and not until(lambda: heard(b, cry), 1.0), "in the arena a warcry hits the stranger and spares the party (at %s, %s, %s)" % ((god.x, god.y), (a.x, a.y), (b.x, b.y)))
+    god.say("/goto 132 172 3")
+    until(lambda: (god.x, god.y) == (132, 172))
+    until(lambda: False, 5.0)  # endurance
+    a.warcry()
+    check(until(lambda: heard(b, cry)), "alone in the arena the two can duel")
+
+    a.say("/party leave")
+    check(until(lambda: a.party() == {} and b.party() == {}, 10) and heard(b, "the party is over"), "when only one is left the party is over")
+    if os.environ.get("SMOKE_DB_CMD"):
+        check(db_value("select count(*) from party") == "0" and db_value("select count(*) from party_member") == "0", "and gone from the database")
+    # anybody who logs out off a blue square stays in the game for minutes
+    god.say("/goto 170 181 3")
+    until(lambda: (god.x, god.y) == (170, 181))
+    for name in ("Fighttest", "Healtest"):
+        god.say("/summon %s" % name)
+        until(lambda: False, 0.5)
+    for c in everybody:
+        c.say("/logout")
+    until(lambda: False, 2.0)
+    for c in everybody:
+        c.close()
+
+
+def party_missions():
+    """A governor's mission in a party: Fighttest slays two demons, one counts
+    for Healtest's mission and one for his own. No two demons of the same
+    level stand close together, so the levels decide whose turn it is here;
+    the turns among missions for the same level are in killshare_test.c."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    # the server saves a character when it leaves the game, over whatever is written here before
+    gone, end = lambda: db_value("select count(*) from chars where name in ('Fighttest','Healtest') and current_area<>0") == "0", time.time() + 20
+    while not gone() and time.time() < end:
+        time.sleep(0.5)
+    if not check(gone(), "Fighttest and Healtest have left the game"):
+        return
+    old_mission("Fighttest", points=0, level=12, total=20, left=8)
+    old_mission("Healtest", points=0, level=11, total=20, left=8)
+    god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
+    for c in clients:
+        c.connect(timeout=30)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in clients:
+                c.pump(0.03)
+        return bool(cond())
+
+    def heard(c, text):
+        return sum(text in t for t in c.text)
+
+    # both may go where they like and can't die, for as long as this takes
+    for name in ("Fighttest", "Healtest"):
+        god.say("/god " + name)  # takes a moment for somebody in another area
+        check(until(lambda: heard(god, "Set %s god to on" % name) or heard(god, "Set flag on %s to on" % name), 20), "%s may use god commands" % name)
+    until(lambda: False, 0.5)
+    for c in (a, b):
+        c.say("/immortal")
+        until(lambda: heard(c, "Immortal is o"))
+        if heard(c, "Immortal is off"):
+            c.say("/immortal")
+    for skill in ("Sword", "Attack"):  # not more: a fighter 10 levels above the demon leaves nothing for the party
+        a.say("/setskill Fighttest %s 25" % skill)
+        until(lambda: False, 0.3)
+    a.say("/create sword5q3")
+    until(lambda: a.citem)
+    a.swap(6)  # right hand
+    check(until(lambda: 6 in a.items), "Fighttest has a sword (%r)" % (a.items.get(6),))
+    b.say("/invite Fighttest")
+    until(lambda: a.party_invites())
+    a.say("/accept")
+    check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party again")
+
+    a.say("/goto 150 46 4")
+    b.say("/goto 149 46 4")
+    until(lambda: all(c.login_done and abs(c.x - 150) + abs(c.y - 46) <= 6 for c in (a, b)), 30)
+    kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
+    for level, who, want in ((11, "Healtest, who only stands by", (0, 1)), (12, "Fighttest himself", (1, 1))):
+        demon = lambda: next((c["cn"] for c in a.characters() if c["name"] == "Demon" and c["level"] == level), None)
+        until(demon, 10)
+        cn, end = demon(), time.time() + 60
+        while cn and time.time() < end and kills() != want:
+            a.attack(cn)
+            until(lambda: kills() == want, 3)
+        check(cn and until(lambda: kills() == want, 2), "a level %d demon counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
+    until(lambda: False, 0.5)
+    check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two demons, one for each")
+
+    for c in (a, b):
+        c.say("/immortal")
+    a.say("/party leave")
+    until(lambda: a.party() == {})
+    for c in (b, a):
+        c.say("/goto 126 179 1")  # a blue square
+        until(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 2, 30)
+        c.say("/god " + c.name.decode())
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.say("/logout")
+    until(lambda: False, 1.0)
+    for c in clients:
+        c.close()
+
+
+def next_body(g, fight, switches):
+    """With area looting the window stays open while a body in reach has
+    something in it, also after the emptied body it was opened on is gone
+    (that takes up to 5 seconds)."""
+    def near(names, tiles):
+        return [c for c in g.characters() if c["name"] in names and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= tiles]
+
+    switches(ac.LOOT_AREA)
+    g.say("/goto 151 60 1")  # Mad Knights: they come running and always have armor and a sword
+    g.wait_for(lambda: abs(g.x - 151) + abs(g.y - 60) <= 4, 10)
+    lie, quiet = [], 0
+    while quiet < 2 and len(lie) < 10:
+        found = near(("Mad Knight",), 8)
+        quiet = 0 if found else quiet + 1
+        if found:
+            at = fight(found[0]["cn"])
+            if not check(at, "a Mad Knight dies at %s" % (at,)):
+                return
+            lie.append(at)
+        g.pump(1.0)
+    if not check(len(lie) > 1, "several bodies lie together (%r)" % lie):
+        return
+
+    def others():
+        """How much lies in the other open bodies."""
+        last = (g.loot_answers(2) or [b"\0"])[-1]
+        n, at = 0, 1
+        for _ in range(last[0]):
+            n += last[at + 4]
+            at += 5 + 5 * last[at + 4]
+        return n
+
+    g.ext.clear()
+    g.use(*lie[-1])
+    check(g.wait_for(lambda: g.container and others(), 10), "their bodies open together (%r, %d things in the others)" % (g.container, others()))
+    left = len(g.container) + others()
+    for _ in range(min(3, len(lie) - 1)):  # not all: 40 things fit into the backpack
+        for slot in list(g.container):
+            g.take_fast(slot)
+            left -= 1
+        if not check(g.wait_for(lambda: g.container and len(g.container) + others() == left, 10), "the opened body is empty, the window goes on with the next and still has the other %d things (%r, %d in the others)" % (left, g.container, others())):
+            break
+    g.loot(0, bytes([0]))
+    check(g.wait_for(lambda: not g.con_cnt, 5), "without area looting there is no next body, the window closes")
+    g.say("/goto 126 179 1")  # away from the bodies, then back to what looting() left switched on
+    g.wait_for(lambda: abs(g.x - 126) + abs(g.y - 179) <= 4, 10)
+    switches(ac.LOOT_AUTO)
 
 
 def meet_lydia(name):
@@ -1025,7 +1329,9 @@ def main():
     check(empty is not None and empty["status"] == 3 and not empty["rows"], "an empty slot answers 'empty' (got %r)" % (empty,))
 
     # a fight runs the hit rolls (fair randomness bags, src/luck.c); the
-    # village is a peace zone, so go to the Wolf in the woods
+    # village is a peace zone, so go to the Wolf in the woods, by day: at
+    # night one doesn't see far enough to find the animals
+    g.say("/dlight 255")  # until daylight(0) at the end
     g.say("/goto Wolf")
     g.pump(2.0)
     wolves = [c for c in g.characters() if c["name"] == "Wolf" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 3]
@@ -1114,6 +1420,8 @@ def main():
     worn_items()
     dialogue()
     recovery()
+    parties()
+    party_missions()
     daylight(255)
     regeneration()
     demon_kinds()

@@ -86,8 +86,12 @@ int mission_mine_depth(int miner) {
     return miner < 1 ? 0 : (miner - 1) % MISSION_DEPTHS * 10 + 10;
 }
 
+int mission_wants(const struct mission *m, int demon) {
+    return m->type == MISSION_DEMONS && m->done < m->count && demon == m->level;
+}
+
 int mission_kill(struct mission *m, int demon) {
-    if (m->type != MISSION_DEMONS || m->done >= m->count || demon != m->level) return 0;
+    if (!mission_wants(m, demon)) return 0;
 
     m->done++;
     return 1;
