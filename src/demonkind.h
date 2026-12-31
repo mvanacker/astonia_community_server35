@@ -42,6 +42,11 @@
 #define FIRE_DEMON_SPRITE 157 // area 8's fire demons and area 37's rock demons have it too
 #define ICE_DEMON_SPRITE 39
 #define DEMONKIND_SPRITE 700 // small, big, caster of earth, then of fire (703), then of ice (706)
+#define DEMONLORD_SPRITE 709 // the lords of earth, fire (710) and ice (711)
+
+// what a client says it can draw, the byte of EXT_CL_KINDS
+#define KNOWS_KINDS 1 // 700 to 708
+#define KNOWS_LORDS 2 // the lords' sprites too; clients from before them say 1
 
 struct demonkind_rule {
     int sprite; // for earth demons, 0: none of its own; see demonkind_sprite()
@@ -91,7 +96,7 @@ int demonkind_gear(int level);
 // The sprite of a kind made from a demon with this sprite, unchanged if it is no demon of the pentagrams.
 int demonkind_sprite(int sprite, int kind);
 
-// The sprite a client gets for a character or a body lying on the ground.
+// The sprite a client gets for a character or a body lying on the ground. knows: 0, KNOWS_KINDS or KNOWS_LORDS.
 int demonkind_look(int sprite, int knows);
 int demonkind_look_body(int sprite, int knows);
 int demonkind_is_sprite(int sprite); // a demon of the pentagrams, any kind

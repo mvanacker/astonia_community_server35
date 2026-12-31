@@ -149,4 +149,4 @@ One number per area comes closest with **5.7% earth, 7.3% fire and 6.3% ice** (`
 From the model (`python tools/builds/exprate.py stones`): alone, typical gear, the normal way of playing, missions running, everybody where he gets the most exp. With dense pents that is often against stronger demons, so at 40 and 70 a player gets stones of the next kind; the table counts stones, not what they are worth. Mages have no row at 80, the model has none that survives there.
 
 ### Clients
-A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons, 703 to 705 for fire and 706 to 708 for ice demons, in the order small, big, caster. Others get 3.5's one demon of the element.
+A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons, 703 to 705 for fire and 706 to 708 for ice demons, in the order small, big, caster, and if it says it knows the lords too, 709 to 711 for the demon lords of earth, fire and ice. Others get 3.5's one demon of the element.

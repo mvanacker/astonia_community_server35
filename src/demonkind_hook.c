@@ -91,9 +91,13 @@ int demonkind_counts(int cn) {
 }
 
 void demonkind_knows(int nr, const unsigned char *data, int len) {
-    if (!player[nr] || len < 1 || player[nr]->knows_kinds == (data[0] != 0)) return;
+    int knows;
 
-    player[nr]->knows_kinds = data[0] != 0;
+    if (!player[nr] || len < 1) return;
+    knows = min(data[0], KNOWS_LORDS);
+    if (player[nr]->knows_kinds == knows) return;
+
+    player[nr]->knows_kinds = knows;
     player_reset_map_cache(nr); // send what is in view again
 }
 
