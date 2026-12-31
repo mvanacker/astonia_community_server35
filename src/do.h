@@ -29,6 +29,7 @@ int look_map(int cn, int x, int y);
 int look_inv(int cn, int pos);
 int char_swap(int cn);
 int equip_item(int cn, int in, int pos);
+int do_smash(int cn, int co);
 int do_earthmud(int cn, int x, int y, int strength);
 int do_earthrain(int cn, int x, int y, int strength);
 int do_pulse(int cn);

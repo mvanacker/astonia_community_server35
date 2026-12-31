@@ -1663,6 +1663,10 @@ void shrine_welding(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
             n++;
             continue;
         }
+        if (it[in1].mod_index[n] < 0) { // a requirement stays with its item
+            n++;
+            continue;
+        }
         if (it[in1].mod_value[n] < 0) {
             n++;
             continue;
@@ -1698,6 +1702,10 @@ void shrine_welding(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
             continue;
         }
         if (v == V_DEMON) {
+            m++;
+            continue;
+        }
+        if (it[in2].mod_index[m] < 0) {
             m++;
             continue;
         }
