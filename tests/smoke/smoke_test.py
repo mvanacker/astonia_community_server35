@@ -656,9 +656,7 @@ def mission_lord():
     check(g.wait_for(lambda: g.exp >= exp + 62, 5), "and it is paid (exp %s -> %s)" % (exp, g.exp))
 
     g.say("/immortal")
-    goto(169, 174, 3)
-    g.text.clear()
-    g.say("end")
+    goto(169, 174, 3)  # he pays as soon as he sees him
     check(g.wait_for(lambda: heard("1000 experience"), 10), "the governor pays the mission as before (got %r)" % g.text[-3:])
     g.close()
 

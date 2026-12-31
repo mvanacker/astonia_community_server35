@@ -136,7 +136,7 @@ Danger: for melee and fire (fireball, fire ring) the server estimates the damage
 | 19 + 8n | u8 | `stay`: ticks it stays dangerous after that (acid rain, mud), else 0 |
 | 20 + 8n | u8 | `kind` |
 
-Tile i of a line is x1 + round((x2 - x1) * i / length), halves up, with length the greater of the two distances, y alike (`lord_line_tile()`). Lines already end at walls. A client that doesn't know the marks shows the first square and still sees the player's own tile marked. He gets the message even when the lord is out of his sight.
+Tile i of a line is x1 + round((x2 - x1) * i / length), halves up, with length the greater of the two distances, y alike (`lord_line_tile()`). Lines already end at walls. A client that doesn't know the marks shows the square around the player's own tile. The hunted gets the message even when the lord is out of his sight.
 
 The client keeps one intent per attacker (a new one replaces the old), drops it when its ticks have run out or the attacker is no longer on its map, and draws a placeholder telegraph (`src/client/intent.c`, `src/game/game_intent.c`).
 
