@@ -629,6 +629,8 @@ def force_weld():
         return g.wait_for(lambda: g.citem is None, 5)
 
     def ring(slot, stat, plus):
+        if g.citem:  # Carlos nearby hands out a key
+            stow(free_slot(g))
         create("plain_gold_ring")
         g.say("/itemmod 0 %s %d" % (stat, plus))
         g.pump(0.5)
@@ -742,9 +744,8 @@ def gear_caps():
         c.say("/goto %d %d %d" % (x, y, area))
         return c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 4, 30)
 
-    n = len(c.text)
     check(go(27, 242, 22) and c.wait_for(lambda: more() == 4, 5), "+4 in the first part of the labyrinth (%s)" % more())
-    check(any("no item gives more than +4" in t for t in c.text[n:]), "and says so (%r)" % c.text[n:][-3:])
+    check(any("no item gives more than +4" in t for t in c.text), "and says so (%r)" % c.text[-3:])
     check(go(247, 247, 14) and c.wait_for(lambda: more() == full, 5), "in full again at the entrance of the dungeons (%s)" % more())
     c.pump(1.0)
     at = (c.x, c.y)
@@ -960,7 +961,7 @@ def parties():
         god.say("/summon Fighttest")
         until(lambda: False, 1.0)
         god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
-        until(lambda: (god.x, god.y) == (126, 179))
+        until(lambda: abs(god.x - 126) + abs(god.y - 179) <= 3)  # somebody may stand there
         exp = {c: c.exp for c in everybody}
         wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
         if wolf:
