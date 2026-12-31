@@ -1,0 +1,304 @@
+/*
+ * Places where gold or items were doubled or lost (docs/economy.md), in the
+ * real server: everything the Makefile links, on an empty map, with the real
+ * drivers. The database is a list of the queries that were sent and a few
+ * canned answers. Built by tests/unit/economy_test.sh, needs a finished `make`.
+ */
+
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <zlib.h>
+#include <mysql/mysql.h>
+
+#include "server.h"
+#include "act.h"
+#include "clan.h"
+#include "command.h"
+#include "container.h"
+#include "create.h"
+#include "database.h"
+#include "date.h"
+#include "death.h"
+#include "depot.h"
+#include "direction.h"
+#include "drdata.h"
+#include "drvlib.h"
+#include "effect.h"
+#include "item_id.h"
+#include "libload.h"
+#include "log.h"
+#include "los.h"
+#include "map.h"
+#include "mem.h"
+#include "misc_ppd.h"
+#include "nomad_ppd.h"
+#include "notify.h"
+#include "path.h"
+#include "player.h"
+#include "save.h"
+#include "sector.h"
+#include "store.h"
+#include "timer.h"
+#include "tool.h"
+
+extern int maxchars, maxitem, maxeffect;
+extern struct clan clan[];
+extern struct player **player;
+extern int this_clan_changed[];
+int init_container(void);
+int init_prof(void);
+int init_store(void);
+int die_char(int cn, int co, int ispk);
+void cmd_logout(int cn);
+void shutdown_save(void);
+
+static int failures, checks;
+static const char *where = "";
+
+static void check(int ok, const char *what) {
+    checks++;
+    if (ok) return;
+    failures++;
+    printf("FAIL %s: %s\n", where, what);
+}
+
+// ----- the database -----
+
+#define MAXSENT 256
+static char *sent[MAXSENT]; // the start of every query
+static int sent_cnt;
+
+struct answer { // to a query: one row or none
+    int rows;
+    char *data[16];
+    unsigned long len[16];
+    char number[2][16];
+};
+static struct answer now;
+
+static struct character db_chr; // the row of table chars
+static int db_current; // its current_area
+static struct item db_grave; // the row of table graves
+static int db_has_grave;
+
+static int asked(const char *start) {
+    int n, cnt = 0;
+
+    for (n = 0; n < sent_cnt; n++) cnt += !strncmp(sent[n], start, strlen(start));
+    return cnt;
+}
+
+static void col(int n, const char *text) {
+    now.data[n] = (char *)text;
+    now.len[n] = text ? strlen(text) : 0;
+}
+
+int __wrap_mysql_query(MYSQL *my, const char *q) {
+    if (sent_cnt < MAXSENT) sent[sent_cnt++] = strndup(q, 300);
+    memset(&now, 0, sizeof(now));
+
+    if (!strncmp(q, "select count(*)", 15)) {
+        col(0, "0");
+        now.rows = 1;
+    } else if (!strncmp(q, "select ID,server,port", 21)) { // the areas: this one, mirror 1
+        snprintf(now.number[0], sizeof(now.number[0]), "%d", areaID);
+        snprintf(now.number[1], sizeof(now.number[1]), "%d", time_now);
+        col(0, now.number[0]), col(1, "1"), col(2, "1"), col(3, now.number[1]), col(4, "1"), col(5, "0");
+        now.rows = 1;
+    } else if (!strncmp(q, "select sID,chr", 14)) {
+        snprintf(now.number[0], sizeof(now.number[0]), "%d", areaID);
+        snprintf(now.number[1], sizeof(now.number[1]), "%d", SAVE_VERSION);
+        col(0, "77"), col(2, "none"), col(3, "Testman"), col(4, db_current ? now.number[0] : "0"), col(5, now.number[0]), col(6, "4711"), col(7, "none");
+        col(8, "1"), col(9, "1"), col(10, "0"), col(11, "0"), col(12, now.number[1]);
+        now.data[1] = (char *)&db_chr;
+        now.len[1] = sizeof(db_chr);
+        now.rows = 1;
+    } else if (!strncmp(q, "select password", 15)) {
+        col(0, "x"), col(1, "N"), col(2, "0"), col(3, "0"), col(4, "Logged"), col(5, "0");
+        now.rows = 1;
+    } else if (!strncmp(q, "select data,area", 16)) { // nobody has the depot
+        col(1, "-1"), col(2, "-1"), col(3, "-1");
+        now.rows = 1;
+    } else if (!strncmp(q, "select ID,item", 14) && db_has_grave) {
+        snprintf(now.number[0], sizeof(now.number[0]), "%d", SAVE_VERSION);
+        col(0, "1"), col(2, now.number[0]);
+        now.data[1] = (char *)&db_grave;
+        now.len[1] = sizeof(db_grave);
+        now.rows = 1;
+    }
+    return 0;
+}
+MYSQL_RES *__wrap_mysql_store_result(MYSQL *my) {
+    static struct answer answers[64]; // more than are read at the same time
+    static int next;
+    struct answer *a = answers + next++ % 64;
+    int n;
+
+    *a = now;
+    for (n = 0; n < 16; n++) // the numbers live in the answer itself
+        if (a->data[n] == now.number[0] || a->data[n] == now.number[1]) a->data[n] += (char *)a - (char *)&now;
+    return (MYSQL_RES *)a;
+}
+void __wrap_mysql_free_result(MYSQL_RES *res) {}
+MYSQL_ROW __wrap_mysql_fetch_row(MYSQL_RES *res) {
+    struct answer *a = (struct answer *)res;
+
+    return a->rows > 0 && a->rows-- ? a->data : NULL;
+}
+unsigned long *__wrap_mysql_fetch_lengths(MYSQL_RES *res) { return ((struct answer *)res)->len; }
+my_ulonglong __wrap_mysql_num_rows(MYSQL_RES *res) { return ((struct answer *)res)->rows; }
+my_ulonglong __wrap_mysql_affected_rows(MYSQL *my) { return 1; }
+unsigned int __wrap_mysql_errno(MYSQL *my) { return 0; }
+const char *__wrap_mysql_error(MYSQL *my) { return ""; }
+unsigned long __wrap_mysql_real_escape_string(MYSQL *my, char *to, const char *from, unsigned long len) {
+    strcpy(to, "data");
+    return 4;
+}
+int __wrap_argon2id_verify_password(const char *stored, const char *pass, const char *pepper) { return 1; }
+
+// everything that waits for the database thread, there is none here
+static void db_run(void) { tick_login(); }
+
+// ----- who left, and with what -----
+
+static int left_cnt, left_items, left_gold;
+
+static int carries(int cn) {
+    int n, cnt = ch[cn].citem != 0;
+
+    for (n = 0; n < INVENTORYSIZE; n++) cnt += ch[cn].item[n] != 0;
+    return cnt;
+}
+
+void __wrap_tel_leave(int cn) {
+    left_cnt++;
+    left_gold = ch[cn].gold;
+    left_items = carries(cn);
+}
+
+// ----- the world -----
+
+static int player_at(int x, int y) {
+    static int ID = 5000;
+    int cn = create_char("new_warrior_m", 0);
+
+    if (!cn) {
+        printf("FAIL no template for a player\n");
+        exit(1);
+    }
+    ch[cn].flags |= CF_USED | CF_ALIVE | CF_PLAYER;
+    ch[cn].ID = ch[cn].sID = ID++;
+    snprintf(ch[cn].name, sizeof(ch[cn].name), "Player");
+    ch[cn].level = 20;
+    ch[cn].exp = ch[cn].exp_used = 200000;
+    ch[cn].resta = areaID + 1; // dying and leaving send him away from here
+    ch[cn].restx = ch[cn].resty = 10;
+    ch[cn].mirror = 1;
+    set_data(cn, DRD_MISC_PPD, sizeof(struct misc_ppd)); // nobody is saved without data of his own
+    update_char(cn);
+    ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
+    if (!drop_char(cn, x, y, 0)) {
+        printf("FAIL no room for a player at %d,%d\n", x, y);
+        exit(1);
+    }
+    return cn;
+}
+
+static int npc_at(int x, int y, int driver) {
+    int cn = player_at(x, y);
+
+    ch[cn].flags &= ~CF_PLAYER;
+    ch[cn].driver = driver;
+    return cn;
+}
+
+static int give(int cn, const char *item) {
+    int in = create_item((char *)item);
+
+    if (!in || !give_char_item(cn, in)) {
+        printf("FAIL could not give %s\n", item);
+        exit(1);
+    }
+    return in;
+}
+
+static void fill(int cn) {
+    int n;
+
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (ch[cn].item[n]) continue;
+        it[ch[cn].item[n] = create_item("torch")].carried = cn;
+    }
+    if (!ch[cn].citem) it[ch[cn].citem = create_item("torch")].carried = cn;
+}
+
+static int items(void) {
+    int n, cnt = 0;
+
+    for (n = 1; n < MAXITEM; n++) cnt += it[n].flags != 0;
+    return cnt;
+}
+
+static void begin(const char *name) {
+    int n, next;
+
+    where = name;
+    for (n = getfirst_char(); n; n = next) {
+        next = getnext_char(n);
+        remove_destroy_char(n);
+    }
+    for (n = 1; n < MAXITEM; n++) {
+        if (!it[n].flags) continue;
+        remove_item(n);
+        destroy_item(n);
+    }
+    for (n = 0; n < MAXMAP * MAXMAP; n++) map[n].flags = 0;
+    db_run();
+    sent_cnt = left_cnt = 0;
+    ticker += 100;
+}
+
+// ----- the tests -----
+
+// A character without a single item: packing nothing wrote over the stack and took the area server down.
+static void naked(void) {
+    int cn, n;
+
+    begin("a character who carries nothing");
+    cn = player_at(30, 30);
+    for (n = 0; n < INVENTORYSIZE; n++) {
+        if (!ch[cn].item[n]) continue;
+        destroy_item(ch[cn].item[n]);
+        ch[cn].item[n] = 0;
+    }
+    check(save_char(cn, 0), "he can be saved");
+    db_run();
+    check(asked("update chars set chr=") == 1, "and is");
+}
+
+int main(void) {
+    maxchars = 384;
+    maxitem = 20480;
+    maxeffect = 1024;
+    areaID = 40;
+    areaM = 1;
+    multi = 0;
+    srand(1);
+    ticker = 100000;
+    time_now = realtime = time(NULL);
+
+    if (!init_mem() || !init_prof() || !init_log() || !init_sector() || !init_los() || !init_timer() || !init_notify() || !init_create() || !init_lib() || !init_path() || !init_effect() || !init_container() || !init_store()) {
+        printf("FAIL the world didn't start\n");
+        return 1;
+    }
+
+    player = xcalloc(sizeof(struct player *) * MAXPLAYER, IM_BASE); // nobody is connected
+
+    naked();
+
+    printf("economy: %d of %d checks passed\n", checks - failures, checks);
+    return failures != 0;
+}

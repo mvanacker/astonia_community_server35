@@ -323,7 +323,7 @@ int init_database(void) {
 int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, int ilen, int *xlen) {
     struct z_stream_s zs;
     int ret, olen, rlen;
-    unsigned char buf[ilen * 2];
+    unsigned char buf[ilen * 2 + 64]; // room for the header and an empty block: a character may carry nothing at all
     void *my_zlib_malloc(void *dummy, unsigned int cnt, unsigned int size);
     void my_zlib_free(void *dummy, void *ptr);
 
@@ -336,7 +336,7 @@ int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, in
     zs.avail_in = ilen;
 
     zs.next_out = buf + 12;
-    zs.avail_out = ilen * 2 - 12;
+    zs.avail_out = sizeof(buf) - 12;
 
     ret = deflate(&zs, Z_SYNC_FLUSH);
     deflateEnd(&zs);
@@ -351,7 +351,7 @@ int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, in
         return 0;
     }
 
-    olen = (ilen * 2 - 12) - zs.avail_out;
+    olen = (sizeof(buf) - 12) - zs.avail_out;
     *(unsigned int *)(buf + 0) = COMPRESS_MAGIC;
     *(unsigned int *)(buf + 4) = ilen;
     *(unsigned int *)(buf + 8) = olen;
