@@ -1097,6 +1097,12 @@ void homden_driver(int cn, int ret, int lastact) {
                 didsay = 1;
                 break;
             case 11:
+                quiet_say(cn, "You wonder what they need the plaque for? Grendom always says that a dead man forgets his name, but not his signature. I never found out what he meant by it.");
+                ppd->homden_last_talk = realtime;
+                ppd->homden_state++;
+                didsay = 1;
+                break;
+            case 12:
                 break;
             }
             if (didsay) {
@@ -1147,7 +1153,7 @@ void homden_driver(int cn, int ret, int lastact) {
                     ppd->homden_state = 2;
                     ppd->homden_last_talk = 0;
                 }
-                if (ppd && ppd->homden_state >= 6 && ppd->homden_state <= 11) {
+                if (ppd && ppd->homden_state >= 6 && ppd->homden_state <= 12) {
                     ppd->homden_state = 6;
                     ppd->homden_last_talk = 0;
                 }

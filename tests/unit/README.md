@@ -67,3 +67,7 @@ python tests/unit/builds_solver_test.py 60
 ## exprate_test
 
 `exprate_test.py` checks `tools/builds/exprate.py`, the model of exp per hour in the pentagrams: the lines of `src/` it copies its rules from must still be there, the demons and pentagrams read from `zones/` must have the levels written there, a solve worked out by hand must agree, and a simulated hour must stay within what respawns and the daily mission allow. For `tools/builds/minerate.py` an hour in each part of the Mine must earn within a quarter the points of an hour of demon missions. Plain Python, 15 seconds.
+
+## story_texts_test
+
+`story_texts_test.py` compares docs/story-texts.md with the source: every quoted line must stand there word for word, and no library book may have a text that isn't in the document.

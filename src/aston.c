@@ -661,6 +661,11 @@ void kelly_driver(int cn, int ret, int lastact) {
                 case 25:
                     break; // waiting for caligar plaque
                 case 26:
+                    quiet_say(cn, "I always took this plaque for a list of names, %s. But there is writing above the first one, in letters I cannot read. This is no list. They all signed something.", ch[co].name);
+                    ppd->kelly_state++;
+                    didsay = 1;
+                    break;
+                case 27:
                     break; // all done
                 }
                 if (didsay) {

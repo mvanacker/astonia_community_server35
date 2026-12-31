@@ -1057,6 +1057,11 @@ void spirit_brannington_driver(int cn, int ret, int lastact) {
                 case 4:
                     break; // waiting for holy relic
                 case 5:
+                    quiet_say(cn, "I watched the Necromancer from down here. He read one letter again and again, and it was short: 'Do as Moakin did. The skulls are paid for.' There was no name on it.");
+                    ppd->spiritbran_state++;
+                    didsay = 1;
+                    break;
+                case 6:
                     break; // all done
                 }
                 if (didsay) {

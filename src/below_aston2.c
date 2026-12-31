@@ -390,6 +390,11 @@ void smugglecom_driver(int cn, int ret, int lastact) {
                     questlog_done(co, 37);
                     break;
                 case 10:
+                    quiet_say(cn, "One more thing, %s. The last page of that book is a delivery list: skulls, numbered, by the crate. The last crate went to Brannington. It doesn't say who paid.", ch[co].name);
+                    ppd->smugglecom_state++;
+                    didsay = 1;
+                    break;
+                case 11:
                     break;
                 }
                 if (didsay) {

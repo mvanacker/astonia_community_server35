@@ -332,6 +332,10 @@ int nomad_4(int cn, int co, struct nomad_ppd *ppd, int nr) {
         ppd->nomad_state[nr]++;
         return 1;
     case 5:
+        say(cn, "She promises him land that only an emperor could give, as if she knew that there is none. I wonder who carries the news to her.");
+        ppd->nomad_state[nr]++;
+        return 1;
+    case 6:
         return 0; // done
     }
     return 0;

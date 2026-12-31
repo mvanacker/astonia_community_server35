@@ -185,17 +185,21 @@ static const struct {
     {CDR_LYDIA, 7, 6}, // go and see her father
     {CDR_GWENDYLON, 18, 17},
     {CDR_SEYMOUR, 17, 16}, // go and see Kelly
+    {CDR_KELLY, 27, 26}, // the plaque
     {CDR_SIRJONES, 5, 4}, // his question
+    {CDR_SMUGGLECOM, 11, 10}, // the delivery list
+    {CDR_SPIRITBRAN, 6, 5}, // the letter
+    {CDR_JADA, 6, 5}, // the blade
     {CDR_SIRJONES, 7, 6}, // his better offer
     {CDR_TWOBARKEEPER, 2, 1}, // sells passes
     {CDR_TWOTHIEFGUARD, 2, 1}, // the fee
     {CDR_SWAMPCLARA, 1, 0},
     {CDR_SWAMPCLARA, 5, 2}, // her report
-    {CDR_SWAMPCLARA, 16, 15},
+    {CDR_SWAMPCLARA, 17, 15},
     {CDR_FORESTIMP, 2, 0},
     {CDR_FORESTIMP, 7, 6}, // find the old one
     {CDR_FORESTIMP, 11, 10}, // the treasure
-    {CDR_FORESTHERMIT, 7, 6},
+    {CDR_FORESTHERMIT, 8, 6},
     {CDR_BRENNETHBRAN, 15, 12},
     {CDR_FORESTBRAN, 4, 2}, // the maps
     {CDR_COUNTESSABRAN, 1, 0},
@@ -209,7 +213,7 @@ static const struct {
     {DLG_NOMAD + 1, 10, 9},
     {DLG_NOMAD + 2, 2, 1}, // sells dice
     {DLG_NOMAD + 3, 2, 1}, // plays
-    {DLG_NOMAD + 4, 5, 4},
+    {DLG_NOMAD + 4, 6, 4},
     {DLG_NOMAD + 5, 5, 4}, // gives back lost experience
     {DLG_NOMAD + 6, 2, 1}, // sells statues
     {CDR_CALIGARGLORI, 18, 17},
@@ -217,7 +221,7 @@ static const struct {
     {CDR_CALIGARARQUIN, 6, 4},
     {CDR_CALIGARSMITH, 2, 1}, // the key
     {CDR_CALIGARSMITH, 8, 7}, // the dictionary
-    {CDR_CALIGARHOMDEN, 11, 6}, // his brothers
+    {CDR_CALIGARHOMDEN, 12, 6}, // his brothers
     {CDR_RAMMY, 6, 4}, // report to the guard
     {CDR_RAMMY, 13, 12}, // see Jaz
     {CDR_RAMMY, 20, 19}, // see Ramin

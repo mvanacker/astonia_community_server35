@@ -95,15 +95,15 @@ static struct {
     {CDR_TWOALCHEMIST, 5},
 #elif defined(AREA_swamp)
 #define AREA_NR 15
-    {CDR_SWAMPCLARA, 16},
+    {CDR_SWAMPCLARA, 17},
 #elif defined(AREA_forest)
 #define AREA_NR 16
     {CDR_FORESTWILLIAM, 7},
     {CDR_FORESTIMP, 11},
-    {CDR_FORESTHERMIT, 7, F_NOGIVE},
+    {CDR_FORESTHERMIT, 8, F_NOGIVE},
 #elif defined(AREA_below_aston2)
 #define AREA_NR 26
-    {CDR_SMUGGLECOM, 10},
+    {CDR_SMUGGLECOM, 11},
 #elif defined(AREA_bran_forest)
 #define AREA_NR 28
     {CDR_ARISTOCRAT, 8},
@@ -113,7 +113,7 @@ static struct {
     {CDR_COUNTBRAN, 4},
     {CDR_COUNTESSABRAN, 3, F_NOGIVE},
     {CDR_DAUGHTERBRAN, 3, F_NOGIVE},
-    {CDR_SPIRITBRAN, 5},
+    {CDR_SPIRITBRAN, 6},
     {CDR_GUARDBRAN, 8, F_NOGIVE},
     {CDR_BRENNETHBRAN, 15},
     {CDR_FORESTBRAN, 4},
@@ -125,7 +125,7 @@ static struct {
     {DLG_NOMAD + 1, 10},
     {DLG_NOMAD + 2, 2},
     {DLG_NOMAD + 3, 2},
-    {DLG_NOMAD + 4, 5},
+    {DLG_NOMAD + 4, 6},
     {DLG_NOMAD + 5, 5},
     {DLG_NOMAD + 6, 2},
 #elif defined(AREA_caligar)
@@ -133,7 +133,7 @@ static struct {
     {CDR_CALIGARGLORI, 18},
     {CDR_CALIGARARQUIN, 6},
     {CDR_CALIGARSMITH, 8, F_NOGIVE},
-    {CDR_CALIGARHOMDEN, 11},
+    {CDR_CALIGARHOMDEN, 12},
 #elif defined(AREA_arkhata)
 #define AREA_NR 37
     {CDR_RAMMY, 20},
@@ -146,7 +146,7 @@ static struct {
     {DLG_MONK + 4, 30, F_NOGIVE},
     {CDR_CAPTAIN, 10},
     {CDR_JUDGE, 6},
-    {CDR_JADA, 5},
+    {CDR_JADA, 6},
     {CDR_POTMAKER, 4},
     {CDR_HUNTER, 10},
     {CDR_THAIPAN, 9},
@@ -173,6 +173,8 @@ static struct arkhata_ppd *arkhata(int cn) {
 static struct nomad_ppd *nomads(int cn) {
     return set_data(cn, DRD_NOMAD_PPD, sizeof(struct nomad_ppd));
 }
+
+void bookcase(int in, int cn);
 
 static void setup_id(int id, int flags) {
     static char *monk[] = {"", "Gregor", "Johan", "Johnatan", "Tracy"};
@@ -450,6 +452,21 @@ static void test_choices(void) {
 
 // ----- 3. whole quests -----
 
+// a line of docs/story-texts.md: said once their story is over, again when
+// asked, and not twice
+static __attribute__((unused)) void clue(int id, int flags, int state, char *text) {
+    struct page *p;
+
+    setup_id(id, flags);
+    *dlg_state(PC, id) = state;
+    p = open_npc(PC);
+    check(strstr(p->text, text) && strstr(spoken, text), "the clue '%s': %s", text, p->text);
+    state = state_of(id);
+    p = open_npc(PC);
+    check(state_of(id) == state && !spoken[0], "the clue '%s' is told aloud once", text);
+    check(strstr(p->text, text) != NULL, "the clue '%s' again: %s", text, p->text);
+}
+
 static void test_area(void) {
     struct page *p = NULL;
 
@@ -510,6 +527,19 @@ static void test_area(void) {
     check(ch[PC].gold == 0 && twocity(PC)->citizen_status == 1, "a pass: %s", p->text);
     p = open_npc(PC);
     check(find_choice(p, "Buy pass") < 0, "no second pass");
+
+    // every random book of the library has a text
+    int n, in = new_item(1), seen = 0;
+
+    setup_id(CDR_TWOSKELLY, 0);
+    for (n = 0; n < 2000; n++) {
+        system_chat[0] = 0;
+        bookcase(in, PC);
+        check(!strstr(system_chat, "After reading the title"), "a book without a text: %s", system_chat);
+        if (strstr(system_chat, "signs the plaque before he is crowned")) seen |= 1;
+        if (strstr(system_chat, "plus one berry")) seen |= 2; // the recipe is still there
+    }
+    check(seen == 3, "books seen: %d", seen);
 #endif
 
 #ifdef AREA_swamp
@@ -526,6 +556,7 @@ static void test_area(void) {
     area3(PC)->clara_state = 14;
     p = open_npc(PC);
     check(quest_of(PC)[21].done == 1 && strstr(p->text, "Well done"), "done: %s", p->text);
+    clue(CDR_SWAMPCLARA, 0, 15, "They were running.");
 #endif
 
 #ifdef AREA_forest
@@ -548,6 +579,7 @@ static void test_area(void) {
     ch[NPC].flags |= CF_INVISIBLE;
     tick(PC);
     check(parse(PC)->kind == 1, "the page stays");
+    clue(CDR_FORESTHERMIT, F_NOGIVE, 6, "I found no door.");
 #endif
 
 #ifdef AREA_below_aston2
@@ -577,6 +609,7 @@ static void test_area(void) {
     p = choose_label(PC, "Smuggler Book");
     check(quest_of(PC)[35].flags == QF_OPEN && p->quest.qnr == 35, "again");
     check(!questlog_can_reopen(PC, 37), "one of a series");
+    clue(CDR_SMUGGLECOM, 0, 10, "went to Brannington");
 #endif
 
 #ifdef AREA_brannington
@@ -603,6 +636,7 @@ static void test_area(void) {
     staffer(PC)->countbran_bits = 7;
     p = open_npc(PC);
     check(p->quest.qnr == 64 && strstr(p->text, "My cousin is a scout"), "his cousin: %s", p->text);
+    clue(CDR_SPIRITBRAN, 0, 5, "Do as Moakin did");
 #endif
 
 #ifdef AREA_nomad
@@ -629,6 +663,7 @@ static void test_area(void) {
     check(p->choices == 4 && find_choice(p, "Good dice") >= 0, "dice: %s", p->text);
     p = choose_label(PC, "Good dice");
     check(strstr(p->text, "enough salt") != NULL, "no salt: %s", p->text);
+    clue(DLG_NOMAD + 4, 0, 4, "who carries the news to her");
 #endif
 
 #ifdef AREA_caligar
@@ -658,6 +693,7 @@ static void test_area(void) {
     p = open_npc(PC);
     p = choose_label(PC, "Pay 10000g");
     check(ch[PC].gold == 0 && strstr(p->text, "dictionary"), "the dictionary: %s", p->text);
+    clue(CDR_CALIGARHOMDEN, 0, 10, "but not his signature");
 #endif
 
 #ifdef AREA_arkhata
@@ -697,6 +733,7 @@ static void test_area(void) {
     open_npc(PC);
     choose_label(PC, "part of the key");
     check(quest_of(PC)[69].done == 1 && arkhata(PC)->monk_state == 13, "the third part");
+    clue(CDR_JADA, 0, 5, "a name on the hilt: Cerasa");
 #endif
 }
 

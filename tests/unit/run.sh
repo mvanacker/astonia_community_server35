@@ -157,6 +157,20 @@ for area in exkordon swamp forest bran_forest brannington nomad below_aston2 cal
 done
 echo "PASS dialogue windows of the other areas"
 
+# docs/story-texts.md against the source
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/story_texts_test.py; then
+        echo "FAIL story texts: change a line in docs/story-texts.md and in src/ together"
+        exit 1
+    fi
+    echo "PASS story texts"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL story texts: python3 is missing"
+    exit 1
+else
+    echo "SKIP story texts: no python3 here"
+fi
+
 # tools/builds/combat.py (the build calculator's formulas) against the real code
 if command -v python3 > /dev/null; then
     if ! tests/unit/combat_py_test.sh; then
