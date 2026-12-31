@@ -272,18 +272,20 @@ def demons_at(c, x, y, size=3, level=None, sprite=None):
 
 
 def call_group(c, x, y, group, level, size, wait=None):
-    """A god beside the pentagram at (x, y) touches it, and it calls this group of the table in src/demonkind.c, so many demons
-    of this level, in place of the one that is there ("/pents group"). wait: how to wait for a condition, for more than one client."""
+    """A god beside the pentagram at (x, y) touches it, and it calls this group of the table in src/demonkind.c, so many demons of
+    this level (0: as rolled), in place of the one that is there ("/pents group"). He had better be invisible: a demon that hits him
+    on the way makes him hit back instead. wait: how to wait for a condition, for more than one client."""
     wait = wait or c.wait_for
-    told, touched = len(c.text), lambda: any("You got a" in t for t in c.text[told:])
     c.say("/pents group %d %d" % (group, level))
-    wait(lambda: any("Pentagrams you touch call group %d" % group in t for t in c.text[told:]), 5)
-    c.use(x, y)
-    wait(touched, 5)  # says so the first time only
+    for _ in range(3):
+        told = len(c.text)
+        c.use(x, y)
+        if wait(lambda: any("The pentagram calls the group" in t for t in c.text[told:]), 6):
+            break
     wait(lambda: False, 0.6)  # their names come one after the other
-    wait(lambda: len(demons_at(c, x, y, level=level)) == size, 5)
+    wait(lambda: len(demons_at(c, x, y, level=level or None)) >= size, 5)
     c.say("/pents group 0")
-    return demons_at(c, x, y, level=level)
+    return demons_at(c, x, y, level=level or None)
 
 
 def missions():
@@ -817,6 +819,8 @@ def mission_lord():
     alive = lambda cn: [c for c in g.characters() if c["cn"] == cn and c["health"]]
     lord = lambda: next((c for c in g.characters() if c["name"] == "Earth Demon Lord"), None)
 
+    g.say("/invisible")
+    check(g.wait_for(lambda: heard("Invisible is on"), 5), "is invisible")
     x, y = 175, 69
     goto(x, y, 4)
     group = call_group(g, x, y, 1, 20, 3)
@@ -829,6 +833,7 @@ def mission_lord():
             g.attack(cn)
             g.wait_for(lambda: heard("You solved your mission") or not alive(cn), 20)
         g.pump(0.3)
+    g.say("/invisible")  # his lord has to see him
     require(heard("You solved your mission"), "the last demon of the mission is slain (got %r)" % g.text[-5:])
     check(g.wait_for(lambda: heard("A lord of the demons has come for you"), 15), "his lord comes (got %r)" % g.text[-5:])
     require(g.wait_for(lambda: lord() is not None, 10), "and is seen: %r" % g.characters())
@@ -1368,14 +1373,10 @@ def dense_pents():
     for x, y in spots[:6]:
         visit(x, y)
         g.pump(0.3)
-        g.use(x, y)
-        g.pump(1.0)
-        g.wait_for(lambda: len(demons_at(g, x, y, 4, sprite=700)) >= 3, 3)
-        new = demons_at(g, x, y, 4).values()
+        new = call_group(g, x, y, 1, 0, 3).values()
         sizes.append(len(new))
         wrong += [(c["x"], c["y"]) for c in new if (c["x"], c["y"]) == (g.x, g.y)]
     check(min(sizes) >= 3 and not wrong, "touched pentagrams call groups of three, nobody on top of him (sizes %r, wrong %r)" % (sizes, wrong))
-    g.say("/pents group 0")
     g.say("/invisible")
 
     if check(rules("old"), "/pents old (%r)" % g.text[-2:]):
