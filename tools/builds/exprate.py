@@ -640,17 +640,17 @@ def show(data):
                              n(r['cap5']), n(r['free']['exp']), f(r['free']['missions'], 1), n(r['linear']['exp']), f(lv / r['exp'], 1) if r['exp'] else '-', f(r['low'])])
             table('level|demon|build|kills|kill exp|pents|solver|missions|exp/h|cap +5|no limit|mis/h|linear|hours|low hp'.split('|'), rows)
     levels = sorted({x['level'] for x in data})
-    for key, name in (('day', "3.5's daily mission"), ('linear', 'missions now, unlimited and linear')):
-        get = (lambda r: r['exp']) if key == 'day' else (lambda r: r[key]['exp'])
+    for key, name in (('day', "3.5's daily mission"), ('linear', 'missions now, unlimited and linear'), ('dense', 'dense pents, the server as it is now')):
+        get = (lambda r: r['exp']) if key == 'day' else (lambda r: r[key]['exp'] if r[key] else 0)
         for style in STYLES:
             print(f'Death loss, {style}, warrior and mage averaged (from 80 on warrior), {name}: % of all exp | % of the level that cost so many minutes')
             rows = []
             for level in levels:
                 e = mean(data, level, style, 'typical', get)
                 if not e: continue
-                rows.append([level, n(e), n(level ** 4 / 25 / e * 60)] + [f(e * m / 60 / level ** 4 * 100, 3) for m in MINUTES]
+                rows.append([level, n(e), n(level ** 4 / 25 / e * 60), n(k.death_loss(level, level ** 4) / e * 60)] + [f(e * m / 60 / level ** 4 * 100, 3) for m in MINUTES]
                             + [f(e * m / 60 / level_value(level) * 100) for m in MINUTES] + [f(e / level, 0)])
-            table(['level', 'exp/h', '4% now, min'] + [f'all {m}m' for m in MINUTES] + [f'lvl {m}m' for m in MINUTES] + ['exp/h / level'], rows)
+            table(['level', 'exp/h', "3.5's 4%, min", 'now, min'] + [f'all {m}m' for m in MINUTES] + [f'lvl {m}m' for m in MINUTES] + ['exp/h / level'], rows)
     print('Solves: exp of one solve as % of a level and of its cap (a sixth of a level)')
     rows = []
     for level in levels:

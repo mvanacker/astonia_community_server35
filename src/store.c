@@ -19,6 +19,7 @@
 #include "database.h"
 #include "clan.h"
 #include "prof.h"
+#include "bond.h"
 #include "econ.h"
 
 struct store **store;
@@ -245,7 +246,7 @@ int buy(int cn, int co) {
         return 0;
     }
 
-    if (!(it[in].flags & (IF_QUEST | IF_NODEPOT | IF_BONDTAKE | IF_LABITEM | IF_MONEY))) { // only add non-quest items to store
+    if (!(it[in].flags & (IF_QUEST | IF_NODEPOT | IF_BONDTAKE | IF_BONDACCOUNT | IF_LABITEM | IF_MONEY))) { // only add non-quest items to store
         add_item_to_store(s, in, co);
     }
 

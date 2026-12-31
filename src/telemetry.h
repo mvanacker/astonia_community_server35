@@ -16,6 +16,7 @@ void tel_login(int cn);
 void tel_leave(int cn);
 void tel_levelup(int cn);
 void tel_death(int cn, int co, const char *kind);
+void tel_death_loss(int cn, int loss);
 void tel_input(int nr);
 void tel_work(int usec); // one tick took so long
 void tel_tick(void);

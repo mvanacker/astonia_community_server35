@@ -264,10 +264,6 @@ int oracle_speed2(int speedy, int mode, int ticks) {
     return ticks;
 }
 
-int oracle_death_loss(int total_exp) {
-    return total_exp / 25;
-}
-
 // act.c sub_surround/act_attack: value + (rage / RAGEMOD / POWERSCALE)
 static int oracle_value(int skill, int rage) {
     return skill + (rage / RAGEMOD / POWERSCALE);
@@ -410,11 +406,22 @@ int main(void) {
                 rec("speed", "%d %d %d %d %d", a, b, c, speed(a, b, c), speed2(a, b, c));
                 n += 2;
             }
-    for (a = 0; a <= 100000000; a += 999983) {
-        SAME("death_loss", death_loss(a), oracle_death_loss(a), "%d", a);
-        rec("death_loss", "%d %d", a, death_loss(a));
-        n++;
+    // changed on purpose, 3.5 took 4%: the table of docs/economy.md, then every level with and without debt
+    {
+        static const int want[][2] = {{1, 0}, {9, 0}, {10, 800}, {25, 5000}, {50, 20000}, {60, 28800}, {70, 33600}, {75, 33600}, {100, 33600}, {200, 33600}};
+
+        for (a = 0; a < (int)(sizeof(want) / sizeof(want[0])); a++) SAME("death_loss", death_loss(want[a][0], 1 << 30, 1 << 30), want[a][1], "level %d", want[a][0]);
+        SAME("death_loss", death_loss(70, 100, 100), 100, "%s", "never more than he has");
+        SAME("death_loss", death_loss(70, 0, 5000), 0, "%s", "nothing left");
+        SAME("death_loss", death_loss(50, 1000000, 1020000), 20000 * 3 / 5, "%s", "one death behind");
     }
+    for (a = 1; a <= 120; a++)
+        for (b = 0; b <= 10; b++) {
+            int exp = a * a * a * a;
+
+            rec("death_loss", "%d %d %d", a, b * 7000, death_loss(a, exp, exp + b * 7000));
+            n++;
+        }
 
     // shared kill exp: one player keeps everything, a group splits a
     // slightly bigger pool, nobody who counts gets zero
