@@ -104,28 +104,31 @@ int demonkind_sprite(int sprite, int kind) {
     int n;
 
     if (kind == DEMONKIND_ICE) kind = DEMONKIND_CASTER;
-    if (kind < DEMONKIND_SMALL || kind > DEMONKIND_CASTER) return sprite;
-    for (n = 0; n < 3; n++)
-        if (sprite == classic[n]) return DEMONKIND_SPRITE + n * 3 + kind - DEMONKIND_SMALL;
+    if (kind < DEMONKIND_SMALL || (kind > DEMONKIND_CASTER && kind != DEMONKIND_LORD)) return sprite;
+    for (n = 0; n < 3; n++) {
+        if (sprite != classic[n]) continue;
+        return kind == DEMONKIND_LORD ? DEMONLORD_SPRITE + n : DEMONKIND_SPRITE + n * 3 + kind - DEMONKIND_SMALL;
+    }
     return sprite;
 }
 
 int demonkind_is_sprite(int sprite) {
-    return sprite == DEMON_SPRITE || (sprite >= DEMONKIND_SPRITE && sprite < DEMONKIND_SPRITE + 9);
+    return sprite == DEMON_SPRITE || (sprite >= DEMONKIND_SPRITE && sprite < DEMONLORD_SPRITE + 3);
 }
 
 int demonkind_look(int sprite, int knows) {
-    if (knows || sprite < DEMONKIND_SPRITE || sprite >= DEMONKIND_SPRITE + 9) return sprite;
-    return classic[(sprite - DEMONKIND_SPRITE) / 3];
+    if (sprite < DEMONKIND_SPRITE || sprite >= DEMONLORD_SPRITE + 3) return sprite;
+    if (sprite >= DEMONLORD_SPRITE) return knows >= KNOWS_LORDS ? sprite : classic[sprite - DEMONLORD_SPRITE];
+    return knows ? sprite : classic[(sprite - DEMONKIND_SPRITE) / 3];
 }
 
 // bodies are 100000 + sprite * 1000 + frame, die_char() in death.c
 int demonkind_look_body(int sprite, int knows) {
     int frame;
 
-    if (knows || sprite < 100000) return sprite;
+    if (sprite < 100000) return sprite;
     frame = (sprite - 100000) % 1000;
-    return 100000 + demonkind_look((sprite - 100000) / 1000, 0) * 1000 + frame;
+    return 100000 + demonkind_look((sprite - 100000) / 1000, knows) * 1000 + frame;
 }
 
 int demonkind_smash(int blow, int level) {

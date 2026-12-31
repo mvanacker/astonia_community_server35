@@ -103,7 +103,7 @@ python tests/unit/builds_solver_test.py 60
 
 ## demonkind_test
 
-`demonkind_test.c` checks `src/demonkind.c` and `src/demonkind_hook.c`, the groups of dense pents: what a pentagram pays and has in hit points at every level, that three areas full of them fit the character limits, Astonia 3's kill exp by level, the switch, only casters have fire, a group counts once for a mission, level and class stay, a caster backs off only part of the time, and clients that don't know the new sprites get the old one.
+`demonkind_test.c` checks `src/demonkind.c` and `src/demonkind_hook.c`, the groups of dense pents: what a pentagram pays and has in hit points at every level, that three areas full of them fit the character limits, Astonia 3's kill exp by level, the switch, only casters have fire, a group counts once for a mission, level and class stay, a caster backs off only part of the time, and clients that don't know the new sprites get the old one, demon lords included, for whom a client from before their sprites says less.
 
 ## exprate_test
 

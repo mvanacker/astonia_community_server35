@@ -1406,6 +1406,11 @@ def mission_lord():
     require(g.wait_for(lambda: lord() is not None, 40), "and is seen: %r" % g.characters())
     cn = lord()["cn"]
     check(lord()["level"] == 20, "a lord of the mission's level (%s)" % lord()["level"])
+    check(lord()["sprite"] == 27, "3.5's demon for a client that doesn't know him (%s)" % lord()["sprite"])
+    for says, sprite in ((b"\x01", 27), (b"\x02", 709)):  # clients from before the lords' sprites say 1
+        g.send_ext(ac.EXT_CL_KINDS, says)
+        g.wait_for(lambda: lord() and lord()["sprite"] == sprite, 5)
+        check(lord() and lord()["sprite"] == sprite, "a client that says %d sees him as %d" % (says[0], sprite))
 
     marked = lambda: [i for i in g.intents() if i["attacker"] == cn and i["marks"]]
     require(g.wait_for(marked, 30), "he marks the ground")
@@ -1420,6 +1425,8 @@ def mission_lord():
             g.attack(lord()["cn"])
         g.wait_for(lambda: heard("You have slain the demon lord"), 3)
     require(heard("You have slain the demon lord"), "the lord is slain (got %r)" % g.text[-5:])
+    bodies = lambda: [t for y in range(g.y - 20, g.y + 21) for x in range(g.x - 20, g.x + 21) for t in [g.tile(x, y)] if t and t["isprite"] // 1000 == 809]
+    check(g.wait_for(bodies, 10), "and lies there as a lord, not as an ordinary demon")
     paid = next(t for t in g.text if "You have slain the demon lord" in t)
     check("That is 155 experience" in paid or "That is 156 experience" in paid, "6.2%% of what the mission pays, 2.5 times in dense pents: %r" % paid)
     check(g.wait_for(lambda: g.exp >= exp + 155, 5), "and it is paid (exp %s -> %s)" % (exp, g.exp))

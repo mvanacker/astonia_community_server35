@@ -246,7 +246,23 @@ int main(void) {
     }
     expect("3.5's demon keeps its sprite", demonkind_sprite(157, DEMONKIND_NONE), 157);
     expect("others have no kinds", demonkind_sprite(121, DEMONKIND_BIG), 121);
-    expect("nor has the next number", demonkind_look(709, 0), 709);
+    // the lords have a sprite of their own, for clients that know them
+    for (k = 0; k < 3; k++) {
+        static const int classic[] = {27, 157, 39};
+        int old = classic[k], body = 100000 + (709 + k) * 1000 + 351;
+
+        n = demonkind_sprite(old, DEMONKIND_LORD);
+        expect("sprite of the lord", n, 709 + k);
+        expect("a client without kinds gets the demon", demonkind_look(n, 0), old);
+        expect("so does one that knows the kinds only", demonkind_look(n, KNOWS_KINDS), old);
+        expect("one that knows the lords gets him", demonkind_look(n, KNOWS_LORDS), n);
+        expect("and still the kinds", demonkind_look(700 + k * 3, KNOWS_LORDS), 700 + k * 3);
+        expect("his body without kinds", demonkind_look_body(body, 0), 100000 + old * 1000 + 351);
+        expect("his body with the kinds only", demonkind_look_body(body, KNOWS_KINDS), 100000 + old * 1000 + 351);
+        expect("his body with the lords", demonkind_look_body(body, KNOWS_LORDS), body);
+        expect("he is a demon of the pentagrams", demonkind_is_sprite(n), 1);
+    }
+    expect("the next number is nobody's", demonkind_look(712, 0) + demonkind_is_sprite(712), 712);
     expect("others keep their sprite", demonkind_look(121, 0), 121);
     expect("items keep theirs", demonkind_look_body(13700, 0), 13700);
     expect("other bodies keep theirs", demonkind_look_body(100000 + 121 * 1000 + 343, 0), 221343);
