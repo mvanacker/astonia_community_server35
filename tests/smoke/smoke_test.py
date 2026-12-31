@@ -357,7 +357,8 @@ def missions():
 
     def group_of_three():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies.
-        A pentagram that is touched calls a group at once, unless its last one still lives."""
+        A pentagram that is touched calls a group at once, unless its last one still lives. Most have one by now (an empty
+        one calls the next by itself, after two minutes on average): three small ones and nobody else around it are a group too."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
         met, tries = set(), 0  # at the pentagrams before
         # all pentagrams that call level 19 and 20, those with no other close by first; 20 in 100 touches bring such a group
@@ -370,10 +371,13 @@ def missions():
             near = lambda size=3: {c["cn"] for c in demons() if max(abs(c["x"] - x), abs(c["y"] - y)) <= size}
             small = lambda: {c["cn"] for c in demons() if c["sprite"] == 700 and c["level"] == 20}
             before = {c["cn"] for c in demons()} | met
+            stood = near(7)
             g.use(x, y)
             g.wait_for(lambda: near() - before, 4)
             g.pump(0.4)  # their names come one after the other
             came = near(7) - before
+            if not came and len(stood) == 3 and near(3) == near(7) == stood:
+                came = stood
             group = small() & came
             log("pentagram at %d,%d: %d demons, %d small ones of level 20" % (x, y, len(came), len(group)))
             met |= near(7)
@@ -410,7 +414,7 @@ def missions():
                 continue
             check(counted() and not left and not any("48 to go" in t for t in g.text), "three small demons of one pentagram count as one, with the last of them (still alive then: %r)" % left)
             return
-        check(False, "one of %d pentagrams calls three small level 20 demons (all but 1 time in 5000)" % len(spots))
+        check(False, "one of %d pentagrams calls three small level 20 demons or had one (nearly certain)" % len(spots))
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
@@ -680,6 +684,158 @@ def looting(g):
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     next_body(g, fight, switches)
     g.say("/immortal")
+def free_slot(c):
+    return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items)
+
+
+def drop_beside(c, others=()):
+    """Drops the item on the cursor onto a free tile next to c, returns which one or None."""
+    for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        x, y = c.x + dx, c.y + dy
+        t = c.tile(x, y) or {}
+        if not t.get("gsprite") or t["isprite"] or t["cn"]:
+            continue
+        c.drop(x, y)
+        end = time.time() + 3
+        while time.time() < end:
+            for o in (c, *others):
+                o.pump(0.03)
+            if c.citem is None:
+                return x, y
+    return None
+
+
+def binding():
+    """Gear bound to an account (src/bond.c, docs/binding.md): a ring goes
+    from hand to hand until Fighttest enhances it. From then on another
+    player can't be given it, can't pick it up and can't wear it, while
+    another character of the same account can."""
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(0.5)
+        return c
+
+    god, a, alt, other = everybody = [enter(n) for n in ("Godtest", "Fighttest", "Healtest", "Othertest")]
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in everybody:
+                if c.connected:
+                    c.pump(0.03)
+            if cond():
+                return True
+        return bool(cond())
+
+    def said(c, words, since=0):
+        return until(lambda: any(words in t for t in c.text[since:]), 5)
+
+    def give(giver, taker, name, works=True):
+        until(lambda: giver.find_character(name), 5)
+        who = giver.find_character(name)
+        if not who:
+            return False
+        giver.give(who["cn"])
+        if not works:
+            until(lambda: False, 3)
+            return giver.citem is not None and taker.citem is None
+        return until(lambda: giver.citem is None and taker.citem is not None)
+
+    def blue(c, x, y):  # where one can log out; walks only from standing still
+        until(lambda: False, 1.0)
+        c.move(x, y)
+        return until(lambda: (c.x, c.y) == (x, y))
+
+    def leave(c):
+        c.say("/logout")
+        until(lambda: not c.connected or c.exit_reason is not None)
+        c.close()
+        time.sleep(1.0)
+
+    # all in one place, whatever they did before
+    for n, c in enumerate(everybody):
+        god.say("/summon %s" % ("Fighttest", "Healtest", "Othertest")[n - 1] if n else "/goto 126 182 1")
+        until(lambda: False, 1.0)
+    for c in everybody:
+        if c.citem:
+            c.swap(free_slot(c))
+    until(lambda: all(c.citem is None for c in everybody))
+
+    god.say("/create plain_gold_ring")
+    until(lambda: god.citem is not None)
+    n = len(god.text)
+    god.say("/itemmod 0 Strength 2")
+    said(god, "Base Value", n)
+    check(give(god, a, "Fighttest"), "an unbound ring can be given away")
+    check(give(a, other, "Othertest") and give(other, a, "Fighttest"), "to another player and back")
+
+    # the orb: the first use only tells what will happen
+    ring = free_slot(a)
+    a.swap(ring)
+    until(lambda: a.citem is None)
+    god.say("/create orb100000")
+    until(lambda: god.citem is not None)
+    check(give(god, a, "Fighttest"), "gets an orb")
+    orb = free_slot(a)
+    a.swap(orb)
+    until(lambda: a.citem is None)
+    a.swap(ring)
+    until(lambda: a.citem is not None)
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "will bind the", n) and not any("Strength +3" in t for t in a.text[n:]), "the orb asks before it binds (%r)" % a.text[n:])
+    check(give(a, other, "Othertest") and give(other, a, "Fighttest"), "having been asked binds nothing")
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "Strength +3", n) and said(a, "Bound to your account", n), "used again it enhances and binds (%r)" % a.text[n:])
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "Strength +4", n) and not any("will bind" in t for t in a.text[n:]), "the next time it doesn't ask")
+
+    n = len(a.text)
+    check(give(a, other, "Othertest", works=False) and said(a, "is bound to your account", n), "it can't be given to another player any more (%r)" % a.text[n:])
+    check(give(a, alt, "Healtest") and give(alt, a, "Fighttest"), "but to one's own character and back")
+
+    # on the ground, between them
+    until(lambda: False, 1.0)
+    at = drop_beside(a, (god, alt, other))
+    if not check(at, "it can be dropped (from %s)" % ((a.x, a.y),)):
+        return
+    x, y = at
+    until(lambda: False, 1.0)
+    n = len(other.text)
+    other.take(x, y)
+    check(said(other, "is bound to another account", n) and other.citem is None, "another player can't pick it up (%r)" % other.text[n:])
+    alt.take(x, y)
+    check(until(lambda: alt.citem is not None), "one's own character can")
+    slot = free_slot(alt)
+    alt.swap(slot)
+    until(lambda: alt.citem is None)
+    blue(alt, 125, 178)
+    leave(alt)
+    alt = everybody[2] = enter("Healtest")
+    n = len(alt.text)
+    alt.look_inv(slot)
+    check(said(alt, "Strength +4", n) and said(alt, "Bound to your account", n), "after a new login it is still bound (%r)" % alt.text[n:])
+
+    # staff can put things right
+    alt.swap(slot)
+    until(lambda: alt.citem is not None)
+    check(give(alt, god, "Godtest") and give(god, other, "Othertest"), "a god can hand it to another account")
+    slot = free_slot(other)
+    other.swap(slot)
+    until(lambda: other.citem is None)
+    n = len(other.text)
+    other.look_inv(slot)
+    check(said(other, "Bound to your account", n), "which it is bound to then (%r)" % other.text[n:])
+
+    for c, x, y in ((god, 127, 180), (a, 127, 178), (alt, 125, 178), (other, 125, 180)):
+        blue(c, x, y)
+    for c in everybody:
+        leave(c)
+
+
 def parties():
     """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
     a kill with a member who does nothing but stand there, talk, change area,
@@ -763,7 +919,7 @@ def parties():
         god.say("/summon Fighttest")
         until(lambda: False, 1.0)
         god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
-        until(lambda: (god.x, god.y) == (126, 179))
+        until(lambda: abs(god.x - 126) + abs(god.y - 179) <= 3)  # somebody may stand there
         exp = {c: c.exp for c in everybody}
         wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
         if wolf:
@@ -982,6 +1138,145 @@ def party_missions():
         c.say("/goto 126 179 1")  # a blue square
         until(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 2, 30)
         c.say("/god " + c.name.decode())
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.say("/logout")
+    until(lambda: False, 1.0)
+    for c in clients:
+        c.close()
+
+
+def group_loot():
+    """Group loot (src/lootshare.c, docs/looting.md): Fighttest kills a Thief
+    Guard, who always has a sword, armor, a helmet and 7 silver, with Healtest
+    beside him in his party, and later on his own. The rules and the odds are
+    in tests/unit/lootshare_test.c."""
+    god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
+    for c in clients:
+        c.connect(timeout=30)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in clients:
+                c.pump(0.03)
+        return bool(cond())
+
+    def heard(c, text):
+        return any(text in t for t in c.text)
+
+    def silver(c):
+        return c.gold or 0  # the server says nothing until there is some
+
+    def beside(c, x, y, area=1):
+        c.say("/goto %d %d %d" % (x, y, area))
+        return until(lambda: c.login_done and c.x is not None and max(abs(c.x - x), abs(c.y - y)) <= 3, 30)
+
+    def slay(*fighters):
+        """A guard's death; returns where his body lies."""
+        guard = None
+        for attempt in range(4):
+            for c in fighters:
+                c.say("/goto Thief Guard")
+            until(lambda: False, 1.0)
+            guard = next((c for c in a.characters() if c["name"] == "Thief Guard" and max(abs(c["x"] - a.x), abs(c["y"] - a.y)) <= 4), None)
+            if guard:
+                break
+        if not check(guard, "beside a Thief Guard (at %s)" % ((a.x, a.y),)):
+            return None
+        for c in fighters:  # more than 10 levels above the guard means no exp and no share, and the next exp gives back the level his skills are worth
+            c.say("/setlevel 12")
+        until(lambda: False, 0.3)
+        at, end, tick = (guard["x"], guard["y"]), time.time() + 60, 0
+        while time.time() < end:
+            now = next((c for c in a.characters() if c["cn"] == guard["cn"]), None)
+            if not now:
+                break
+            at = (now["x"], now["y"])
+            if tick % 20 == 0:
+                a.attack(guard["cn"])
+            tick += 1
+            until(lambda: False, 0.1)
+        until(lambda: False, 1.0)  # whoever was hit has stopped fighting
+        return at if check(time.time() < end, "the guard (level %d) dies at %s" % (guard["level"], at)) else None
+
+    def opens(c, at):
+        """How many things c finds in the body there, 0 if he can't open it."""
+        c.text.clear()
+        c.use(*at)
+        until(lambda: not c.con_cnt, 3)  # a click closes the window that is open
+        until(lambda: c.container or heard(c, "denied") or heard(c, "nothing for you"), 8)
+        until(lambda: False, 0.3)
+        return len(c.container)
+
+    for name in ("Fighttest", "Healtest"):
+        god.say("/god " + name)
+        check(until(lambda: heard(god, "Set %s god to on" % name) or heard(god, "Set flag on %s to on" % name), 20), "%s may use god commands" % name)
+    until(lambda: False, 0.5)
+    for c in (a, b):
+        c.say("/immortal")
+        until(lambda: heard(c, "Immortal is o"))
+        if heard(c, "Immortal is off"):
+            c.say("/immortal")
+        c.loot(0, bytes([ac.LOOT_AREA]))
+    b.say("/invite Fighttest")
+    until(lambda: a.party_invites())
+    a.say("/accept")
+    check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party")
+
+    # Healtest has auto looting on: he gets his share and only that
+    b.loot(0, bytes([ac.LOOT_AUTO]))
+    gold = silver(b)
+    at = slay(a, b)
+    if at:
+        beside(b, *at)
+        check(until(lambda: silver(b) == gold + 6), "auto looting takes Healtest's share (%d -> %d silver)" % (gold, silver(b)))
+        gold = silver(a)
+        check(until(lambda: a.loot_shares().get(at) == 1, 3) and opens(a, at) >= 1, "and leaves Fighttest's (%r)" % a.loot_shares())
+        a.loot(3)
+        check(until(lambda: silver(a) == gold + 6), "who takes it himself (%d -> %d)" % (gold, silver(a)))
+    b.loot(0, bytes([ac.LOOT_AREA]))
+
+    at = slay(a, b)
+    if at:
+        beside(god, *at)
+        check(until(lambda: a.loot_shares().get(at) == b.loot_shares().get(at) == 1, 3), "both are told that there is something for them at %s (%r, %r)" % (at, a.loot_shares(), b.loot_shares()))
+        check(not god.loot_shares(), "a stranger isn't (%r)" % god.loot_shares())
+        n, m = opens(a, at), opens(b, at)
+        check(1 <= n <= 4 and 1 <= m <= 4 and a.container, "both open the body, each finds money and what his dice gave him of sword, armor and helmet (%d and %d things)" % (n, m))
+        check(opens(god, at) == 0 and heard(god, "Permission denied"), "a stranger may not open it")
+        gold, bag, theirs = silver(b), len(b.items), dict(a.container)
+        b.loot(3)
+        check(until(lambda: silver(b) == gold + 6 and len(b.items) == bag + m - 1), "Healtest takes everything: 6 silver, 90%% of 7, and his gear (%d -> %d silver, %d -> %d things)" % (gold, silver(b), bag, len(b.items)))
+        check(until(lambda: not b.con_cnt) and until(lambda: b.loot_shares().get(at) == 0), "the window closes, nothing is left for Healtest (%r)" % b.loot_shares())
+        check(a.container == theirs, "Fighttest's window still shows all of his share")
+        check(opens(b, at) == 0 and heard(b, "nothing for you"), "Healtest can't open it a second time (%r)" % b.text[-2:])
+        # what is his stays his: without the party, and with the other one gone to another area
+        b.say("/party leave")
+        until(lambda: a.party() == {})
+        beside(b, 132, 172, 3)
+        until(lambda: False, 5.0)  # an empty body would vanish in this time
+        gold, bag = silver(a), len(a.items)
+        check(a.loot_shares().get(at) == 1 and opens(a, at) == n, "the party is over, Healtest in Aston: Fighttest's share still lies there")
+        a.loot(3)
+        check(until(lambda: silver(a) == gold + 6 and len(a.items) == bag + n - 1), "and he takes it (%d -> %d silver)" % (gold, silver(a)))
+        check(until(lambda: at not in a.loot_shares(), 8), "then the body goes (%r)" % a.loot_shares())
+
+    # on his own everything is as it always was
+    at = slay(a)
+    if at:
+        beside(b, *at)
+        check(not a.loot_shares() and not b.loot_shares(), "a kill without a party has no shares")
+        check(opens(b, at) == 0 and heard(b, "Permission denied"), "only the killer may open the body")
+        n, gold = opens(a, at), silver(a)
+        a.loot(3)
+        check(n >= 4 and until(lambda: silver(a) == gold + 7), "and finds the whole 7 silver (%d things, %d -> %d)" % (n, gold, silver(a)))
+
+    for c in (b, a):
+        c.say("/immortal")
+        beside(c, 126, 179)  # a blue square
+        c.say("/god " + c.name.decode())
+    beside(god, 126, 179)
     until(lambda: False, 0.5)
     for c in clients:
         c.say("/logout")
@@ -1264,14 +1559,27 @@ def recovery():
     logout(g)
 
 
+def not_floor(area, name, spots):
+    """Those of the spots where nobody can stand by the zone file: a wall, or
+    something lies there. /goto then needs luck to find room beside it."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "zones", str(area), name)
+    with open(path, encoding="latin-1") as f:
+        fields = {part.split('"', 1)[0]: part.splitlines()[1:] for part in f.read().split('field="')[1:]}
+    free = lambda lines: lines is not None and not any(line.strip() == "flag=MF_MOVEBLOCK" or line.startswith("it=") for line in lines)
+    return [spot for spot in spots if not free(fields.get("%d,%d" % spot))]
+
+
 def demon_kinds():
     """The kinds of demons in the earth pentagrams (src/demonkind.h): old
     clients see 3.5's demon, a client that says so the three kinds; a big one
     announces its heavy blow, and a caster's fireball hurts from a distance."""
     small, big, caster = 700, 701, 702
-    # beside some pentagrams of level 2 (demons of level 9 and 10), zones/4/pents.map
-    spots = [(92, 12), (109, 12), (66, 15), (76, 15), (107, 17), (67, 18), (121, 18), (82, 19), (92, 24), (101, 24), (107, 25), (116, 25), (74, 28), (81, 30),
-             (101, 30), (112, 31), (106, 36), (70, 37), (94, 38), (87, 41), (100, 42), (119, 44), (64, 46), (71, 46), (117, 49), (72, 50), (89, 51), (110, 55)]
+    # floor beside some pentagrams of level 2 (demons of level 9 and 10), zones/4/pents.map
+    spots = [(92, 11), (109, 11), (67, 15), (77, 15), (107, 18), (67, 17), (122, 18), (82, 18), (91, 24), (100, 24), (107, 24), (115, 25), (74, 29), (82, 30),
+             (101, 31), (113, 31), (105, 36), (70, 38), (95, 38), (87, 40), (100, 41), (119, 43), (65, 46), (71, 47), (118, 49), (72, 49), (89, 52), (110, 56)]
+    blocked = not_floor(4, "pents.map", spots)
+    if not check(not blocked, "every spot of this test is free floor, no wall and no pentagram (not: %r)" % blocked):
+        return
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
@@ -1964,8 +2272,10 @@ def main():
     dialogue()
     dialogues_elsewhere()
     recovery()
+    binding()
     parties()
     party_missions()
+    group_loot()
     daylight(255)
     regeneration()
     demon_kinds()

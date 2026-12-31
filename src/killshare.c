@@ -170,6 +170,26 @@ void killshare_award(int victim, int killer) {
         for (n = 0; n < p[m].cnt; n++) give_exp_bonus(p[m].cn[n], killshare_party(p[m].score[n], hitters, p[m].own, p[m].extra));
 }
 
+// Who finds loot in the body: the killer, and if he is in a party the members
+// who get exp for the kill. Like the exp it is the same whoever of them landed
+// the last hit. Returns how many, the killer first.
+int killshare_looters(int victim, int killer, int who[]) {
+    struct sharer s[KILLSHARE_SLOTS + 1];
+    struct party_share p;
+    int n, cnt, total, looters = 1;
+
+    who[0] = killer;
+    bzero(&p, sizeof(p));
+    if (!(ch[killer].flags & CF_PLAYER) || !(p.ID = party_id(killer))) return looters;
+
+    cnt = sharers(victim, killer, s, &total);
+    share_party(&p, victim, s, cnt, total);
+    for (n = 0; n < p.cnt && looters < PARTY_MAX; n++)
+        if (p.cn[n] != killer && p.score[n]) who[looters++] = p.cn[n];
+
+    return looters;
+}
+
 // The player who did most of the damage to victim, else its killer.
 // Without a party a governor's mission counts a monster once, for him:
 // nobody can have the killing done by others and take the last hit.

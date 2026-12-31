@@ -118,6 +118,8 @@ void demonkind_make(int cn, int kind); // cn is on the map, with the template's 
 void demonkind_mates(const int *cn, int cnt); // these came together
 int demonkind_of(int cn);
 int demonkind_score(int cn, int score, int killer); // kill exp of a character for a killer of that level, 0 nobody; score: what 3.5 pays
+int demonkind_special(int level); // instead of a magic item the template gives: one of any slot now and then, else 0
+int demonkind_armor(int level); // now and then a piece of demon armor, else 0
 int demonkind_counts(int cn); // does this death count for a mission? One group counts once, with its last demon
 void demonkind_knows(int nr, const unsigned char *data, int len); // EXT_CL_KINDS
 

@@ -20,6 +20,7 @@
 #include "date.h"
 #include "create.h"
 #include "telemetry.h"
+#include "combat.h"
 #include "econ.h"
 
 void tel(const char *event, const char *format, ...) {
@@ -91,6 +92,11 @@ void tel_death(int cn, int co, const char *kind) {
     }
     tel(kind, "id=%d lvl=%d x=%d y=%d saves=%d killer=\"%s\" klvl=%d kplayer=%d",
         ch[cn].ID, ch[cn].level, ch[cn].x, ch[cn].y, ch[cn].saves, killer, klvl, kplayer);
+}
+
+// What a death cost, before it is taken. debt: how far he was behind already
+void tel_death_loss(int cn, int loss) {
+    tel("deathloss", "id=%d lvl=%d loss=%d mins=%.1f debt=%d", ch[cn].ID, ch[cn].level, loss, death_minutes(ch[cn].level, loss), max(0, (int)(ch[cn].exp_used - ch[cn].exp)));
 }
 
 // One command received from a player's client (not the keep-alive ticker).

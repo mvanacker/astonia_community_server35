@@ -66,6 +66,14 @@ void update_char(int cn) {
 void set_sector(int x, int y) {
 }
 
+int create_item(char *name) {
+    return 0;
+}
+
+int create_special_item_any(int tier, int maxchance) {
+    return 0;
+}
+
 void player_reset_map_cache(int nr) {
 }
 
@@ -274,6 +282,46 @@ static void parties(void) {
                     if (all > base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100) expect("pool", all, base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100);
                     if (k == own) expect("party alone", killshare_party(base, k, own, extra), killshare_split(base, k + extra));
                 }
+}
+
+// ----- who finds loot in the body -----
+
+static int looters(int killer) { // one bit for each player
+    int who[PARTY_MAX], n, cnt = killshare_looters(M, killer, who), bits = 0;
+
+    if (who[0] != killer) return -1;
+    for (n = 0; n < cnt; n++) bits |= 1 << who[n];
+    return bits;
+}
+
+static void loot(void) {
+    // nobody else without a party, however much they did
+    scene();
+    killshare_record(M, S, 9000);
+    killshare_record(M, PA, 1000);
+    expect("the last hit, as ever", looters(PA), 1 << PA);
+
+    // the party of the killer, supporters included, and no other
+    scene();
+    party[PA] = party[PB] = 7;
+    party[PC] = party[PD] = 8;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, PC, 5000);
+    expect("the killer's party", looters(PA), 1 << PA | 1 << PB);
+    expect("a member who only stands by gets the kill", looters(PB), 1 << PA | 1 << PB);
+    expect("a stranger gets it", looters(S), 1 << S);
+
+    // no exp, no loot; the killer always
+    scene();
+    party[PA] = party[PB] = party[PC] = party[PD] = 7;
+    ch[PB].x = 60;
+    idle[PC] = 1;
+    ch[PD].level = 60;
+    killshare_record(M, PA, 5000);
+    expect("far away, idle, too high", looters(PA), 1 << PA);
+    ch[PD].level = 35;
+    ch[PA].level = 60;
+    expect("a strong friend's kill", looters(PA), 1 << PA);
 }
 
 // ----- governor's missions go round in a party -----
@@ -547,6 +595,7 @@ int main(void) {
     expect("gone: the next one", killshare_most(MON, B), B);
 
     parties();
+    loot();
     mission_turns();
     groups_and_turns();
 

@@ -44,6 +44,8 @@ $COMPOSE exec -T server /entrypoint.sh create_character 1 Typetest MWG # and by 
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Fighttest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Healtest FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Oldtest MW
+$COMPOSE exec -T server /entrypoint.sh create_account other@test.invalid smokepass1 # another player
+$COMPOSE exec -T server /entrypoint.sh create_character 2 Othertest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Picktest MWG # chooses class skills: never logs in before
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Bolttest FMG
 
@@ -127,6 +129,15 @@ if echo "$tel" | grep -q "ev=login id=" && echo "$tel" | grep -E "ev=leave id=.*
 else
     echo "FAIL telemetry lines missing"
     echo "$tel" | tail -5
+    exit 1
+fi
+
+# Fighttest and Healtest at a guard with 7 silver: 6 for each are 5 more than there were
+if echo "$tel" | grep -Eq "ev=grouploot id=[0-9]+ .*members=2 items=[0-3] worth=[0-9]* gold=5"; then
+    echo "PASS telemetry logged what group loot made"
+else
+    echo "FAIL grouploot line missing"
+    echo "$tel" | grep grouploot | tail -5 || true
     exit 1
 fi
 
