@@ -20,6 +20,8 @@
 
 static int kills;
 
+void loot_on_ground(int cn) {
+}
 char *nextnv(char *ptr, char *name, char *value) {
     return NULL;
 }
