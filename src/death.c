@@ -7,6 +7,7 @@
 #include "server.h"
 #include "killshare.h"
 #include "lootshare.h"
+#include "party.h"
 #include "regen.h"
 #include "combat.h"
 #include "log.h"
@@ -102,6 +103,8 @@ void log_player_death(int cn, char *reason, int itemflag) {
     }
 }
 
+#define GUILD_MASTER_CLASS 16 // zones/1/thieves_guild.chr
+
 struct firstkill_ppd // persistent player data
 {
     unsigned int kill[32]; // bitfield, containing ones for all kills already done
@@ -153,6 +156,11 @@ static void give_first_kill(int cn, int co) {
     } else {
         log_char(cn, LOG_SYSTEM, 0, "You just killed your first %s. Congratulations!", ch[co].name);
     }
+}
+
+// The one quest that asks for a first kill (Reskin's, cameron.c): the whole party has done it
+static void quest_first_kill(int cn, int co) {
+    if (ch[cn].class == GUILD_MASTER_CLASS) give_first_kill(co, cn);
 }
 
 int check_first_kill(int cn, int nr) {
@@ -212,6 +220,7 @@ int kill_char(int cn, int co) {
     if (co && ch[cn].flags) {
         killshare_award(cn, co);
         give_first_kill(co, cn);
+        killshare_credit(cn, co, quest_first_kill);
         check_military_solve(killshare_mission(cn, co, military_wants), cn);
         register_kill_in_section(co, cn);
     }
@@ -582,6 +591,7 @@ int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
     }
 
     regen_fight(cc, cn); // missed blows come here too, with no damage
+    party_help(cc, cn);
 
     olddam = dam;
 

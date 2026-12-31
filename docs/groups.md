@@ -50,12 +50,29 @@ The total is what the same number of fighters would get, never more, and healers
 - The 10-level rule stays per player. For supporters it also goes by the strongest member who did the fighting: if he is more than 10 levels above the monster, supporters get nothing.
 - A supporter gets exp as if the monster were at most 10 levels above him. Someone who does his 10% of the damage gets the full share, as before.
 - Range is `KILLSHARE_RANGE`, as for strangers. It is 16 in `char_dist()`, which counts a straight tile as 2, so 8 tiles.
-- Idle members: no share without a connection, dead, or after 60 seconds without a step or an action. Open: someone who follows the party and takes a step a minute still gets his share. The party decides, with `/party kick`.
-- The first kill bonus still goes to the killer alone.
+- Who only follows gets nothing: a supporter must have helped within the last 2 minutes (`PARTY_HELP_SECONDS`). Help is a blow at a monster, hit or miss, a hostile spell (warcry, freeze, everything that does damage) that reaches one, or a heal for a member. Walking, talking, spells for oneself and healing strangers are not. Arriving in an area counts as help once. When it wears off he reads why at the first kill he misses, and one act puts him back. The rule goes for exp, loot, quests and turns of missions alike, since all of them ask `party_near()`. It replaced "60 seconds without a step", which a healer standing still could fail and an alt taking a step a minute could not. No share either without a connection or dead. What it can't stop: an alt that really casts or strikes every 2 minutes; `/suspects` and `/party kick` are for that.
+- The first kill bonus still goes to the killer alone, but for the guild master of the thieves (Reskin's quest asks for that first kill).
+
+## Quests that ask for a kill
+
+They count for the killer and for every member who gets exp for the kill (`killshare_credit()`, called by the `CDT_DEAD` code of the areas), whoever lands the last hit. Each member's own quest must be at that point, and each counts for himself. A new quest of this kind should use the same call.
+
+| Quest | Code |
+|---|---|
+| 30 sentinels (each goes on when he has his 30) | `brannington.c` |
+| the head robber (Broklin) | `bran_forest.c` |
+| the book eater (Tracy), Ramin's undead | `arkhata.c` |
+| robbers for the thieves' guild | `exkordon.c` |
+| the Commander's demon; if a soldier lands the last hit, only his leader's | `fdemon.c` |
+| imps, the spider queen | `forest.c` |
+| Clara's beast | `swamp.c` |
+| Reskin's guild master | `death.c` |
+
+Still the killer's alone: what is a test of one person (gatekeeper, Fiona's gladiators, the title for Islena), what sets a player back (killing the thief master, the werewolf at Shrike), the glow that turns a weapon into a quest item, and the bonus for clearing a section, which is exp and not a quest.
 
 ## Governor missions
 
-A demon counts for one mission, in a party too, so six members don't finish six missions with the kills for one. If the player who did most of the damage is in a party, its members take turns: next is the one whose last turn is longest ago among those who get exp for the kill (near, not idle, the 10 levels), and whose mission still needs demons of that level. So healers finish missions too. If nobody's mission fits, or without a party, it stays with who did most of the damage. Silver missions are not shared: only the wall someone digs himself counts. Code: `killshare_mission()`.
+A demon counts for one mission, in a party too, so six members don't finish six missions with the kills for one. If the player who did most of the damage is in a party, its members take turns: next is the one whose last turn is longest ago among those who get exp for the kill (near, helping, the 10 levels), and whose mission still needs demons of that level. So healers finish missions too. If nobody's mission fits, or without a party, it stays with who did most of the damage. Silver missions are not shared: only the wall someone digs himself counts. Code: `killshare_mission()`.
 
 ## Fighting each other
 

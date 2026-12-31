@@ -96,6 +96,7 @@ CL_TEXT = 8
 CL_RAISE = 15
 CL_USE = 9
 CL_WARCRY = 19
+CL_HEAL = 12
 CL_TICKER = 33
 CL_CONTAINER_FAST = 34
 CL_LOOK_INV = 22
@@ -697,6 +698,10 @@ class Client:
     def attack(self, cn: int):
         """Attack character cn (keeps attacking until it dies or we get another order)."""
         self.send(struct.pack("<BH", CL_KILL, cn))
+
+    def heal(self, cn: int):
+        """Cast Heal on character cn."""
+        self.send(struct.pack("<BH", CL_HEAL, cn))
 
     def warcry(self):
         self.send(bytes([CL_WARCRY]))

@@ -190,6 +190,15 @@ int killshare_looters(int victim, int killer, int who[]) {
     return looters;
 }
 
+void killshare_credit(int victim, int killer, void (*credit)(int victim, int cn)) {
+    int who[PARTY_MAX], n, cnt;
+
+    if (!killer) return;
+    cnt = killshare_looters(victim, killer, who); // before the first credit(): it may teleport somebody
+    for (n = 0; n < cnt; n++)
+        if (ch[who[n]].flags & CF_PLAYER) credit(victim, who[n]);
+}
+
 // The player who did most of the damage to victim, else its killer.
 // Without a party a governor's mission counts a monster once, for him:
 // nobody can have the killing done by others and take the last hit.

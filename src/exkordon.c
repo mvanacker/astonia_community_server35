@@ -21,6 +21,7 @@
 #include "create.h"
 #include "light.h"
 #include "drvlib.h"
+#include "killshare.h"
 #include "libload.h"
 #include "item_id.h"
 #include "database.h"
@@ -1829,6 +1830,7 @@ void thiefmaster(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
+// The killer only, also in a party: it sets him back in the guild's quests
 void thiefmaster_dead(int cn, int co) {
     struct twocity_ppd *ppd;
 
@@ -1846,11 +1848,8 @@ void thiefmaster_dead(int cn, int co) {
     }
 }
 
-void robber_dead(int cn, int co) {
+static void robber_credit(int cn, int co) {
     struct twocity_ppd *ppd;
-
-    if (!co) return;
-    if (!(ch[co].flags & CF_PLAYER)) return;
 
     ppd = set_data(co, DRD_TWOCITY_PPD, sizeof(struct twocity_ppd));
     if (ppd && ppd->thief_state >= 6 && ppd->thief_state <= 9) {
@@ -2766,7 +2765,7 @@ int ch_died_driver(int nr, int cn, int co) {
         thiefmaster_dead(cn, co);
         return 1;
     case CDR_TWOROBBER:
-        robber_dead(cn, co);
+        killshare_credit(cn, co, robber_credit);
         return 1;
     case CDR_TWOSANWYN:
         return 1;

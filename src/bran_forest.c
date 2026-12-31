@@ -14,6 +14,7 @@
 #include "talk.h"
 #include "create.h"
 #include "drvlib.h"
+#include "killshare.h"
 #include "tool.h"
 #include "item_id.h"
 #include "libload.h"
@@ -542,12 +543,9 @@ void yoatin_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
-void robberboss_dead(int cn, int co) {
+static void robberboss_credit(int cn, int co) {
     struct staffer_ppd *ppd;
 
-    if (!co) return;
-
-    if (!(ch[co].flags & CF_PLAYER)) return;
     if (!(ppd = set_data(co, DRD_STAFFER_PPD, sizeof(struct staffer_ppd)))) return;
 
     if (ppd->broklin_state >= 5 && ppd->broklin_state <= 10) {
@@ -598,7 +596,7 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
 int ch_died_driver(int nr, int cn, int co) {
     switch (nr) {
     case CDR_WHITEROBBERBOSS:
-        robberboss_dead(cn, co);
+        killshare_credit(cn, co, robberboss_credit);
         return 1;
 
     default:

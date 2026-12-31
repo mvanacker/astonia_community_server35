@@ -23,6 +23,10 @@ Checks the governor's missions (`src/mission.c`): however the same demons are sp
 
 The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool.
 
+## credit_test.c
+
+Quests that ask for a kill, in a party (docs/groups.md): the real driver file of each area that has one, linked with the real killshare.c by `credit_test.sh`. A kill must count once for the killer and for each member who shares its exp, and for nobody else. A last build takes in party.c and checks what counts as helping and for how long.
+
 ## lootshare_test.c
 
 Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the real code; `lootshare_test.sh` links the files. After each step every item must be in exactly one place. Checks that a kill with nobody to share it with leaves the monster's things, money and dice untouched and the body open for the same players as before; what each member of a party of 2 to 6 finds; that shares survive the end of the party and somebody leaving, and go with the body; and the odds, over 20,000 kills for each size.

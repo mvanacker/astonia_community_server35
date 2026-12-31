@@ -49,7 +49,7 @@
 #include "killshare.h"
 #include "party.h"
 
-#define ACTIVE_TICKS 4 // how often movement and actions are looked at
+#define ACTIVE_TICKS 4 // how often arrivals are looked for
 #define VIEW_TICKS 6 // clients hear about changes at most 4 times a second
 #define STATUS_TICKS (2 * TICKS) // other areas hear about changes this often at most
 #define STATUS_ALIVE (10 * TICKS) // and at least this often
@@ -84,7 +84,8 @@ struct party_char { // by character number
     int party;
     int loaded; // 0: not asked yet, 1: waiting for the database, 2: known
     int since; // tick of arrival
-    int active, x, y; // tick of the last step or action
+    int helped; // tick of arrival, or when he last did something for the party
+    int told; // that he gets no share
     int next_command;
     unsigned int turn; // party_last_turn()
 };
@@ -136,12 +137,25 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     for (cn = getfirst_char(); cn && cnt < PARTY_MAX; cn = getnext_char(cn)) {
         if (cn == co || !(e = entry(cn)) || e->party != ID) continue;
         if ((ch[cn].flags & CF_DEAD) || !ch[cn].player || ch[cn].driver == CDR_LOSTCON) continue;
-        if (ticker - e->active > PARTY_IDLE_TICKS) continue;
         if (char_dist(co, cn) > KILLSHARE_RANGE) continue;
+        if (ticker - e->helped > PARTY_HELP_SECONDS * TICKS) {
+            if (!e->told) log_char(cn, LOG_SYSTEM, 0, "You get no share of your party's kills, for you haven't helped for %d minutes. A blow, a spell against an enemy or a heal for a member will do.", PARTY_HELP_SECONDS / 60);
+            e->told = 1;
+            continue;
+        }
         who[cnt++] = cn;
     }
 
     return cnt;
+}
+
+void party_help(int cn, int co) {
+    struct party_char *e = entry(cn);
+
+    if (!e || cn == co) return;
+    if ((ch[co].flags & CF_PLAYER) && (!e->party || party_id(co) != e->party)) return;
+    e->helped = ticker;
+    e->told = 0;
 }
 
 unsigned int party_last_turn(int cn) {
@@ -1003,16 +1017,11 @@ static void look_after(void) {
         if (e->serial != ch[cn].serial) { // just arrived
             bzero(e, sizeof(*e));
             e->serial = ch[cn].serial;
-            e->since = e->active = ticker;
+            e->since = e->helped = ticker;
         }
         if (!e->loaded) {
             e->loaded = 1;
             queue('L', ch[cn].ID, 0, "");
-        }
-        if (ch[cn].x != e->x || ch[cn].y != e->y || ch[cn].action != AC_IDLE) {
-            e->x = ch[cn].x;
-            e->y = ch[cn].y;
-            e->active = ticker;
         }
     }
 }

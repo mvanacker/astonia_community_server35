@@ -20,6 +20,7 @@
 #include "create.h"
 #include "light.h"
 #include "drvlib.h"
+#include "killshare.h"
 #include "libload.h"
 #include "quest_exp.h"
 #include "item_id.h"
@@ -602,17 +603,23 @@ void clara_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
-void monster_dead(int cn, int co) {
+static void monster_credit(int cn, int co) {
     struct area3_ppd *ppd;
-    int bit = 0, in;
-
-    if (!co) return;
-    if (!(ch[co].flags & CF_PLAYER)) return;
 
     if ((ch[cn].flags & CF_HARDKILL) && (ppd = set_data(co, DRD_AREA3_PPD, sizeof(struct area3_ppd))) && ppd->clara_state >= 12 && ppd->clara_state <= 13) {
         ppd->clara_state = 14;
         log_char(co, LOG_SYSTEM, 0, "Well done. Clara will be proud of thee!");
     }
+}
+
+void monster_dead(int cn, int co) {
+    int bit = 0, in;
+
+    killshare_credit(cn, co, monster_credit);
+
+    // his weapon turns into a quest item for good, so only the killer's
+    if (!co) return;
+    if (!(ch[co].flags & CF_PLAYER)) return;
 
     if (ch[co].x >= 142 && ch[co].y >= 83 && ch[co].x <= 153 && ch[co].y <= 92) bit = 1;
     if (ch[co].x >= 34 && ch[co].y >= 150 && ch[co].x <= 44 && ch[co].y <= 160) bit = 2;

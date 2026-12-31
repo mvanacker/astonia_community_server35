@@ -436,6 +436,12 @@ def looting(g):
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     next_body(g, fight, switches)
     g.say("/immortal")
+def helps(helper, name):
+    """Whoever only stands by must have helped his party in the last 2 minutes
+    (docs/groups.md): he heals a member, which changes nothing else."""
+    helper.heal(((helper.party() or {}).get(name) or {}).get("cn", 0))
+
+
 def parties():
     """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
     a kill with a member who does nothing but stand there, talk, change area,
@@ -511,6 +517,7 @@ def parties():
     for skill, value in (("Attack", 25), ("Sword", 25), ("Parry", 25)):
         god.say("/setskill Fighttest %s %d" % (skill, value))
         until(lambda: False, 0.3)
+    god.say("/setskill Healtest Heal 10")
     for attempt in range(4):
         god.say("/goto Wolf")
         until(lambda: any(c["name"] == "Wolf" for c in god.characters()), 5)
@@ -526,6 +533,8 @@ def parties():
             break
     check(wolf is not None, "Fighttest is beside the Wolf (at %s)" % ((a.x, a.y),))
     if wolf:
+        helps(b, "Fighttest")
+        until(lambda: False, 1.0)
         a.attack(wolf["cn"])
         check(until(lambda: a.exp > exp[a] and b.exp > exp[b], 40), "the kill gives exp to both (fighter +%d, supporter +%d, Wolf level %d)" % (a.exp - exp[a], b.exp - exp[b], wolf["level"]))
         check(old.exp == exp[old] and god.exp == exp[god], "and to nobody far away or outside the party (%r)" % {c.name.decode(): c.exp - exp[c] for c in everybody})
@@ -657,6 +666,7 @@ def party_missions():
     for level, who, want in ((11, "Healtest, who only stands by", (0, 1)), (12, "Fighttest himself", (1, 1))):
         demon = lambda: next((c["cn"] for c in a.characters() if c["name"] == "Demon" and c["level"] == level), None)
         until(demon, 10)
+        helps(b, "Fighttest")
         cn, end = demon(), time.time() + 60
         while cn and time.time() < end and kills() != want:
             a.attack(cn)
@@ -722,6 +732,9 @@ def group_loot():
         for c in fighters:  # more than 10 levels above the guard means no exp and no share, and the next exp gives back the level his skills are worth
             c.say("/setlevel 12")
         until(lambda: False, 0.3)
+        if len(fighters) > 1:
+            helps(b, "Fighttest")
+            until(lambda: False, 1.0)
         at, end, tick = (guard["x"], guard["y"]), time.time() + 60, 0
         while time.time() < end:
             now = next((c for c in a.characters() if c["cn"] == guard["cn"]), None)
