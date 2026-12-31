@@ -82,6 +82,7 @@ Mages and Seyan'Du have Astonia 3's Pulse again, with its numbers (`src/pulse.h`
 - **Power**: a tenth of the strength against as much Immunity as the caster has Pulse, as much again for every 25 points more, never less than a hundredth. The strength is the caster's Pulse, or 8 per point of mana if he has less.
 - **Cost**: an eighth of the strength in mana, so 12.5 at 100.
 - **Where**: only against the demons of dense pents, demon lords included (their last bit of life). Never against players or other monsters. Elsewhere, and with `/pents old`, it is refused and costs nothing. `PULSE_ELSEWHERE` widens that: 1 other monsters, 2 players too.
+- **Sound**: Freeze's (31). In Astonia 3 Pulse was silent.
 - **The skill** costs as much to raise as Bless and starts at 1. New mages and Seyan'Du have it, others get it at their next login. Magic items "of Pulse" drop again (as rare as those of Freeze), and Astonia 3's five potions with Pulse can be brewed: 2 Strength and 1 Endurance; Lightning or Fire with Magic Shield and Pulse; Lightning or Fire with Immunity and Pulse (the recipes are listed in `src/alchemy.c`).
 - **Commands**: `/autopulse` casts it by itself when it brings more mana than it costs (off at first), `/nopulse` keeps it out of the fight a lost connection goes on with.
 

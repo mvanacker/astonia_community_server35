@@ -1215,6 +1215,7 @@ static int act_pulse(int cn) {
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
     notify_area(ch[cn].x, ch[cn].y, NT_SPELL, cn, V_PULSE, 0);
+    sound_area(ch[cn].x, ch[cn].y, 31); // Freeze's; v3 had this line, but switched off
 
     return 1;
 }

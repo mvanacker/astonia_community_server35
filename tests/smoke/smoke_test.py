@@ -1424,7 +1424,7 @@ def party_missions():
     for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):
         for x, y in ((166, 5), (175, 59), (171, 20), (188, 26)):  # far from the demons that stand about on their own; one from next door may still come by
             for c in (a, b):
-                c.say("/goto %d %d 4" % (x, y))
+                c.say("/goto %d %d 4" % beside_pentagram(4, "pents.map", x, y))
             until(lambda: all(c.login_done and abs(c.x - x) + abs(c.y - y) <= 6 for c in (a, b)), 30)
             until(lambda: False, 0.5)
             group = call_group(a, x, y, 1, level, 3, until)
@@ -1872,6 +1872,13 @@ def recovery():
     logout(g)
 
 
+def beside_pentagram(area, name, x, y):
+    """Floor beside the pentagram at (x, y). Many are in a wall with one way
+    out: /goto onto the pentagram itself fails while a demon steps there, and
+    from another area that ends the login."""
+    return next(at for at in ((x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)) if not not_floor(area, name, [at]))
+
+
 def not_floor(area, name, spots):
     """Those of the spots where nobody can stand by the zone file: a wall, or
     something lies there. /goto then needs luck to find room beside it."""
@@ -1986,7 +1993,7 @@ def dense_pents():
     demons = lambda x, y, size: [c for c in g.characters() if c["name"] == "Demon" and c["health"] and far(c, x, y) <= size]
 
     def visit(x, y):
-        g.say("/goto %d %d 7" % (x, y))
+        g.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         return g.wait_for(lambda: far({"x": x, "y": y}, g.x, g.y) <= 4 and g.login_done, 30)
 
     def rules(name):
@@ -2116,7 +2123,7 @@ def pulse():
     while time.time() < end and gains < 3:
         x, y = spots[n % len(spots)]
         n += 1
-        m.say("/goto %d %d 7" % (x, y))
+        m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
             break
         m.pump(0.3)
