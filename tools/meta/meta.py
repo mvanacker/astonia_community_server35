@@ -191,7 +191,7 @@ def from_solver(cls, main, level, exp, arch):
     hp = 25 + level // 2
     floors = [Term({V['hp']: 1}, at_least=hp)]
     if any(s in ('fire', 'lightning', 'freeze') for s in main): floors.append(Term({V['mana']: 1}, at_least=36 if level > 10 else 25))
-    fixed = {V['armor']: c.ARMOR[bld.ARMORS[cls][0]][0], V['weapon']: c.WEAPON[weapon][0]}
+    fixed = {V['armor']: c.ARMOR[bld.ARMORS[cls][0]][0], V['weapon']: c.BEST}
     try:
         got = Problem(cls, level, arch, [Term({V[s]: 1}) for s in main], floors, exp=exp or bld.park_exp(level), weapon=weapon, fixed=fixed).solve(4)
     except (ValueError, IndexError): return None

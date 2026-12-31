@@ -9,6 +9,7 @@
 
 #include "server.h"
 #include "botcheck.h"
+#include "demonkind.h"
 #include "recovery.h"
 #include "talk.h"
 #include "log.h"
@@ -44,6 +45,7 @@
 #include "version.h"
 #include "item_id.h"
 #include "player_driver.h"
+#include "econ.h"
 
 struct gotolist {
     char *name;
@@ -1188,6 +1190,8 @@ void show_lostconppd(int cn, struct lostcon_ppd *ppd) {
 void cmd_logout(int cn) {
     int m;
 
+    if (ch[cn].flags & CF_DEAD) return; // dying: he would come back alive with everything he had
+
     if (ch[cn].x > 1 && ch[cn].x < MAXMAP && ch[cn].y > 1 && ch[cn].y < MAXMAP) {
         m = ch[cn].x + ch[cn].y * MAXMAP;
         if (map[m].flags & MF_RESTAREA) {
@@ -1436,6 +1440,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         gold = atoi(ptr);
 
         ch[cn].gold += gold * 100;
+        econ_gold(cn, ECON_GOD, gold * 100);
         ch[cn].flags |= CF_ITEMS;
 
         return 1;
@@ -2248,6 +2253,18 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
 
     if ((len = cmdcmp(ptr, "suspects", 8)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
         botcheck_list(cn);
+        return 1;
+    }
+
+    // the switch for dense pentagrams, for this area until the server restarts
+    if ((len = cmdcmp(ptr, "pents", 5)) && (ch[cn].flags & CF_GOD)) {
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+
+        pentstat_flush(); // the telemetry of the two doesn't mix
+        if (!strncasecmp(ptr, "dense", 5)) pents_dense = 1;
+        else if (!strncasecmp(ptr, "old", 3)) pents_dense = 0;
+        log_char(cn, LOG_SYSTEM, 0, "Pentagrams here are %s. Change with /pents dense or /pents old, the demons follow within 7 seconds.", pents_dense ? "dense" : "old");
         return 1;
     }
 

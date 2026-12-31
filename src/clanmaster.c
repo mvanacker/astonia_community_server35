@@ -33,6 +33,7 @@
 #include "map.h"
 #include "player_driver.h"
 #include "act.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -538,6 +539,7 @@ void clanclerk_driver(int cn, int ret, int lastact) {
                         continue;
                     }
                     ch[co].gold -= nr;
+                    econ_gold(co, ECON_CLAN, -nr);
                     ch[co].flags |= CF_ITEMS;
                     clan_money_change(cnr, nr / 100, co);
                     say(cn, "You have deposited %dG.", nr / 100);
@@ -573,6 +575,7 @@ void clanclerk_driver(int cn, int ret, int lastact) {
                     }
                     clan_money_change(cnr, -nr, co);
                     ch[co].gold += nr * 100;
+                    econ_gold(co, ECON_CLAN, nr * 100);
                     ch[co].flags |= CF_ITEMS;
                     say(cn, "You have withdrawn %dG.", nr);
                     dlog(co, 0, "withdrew %dG from clan %d.", nr, cnr);
@@ -1222,7 +1225,7 @@ void clanvault_dead(int cn, int co) {
             in = create_item("clan_jewel");
             it[in].drdata[4] = v;
             snprintf(it[in].description, sizeof(it[in].description), "The jewel is worth %d points.", v);
-            if (!give_char_item(co, in)) destroy_item(co);
+            if (!give_char_item(co, in)) destroy_item(in);
             snprintf(buf, sizeof(buf), "0000000000\260c15The clanvault of %s is was destroyed by %s of %s. A jewel worth %d points was stolen.",
                      get_clan_name(cnr),
                      ch[co].name,

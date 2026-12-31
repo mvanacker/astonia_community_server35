@@ -6,6 +6,7 @@
 
 #include "server.h"
 #include "terrain.h"
+#include "econ.h"
 #include "tool.h"
 #include "act.h"
 #include "error.h"
@@ -26,6 +27,7 @@
 #include "date.h"
 #include "sector.h"
 #include "do.h"
+#include "demonkind.h"
 #include "drdata.h"
 #include "misc_ppd.h"
 #include "clan.h"
@@ -1331,6 +1333,14 @@ int container(int cn, int pos, int flag, int fast) {
             return 0;
         }
 
+        // out of a monster's body, or into it: what is put back counts as gone
+        if (con[ct].in && !(it[con[ct].in].flags & IF_PLAYERBODY)) {
+            if (in && (it[in].flags & IF_MONEY)) econ_gold(cn, ECON_LOOT, it[in].value);
+            else if (in) econ_item(cn, ECON_LOOT, in, 1);
+            if (in2 && (it[in2].flags & IF_MONEY)) econ_gold(cn, ECON_LOOT, -it[in2].value);
+            else if (in2) econ_item(cn, ECON_LOOT, in2, 0);
+        }
+
         if (ch[cn].flags & CF_PLAYER) {
             if (in) {
                 if (con[ct].in) dlog(cn, in, "took %s from container (item %d/%s/%s)", it[in].name, con[ct].in, it[con[ct].in].name, it[con[ct].in].description);
@@ -1596,4 +1606,38 @@ int equip_item(int cn, int in, int pos) {
     }
 
     return 0;
+}
+
+// heavy blow at the tile co stands on, next to us. Always takes the same time
+// (demonkind.h), so the telegraph can be learned.
+int do_smash(int cn, int co) {
+    int dir;
+
+    if (cn < 1 || cn >= MAXCHARS || co < 1 || co >= MAXCHARS) {
+        error = ERR_ILLEGAL_CHARNO;
+        return 0;
+    }
+
+    if ((ch[cn].flags & CF_DEAD) || (ch[co].flags & CF_DEAD)) {
+        error = ERR_DEAD;
+        return 0;
+    }
+
+    if (abs(ch[cn].x - ch[co].x) > 1 || abs(ch[cn].y - ch[co].y) > 1 || !(dir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y))) {
+        error = ERR_NO_CHAR;
+        return 0;
+    }
+
+    if (!can_attack(cn, co)) {
+        error = ERR_ILLEGAL_ATTACK;
+        return 0;
+    }
+
+    ch[cn].action = AC_SMASH;
+    ch[cn].act1 = ch[co].x + ch[co].y * MAXMAP;
+    ch[cn].act2 = 0;
+    ch[cn].duration = SMASH_TICKS;
+    ch[cn].dir = dir;
+
+    return 1;
 }

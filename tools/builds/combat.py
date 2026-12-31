@@ -40,6 +40,8 @@ MELEE HIT
   melee_diff(offense, defense, rage_att=0, rage_def=0, position=0,
              dark_att=False, dark_def=False, terrain_att='none',
              terrain_def='none') -> int
+  weapon_elsewhere(held, fists=False) -> int       what a weapon counts outside the dense pents
+  weapon_against(att, dfn) -> int                  V_WEAPON for a hit; att['held']: the part in the hand, dfn['kind']: a demon of dense pents
   hit_damage_raw(weapon, roll3d6) -> int           before armor, before / 10
   after_armor_raw(dam, armor, armordiv, armorper) -> int
   shield_absorb_raw(dam, shield_raw, shieldper) -> int
@@ -118,6 +120,7 @@ STRIKE_DAMAGE = 56 // ATTACK_DIV  # balance.h: 5, the .6 is lost
 RAGEMOD = 4  # balance.h
 RAGELESS = 25  # act.c
 MAGICSHIELDMOD = 2  # spell.h
+WEAPON_ELSEWHERE = 0  # weaponrule.h
 DARK_PENALTY = 8  # combat.h
 END_COST = POWERSCALE // 4  # tool.h
 REGEN_WAIT = 4 * TICKS  # server.h REGEN_TIME
@@ -299,6 +302,21 @@ def melee_diff(offense, defense, rage_att=0, rage_def=0, position=0, dark_att=Fa
     return vcn - vco
 
 
+def weapon_elsewhere(held, fists=False):
+    """weaponrule.c weaponrule_elsewhere"""
+    if held <= 0: return held
+    old = 396 + held // 20
+    if fists: old = min(held, old)
+    return old + _div((held - old) * WEAPON_ELSEWHERE, 100)
+
+
+def weapon_against(att, dfn):
+    """create.c weapon_against: in full against the demons of dense pentagrams, as in 3.5 against everybody else."""
+    held = att.get('held', 0)
+    if dfn.get('kind') or not held: return att.get('weapon', 0)
+    return att.get('weapon', 0) - held + weapon_elsewhere(held, att.get('fists', False))
+
+
 def hit_damage_raw(weapon, roll3d6):
     """combat.c combat_hit_damage, before armor and before / ATTACK_DIV."""
     return max(0, _div(weapon * POWERSCALE, 20) + roll3d6 * POWERSCALE)
@@ -347,7 +365,7 @@ def melee_dps(att, dfn, position=0, attack=None, mode='normal'):
     attack: another attack value, such as att['surround'] for a neighbour."""
     offense = att.get('offense', 0) if attack is None else attack
     diff = melee_diff(offense, dfn.get('defense', 0), rage_full_raw(att), rage_full_raw(dfn), position)
-    return (hit_percent(diff) / 100.0 * melee_hit_avg(att.get('weapon', 0), dfn.get('armor', 0))
+    return (hit_percent(diff) / 100.0 * melee_hit_avg(weapon_against(att, dfn), dfn.get('armor', 0))
             * TICKS / action_ticks(att.get('speed', 0), mode, 'attack'))
 
 
@@ -719,7 +737,7 @@ def melee_time_to_kill(att, dfn, position=0, mode='normal'):
     """Expected seconds: average hits needed over the hit chance, back to back swings, full rage."""
     diff = melee_diff(att.get('offense', 0), dfn.get('defense', 0), rage_full_raw(att), rage_full_raw(dfn), position)
     hits = hits_to_kill(dfn['hp'], _shield_raw(dfn) / POWERSCALE,
-                        melee_hit_avg(att.get('weapon', 0), dfn.get('armor', 0)), HURT['melee'][2])
+                        melee_hit_avg(weapon_against(att, dfn), dfn.get('armor', 0)), HURT['melee'][2])
     if hits is None:
         return None
     return hits * 100 / hit_percent(diff) * action_ticks(att.get('speed', 0), mode, 'attack') / TICKS

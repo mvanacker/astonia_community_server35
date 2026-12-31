@@ -55,7 +55,7 @@ SV_QUESTLOG = 52
 SV_PROTOCOL = 53
 SV_EXT = 41  # Astonia 4 envelope (protocol 4): [41][sub][len u16][payload], see src/ext.h
 EXT_SV_INTENT = 2  # enemy intent, see src/intent.h and docs/protocol.md
-INTENT_KINDS = {1: "melee", 2: "fireball", 3: "lightning ball", 4: "fire ring", 5: "flash", 6: "freeze", 7: "warcry", 8: "earth rain", 9: "earth mud"}
+INTENT_KINDS = {1: "melee", 2: "fireball", 3: "lightning ball", 4: "fire ring", 5: "flash", 6: "freeze", 7: "warcry", 8: "earth rain", 9: "earth mud", 10: "heavy blow"}
 
 # SV_EXT / CL_EXT sub-codes (src/ext.h)
 EXT_SV_HITCHANCE = 1
@@ -82,6 +82,7 @@ EXT_SV_LOOT = 6  # area and auto looting (docs/looting.md)
 EXT_CL_LOOT = 3
 EXT_SV_RECOVERY = 11  # destroyed items to take back (docs/recovery.md)
 EXT_CL_RECOVERY = 6
+EXT_CL_KINDS = 7  # we can draw the kinds of demons (src/demonkind.h)
 LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2, 4, 8, 16, 32
 EXT_CL_DIALOG = 4  # dialogue window (src/dialogue.h, docs/protocol.md)
 EXT_SV_MARKER = 8
@@ -678,7 +679,7 @@ class Client:
         for i, t in enumerate(self.tiles):
             if t["csprite"] and t["seen"]:
                 name, level = self.names.get(t["cn"], ("", 0))
-                out.append({"x": i % w + self.x - self.dist, "y": i // w + self.y - self.dist, "cn": t["cn"], "name": name, "level": level, "sprite": t["csprite"], "health": t["health"]})
+                out.append({"x": i % w + self.x - self.dist, "y": i // w + self.y - self.dist, "cn": t["cn"], "name": name, "level": level, "sprite": t["csprite"], "health": t["health"], "action": t["action"]})
         return out
 
     def find_character(self, name: str):

@@ -27,6 +27,8 @@
 #include "drvlib.h"
 #include "area.h"
 #include "create.h"
+#include "weaponrule.h"
+#include "demonkind.h"
 #include "respawn.h"
 #include "balance.h"
 #include "map.h"
@@ -1741,9 +1743,39 @@ void update_char(int cn) {
     ch[cn].value[0][V_OFFENSE] = get_attack_skill(cn) + mod[V_OFFENSE];
     ch[cn].value[0][V_DEFENSE] = get_parry_skill(cn) + mod[V_DEFENSE];
     ch[cn].value[0][V_WEAPON] += ch[cn].value[0][V_STR] * 20 / 8; //(1 ... 25)
+    if (ch[cn].flags & CF_PLAYER) ch[cn].value[0][V_WEAPON] += fist_weapon_value(cn);
 
     if (ch[cn].lifeshield > ch[cn].value[0][V_MAGICSHIELD] * POWERSCALE / MAGICSHIELDMOD)
         ch[cn].lifeshield = ch[cn].value[0][V_MAGICSHIELD] * POWERSCALE / MAGICSHIELDMOD;
+}
+
+// What the bare hands of a player add to V_WEAPON, 0 with a weapon in them.
+// Monsters without a weapon have a weapon spell instead.
+int fist_weapon_value(int cn) {
+    int in = ch[cn].item[WN_RHAND], need;
+
+    if (in && (need = weaponrule_skill(it + in)) && need != V_HAND) return 0;
+    if (!ch[cn].value[1][V_HAND]) return 0;
+    return weaponrule_fists(ch[cn].value[0][V_HAND]);
+}
+
+// How much less than in full the weapon or the fists of cn count outside the
+// dense pentagrams, in V_WEAPON units; less than 0 for the first weapons.
+int weapon_cut(int cn, int fists) {
+    int in = ch[cn].item[WN_RHAND], n, held = 0;
+
+    if (in && weaponrule_need(it + in, NULL)) { // others are no weapon by Astonia 3's rules
+        for (n = 0; n < MAXMOD; n++)
+            if (it[in].mod_index[n] == V_WEAPON) held += it[in].mod_value[n];
+    }
+    return held - weaponrule_elsewhere(held, 0) + fists - weaponrule_elsewhere(fists, 1);
+}
+
+// V_WEAPON for a blow of cn at co: in full against the demons of dense
+// pentagrams, as in 3.5 against everybody else (WEAPON_ELSEWHERE).
+int weapon_against(int cn, int co) {
+    if (demonkind_of(co)) return ch[cn].value[0][V_WEAPON];
+    return ch[cn].value[0][V_WEAPON] - weapon_cut(cn, (ch[cn].flags & CF_PLAYER) ? fist_weapon_value(cn) : 0);
 }
 
 int destroy_items(int cn) {

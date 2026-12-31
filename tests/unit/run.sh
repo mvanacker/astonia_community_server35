@@ -16,7 +16,7 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/bondrule.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
@@ -29,6 +29,15 @@ if ! "$out/bond_test"; then
     exit 1
 fi
 echo "PASS bound items"
+for f in 'int check_requirements(' 'int can_wear(' 'static int lacks_only_weapon_skill(' 'int check_can_wear_item('; do
+    sed -n "/^$f/,/^}/p" src/tool.c | grep . || { echo "FAIL no $f in src/tool.c" >&2; exit 1; }
+done > "$out/weaponrule_cut.inc"
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/weaponrule_test" tests/unit/weaponrule_test.c src/weaponrule.c
+if ! "$out/weaponrule_test"; then
+    echo "FAIL weapon values and requirements"
+    exit 1
+fi
+echo "PASS weapon values and requirements"
 
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mirror_test" tests/unit/mirror_test.c src/mirror.c
 if ! "$out/mirror_test"; then
@@ -37,7 +46,7 @@ if ! "$out/mirror_test"; then
 fi
 echo "PASS mirror choice"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/combat.c src/demonkind.c src/demonkind_hook.c -lm
 if ! "$out/killshare_test"; then
     echo "FAIL shared kill exp"
     exit 1
@@ -85,6 +94,13 @@ if ! "$out/luck_test"; then
 fi
 echo "PASS fair randomness"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/demonkind_test" tests/unit/demonkind_test.c src/demonkind.c src/demonkind_hook.c
+if ! "$out/demonkind_test"; then
+    echo "FAIL kinds of demons"
+    exit 1
+fi
+echo "PASS kinds of demons"
+
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/intent_test" tests/unit/intent_test.c src/intent.c
 if ! "$out/intent_test"; then
     echo "FAIL enemy intent"
@@ -111,6 +127,19 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 else
     echo "SKIP regeneration out of combat: no finished build here, run make first"
+fi
+
+if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/economy_test.sh; then
+        echo "FAIL gold and items: something is doubled or lost"
+        exit 1
+    fi
+    echo "PASS gold and items"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL gold and items: run make first"
+    exit 1
+else
+    echo "SKIP gold and items: no finished build here, run make first"
 fi
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm
