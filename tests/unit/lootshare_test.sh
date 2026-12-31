@@ -9,7 +9,7 @@ trap 'rm -rf "$dir"' EXIT
 
 FLAGS="-m32 -O2 -fno-strict-aliasing -Isrc -ffunction-sections -fdata-sections"
 $CC $FLAGS -Wall -Werror -Wno-pointer-sign -c -o "$dir/lootshare_test.o" tests/unit/lootshare_test.c
-for f in lootshare lootrule container death do act expire killshare combat; do
+for f in lootshare lootrule container death do act expire killshare combat econ; do
     $CC $FLAGS -w -c -o "$dir/$f.o" "src/$f.c"
 done
 # Whatever the test doesn't reach stays unresolved on purpose; calling it crashes.

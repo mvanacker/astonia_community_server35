@@ -113,6 +113,19 @@ else
     echo "SKIP regeneration out of combat: no finished build here, run make first"
 fi
 
+if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/economy_test.sh; then
+        echo "FAIL gold and items: something is doubled or lost"
+        exit 1
+    fi
+    echo "PASS gold and items"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL gold and items: run make first"
+    exit 1
+else
+    echo "SKIP gold and items: no finished build here, run make first"
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm
 if ! "$out/hitchance_test"; then
     echo "FAIL hit chance breakdown"

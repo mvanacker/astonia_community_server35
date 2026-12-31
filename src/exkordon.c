@@ -30,6 +30,7 @@
 #include "player_driver.h"
 #include "questlog.h"
 #include "exkordon.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -408,6 +409,7 @@ void guard_driver(int cn, int ret, int lastact) {
                         say(cn, "Wise choice, %s.", ch[co].name);
 
                         ch[co].gold -= ppd->legal_fine;
+                        econ_gold(co, ECON_FEE, -ppd->legal_fine);
                         ch[co].flags |= CF_ITEMS;
                         ppd->legal_status = LS_CLEAN;
                         ppd->legal_fine = 0;
@@ -424,6 +426,7 @@ void guard_driver(int cn, int ret, int lastact) {
                                 say(cn, "Wise choice, %s (took %.2fG from bank account).", ch[co].name, need / 100.0);
 
                                 bank->gold -= need;
+                                econ_gold(co, ECON_FEE, -ppd->legal_fine);
                                 bank->changes++;
                                 ch[co].gold = 0;
                                 ch[co].flags |= CF_ITEMS;

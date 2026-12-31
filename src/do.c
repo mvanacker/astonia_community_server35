@@ -6,6 +6,7 @@
 
 #include "server.h"
 #include "terrain.h"
+#include "econ.h"
 #include "tool.h"
 #include "act.h"
 #include "error.h"
@@ -1307,6 +1308,14 @@ int container(int cn, int pos, int flag, int fast) {
         if (noquest && in && (it[in].flags & IF_QUEST)) {
             error = ERR_QUESTITEM;
             return 0;
+        }
+
+        // out of a monster's body, or into it: what is put back counts as gone
+        if (con[ct].in && !(it[con[ct].in].flags & IF_PLAYERBODY)) {
+            if (in && (it[in].flags & IF_MONEY)) econ_gold(cn, ECON_LOOT, it[in].value);
+            else if (in) econ_item(cn, ECON_LOOT, in, 1);
+            if (in2 && (it[in2].flags & IF_MONEY)) econ_gold(cn, ECON_LOOT, -it[in2].value);
+            else if (in2) econ_item(cn, ECON_LOOT, in2, 0);
         }
 
         if (ch[cn].flags & CF_PLAYER) {

@@ -14,6 +14,7 @@
 #include "tool.h"
 #include "date.h"
 #include "libload.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -215,7 +216,7 @@ void ratchest_driver(int in, int cn) {
     }
 
     amount = (RANDOM(it[in].drdata[0]) + 1) * (RANDOM(it[in].drdata[0]) + 1);
-    in2 = create_money_item(amount);
+    in2 = create_reward_item(cn, amount, ECON_CHEST);
     if (!in2) { // should never happen
         log_char(cn, LOG_SYSTEM, 0, "You didn't find anything.");
         return;

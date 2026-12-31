@@ -393,21 +393,26 @@ int die_char(int cn, int co, int ispk) {
                 } else ch[cn].gold = 0;
             }
         }
-    } else {
+    } else { // no body, or no room for it: a player keeps his things, only the spells go
+        int keep = (ch[cn].flags & CF_PLAYER) != 0;
+
         lootshare_body(0, cn);
 
         for (n = 0; n < INVENTORYSIZE; n++) {
+            if (keep && (n < 12 || n >= 30)) continue;
             if ((in = ch[cn].item[n])) {
                 free_item(in);
                 ch[cn].item[n] = 0;
             }
         }
 
-        if ((in = ch[cn].citem)) {
-            free_item(in);
-            ch[cn].citem = 0;
+        if (!keep) {
+            if ((in = ch[cn].citem)) {
+                free_item(in);
+                ch[cn].citem = 0;
+            }
+            ch[cn].gold = 0;
         }
-        ch[cn].gold = 0;
     }
 
     // re-create player character at rest point
