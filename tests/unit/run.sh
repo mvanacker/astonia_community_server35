@@ -193,6 +193,18 @@ for area in exkordon swamp forest bran_forest brannington nomad below_aston2 cal
 done
 echo "PASS dialogue windows of the other areas"
 
+# every kind of quest item has its own number
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/item_ids_test.py; then
+        echo "FAIL item IDs"
+        exit 1
+    fi
+    echo "PASS item IDs"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL item IDs: python3 is missing"
+    exit 1
+fi
+
 # docs/story-texts.md against the source
 if command -v python3 > /dev/null; then
     if ! python3 tests/unit/story_texts_test.py; then

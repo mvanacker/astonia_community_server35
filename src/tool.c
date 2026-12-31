@@ -2054,7 +2054,13 @@ int calculate_complexity(int in) {
     return 0;
 }
 
+// Items from old saves that are not made this way any more. Doing it twice
+// changes nothing.
 void update_fix_item(int in, int cn) {
+    // two kinds of key parts had the ID of another quest's item
+    if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;
+    if (it[in].ID == IID_ARKHATA_DICTIONARY && it[in].driver == IDR_ARKHATA) it[in].ID = IID_ARKHATA_AKEY1;
+
     if (it[in].ID != IID_CLANJEWEL) return;
     if (it[in].driver == IDR_CLANJEWEL) return;
 
