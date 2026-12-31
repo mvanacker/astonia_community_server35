@@ -42,8 +42,14 @@
 
 #define DLG_MAX_CHOICES 4
 
+// Who an NPC is, for all functions below: its driver, or one of these where
+// several people share one.
+#define DLG_NOMAD 10000 // + their number, CDR_NOMAD
+#define DLG_MONK 10100 // + 1 Gregor, 2 Johan, 3 Johnatan, 4 Tracy, CDR_ARKHATAMONK
+int dlg_id(int npc);
+
 struct dlg_quest {
-    int driver; // CDR_ of the NPC
+    int driver; // of the NPC, see dlg_id()
     int qnr;
     int from; // first state that leads to the quest
     int open; // the state whose text starts the quest, the last one where a condition can hold it back
@@ -78,10 +84,21 @@ int dlg_ready(int cn, const struct dlg_quest *q);
 void dlg_progress(int cn, const struct dlg_quest *q, int *have, int *need);
 // Would the driver take the quest's item in this state?
 int dlg_takes(const struct dlg_quest *q, int state);
+// Quests with several items, and letters for somebody else's quest: IID number nr
+// of what cn carries and the NPC would take now, 0 if there is none.
+int dlg_handin(int cn, int driver, int nr, char **label);
+// The item cn could hand over, 0 if there is none.
+int dlg_carries(int cn, int ID);
+// Where the NPC starts when told to tell a quest again.
+int dlg_replay_start(const struct dlg_quest *q, int state);
 // The state before an NPC's last line, to hear that line again, -1 if there is none.
 int dlg_last_line(int driver, int state);
+// Is that line a question or offer that stays open in the middle of a quest?
+int dlg_question(int driver, int state);
 // The word that makes an NPC without quests explain itself, NULL if they have no window.
 char *dlg_opener(int driver);
+// Something to ask for that the NPC doesn't mention: the label, and the word to say. NULL if nothing.
+char *dlg_request(int cn, int driver, char **word);
 // Does the NPC have stories to repeat in this state?
 int dlg_stories(int driver, int state);
 

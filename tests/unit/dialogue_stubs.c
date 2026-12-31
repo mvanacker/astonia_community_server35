@@ -1,14 +1,14 @@
 /*
- * For dialogue_test.c: functions the NPC drivers' files link to but the talking
+ * For dialogue_test.c and dialogue_areas_test.c: functions the NPC drivers' files link to but the talking
  * NPCs don't call. A call ends the test with the function's name. Without the
- * server's headers, so they need no signatures.
+ * server's headers, so they need no signatures; weak, so a test can have its own.
  */
 
 #include <stdio.h>
 #include <stdlib.h>
 
 #define NOT_CALLED(name)                                                                                                                   \
-    void name(void) {                                                                                                                      \
+    __attribute__((weak)) void name(void) {                                                                                                \
         printf("FAIL the test needs %s()\n", #name);                                                                                       \
         exit(1);                                                                                                                           \
     }
@@ -46,8 +46,43 @@ NOT_CALLED(reset_dlight)
 NOT_CALLED(reset_los)
 NOT_CALLED(set_char)
 
-void *con, *map;
-int minute;
+// the other areas
+NOT_CALLED(can_attack)
+NOT_CALLED(check_dlight)
+NOT_CALLED(check_light)
+NOT_CALLED(create_char)
+NOT_CALLED(create_drop_char)
+NOT_CALLED(create_edemonball)
+NOT_CALLED(create_fireball)
+NOT_CALLED(create_show_effect)
+NOT_CALLED(destroy_char)
+NOT_CALLED(die)
+NOT_CALLED(do_heal)
+NOT_CALLED(dx2offset)
+NOT_CALLED(fight_driver_remove_enemy)
+NOT_CALLED(free_effect)
+NOT_CALLED(hurt)
+NOT_CALLED(is_valid_enemy)
+NOT_CALLED(lower_case)
+NOT_CALLED(mem_add_driver)
+NOT_CALLED(mem_check_driver)
+NOT_CALLED(mem_erase_driver)
+NOT_CALLED(player_driver_dig_off)
+NOT_CALLED(player_driver_dig_on)
+NOT_CALLED(player_driver_halt)
+NOT_CALLED(player_driver_stop)
+NOT_CALLED(poison_someone)
+NOT_CALLED(remove_all_poison)
+NOT_CALLED(remove_destroy_char)
+NOT_CALLED(remove_effect)
+NOT_CALLED(remove_item_map)
+NOT_CALLED(set_item_map)
+NOT_CALLED(add_spell)
+NOT_CALLED(remove_item)
+NOT_CALLED(swap_move_driver)
+
+void *con, *map, *ef;
+int minute, dlight;
 
 // the class picks are off (src/classchoice.c)
 int classpick_on(void) {

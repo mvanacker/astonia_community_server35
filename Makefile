@@ -97,7 +97,7 @@ OBJS+=.obj/classpick.o .obj/classchoice.o .obj/classskill.o .obj/classfight.o
 OBJS+=.obj/party.o .obj/party_logic.o
 OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
-OBJS+=.obj/mission.o
+OBJS+=.obj/mission.o .obj/missionlord.o .obj/lordattack.o
 
 -include $(wildcard .obj/*.d)
 -include $(wildcard .dllobj/*.d)

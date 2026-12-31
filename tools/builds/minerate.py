@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Modelled silver per hour in the Mine next to the governor's demon missions, solo. See README.md.
 
-    python minerate.py                      # the table for the MISSION_SILVER of src/mission.h
+    python minerate.py                      # the table for the MISSION_SILVER of src/mission.h, dense pentagrams
     python minerate.py --old                # against 3.5's pentagrams and regeneration, not dense ones
     python minerate.py --set step=2 loot=3   # with other guesses, those of ASSUME and exprate.ASSUME
 

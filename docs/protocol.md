@@ -152,6 +152,19 @@ A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger
 
 Danger: for melee and fire (fireball, fire ring) the server estimates the damage if the attack lands (average weapon roll or fireball damage, after the target's armor; 0 against immortal characters) relative to the target's hit points plus magic shield: under 10% low, under 25% medium, under 50% high, else deadly. Hit chance is not counted. Other kinds use a default: flash, freeze and earth mud medium; lightning ball, warcry (a stun) and earth rain high.
 
+**Marked ground.** A demon lord (`docs/pentagram_quest.md`) announces an attack on several places in one message: the 12 bytes as above (`x`, `y` the tile of the player he hunts, `radius` 1, `kind` and `ticks` of the first mark, `target` 0), then
+
+| Offset | Type | Field |
+|---|---|---|
+| 12 | u8 | number of marks, at most 24 (`LORD_MARKS`) |
+| 13 + 8n | s8 x4 | `x1 y1 x2 y2`: a line from one tile to the other, relative to `x`, `y`; a single tile if both are the same |
+| 17 + 8n | u8 | `radius` of tiles around every tile of the line, a square |
+| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave |
+| 19 + 8n | u8 | `stay`: ticks it stays dangerous after that (acid rain, mud), else 0 |
+| 20 + 8n | u8 | `kind` |
+
+Tile i of a line is x1 + round((x2 - x1) * i / length), halves up, with length the greater of the two distances, y alike (`lord_line_tile()`). Lines already end at walls. A client that doesn't know the marks shows the square around the player's own tile. The hunted gets the message even when the lord is out of his sight.
+
 The client keeps one intent per attacker (a new one replaces the old), drops it when its ticks have run out or the attacker is no longer on its map, and draws a placeholder telegraph (`src/client/intent.c`, `src/game/game_intent.c`).
 
 ### Hit chance (sub-code 1 both ways)

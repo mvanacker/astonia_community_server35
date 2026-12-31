@@ -505,8 +505,7 @@ void tutorial(int cn, int nr, struct tutorial_ppd *ppd) {
     tmp = get_section(ch[cn].x, ch[cn].y);
     if (ch[cn].flags & CF_WARRIOR) {
         if (areaID == 1 && (tmp < 55 || tmp > 57) && ppd->battle_cnt < 3 && realtime - ppd->battle_last > TF_TIMEOUT) {
-            if (!ver) log_char(cn, LOG_SYSTEM, 0, "#You've left the village, and things might get dangerous. If you get into a fight, it might be wise to use the skill 'Warcry'. Hold down ALT and press 8 to do that.");
-            else log_char(cn, LOG_SYSTEM, 0, "#You've left the village, and things might get dangerous. If you get into a fight, it might be wise to use the skill 'Warcry'. Press 'i' or click on the 'shouting man' icon to do that.");
+            log_char(cn, LOG_SYSTEM, 0, "#You've left the village, and things might get dangerous. If you get into a fight, it might be wise to use the skill 'Warcry': press E.$$Your skills are on the keys Q, E, R and F, and there is more room while you hold SHIFT, ALT or both. To put another skill on a key, click its place on the bar at the bottom, or drag the skill there from the skills panel (K).");
             ppd->battle_cnt++;
             ppd->battle_last = realtime;
             ppd->timer = realtime;
@@ -514,16 +513,14 @@ void tutorial(int cn, int nr, struct tutorial_ppd *ppd) {
         }
     } else {
         if (areaID == 1 && (tmp < 55 || tmp > 57) && ppd->battle_cnt < 3 && realtime - ppd->battle_last > TF_TIMEOUT && (may_add_spell(cn, IDR_BLESS) || ch[cn].lifeshield < POWERSCALE * 5)) {
-            if (!ver) log_char(cn, LOG_SYSTEM, 0, "#You've left the village, and things might get dangerous. You'd better prepare yourself by casting the spells 'Bless' and 'Magic Shield'. Hold down ALT and press first 6 and then 5.");
-            else log_char(cn, LOG_SYSTEM, 0, "#You've left the village, and things might get dangerous. You'd better prepare yourself by casting the spells 'Bless' and 'Magic Shield'. Press 'u' and 't' or click on the icons.");
+            log_char(cn, LOG_SYSTEM, 0, "#You've left the village, and things might get dangerous. You'd better prepare yourself by casting the spells 'Bless' and 'Magic Shield': hold down SHIFT and press R, then E.$$Your spells are on the keys Q, E, R and F, and there is more room while you hold SHIFT, ALT or both. To put another skill on a key, click its place on the bar at the bottom, or drag the skill there from the skills panel (K).");
             ppd->battle_cnt++;
             ppd->battle_last = realtime;
             ppd->timer = realtime;
             return;
         }
         if (areaID == 1 && (tmp < 55 || tmp > 57) && ppd->battle2_cnt < 3 && ticker - ppd->battle2_last > TF_TIMEOUT) {
-            if (!ver) log_char(cn, LOG_SYSTEM, 0, "#When you get into a fight, remember that mages rely on spells. A good spell in close ranged combat is 'Lightning Flash' - use ALT-3 to cast it.");
-            else log_char(cn, LOG_SYSTEM, 0, "#When you get into a fight, remember that mages rely on spells. A good spell in close ranged combat is 'Lightning Flash' - use 'e' to cast it, or click on its icon.");
+            log_char(cn, LOG_SYSTEM, 0, "#When you get into a fight, remember that mages rely on spells. A good spell in close ranged combat is 'Lightning Flash': press R.");
             ppd->battle2_cnt++;
             ppd->battle2_last = realtime;
             ppd->timer = realtime;
@@ -555,8 +552,7 @@ void tutorial(int cn, int nr, struct tutorial_ppd *ppd) {
         ((ch[cn].x >= 74 && ch[cn].x <= 78 && ch[cn].y >= 148 && ch[cn].y <= 152) ||
          (ch[cn].x >= 196 && ch[cn].x <= 201 && ch[cn].y >= 160 && ch[cn].y <= 166)) &&
         ppd->chest_cnt < 3 && realtime - ppd->chest_last > TF_TIMEOUT) {
-        if (!ver) log_char(cn, LOG_SYSTEM, 0, "#Do you see that chest? To search it, hold down SHIFT and left-click on it. If you do not have the right key, go through the building again and be sure to search all bodies.");
-        else log_char(cn, LOG_SYSTEM, 0, "#Do you see that chest? To search it, hold down 'g' and move your mouse around until it lights up. Then let go of 'g'. If you do not have the right key, go through the building again and be sure to search all bodies.");
+        log_char(cn, LOG_SYSTEM, 0, "#Do you see that chest? Left-click on it to search it. If you do not have the right key, go through the building again and be sure to search all bodies.");
         ppd->chest_cnt++;
         ppd->chest_last = realtime;
         ppd->timer = realtime;
@@ -567,8 +563,7 @@ void tutorial(int cn, int nr, struct tutorial_ppd *ppd) {
     if (ch[cn].citem) {
         if (!ppd->citem_start) ppd->citem_start = realtime;
         if (realtime - ppd->citem_start > 30 && ppd->citem_cnt < 3 && realtime - ppd->citem_last > TF_TIMEOUT) {
-            if (!ver) log_char(cn, LOG_SYSTEM, 0, "#You've been carrying that item on your mouse cursor for quite a while now. Hold down SHIFT and click on the ground to drop it, or hold down SHIFT and click in your inventory to keep it.");
-            else log_char(cn, LOG_SYSTEM, 0, "#You've been carrying that item on your mouse cursor for quite a while now. Hold down 'g' and point your mouse where you want to drop it, then let go of 'g'. Or left-click in your inventory to keep it.");
+            log_char(cn, LOG_SYSTEM, 0, "#You've been carrying that item on your mouse cursor for quite a while now. Left-click on the ground to drop it, or left-click in your inventory (I) to keep it.");
             ppd->citem_cnt++;
             ppd->citem_last = realtime;
             ppd->timer = realtime;
@@ -627,7 +622,7 @@ void tutorial(int cn, int nr, struct tutorial_ppd *ppd) {
             if (n < INVENTORYSIZE) {
                 f = (n - 30) % 4 + 1;
                 if (!ver) log_char(cn, LOG_SYSTEM, 0, "#Todays Hint:$$You should always watch your Hitpoints by looking at the small red line below your character's name. If they get too low, use a healing potion, either by left-clicking on it, or by pressing F%d.$Note that the F-key is assigned to the first usable item in that column in your inventory, not to the item itself.", f);
-                else log_char(cn, LOG_SYSTEM, 0, "#Todays Hint:$$You should always watch your Hitpoints by keeping an eye on the red bar in the top left. If they get too low, use a healing potion, either by left-clicking on it, or by pressing F%d.$Note that the F-key is assigned to the first usable item in that column in your inventory, not to the item itself.", f);
+                else log_char(cn, LOG_SYSTEM, 0, "#Todays Hint:$$You should always watch your Hitpoints by keeping an eye on the red bar in the top left. If they get too low, use a healing potion, either by right-clicking on it, or by pressing %d (F%d in the classic client).$Note that the key is assigned to the first usable item in that column in your inventory, not to the item itself.", f, f);
                 ppd->potion_cnt++;
                 ppd->potion_last = realtime;
                 ppd->timer = realtime;
@@ -890,13 +885,13 @@ void player_driver(int cn, int ret, int last_action) {
 
         if (msg->type == NT_NPC && msg->dat1 == NTID_TUTORIAL) {
             if (!(ppd->state & TS_DISABLED) && msg->dat2 == 0 && msg->dat3 == cn && realtime - ppd->timer > 10 && ppd->give_cnt < 3 && realtime - ppd->give_last > TF_TIMEOUT && has_item(cn, IID_AREA1_WOODPOTION)) {
-                log_char(cn, LOG_SYSTEM, 0, "#Now would be a good time to hand Lydia the potion you found. Hold down SHIFT and left-click on the potion. Then hold down CTRL (and release shift) and left-click on Lydia.");
+                log_char(cn, LOG_SYSTEM, 0, "#Now would be a good time to hand Lydia the potion you found. Left-click on her to talk, then choose to hand it over.");
                 ppd->give_cnt++;
                 ppd->give_last = realtime;
                 ppd->timer = realtime;
             }
             if (!(ppd->state & TS_DISABLED) && msg->dat2 == 1 && msg->dat3 == cn && realtime - ppd->timer > 10 && ppd->give_cnt < 3 && realtime - ppd->give_last > TF_TIMEOUT && has_item(cn, IID_AREA1_SKELSKULL)) {
-                log_char(cn, LOG_SYSTEM, 0, "#Now would be a good time to hand Gwendylon the skull you found. Hold down SHIFT and left-click on the skull. Then hold down CTRL (and release shift) and left-click on Gwendylon.");
+                log_char(cn, LOG_SYSTEM, 0, "#Now would be a good time to hand Gwendylon the skull you found. Left-click on her to talk, then choose to hand it over.");
                 ppd->give_cnt++;
                 ppd->give_last = realtime;
                 ppd->timer = realtime;
@@ -905,7 +900,7 @@ void player_driver(int cn, int ret, int last_action) {
 
         if (!(ppd->state & TS_DISABLED) && msg->type == NT_DEAD && msg->dat2 == cn && realtime - ppd->timer > 10 && ppd->grave_cnt < 3 && realtime - ppd->grave_last > TF_TIMEOUT) {
             co = msg->dat1;
-            log_char(cn, LOG_SYSTEM, 0, "#Now that you've killed the %s, it would be wise to search %s body. Hold down SHIFT and left click on the body. You'll see all the things you find in the bottom left window.$To take any of the items, left-click on them.", ch[co].name, hisname(co));
+            log_char(cn, LOG_SYSTEM, 0, "#Now that you've killed the %s, it would be wise to search %s body. Left-click on the body to see what is in it, then left-click on the things you want to take.", ch[co].name, hisname(co));
             ppd->grave_cnt++;
             ppd->grave_last = realtime;
             ppd->timer = realtime;

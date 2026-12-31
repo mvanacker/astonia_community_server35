@@ -47,6 +47,7 @@ int alloc_effect(int type) {
     // flags effect as used
     ef[fn].type = type;
     ef[fn].start = ticker;
+    ef[fn].show = 0;
 
     // add effect to used list
     ef[fn].next = ueffect;
@@ -386,7 +387,7 @@ static void ef_fireball(int fn) {
 
         m = (ef[fn].x / 1024) + (ef[fn].y / 1024) * MAXMAP;
 
-        if ((fire_map_block(m)) && (ef[fn].cn == 0 || !fire_char(m, ef[fn].cn))) {
+        if (!ef[fn].show && (fire_map_block(m)) && (ef[fn].cn == 0 || !fire_char(m, ef[fn].cn))) {
             if ((cn = ef[fn].cn)) {
                 int d1, d2;
                 d1 = abs(ch[cn].x - ef[fn].x / 1024);
@@ -638,7 +639,7 @@ static void ef_ball(int fn) {
 
     m = (ef[fn].x / 1024) + (ef[fn].y / 1024) * MAXMAP;
 
-    if (ball_map_block(m) && (ef[fn].cn == 0 || map[m].ch != ef[fn].cn)) {
+    if (!ef[fn].show && ball_map_block(m) && (ef[fn].cn == 0 || map[m].ch != ef[fn].cn)) {
         remove_effect(fn);
         free_effect(fn);
         return;
@@ -652,7 +653,7 @@ static void ef_ball(int fn) {
         set_effect_map(fn, x, y);
     } else set_sector(x, y);
 
-    check_strike_near(fn, x, y);
+    if (!ef[fn].show) check_strike_near(fn, x, y);
 }
 
 int calc_steps_ball(int cn, int frx, int fry, int tox, int toy) {
@@ -710,6 +711,21 @@ int create_ball(int cn, int frx, int fry, int tox, int toy, int str) {
 
     ef[n].x = ef[n].frx * 1024 + 512;
     ef[n].y = ef[n].fry * 1024 + 512;
+
+    return n;
+}
+
+// A fireball or lightning ball for the eye only: it flies over everybody and
+// is gone after so many ticks. Who is hurt is up to the caller.
+int create_show_missile(int type, int cn, int frx, int fry, int tox, int toy, int ticks) {
+    int n;
+
+    if (type == EF_FIREBALL) n = create_fireball(cn, frx, fry, tox, toy, 0);
+    else n = create_ball(cn, frx, fry, tox, toy, 0);
+    if (!n) return 0;
+
+    ef[n].show = 1;
+    ef[n].stop = ticker + ticks;
 
     return n;
 }
@@ -877,6 +893,10 @@ static int add_earthrain_map(int fn, int x, int y) {
 }
 
 int create_earthrain(int cn, int x, int y, int strength) {
+    return create_earthrain_for(cn, x, y, strength, TICKS * 60);
+}
+
+int create_earthrain_for(int cn, int x, int y, int strength, int ticks) {
     int n;
 
     n = alloc_effect(EF_EARTHRAIN);
@@ -886,7 +906,7 @@ int create_earthrain(int cn, int x, int y, int strength) {
     ef[n].cn = 0;
     ef[n].sercn = 0;
     ef[n].field_cnt = 0;
-    ef[n].stop = ticker + TICKS * 60;
+    ef[n].stop = ticker + ticks;
     ef[n].number_of_enemies = 0;
     ef[n].strength = strength;
 
@@ -925,6 +945,10 @@ static int add_earthmud_map(int fn, int x, int y) {
 }
 
 int create_earthmud(int cn, int x, int y, int strength) {
+    return create_earthmud_for(cn, x, y, strength, TICKS * 60);
+}
+
+int create_earthmud_for(int cn, int x, int y, int strength, int ticks) {
     int n;
 
     n = alloc_effect(EF_EARTHMUD);
@@ -934,7 +958,7 @@ int create_earthmud(int cn, int x, int y, int strength) {
     ef[n].cn = cn;
     ef[n].sercn = 0;
     ef[n].field_cnt = 0;
-    ef[n].stop = ticker + TICKS * 60;
+    ef[n].stop = ticker + ticks;
     ef[n].number_of_enemies = 0;
     ef[n].strength = strength;
 
