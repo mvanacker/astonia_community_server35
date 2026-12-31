@@ -585,6 +585,79 @@ def parties():
         c.close()
 
 
+def party_missions():
+    """A governor's mission in a party: Fighttest slays two demons, one counts
+    for Healtest's mission and one for his own. No two demons of the same
+    level stand close together, so the levels decide whose turn it is here;
+    the turns among missions for the same level are in killshare_test.c."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    old_mission("Fighttest", points=0, level=12, total=20, left=8)
+    old_mission("Healtest", points=0, level=11, total=20, left=8)
+    god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
+    for c in clients:
+        c.connect(timeout=30)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in clients:
+                c.pump(0.03)
+        return bool(cond())
+
+    def heard(c, text):
+        return sum(text in t for t in c.text)
+
+    # both may go where they like and can't die, for as long as this takes
+    for name in ("Fighttest", "Healtest"):
+        god.say("/god " + name)
+        until(lambda: False, 0.3)
+    for c in (a, b):
+        c.say("/immortal")
+        until(lambda: heard(c, "Immortal is o"))
+        if heard(c, "Immortal is off"):
+            c.say("/immortal")
+    for skill in ("Sword", "Attack"):  # not more: a fighter 10 levels above the demon leaves nothing for the party
+        a.say("/setskill Fighttest %s 25" % skill)
+        until(lambda: False, 0.3)
+    a.say("/create sword5q3")
+    until(lambda: a.citem)
+    a.swap(6)  # right hand
+    check(until(lambda: 6 in a.items), "Fighttest has a sword (%r)" % (a.items.get(6),))
+    b.say("/invite Fighttest")
+    until(lambda: a.party_invites())
+    a.say("/accept")
+    check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party again")
+
+    a.say("/goto 150 45 4")
+    b.say("/goto 149 46 4")
+    until(lambda: all(c.login_done and abs(c.x - 150) + abs(c.y - 45) <= 6 for c in (a, b)), 30)
+    kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
+    for level, who, want in ((11, "Healtest, who only stands by", (0, 1)), (12, "Fighttest himself", (1, 1))):
+        demon = lambda: next((c["cn"] for c in a.characters() if c["name"] == "Demon" and c["level"] == level), None)
+        until(demon, 10)
+        cn, end = demon(), time.time() + 60
+        while cn and time.time() < end and kills() != want:
+            a.attack(cn)
+            until(lambda: kills() == want or demon() != cn, 3)
+        check(cn and until(lambda: kills() == want, 2), "a level %d demon counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
+    until(lambda: False, 0.5)
+    check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two demons, one for each")
+
+    for c in (a, b):
+        c.say("/immortal")
+    a.say("/party leave")
+    until(lambda: a.party() == {})
+    for c in (b, a):
+        c.say("/god " + c.name.decode())
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.say("/logout")
+    until(lambda: False, 1.0)
+    for c in clients:
+        c.close()
+
+
 def meet_lydia(name):
     """Log in one of the test's god characters and walk up to Lydia (area 1)."""
     c = ac.Client(HOST, name, PASSWORD, log=log)
@@ -1162,6 +1235,7 @@ def main():
     dialogue()
     recovery()
     parties()
+    party_missions()
     daylight(255)
     regeneration()
     preconnect()
