@@ -1339,7 +1339,8 @@ def mission_lord():
     g.say("/invisible")  # his lord has to see him
     require(heard("You solved your mission"), "the last demon of the mission is slain (got %r)" % g.text[-5:])
     check(g.wait_for(lambda: heard("A lord of the demons has come for you"), 15), "his lord comes (got %r)" % g.text[-5:])
-    require(g.wait_for(lambda: lord() is not None, 10), "and is seen: %r" % g.characters())
+    # he may appear behind a wall, and tries again beside the player after 8 seconds out of sight (LORD_LOST)
+    require(g.wait_for(lambda: lord() is not None, 40), "and is seen: %r" % g.characters())
     cn = lord()["cn"]
     check(lord()["level"] == 20, "a lord of the mission's level (%s)" % lord()["level"])
 
@@ -2171,6 +2172,58 @@ def pulse():
     logout(m)
 
 
+def death():
+    """A death that costs experience (death_loss() in src/combat.c): Godtest
+    without a save, mortal and weak, among the demons of the fire pentagrams.
+    What he has less must be what the deathloss line of the telemetry says."""
+    if not os.environ.get("SMOKE_LOG_CMD"):
+        return
+    lines = []  # he wakes up in another area, and the client forgets its text and exp on the way
+
+    def note(line):
+        lines.append(line)
+        log(line)
+
+    died = lambda: any("Thou died" in line for line in lines)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=note)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    heard = lambda what: any(what in t for t in g.text)
+    g.text.clear()
+    g.say("/immortal")
+    g.wait_for(lambda: heard("Immortal is"), 5)
+    if heard("Immortal is on"):
+        g.say("/immortal")
+    for skill in ("Hitpoints", "Parry", "Sword", "Attack"):
+        g.say("/setskill Godtest %s 10" % skill)
+        g.pump(0.1)
+
+    spots, end, n, had = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30)], time.time() + 180, 0, 0
+    lines.clear()
+    while not died() and time.time() < end:
+        x, y = spots[n % len(spots)]
+        n += 1
+        g.say("/goto %d %d 7" % (x, y))
+        g.wait_for(lambda: died() or (abs(g.x - x) + abs(g.y - y) <= 8 and g.login_done), 30)
+        g.say("/saves 0")  # a new level brings one
+        g.use(x, y)
+        stay = time.time() + 15
+        while not died() and time.time() < stay:
+            had = max(had, g.exp)  # he may slay somebody first
+            g.pump(0.1)
+    if check(any("Thou died and lost some experience points" in line for line in lines), "dies in the pentagrams and loses experience (%r)" % lines[-3:]):
+        g.wait_for(lambda: g.login_done and 0 < g.exp < had, 30)
+        g.pump(1.0)
+        server = subprocess.run(os.environ["SMOKE_LOG_CMD"].split(), check=True, capture_output=True, text=True, errors="replace").stdout
+        told = [dict(kv.split("=", 1) for kv in line.split(" ev=deathloss ")[1].split()) for line in server.splitlines() if " ev=deathloss " in line]
+        print("    the telemetry of his death: %r" % told)
+        check(told and int(told[-1]["loss"]) == had - g.exp > 0, "as much as the telemetry says (%d -> %d)" % (had, g.exp))
+        check(told and float(told[-1]["mins"]) > 0 and int(told[-1]["lvl"]) >= 10, "with his level and the minutes it costs him")
+    g.say("/goto 128 179 1")
+    g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)
+    logout(g)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -2402,6 +2455,111 @@ def preconnect():
         me = g.tile(g.x, g.y) or {}
         check(back and me.get("dir") == DX_RIGHT, "walking back east lands in Cameron on the mirrored spot 4,22 facing east (at %s, dir %r)" % ((g.x, g.y), me.get("dir")))
     logout(g)
+
+
+def crash():
+    """Exchanges and a crash (src/exchange.c, docs/saves.md): the god gives
+    Fighttest gold and a sword and logs out, then the area server is killed
+    on the spot. Nothing may be there twice or be gone after it is back."""
+    names = ("Godtest", "Fighttest")
+
+    def enter(name, wait=30):
+        end = time.time() + wait
+        while True:  # the server may still be starting
+            c = ac.Client(HOST, name, PASSWORD, log=log)
+            try:
+                c.connect(timeout=15)
+                c.pump(1.5)
+                return c
+            except (ac.LoginRefused, ac.ProtocolError, TimeoutError, OSError):
+                c.close()
+                if time.time() > end:
+                    raise
+                time.sleep(2)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in both:
+                c.pump(0.05)
+        return bool(cond())
+
+    def hold(c):
+        """Empties the cursor into the backpack."""
+        if c.citem:
+            c.swap(next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items))
+            until(lambda: c.citem is None)
+
+    def make_room(c):
+        """Throws things away until three places are free: a backpack may be full of loot by now."""
+        full = lambda: [s for s in range(BACKPACK_FIRST_SLOT, 70) if s in c.items]
+        for slot in full()[::-1]:
+            if len(full()) <= 70 - BACKPACK_FIRST_SLOT - 3:
+                break
+            if not c.citem:
+                c.swap(slot)
+                until(lambda: c.citem is not None)
+            c.junk()
+            if not until(lambda: c.citem is None, 3):
+                c.swap(slot)  # some things can't be thrown away
+                until(lambda: c.citem is None)
+        require(len(full()) < 70 - BACKPACK_FIRST_SLOT, "%s has room in his backpack (%d things)" % (c.name.decode(), len(full())))
+
+    def things(c):
+        return sorted(i[0] for s, i in c.items.items() if s < 12 or s >= BACKPACK_FIRST_SLOT) + ([c.citem[0]] if c.citem else [])
+
+    def purse(c):
+        return c.gold or 0  # an empty one isn't sent at login
+
+    both = god, a = [enter(n) for n in names]
+    area = db_value("select current_area from chars where name='Fighttest'")
+    god.say("/goto %d %d %s" % (a.x + 1, a.y, area))
+    until(lambda: god.find_character("Fighttest") and a.find_character("Godtest"), 15)
+    for c in both:
+        make_room(c)
+        hold(c)
+    god.say("/ggold 50")
+    god.say("/create sword1q3")
+    until(lambda: god.citem is not None)
+    sword = god.citem[0]
+    hold(god)
+    until(lambda: False, 1.5)
+    items, gold = sorted(things(god) + things(a)), purse(god) + purse(a)
+    his = purse(a)
+
+    god.say("/gold 20")
+    until(lambda: god.citem is not None)
+    cn = god.find_character("Fighttest")["cn"]
+    god.give(cn)
+    require(until(lambda: a.citem is not None), "the god hands over 20 gold")
+    hold(a)
+    check(until(lambda: purse(a) == his + 2000), "it goes into the other purse (%s -> %s)" % (his, purse(a)))
+    god.swap(next(s for s, i in god.items.items() if s >= BACKPACK_FIRST_SLOT and i[0] == sword))
+    until(lambda: god.citem is not None)
+    god.give(cn)
+    require(until(lambda: a.citem is not None and god.citem is None), "and a sword")
+    # only from a blue square: elsewhere he stays in the game for a while, unsaved, and both would come back without the gift
+    x, y = next(at for at in ((126, 179), (127, 179)) if at != (a.x, a.y))
+    god.say("/goto %d %d %s" % (x, y, area))
+    until(lambda: god.login_done and (god.x, god.y) == (x, y), 15)
+    reason = logout(god)
+    require(reason == "Logout upon player request.", "the god logs out at %s (got: %r)" % ((god.x, god.y), reason))
+
+    server = os.environ["SMOKE_SERVER_CMD"].split()
+    subprocess.run(server + ["pkill", "-KILL", "-f", "server35 -a +%s " % area], check=True)  # it writes its own title, "-a  1"
+    a.wait_for(lambda: not a.connected, 10)
+    a.close()
+    subprocess.run(server + ["sh", "-c", "nohup ./server35 -a %s -e >/proc/1/fd/1 2>&1 &" % area], check=True)
+    time.sleep(5)
+
+    both = god, a = [enter(n, 90) for n in names]
+    until(lambda: False, 1)
+    after = sorted(things(god) + things(a))
+    check(after == items, "after a crash of area %s every item is there once (%d, were %d)" % (area, len(after), len(items)))
+    check(purse(god) + purse(a) == gold, "and all the gold (%s, was %s)" % (purse(god) + purse(a), gold))
+    check(purse(a) == his + 2000 and a.citem is not None and a.citem[0] == sword, "Fighttest has what he was given, although only the god had logged out")
+    for c in both:
+        logout(c)
 
 
 def main():
@@ -2718,7 +2876,10 @@ def main():
     class_picks()
     daylight(0)
     pulse()
-    dense_pents()  # last: Godtest is of a high level afterwards
+    dense_pents()  # late: Godtest is of a high level afterwards
+    death()
+    if os.environ.get("SMOKE_SERVER_CMD"):
+        crash()  # last: it takes an area server down
 
     print()
     if failures:

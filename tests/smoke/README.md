@@ -2,7 +2,7 @@
 
 One end-to-end test of the whole server: it builds the Docker image, starts all 30 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
 
-It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). It finishes by checking that no area server crashed.
+It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). At the end one player gives another gold and a sword and logs out, the area server is killed and started again, and both must have exactly what they had (`crash()`). It finishes by checking that all area servers are running.
 
 Run it from anywhere (needs Docker and Python 3):
 
@@ -33,6 +33,8 @@ Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it a
 The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages. Then Godtest talks to Sanwyn (three papers, one by one), William and Kalanur, to see the windows work in the other area servers.
 
 Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
+
+A death that costs experience (`death()`): Godtest, without a save and with few hitpoints, dies in the fire pentagrams. His loss must be the one in the `deathloss` line of the telemetry. `run.sh` checks the `saves` lines: nobody online went longer than 2 minutes without a save.
 
 Parties (docs/groups.md): Fighttest, Healtest and Oldtest (a protocol 3 client) invite, decline, ignore and accept, share the exp of a Wolf, talk across areas, lose the connection and come back, duel and team up in the arena in Aston, kick and leave. Then Fighttest slays two demons in the earth pentagrams, and one of them counts for the governor's mission of Healtest, who only stands by.
 

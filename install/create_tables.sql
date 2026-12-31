@@ -75,8 +75,20 @@ CREATE TABLE graves (
   created int(11) NOT NULL,
   save_version int(11) NOT NULL,
   item blob NOT NULL,
+  area int(11) NOT NULL default 0,
+  mirror int(11) NOT NULL default 0,
+  keep int(11) NOT NULL default 0,
   PRIMARY KEY (ID),
-  KEY cID (cID)
+  KEY cID (cID),
+  KEY place (area,mirror,keep)
+);
+
+-- the last transaction each area server wrote (src/database.c); area servers also create it at start
+CREATE TABLE last_save (
+  area int(11) NOT NULL,
+  mirror int(11) NOT NULL,
+  nr bigint(20) unsigned NOT NULL,
+  PRIMARY KEY (area,mirror)
 );
 
 

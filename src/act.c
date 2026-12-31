@@ -42,6 +42,7 @@
 #include "regen.h"
 #include "party.h"
 #include "looting.h"
+#include "exchange.h"
 #include "classfight.h"
 
 void hurt_equipment(int cn, int divi);
@@ -230,6 +231,7 @@ static int act_take(int cn) {
     ch[cn].citem = in;
     it[in].carried = cn;
     ch[cn].flags |= CF_ITEMS;
+    exchange_got(cn, in);
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
 
@@ -313,6 +315,7 @@ static int act_drop(int cn) {
 
     ch[cn].citem = 0;
     ch[cn].flags |= CF_ITEMS;
+    exchange_left(cn, in);
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
     notify_area(ch[cn].x, ch[cn].y, NT_ITEM, in, 0, 0);
@@ -606,9 +609,11 @@ static int act_give(int cn) {
 
     if (ch[co].flags & CF_PLAYER) {
         if (!give_char_item(co, in)) return 0;
+        exchange(cn, co);
     } else {
         if (ch[co].citem) return 0;
 
+        exchange_left(cn, in); // he may give it to somebody else
         ch[co].citem = in;
         it[in].carried = co;
         ch[co].flags |= CF_ITEMS;

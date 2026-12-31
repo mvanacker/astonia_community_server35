@@ -48,6 +48,58 @@ The account depot (`depot` table) has no version, so `load_depot()` converts its
 
 Item IDs are the same kind of change. Two key parts once had the ID of another quest's item (Homden's ring and the palace chest's key parts, the dictionary and the first part of the golems' key), so one NPC could take the other's item. The key parts have IDs of their own now. `update_fix_item()` (`src/tool.c`) tells the old ones by their driver and gives them the new ID: when a character loads, and when something is taken out of a depot. It can run as often as it likes. An ID must never be used twice; `tests/unit/item_ids_test.py` checks `src/item_id.h`.
 
+## Exchanges: who is saved together
+
+Characters (with their depot), clans, clubs, bodies and what the trader holds are saved at different times. When something goes from one to the other and the area crashes after only one of them was saved, it would be there twice or not at all. So whoever shared something since the last save is saved together, in one database transaction (`src/exchange.c`).
+
+**For a new feature: call `exchange(cn, co)` when two players gave each other something.** That is all. It may be called too often (a loop costs nothing), does nothing for NPCs, and doesn't save at once: it links the two, and the next save of either writes both and takes the link apart. Links add up: A with B and B with C makes all three one save.
+
+| Call | When |
+|---|---|
+| `exchange(cn, co)` | from player to player: items, gold, anything in the save |
+| `exchange_left(cn, in)`, `exchange_got(cn, in)` | the item lies somewhere in between, or an NPC passes it on. `give_char_item()` and taking from the ground or a body already call the second one |
+| `exchange_clan(cn, cnr)`, `exchange_club(cn, cnr)` | gold or jewels into or out of the treasury. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
+| `exchange_save_gift(cn, gift)` | something goes from him into a table of its own: he is saved with it at once. Only the clan armory (`src/armory.c`) does this |
+| `exchange_hold()`, `exchange_take()`, `exchange_end()` | an NPC keeps things for a player for a while, see `trader_driver()` |
+
+Change both sides first, in the same tick, then nothing can come between. An item in a new place needs a look at how that place is saved: if a loot roll holds items back from everybody, leave them in the monster's body until they are given.
+
+How it is written:
+
+- `save_char()`, `db_update_clan()` and `db_update_club()` all save the whole group. Backups, logouts, area changes and the shutdown need nothing of their own.
+- A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and somebody who was leaving is released with his last save. Those who stay are saved again later, without the link; what they got from the refused one may then exist twice, so look into every such line.
+- A lost connection or a deadlock repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
+- All tables of a save must be InnoDB. Each area server checks at start and converts them if not.
+- A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. The trader's items are kept the same way, and go to whoever they were meant for if he has left.
+- `deliver_graves()` moves the items from `graves` to the depot in one transaction.
+
+What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. Payment tokens held by the trader are lost, as before. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".
+
+Cost on the game thread, per save, with 40 items in the backpack and 80 in the depot: 0.28 ms for one player (0.27 ms before this), 0.6 ms for two, 1.6 ms for five, 3.3 ms for ten, 6.3 ms for twenty. A tick has 41.7 ms.
+
+`tests/unit/exchange_test.c` plays every exchange and kills the server between any two steps and any two queries; add yours to its list. The smoke test does it once with a real server.
+
+## How often
+
+Everybody online is saved at least every 2 minutes, however many there are (`SAVE_INTERVAL` in `src/savepace.h`), and besides that whenever he leaves an area. 3.5 saved one player every 85 seconds, so with 40 in an area each had his turn once an hour.
+
+- `backup_players()` (`src/player.c`) looks every tick who has waited longest. `save_due()` says when it is time: as late as possible, but so that everybody still gets his save in time. That spreads them evenly, with 200 players one every 14 ticks, also when all came at the same moment.
+- At most one save a tick, with the whole group (above). For a group there is one turn, and whoever was saved with somebody else, or for another reason, goes to the end of the line.
+- While the database thread has something waiting, no save is added. After a slow database those who are late come one after the other. The `saves` line of the telemetry has the longest wait (`oldest_s`).
+- Whoever lost his connection isn't in the line any more. He is saved when his character leaves the game (`LAGOUT_TIME`), or with his group.
+
+What it costs, measured with 40 items in every backpack, 80 in the depot and 4 KB of quests and the like (`tests/unit/exchange_test.sh bench <players> [file]`; its file played into a MariaDB 10.11 with default settings on a desktop computer):
+
+| Players in one area | 1 | 40 | 200 |
+|---|---|---|---|
+| Saves an hour | 30 | 1,200 | 6,170 |
+| Game thread, seconds an hour | 0.04 | 0.5 | 3.3 |
+| Database thread at 3 ms a save, seconds an hour | 0.1 | 4 | 19 |
+| Queries, MB an hour | 0.3 | 11 | 55 |
+| Written to the disk, MB an hour | 9 | 60 to 370 | 300 to 1,900 |
+
+A save takes 0.4 to 0.5 ms of a tick's 41.7 ms. What is written depends on how much the database can put together: about 50 KB a save when many come close to each other, 310 KB (whole pages, each written twice) when every save is flushed on its own.
+
 ## Not covered yet
 
 - `db_rescue_char` (the admin rescue command) still checks only the blob size.

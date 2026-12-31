@@ -1073,6 +1073,7 @@ char *strcasestr(const char *haystack, const char *needle) {
 }
 
 #include "econ.h"
+#include "exchange.h"
 
 void item_requirements(struct item *in) {
     int lvl, sum, high, n;
@@ -1760,6 +1761,7 @@ int give_char_item(int cn, int in) {
         }
         if (n == INVENTORYSIZE) return 0;
     }
+    exchange_got(cn, in);
     it[in].carried = cn;
     ch[cn].flags |= CF_ITEMS;
     return 1;

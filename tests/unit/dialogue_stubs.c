@@ -84,6 +84,7 @@ NOT_CALLED(swap_move_driver)
 void *con, *map, *ef;
 int minute, dlight;
 
+void exchange_left(void) {} // nobody is saved here
 // the class picks are off (src/classchoice.c)
 int classpick_on(void) {
     return 0;

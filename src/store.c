@@ -155,6 +155,7 @@ int sell(int cn, int co, int nr) {
         return 0;
     }
 
+    exchange_with(co, store[s]->ware[nr].from);
     dlog(co, in, "bought %s for %.2fG", it[in].name, price / 100.0);
 
     ch[co].gold -= price;
@@ -170,7 +171,8 @@ int sell(int cn, int co, int nr) {
     return price;
 }
 
-static void add_item_to_store(int s, int in) {
+// co: who sold it, 0 nobody
+static void add_item_to_store(int s, int in, int co) {
     int n;
 
     for (n = 0; n < STORESIZE; n++)
@@ -188,6 +190,10 @@ static void add_item_to_store(int s, int in) {
             store[s]->ware[n].cnt = 0;
         }
         store[s]->ware[n].item = it[in];
+        store[s]->ware[n].from = exchange_tag(co);
+    } else if (co) {
+        exchange_with(co, store[s]->ware[n].from); // whose is sold next, nobody knows
+        store[s]->ware[n].from = exchange_tag(co);
     }
     store[s]->ware[n].cnt++;
 }
@@ -210,7 +216,7 @@ int add_special_store(int cn) {
 
     in = create_special_item(str, 1, 1000);
 
-    add_item_to_store(s, in);
+    add_item_to_store(s, in, 0);
 
     destroy_item(in);
 
@@ -246,7 +252,7 @@ int buy(int cn, int co) {
     }
 
     if (!(it[in].flags & (IF_QUEST | IF_NODEPOT | IF_BONDTAKE | IF_BONDACCOUNT | IF_LABITEM | IF_MONEY))) { // only add non-quest items to store
-        add_item_to_store(s, in);
+        add_item_to_store(s, in, co);
     }
 
     price = buyprice(co, in);
