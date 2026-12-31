@@ -1112,7 +1112,8 @@ def mission_lord():
     g.say("/invisible")  # his lord has to see him
     require(heard("You solved your mission"), "the last demon of the mission is slain (got %r)" % g.text[-5:])
     check(g.wait_for(lambda: heard("A lord of the demons has come for you"), 15), "his lord comes (got %r)" % g.text[-5:])
-    require(g.wait_for(lambda: lord() is not None, 10), "and is seen: %r" % g.characters())
+    # he may appear behind a wall, and tries again beside the player after 8 seconds out of sight (LORD_LOST)
+    require(g.wait_for(lambda: lord() is not None, 40), "and is seen: %r" % g.characters())
     cn = lord()["cn"]
     check(lord()["level"] == 20, "a lord of the mission's level (%s)" % lord()["level"])
 
@@ -2138,7 +2139,12 @@ def crash():
     until(lambda: god.citem is not None)
     god.give(cn)
     require(until(lambda: a.citem is not None and god.citem is None), "and a sword")
-    logout(god)
+    # only from a blue square: elsewhere he stays in the game for a while, unsaved, and both would come back without the gift
+    x, y = next(at for at in ((126, 179), (127, 179)) if at != (a.x, a.y))
+    god.say("/goto %d %d %s" % (x, y, area))
+    until(lambda: god.login_done and (god.x, god.y) == (x, y), 15)
+    reason = logout(god)
+    require(reason == "Logout upon player request.", "the god logs out at %s (got: %r)" % ((god.x, god.y), reason))
 
     server = os.environ["SMOKE_SERVER_CMD"].split()
     subprocess.run(server + ["pkill", "-KILL", "-f", "server35 -a +%s " % area], check=True)  # it writes its own title, "-a  1"
