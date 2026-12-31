@@ -209,6 +209,8 @@ static void test_pages(void) {
         for (state = 0; state <= MAXSTATE; state++) {
             for (variant = 0; variant < V_COUNT; variant++) {
                 prepare(npcs[n], state, variant);
+                repeat_npc(npcs[n], state);
+                prepare(npcs[n], state, variant);
                 if (npcs[n] == CDR_KELLY && state == 26) area3(PC)->kelly_state = 26;
                 p = open_npc(PC);
                 now = *dlg_state(PC, npcs[n]);

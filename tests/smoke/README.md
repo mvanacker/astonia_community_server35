@@ -24,6 +24,8 @@ Area looting (docs/looting.md): Godtest kills the Mad Knights that come running,
 
 What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on and take it off.
 
+Pentagrams in the tests: what a pentagram calls is a roll, and most have a group by the time a test comes by. A test that needs certain demons says `/pents group 1 20` as a god and touches the pentagram (`call_group()`): the first group of the table in `src/demonkind.c`, of level 20, comes in place of the one that is there. It goes invisible first, so that nobody else comes along, and says `/pents group 0` afterwards.
+
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
 Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it again at the next login, is refused it in Cameron and with `/pents old`, and in the fire pentagrams wears demons down with weak lightning until Pulse slays them, with both effects shown.

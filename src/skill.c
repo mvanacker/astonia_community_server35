@@ -67,6 +67,10 @@ struct skill skill[V_MAX] = {
     {"Resist Cold", -1, -1, -1, 0, 1}, // 39		done
     {"Profession", -1, -1, -1, 3, 1}, // 40
 
+    // Astonia 4 (classpick.h), nobody has these while the switch is off
+    {"Whirlwind", V_INT, V_AGI, V_STR, 1, 1}, // 41
+    {"Charge", V_INT, V_AGI, V_STR, 1, 1}, // 42
+    {"Battle Standard", V_INT, V_AGI, V_STR, 1, 1}, // 43
     [V_PULSE] = {"Pulse", V_INT, V_INT, V_WIS, 1, 1} // 44, Astonia 3's
 };
 

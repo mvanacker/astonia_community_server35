@@ -9,6 +9,9 @@
 #include <math.h>
 
 #include "server.h"
+#include "classpick.h"
+#include "classfight.h"
+#include "party.h"
 #include "combat.h"
 #include "demonkind.h"
 #include "pulse.h"
@@ -214,6 +217,12 @@ int can_attack(int cn, int co) {
     if (cn == co) return 0;
 
     if (!cn) return 1;
+
+    // a battle standard is attacked by whoever may attack its owner
+    if (ch[cn].driver == CDR_BANNER) return 0;
+    if (ch[co].driver == CDR_BANNER) {
+        if (!(co = classfight_banner_owner(co)) || co == cn || party_spares(cn, co)) return 0;
+    }
 
     // players may not attack characters with CF_NOPLRATT set
     if ((ch[cn].flags & (CF_PLAYER | CF_PLAYERLIKE)) && (ch[co].flags & CF_NOPLRATT)) return 0;
@@ -490,6 +499,7 @@ int check_levelup(int cn) {
         }
 
         reset_name(cn);
+        if (ch[cn].flags & CF_PLAYER) classchoice_levelup(cn);
 
         dlog(cn, 0, "gained a level");
         flag = 1;
@@ -590,7 +600,7 @@ void remove_spell(int cn, int in, int pos, int cserial, int iserial) {
 
     update_char(cn);
 
-    if (it[in].driver == IDR_FREEZE && ch[cn].duration) { // adjust duration and step to remove effect of freeze
+    if ((it[in].driver == IDR_FREEZE || it[in].driver == IDR_FROSTBOLT) && ch[cn].duration) { // adjust duration and step to remove effect of freeze
         int old_dur, new_dur, real_dur;
 
         old_dur = ch[cn].duration;
@@ -1435,6 +1445,16 @@ int create_spell_timer(int cn, int in, int pos) {
         create_show_effect(EF_FREEZE, cn, *(int *)(it[in].drdata + 4), *(int *)(it[in].drdata), 0, 0);
         set_timer(*(unsigned int *)(it[in].drdata), remove_spell, cn, in, pos, ch[cn].serial, it[in].serial);
         break;
+    case IDR_FROSTBOLT:
+        destroy_effect_type(cn, EF_FREEZE); // the last hit's
+        create_show_effect(EF_FREEZE, cn, *(int *)(it[in].drdata + 4), *(int *)(it[in].drdata), 0, 0);
+        set_timer(*(unsigned int *)(it[in].drdata), remove_spell, cn, in, pos, ch[cn].serial, it[in].serial);
+        break;
+    case IDR_CLASSHEAL:
+        set_timer(*(unsigned int *)(it[in].drdata), remove_spell, cn, in, pos, ch[cn].serial, it[in].serial);
+        set_timer(ticker + HEALTICK, classfight_heal_tick, cn, in, pos, ch[cn].serial, it[in].serial);
+        create_show_effect(EF_HEAL, cn, *(unsigned int *)(it[in].drdata) - HEALDURATION, *(unsigned int *)(it[in].drdata), 0, 0);
+        break;
     case IDR_FLASH:
         set_timer(*(unsigned int *)(it[in].drdata), remove_spell, cn, in, pos, ch[cn].serial, it[in].serial);
         break;
@@ -2069,7 +2089,13 @@ int calculate_complexity(int in) {
     return 0;
 }
 
+// Items from old saves that are not made this way any more. Doing it twice
+// changes nothing.
 void update_fix_item(int in, int cn) {
+    // two kinds of key parts had the ID of another quest's item
+    if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;
+    if (it[in].ID == IID_ARKHATA_DICTIONARY && it[in].driver == IDR_ARKHATA) it[in].ID = IID_ARKHATA_AKEY1;
+
     if (it[in].ID != IID_CLANJEWEL) return;
     if (it[in].driver == IDR_CLANJEWEL) return;
 

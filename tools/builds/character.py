@@ -13,7 +13,8 @@ V = dict(hp=0, endurance=1, mana=2, wis=3, int=4, agi=5, str=6, armor=7,
          tactics=21, surround=22, speedskill=23, barter=24, perception=25,
          stealth=26, bless=27, heal=28, freeze=29, magicshield=30, lightning=31,
          fire=32, regenerate=33, meditate=34, immunity=35, demon=36, duration=37,
-         rage=38, cold=39, profession=40, pulse=44)
+         rage=38, cold=39, profession=40,
+         whirlwind=41, charge=42, banner=43, pulse=44)  # the class picks (docs/classes.md)
 V_MAX = 50
 NAME = {n: s for s, n in V.items()}
 ALIAS = {'percept': 'perception', 'flash': 'lightning', 'fireball': 'fire', 'ms': 'magicshield',
@@ -28,7 +29,7 @@ for _n in ('hp', 'endurance', 'mana'): SKILL[V[_n]] = (None, 3, 25)
 for _n in ('wis', 'int', 'agi', 'str'): SKILL[V[_n]] = (None, 2, 10)
 for _n in ('armor', 'weapon', 'offense', 'defense', 'light'): SKILL[V[_n]] = (None, 0, 0)
 SKILL[V['speed']] = ((_A, _A, _S), 0, 0)
-for _n in ('dagger', 'staff', 'sword', 'attack', 'parry', 'warcry', 'tactics', 'surround', 'speedskill'):
+for _n in ('dagger', 'staff', 'sword', 'attack', 'parry', 'warcry', 'tactics', 'surround', 'speedskill', 'whirlwind', 'charge', 'banner'):
     SKILL[V[_n]] = ((_I, _A, _S), 1, 1)
 for _n in ('hand', 'twohand'): SKILL[V[_n]] = ((_A, _S, _S), 1, 1)
 for _n in ('barter', 'perception', 'bless', 'heal', 'freeze', 'magicshield', 'lightning', 'fire', 'pulse'):
@@ -187,7 +188,7 @@ def tactics_bonus(f): return f * 15 // 100
 
 def tactical(v):
     """Does Tactics add to this skill?"""
-    return (FIRST_SKILL <= v < V['demon'] or v == V['pulse']) and v not in (V['tactics'], V['bless'], V['magicshield'])
+    return (FIRST_SKILL <= v < V['demon'] or v in (V['whirlwind'], V['charge'], V['banner'], V['pulse'])) and v not in (V['tactics'], V['bless'], V['magicshield'])
 
 
 def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):

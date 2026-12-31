@@ -852,6 +852,8 @@ const struct dlg_quest *dlg_current(int cn, int driver) {
 
     if (driver == CDR_COUNTBRAN && state < 4 && questlog_isdone(cn, 40)) return NULL; // only tells his story again
 
+    if (driver == CDR_ARKHATACLERK && state == 6 && !questlog_isdone(cn, 76)) return dlg_quest_row(driver, 0); // he offers another try
+
     for (n = 0; (q = dlg_quest_row(driver, n)); n++) {
         if (state < q->from || state > q->last) continue;
         if (skipped(cn, q, state) && !held_back(cn, q, state)) {

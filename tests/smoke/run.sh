@@ -45,6 +45,8 @@ $COMPOSE exec -T server /entrypoint.sh create_character 1 Fighttest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Healtest FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Oldtest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Pulsetest FMG # a mage in the pentagrams
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Picktest MWG # chooses class skills: never logs in before
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Bolttest FMG
 
 mirrors=$($COMPOSE exec -T db mariadb -uroot -pastonia merc35 -N -e "select distinct mirror from chars")
 if [ "$mirrors" = "1" ]; then
@@ -120,7 +122,7 @@ fi
 
 echo "Checking telemetry..."
 tel=$($COMPOSE logs server | grep " TEL " || true)
-if echo "$tel" | grep -q "ev=login id=" && echo "$tel" | grep -E "ev=leave id=.* cmds=[1-9]" >/dev/null; then
+if echo "$tel" | grep "ev=login id=" >/dev/null && echo "$tel" | grep -E "ev=leave id=.* cmds=[1-9]" >/dev/null; then
     echo "PASS telemetry logged login and leave with input counts"
     echo "$tel" | sed 's/.*TEL /    TEL /' | tail -4
 else
@@ -142,7 +144,7 @@ fi
 
 # the Aston/Cameron passage is paired from both sides with one seam (docs/protocol.md "Paired edge exits")
 paired=$($COMPOSE logs server | grep "preconnect: paired exit" || true)
-if echo "$paired" | grep -q "to area 1, seam offset -247,-218" && echo "$paired" | grep -q "to area 3, seam offset 247,218"; then
+if echo "$paired" | grep "to area 1, seam offset -247,-218" >/dev/null && echo "$paired" | grep "to area 3, seam offset 247,218" >/dev/null; then
     echo "PASS Aston and Cameron pair their edge exits with one seam offset ($(echo "$paired" | grep -o 'paired exit at.*' | sort -u | wc -l) paired passages in all)"
 else
     echo "FAIL Aston/Cameron edge exits not paired symmetrically"
