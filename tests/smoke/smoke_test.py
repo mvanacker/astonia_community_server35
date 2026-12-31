@@ -615,16 +615,27 @@ def looting(g):
         return g.wait_for(lambda: g.loot_answers(0) == [bytes([flags])], 5)
 
     def fight(cn):
-        """Attacks until it is gone, returns where it was last."""
-        at, end = None, time.time() + 40
+        """Attacks until it is gone, returns where it was last. It takes as
+        long as it takes: only when nobody around loses life for 30 seconds
+        (or after 5 minutes) it returns None."""
+        at, life = None, None
+        start = changed = ordered = time.time()
         g.attack(cn)
-        while time.time() < end:
+        while True:
             now = [c for c in g.characters() if c["cn"] == cn]
             if not now:
-                break
+                return at
             at = (now[0]["x"], now[0]["y"])
+            around = sorted((c["cn"], c["health"]) for c in near((now[0]["name"],), 8))
+            if around != life:
+                life, changed = around, time.time()
+            if time.time() - changed > 30 or time.time() - start > 300:
+                print("    no end to the fight with %d at %s after %d s: he is at %s with %s hp, around him (number, life in %%) %r" % (cn, at, time.time() - start, (g.x, g.y), g.hp, around))
+                return None
+            if time.time() - ordered > 2:  # the server forgets the order when somebody else is in the way
+                ordered = time.time()
+                g.attack(cn)
             g.pump(0.2)
-        return at if time.time() < end else None
 
     def near(names, tiles):
         return [c for c in g.characters() if c["name"] in names and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= tiles]
@@ -695,7 +706,10 @@ def looting(g):
     if bear():
         check(g.wait_for(lambda: said("Tooth", n) and len(g.items) > len(bag), 5), "auto looting picks the tooth up (%r)" % g.text[n:])
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
-    next_body(g, fight, switches)
+    next_body(g, near, fight, switches)
+    g.say("/goto 126 179 1")  # away from the bodies, whatever became of the fight; main() looks for this switch in Aston
+    g.wait_for(lambda: abs(g.x - 126) + abs(g.y - 179) <= 4, 10)
+    switches(ac.LOOT_AUTO)
     g.say("/immortal")
 def free_slot(c):
     return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items)
@@ -1597,13 +1611,10 @@ def group_loot():
         c.close()
 
 
-def next_body(g, fight, switches):
+def next_body(g, near, fight, switches):
     """With area looting the window stays open while a body in reach has
     something in it, also after the emptied body it was opened on is gone
     (that takes up to 5 seconds)."""
-    def near(names, tiles):
-        return [c for c in g.characters() if c["name"] in names and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= tiles]
-
     switches(ac.LOOT_AREA)
     g.say("/goto 151 60 1")  # Mad Knights: they come running and always have armor and a sword
     g.wait_for(lambda: abs(g.x - 151) + abs(g.y - 60) <= 4, 10)
@@ -1641,9 +1652,6 @@ def next_body(g, fight, switches):
             break
     g.loot(0, bytes([0]))
     check(g.wait_for(lambda: not g.con_cnt, 5), "without area looting there is no next body, the window closes")
-    g.say("/goto 126 179 1")  # away from the bodies, then back to what looting() left switched on
-    g.wait_for(lambda: abs(g.x - 126) + abs(g.y - 179) <= 4, 10)
-    switches(ac.LOOT_AUTO)
 
 
 def meet_lydia(name):
