@@ -84,6 +84,16 @@ void killshare_record(int cn, int cc, int dam) {
 int get_char_clan(int cn) {
     return 0;
 }
+// the class picks are off (src/classfight.c)
+int classfight_stun(int co, int duration) {
+    return 1;
+}
+int classfight_heals(void) {
+    return 0;
+}
+int classfight_bonus(int cn) {
+    return 0;
+}
 int party_spares(int cn, int co) {
     return 0;
 }
