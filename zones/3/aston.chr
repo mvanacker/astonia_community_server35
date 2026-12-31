@@ -1608,6 +1608,35 @@ driver=153
 group=1
 ;
 
+#---- Area Above 3, Aston, Brundar (Astonia 4: force welds, gearsmith.c) ----
+aston_smith:
+name="Brundar"
+description="A broad old smith with burned hands, who knows how to move the magic of one item to another."
+sprite=54
+sound=1
+flag=CF_NOATTACK
+flag=CF_IMMORTAL
+flag=CF_NOGIVE
+flag=CF_MALE
+flag=CF_HASNAME
+flag=CF_ALIVE
+
+V_HP=15
+V_ENDURANCE=15
+V_MANA=15
+
+V_WIS=15
+V_INT=15
+V_AGI=12
+V_STR=12
+
+V_HAND=10
+V_PERCEPT=10
+
+driver=157
+group=1
+;
+
 gatekeeper_s:
 name="Gatekeeper"
 description="Ye Gatekeeper"

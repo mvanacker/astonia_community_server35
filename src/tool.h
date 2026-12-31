@@ -127,6 +127,7 @@ int count_enhancements(int in);
 int calculate_complexity(int in);
 double round(double);
 char *bignumber(int val);
+void item_requirements(struct item *in); // level and class it needs, from its stats
 int get_complexity_cost(int in);
 int set_item_name(int in);
 void kick_char_by_sID(int sID);
