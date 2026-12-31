@@ -388,6 +388,34 @@ static void logout_dying(void) {
     check(!ch[cn].flags, "the living may go");
 }
 
+static void login(void) {
+    memset(&db_chr, 0, sizeof(db_chr));
+    db_chr.flags = CF_PLAYER | CF_WARRIOR | CF_MALE;
+    call_area_load();
+    db_run();
+    sent_cnt = 0;
+}
+
+static void reconnect(void) {
+    int cn, got, area, mirror, ID;
+
+    begin("back after a lost connection");
+    login();
+    cn = player_at(30, 30);
+    ch[cn].ID = 4711;
+    ch[cn].driver = CDR_LOSTCON;
+    db_current = 1;
+    db_has_grave = 1;
+    db_grave.flags = IF_USED | IF_TAKE;
+
+    check(!find_login("Testman", "secret", &area, &got, &mirror, &ID, 1, NULL), "wait");
+    db_run();
+    check(find_login("Testman", "secret", &area, &got, &mirror, &ID, 1, NULL) == 1 && got == cn, "he gets his character");
+    check(!asked("update depot set area=40"), "the depot isn't taken for a character that doesn't get it");
+    check(!asked("delete from graves"), "the grave keeper keeps his things");
+    db_current = db_has_grave = 0;
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -413,6 +441,7 @@ int main(void) {
     no_room_for_a_body();
     naked();
     logout_dying();
+    reconnect();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

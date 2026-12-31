@@ -2389,7 +2389,9 @@ static void load_char(char *name, char *password) {
         login.ppd_len = b.ppd_len;
     }
 
-    if (!load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
+    // somebody who is still in the game keeps what he has: the depot (and what the grave keeper brings) would be taken
+    // for a character that never gets it
+    if (login.current || !load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
     else {
         login.depot.loaded = 1;
         deliver_graves(ID, &login.depot);
