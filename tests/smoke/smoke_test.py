@@ -173,10 +173,35 @@ def missions():
     ask("50 level 20", "slay 50 level 20 demons in the Pentagram Quest. You have slain 0, 50 to go")
     ask("mission", "You already have a mission")
 
+    def group_of_three():
+        """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies."""
+        small = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["sprite"] == 700]
+        # level 19 and 20 pentagrams with no other within 5 tiles, two in ten hold such a group
+        for x, y in ((143, 64), (159, 64), (137, 68), (154, 69), (175, 69), (164, 75), (143, 76), (132, 77), (152, 78), (189, 80), (164, 81), (183, 81), (171, 82), (184, 89), (179, 91),
+                     (155, 92), (139, 96), (173, 96), (188, 96), (165, 102), (158, 107), (185, 107), (132, 113), (166, 115), (151, 119), (159, 120), (172, 121), (186, 121)):
+            g.say("/goto %d %d 4" % (x, y))
+            g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
+            g.send_ext(ac.EXT_CL_KINDS, b"\x01")
+            g.pump(0.4)
+            here = [c for c in g.characters() if c["name"] == "Demon" and max(abs(c["x"] - x), abs(c["y"] - y)) <= 3]
+            if len(here) != 3 or any(c["sprite"] != 700 or c["level"] != 20 for c in here):
+                continue
+            after = []
+            for cn in [c["cn"] for c in here]:
+                g.attack(cn)
+                if not g.wait_for(lambda: not [c for c in small() if c["cn"] == cn and c["health"]], 30):
+                    break
+                g.pump(0.3)
+                after.append(counted())
+            check(after == [False, False, True], "three small demons of one pentagram count as one, with the last of them (counted after each: %r)" % after)
+            return
+        log("no pentagram held three small level 20 demons")
+
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
     g.text.clear()
     counted = lambda: any("Mission kill, 49 to go" in t for t in g.text)
+    group_of_three()
     end = time.time() + 240
     while not counted() and time.time() < end:
         for x, y in ((153, 70), (174, 70), (142, 77), (131, 78), (188, 81), (163, 82), (170, 83), (183, 90)):

@@ -29,8 +29,8 @@ Each earth pentagram (area 4) calls one group instead of one demon. All numbers 
 
 | Kind | Hit points | Speed | Fights | Kill exp |
 |---|---|---|---|---|
-| small | 35% | a step in 7 ticks (3.5's demon: 9 to 10) | weaker blows, no spells | 25% of its level |
-| big | 150% | a step in 14 to 15 ticks | ordinary blows and, every 6 s, a heavy one that lands after 1.75 s on the 3x3 tiles around where you stood | 160% |
+| small | 33% | a step in 7 ticks (3.5's demon: 9 to 10) | weaker blows, no spells | 28% of its level |
+| big | 147% | a step in 14 to 15 ticks | ordinary blows and, every 6 s, a heavy one that lands after 1.75 s on the 3x3 tiles around where you stood | 195% |
 | caster | 50% | a step in 11 to 12 ticks | fireballs as strong as before, 60% more mana; backs off for 2 s, then stands for 6 | 95% |
 
-Groups: three small ones 40%, a big one 20%, a caster 25%, a caster behind two small ones 15%. A group drops as much as one demon did (its first carries it), and counts once for a governor's mission, with its last demon. The first kill bonus is the full 5 x level for any kind. The next group comes when the last one is dead.
+Groups: three small ones 40%, a big one 35%, a caster 15%, a caster behind two small ones 10%. A group drops as much as one demon did (its first carries it), and counts once for a governor's mission, with its last demon. The first kill bonus is the full 5 x level for any kind. The next group comes when the last one is dead.

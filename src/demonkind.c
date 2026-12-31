@@ -12,16 +12,16 @@
 const struct demonkind_rule demonkind_rule[DEMONKINDS] = {
     // sprite, hp, mana, weapon, speed, attack, worth
     {DEMON_SPRITE, 100, 100, 0, 0, 100, 100}, // NONE
-    {700, 35, 0, -200, 170, 100, 25}, // SMALL
-    {701, 150, 0, 0, -100, 100, 160}, // BIG
+    {700, 33, 0, -200, 170, 100, 28}, // SMALL
+    {701, 147, 0, 0, -100, 100, 195}, // BIG
     {702, 50, 160, 0, -50, 0, 95}, // CASTER
 };
 
 const struct demonkind_group demonkind_group[] = {
     {40, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL}},
-    {20, {DEMONKIND_BIG, DEMONKIND_NONE, DEMONKIND_NONE}},
-    {25, {DEMONKIND_CASTER, DEMONKIND_NONE, DEMONKIND_NONE}},
-    {15, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_CASTER}},
+    {35, {DEMONKIND_BIG, DEMONKIND_NONE, DEMONKIND_NONE}},
+    {15, {DEMONKIND_CASTER, DEMONKIND_NONE, DEMONKIND_NONE}},
+    {10, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_CASTER}},
 };
 const int demonkind_groups = sizeof(demonkind_group) / sizeof(demonkind_group[0]);
 

@@ -108,15 +108,15 @@ int main(void) {
                 expect("Immunity stays", value[V_IMMUNITY], old[V_IMMUNITY]);
             }
         }
-        within("exp of a pentagram", exp / 100 / level, 0.92, 1.18); // whole points, so more at the lowest levels
+        within("exp of a pentagram", exp / 100 / level, 1.2, 1.45); // more than one demon, since a group takes longer; the exp per hour is in tools/builds
         all += exp / 100 / level / 32;
         within("hit points of a pentagram", hp / 100 / old[V_HP], 0.85, 1.25);
-        within("mana for fireballs", mana / 100 / old[V_MANA], 0.4, 1.0);
+        within("mana for fireballs", mana / 100 / old[V_MANA], 0.3, 1.0);
         // 652 pentagrams, 32 from the map, maxchars 1600 for area 4 (server.c)
         within("demons in the earth pentagrams", heads / 100 * 652 + 32, 652, 1500);
     }
 
-    within("exp of a pentagram, average of all levels", all, 0.95, 1.1);
+    within("exp of a pentagram, average of all levels", all, 1.25, 1.4);
 
     // the kinds against each other
     expect("the small one is much faster", demonkind_rule[DEMONKIND_SMALL].speed - demonkind_rule[DEMONKIND_BIG].speed > 200, 1);
