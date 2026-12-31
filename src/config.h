@@ -8,6 +8,7 @@ struct config_data {
     char *svrkey;
     int min_client_version; // older clients are refused at login
     int mirror_cap; // players per area mirror before the next mirror takes new arrivals
+    int class_picks; // 1: characters pick their defining skills (classpick.h), 0: the classes of 3.5
 };
 extern struct config_data config_data;
 

@@ -52,6 +52,10 @@ void config_set_name(char *name, char *value) {
         config_data.mirror_cap = atoi(value);
         return;
     }
+    if (!strcmp(name, "class_picks")) {
+        config_data.class_picks = atoi(value);
+        return;
+    }
     fprintf(stderr, "config_set: unknown name '%s'.\n", name);
     exit(1);
 }
@@ -143,4 +147,5 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_SVRKEY"))) config_data.svrkey = tmp;
     if ((tmp = getenv("AS35_MIN_CLIENT_VERSION"))) config_data.min_client_version = atoi(tmp);
     if ((tmp = getenv("AS35_MIRROR_CAP"))) config_data.mirror_cap = atoi(tmp);
+    if ((tmp = getenv("AS35_CLASS_PICKS"))) config_data.class_picks = atoi(tmp);
 }

@@ -587,11 +587,11 @@ void tutorial(int cn, int nr, struct tutorial_ppd *ppd) {
         if (!sk && ((ch[cn].flags & CF_MAGE) && ch[cn].exp - ch[cn].exp_used >= raise_cost(V_BLESS, ch[cn].value[1][V_BLESS])) &&
             ch[cn].value[1][V_BLESS] == 1) sk = "Bless";
 
-        if (!sk && ((ch[cn].flags & CF_MAGE) && ch[cn].exp - ch[cn].exp_used >= raise_cost(V_FLASH, ch[cn].value[1][V_FLASH])) &&
+        if (!sk && ((ch[cn].flags & CF_MAGE) && ch[cn].value[1][V_FLASH] && ch[cn].exp - ch[cn].exp_used >= raise_cost(V_FLASH, ch[cn].value[1][V_FLASH])) &&
             ch[cn].value[1][V_FLASH] <= ch[cn].value[1][V_MAGICSHIELD]) sk = "Lightning Flash";
 
         if (!sk && ((ch[cn].flags & CF_MAGE) && ch[cn].exp - ch[cn].exp_used >= raise_cost(V_MAGICSHIELD, ch[cn].value[1][V_MAGICSHIELD])) &&
-            ch[cn].value[1][V_MAGICSHIELD] <= ch[cn].value[1][V_FLASH]) sk = "Magic Shield";
+            (ch[cn].value[1][V_MAGICSHIELD] <= ch[cn].value[1][V_FLASH] || !ch[cn].value[1][V_FLASH])) sk = "Magic Shield";
 
         if (sk) {
             log_char(cn, LOG_SYSTEM, 0, "#You've accumulated enough experience to raise a skill. You'll find some blue orbs in the bottom left window. Left-click on the one next to '%s' to raise that skill.", sk);

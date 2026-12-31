@@ -64,6 +64,13 @@ if ! "$out/respec_test"; then
 fi
 echo "PASS respec"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classpick_test" tests/unit/classpick_test.c src/classpick.c src/skill.c
+if ! "$out/classpick_test"; then
+    echo "FAIL class picks"
+    exit 1
+fi
+echo "PASS class picks"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/botcheck_test" tests/unit/botcheck_test.c src/botcheck.c -lm
 if ! "$out/botcheck_test"; then
     echo "FAIL bot detection"

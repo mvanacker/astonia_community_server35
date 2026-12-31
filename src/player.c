@@ -56,6 +56,7 @@
 #include "config.h"
 #include "telemetry.h"
 #include "ext.h"
+#include "classpick.h"
 #include "looting.h"
 #include "recovery.h"
 #include "recoveryrule.h"
@@ -397,6 +398,7 @@ static void read_login(int nr) {
          player[nr]->client_version);
     tel_login(cn);
     grave_note(cn);
+    classchoice_enter(cn);
 
     log_items(cn);
 

@@ -30,6 +30,7 @@
 #include "statistics.h"
 #include "player.h"
 #include "respec.h"
+#include "classpick.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -1596,6 +1597,7 @@ void respec_driver(int cn, int ret, int lastact) {
             if ((ch[co].flags & CF_PLAYER) && ch[co].driver != CDR_LOSTCON && co != cn && ticker > dat->last_talk + TICKS * 20 && char_dist(cn, co) <= 6 && char_see_char(cn, co)) {
                 fee = respec_fee(ch[co].level);
                 quiet_say(cn, "Greetings, %s. Say unlearn and a skill's name, and I will lower it by one and give back all the experience it cost, for %dG %dS.", ch[co].name, fee / 100, fee % 100);
+                if (classpick_on()) quiet_say(cn, "%s", classpick_of(co) ? "I can also change one of thy chosen skills for another: say change, the old one, to, and the new one." : "I can also let thee forget the skills of thy class and choose two of four anew: say choose anew.");
                 dat->last_talk = ticker;
                 talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
             }
@@ -1603,7 +1605,7 @@ void respec_driver(int cn, int ret, int lastact) {
 
         if (msg->type == NT_TEXT) {
             co = msg->dat3;
-            if (msg->dat1 != LOG_SYSTEM && msg->dat1 != LOG_INFO && co != cn && (ch[co].flags & CF_PLAYER) && char_dist(cn, co) <= 12 && char_see_char(cn, co) && respec_unlearn(co, (char *)msg->dat2, reply, sizeof(reply))) {
+            if (msg->dat1 != LOG_SYSTEM && msg->dat1 != LOG_INFO && co != cn && (ch[co].flags & CF_PLAYER) && char_dist(cn, co) <= 12 && char_see_char(cn, co) && (respec_unlearn(co, (char *)msg->dat2, reply, sizeof(reply)) || classchoice_trainer(co, (char *)msg->dat2, reply, sizeof(reply)))) {
                 quiet_say(cn, "%s", reply);
                 dat->last_talk = ticker;
                 talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);

@@ -65,7 +65,12 @@ struct skill skill[V_MAX] = {
     {"Duration", V_INT, V_WIS, V_STR, 1, 1}, // 37		done
     {"Rage", V_INT, V_STR, V_STR, 1, 1}, // 38		done
     {"Resist Cold", -1, -1, -1, 0, 1}, // 39		done
-    {"Profession", -1, -1, -1, 3, 1} // 40
+    {"Profession", -1, -1, -1, 3, 1}, // 40
+
+    // Astonia 4 (classpick.h), nobody has these while the switch is off
+    {"Whirlwind", V_INT, V_AGI, V_STR, 1, 1}, // 41
+    {"Charge", V_INT, V_AGI, V_STR, 1, 1}, // 42
+    {"Battle Standard", V_INT, V_AGI, V_STR, 1, 1} // 43
 };
 
 int raise_cost(int v, int n) {

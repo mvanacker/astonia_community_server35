@@ -9,6 +9,7 @@
 #include <math.h>
 
 #include "server.h"
+#include "classpick.h"
 #include "combat.h"
 #include "log.h"
 #include "telemetry.h"
@@ -486,6 +487,7 @@ int check_levelup(int cn) {
         }
 
         reset_name(cn);
+        if (ch[cn].flags & CF_PLAYER) classchoice_levelup(cn);
 
         dlog(cn, 0, "gained a level");
         flag = 1;
