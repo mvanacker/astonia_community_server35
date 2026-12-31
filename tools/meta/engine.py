@@ -76,15 +76,15 @@ def policy(**change):
     return tuple(p[k] for k in POLICY)
 
 
-def table(cls, r, gear, level, weapon, fixed):
-    """The finals the engine wants: one row per point Warcry takes off the attributes."""
+def table(cls, r, gear, level, weapon, fixed, dense=False):
+    """The finals the engine wants: one row per point Warcry takes off the attributes. dense: weapons count in full."""
     out = []
     bless = c.bless_of(cls, r, gear)
     for k in range(ROWS):
         g = dict(gear)
         for a in ('wis', 'int', 'agi', 'str'): g[V[a]] = g.get(V[a], 0) - k
         f = c.finals(cls, r, g, bless, level, weapon, fixed)
-        if fixed.get(V['weapon']) == c.BEST:  # against players a weapon counts as in 3.5
+        if fixed.get(V['weapon']) == c.BEST and not dense:  # against players a weapon counts as in 3.5
             held = c.held_weapon(weapon, r.get(V[weapon], 0), f[V[weapon]])
             f[V['weapon']] += weapon_elsewhere(held, weapon == 'hand') - held
         row = [f.get(V.get(s), 0) for s in STATS]  # 'fight' is the weapon skill in use
