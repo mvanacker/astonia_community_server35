@@ -32,6 +32,7 @@
 #include "talk.h"
 #include "sleep.h"
 #include "clan.h"
+#include "armory.h"
 #include "io.h"
 #include "player.h"
 #include "btrace.h"
@@ -49,6 +50,7 @@
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
+#define ARMORY_TABLE "create table if not exists clan_armory (ID int not null auto_increment, clan int not null, clan_serial int not null, donor int not null, donated int not null, borrower int not null default 0, loan int not null default 0, lent int not null default 0, save_version int not null, item blob not null, primary key (ID), key clan (clan,clan_serial), key borrower (borrower)) engine=InnoDB"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, side int not null default 0, primary key (area,x,y), key to_area (to_area))"
 #define AREA_EXITS_COLUMNS "alter table area_exits add column if not exists side int not null default 0"
 #define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, light int not null default 0, x0 int not null default 0, y0 int not null default 0, x1 int not null default 0, y1 int not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
@@ -82,6 +84,7 @@
 #define DT_LOADDEPOT 26
 #define DT_PRECONNECT 27 // Astonia 4: area pre-connect passes (preconnect.c)
 #define DT_PARTY 28 // Astonia 4: parties (party.c)
+#define DT_ARMORY 29 // Astonia 4: clan armories (armory.c)
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -304,6 +307,11 @@ int init_database(void) {
         elog("Could not create the party tables: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
+    // items that clans lend to their members (armory.c)
+    if (mysql_query(&mysql, ARMORY_TABLE)) {
+        elog("Could not create table clan_armory: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
 
     // we need an up to date arealist before starting
     update_arealist();
@@ -438,7 +446,7 @@ void grave_store(int body) {
 
     for (n = 0; n < CONTAINERSIZE; n++) {
         if (!(in = con[ct].item[n])) continue;
-        if (IDR_DONTSAVE(it[in].driver) || (it[in].flags & IF_LABITEM)) continue; // never kept, as at login
+        if (IDR_DONTSAVE(it[in].driver) || (it[in].flags & IF_LABITEM) || it[in].armory) continue; // never kept, as at login; the clan has its item anyway
 
         tmp = it[in];
         tmp.x = tmp.y = tmp.carried = tmp.contained = 0;
@@ -745,6 +753,10 @@ int db_preconnect(char *opt1, char *opt2) {
 
 int db_party(char *opt1, char *opt2) {
     return add_query(DT_PARTY, opt1, opt2, 0);
+}
+
+int db_armory(char *opt1, char *opt2) {
+    return add_query(DT_ARMORY, opt1, opt2, 0);
 }
 
 int change_area(int cn, int area, int x, int y) {
@@ -1219,6 +1231,9 @@ static void db_thread_sub(void) {
             break;
         case DT_PARTY:
             party_db(opt1, opt2);
+            break;
+        case DT_ARMORY:
+            armory_db(opt1, opt2);
             break;
         }
 

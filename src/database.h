@@ -14,6 +14,7 @@ int change_area(int cn, int area, int x, int y);
 int db_preconnect(char *opt1, char *opt2); // queue a pass write or check for the database thread (preconnect.c)
 void db_check_password(char *name, char *password, unsigned int ip); // database thread: a password checked before its login, which then is quick
 int db_party(char *opt1, char *opt2); // queue party work for the database thread (party.c)
+int db_armory(char *opt1, char *opt2); // for armory.c
 int dlog(int cn, int in, char *format, ...) __attribute__((format(printf, 3, 4)));
 unsigned long long get_mail(int to, int from, char *buf, unsigned long long start);
 int send_mail(int to, int from, char *text);

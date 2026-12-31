@@ -32,7 +32,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 | 1 | the 3.5 layout |
 | 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain or the silver found so far |
 | 3 | kept for the weapon values of Astonia 3 (branch `v3-weapon-values`); nothing changes yet |
-| 4 | items can be bound to an account (`bond_account`, one of the four spare numbers of `struct item`, and `IF_BONDACCOUNT`; docs/binding.md). Everything saved before comes out unbound: the inventory, the character's depot and the list of destroyed items |
+| 4 | items can be bound to an account (`bond_account`, `armory` and `loan`, three of the four spare numbers of `struct item`, and `IF_BONDACCOUNT`; docs/binding.md, docs/armory.md). Everything saved before comes out unbound: the inventory, the character's depot and the list of destroyed items |
 
 `SAVE_ITEM_VERSION` is the oldest version whose `struct item` equals today's. Items kept in the `graves` table carry the version they were written with and are delivered if it is not older than that.
 

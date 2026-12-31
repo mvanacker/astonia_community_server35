@@ -162,14 +162,15 @@ static struct item old_ring(int strength) {
     in.quality = 9000, in.complexity = 8000;
     in.sprite = 77;
     in.bond_account = 1; // whatever may have been in the spare numbers
-    for (n = 0; n < 3; n++) in.dummy[n] = 5 + n;
+    in.armory = 5, in.loan = 6;
+    for (n = 0; n < (int)(sizeof(in.dummy) / sizeof(in.dummy[0])); n++) in.dummy[n] = 7 + n;
     return in;
 }
 
 static void is_free(const char *what, const struct item *got, int strength) {
     struct item want = old_ring(strength);
 
-    want.bond_account = 0;
+    want.bond_account = want.armory = want.loan = 0;
     memset(want.dummy, 0, sizeof(want.dummy));
     number(what, memcmp(got, &want, sizeof(want)), 0);
 }

@@ -19,6 +19,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `essence` | a demon lord leaves essence behind (`essence_drop()`) | `id lvl` of who killed it, `lord` (its level), `n` |
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
+| `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |
 | `online` | once a minute | `players` |
 

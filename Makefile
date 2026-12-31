@@ -97,7 +97,7 @@ OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
 OBJS+=.obj/mission.o
 OBJS+=.obj/essence.o
-OBJS+=.obj/gearrule.o .obj/gearsmith.o .obj/gearcap.o .obj/special_item.o
+OBJS+=.obj/gearrule.o .obj/gearsmith.o .obj/gearcap.o .obj/armory.o .obj/armoryrule.o .obj/special_item.o
 OBJS+=.obj/bond.o .obj/bondrule.o
 
 -include $(wildcard .obj/*.d)
