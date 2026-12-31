@@ -1295,16 +1295,16 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
 
             for (n = 1; n < 5; n++) {
                 if (!dirdead[DX_RIGHT] && ch[cn].x + n >= MAXMAP) dirdead[DX_RIGHT] = 1;
-                if (!dirdead[DX_RIGHT] && (map[(ch[cn].x + n) + (ch[cn].y)].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_RIGHT] = 1;
+                if (!dirdead[DX_RIGHT] && (map[(ch[cn].x + n) + (ch[cn].y) * MAXMAP].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_RIGHT] = 1;
 
-                if (!dirdead[DX_LEFT] && ch[cn].x - n >= MAXMAP) dirdead[DX_LEFT] = 1;
-                if (!dirdead[DX_LEFT] && (map[(ch[cn].x - n) + (ch[cn].y)].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_LEFT] = 1;
+                if (!dirdead[DX_LEFT] && ch[cn].x - n < 1) dirdead[DX_LEFT] = 1;
+                if (!dirdead[DX_LEFT] && (map[(ch[cn].x - n) + (ch[cn].y) * MAXMAP].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_LEFT] = 1;
 
                 if (!dirdead[DX_DOWN] && ch[cn].y + n >= MAXMAP) dirdead[DX_DOWN] = 1;
-                if (!dirdead[DX_DOWN] && (map[(ch[cn].x) + (ch[cn].y + n)].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_DOWN] = 1;
+                if (!dirdead[DX_DOWN] && (map[(ch[cn].x) + (ch[cn].y + n) * MAXMAP].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_DOWN] = 1;
 
-                if (!dirdead[DX_UP] && ch[cn].y - n >= MAXMAP) dirdead[DX_UP] = 1;
-                if (!dirdead[DX_UP] && (map[(ch[cn].x) + (ch[cn].y - n)].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_UP] = 1;
+                if (!dirdead[DX_UP] && ch[cn].y - n < 1) dirdead[DX_UP] = 1;
+                if (!dirdead[DX_UP] && (map[(ch[cn].x) + (ch[cn].y - n) * MAXMAP].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) dirdead[DX_UP] = 1;
 
                 if (!dirdead[DX_RIGHT] && ishit_fireball(cn, ch[cn].x + n, ch[cn].y, ch[co].x, ch[co].y, fight_driver_fireball_enemy_check)) {
                     task[maxtask].task = moveright;
