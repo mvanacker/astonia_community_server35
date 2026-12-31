@@ -110,6 +110,22 @@ int main(void) {
     expect("first roll", demonkind_pick(0) == demonkind_group, 1);
     expect("last roll", demonkind_pick(99) == demonkind_group + demonkind_groups - 1, 1);
 
+    // "/pents group": off until a god uses it, and off again with 0
+    expect("no group is chosen", demonkind_chosen() == NULL, 1);
+    expect("nor a level", demonkind_chosen_template(7), -1);
+    for (n = 1; n <= demonkind_groups; n++) expect("a chosen group", demonkind_choose(n, 0) && demonkind_chosen() == demonkind_group + n - 1, 1);
+    expect("without a level that is rolled", demonkind_chosen_template(7), -1);
+    expect("no group after the last", demonkind_choose(demonkind_groups + 1, 0), 0);
+    expect("none before the first", demonkind_choose(-1, 0), 0);
+    expect("and the choice stays", demonkind_chosen() == demonkind_group + demonkind_groups - 1, 1);
+    demonkind_choose(1, 20);
+    expect("level 20 is penter15 at a pentagram of level 7", demonkind_chosen_template(7), 15);
+    demonkind_choose(1, 19);
+    expect("level 19 is penter14", demonkind_chosen_template(7), 14);
+    expect("another pentagram has no such demons", demonkind_chosen_template(6), -1);
+    demonkind_choose(0, 20);
+    expect("0 is as rolled", demonkind_chosen() == NULL && demonkind_chosen_template(7) == -1, 1);
+
     // what a pentagram calls on average, against one demon of 3.5
     for (level = 7; level <= 38; level++) {
         template(level, old);
