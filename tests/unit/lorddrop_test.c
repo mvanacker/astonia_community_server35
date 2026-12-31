@@ -16,6 +16,7 @@
 #include "econ.h"
 #include "essence.h"
 #include "item_id.h"
+#include "lootshare.h"
 #include "military.h"
 #include "missionlord.h"
 #include "tool.h"
@@ -119,6 +120,8 @@ int party_id(int cn) {
 void give_exp_bonus(int cn, int val) {
 }
 void army_promotion(int cn, int co) {
+}
+void loot_mark(int in, int cn, int kind, int tmp) { // the others of a party: lootshare_test.c
 }
 
 // ----- the test -----

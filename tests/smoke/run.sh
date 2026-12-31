@@ -132,6 +132,15 @@ else
     exit 1
 fi
 
+# Fighttest and Healtest at a guard with 7 silver: 6 for each are 5 more than there were
+if echo "$tel" | grep -Eq "ev=grouploot id=[0-9]+ .*members=2 items=[0-3] worth=[0-9]* gold=5"; then
+    echo "PASS telemetry logged what group loot made"
+else
+    echo "FAIL grouploot line missing"
+    echo "$tel" | grep grouploot | tail -5 || true
+    exit 1
+fi
+
 echo "Checking area pre-connect..."
 # the viewer is not a player online: Aston (empty at that point) logs 0 online
 viewer=$($COMPOSE logs server | grep "preconnect: viewer for Godtest" || true)
