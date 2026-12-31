@@ -2267,6 +2267,17 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         ptr += len;
         while (isspace(*ptr)) ptr++;
 
+        if (!strncasecmp(ptr, "group", 5)) { // for tests, demonkind.h
+            int group = 0, level = 0;
+
+            sscanf(ptr + 5, "%d %d", &group, &level);
+            if (!demonkind_choose(group, level)) log_char(cn, LOG_SYSTEM, 0, "There are groups 1 to %d, 0 is as rolled.", demonkind_groups);
+            else if (!group) log_char(cn, LOG_SYSTEM, 0, "Pentagrams you touch call groups as rolled.");
+            else if (!level) log_char(cn, LOG_SYSTEM, 0, "Pentagrams you touch call group %d.", group);
+            else log_char(cn, LOG_SYSTEM, 0, "Pentagrams you touch call group %d, of level %d where they have such demons.", group, level);
+            return 1;
+        }
+
         pentstat_flush(); // the telemetry of the two doesn't mix
         if (!strncasecmp(ptr, "dense", 5)) pents_dense = 1;
         else if (!strncasecmp(ptr, "old", 3)) pents_dense = 0;
