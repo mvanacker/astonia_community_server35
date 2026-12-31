@@ -45,6 +45,9 @@ Checks regeneration out of combat (`src/regen.h`) in the real server: links ever
 
 Needs a finished `make`; `run.sh` skips it otherwise (and fails in CI).
 
+## pents_test.c
+Dense pents in the real server, like `regen_test.c`, with the demons of all three areas on an empty map: the pieces, tiers and rates of what a group carries, groups with their real driver round a fence, round a corner, through a shut door and through a gap, and the step a fireball caster makes to the side for a clear line. The rates come from thousands of groups with a fixed seed, so a failure is never chance. Needs a finished `make`.
+
 ## economy_test.c
 
 Places where gold or items were once doubled or lost (docs/economy.md), in the real server with the real drivers, like `regen_test.c`. The database is a list of the queries that were sent and a few canned answers (`--wrap` on the MySQL functions), so a test can say what must be written at a shutdown, at a login or at a death. One function per problem: add yours when you fix one. Needs a finished `make`.

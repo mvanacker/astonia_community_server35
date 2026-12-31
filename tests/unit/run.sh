@@ -123,6 +123,19 @@ else
     echo "SKIP regeneration out of combat: no finished build here, run make first"
 fi
 
+if make -q server35 runtime/generic/simple_baddy.dll runtime/generic/base.dll runtime/generic/pents.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/pents_test.sh; then
+        echo "FAIL dense pents: drops or finding the way"
+        exit 1
+    fi
+    echo "PASS dense pents: drops and finding the way"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL dense pents: run make first"
+    exit 1
+else
+    echo "SKIP dense pents: no finished build here, run make first"
+fi
+
 if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then
     if ! CC=$CC tests/unit/economy_test.sh; then
         echo "FAIL gold and items: something is doubled or lost"

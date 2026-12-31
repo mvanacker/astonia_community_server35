@@ -1,0 +1,544 @@
+/*
+ * Dense pents (docs/pentagram_quest.md) in the real server: everything the
+ * Makefile links, except the network and the database, on an empty map with
+ * the demons of all three areas (zones/99). What a group carries, how its
+ * demons find their way with their real driver (runtime/generic/pents.dll),
+ * and the step a fireball caster makes to the side for a clear line
+ * (drvlib.c). Built by tests/unit/pents_test.sh, needs a finished `make`.
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <zlib.h>
+
+// pents.c is a library with static functions: this program has its own copy.
+// Its entry points have the same names in every library, so not these.
+#define driver pents_driver
+#define ch_driver pents_ch_driver
+#define it_driver pents_it_driver
+#define ch_died_driver pents_ch_died_driver
+#define ch_respawn_driver pents_ch_respawn_driver
+#include "../../src/pents.c"
+#undef driver
+#undef ch_driver
+#undef it_driver
+#undef ch_died_driver
+#undef ch_respawn_driver
+
+#include "database.h"
+#include "effect.h"
+#include "los.h"
+#include "mem.h"
+#include "notify.h"
+#include "path.h"
+#include "sector.h"
+#include "timer.h"
+
+extern int maxchars, maxitem, maxeffect;
+extern int dlight;
+void tick_char(void);
+int init_container(void);
+int init_prof(void);
+
+static int failures, checks;
+static const char *where = "";
+
+static void check(int ok, const char *what) {
+    checks++;
+    if (ok) return;
+    failures++;
+    printf("FAIL %s: %s\n", where, what);
+}
+
+static int gear_told, item_told;
+void __wrap_tel(const char *event, const char *format, ...) {
+    if (strcmp(event, "pentitem")) return;
+    if (strstr(format, "gear=1")) gear_told++;
+    else item_told++;
+}
+
+// ----- the world -----
+
+static int way[8][2], ways, on_way; // where the player walks to, one after the other
+
+int __real_char_driver(int nr, int type, int cn, int ret, int lastact);
+int __wrap_char_driver(int nr, int type, int cn, int ret, int lastact) {
+    if (type != CDT_DRIVER || !(ch[cn].flags & CF_PLAYER)) return __real_char_driver(nr, type, cn, ret, lastact);
+
+    if (on_way < ways && ch[cn].x == way[on_way][0] && ch[cn].y == way[on_way][1]) on_way++;
+    if (on_way < ways && move_driver(cn, way[on_way][0], way[on_way][1], 0)) return 1;
+    return do_idle(cn, 4);
+}
+
+static void tick(int n) {
+    while (n-- > 0) {
+        ticker++;
+        dlight = 255;
+        tick_timer();
+        tick_char();
+        tick_effect();
+    }
+}
+
+static int spawn(const char *name, int x, int y, unsigned long long flags) {
+    static int serial = 1000;
+    int cn = alloc_char(), v;
+
+    ch[cn].flags = CF_USED | CF_ALIVE | flags;
+    ch[cn].serial = serial++;
+    ch[cn].ID = serial;
+    ch[cn].group = serial;
+    ch[cn].level = 20;
+    ch[cn].speed_mode = SM_NORMAL;
+    snprintf(ch[cn].name, sizeof(ch[cn].name), "%s", name);
+    ch[cn].dir = DX_RIGHTDOWN;
+    for (v = V_WIS; v <= V_STR; v++) ch[cn].value[1][v] = 20;
+    ch[cn].value[1][V_HP] = 30000;
+    ch[cn].value[1][V_MANA] = ch[cn].value[1][V_ENDURANCE] = 100;
+    update_char(cn);
+    ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
+    ch[cn].mana = ch[cn].value[0][V_MANA] * POWERSCALE;
+    ch[cn].endurance = ch[cn].value[0][V_ENDURANCE] * POWERSCALE;
+    ch[cn].regen_ticker = ticker;
+    if (!drop_char(cn, x, y, 0)) {
+        printf("FAIL no room for %s at %d,%d\n", name, x, y);
+        exit(1);
+    }
+    ch[cn].tmpx = x;
+    ch[cn].tmpy = y;
+    return cn;
+}
+
+static void block(int x, int y, unsigned long long flags) {
+    map[x + y * MAXMAP].flags |= flags;
+    reset_los(x, y);
+}
+
+static void begin(const char *name) {
+    int n, next, x, y;
+
+    where = name;
+    ways = on_way = 0;
+    for (n = getfirst_char(); n; n = next) {
+        next = getnext_char(n);
+        remove_destroy_char(n);
+    }
+    for (y = 0; y < MAXMAP; y++) {
+        for (x = 0; x < MAXMAP; x++) {
+            if (!map[x + y * MAXMAP].flags && !map[x + y * MAXMAP].it) continue;
+            if ((n = map[x + y * MAXMAP].it)) {
+                remove_item_map(n);
+                destroy_item(n);
+            }
+            map[x + y * MAXMAP].flags = 0;
+            if (x > 1 && y > 1 && x < MAXMAP - 2 && y < MAXMAP - 2) reset_los(x, y);
+        }
+    }
+    areaID = 4;
+    pents_dense = 1;
+    tick(TICKS);
+}
+
+static int pentagram(int x, int y, int level) {
+    int in = create_item("pentlvl1c");
+
+    it[in].drdata[0] = level;
+    if (!in || !set_item_map(in, x, y)) {
+        printf("FAIL no pentagram at %d,%d\n", x, y);
+        exit(1);
+    }
+    return in;
+}
+
+// ----- the step to the side for a clear line -----
+
+static int stepx, stepy;
+
+// What a fireball caster at 100,100 does about an enemy on the other side of
+// a pillar. The direction of the step is in stepx, stepy.
+static void beside_pillar(int cn, int co) {
+    fight_driver_add_enemy(cn, co, 1, 1);
+    fight_driver_update(cn);
+    ch[co].regen_ticker = ticker;
+    if (!fight_driver_attack_visible(cn, 0) || ch[cn].action != AC_WALK) stepx = stepy = 0;
+    else {
+        stepx = ch[cn].tox - ch[cn].x;
+        stepy = ch[cn].toy - ch[cn].y;
+    }
+}
+
+static int mage_at(int x, int y) {
+    int cn = spawn("Mage", x, y, 0);
+
+    ch[cn].value[1][V_FIRE] = 100;
+    update_char(cn);
+    return cn;
+}
+
+static void side_step(void) {
+    int cn, co, n;
+
+    begin("a pillar in the line of fire, enemy in the north");
+    cn = mage_at(100, 100);
+    co = spawn("Enemy", 100, 90, 0);
+    block(100, 98, MF_MOVEBLOCK);
+    beside_pillar(cn, co);
+    check(stepx == 1 && !stepy, "a step to the right");
+
+    begin("the same in an area with a wall around it, as the pentagrams have");
+    cn = mage_at(100, 100);
+    co = spawn("Enemy", 100, 90, 0);
+    block(100, 98, MF_MOVEBLOCK);
+    for (n = 0; n < MAXMAP; n++) {
+        map[n].flags |= MF_MOVEBLOCK;
+        map[n + MAXMAP].flags |= MF_MOVEBLOCK;
+    }
+    beside_pillar(cn, co);
+    check(stepx == 1 && !stepy, "a step to the right");
+
+    // fire flies over a railing, but nobody can step on it
+    begin("a railing on the right");
+    cn = mage_at(100, 100);
+    co = spawn("Enemy", 100, 90, 0);
+    block(100, 98, MF_MOVEBLOCK);
+    block(101, 100, MF_MOVEBLOCK | MF_FIRETHRU);
+    beside_pillar(cn, co);
+    check(stepx == -1 && !stepy, "a step to the left");
+
+    begin("a railing below, enemy in the east");
+    cn = mage_at(100, 100);
+    co = spawn("Enemy", 110, 100, 0);
+    block(102, 100, MF_MOVEBLOCK);
+    block(100, 101, MF_MOVEBLOCK | MF_FIRETHRU);
+    beside_pillar(cn, co);
+    check(!stepx && stepy == -1, "a step up");
+
+    begin("railings on both sides");
+    cn = mage_at(100, 100);
+    co = spawn("Enemy", 100, 90, 0);
+    block(100, 98, MF_MOVEBLOCK);
+    block(101, 100, MF_MOVEBLOCK | MF_FIRETHRU);
+    block(99, 100, MF_MOVEBLOCK | MF_FIRETHRU);
+    beside_pillar(cn, co);
+    check(stepx || stepy, "he does something else");
+}
+
+// ----- what they carry -----
+
+static int stone[3], gear[3];
+
+static int is_one_of(int in, const int *list, int cnt) {
+    int n;
+
+    for (n = 0; n < cnt; n++)
+        if (it[in].ID == it[list[n]].ID) return 1;
+    return 0;
+}
+
+// not one of 3.5's rings, capes, belts, amulets and boots
+static int other_slot(int in) {
+    return (it[in].flags & (IF_WNHEAD | IF_WNARMS | IF_WNLHAND | IF_WNRHAND | IF_WNBODY | IF_WNLEGS)) && !(it[in].flags & (IF_WNRRING | IF_WNLRING));
+}
+
+static int worn_at(int in) {
+    return (it[in].flags & IF_WEAR) != 0;
+}
+
+static int mod(int in, int v) {
+    int n;
+
+    for (n = 0; n < MAXMOD; n++)
+        if (it[in].mod_index[n] == v) return it[in].mod_value[n];
+    return 0;
+}
+
+static struct drops {
+    int demons, stones, magic, other, gear, potions, by_others;
+} got;
+
+// calls n groups and counts what they carry
+static void call_groups(int in, int level, int groups) {
+    int n, m, slot, co, item;
+
+    memset(&got, 0, sizeof(got));
+    while (groups-- > 0) {
+        pent_call(in, level);
+        for (n = 0; n < DEMONKIND_GROUP; n++) {
+            if (!(co = pent_demon(in, n))) continue;
+            got.demons++;
+            for (slot = 30, m = 0; slot < INVENTORYSIZE; slot++) {
+                if (!(item = ch[co].item[slot])) continue;
+                m++;
+                if (is_one_of(item, stone, 3)) got.stones++;
+                else if (is_one_of(item, gear, 3)) got.gear++;
+                else if (it[item].ID == IID_GENERIC_SPECIAL) {
+                    got.magic++;
+                    if (other_slot(item)) got.other++;
+                } else got.potions++;
+            }
+            if (n && m) got.by_others++;
+            remove_destroy_char(co);
+        }
+    }
+}
+
+static int between(int value, int low, int high) {
+    return value >= low && value <= high;
+}
+
+static int empty_pack(int co) {
+    int n, in, cnt = 0;
+
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (!(in = ch[co].item[n])) continue;
+        remove_item_char(in);
+        destroy_item(in);
+        cnt++;
+    }
+    return cnt;
+}
+
+static void drops(void) {
+    static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "cape", "boots"};
+    static const char *const weapon[] = {"sword", "twohanded", "dagger", "staff"}, *const metal[] = {"sleeves", "leggings", "helmet", "armor"};
+    static const int levels[] = {7, 9, 10, 38, 39, 66, 70, 71, 102}, sets[] = {1, 1, 1, 1, 2, 2, 2, 3, 3}, tiers[] = {1, 1, 2, 6, 6, 10, 10, 10, 10};
+    char name[200];
+    int in, co, n, m, k, item, set, seen, value, ok, replaced, other, tries;
+
+    begin("demon armor");
+    for (set = 1; set <= 3; set++) {
+        for (n = 0; n < ARRAYSIZE(piece); n++) {
+            snprintf(name, sizeof(name), "demon_%s%d", piece[n], set);
+            item = create_item(name);
+            check(item && worn_at(item) && (it[item].flags & IF_NOENHANCE) && it[item].ID != IID_GENERIC_SPECIAL, name);
+            if (item) destroy_item(item);
+        }
+        snprintf(name, sizeof(name), "demon_armor%d", set);
+        gear[set - 1] = create_item(name);
+        snprintf(name, sizeof(name), "alc_stone%d", set);
+        stone[set - 1] = create_item(name);
+    }
+    for (n = 0; n < ARRAYSIZE(levels); n++) {
+        for (k = seen = 0, ok = 1; k < 400; k++) {
+            item = pent_gear(levels[n]);
+            if (!item || it[item].ID != it[gear[sets[n] - 1]].ID) ok = 0;
+            for (m = 0; item && m < 12; m++)
+                if (worn_at(item) && (it[item].flags & (IF_WNHEAD << m))) seen |= 1 << m;
+            if (item) destroy_item(item);
+        }
+        snprintf(name, sizeof(name), "a level %d demon carries set %d", levels[n], sets[n]);
+        check(ok, name);
+        for (m = k = 0; m < 12; m++) k += (seen >> m) & 1;
+        check(k >= 6, "all its places on the body, head to feet");
+    }
+
+    begin("any slot");
+    co = spawn("Demon", 100, 100, 0);
+    for (n = 0; n < ARRAYSIZE(levels); n++) {
+        ch[co].level = levels[n];
+        check(demonkind_tier(levels[n]) == tiers[n], "tier by level");
+        for (replaced = other = seen = tries = 0, ok = 1; tries < 2000; tries++) {
+            item = ch[co].item[30] = create_special_item_any(1, 10000);
+            if (!item) break;
+            it[item].carried = co;
+            k = it[item].serial;
+            pent_loot(co);
+            item = ch[co].item[30];
+            if (it[item].carried != co || it[item].ID != IID_GENERIC_SPECIAL || !worn_at(item)) ok = 0;
+            if (it[item].serial != k) {
+                replaced++;
+                other += other_slot(item);
+                for (m = 0; m < 4; m++) {
+                    snprintf(name, sizeof(name), "%s%dq3", weapon[m], tiers[n]);
+                    in = create_item(name);
+                    if (mod(item, V_WEAPON) && mod(item, V_WEAPON) == mod(in, V_WEAPON)) seen |= 1;
+                    destroy_item(in);
+                    snprintf(name, sizeof(name), "%s%dq3", metal[m], tiers[n]);
+                    in = create_item(name);
+                    if (mod(item, V_ARMOR) && mod(item, V_ARMOR) == mod(in, V_ARMOR)) seen |= 2;
+                    destroy_item(in);
+                }
+            }
+            empty_pack(co);
+        }
+        check(tries == 2000 && ok, "every one is a magic item to wear, in his pack");
+        snprintf(name, sizeof(name), "level %d: 1 in 4 is a new one (%d of 2000)", levels[n], replaced);
+        check(between(replaced, 420, 580), name);
+        snprintf(name, sizeof(name), "level %d: 14 in 21 of them for another place than 3.5's (%d of %d)", levels[n], other, replaced);
+        check(between(other * 100, replaced * 56, replaced * 77), name);
+        snprintf(name, sizeof(name), "level %d: weapons and armor of tier %d", levels[n], tiers[n]);
+        check(seen == 3, name);
+    }
+
+    begin("how often");
+    co = spawn("Demon", 100, 100, 0);
+    ch[co].level = 50;
+    gear_told = item_told = value = 0;
+    for (n = 0; n < 400000; n++) {
+        pent_loot(co);
+        if (ch[co].item[30]) value += empty_pack(co);
+    }
+    snprintf(name, sizeof(name), "demon armor 1 in 2,000 (%d of 400,000 groups)", value);
+    check(between(value, 150, 250), name);
+    check(gear_told == value && !item_told, "every piece is in the telemetry");
+    remove_destroy_char(co);
+
+    in = pentagram(100, 100, 1);
+    call_groups(in, 5, 6000);
+    snprintf(name, sizeof(name), "6,000 groups are 2.95 demons each (%d)", got.demons);
+    check(between(got.demons, 17200, 18200), name);
+    check(!got.by_others, "only the first of a group carries anything");
+    snprintf(name, sizeof(name), "stones 7%% (%d), magic items 1 in 50 with potions (%d and %d), %d for another place", got.stones, got.magic, got.potions, got.other);
+    check(between(got.stones, 340, 500) && between(got.magic + got.potions, 80, 165) && got.magic && got.other, name);
+
+    pents_dense = 0;
+    call_groups(in, 5, 6000);
+    snprintf(name, sizeof(name), "the same number with /pents old: %d demons, %d stones, %d magic items, %d potions, %d demon armor", got.demons, got.stones, got.magic, got.potions, got.gear);
+    check(got.demons == 6000 && between(got.stones, 340, 500) && between(got.magic + got.potions, 80, 165) && !got.other && !got.gear, name);
+}
+
+// ----- finding their way -----
+
+static int member[DEMONKIND_GROUP], demons;
+
+static void call_kinds(int in, int nr, int k1, int k2, int k3) {
+    const int kind[3] = {k1, k2, k3};
+    int n, co;
+
+    for (n = demons = 0; n < 3; n++) {
+        if (kind[n] == DEMONKIND_NONE) continue;
+        if (!(co = pent_spawn(in, nr, kind[n], demons))) {
+            check(0, "there is room for the group");
+            return;
+        }
+        member[demons++] = co;
+    }
+    demonkind_mates(member, demons);
+}
+
+static int walled; // times a demon stood in a wall
+
+// Ticks until all of them stood beside the player, -1:
+// not all did in time.
+static int all_at(int cn, int limit) {
+    int n, t, there = 0;
+
+    for (t = 1; t <= limit; t++) {
+        tick(1);
+        ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
+        for (n = 0; n < demons; n++) {
+            if (map[ch[member[n]].x + ch[member[n]].y * MAXMAP].flags & MF_MOVEBLOCK) walled++;
+            if (abs(ch[member[n]].x - ch[cn].x) + abs(ch[member[n]].y - ch[cn].y) == 1) there |= 1 << n;
+        }
+        if (there == (1 << demons) - 1) return t;
+    }
+    for (n = 0; n < demons; n++) printf("FAIL %s: demon %d is at %d,%d, the player at %d,%d\n", where, n, ch[member[n]].x, ch[member[n]].y, ch[cn].x, ch[cn].y);
+    return -1;
+}
+
+static void walk_way(int cn, int limit) {
+    while (on_way < ways && limit-- > 0) {
+        tick(1);
+        ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
+    }
+    check(on_way == ways, "the player got to where he went");
+}
+
+static void find_the_way(void) {
+    int cn, in, door, n, t;
+    char text[120];
+
+    walled = 0;
+    begin("three small ones, round a fence they see him over");
+    in = pentagram(30, 100, 5);
+    for (n = 90; n <= 110; n++) block(35, n, MF_MOVEBLOCK);
+    cn = spawn("Player", 40, 100, CF_PLAYER | CF_WARRIOR);
+    call_kinds(in, 15, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL);
+    t = all_at(cn, 20 * TICKS);
+    snprintf(text, sizeof(text), "all beside him in 20 seconds (%d ticks)", t);
+    check(t > 0, text);
+
+    begin("three small ones, after him round the corner of a wall");
+    in = pentagram(24, 100, 5);
+    for (n = 90; n <= 130; n++) block(35, n, MF_MOVEBLOCK | MF_SIGHTBLOCK);
+    cn = spawn("Player", 32, 100, CF_PLAYER | CF_WARRIOR);
+    call_kinds(in, 15, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL);
+    way[0][0] = 34, way[0][1] = 88;
+    way[1][0] = 38, way[1][1] = 89;
+    way[2][0] = 40, way[2][1] = 105;
+    ways = 3;
+    walk_way(cn, 30 * TICKS);
+    t = all_at(cn, 10 * TICKS);
+    snprintf(text, sizeof(text), "all beside him behind the wall (%d ticks after he stopped)", t);
+    check(t > 0, text);
+
+    begin("three small ones, through the door he shut behind him");
+    in = pentagram(24, 100, 5);
+    for (n = 1; n < MAXMAP - 1; n++)
+        if (n != 100) block(35, n, MF_MOVEBLOCK | MF_SIGHTBLOCK);
+    door = create_item("grave_large_door_ds");
+    check(door && set_item_map(door, 35, 100), "there is a door");
+    map[35 + 100 * MAXMAP].flags |= MF_DOOR;
+    reset_los(35, 100);
+    cn = spawn("Player", 33, 100, CF_PLAYER | CF_WARRIOR);
+    call_kinds(in, 15, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL);
+    way[0][0] = 37, way[0][1] = 100;
+    ways = 1;
+    walk_way(cn, 10 * TICKS);
+    check(it[door].drdata[0], "he opened it");
+    item_driver(IDR_DOOR, door, cn);
+    for (n = t = 0; n < demons; n++) t += ch[member[n]].x < 35;
+    check(!it[door].drdata[0] && t == demons, "it is shut before any of them is through");
+    t = all_at(cn, 20 * TICKS);
+    snprintf(text, sizeof(text), "all beside him behind the door (%d ticks)", t);
+    check(t > 0, text);
+
+    begin("a big and a small one together, through a gap");
+    in = pentagram(30, 100, 5);
+    for (n = 1; n < MAXMAP - 1; n++)
+        if (n != 100) {
+            block(35, n, MF_MOVEBLOCK);
+            block(36, n, MF_MOVEBLOCK);
+            block(37, n, MF_MOVEBLOCK);
+        }
+    cn = spawn("Player", 42, 106, CF_PLAYER | CF_WARRIOR);
+    call_kinds(in, 15, DEMONKIND_BIG, DEMONKIND_SMALL, DEMONKIND_NONE);
+    t = all_at(cn, 20 * TICKS);
+    snprintf(text, sizeof(text), "both beside him in 20 seconds (%d ticks)", t);
+    check(t > 0, text);
+
+    begin("a big and a small one together, round a fence");
+    in = pentagram(30, 100, 5);
+    for (n = 94; n <= 106; n++) block(35, n, MF_MOVEBLOCK);
+    cn = spawn("Player", 40, 100, CF_PLAYER | CF_WARRIOR);
+    call_kinds(in, 15, DEMONKIND_BIG, DEMONKIND_SMALL, DEMONKIND_NONE);
+    t = all_at(cn, 25 * TICKS);
+    snprintf(text, sizeof(text), "both beside him in 25 seconds (%d ticks)", t);
+    check(t > 0, text);
+
+    where = "all of them";
+    check(!walled, "nobody ever stood in a wall");
+}
+
+int main(void) {
+    maxchars = 384;
+    maxitem = 20480;
+    maxeffect = 1024;
+    areaID = 99;
+    areaM = 1;
+    srand(1);
+    ticker = 100000;
+
+    if (!init_mem() || !init_prof() || !init_log() || !init_sector() || !init_los() || !init_timer() || !init_notify() || !init_create() || !init_lib() || !init_path() || !init_effect() || !init_container()) {
+        printf("FAIL the world didn't start\n");
+        return 1;
+    }
+
+    side_step();
+    drops();
+    find_the_way();
+
+    printf("dense pents: %d of %d checks passed\n", checks - failures, checks);
+    return failures != 0;
+}

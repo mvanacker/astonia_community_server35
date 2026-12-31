@@ -60,7 +60,7 @@ jobs:
     # database, then log a scripted client in, walk, drop and pick up an item,
     # and check the changes survive logging out and back in.
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Check out code
