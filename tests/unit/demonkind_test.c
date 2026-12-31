@@ -97,6 +97,7 @@ int main(void) {
         for (k = 0; k < DEMONKIND_GROUP; k++) seen[demonkind_group[n].kind[k]]++;
     }
     expect("weights add up to 100", roll, 100);
+    expect("no pentagram calls a lord", seen[DEMONKIND_LORD], 0);
     for (k = 1; k < DEMONKIND_ICE; k++) expect("every kind comes", seen[k] > 0, 1);
     expect("first roll", demonkind_pick(0) == demonkind_group, 1);
     expect("last roll", demonkind_pick(99) == demonkind_group + demonkind_groups - 1, 1);

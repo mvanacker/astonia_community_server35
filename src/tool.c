@@ -814,58 +814,6 @@ int look_item(int cn, struct item *in, int slot) {
     return 1;
 }
 
-static char *rankname[] = {
-    "nobody", //0
-    "Private", //1
-    "Private First Class", //2
-    "Lance Corporal", //3
-    "Corporal", //4
-    "Sergeant", //5	lvl 30
-    "Staff Sergeant", //6
-    "Master Sergeant", //7
-    "First Sergeant", //8	lvl 45
-    "Sergeant Major", //9
-    "Second Lieutenant", //10	lvl 55
-    "First Lieutenant", //11
-    "Captain", //12
-    "Major", //13
-    "Lieutenant Colonel", //14
-    "Colonel", //15
-    "Brigadier General", //16
-    "Major General", //17
-    "Lieutenant General", //18
-    "General", //19
-    "Field Marshal", //20 	lvl 105
-    "Knight of Astonia", //21
-    "Baron of Astonia", //22
-    "Earl of Astonia", //23
-    "Warlord of Astonia", //24	lvl 125
-    // Astonia 4: titles only, no rule counts them (ARMY_RANK_RULES)
-    "High Warlord of Astonia", //25	15,625 points
-    "Demon Hunter", //26
-    "Demon Slayer", //27
-    "Demon Bane", //28
-    "Scourge of Demons", //29
-    "Terror of Demons", //30	27,000
-    "Warden of the Earth Pentagrams", //31
-    "Warden of the Fire Pentagrams", //32
-    "Warden of the Ice Pentagrams", //33
-    "Master of the Pentagrams", //34
-    "Shield of Cameron", //35	42,875
-    "Shield of Aston", //36
-    "Shield of Exkordon", //37
-    "Shield of Brannington", //38
-    "Shield of Astonia", //39
-    "Sword of Astonia", //40	64,000
-    "Guardian of the Realm", //41
-    "Champion of the Realm", //42
-    "Hero of the Realm", //43
-    "Legend of the Realm", //44
-    "Champion of Ishtar", //45	91,125
-    "Hand of Ishtar" //46	97,336
-};
-_Static_assert(ARRAYSIZE(rankname) == ARMY_RANKS + 1, "every army rank needs a name (mission.h)");
-
 struct rank_ppd {
     int army_rank;
 };
@@ -967,7 +915,7 @@ int get_army_rank_full(int cn) {
 }
 
 char *get_army_rank_string(int cn) {
-    return rankname[get_army_rank_full(cn)];
+    return (char *)army_rank_name(get_army_rank_full(cn));
 }
 
 int bigdir(int dir) {
