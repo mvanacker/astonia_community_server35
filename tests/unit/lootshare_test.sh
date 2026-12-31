@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Build and run lootshare_test.c with the real code round a monster's death.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+CC=${CC:-gcc}
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+
+FLAGS="-m32 -O2 -fno-strict-aliasing -Isrc -ffunction-sections -fdata-sections"
+$CC $FLAGS -Wall -Werror -Wno-pointer-sign -c -o "$dir/lootshare_test.o" tests/unit/lootshare_test.c
+for f in lootshare lootrule container death do act expire killshare combat; do
+    $CC $FLAGS -w -c -o "$dir/$f.o" "src/$f.c"
+done
+# Whatever the test doesn't reach stays unresolved on purpose; calling it crashes.
+$CC -m32 -no-pie -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all -o "$dir/lootshare_test" "$dir"/*.o -lm
+"$dir/lootshare_test"

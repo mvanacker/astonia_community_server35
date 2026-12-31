@@ -31,6 +31,7 @@
 #define EXT_SV_COMBAT 7 // is the player in combat, which stops regeneration (regen.h)
 #define EXT_SV_RECOVERY 11 // destroyed items that can be taken back (recovery.h)
 #define EXT_SV_PARTY 10 // the party: members, their state, invitations (party.h)
+#define EXT_SV_LOOTSHARE 12 // bodies with loot for each member of the party (lootshare.h, sent by looting.c)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed

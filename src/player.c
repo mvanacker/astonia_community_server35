@@ -2619,7 +2619,7 @@ static void player_stats(int nr) {
     if (!player_stats_items(cn, nr)) return;
     if (!player_stats_prof(cn, nr)) return;
 
-    if ((in = ch[cn].con_in) && (ct = it[in].content)) {
+    if ((in = ch[cn].con_in) && (ct = container_for(cn, in))) {
 
         if (!player_stats_container(cn, nr, in, ct)) return;
 
