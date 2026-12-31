@@ -742,7 +742,7 @@ int questlog_exp(int cn, int qnr) {
 
 // The quests of a series share one state, so only one of them can be open.
 int questlog_can_reopen(int cn, int qnr) {
-    static const int series[][4] = {{1, 2, 3, 4}, {7, 8, 7, 8}, {10, 11, 12, 12}};
+    static const int series[][4] = {{1, 2, 3, 4}, {7, 8, 7, 8}, {10, 11, 12, 12}, {35, 36, 37, 37}, {41, 42, 43, 43}, {45, 46, 45, 46}};
     struct quest *quest;
     int n, i, member;
 

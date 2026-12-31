@@ -32,6 +32,7 @@
 #include "poison.h"
 #include "sector.h"
 #include "arkhata.h"
+#include "dialogue.h"
 #include "econ.h"
 
 // library helper functions needed for init
@@ -229,12 +230,12 @@ void rammy_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -383,7 +384,7 @@ void rammy_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -485,12 +486,12 @@ void jaz_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -571,7 +572,7 @@ void jaz_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -733,12 +734,12 @@ void fiona_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -850,7 +851,7 @@ void fiona_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1168,12 +1169,12 @@ void ramin_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1284,7 +1285,7 @@ void ramin_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1462,12 +1463,12 @@ void arkhatamonk_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1703,7 +1704,7 @@ void arkhatamonk_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1845,12 +1846,12 @@ void captain_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1934,7 +1935,7 @@ void captain_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2030,12 +2031,12 @@ void judge_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2118,7 +2119,7 @@ void judge_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2465,12 +2466,12 @@ void jada_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2513,8 +2514,13 @@ void jada_driver(int cn, int ret, int lastact) {
                     break;
                 case 4:
                     break; // waiting for blade
-                case 5:
-                    break; // got blade, all done
+                case 5: // got blade
+                    say(cn, "Strange. Thou hast carried it all the way up here and not cut thyself once. This was made to open something, %s, not to cut. And there is a name on the hilt: Cerasa.", ch[co].name);
+                    ppd->jada_state++;
+                    didsay = 1;
+                    break;
+                case 6:
+                    break; // all done
                 }
                 if (didsay) {
                     dat->last_talk = ticker;
@@ -2530,7 +2536,7 @@ void jada_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2617,12 +2623,12 @@ void potmaker_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2677,7 +2683,7 @@ void potmaker_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2767,12 +2773,12 @@ void hunter_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2856,7 +2862,7 @@ void hunter_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2944,12 +2950,12 @@ void thaipan_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3029,7 +3035,7 @@ void thaipan_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3103,8 +3109,6 @@ void thaipan_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
-#define CLERKTIME (60 * 15)
-
 void clerk_driver(int cn, int ret, int lastact) {
     struct std_npc_driver_data *dat;
     struct arkhata_ppd *ppd;
@@ -3136,12 +3140,12 @@ void clerk_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3178,7 +3182,7 @@ void clerk_driver(int cn, int ret, int lastact) {
                     didsay = 1;
                     break;
                 case 3:
-                    say(cn, "Are thou able to find these traitors in time? Thou will have three hours (Astonia time)! Say \260c04Aye\260c0 when thou are ready!");
+                    say(cn, "Are thou able to find these traitors in time? Thou will have three hours (Astonia time)! Say \260c4Aye\260c0 when thou are ready!");
                     ppd->clerk_state++;
                     didsay = 1;
                     break;
@@ -3208,7 +3212,7 @@ void clerk_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3264,6 +3268,7 @@ void clerk_driver(int cn, int ret, int lastact) {
                     if (ppd->clerk_bits == (1 | 2 | 4)) {
                         say(cn, "Thou have done a great job. Now the transport will be safe, thank thee.");
                         questlog_done(co, 76);
+                        ppd->clerk_state = 6;
                     } else say(cn, "Oh there might be hope after all then.");
 
                     // let it vanish, then
@@ -3275,6 +3280,7 @@ void clerk_driver(int cn, int ret, int lastact) {
                     if (ppd->clerk_bits == (1 | 2 | 4)) {
                         say(cn, "Thou have done a great job, Now the transport will be safe, thank thee.");
                         questlog_done(co, 76);
+                        ppd->clerk_state = 6;
                     } else say(cn, "Oh there might be hope after all then.");
 
                     // let it vanish, then
@@ -3345,12 +3351,12 @@ void trainer_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3428,7 +3434,7 @@ void trainer_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3513,12 +3519,12 @@ void kidnappee_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3595,7 +3601,7 @@ void kidnappee_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -3671,12 +3677,12 @@ void krenach_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }

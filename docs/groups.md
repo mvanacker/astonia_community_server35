@@ -55,7 +55,7 @@ The total is what the same number of fighters would get, never more, and healers
 
 ## Governor missions
 
-A demon counts for one mission, in a party too, so six members don't finish six missions with the kills for one. If the player who did most of the damage is in a party, its members take turns: next is the one whose last turn is longest ago among those who get exp for the kill (near, not idle, the 10 levels), and whose mission still needs demons of that level. So healers finish missions too. If nobody's mission fits, or without a party, it stays with who did most of the damage. Silver missions are not shared: only the wall someone digs himself counts. Code: `killshare_mission()`.
+A demon counts for one mission, in a party too, so six members don't finish six missions with the kills for one. If the player who did most of the damage is in a party, its members take turns: next is the one whose last turn is longest ago among those who get exp for the kill (near, not idle, the 10 levels), and whose mission still needs demons of that level. So healers finish missions too. If nobody's mission fits, or without a party, it stays with who did most of the damage. Silver missions are not shared: only the wall someone digs himself counts. Code: `killshare_mission()`. The demon lord at the end hunts and pays the player whose mission it was (`docs/pentagram_quest.md`).
 
 ## Fighting each other
 

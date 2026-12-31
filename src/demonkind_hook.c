@@ -61,7 +61,7 @@ void demonkind_mates(const int *cn, int cnt) {
 }
 
 static struct demonkind_data *data_of(int cn) {
-    if (ch[cn].driver != CDR_PENTER) return NULL;
+    if (ch[cn].driver != CDR_PENTER && ch[cn].driver != CDR_MISSIONLORD) return NULL;
     return get_data(cn, DRD_DEMONKIND, sizeof(struct demonkind_data));
 }
 
