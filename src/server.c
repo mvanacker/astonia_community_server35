@@ -44,6 +44,7 @@
 #include "club.h"
 #include "version.h"
 #include "config.h"
+#include "demonkind.h"
 #include "econ.h"
 
 unsigned long long rdtsc(void);
@@ -157,6 +158,7 @@ void shutdown_save(void) {
 int main(int argc, char *args[]) {
     int n, c;
     unsigned long long prof, start, end;
+    long long began;
     // The process title (shown by ps) is written over the argument strings,
     // which lie back to back in memory: never write past the last one.
     size_t title_size = args[argc - 1] + strlen(args[argc - 1]) + 1 - args[0];
@@ -219,6 +221,7 @@ int main(int argc, char *args[]) {
     if (!areaID) areaID = 1;
     if (!areaM) areaM = 1;
     if (!serverID) serverID = 1;
+    pents_dense = config_data.dense_pents != 0;
 
     // set character number limit depending on area
     switch (areaID) {
@@ -232,7 +235,7 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // aston
     case 4:
-        maxchars = 1024;
+        maxchars = 2048; // 652 pentagrams call 2.95 demons each (demonkind.c), and 32 from the map
         break; // epents
     case 5:
         maxchars = 768;
@@ -241,13 +244,13 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // earth UG
     case 7:
-        maxchars = 1024;
+        maxchars = 1760; // 535 pentagrams
         break; // fire pents
     case 8:
         maxchars = 384;
         break; // fire UG
     case 9:
-        maxchars = 1024;
+        maxchars = 1600; // 486 pentagrams
         break; // ice pents
     case 10:
         maxchars = 512;
@@ -393,6 +396,7 @@ int main(int argc, char *args[]) {
     while (!quit) {
         snprintf(args[0], title_size, "./server35 -a %2d -m %2d -i %d # %3d on %5.2f%% load %5.2fM memory (busy)", areaID, areaM, serverID, online, (10000 - server_idle) / 100.0, mem_usage / 1024.0 / 1024.0);
         start = rdtsc();
+        began = timel();
         lock_server();
 
         time_now = time(NULL);
@@ -415,6 +419,7 @@ int main(int argc, char *args[]) {
         tick_club();
         prof_stop(39, prof);
         tel_tick();
+        pentstat_tick(); // Astonia 4: what died in the pentagram areas
         preconnect_tick(); // Astonia 4: exit hints and viewers
         party_tick(); // Astonia 4: parties
         // logins first (an area change is a login): take in new connections
@@ -480,6 +485,7 @@ int main(int argc, char *args[]) {
         }
 
         unlock_server();
+        tel_work(timel() - began);
 
         snprintf(args[0], title_size, "./server35 -a %2d -m %2d -i %d # %3d on %5.2f%% load %5.2fM memory (idle)", areaID, areaM, serverID, online, (10000 - server_idle) / 100.0, mem_usage / 1024.0 / 1024.0);
 

@@ -20,7 +20,7 @@
 #ifndef SAVE_H
 #define SAVE_H
 
-#define SAVE_VERSION 2 // layout written by this server
+#define SAVE_VERSION 3 // layout written by this server
 #define SAVE_ITEM_VERSION 1 // oldest version whose struct item is still today's (graves hold only items)
 #define SAVE_CHAR_SIZE 1028 // sizeof(struct character) at SAVE_VERSION, 32-bit build
 #define SAVE_ITEM_SIZE 252 // sizeof(struct item) at SAVE_VERSION, 32-bit build
