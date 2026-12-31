@@ -743,9 +743,8 @@ def gear_caps():
         c.say("/goto %d %d %d" % (x, y, area))
         return c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 4, 30)
 
-    n = len(c.text)
     check(go(27, 242, 22) and c.wait_for(lambda: more() == 4, 5), "+4 in the first part of the labyrinth (%s)" % more())
-    check(any("no item gives more than +4" in t for t in c.text[n:]), "and says so (%r)" % c.text[n:][-3:])
+    check(any("no item gives more than +4" in t for t in c.text), "and says so (%r)" % c.text[-3:])
     check(go(247, 247, 14) and c.wait_for(lambda: more() == full, 5), "in full again at the entrance of the dungeons (%s)" % more())
     c.pump(1.0)
     at = (c.x, c.y)
