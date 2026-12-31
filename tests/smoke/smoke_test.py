@@ -2333,6 +2333,21 @@ def crash():
             c.swap(next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items))
             until(lambda: c.citem is None)
 
+    def make_room(c):
+        """Throws things away until three places are free: a backpack may be full of loot by now."""
+        full = lambda: [s for s in range(BACKPACK_FIRST_SLOT, 70) if s in c.items]
+        for slot in full()[::-1]:
+            if len(full()) <= 70 - BACKPACK_FIRST_SLOT - 3:
+                break
+            if not c.citem:
+                c.swap(slot)
+                until(lambda: c.citem is not None)
+            c.junk()
+            if not until(lambda: c.citem is None, 3):
+                c.swap(slot)  # some things can't be thrown away
+                until(lambda: c.citem is None)
+        require(len(full()) < 70 - BACKPACK_FIRST_SLOT, "%s has room in his backpack (%d things)" % (c.name.decode(), len(full())))
+
     def things(c):
         return sorted(i[0] for s, i in c.items.items() if s < 12 or s >= BACKPACK_FIRST_SLOT) + ([c.citem[0]] if c.citem else [])
 
@@ -2344,6 +2359,7 @@ def crash():
     god.say("/goto %d %d %s" % (a.x + 1, a.y, area))
     until(lambda: god.find_character("Fighttest") and a.find_character("Godtest"), 15)
     for c in both:
+        make_room(c)
         hold(c)
     god.say("/ggold 50")
     god.say("/create sword1q3")
