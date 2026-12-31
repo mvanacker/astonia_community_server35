@@ -440,6 +440,23 @@ def free_slot(c):
     return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items)
 
 
+def drop_beside(c, others=()):
+    """Drops the item on the cursor onto a free tile next to c, returns which one or None."""
+    for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        x, y = c.x + dx, c.y + dy
+        t = c.tile(x, y) or {}
+        if not t.get("gsprite") or t["isprite"] or t["cn"]:
+            continue
+        c.drop(x, y)
+        end = time.time() + 3
+        while time.time() < end:
+            for o in (c, *others):
+                o.pump(0.03)
+            if c.citem is None:
+                return x, y
+    return None
+
+
 def binding():
     """Gear bound to an account (src/bond.c, docs/binding.md): a ring goes
     from hand to hand until Fighttest enhances it. From then on another
@@ -533,9 +550,11 @@ def binding():
     check(give(a, alt, "Healtest") and give(alt, a, "Fighttest"), "but to one's own character and back")
 
     # on the ground, between them
-    x, y = 126, 183
-    a.drop(x, y)
-    check(until(lambda: a.citem is None), "it can be dropped")
+    until(lambda: False, 1.0)
+    at = drop_beside(a, (god, alt, other))
+    if not check(at, "it can be dropped (from %s)" % ((a.x, a.y),)):
+        return
+    x, y = at
     until(lambda: False, 1.0)
     n = len(other.text)
     other.take(x, y)
