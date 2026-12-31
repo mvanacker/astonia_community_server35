@@ -265,7 +265,7 @@ def missions():
     ask("silver", "I need silver, Godtest, dug by yourself in the level")
     ask("level 90", "You can dig in these parts of the Mine for me")
     ask("75 silver level 20", "I don't have a mission for 75 units of silver")
-    ask("200 silver level 20", "dig 200 units of silver in the level 20 part of the Mine. You have dug 0, 200 to go")
+    ask("300 silver level 20", "dig 300 units of silver in the level 20 part of the Mine. You have dug 0, 300 to go")
     goto(234, 202, 12)
     g.say("/immortal")
     g.text.clear()
@@ -308,7 +308,7 @@ def missions():
     g.say("/immortal")
     goto(169, 174, 3)
     if dug:
-        ask("end", "%d of 200 units of silver dug: that is %d experience and 0 military points" % (dug[0], dug[0] * 5))
+        ask("end", "%d of 300 units of silver dug: that is %d experience and 0 military points" % (dug[0], dug[0] * 20 // 3))
     else:
         ask("end", "You haven't dug any of it")
 
@@ -325,7 +325,7 @@ def missions():
         check(labels == list(choices) and text in page["text"], "governor's window, '%s': %s (got %r)" % (word, ", ".join(choices), page))
 
     if check(page and page["kind"] == "page" and [c["label"] for c in page["choices"]] == ["Mission", "Farewell."], "the governor has a window (%r)" % page):
-        pick("Mission", "8 military points for a hundred" if not dug else "8 military points for 400", *(["How many", "Level", "Silver"] if not dug else ["How much", "Level", "Demons"]), "Farewell.")
+        pick("Mission", "8 military points for a hundred" if not dug else "8 military points for 300", *(["How many", "Level", "Silver"] if not dug else ["How much", "Level", "Demons"]), "Farewell.")
         if dug:
             pick("Demons", "8 military points for a hundred", "How many", "Level", "Silver", "Farewell.")
         pick("Level", "demons from level 20 to 40", "Very easy", "Normal", "Hard", "Insane")
@@ -661,6 +661,70 @@ def parties():
         c.close()
 
 
+def mission_lord():
+    """The last demon of a mission brings the demon lord (src/missionlord.c): he
+    comes to the player, marks the ground he stands on, and pays when slain."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    old_mission("Godtest", points=1000, level=20, total=50, left=1)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    g.say("/immortal")
+
+    def goto(x, y, area):
+        g.say("/goto %d %d %d" % (x, y, area))
+        g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
+        g.pump(1.0)
+
+    heard = lambda what: any(what in t for t in g.text)
+    alive = lambda cn: [c for c in g.characters() if c["cn"] == cn and c["health"]]
+    lord = lambda: next((c for c in g.characters() if c["name"] == "Earth Demon Lord"), None)
+
+    end = time.time() + 240
+    while not heard("You solved your mission") and time.time() < end:
+        for x, y in ((153, 70), (174, 70), (142, 77), (131, 78), (188, 81), (163, 82), (170, 83), (183, 90)):
+            goto(x, y, 4)
+            near = [c for c in g.characters() if c["name"] == "Demon" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 8]
+            near.sort(key=lambda c: c["level"] != 20)
+            stay = time.time() + 45
+            while near and not heard("You solved your mission") and time.time() < stay:  # a group counts with its last
+                cn = near[0]["cn"]
+                g.attack(cn)
+                g.wait_for(lambda: heard("You solved your mission") or not alive(cn), 20)
+                g.pump(0.3)
+                near = [c for c in g.characters() if c["name"] == "Demon" and c["level"] == 20 and c["health"]]
+            if heard("You solved your mission") or time.time() > end:
+                break
+    require(heard("You solved your mission"), "the last demon of the mission is slain (got %r)" % g.text[-5:])
+    check(g.wait_for(lambda: heard("A lord of the demons has come for you"), 15), "his lord comes (got %r)" % g.text[-5:])
+    require(g.wait_for(lambda: lord() is not None, 10), "and is seen: %r" % g.characters())
+    cn = lord()["cn"]
+    check(lord()["level"] == 20, "a lord of the mission's level (%s)" % lord()["level"])
+
+    marked = lambda: [i for i in g.intents() if i["attacker"] == cn and i["marks"]]
+    require(g.wait_for(marked, 30), "he marks the ground")
+    i = marked()[0]
+    check(i["kind"] == "earth rain" and i["ticks"] == 48 and i["danger"] == 2, "the first bytes say it to old clients too: %r" % i)
+    check(i["marks"][0] == {"x1": i["x"], "y1": i["y"], "x2": i["x"], "y2": i["y"], "radius": 1, "ticks": 48, "stay": 96, "kind": "earth rain"}, "acid rain where the player stands: %r" % i["marks"])
+
+    exp = g.exp
+    end = time.time() + 180
+    while not heard("You have slain the demon lord") and time.time() < end:
+        if lord():
+            g.attack(lord()["cn"])
+        g.wait_for(lambda: heard("You have slain the demon lord"), 3)
+    require(heard("You have slain the demon lord"), "the lord is slain (got %r)" % g.text[-5:])
+    paid = next(t for t in g.text if "You have slain the demon lord" in t)
+    check("That is 155 experience" in paid or "That is 156 experience" in paid, "6.2%% of what the mission pays, 2.5 times in dense pents: %r" % paid)
+    check(g.wait_for(lambda: g.exp >= exp + 155, 5), "and it is paid (exp %s -> %s)" % (exp, g.exp))
+
+    g.say("/immortal")
+    goto(169, 174, 3)  # he pays as soon as he sees him
+    check(g.wait_for(lambda: heard("1000 experience"), 10), "the governor pays the mission as before (got %r)" % g.text[-3:])
+    g.close()
+
+
 def party_missions():
     """A governor's mission in a party: Fighttest slays two demons, one counts
     for Healtest's mission and one for his own. No two demons of the same
@@ -716,14 +780,15 @@ def party_missions():
     b.say("/goto 149 46 4")
     until(lambda: all(c.login_done and abs(c.x - 150) + abs(c.y - 46) <= 6 for c in (a, b)), 30)
     kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
-    for level, who, want in ((11, "Healtest, who only stands by", (0, 1)), (12, "Fighttest himself", (1, 1))):
+    for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):  # they may come at him in any order
         demon = lambda: next((c["cn"] for c in a.characters() if c["name"] == "Demon" and c["level"] == level), None)
         until(demon, 10)
-        cn, end = demon(), time.time() + 60
-        while cn and time.time() < end and kills() != want:
-            a.attack(cn)
-            until(lambda: kills() == want, 3)
-        check(cn and until(lambda: kills() == want, 2), "a level %d demon counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
+        end = time.time() + 60
+        while time.time() < end and not kills()[of]:
+            if demon():
+                a.attack(demon())
+            until(lambda: kills()[of], 3)
+        check(until(lambda: kills()[of], 2), "a level %d demon counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
     until(lambda: False, 0.5)
     check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two demons, one for each")
 
@@ -1203,6 +1268,10 @@ def open_borders():
             (15, (184, 9), (184, 4, 185, 4), 3, (184, 4), 16, (247, 254, 248, 254), 4, (63, 250)),
             (17, (5, 124), (1, 123, 1, 125), 1, (1, 124), 19, (253, 251, 253, 253), 2, (252, 128)),
             (10, (222, 70), (218, 63, 218, 69), 1, (218, 66), 11, (240, 236, 240, 242), 2, (22, 173))):
+        if here == 10:  # an ice demon there may hold him beside the border for as long as he likes ("You cannot escape!")
+            g.say("/invisible")
+            g.pump(0.6)
+            check(any("Invisible is on" in t for t in g.text[-5:]), "no ice demon sees him (got %r)" % g.text[-3:])
         g.say("/goto %d %d %d" % (start + (here,)))
         if not g.wait_for(lambda: (g.x, g.y) == start and g.login_done, 30):
             check(False, "goes to %s in area %d (at %s)" % (start, here, (g.x, g.y)))
@@ -1220,6 +1289,7 @@ def open_borders():
         check(ok, "from area %d he walks straight on into area %d (at %s, not %s)" % (here, there, (g.x, g.y), at))
         if ok:
             hinted(here, back, back_side)
+    g.say("/invisible")
     g.say("/goto 192 50 3")
     g.wait_for(lambda: (g.x, g.y) == (192, 50) and g.login_done, 30)
     g.pump(3.0)
@@ -1636,6 +1706,7 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     missions()
+    mission_lord()
     worn_items()
     dialogue()
     recovery()

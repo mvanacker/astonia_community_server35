@@ -17,7 +17,11 @@ When you change a rule on purpose, update the oracle if it still describes the o
 
 ## mission_test.c
 
-Checks the governor's missions (`src/mission.c`): however the same demons are split over missions, finished or ended early, they pay exactly the same exp, points and money, for every demon level and Mercenary skill; silver from the Mine pays what the demons it stands for pay, down to single units, and counts only from the agreed part; which demon levels a character may ask for; what can be typed; the points of all 46 army ranks. `save_test.c` checks that a running mission of a 3.5 save goes on, demons or silver (save version 1 to 2), `killshare_test.c` for whom a demon counts.
+Checks the governor's missions (`src/mission.c`): however the same demons are split over missions, finished or ended early, they pay exactly the same exp, points and money, for every demon level and Mercenary skill; silver from the Mine pays what the demons it stands for pay, down to single units, and counts only from the agreed part; which demon levels a character may ask for; what can be typed; the points and names of all 46 army ranks; the demon lord at the end: one long mission's lord pays more than those of shorter missions with the same demons, stronger demons pay more, no fraction is lost, and his health, attacks, essence and stones. `save_test.c` checks that a running mission of a 3.5 save goes on, demons or silver (save version 1 to 2), `killshare_test.c` for whom a demon counts.
+
+## lordattack_test.c
+
+Every marked attack of the demon lords (`src/lordattack.c`) against a player on each of the 360 tiles around him: the first wave marks the player, everything fits the message, lines end at walls, and somebody who needs half a second to react and then walks slower than any character, without diagonal steps, can always get out unharmed.
 
 ## party_test.c and killshare_test.c
 
