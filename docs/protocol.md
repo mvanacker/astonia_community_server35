@@ -42,6 +42,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 8 | `EXT_SV_MARKER`: marker above a character in view | `EXT_CL_AREA`: on a view connection only, where the player is (see "Area pre-connect") |
 | 9 | `EXT_SV_DIALOG`: dialogue window: a page, or close it | |
 | 11 | `EXT_SV_RECOVERY`: destroyed items that can be taken back (see docs/recovery.md) | |
+| 10 | `EXT_SV_PARTY`: the party's members and invitations | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -63,6 +64,35 @@ It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NA
 ### `EXT_SV_COMBAT` (7): in combat
 
 In combat a player regenerates neither hp nor mana; out of it he does, standing or walking (`src/regen.h` has the rule). Sent to protocol 4 clients when it changes; until the first one arrives the client is out of combat. Payload, 1 byte: 0 out of combat, 1 in combat or less than 4 seconds after, 2 the same against players, 10 seconds. A trap, poison or logging in counts as 1. Tested by `tests/smoke/smoke_test.py` (`regeneration()`).
+
+### `EXT_SV_PARTY` (10): the party
+
+For health bars, markers and an invitation window (`docs/groups.md` has the rules). Commands go the old way, as chat text (`/invite`, `/accept`, `/party leave`, ...). Sent to protocol 4 clients: a roster soon after every login and area change, also if there is no party, and whenever the members change; in between only updates, at most 4 a second and only for members something changed for. Until the first roster arrives keep showing the old one. The first byte is the kind, all values little-endian:
+
+| Kind | Payload after the kind |
+|---|---|
+| 1 roster | party id u32 (0: no party), most members u8, count u8, then per member the record below, name length u8, name |
+| 2 update | count u8, then that many records; members not named are unchanged |
+| 3 invitation | inviter's character id u32, seconds left u16, name length u8, name. Answer with `/accept <name>` or `/decline <name>`. May come again after an area change |
+
+Member record, 18 bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | character id, the same in every area |
+| 4 | 1 | flags: 1 leader, 2 this is you, 4 online |
+| 5 | 2 | character number (as in the map's `cn`), 0 if not near |
+| 7 | 1 | level |
+| 8 | 1 | class: 1 warrior, 2 mage, 4 arch (1 + 2 is a Seyan'Du) |
+| 9 | 1 | hp in percent (at least 1 while alive) |
+| 10 | 1 | mana in percent |
+| 11 | 1 | area, 0 if offline |
+| 12 | 1 | mirror |
+| 13 | 2 | x, 0 if not near |
+| 15 | 2 | y |
+| 17 | 1 | spare |
+
+Near means in the same area and mirror and at most 40 tiles away. hp and mana of members in other areas are up to 2 seconds old.
 
 ### `EXT_SV_INTENT` (2): enemy intent
 

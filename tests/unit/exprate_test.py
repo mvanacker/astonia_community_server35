@@ -22,7 +22,7 @@ LINES = {
     'mission.h': ['#define MISSION_LENGTHS {50, 100, 200, 400}', f'#define MISSION_BELOW {e.MISSION_BELOW} ', f'#define MISSION_ABOVE {e.MISSION_ABOVE} ',
                   f'#define MISSION_MIN_LEVEL {e.MISSION_MIN} ', f'#define MISSION_MAX_LEVEL {e.MISSION_MAX} ', '#define MISSION_EXP_PERCENT 100 ',
                   f'#define MISSION_POINTS {round(e.MISSION_POINTS * 100)} ', f'#define ARMY_RANKS {e.RANKS} '],
-    'mission.c': ['m->done >= m->count || demon != m->level) return 0;', '(rank + 1) * (rank + 1) * (rank + 1) <= points'],
+    'mission.c': ['m->done < m->count && demon == m->level;', '(rank + 1) * (rank + 1) * (rank + 1) <= points'],
     'death.c': ['if (cclev && cclev <= cnlev + 10) return cnlev;', 'if (!mission_kill(&ppd->mis, ch[co].level)) return;'],
     'mine.c': [f'if (!RANDOM({minerate.SILVER_ONE_IN})) {{', f'if (!RANDOM({minerate.MINER_ONE_IN})) {{', 'amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];',
                f'if (it[in].drdata[3] == {minerate.DIGS}) {{', 'ch[cn].endurance -= POWERSCALE / 4'],

@@ -24,6 +24,7 @@
 #include "swear.h"
 #include "chat.h"
 #include "club.h"
+#include "party.h"
 #include "config.h"
 
 int remove_item_from_body_bg(int cnID, int IID);
@@ -50,7 +51,7 @@ struct cname cname[] = {
     {"Group", "Looking for Quest or RD partners"}, //11
     {"ClanA", "Channel only visible to clan members and allies"}, //12
     {"Club", "Channel only visible to your club members"}, //13
-    {NULL, NULL}, //14
+    {"Party", "Channel only visible to members of your party"}, //14
     {NULL, NULL}, //15
     {NULL, NULL}, //16
     {NULL, NULL}, //17
@@ -143,6 +144,9 @@ static void rec_chat(unsigned short channel, char *text) {
             anr = atoi(text + 11);
             mnr = atoi(text + 14);
             step = 17;
+        } else if (channel == PARTY_CHANNEL) {
+            cnr = atoi(text + 11);
+            step = 22;
         } else step = 10;
 
         for (n = 1; n < MAXCHARS; n++) {
@@ -166,6 +170,7 @@ static void rec_chat(unsigned short channel, char *text) {
             if (anr && anr != areaID) continue;
             if (mnr && mnr != areaM) continue;
             if (channel == 13 && get_char_club(n) != cnr) continue;
+            if (channel == PARTY_CHANNEL && party_id(n) != cnr) continue;
 
             log_char(n, LOG_SYSTEM, 0, "%s", text + step);
         }
@@ -249,6 +254,8 @@ static void rec_chat(unsigned short channel, char *text) {
         sID = atoi(text);
         cID = atoi(text + 11);
         release_depot(sID, cID);
+    } else if (channel >= PARTY_CHAT_CHANGED && channel <= PARTY_CHAT_STATUS) {
+        party_chat(channel, text);
     }
 }
 
@@ -464,6 +471,11 @@ static int write_chat(int cn, int channel, char *text) {
         return 1;
     }
 
+    if ((ch[cn].flags & CF_PLAYER) && channel == PARTY_CHANNEL && !party_id(cn)) {
+        log_char(cn, LOG_SYSTEM, 0, "You are not in a party.");
+        return 1;
+    }
+
     if ((ch[cn].flags & CF_PLAYER) && channel) {
         bit = 1 << (channel - 1);
         if (!(ch[cn].channel & bit)) {
@@ -531,6 +543,9 @@ static int write_chat(int cn, int channel, char *text) {
     case 13:
         col = 16;
         break; // club channel
+    case PARTY_CHANNEL:
+        col = 10;
+        break;
     case 30:
         col = 14;
         break; // staff
@@ -559,6 +574,7 @@ static int write_chat(int cn, int channel, char *text) {
     if (channel == 0) snprintf(buf, sizeof(buf), "\260c%d%s", col, text); // announce
     else if (channel == 7 || channel == 12) snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s says: \"%s\"", xID, get_char_clan(cn), col, cname[channel].name, name, text); // clan internal
     else if (channel == 13) snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s says: \"%s\"", xID, get_char_club(cn), col, cname[channel].name, name, text); // club internal
+    else if (channel == PARTY_CHANNEL) snprintf(buf, sizeof(buf), "%010u:%010u:\260c%d%s: %s says: \"%s\"", xID, party_id(cn), col, cname[channel].name, name, text);
     else if (channel == 8) {
         snprintf(buf, sizeof(buf), "%010u:%02u:\260c%d%s: %s %s%s%s says: \"%s\"",
                  xID,

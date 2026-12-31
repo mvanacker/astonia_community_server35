@@ -19,6 +19,10 @@ When you change a rule on purpose, update the oracle if it still describes the o
 
 Checks the governor's missions (`src/mission.c`): however the same demons are split over missions, finished or ended early, they pay exactly the same exp, points and money, for every demon level and Mercenary skill; silver from the Mine pays what the demons it stands for pay, down to single units, and counts only from the agreed part; which demon levels a character may ask for; what can be typed; the points of all 46 army ranks. `save_test.c` checks that a running mission of a 3.5 save goes on, demons or silver (save version 1 to 2), `killshare_test.c` for whom a demon counts.
 
+## party_test.c and killshare_test.c
+
+The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool.
+
 ## luck_test.c
 
 Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.

@@ -118,6 +118,32 @@ CREATE TABLE area_exits (
   KEY to_area (to_area)
 );
 
+-- parties, their members and open invitations (src/party.c); area servers also create them at start
+CREATE TABLE party (
+  ID int(11) NOT NULL auto_increment,
+  leader int(11) NOT NULL,
+  created int(11) NOT NULL,
+  PRIMARY KEY (ID)
+);
+
+CREATE TABLE party_member (
+  cID int(11) NOT NULL,
+  party int(11) NOT NULL,
+  joined int(11) NOT NULL,
+  seen int(11) NOT NULL,
+  PRIMARY KEY (cID),
+  KEY party (party)
+);
+
+CREATE TABLE party_invite (
+  cID int(11) NOT NULL,
+  from_cID int(11) NOT NULL,
+  created int(11) NOT NULL,
+  declined tinyint(4) NOT NULL default 0,
+  PRIMARY KEY (cID,from_cID),
+  KEY from_cID (from_cID)
+);
+
 
 CREATE TABLE clanlog (
   ID int(11) NOT NULL auto_increment,

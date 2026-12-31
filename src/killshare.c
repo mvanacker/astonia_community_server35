@@ -4,11 +4,14 @@
  * Shared kill exp, see killshare.h.
  */
 
+#include <strings.h>
+
 #include "server.h"
 #include "drdata.h"
 #include "death.h"
 #include "tool.h"
 #include "drvlib.h"
+#include "party.h"
 #include "killshare.h"
 
 struct killshare_hit {
@@ -57,33 +60,119 @@ static int still_here(int victim, struct killshare_hit *h) {
     return 1;
 }
 
-// Give the kill exp for victim: shared among the players who did at least
-// KILLSHARE_MIN_PERCENT of the players' damage recently and are still near;
-// the killer always counts. Each share follows the 10-level rule for that
-// player (kill_score).
-void killshare_award(int victim, int killer) {
-    struct killshare *ks;
-    int who[KILLSHARE_SLOTS + 1], n, cnt = 0, total = 0, killer_in = 0;
+// One player who did damage, or landed the last hit.
+struct sharer {
+    int cn, dam, party;
+    int counts; // did a fair part, or killed it
+};
 
-    ks = get_data(victim, DRD_KILLSHARE, sizeof(struct killshare));
+// One party that did damage: how many of its members count as hitters, and
+// who gets a share.
+struct party_share {
+    int ID, own, extra;
+    int cnt, cn[PARTY_MAX], score[PARTY_MAX];
+};
 
-    if (ks) {
-        for (n = 0; n < KILLSHARE_SLOTS; n++)
-            if (still_here(victim, &ks->hit[n])) total += ks->hit[n].dam;
-        for (n = 0; n < KILLSHARE_SLOTS; n++) {
-            if (!still_here(victim, &ks->hit[n]) || !killshare_counts(ks->hit[n].dam, total)) continue;
-            who[cnt++] = ks->hit[n].cn;
-            if (ks->hit[n].cn == killer) killer_in = 1;
-        }
+// Work out who in party ID gets a share. The members who did a fair part of
+// the damage do; the others who are near do if the party as a whole did.
+static void share_party(struct party_share *p, int victim, struct sharer *s, int cnt, int total) {
+    int near[PARTY_MAX], nnear, n, m, dam = 0, hitters = 0, strongest = 0, level;
+
+    for (n = 0; n < cnt; n++) {
+        if (s[n].party != p->ID) continue;
+        dam += s[n].dam;
+        if (s[n].counts) hitters++;
     }
-    if (killer && !killer_in && ((ch[killer].flags & CF_PLAYER) || !cnt)) who[cnt++] = killer;
+    if (!hitters && !killshare_counts(dam, total)) return;
 
-    for (n = 0; n < cnt; n++) give_exp_bonus(who[n], killshare_split(kill_score(victim, who[n]), cnt));
+    for (n = 0; n < cnt; n++) {
+        if (s[n].party != p->ID || (hitters && !s[n].counts)) continue;
+        if (ch[s[n].cn].level > strongest) strongest = ch[s[n].cn].level;
+        if (!s[n].counts || p->cnt == PARTY_MAX) continue;
+        p->cn[p->cnt] = s[n].cn;
+        p->score[p->cnt++] = kill_score(victim, s[n].cn);
+    }
+
+    nnear = party_near(p->ID, victim, near);
+    for (n = 0; n < nnear && p->cnt < PARTY_MAX; n++) {
+        for (m = 0; m < p->cnt; m++)
+            if (p->cn[m] == near[n]) break;
+        if (m < p->cnt || !kill_score(victim, near[n])) continue;
+        if (!(level = killshare_support_level(ch[victim].level, ch[near[n]].level, strongest))) continue;
+        p->cn[p->cnt] = near[n];
+        p->score[p->cnt++] = level;
+    }
+
+    if (!p->cnt) return;
+    p->own = hitters ? hitters : 1; // each a little, together a fair part: they count as one
+    p->extra = p->cnt - p->own;
 }
 
-// The player who did most of the damage to victim, else its killer. A
-// governor's mission counts a monster once, for him: nobody can have the
-// killing done by others and take the last hit.
+// Everybody who had a part in the kill, at most KILLSHARE_SLOTS + 1.
+static int sharers(int victim, int killer, struct sharer *s, int *total) {
+    struct killshare *ks = get_data(victim, DRD_KILLSHARE, sizeof(struct killshare));
+    int n, cnt = 0, killer_in = 0;
+
+    *total = 0;
+    for (n = 0; ks && n < KILLSHARE_SLOTS; n++) {
+        if (!still_here(victim, &ks->hit[n])) continue;
+        s[cnt].cn = ks->hit[n].cn;
+        s[cnt].dam = ks->hit[n].dam;
+        if (s[cnt].cn == killer) killer_in = 1;
+        *total += s[cnt++].dam;
+    }
+    if (killer && !killer_in && (ch[killer].flags & CF_PLAYER)) {
+        s[cnt].cn = killer;
+        s[cnt++].dam = 0;
+    }
+
+    for (n = 0; n < cnt; n++) {
+        s[n].party = party_id(s[n].cn);
+        s[n].counts = s[n].cn == killer || killshare_counts(s[n].dam, *total);
+    }
+
+    return cnt;
+}
+
+// Give the kill exp for victim: shared among the players who did at least
+// KILLSHARE_MIN_PERCENT of the players' damage recently and are still near;
+// the killer always counts. A party shares what its hitters get among its
+// members nearby (killshare_party()). Each share follows the 10-level rule
+// for that player (kill_score).
+void killshare_award(int victim, int killer) {
+    struct sharer s[KILLSHARE_SLOTS + 1];
+    struct party_share p[KILLSHARE_SLOTS + 1];
+    int n, m, cnt, parties = 0, total, hitters = 0;
+
+    cnt = sharers(victim, killer, s, &total);
+    for (n = 0; n < cnt; n++)
+        if (!s[n].party && s[n].counts) hitters++;
+    for (n = 0; n < cnt; n++) {
+        if (!s[n].party) continue;
+        for (m = 0; m < parties; m++)
+            if (p[m].ID == s[n].party) break;
+        if (m < parties) continue;
+        bzero(p + m, sizeof(p[m]));
+        p[m].ID = s[n].party;
+        share_party(p + m, victim, s, cnt, total);
+        hitters += p[m].own;
+        parties++;
+    }
+
+    if (!hitters) { // no player had a part in it: an NPC's kill
+        if (killer) give_exp_bonus(killer, kill_score(victim, killer));
+        return;
+    }
+
+    for (n = 0; n < cnt; n++)
+        if (!s[n].party && s[n].counts) give_exp_bonus(s[n].cn, killshare_split(kill_score(victim, s[n].cn), hitters));
+    for (m = 0; m < parties; m++)
+        for (n = 0; n < p[m].cnt; n++) give_exp_bonus(p[m].cn[n], killshare_party(p[m].score[n], hitters, p[m].own, p[m].extra));
+}
+
+// The player who did most of the damage to victim, else its killer.
+// Without a party a governor's mission counts a monster once, for him:
+// nobody can have the killing done by others and take the last hit.
 int killshare_most(int victim, int killer) {
     struct killshare *ks;
     int n, best = killer, dam = 0;
@@ -97,5 +186,32 @@ int killshare_most(int victim, int killer) {
             dam = ks->hit[n].dam;
         }
     }
+    return best;
+}
+
+// Whose governor's mission the kill counts for: always one player, so a
+// party finishes no more missions than its kills are worth. If the one who
+// did most of the damage is in a party, its members who get exp for the kill
+// and whose mission wants it take turns; the one whose last turn is longest
+// ago is next.
+int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)) {
+    struct sharer s[KILLSHARE_SLOTS + 1];
+    struct party_share p;
+    int n, cn, cnt, total, best = 0, most = killshare_most(victim, killer);
+
+    bzero(&p, sizeof(p));
+    if (!(p.ID = party_id(most))) return most;
+
+    cnt = sharers(victim, killer, s, &total);
+    share_party(&p, victim, s, cnt, total);
+
+    for (n = 0; n < p.cnt; n++) {
+        cn = p.cn[n];
+        if ((!p.score[n] && cn != most) || !wants(cn, victim)) continue;
+        if (!best || party_last_turn(cn) < party_last_turn(best)) best = cn;
+    }
+    if (!best) return most;
+
+    party_take_turn(best);
     return best;
 }
