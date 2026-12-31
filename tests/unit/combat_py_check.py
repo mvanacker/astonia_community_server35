@@ -86,6 +86,14 @@ def flash(a, got):
     return got[0] == ticks and abs(got[1] - ticks / 4) <= 1 and got[2] == pulse and tuple(got[3:]) == c.HURT['strike']
 
 
+def pulse(a):
+    skill, imm, mana, life, has, far, dense = a
+    cast = c.pulse_strength(skill, mana / 1000)
+    cost, power = int(c.pulse_cost(cast) * 1000), round(c.pulse_power(skill, cast, imm) * 1000)
+    dead = dense and far <= 2 and has * 100 // (life * 1000 + 1) <= 75 and power >= has
+    return [cost, int(dead), power if dead else 0, 1, 0, 100, min(100000, mana - cost + has) if dead else mana - cost]
+
+
 def ball(a, got):
     return abs(got[0] / 6 - c.ball_seconds_in_range(a[0])) <= 0.34
 
@@ -101,7 +109,7 @@ def magicshield(a):
 
 def action(a):
     name, speed, mode = a
-    mana = 0 if name in ('attack', 'warcry') else c.COST[name] * 1000
+    mana = 0 if name in ('attack', 'warcry') else int(c.pulse_cost(50) * 1000) if name == 'pulse' else c.COST[name] * 1000
     return [c.action_ticks(speed, mode, name), mana, c.endurance_cost_raw(name, mode)]
 
 
@@ -137,7 +145,7 @@ def escape(a, got):
 SPELL = {'resist_raw': c.resist_raw, 'fireball_raw': c.fireball_raw, 'strike_raw': c.strike_raw}
 WANT = {
     'weapon_against': weapon_against, 'melee_values': melee_values, 'melee_diff': melee_diff, 'melee_dps': dps, 'death': death, 'warcry': warcry,
-    'freeze': freeze, 'reach': reach, 'firering': firering, 'heal': heal, 'magicshield': magicshield, 'action': action,
+    'freeze': freeze, 'pulse': pulse, 'reach': reach, 'firering': firering, 'heal': heal, 'magicshield': magicshield, 'action': action,
     'step': step, 'rest': rest, 'sees': sees,
     'terrain': lambda a: list(c.TERRAIN[' '.join(a)]),
     'melee_hit_avg': lambda a: [c.melee_hit_avg(*a) * 1000],

@@ -117,7 +117,7 @@ class Player:
         self.surround = k.surround_skill(stats['fight'], stats.get('surround', 0))
         self.fslow = self.wslow = (0, 0, 0)  # until, speed, attributes
         self.potion, self.drunk = 0, 0
-        self.acts = 0
+        self.acts = self.pulsed = 0
         self.calm = 99.0  # seconds since the last fight
         self.rage, self.bolt = 0.0, stats.get('lightning', 0) > stats.get('fire', 0)
 
@@ -208,6 +208,12 @@ def approach(foe, steps):
 SMALL, BIG, CASTER, LORD, FAR = 1, 2, 3, 5, 10 ** 9
 
 
+def pulse_reach(s, cast, foes, now, weak, sure):
+    """Whom a Pulse of this strength kills: within 2 tiles, at most this share of his life left."""
+    return [d for d in foes if d.kind and d.near <= now + 6 and 0.5 <= d.hp <= d.s['hp'] * weak
+            and k.pulse_power(s.get('pulse', 0), cast, d.s['immunity']) * sure >= d.hp]
+
+
 def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
     """Seconds until all are dead or limit is over; p.hp below 0.5: he died. Demons do what drvlib.c fight_driver_attack_enemy ranks
     highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows."""
@@ -291,6 +297,11 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             dam = [d for n, d in enumerate(foes) if d is aim or rng.random() < 0.5]
             for d in dam: d.hp -= k.fireball_hit(s['fire'], d.s['immunity'], d.s['armor'])
             pblock = now + TICKS - 6
+        elif pact == 'pulse':
+            for d in pulse_reach(s, cast, foes, now, 0.75, 1):
+                p.mana = min(p.maxmana, p.mana + d.hp)
+                d.hp = 0
+                p.pulsed += 1
         elif pact == 'flash': flash = now + int(k.flash_seconds(s.get('duration', 0)) * TICKS)
         elif pact == 'shield':
             m = min(p.mana, p.maxshield - p.shield)
@@ -301,7 +312,12 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
         close = [d for d in close if d.hp >= 0.5]
         speed, pact, base = s['speed'] + slow, None, 6
         if p.cls == 'mage':
-            if p.shield < p.maxshield * 0.4 and p.mana >= 8 and (p.shield < 6 or p.mana >= 14): pact, base = 'shield', 12
+            cast = k.pulse_strength(s.get('pulse', 0), p.mana)
+            gain = sum(d.hp for d in pulse_reach(s, cast, foes, now, 0.72, 0.95)) if p.mana > 1 else 0
+            if gain * 0.95 > k.pulse_cost(cast):  # drvlib.c fight_driver_pulse_value, what /autopulse does
+                pact, base = 'pulse', 12
+                p.mana -= k.pulse_cost(cast)
+            elif p.shield < p.maxshield * 0.4 and p.mana >= 8 and (p.shield < 6 or p.mana >= 14): pact, base = 'shield', 12
             elif p.bolt:
                 if p.mana >= 6 and flash <= now and any(d.near <= now + TICKS for d in foes):
                     pact, base = 'flash', 12

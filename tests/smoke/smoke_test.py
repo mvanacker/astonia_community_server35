@@ -1251,6 +1251,100 @@ def dense_pents():
     logout(g)
 
 
+def pulse():
+    """Pulse (src/pulse.h): every mage has it, also one made before it came
+    back; outside dense pentagrams it is refused and costs nothing; in them it
+    slays weakened demons near the mage and their life becomes his mana."""
+    V_PULSE = 44
+
+    def enter():
+        m = ac.Client(HOST, "Pulsetest", PASSWORD, log=log)
+        m.connect(timeout=30)
+        m.pump(1.0)
+        return m
+
+    m = enter()
+    check(m.values.get(V_PULSE) == 1, "a new mage has Pulse 1 (%r)" % m.values.get(V_PULSE))
+    m.say("/setskill Pulsetest Pulse 0")
+    check(m.wait_for(lambda: m.values.get(V_PULSE) == 0, 5), "a mage without Pulse")
+    logout(m)
+    m = enter()
+    check(m.values.get(V_PULSE) == 1, "gets it at the next login (%r)" % m.values.get(V_PULSE))
+
+    for skill, value in (("Hitpoints", 90), ("Mana", 100), ("Wisdom", 90), ("Intuition", 90), ("Lightning", 45), ("Pulse", 90)):
+        m.say("/setskill Pulsetest %s %d" % (skill, value))
+        m.pump(0.1)
+    m.say("/heal")
+    m.pump(0.5)
+    full = m.mana
+
+    def told(text):
+        return any(text in t for t in m.text)
+
+    m.text.clear()
+    m.self_spell(ac.CL_PULSE)
+    check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5) and m.mana == full, "Pulse is refused in Cameron and costs nothing (mana %s of %s)" % (m.mana, full))
+    m.say("/immortal")
+    m.wait_for(lambda: told("Immortal is"), 5)
+    if told("Immortal is off"):
+        m.say("/immortal")
+
+    spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41)]
+    far = lambda c: max(abs(c["x"] - m.x), abs(c["y"] - m.y))
+    demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
+    casts = gains = 0
+    seen = set()
+    exp, end, n = m.exp, time.time() + 90, 0
+    while time.time() < end and gains < 3:
+        x, y = spots[n % len(spots)]
+        n += 1
+        m.say("/goto %d %d 7" % (x, y))
+        if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
+            break
+        m.pump(0.3)
+        m.use(x, y)
+        m.pump(1.0)
+        m.say("/heal")
+        flash, stay = 0, min(end, time.time() + 20)
+        while time.time() < stay:
+            near = sorted(demons(7), key=far)
+            if not near:
+                break
+            weak = [c for c in demons(2) if c["health"] <= 70]
+            if weak and m.mana and m.mana > 25:
+                before, m.effects[:] = m.mana, []
+                m.self_spell(ac.CL_PULSE)
+                m.wait_for(lambda: 21 in m.effects, 2)
+                m.pump(0.3)
+                casts += 1
+                seen |= set(m.effects) & {21, 22}
+                if 22 in m.effects and not [c for c in demons(3) if c["cn"] in {w["cn"] for w in weak}]:
+                    gains += 1
+                    log("Pulse on %d weak ones: mana %s to %s" % (len(weak), before, m.mana))
+                continue
+            if time.time() > flash:  # lightning wears them down slowly
+                m.self_spell(ac.CL_FLASH)
+                flash = time.time() + 5
+            elif far(near[0]) > 1:
+                m.attack(near[0]["cn"])
+            m.pump(0.2)
+    check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
+    check(m.exp > exp, "and brings their exp (%d)" % (m.exp - exp))
+
+    m.text.clear()
+    m.say("/pents old")
+    m.wait_for(lambda: told("Pentagrams here are old"), 5)
+    m.text.clear()
+    m.self_spell(ac.CL_PULSE)
+    check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5), "and is refused with /pents old")
+    m.say("/pents dense")
+    m.say("/immortal")
+    m.pump(0.3)
+    m.say("/goto 128 179 1")
+    m.wait_for(lambda: (m.x, m.y) == (128, 179) and m.login_done, 30)
+    logout(m)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -1791,6 +1885,7 @@ def main():
     border()
     open_borders()
     daylight(0)
+    pulse()
     dense_pents()  # last: Godtest is of a high level afterwards
 
     print()

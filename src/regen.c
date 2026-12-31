@@ -39,6 +39,7 @@ int regen_action_hostile(int action) {
     case AC_EARTHRAIN:
     case AC_EARTHMUD:
     case AC_FIRERING:
+    case AC_PULSE:
         return 1;
     default:
         return 0;

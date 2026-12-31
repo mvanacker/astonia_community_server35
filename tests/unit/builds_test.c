@@ -71,8 +71,8 @@ void player_reset_map_cache(int nr) {
 #define R(n) (rand() % (n))
 
 static const int warrior[] = {V_DAGGER, V_HAND, V_SWORD, V_TWOHAND, V_ATTACK, V_PARRY, V_WARCRY, V_TACTICS, V_SURROUND, V_SPEEDSKILL, V_BARTER, V_PERCEPT, V_STEALTH, V_REGENERATE, V_IMMUNITY, -1};
-static const int mage[] = {V_DAGGER, V_HAND, V_STAFF, V_BARTER, V_PERCEPT, V_STEALTH, V_BLESS, V_HEAL, V_FREEZE, V_MAGICSHIELD, V_FLASH, V_FIRE, V_MEDITATE, V_IMMUNITY, -1};
-static const int extra[] = {V_HEAL, V_FREEZE, V_FLASH, V_FIRE, V_MEDITATE, -1};
+static const int mage[] = {V_DAGGER, V_HAND, V_STAFF, V_BARTER, V_PERCEPT, V_STEALTH, V_BLESS, V_HEAL, V_FREEZE, V_MAGICSHIELD, V_FLASH, V_FIRE, V_MEDITATE, V_IMMUNITY, V_PULSE, -1};
+static const int extra[] = {V_HEAL, V_FREEZE, V_FLASH, V_FIRE, V_MEDITATE, V_PULSE, -1};
 static const int weapon_skill[5] = {V_DAGGER, V_HAND, V_STAFF, V_SWORD, V_TWOHAND};
 static const unsigned long long weapon_flag[5] = {IF_DAGGER, IF_HAND, IF_STAFF, IF_SWORD, IF_TWOHAND};
 
@@ -134,7 +134,7 @@ int main(void) {
                 it[in].flags |= weapon_flag[w];
             }
             for (m = 0; m < R(4); m++) {
-                do it[in].mod_index[m] = R(V_PROFESSION + 1);
+                do it[in].mod_index[m] = R(12) ? R(V_PROFESSION + 1) : V_PULSE;
                 while (it[in].mod_index[m] == V_LIGHT || it[in].mod_index[m] == V_DEMON || it[in].mod_index[m] == V_COLD);
                 it[in].mod_value[m] = R(12) ? 1 + R(20) : -R(5);
             }
@@ -146,7 +146,7 @@ int main(void) {
         }
 
         printf("T %s %d %d %d R", cname[cls], arch, ch[cn].level, weapon_skill[w]);
-        for (n = 0; n <= V_PROFESSION; n++) printf(" %d", ch[cn].value[1][n]);
+        for (n = 0; n < V_MAX; n++) printf(" %d", ch[cn].value[1][n]);
         for (n = 1; n < 13; n++)
             for (m = 0; m < MAXMOD; m++)
                 if (it[n].mod_value[m]) printf(" M %d %d %d %d", it[n].mod_index[m], it[n].mod_value[m], it[n].quality, it[n].complexity);
@@ -165,7 +165,7 @@ int main(void) {
             update_char(cn);
         }
         printf(" B %d F", b);
-        for (n = 0; n <= V_PROFESSION; n++) printf(" %d", ch[cn].value[0][n]);
+        for (n = 0; n < V_MAX; n++) printf(" %d", ch[cn].value[0][n]);
         printf("\n");
     }
 

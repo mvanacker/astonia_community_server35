@@ -74,6 +74,16 @@ They come on the free tiles nearest to the pentagram, up to 3 away, that can be 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
 
+### Pulse
+Mages and Seyan'Du have Astonia 3's Pulse again, with its numbers (`src/pulse.h`). It slays every weakened demon within 2 tiles and gives the caster the life it had left as mana.
+
+- **Who**: whoever has at most 75% of his life left, if the spell takes all of the rest. Everybody else around isn't touched.
+- **Power**: a tenth of the strength against as much Immunity as the caster has Pulse, as much again for every 25 points more, never less than a hundredth. The strength is the caster's Pulse, or 8 per point of mana if he has less.
+- **Cost**: an eighth of the strength in mana, so 12.5 at 100.
+- **Where**: only against the demons of dense pents, demon lords included (their last bit of life). Never against players or other monsters. Elsewhere, and with `/pents old`, it is refused and costs nothing. `PULSE_ELSEWHERE` widens that: 1 other monsters, 2 players too.
+- **The skill** costs as much to raise as Bless and starts at 1. New mages and Seyan'Du have it, others get it at their next login. Magic items "of Pulse" drop again (as rare as those of Freeze), and Astonia 3's five potions with Pulse can be brewed: 2 Strength and 1 Endurance; Lightning or Fire with Magic Shield and Pulse; Lightning or Fire with Immunity and Pulse (the recipes are listed in `src/alchemy.c`).
+- **Commands**: `/autopulse` casts it by itself when it brings more mana than it costs (off at first), `/nopulse` keeps it out of the fight a lost connection goes on with.
+
 ### Drops
 | What | How often |
 |---|---|

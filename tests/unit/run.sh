@@ -33,6 +33,13 @@ if ! "$out/weaponrule_test"; then
 fi
 echo "PASS weapon values and requirements"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pulse_test" tests/unit/pulse_test.c src/pulse.c
+if ! "$out/pulse_test"; then
+    echo "FAIL Pulse rules"
+    exit 1
+fi
+echo "PASS Pulse rules"
+
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mirror_test" tests/unit/mirror_test.c src/mirror.c
 if ! "$out/mirror_test"; then
     echo "FAIL mirror choice"

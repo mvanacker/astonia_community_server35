@@ -76,6 +76,10 @@ int demonkind_of(int cn) {
     return cn == FOE && dense;
 }
 
+int pents_dense_here(void) {
+    return dense;
+}
+
 void pentstat_swing(int cn, int co, int dam, int direct) {
 }
 
@@ -547,6 +551,33 @@ static void test_spells(void) {
         printf("firering %d %d = %d %d %d %d %d\n", pwr, imm, cnt, dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
     }
 
+    for (n = 0; n < 3000; n++) { // Pulse from the cast to what it hits, does and brings
+        int life, has, mana, cost, far, player;
+
+        reset();
+        dense = rnd(0, 9) != 0;
+        if ((player = !rnd(0, 9))) ch[FOE].flags |= CF_PLAYER, dense = 0;
+        ch[ME].value[0][V_PULSE] = pwr = rnd(1, 300);
+        ch[FOE].value[0][V_IMMUNITY] = imm = atleast(0, pwr + rnd(-60, 60));
+        ch[FOE].value[0][V_HP] = life = rnd(1, 120);
+        ch[FOE].hp = has = rnd(1, life * POWERSCALE);
+        ch[ME].value[0][V_MANA] = 100;
+        ch[ME].mana = mana = rnd(POWERSCALE, 100 * POWERSCALE);
+        map[101 + 100 * MAXMAP].ch = 0;
+        far = rnd(1, 3);
+        place(FOE, 100 - far, 100 + rnd(-far, far));
+        cnt = dense; // a player casts nothing where it can't work
+        dense = 1;
+        do_pulse(ME);
+        dense = cnt;
+        cost = mana - ch[ME].mana;
+        act_pulse(ME);
+        cnt = foe_hits(&dam);
+        printf("pulse %d %d %d %d %d %d %d = %d %d %d %d %d %d %d\n", pwr, imm, mana, life, has, far, dense, cost, cnt, cnt ? dam : 0,
+               cnt ? hit[0].armordiv : 1, cnt ? hit[0].armorper : 0, cnt ? hit[0].shieldper : 100, ch[ME].mana);
+        dense = 0;
+    }
+
     for (n = 0; n < 300; n++) { // a whole flash on 1..6 targets, standing or walking
         int walking = rnd(0, 1), duration = rnd(0, 1) * rnd(1, 200), pulse;
 
@@ -653,6 +684,9 @@ static void test_actions(void) {
         ACTION("flash", do_flash(ME));
         ACTION("ball", (map[101 + 100 * MAXMAP].ch = 0, do_ball(ME, 110, 100))); // refused next to an enemy
         ACTION("warcry", do_warcry(ME));
+        dense = 1;
+        ACTION("pulse", (ch[ME].value[0][V_PULSE] = 50, do_pulse(ME)));
+        dense = 0;
         for (t = 0; t < TERRAIN_COUNT; t++) {
             for (dx = 0; dx < 2; dx++) {
                 reset();

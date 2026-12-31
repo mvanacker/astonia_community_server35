@@ -100,6 +100,8 @@ int del_hate_ID(int cn, int uID);
 int del_all_hate(int cn);
 int is_hate_empty(int cn);
 int get_lifeshield_max(int cn);
+int pulse_target(int cn, int co);
+int pulse_damage(int cn, int co, int strength);
 void set_legacy_item_lvl(int in, int cn);
 void tabunga(int cn, int co, char *ptr);
 int warcry_damage(int cn, int co, int pwr);

@@ -65,7 +65,9 @@ struct skill skill[V_MAX] = {
     {"Duration", V_INT, V_WIS, V_STR, 1, 1}, // 37		done
     {"Rage", V_INT, V_STR, V_STR, 1, 1}, // 38		done
     {"Resist Cold", -1, -1, -1, 0, 1}, // 39		done
-    {"Profession", -1, -1, -1, 3, 1} // 40
+    {"Profession", -1, -1, -1, 3, 1}, // 40
+
+    [V_PULSE] = {"Pulse", V_INT, V_INT, V_WIS, 1, 1} // 44, Astonia 3's
 };
 
 int raise_cost(int v, int n) {

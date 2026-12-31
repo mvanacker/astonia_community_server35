@@ -857,6 +857,7 @@ static void cmd_noarch(int cn, char *ptr) {
             ch[co].value[1][n] = 50;
         }
     }
+    if (ch[co].value[1][V_PULSE] > 50) ch[co].value[1][V_PULSE] = 50;
     ch[co].flags &= ~CF_ARCH;
     update_char(co);
 }
@@ -889,6 +890,7 @@ static void cmd_reset(int cn, char *ptr) {
     }
     if (ch[co].value[1][V_RAGE] > 1) ch[co].value[1][V_RAGE] = 1;
     if (ch[co].value[1][V_DURATION] > 1) ch[co].value[1][V_DURATION] = 1;
+    if (ch[co].value[1][V_PULSE] > 1) ch[co].value[1][V_PULSE] = 1;
     if (ch[co].value[1][V_PROFESSION] > 1) ch[co].value[1][V_PROFESSION] = 1;
 
     for (n = 0; n < P_MAX; n++) ch[co].prof[n] = 0;
@@ -1178,9 +1180,11 @@ void show_lostconppd(int cn, struct lostcon_ppd *ppd) {
     log_char(cn, LOG_SYSTEM, 0, "Don't use Recall Scroll [/NORECALL]: %s.", ppd->norecall ? "On" : "Off");
     log_char(cn, LOG_SYSTEM, 0, "Don't use Warcry [/NOWARCRY]: %s.", ppd->nowarcry ? "On" : "Off");
     log_char(cn, LOG_SYSTEM, 0, "Don't use Magic Shield [/NOSHIELD]: %s.", ppd->noshield ? "On" : "Off");
+    if (ch[cn].value[1][V_PULSE]) log_char(cn, LOG_SYSTEM, 0, "Don't use Pulse [/NOPULSE]: %s.", ppd->nopulse ? "On" : "Off");
 
     log_char(cn, LOG_SYSTEM, 0, "\260c5Automation Settings:");
     if (ch[cn].value[1][V_BLESS]) log_char(cn, LOG_SYSTEM, 0, "Automatic Re-Bless [/AUTOBLESS]: %s.", ppd->autobless ? "On" : "Off");
+    if (ch[cn].value[1][V_PULSE]) log_char(cn, LOG_SYSTEM, 0, "Automatic Pulse in pentagrams [/AUTOPULSE]: %s.", ppd->autopulse ? "On" : "Off");
     log_char(cn, LOG_SYSTEM, 0, "Automatic Turning [/AUTOTURN]: %s.", ppd->autoturn ? "On" : "Off");
 
     log_char(cn, LOG_SYSTEM, 0, "\260c5Protection Settings:");
@@ -2359,6 +2363,22 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
 
     if ((len = cmdcmp(ptr, "hints", 3))) {
         tutorial_cmd(cn, ptr + len);
+        return 1;
+    }
+
+    if (cmdcmp(ptr, "autopulse", 5)) {
+        if ((ppd = set_data(cn, DRD_LOSTCON_PPD, sizeof(struct lostcon_ppd)))) {
+            ppd->autopulse = !ppd->autopulse;
+            show_lostconppd(cn, ppd);
+        }
+        return 1;
+    }
+
+    if (cmdcmp(ptr, "nopulse", 5)) {
+        if ((ppd = set_data(cn, DRD_LOSTCON_PPD, sizeof(struct lostcon_ppd)))) {
+            ppd->nopulse = !ppd->nopulse;
+            show_lostconppd(cn, ppd);
+        }
         return 1;
     }
 

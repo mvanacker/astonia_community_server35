@@ -15,4 +15,7 @@ struct lostcon_ppd {
 
     int nowarcry;
     int noshield;
+
+    int autopulse;
+    int nopulse;
 };

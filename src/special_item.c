@@ -49,6 +49,7 @@ struct special_item special_item[] = {
     {"Magic Shield", {V_MAGICSHIELD, -1, -1}, SP_SOME, 0, 0},
     {"Lightning", {V_FLASH, -1, -1}, SP_SOME, 0, 0},
     {"Fireball", {V_FIRE, -1, -1}, SP_MANY, 0, 0},
+    {"Pulse", {V_PULSE, -1, -1}, SP_SOME, 0, 0},
 
     {"Regenerate", {V_REGENERATE, -1, -1}, SP_MANY, 0, 0},
     {"Meditate", {V_MEDITATE, -1, -1}, SP_MANY, 0, 0},
