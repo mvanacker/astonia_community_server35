@@ -182,6 +182,22 @@ if ! "$out/mission_test"; then
     exit 1
 fi
 echo "PASS governor missions"
+# what a demon lord leaves, with the real missionlord.c and essence.c. What
+# the test doesn't reach stays unresolved on purpose; calling it crashes.
+$CC -m32 -no-pie -O2 -Wall -Werror -Wno-pointer-sign -Isrc -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all \
+    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/essence.c src/mission.c -lm
+if ! "$out/lorddrop_test"; then
+    echo "FAIL what a demon lord leaves"
+    exit 1
+fi
+echo "PASS what a demon lord leaves"
+
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/lordattack_test" tests/unit/lordattack_test.c src/lordattack.c -lm
+if ! "$out/lordattack_test"; then
+    echo "FAIL attacks of demon lords"
+    exit 1
+fi
+echo "PASS attacks of demon lords"
 
 # with the real NPC drivers, see tests/unit/dialogue_test.c
 for area in cameron aston; do
@@ -194,6 +210,31 @@ for area in cameron aston; do
     fi
 done
 echo "PASS dialogue window and markers"
+
+for area in exkordon swamp forest bran_forest brannington nomad below_aston2 caligar arkhata; do
+    $CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc -DAREA_$area \
+        -o "$out/dialogue_test" tests/unit/dialogue_areas_test.c tests/unit/dialogue_stubs.c \
+        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/mission.c src/$area.c
+    if ! "$out/dialogue_test"; then
+        echo "FAIL dialogue windows of the other areas ($area.c)"
+        exit 1
+    fi
+done
+echo "PASS dialogue windows of the other areas"
+
+# docs/story-texts.md against the source
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/story_texts_test.py; then
+        echo "FAIL story texts: change a line in docs/story-texts.md and in src/ together"
+        exit 1
+    fi
+    echo "PASS story texts"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL story texts: python3 is missing"
+    exit 1
+else
+    echo "SKIP story texts: no python3 here"
+fi
 
 # tools/builds/combat.py (the build calculator's formulas) against the real code
 if command -v python3 > /dev/null; then

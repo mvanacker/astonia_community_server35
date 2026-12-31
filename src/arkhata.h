@@ -25,3 +25,5 @@ struct arkhata_ppd {
     int krenach_state;
     int krenach_time;
 };
+
+#define CLERKTIME (60 * 15) // how long the clerk waits for his notes

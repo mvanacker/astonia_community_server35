@@ -166,6 +166,7 @@
 #define CDR_LAB2UNDEAD 198 // lab2: undead
 #define CDR_LABGNOMEDRIVER 199 // lab1: torch gnome
 #define CDR_GEARSMITH 157 // Aston: the smith, force welds and unbinding (gearsmith.c)
+#define CDR_MISSIONLORD 154 // pents: the demon lord at the end of a governor's mission (missionlord.c)
 #define CDR_RESPEC 153 // Aston: Maren, lowers skills for a refund (respec.c)
 
 // item drivers
