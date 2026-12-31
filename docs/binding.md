@@ -5,6 +5,7 @@ Whoever enhances an item binds it to his account. All characters of the account 
 ## When an item becomes bound
 
 - With an orb (`enchant_item()` in base.c). The first use on an unbound item only says what will happen; the player has to use the orb again within 30 seconds. An item that is bound already is enhanced at once.
+- With a force weld, at the smith or a shrine (docs/forceweld.md).
 - Silver and gold do not bind: they repair, and add at most 20% that wears off again.
 
 **Items from before stay unbound.** Nothing is bound, changed or lost by the update, however much it was enhanced: old gear can be traded as before, until somebody enhances it again. The alternative, binding everything enhanced at the first login, would have bound borrowed gear to whoever happened to hold it that day.
@@ -26,6 +27,8 @@ Whoever enhances an item binds it to his account. All characters of the account 
 | area change, logout | travels in the item itself, so nothing can come apart |
 | worn | `can_wear()` refuses it to other accounts; found on a wrong character at login it goes into the backpack |
 | staff | a god who gives it to somebody binds it to that account (as for items bound to a character) |
+
+Brundar in Aston frees an item again for essence and a part of its strength (docs/forceweld.md).
 
 There is no mail and no clan store for items in 3.5; the clan armory gets its own rules.
 

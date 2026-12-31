@@ -37,6 +37,26 @@ const struct demonkind_group *demonkind_pick(int roll) {
     return demonkind_group + n;
 }
 
+static int chosen_group = 0, chosen_level = 0;
+
+int demonkind_choose(int group, int level) {
+    if (group < 0 || group > demonkind_groups || level < 0) return 0;
+
+    chosen_group = group;
+    chosen_level = group ? level : 0;
+    return 1;
+}
+
+const struct demonkind_group *demonkind_chosen(void) {
+    return chosen_group ? demonkind_group + chosen_group - 1 : NULL;
+}
+
+int demonkind_chosen_template(int pentagram) {
+    int nr = chosen_level - PENTER_LEVEL;
+
+    return chosen_level && nr / 2 == pentagram ? nr : -1;
+}
+
 static int percent(int value, int per) {
     return (value * per + 50) / 100;
 }

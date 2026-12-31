@@ -11,6 +11,7 @@
 #include "botcheck.h"
 #include "demonkind.h"
 #include "recovery.h"
+#include "gearsmith.h"
 #include "talk.h"
 #include "log.h"
 #include "tool.h"
@@ -954,6 +955,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/maxlag <seconds> - set delay for lag control");
     log_char(cn, LOG_SYSTEM, 0, "/murmur <text> - like say, but only within close range");
     log_char(cn, LOG_SYSTEM, 0, "/notells - do not receive any tells (toggle)");
+    log_char(cn, LOG_SYSTEM, 0, "/weld <stat> - at a shrine of welding: show what the weld would give, /weld confirm does it");
     log_char(cn, LOG_SYSTEM, 0, "/recover - list items you destroyed and take them back, once every 30 days");
     log_char(cn, LOG_SYSTEM, 0, "/party - play together: /party help lists the party commands");
     log_char(cn, LOG_SYSTEM, 0, "/relation <nr> - show clan <nr>'s relations");
@@ -2265,6 +2267,17 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         ptr += len;
         while (isspace(*ptr)) ptr++;
 
+        if (!strncasecmp(ptr, "group", 5)) { // for tests, demonkind.h
+            int group = 0, level = 0;
+
+            sscanf(ptr + 5, "%d %d", &group, &level);
+            if (!demonkind_choose(group, level)) log_char(cn, LOG_SYSTEM, 0, "There are groups 1 to %d, 0 is as rolled.", demonkind_groups);
+            else if (!group) log_char(cn, LOG_SYSTEM, 0, "Pentagrams you touch call groups as rolled.");
+            else if (!level) log_char(cn, LOG_SYSTEM, 0, "Pentagrams you touch call group %d.", group);
+            else log_char(cn, LOG_SYSTEM, 0, "Pentagrams you touch call group %d, of level %d where they have such demons.", group, level);
+            return 1;
+        }
+
         pentstat_flush(); // the telemetry of the two doesn't mix
         if (!strncasecmp(ptr, "dense", 5)) pents_dense = 1;
         else if (!strncasecmp(ptr, "old", 3)) pents_dense = 0;
@@ -2277,6 +2290,11 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         log_char(cn, LOG_SYSTEM, 0, "NoWho %s.", (ch[cn].flags & CF_NOWHO) ? "enabled" : "disabled");
         return 1;
     }
+    if ((len = cmdcmp(ptr, "weld", 4))) {
+        gearsmith_command(cn, ptr + len);
+        return 1;
+    }
+
     if ((len = cmdcmp(ptr, "recover", 4))) {
         recovery_command(cn, ptr + len);
         return 1;
