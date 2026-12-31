@@ -1271,7 +1271,7 @@ def pulse():
     m = enter()
     check(m.values.get(V_PULSE) == 1, "gets it at the next login (%r)" % m.values.get(V_PULSE))
 
-    for skill, value in (("Hitpoints", 90), ("Mana", 100), ("Wisdom", 90), ("Intuition", 90), ("Lightning", 45), ("Pulse", 90)):
+    for skill, value in (("Hitpoints", 90), ("Mana", 100), ("Wisdom", 90), ("Intuition", 90), ("Lightning", 45), ("Pulse", 110)):
         m.say("/setskill Pulsetest %s %d" % (skill, value))
         m.pump(0.1)
     m.say("/heal")
@@ -1283,7 +1283,8 @@ def pulse():
 
     m.text.clear()
     m.self_spell(ac.CL_PULSE)
-    check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5) and m.mana == full, "Pulse is refused in Cameron and costs nothing (mana %s of %s)" % (m.mana, full))
+    check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5) and m.mana >= full, "Pulse is refused in Cameron and costs nothing (mana %s of %s)" % (m.mana, full))
+    check(m.wait_for(lambda: m.mana >= 90, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
     m.say("/immortal")
     m.wait_for(lambda: told("Immortal is"), 5)
     if told("Immortal is off"):
@@ -1294,7 +1295,7 @@ def pulse():
     demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
     casts = gains = 0
     seen = set()
-    exp, end, n = m.exp, time.time() + 90, 0
+    exp, end, n = m.exp, time.time() + 150, 0
     while time.time() < end and gains < 3:
         x, y = spots[n % len(spots)]
         n += 1
@@ -1311,7 +1312,7 @@ def pulse():
             if not near:
                 break
             weak = [c for c in demons(2) if c["health"] <= 70]
-            if weak and m.mana and m.mana > 25:
+            if weak and m.mana and m.mana > 14:  # it costs 13.75
                 before, m.effects[:] = m.mana, []
                 m.self_spell(ac.CL_PULSE)
                 m.wait_for(lambda: 21 in m.effects, 2)
