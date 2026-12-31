@@ -203,6 +203,7 @@
 #define DRD_LORDOUT MAKE_DRD(DEV_ID_A4, 14) // on players: their lord who is out now
 #define DRD_LORDDRIVER MAKE_DRD(DEV_ID_A4, 15) // on the lord
 #define DRD_SEAM_PPD MAKE_DRD(DEV_ID_A4, 6 | PERSISTENT_PLAYER_DATA) // combat and regeneration on the way over a paired border (regen_hook.c); 5 is taken by DRD_DEMONKIND
+#define DRD_CLASSPICK_PPD MAKE_DRD(DEV_ID_A4, 15 | PERSISTENT_PLAYER_DATA) // chosen class skills (classpick.h); the numbers between are for branches in work
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn
 int del_data(int cn, int ID); // remove data block ID from cn

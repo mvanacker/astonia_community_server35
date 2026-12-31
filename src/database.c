@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "server.h"
+#include "classpick.h"
 #define GRAVES_TABLE "create table if not exists graves (ID int not null auto_increment, cID int not null, created int not null, save_version int not null, item blob not null, primary key (ID), key cID (cID))"
 #include "mirror.h"
 #include "save.h"
@@ -1663,6 +1664,7 @@ void tick_login(void) {
         memcpy(ppd, &login.depot, sizeof(struct depot_ppd));
 
         newbie = 1;
+        classchoice_new(cn);
 
         snprintf(buf, sizeof(buf), "0000000000\260c17%s\260c18, a new player, has entered the game.", login.name);
         server_chat(1, buf);
@@ -1843,6 +1845,7 @@ void tick_login(void) {
     if (ch[cn].level >= 20 && !ch[cn].value[1][V_PROFESSION]) {
         ch[cn].value[1][V_PROFESSION] = 1;
     }
+    classchoice_login(cn);
     check_prof_max(cn);
     check_can_wear_item(cn);
 

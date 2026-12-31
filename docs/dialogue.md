@@ -97,6 +97,8 @@ Things that differ from Cameron and Aston:
 - **One driver, several people**: the nomads share a driver and so do the monks. `dlg_id()` gives each a number of their own (`DLG_NOMAD + nr`, `DLG_MONK + 1` to `4`).
 - **Two hand-ins fit on a page**; with more in the backpack the next one is offered on the page after.
 - **Lost things**: "Send me to the basement again." (Shanra), "I need another watch." (clerk), "I lost one of the papers." (judge) are choices for words the driver knew already. The guild master notices a lost tool by himself and starts over, as before.
+- **A second try**: whoever is too late for the clerk's notes (quest 76) hears that he failed, and then that the next transport's notes are gone as well: his question comes again and the time starts anew, as often as needed. Players who failed before this existed get the same offer.
+- **"Repeat"** tells a story again and never finishes a quest or pays a second time; both dialogue tests try it with every NPC in every state.
 - **"Tell me again"** never pays twice: Clara's replay starts after the point where she hands out exp for the report.
 - **Smith of Caligar**: key and dictionary now come with a line saying what was paid.
 

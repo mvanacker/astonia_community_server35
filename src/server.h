@@ -318,6 +318,9 @@ extern struct item *it;
 #define V_RAGE 38
 #define V_COLD 39
 #define V_PROFESSION 40
+#define V_WHIRLWIND 41 // these three only with the class picks (classpick.h)
+#define V_CHARGE 42
+#define V_BANNER 43
 #define V_MAX 50
 
 // Professions
