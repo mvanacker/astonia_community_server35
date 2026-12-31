@@ -29,6 +29,13 @@ if ! "$out/save_test"; then
 fi
 echo "PASS save format checks"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/savepace_test" tests/unit/savepace_test.c src/savepace.c
+if ! "$out/savepace_test"; then
+    echo "FAIL save pace"
+    exit 1
+fi
+echo "PASS save pace"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/bond_test" tests/unit/bond_test.c src/bondrule.c src/lootrule.c src/recoveryrule.c
 if ! "$out/bond_test"; then
     echo "FAIL bound items"
@@ -200,6 +207,19 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 else
     echo "SKIP gold and items: no finished build here, run make first"
+fi
+
+if make -q server35 runtime/generic/clubmaster.dll runtime/generic/base.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/exchange_test.sh; then
+        echo "FAIL exchanges: a crash doubles or loses something"
+        exit 1
+    fi
+    echo "PASS exchanges and crashes"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL exchanges and crashes: run make first"
+    exit 1
+else
+    echo "SKIP exchanges and crashes: no finished build here, run make first"
 fi
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm

@@ -119,6 +119,12 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
         now.data[1] = (char *)&db_chr;
         now.len[1] = sizeof(db_chr);
         now.rows = 1;
+    } else if (!strncmp(q, "select ID from", 14)) { // before a save: they are all ours
+        const char *p;
+
+        for (now.rows = 1, p = strstr(q, " in ("); p && *p && *p != ')'; p++) now.rows += *p == ',';
+        if ((p = strstr(q, "(ID=")))
+            while ((p = strstr(p + 1, "(ID="))) now.rows++;
     } else if (!strncmp(q, "select password", 15)) {
         col(0, "x"), col(1, "N"), col(2, "0"), col(3, "0"), col(4, "Logged"), col(5, "0");
         now.rows = 1;
@@ -483,12 +489,13 @@ static void login_nobody_waits_for(void) {
     check(!find_login("Testman", "secret", &area, &cn, &mirror, &ID, 1, NULL), "wait");
     db_run();
     check(asked("update depot set area=40") == 1 && asked("delete from graves") == 1, "the depot is his, with what lay in the grave");
+    check(asked("update depot set data='data' where") == 1, "and saved with it");
     sent_cnt = 0;
 
     ticker += 10;
     find_login("Somebody", "secret", &area, &cn, &mirror, &ID, 1, NULL);
     db_run();
-    check(asked("update depot set data=\"data\",area=-1") == 1, "the depot is saved and free again");
+    check(asked("update depot set area=-1") == 1, "the depot is free again");
     check(asked("update chars set chr=") == 1, "and the character");
     db_has_grave = 0;
 }

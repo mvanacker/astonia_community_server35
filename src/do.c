@@ -34,6 +34,7 @@
 #include "party.h"
 #include "classfight.h"
 #include "escape.h"
+#include "exchange.h"
 #include "bond.h"
 
 #define DUR_COMBAT_ACTION 12 // ex 8
@@ -1364,6 +1365,11 @@ int container(int cn, int pos, int flag, int fast) {
                 else dlog(cn, in2, "dropped %s into container (unspec?)", it[in2].name);
             }
         }
+
+        // a player's body is saved like he is; what lies in a monster's may be somebody else's
+        exchange_body(cn, ct);
+        exchange_got(cn, in);
+        exchange_left(cn, in2);
 
         ch[cn].citem = in;
         it[in].carried = cn;
