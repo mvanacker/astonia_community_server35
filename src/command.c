@@ -32,6 +32,7 @@
 #include "ignore.h"
 #include "party.h"
 #include "classpick.h"
+#include "classfight.h"
 #include "clanlog.h"
 #include "tell.h"
 #include "respawn.h"
@@ -1663,6 +1664,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
 
     if ((len = party_command(cn, ptr)) >= 0) return len;
     if ((len = classchoice_command(cn, ptr)) >= 0) return len;
+    if ((len = classfight_command(cn, ptr)) >= 0) return len;
 
     if ((len = cmdcmp(ptr, "join", 0))) {
         int nr;

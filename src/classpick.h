@@ -80,8 +80,8 @@ void classchoice_levelup(int cn);
 void classchoice_seyan(int cn);
 int classchoice_command(int cn, char *ptr); // -1: not one of ours
 int classchoice_trainer(int cn, const char *line, char *reply, int size); // 1: reply is the answer
-// Messages (docs/protocol.md): EXT_CL_CLASS 1: ask, 2: pick, 3: change.
-// EXT_SV_CLASS 1: the state.
+// Messages (docs/protocol.md): EXT_CL_CLASS 1: ask, 2: pick, 3: change,
+// 4: use. EXT_SV_CLASS 1: the state, 2: waiting times and standard.
 void classchoice_receive(int nr, const unsigned char *data, int len); // EXT_CL_CLASS
 void classchoice_send(int cn); // EXT_SV_CLASS
 

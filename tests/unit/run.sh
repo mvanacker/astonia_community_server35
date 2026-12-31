@@ -71,6 +71,13 @@ if ! "$out/classpick_test"; then
 fi
 echo "PASS class picks"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classskill_test" tests/unit/classskill_test.c src/classskill.c src/combat.c -lm
+if ! "$out/classskill_test"; then
+    echo "FAIL class skills"
+    exit 1
+fi
+echo "PASS class skills"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/botcheck_test" tests/unit/botcheck_test.c src/botcheck.c -lm
 if ! "$out/botcheck_test"; then
     echo "FAIL bot detection"

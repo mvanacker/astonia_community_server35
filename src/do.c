@@ -30,6 +30,7 @@
 #include "misc_ppd.h"
 #include "clan.h"
 #include "party.h"
+#include "classfight.h"
 #include "escape.h"
 
 #define DUR_COMBAT_ACTION 12 // ex 8
@@ -726,6 +727,7 @@ int do_heal(int cn, int co) {
 
     str = spellpower(cn, V_HEAL) * POWERSCALE; // strength is spell strength
     str = min(str, ch[cn].mana); // but only with as much mana as we have left
+    if (classfight_heals()) str = classfight_heal_points(cn);
 
     if (str < 1) {
         error = ERR_NO_EFFECT;

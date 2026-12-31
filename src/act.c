@@ -40,6 +40,7 @@
 #include "regen.h"
 #include "party.h"
 #include "looting.h"
+#include "classfight.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -417,6 +418,22 @@ static int sub_attack(int cn, int co, int offense, int defense, int position, in
     hurt(co, dam / ATTACK_DIV, cn, ATTACK_DIV, 75, 90);
 
     return dam;
+}
+
+// a blow of a class skill: hits as a normal one with this offense, from the
+// same bag of luck, for so many percent of its damage
+void class_blow(int cn, int co, int offense, int percent) {
+    struct hitchance h;
+    int dam = 0, hit = 1;
+
+    if (offense >= 0) {
+        hitchance_gather(cn, co, combat_value(offense, ch[cn].rage), combat_value(ch[co].value[0][V_DEFENSE], ch[co].rage), 0, &h);
+        if (!hit_luck) hit_luck = xcalloc(sizeof(struct luck_bag) * MAXCHARS, IM_BASE);
+        hit = luck_d100(&hit_luck[cn], luck_rand) < h.chance;
+    }
+    if (hit) dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], die(3, 6)) * percent / 100;
+
+    hurt(co, dam / ATTACK_DIV, cn, ATTACK_DIV, 75, 90);
 }
 
 static int sub_surround(int cn, int dx, int dy) {
@@ -907,7 +924,7 @@ static int act_bless(int cn, int flag) {
 }
 
 static void warcry_someone(int cn, int co, int pwr) {
-    int fre, in, endtime, dam, str;
+    int fre, in, endtime, dam, str, stunned;
 
     if (!can_attack(cn, co) || party_spares(cn, co)) return;
 
@@ -918,9 +935,10 @@ static void warcry_someone(int cn, int co, int pwr) {
     str = warcry_value(cn, co, pwr);
     if (str >= 0) return; // no speed ups!
 
-    if (!(in = ch[co].item[fre])) in = create_item("warcry_spell");
-    if (!in) return;
-    if (it[in].mod_value[0] >= str) {
+    stunned = classfight_stun(co, WARCRYDURATION);
+    if (!(in = ch[co].item[fre]) && stunned) in = create_item("warcry_spell");
+    if (!in && stunned) return;
+    if (stunned && it[in].mod_value[0] >= str) {
 
         it[in].mod_value[0] = (int)(round(str * 1.3334));
         it[in].mod_value[1] = (int)(round(str / 10.0));
@@ -1060,6 +1078,7 @@ static void freeze_someone(int cn, int co) {
     if (!(fre = add_same_spell(co, IDR_FREEZE))) return;
 
     duration = FREEZEDURATION;
+    if (!classfight_stun(co, duration)) return;
 
     if (!(in = ch[co].item[fre])) in = create_item("freeze_spell");
     if (!in) return;
@@ -1165,7 +1184,8 @@ static int act_heal(int cn, int flag) {
 
     str = ch[cn].act2;
     if (str < 1) return 0;
-    heal_someone(co, str / 2, 0, 0);
+    if (classfight_heals()) classfight_heal(co, str);
+    else heal_someone(co, str / 2, 0, 0);
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
     notify_area(ch[cn].x, ch[cn].y, NT_SPELL, cn, V_HEAL, 0);
@@ -1365,6 +1385,16 @@ static int act(int cn) {
         return act_earthmud(cn);
     case AC_FIRERING:
         return act_firering(cn);
+    case AC_WHIRLWIND:
+        return act_whirlwind(cn);
+    case AC_CHARGE:
+        return act_charge(cn);
+    case AC_BANNER:
+        return act_banner(cn);
+    case AC_FROSTBOLT1:
+        return act_frostbolt(cn);
+    case AC_FROSTBOLT2:
+        return act_ok(cn);
 
     default:
         elog("act(): unknown action %d for character %s (%d)", ch[cn].action, ch[cn].name, cn);
@@ -1453,6 +1483,7 @@ void tick_char(void) {
             tile_special_check(n);
             if (!ch[n].flags) continue; // it killed him...
             regen_tick(n);
+            classfight_tick(n);
         }
         if ((ticker & 0x2ff) == (n & 0xff)) update_char(n);
 

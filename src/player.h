@@ -31,6 +31,10 @@
 #define PAC_BALL2 17
 #define PAC_TELEPORT 18
 #define PAC_PULSE 19
+#define PAC_WHIRLWIND 20 // class skills (classfight.c)
+#define PAC_CHARGE 21
+#define PAC_BANNER 22
+#define PAC_FROSTBOLT 23
 
 #define MAXEF 64
 

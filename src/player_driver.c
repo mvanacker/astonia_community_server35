@@ -33,6 +33,7 @@
 #include "lostcon.h"
 #include "path.h"
 #include "questlog.h"
+#include "classfight.h"
 
 static void wake(int nr);
 
@@ -183,6 +184,15 @@ static int check_med_prio_task(int cn, int ac, int ac1, int ac2) {
     case PAC_WARCRY:
         if (do_warcry(cn)) return 1;
         else return error_state();
+    case PAC_WHIRLWIND:
+        if (do_whirlwind(cn)) return 1;
+        else return error_state();
+    case PAC_CHARGE:
+        if (do_charge(cn, ac1, ac2)) return 1;
+        else return error_state();
+    case PAC_BANNER:
+        if (do_banner(cn)) return 1;
+        else return error_state();
     }
     return 0;
 }
@@ -200,6 +210,9 @@ static int check_low_prio_task(int cn, int ac, int ac1, int ac2) {
         else return error_state();
     case PAC_BALL2:
         if (ball_driver(cn, ac1, ac2)) return 1;
+        else return error_state();
+    case PAC_FROSTBOLT:
+        if (do_frostbolt(cn, ac1, ac2)) return 1;
         else return error_state();
     }
     return 0;

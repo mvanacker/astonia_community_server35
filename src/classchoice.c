@@ -32,6 +32,7 @@
 #include "telemetry.h"
 #include "tool.h"
 #include "classpick.h"
+#include "classfight.h"
 
 #define TRAINER_DIST 12 // how near the trainer must be, as for unlearning
 
@@ -379,6 +380,9 @@ void classchoice_receive(int nr, const unsigned char *data, int len) {
         if (!near_trainer(cn)) snprintf(reply, sizeof(reply), "Only Maren in Aston can do that.");
         else change(cn, data[1], data[2], reply, sizeof(reply));
         log_char(cn, LOG_SYSTEM, 0, "%s", reply);
+        break;
+    case 4: // use [skill] [character, 0: whoever he fights or is near]
+        if (len >= 4) classfight_cast(cn, data[1], data[2] + data[3] * 256);
         break;
     default:
         break; // a newer client may know more than we do

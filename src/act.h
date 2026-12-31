@@ -39,9 +39,18 @@
 
 #define AC_FIRERING 27
 
+// class skills of Astonia 4 (classfight.c); clients are told classfight_action()
+#define AC_WHIRLWIND 28
+#define AC_CHARGE 29
+#define AC_BANNER 30
+#define AC_FROSTBOLT1 31
+#define AC_FROSTBOLT2 32
+
 #define AC_DIE 50
 
 void tick_char(void);
+void class_blow(int cn, int co, int offense, int percent); // of a normal blow, offense -1: always hits
+void hurt_equipment(int cn, int divi);
 int bless_someone(int co, int strength, int duration);
 void check_container_item(int cn);
 void check_merchant(int cn);
