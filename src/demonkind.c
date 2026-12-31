@@ -16,6 +16,7 @@ const struct demonkind_rule demonkind_rule[DEMONKINDS] = {
     {701, 147, 0, -440, 0, -100, 100, 300}, // BIG
     {702, 40, 160, -440, 0, -50, 0, 100}, // CASTER
     {0, 40, 100, -440, 0, 0, 100, 100}, // ICE
+    {0, 100, 100, -440, 0, 0, 100, 100}, // LORD, his health comes on top: mission.h
 };
 
 const struct demonkind_group demonkind_group[] = {

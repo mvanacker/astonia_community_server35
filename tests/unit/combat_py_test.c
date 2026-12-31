@@ -129,6 +129,8 @@ void add_char_light(int cn) {
 }
 void remove_char_light(int cn) {
 }
+void missionlord_won(int cn) {
+}
 void tel_death(int cn, int co, const char *kind) {
 }
 
