@@ -109,6 +109,16 @@ Which class skills a character chose and may choose (`docs/classes.md`). Nothing
 |---|---|
 | 1 state | flags u8 (1: picks are on, 2: the character was made before them and has every skill of 3.5), picks open now among the warrior's skills u8, among the mage's u8, price of the next change in demon essences u8, count u8, then per skill: skill u8, pool u8 (0 warrior, 1 mage), chosen u8, raised value u8, total value u16. After every login and area change, every pick or change, and at level 10 |
 | 2 fight | what the standard he stands near adds u8 (0: none), ticks until the next Charge u16, until the next Battle Standard u16. When one of them starts; count down yourself |
+| 3 seen | what u8, character u16, value u8, ticks u16, number u32. Something to draw about a character in view, for everybody who sees it (whoever comes into view later isn't told, but for the standard). See below |
+
+| what (kind 3) | Character | Value, ticks and number |
+|---|---|---|
+| 1 | nobody can stun or freeze him | ticks: until then, 4 seconds after the present one ends |
+| 2 | slowed by Frostbolts | value: how many add up, 1 to 3; ticks: until it is over if no other hits |
+| 29 Freeze | gets ready to throw a Frostbolt, or threw it | number 0: gets ready, ticks: how long. Else the effect (`nr` in `SV_CEFFECT`) that is sent as a fireball |
+| 41 Whirlwind | turns once round | value: turns left with this one; ticks: how long it takes. Sent for each turn |
+| 42 Charge | gets ready to charge | ticks: then he stands beside the target; number: the target's character number |
+| 43 Battle Standard | is a standard, not a statue | value: tiles it reaches; ticks: how long it stands; number: 1 if it helps the one told. Once a second |
 
 | `EXT_CL_CLASS` kind | Payload after the kind |
 |---|---|
