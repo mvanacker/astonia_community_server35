@@ -671,7 +671,7 @@ def parties():
         god.say("/summon Fighttest")
         until(lambda: False, 1.0)
         god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
-        until(lambda: (god.x, god.y) == (126, 179))
+        until(lambda: abs(god.x - 126) + abs(god.y - 179) <= 3)  # somebody may stand there
         exp = {c: c.exp for c in everybody}
         wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
         if wolf:
