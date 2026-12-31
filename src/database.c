@@ -51,6 +51,7 @@
 #include "regen.h"
 #include "party.h"
 #include "exchange.h"
+#include "telemetry.h"
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
@@ -663,6 +664,23 @@ void batch_club(int cnr) {
 }
 
 static int add_batch(char *text);
+extern int used_queries;
+
+static struct {
+    int groups, chars, bytes;
+} saves; // since the last line of telemetry
+static volatile unsigned int save_usec; // of the database thread, all in all
+
+int database_waits(void) { return used_queries; }
+
+void tel_saves(int oldest) {
+    static unsigned int told;
+    unsigned int now = save_usec;
+
+    if (saves.groups) tel("saves", "groups=%d chars=%d kb=%d db_ms=%.1f oldest_s=%d", saves.groups, saves.chars, saves.bytes / 1024, (now - told) / 1000.0, oldest);
+    bzero(&saves, sizeof(saves));
+    told = now;
+}
 
 int batch_end(void) {
     char head[256], *text, *p;
@@ -692,6 +710,9 @@ int batch_end(void) {
     p += strlen(p) + 1;
     *p = 0;
 
+    saves.groups++;
+    saves.chars += batch_char_cnt;
+    saves.bytes += p - text;
     add_batch(text);
     if (batch_leaves) add_query(DT_UPDATEGLOBAL, "", "update_global", 0);
     return 1;
@@ -813,6 +834,7 @@ static void run_batch(const char *text) {
 
     diff = timel() - start;
     query_time += diff;
+    save_usec += diff;
     if (diff > 10000000) {
         query_long++;
         query_long_time += diff;

@@ -82,7 +82,7 @@ Each has its own commit and a test in `tests/unit/economy_test.c` that fails wit
 
 ## What a crash could double or lose (fixed)
 
-A character is saved when he leaves an area and otherwise in turn: `backup_players()` saves one player every 85 seconds, so with 20 players in an area each has his turn about every half hour. Each was saved on his own, so whatever two places knew at different times was doubled or lost when the area crashed in between: an item given to somebody who then left, clan and club money against the purse, the depot against the backpack, the grave keeper's delivery, bodies on the ground, and what the trader held.
+A character is saved when he leaves an area and otherwise in turn: 3.5 saved one player every 85 seconds, so with 20 players in an area each had his turn about every half hour (now it is every 2 minutes, docs/saves.md). Each was saved on his own, so whatever two places knew at different times was doubled or lost when the area crashed in between: an item given to somebody who then left, clan and club money against the purse, the depot against the backpack, the grave keeper's delivery, bodies on the ground, and what the trader held.
 
 Now everybody who shared something since the last save is saved together, in one transaction: docs/saves.md, "Exchanges", which also says what can still be lost.
 
@@ -102,21 +102,21 @@ Dying costs `8 x min(level, 70) x min(level, 60)` exp, nothing below level 10 (`
 
 ### In playing time
 
-The aim is 15 minutes to 2 hours from the middle levels on. The formula was chosen with the exp per hour of 3.5's pentagrams. Dense pents (docs/pentagram_quest.md) pay 2 to 4 times as much, so there a death costs less time than intended. Normal player, typical gear, alone, missions included, from `python tools/builds/exprate.py show`:
+The aim is 15 minutes to 2 hours from the middle levels on. The formula was chosen with the exp per hour of 3.5's pentagrams. Dense pents (docs/pentagram_quest.md) pay 2 to 4 times as much, so there a death costs less time. Decided on 2026-12-31, with these numbers known: it stays that way, the factor is 8. Normal player, typical gear, alone, missions included, from `python tools/builds/exprate.py show`:
 
-| Level | Loss | 3.5's pentagrams | Dense pents: exp/h | Now | With 24 instead of 8 |
-|---|---|---|---|---|---|
-| 10 | 800 | 9 min | 16,800 | 3 min | 9 min |
-| 20 | 3,200 | | 27,800 | 7 min | 21 min |
-| 25 | 5,000 | 21 min | 37,100 | 8 min | 24 min |
-| 30 | 7,200 | | 39,300 | 11 min | 33 min |
-| 40 | 12,800 | | 51,500 | 15 min | 45 min |
-| 50 | 20,000 | 47 min | 69,400 | 17 min | 52 min |
-| 60 | 28,800 | | 75,100 | 23 min | 1.2 h |
-| 70 | 33,600 | 1 h | 92,800 | 22 min | 1.1 h |
-| 75 | 33,600 | 1.1 h | 96,400 | 21 min | 1 h |
-| 80 | 33,600 | 1.3 h | 100,000 | 20 min | 1 h |
-| 90 | 33,600 | 1.5 h | 84,400 | 24 min | 1.2 h |
-| 100 | 33,600 | 8.2 h | 39,700 | 51 min | 2.5 h |
+| Level | Loss | 3.5's pentagrams | Dense pents: exp/h | Dense pents |
+|---|---|---|---|---|
+| 10 | 800 | 9 min | 16,800 | 3 min |
+| 20 | 3,200 | | 27,800 | 7 min |
+| 25 | 5,000 | 21 min | 37,100 | 8 min |
+| 30 | 7,200 | | 39,300 | 11 min |
+| 40 | 12,800 | | 51,500 | 15 min |
+| 50 | 20,000 | 47 min | 69,400 | 17 min |
+| 60 | 28,800 | | 75,100 | 23 min |
+| 70 | 33,600 | 1 h | 92,800 | 22 min |
+| 75 | 33,600 | 1.1 h | 96,400 | 21 min |
+| 80 | 33,600 | 1.3 h | 100,000 | 20 min |
+| 90 | 33,600 | 1.5 h | 84,400 | 24 min |
+| 100 | 33,600 | 8.2 h | 39,700 | 51 min |
 
-**Open: a factor of 24** brings back the times the formula was chosen for. All of this is a model; the telemetry decides. Each death logs a `deathloss` line with the level, the loss and the minutes by this table, and the `levelup` lines give the real exp per hour by level.
+All of this is a model; the telemetry decides. Each death logs a `deathloss` line with the level, the loss and the minutes by this table, and the `levelup` lines give the real exp per hour by level.

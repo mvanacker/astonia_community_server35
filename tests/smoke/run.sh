@@ -57,7 +57,7 @@ else
     exit 1
 fi
 
-SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" SMOKE_SERVER_CMD="$COMPOSE exec -T server" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
+SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" SMOKE_SERVER_CMD="$COMPOSE exec -T server" SMOKE_LOG_CMD="$COMPOSE logs --no-color --since 5m server" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
 
 echo "Checking that no area server crashed..."
 running=$($COMPOSE exec -T server pgrep -c server35)
@@ -138,6 +138,17 @@ if echo "$tel" | grep -Eq "ev=grouploot id=[0-9]+ .*members=2 items=[0-3] worth=
 else
     echo "FAIL grouploot line missing"
     echo "$tel" | grep grouploot | tail -5 || true
+    exit 1
+fi
+
+# somebody is online most of the time, so there are saves in turn (src/savepace.h); none may come late
+saves=$(echo "$tel" | grep "ev=saves " | sed 's/.* a=\([0-9]*\) .*ev=saves /    area \1: /' || true)
+if [ -n "$saves" ] && ! echo "$saves" | sed 's/.*oldest_s=//' | awk '$1 > 125 { late = 1 } END { exit !late }'; then
+    echo "PASS everybody online is saved within 2 minutes ($(echo "$saves" | wc -l) lines, the largest:)"
+    echo "$saves" | sort -t= -k4 -n -r | head -3
+else
+    echo "FAIL saves missing or late"
+    echo "$saves" | tail -5
     exit 1
 fi
 

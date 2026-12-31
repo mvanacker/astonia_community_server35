@@ -55,6 +55,9 @@
 #include "spell.h"
 #include "config.h"
 #include "telemetry.h"
+#include "exchange.h"
+#include "mem.h"
+#include "savepace.h"
 #include "ext.h"
 #include "classpick.h"
 #include "classfight.h"
@@ -2895,19 +2898,38 @@ void player_idle(int nr) {
     if (nr) player[nr]->action = PAC_IDLE;
 }
 
-// save one player per call
+// Called every tick: saves the player who waits longest, with everybody he
+// shared something with, when it is time (savepace.h)
 void backup_players(void) {
-    static int n = 1;
-    int cn;
+    static int last, oldest, *seen;
+    int left[MAXPLAYER], n, m, cn, mine, group, first = 0, cnt = 0, age;
 
-    while (n < MAXPLAYER) {
-        if (player[n] && player[n]->state == ST_NORMAL && (cn = player[n]->cn)) {
-            save_char(cn, 0);
-            n++;
-            return;
-        } else n++;
+    if (!seen && !(seen = xcalloc(sizeof(int) * MAXCHARS, IM_BASE))) return;
+
+    if (ticker % (TICKS * 60) == 0) {
+        tel_saves(oldest / TICKS);
+        oldest = 0;
     }
-    n = 1;
+
+    for (n = 1; n < MAXPLAYER; n++) {
+        if (!player[n] || player[n]->state != ST_NORMAL || !(cn = player[n]->cn)) continue;
+        mine = exchange_saved(cn, &group) + SAVE_INTERVAL - ticker;
+        if (seen[group] == ticker) continue; // one save for all of them
+        seen[group] = ticker;
+        if (!cnt || mine < left[0]) first = cn;
+        for (m = cnt++; m && left[m - 1] > mine; m--) left[m] = left[m - 1];
+        left[m] = mine;
+    }
+    if (!cnt) return;
+
+    age = SAVE_INTERVAL - left[0];
+    oldest = max(oldest, age);
+    if (database_waits()) return; // it has enough to do. Nothing is lost, he is only late
+    // nobody waits longer than he does, so there was nothing to save before
+    if (!save_due(left, cnt, min(ticker - last, age))) return;
+
+    last = ticker;
+    save_char(first, 0);
 }
 
 void plr_send_inv(int cn, int co) {

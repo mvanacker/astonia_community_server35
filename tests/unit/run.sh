@@ -23,6 +23,13 @@ if ! "$out/save_test"; then
 fi
 echo "PASS save format checks"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/savepace_test" tests/unit/savepace_test.c src/savepace.c
+if ! "$out/savepace_test"; then
+    echo "FAIL save pace"
+    exit 1
+fi
+echo "PASS save pace"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/bond_test" tests/unit/bond_test.c src/bondrule.c src/lootrule.c src/recoveryrule.c
 if ! "$out/bond_test"; then
     echo "FAIL bound items"

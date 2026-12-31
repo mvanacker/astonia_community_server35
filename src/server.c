@@ -453,6 +453,10 @@ int main(int argc, char *args[]) {
         prof_update();
         prof_stop(8, prof);
 
+        prof = prof_start(28);
+        backup_players();
+        prof_stop(28, prof);
+
         end = rdtsc();
         cycles = end - start;
 
@@ -460,9 +464,6 @@ int main(int argc, char *args[]) {
             prof = prof_start(27);
             area_alive(0);
             prof_stop(27, prof);
-            prof = prof_start(28);
-            backup_players();
-            prof_stop(28, prof);
             call_stat_update();
             read_motd();
             reinit_log();

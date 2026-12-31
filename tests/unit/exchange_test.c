@@ -18,11 +18,13 @@
 #include <unistd.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
+#include <zlib.h>
 #include <mysql/mysql.h>
 #include <mysql/errmsg.h>
 #include <mysql/mysqld_error.h>
 
 #include "server.h"
+#include "client.h"
 #include "act.h"
 #include "clan.h"
 #include "club.h"
@@ -46,8 +48,11 @@
 #include "misc_ppd.h"
 #include "notify.h"
 #include "path.h"
+#define NEED_PLAYER_STRUCT
 #include "player.h"
+#undef NEED_PLAYER_STRUCT
 #include "save.h"
+#include "savepace.h"
 #include "sector.h"
 #include "store.h"
 #include "talk.h"
@@ -56,7 +61,6 @@
 
 extern int maxchars, maxitem, maxeffect;
 extern struct clan clan[];
-extern struct player **player;
 extern int club_update_done;
 int init_container(void);
 int init_prof(void);
@@ -111,7 +115,10 @@ static struct shared {
 static struct db work; // the same, and what the open transaction did
 static int in_trx, my_errno, affected;
 
-enum { KILL, LOST, LOST_AFTER, DEADLOCK };
+enum { KILL,
+       LOST,
+       LOST_AFTER,
+       DEADLOCK };
 static int fault, fault_at, points, queries, armed;
 
 static void stop(void) {
@@ -311,9 +318,29 @@ static void to_disk(void) {
     shared->disk = work;
 }
 
+// ----- how much saving costs (exchange_test.sh bench <players> <file>) -----
+
+static int bench;
+static FILE *bench_file; // the queries of the first round, for a real database
+static long long bench_bytes;
+
+static int bench_query(const char *q) {
+    const char *p;
+
+    memset(&now, 0, sizeof(now));
+    bench_bytes += strlen(q);
+    if (bench_file) fprintf(bench_file, "%s;\n", q);
+    if (!strncmp(q, "select ID from chars", 20))
+        for (p = strstr(q, " in ("); p; p = strchr(p + 1, ',')) now.rows++;
+    if (!strncmp(q, "select ID from depot", 20))
+        for (p = q; (p = strstr(p + 1, "(ID="));) now.rows++;
+    return 0;
+}
+
 int __wrap_mysql_query(MYSQL *my, const char *q) {
     int saves = !strncmp(q, "start", 5) || in_trx;
 
+    if (bench) return bench_query(q);
     point();
     memset(&now, 0, sizeof(now));
     my_errno = 0;
@@ -376,7 +403,18 @@ unsigned int __wrap_sleep(unsigned int seconds) { return 0; }
 unsigned long __wrap_mysql_real_escape_string(MYSQL *my, char *to, const char *from, unsigned long len) {
     static const char hex[] = "0123456789abcdef";
     unsigned long n;
+    char *start = to;
 
+    if (bench) { // as MariaDB does it
+        for (n = 0; n < len; n++) {
+            const char *p = memchr("\0\n\r\\'\"\032", from[n], 7);
+
+            if (p) *to++ = '\\';
+            *to++ = p ? "0nr\\'\"Z"[p - "\0\n\r\\'\"\032"] : from[n];
+        }
+        *to = 0;
+        return to - start;
+    }
     for (n = 0; n < len; n++) {
         *to++ = hex[(unsigned char)from[n] / 16];
         *to++ = hex[(unsigned char)from[n] % 16];
@@ -984,7 +1022,128 @@ static void refused(void) {
     printf("FAIL refused save: %d\n", WEXITSTATUS(status));
 }
 
-int main(void) {
+// ----- everybody's turn (backup_players) -----
+
+static void online_as(int nr, int cn) {
+    player[nr] = xcalloc(sizeof(struct player), IM_BASE);
+    player[nr]->state = ST_NORMAL;
+    player[nr]->cn = cn;
+}
+
+static int saved_at(int cn) {
+    int group;
+
+    return exchange_saved(cn, &group);
+}
+
+static void turns_play(void) {
+    extern int used_queries;
+    int n, a, b, c, saves = 0, longest = 0, busy;
+
+    next_tag = 0;
+    three_players();
+    online_as(1, A), online_as(2, B), online_as(3, C);
+    for (n = 0; n < SAVE_INTERVAL * 10; n++, ticker++) {
+        // A and B share something again as soon as they were saved
+        if (n % 100 == 0) exchange(A, B);
+        a = saved_at(A), b = saved_at(B), c = saved_at(C);
+        longest = max(longest, ticker - min(min(a, b), c));
+        backup_players();
+        if (used_queries > 1) _exit(1);
+        if (used_queries) saves++;
+        if ((saved_at(A) != a) + (saved_at(C) != c) > 1) _exit(2); // two groups at once
+        if (saved_at(A) != saved_at(B)) _exit(3);
+        tick_login();
+    }
+    if (longest > SAVE_INTERVAL) _exit(4);
+    if (saves < 19 || saves > 21) _exit(5); // C, and the two others with one save
+
+    // the database is busy: one save waits at most
+    for (busy = 0, n = 0; n < SAVE_INTERVAL * 3; n++, ticker++) {
+        backup_players();
+        busy = max(busy, used_queries);
+    }
+    if (busy != 1) _exit(6);
+    for (n = 0; n < 10; n++, ticker++) {
+        tick_login();
+        backup_players();
+    }
+    if (ticker - min(saved_at(A), saved_at(C)) > 10) _exit(7);
+    _exit(0);
+}
+
+static void turns(void) {
+    int status;
+
+    fflush(stdout);
+    if (!fork()) turns_play();
+    wait(&status);
+    checks++;
+    if (!status) return;
+    failures++;
+    printf("FAIL everybody's turn: %d\n", WEXITSTATUS(status));
+}
+
+static long long cpu(void) {
+    struct timespec t;
+
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t);
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
+// An hour with so many players, 40 things in every backpack and 80 in the depot
+static void measure(int players) {
+    static unsigned char ppd[8000];
+    extern unsigned int save_char_cnt;
+    long long t, all = 0, save = 0, longest = 0;
+    int n, m, cn, in, before;
+    struct depot_ppd *depot;
+
+    bench = 1;
+    for (n = 1; n <= players; n++) {
+        cn = create_char("new_warrior_m", 0);
+        ch[cn].flags |= CF_USED | CF_ALIVE | CF_PLAYER;
+        ch[cn].ID = ch[cn].sID = n;
+        ch[cn].level = 50;
+        for (m = 30; m < 70; m++) {
+            if (ch[cn].item[m]) continue;
+            in = create_special_item(1 + rand() % 60, 20, 10000);
+            ch[cn].item[m] = in;
+            it[in].carried = cn;
+        }
+        depot = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+        for (m = 0; m < 80; m++) {
+            in = create_special_item(1 + rand() % 60, 20, 10000);
+            depot->itm[m] = it[in];
+            free_item(in);
+        }
+        depot->loaded = depot->changes = 1;
+        memset(ppd, 0, sizeof(ppd));
+        for (m = 0; m < (int)sizeof(ppd); m += 1 + rand() % 3) ppd[m] = rand(); // quests, missions and the like
+        memcpy(set_data(cn, PERSISTENT_PLAYER_DATA | 0x7ffff, sizeof(ppd)), ppd, sizeof(ppd));
+        online_as(n, cn);
+    }
+    before = save_char_cnt;
+    for (n = 0; n < TICKS * 3600; n++, ticker++) {
+        m = save_char_cnt;
+        t = cpu();
+        backup_players();
+        t = cpu() - t;
+        all += t;
+        if (save_char_cnt != m) {
+            save += t;
+            longest = max(longest, t);
+        }
+        tick_login();
+        if (n == SAVE_INTERVAL) bench_file = NULL;
+        if (n % (TICKS * 600) == 0) // now and then somebody was at his depot
+            for (m = 1; m <= players; m++) ((struct depot_ppd *)set_data(player[m]->cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd)))->changes++;
+    }
+    m = save_char_cnt - before;
+    printf("%d players: %d saves an hour, %.3f ms each on the game thread, %.3f ms at most; a tick without one %.1f us; %.1f MB of queries an hour, %.1f KB each\n", players, m, save / 1e6 / m, longest / 1e6, (all - save) / 1e3 / (TICKS * 3600 - m), bench_bytes / 1048576.0, bench_bytes / 1024.0 / m);
+}
+
+int main(int argc, char *argv[]) {
     int n;
 
     shared = mmap(NULL, sizeof(*shared) + sizeof(struct total), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
@@ -994,7 +1153,7 @@ int main(void) {
     }
 
     maxchars = 384;
-    maxitem = 20480;
+    maxitem = argc > 1 ? 40960 : 20480;
     maxeffect = 1024;
     areaID = 40; // nothing of its own to load
     areaM = 1;
@@ -1012,8 +1171,15 @@ int main(void) {
     areaID = 13; // only there clans are saved
     tick_login();
 
+    if (argc > 1) {
+        if (argc > 2) bench_file = fopen(argv[2], "w");
+        measure(min(atoi(argv[1]), MAXPLAYER - 1));
+        return 0;
+    }
+
     for (n = 0; n < ARRAYSIZE(scenario); n++) all_faults(scenario + n);
     refused();
+    turns();
 
     printf("exchange: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

@@ -33,6 +33,7 @@
 struct node {
     int next; // in the ring, 0: alone
     int save; // counts its saves
+    int saved; // characters: when that was, 0: he has just come
     int stored; // bodies and deals: has rows in the database
     int bury; // and with the next save they go to the grave keeper
 };
@@ -166,6 +167,7 @@ static void save_things(int a) {
 static void save_node(int a, int area, int depot) {
     if (a < NODE_CLAN) {
         if (is_player(a)) batch_char(a, area, depot);
+        node[a].saved = ticker;
     } else if (a < NODE_CLUB) batch_clan(a - NODE_CLAN);
     else if (a < NODE_BODY) batch_club(a - NODE_CLUB);
     else save_things(a);
@@ -193,6 +195,25 @@ static int save_ring(int a, int area, int depot) {
 int exchange_save(int cn, int area, int depot) {
     if (cn < 1 || cn >= MAXCHARS) return 0;
     return save_ring(cn, area, depot);
+}
+
+int exchange_saved(int cn, int *group) {
+    int n = cn, first;
+
+    *group = cn;
+    if (cn < 1 || cn >= MAXCHARS || !ready()) return ticker;
+
+    first = ticker;
+    do {
+        if (is_player(n)) {
+            if (!node[n].saved) node[n].saved = ticker; // he was loaded a moment ago
+            first = min(first, node[n].saved);
+            *group = min(*group, n);
+        }
+        n = node[n].next;
+    } while (n && n != cn);
+
+    return first;
 }
 
 void exchange_save_clan(int cnr) {
@@ -263,6 +284,7 @@ void exchange_forget_char(int cn) {
     if (!node) return;
     leave_ring(cn);
     node[cn].save++;
+    node[cn].saved = 0;
 }
 
 void exchange_forget_body(int ct) {

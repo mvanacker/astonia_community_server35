@@ -53,6 +53,9 @@ void exchange_end(int deal1, int cID1, int deal2, int cID2);
 // Save cn and everybody he shared something with. area: as in save_char(),
 // for cn only. depot: 1 the account's depot leaves cn, he stays.
 int exchange_save(int cn, int area, int depot);
+// The tick of the last save of cn, or of whoever in his group has waited longer.
+// A login counts as a save. group: the same number for everybody in it
+int exchange_saved(int cn, int *group);
 void exchange_save_clan(int cnr);
 void exchange_save_club(int cnr);
 

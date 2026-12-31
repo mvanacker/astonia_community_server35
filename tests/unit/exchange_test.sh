@@ -24,6 +24,12 @@ $CC -m32 -rdynamic $wrap -L/usr/lib/mysql -o "$out/exchange_test" "$out/exchange
 mkdir "$out/zones" "$out/runtime"
 cp -r zones/generic "$out/zones/generic"
 cp -r runtime/generic runtime/19 "$out/runtime/"
+if [ "${1:-}" = bench ]; then # what an hour of saves costs with so many players, see docs/saves.md
+    file=${3:+$(realpath "$3")}
+    cd "$out"
+    ./exchange_test "$2" $file
+    exit
+fi
 cd "$out"
 if ! ./exchange_test > result.txt 2>&1; then
     grep -E '^(FAIL|exchange:)|no room|runtime error|egmentation' result.txt | head -40 || tail -20 result.txt

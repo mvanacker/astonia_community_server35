@@ -12,6 +12,8 @@ void batch_club(int cnr);
 int batch_things(int keep, int cID, const int *item, int cnt, int stored);
 void batch_bury(int keep);
 int batch_end(void);
+int database_waits(void); // queries that the database thread hasn't begun
+void tel_saves(int oldest); // the minute's telemetry line. oldest: seconds the most patient player waited
 int release_char(int cn);
 void exit_database(void);
 void sweep_database(void);
