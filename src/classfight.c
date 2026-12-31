@@ -66,6 +66,7 @@ struct banner {
     int cn, serial;
     int owner, oserial;
     int end, bonus;
+    int shown; // when to tell the clients again
 };
 
 static struct class_mark marks[TOTAL_MAXCHARS];
@@ -144,6 +145,13 @@ static int is_target(int cn, int co, int serial) {
     return 1;
 }
 
+static int ally(int cn, int co);
+
+static void put16(unsigned char *p, int v) {
+    p[0] = v & 255;
+    p[1] = v >> 8;
+}
+
 static int warrior_power(int cn, int v) {
     return classskill_power(ch[cn].value[0][v], get_fight_skill(cn));
 }
@@ -165,6 +173,26 @@ int classfight_action(int action) {
     }
 }
 
+// ----- what others see -----
+
+// EXT_SV_CLASS 3, to everybody who sees cn: what happens to or around him,
+// for clients that draw it. nr 0: whether the viewer is on owner's side.
+static void show(int cn, int what, int value, int ticks, int nr, int owner) {
+    unsigned char buf[11] = {3, what};
+    int n, co;
+
+    for (n = 1; n < MAXPLAYER; n++) {
+        if (!player[n] || (co = player[n]->cn) < 1 || co >= MAXCHARS || ch[co].player != n || !(ch[co].flags & CF_PLAYER)) continue;
+        if (tile_dist(cn, co) > DISTMAX || (co != cn && !char_see_char(co, cn))) continue;
+        put16(buf + 2, cn);
+        buf[4] = min(255, value);
+        put16(buf + 5, max(0, min(65535, ticks)));
+        put16(buf + 7, owner ? ally(co, owner) : nr & 65535);
+        put16(buf + 9, owner ? 0 : nr >> 16);
+        ext_send(n, EXT_SV_CLASS, buf, sizeof(buf));
+    }
+}
+
 // ----- stuns, freezes and what they leave behind -----
 
 static int immunity_of(int co) {
@@ -181,6 +209,7 @@ int classfight_stun(int co, int duration) {
     m = mark_of(co);
     if (classskill_resists(ticker, m->resist)) return 0;
     m->resist = classskill_resist_until(ticker, duration);
+    show(co, CLASS_SEES_RESIST, 0, m->resist - ticker, 0, 0);
 
     return 1;
 }
@@ -231,6 +260,7 @@ int do_whirlwind(int cn) {
     ch[cn].act1 = whirl_spins(warrior_power(cn, V_WHIRLWIND));
     ch[cn].act2 = 0;
     start(cn, AC_WHIRLWIND, DUR_CLASS);
+    show(cn, V_WHIRLWIND, ch[cn].act1, ch[cn].duration, 0, 0);
 
     return 1;
 }
@@ -258,6 +288,7 @@ int act_whirlwind(int cn) {
         ch[cn].dir = ch[cn].dir % 8 + 1;
         ch[cn].step = 0;
         ch[cn].duration = speed(ch[cn].value[0][V_SPEED], ch[cn].speed_mode, DUR_CLASS);
+        show(cn, V_WHIRLWIND, ch[cn].act1, ch[cn].duration, 0, 0);
         set_sector(cx, cy);
     }
     return 1;
@@ -324,6 +355,7 @@ int do_charge(int cn, int co, int serial) {
     ch[cn].act2 = ch[co].serial;
     ch[cn].dir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
     start(cn, AC_CHARGE, DUR_CLASS);
+    show(cn, V_CHARGE, 0, ch[cn].duration, co, 0);
     classfight_send(cn);
 
     return 1;
@@ -444,6 +476,7 @@ int act_banner(int cn) {
     mine->owner = cn;
     mine->oserial = ch[cn].serial;
     mine->end = ticker + BANNER_TIME;
+    mine->shown = 0;
     mine->bonus = banner_bonus(power);
 
     ch[cn].endurance -= BANNER_COST * POWERSCALE;
@@ -466,6 +499,10 @@ void classfight_banner_driver(int cn) {
         if (b) banner_gone(b);
         else remove_destroy_char(cn);
         return;
+    }
+    if (ticker >= b->shown) { // again and again, for those who come later
+        b->shown = ticker + TICKS;
+        show(cn, V_BANNER, BANNER_RANGE, b->end - ticker, 0, b->owner);
     }
     do_idle(cn, TICKS / 4);
 }
@@ -530,6 +567,7 @@ int do_frostbolt(int cn, int co, int serial) {
     ch[cn].act2 = y;
     ch[cn].dir = offset2dx(ch[cn].x, ch[cn].y, x, y);
     start(cn, AC_FROSTBOLT1, DUR_CLASS / 2);
+    show(cn, V_FREEZE, 0, ch[cn].duration, 0, 0);
 
     return 1;
 }
@@ -546,6 +584,7 @@ int act_frostbolt(int cn) {
         ef[fn].type = EF_FROSTBOLT;
         ef[fn].light = 40;
         ef[fn].stop = ticker + FROST_RANGE + 1; // one tile a tick
+        show(cn, V_FREEZE, 0, FROST_RANGE + 1, fn, 0);
         if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
         notify_area(ch[cn].x, ch[cn].y, NT_SPELL, cn, V_FREEZE, fn);
         sound_area(ch[cn].x, ch[cn].y, 5);
@@ -576,6 +615,7 @@ static void frost(int co, int str) {
     ch[co].item[fre] = in;
     create_spell_timer(co, in, fre);
     update_char(co);
+    show(co, CLASS_SEES_CHILL, stacks, FROST_TIME, 0, 0);
 }
 
 static void frost_hit(int fn, int m) {
@@ -739,11 +779,6 @@ int classfight_command(int cn, char *ptr) {
     else return -1;
 
     return 1;
-}
-
-static void put16(unsigned char *p, int v) {
-    p[0] = v & 255;
-    p[1] = v >> 8;
 }
 
 void classfight_send(int cn) {

@@ -44,6 +44,10 @@ int showattack, showspell, showhurt, error;
 
 // ----- stubs -----
 
+int gearcap(int cn) { // only in the lab and the dungeons
+    (void)cn;
+    return 0;
+}
 void *xcalloc(int size, int ID) {
     (void)ID;
     return calloc(1, size);

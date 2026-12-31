@@ -711,6 +711,10 @@ int get_section(int x, int y) {
     return sec[n].section;
 }
 
+int get_section_level(int x, int y) {
+    return section[get_section(x, y)].level;
+}
+
 char *get_section_name(int x, int y) {
     struct sector *sec;
     int n;

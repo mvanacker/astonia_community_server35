@@ -53,6 +53,8 @@ void exchange_end(int deal1, int cID1, int deal2, int cID2);
 // Save cn and everybody he shared something with. area: as in save_char(),
 // for cn only. depot: 1 the account's depot leaves cn, he stays.
 int exchange_save(int cn, int area, int depot);
+// The same, and gift goes to his clan's armory with it (armory.c)
+int exchange_save_gift(int cn, const char *gift);
 void exchange_save_clan(int cnr);
 void exchange_save_club(int cnr);
 

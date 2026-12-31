@@ -39,6 +39,7 @@
 #include "spell.h"
 #include "los.h"
 #include "exchange.h"
+#include "gearcap.h"
 
 #define safecpy(a, b)                 \
     {                                 \
@@ -1557,7 +1558,7 @@ int init_create(void) {
 
 void update_char(int cn) {
     int mod[V_MAX], base[V_MAX], n, in, m, v1, v2, v3, oldlight, fn, bless[V_MAX], infrared = 0, newlight, nonomagic = 0, oxygen = 0;
-    int spellspeed = 0, cnt;
+    int spellspeed = 0, cnt, cap = gearcap(cn);
     double effectivity;
 
     if (!(ch[cn].flags)) kill(getpid(), 11);
@@ -1601,6 +1602,7 @@ void update_char(int cn) {
 
                     if (v1 != V_ARMOR && v1 != V_WEAPON && v1 != V_LIGHT && v1 != V_SPEED && v1 != V_OFFENSE && v1 != V_DEFENSE && v1 != V_DEMON && v1 != V_COLD) {
                         v = (int)round(it[in].mod_value[m] * effectivity);
+                        if (cap && n < 12 && v > cap) v = cap;
                     } else v = it[in].mod_value[m];
 
                     if (!(ch[cn].flags & CF_WARRIOR) && it[in].driver == IDR_BLESS) bless[v1] += v;

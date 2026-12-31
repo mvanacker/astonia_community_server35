@@ -24,6 +24,7 @@
 
 #include "server.h"
 #include "act.h"
+#include "armory.h"
 #include "clan.h"
 #include "club.h"
 #include "container.h"
@@ -75,6 +76,7 @@ static int failures, checks;
 
 #define ROWS 4
 #define GRAVES 60
+#define KEPT (ARMORY_SIZE + 2)
 #define BLOB 12000
 
 struct blob {
@@ -93,12 +95,17 @@ struct grave_row {
     int ID, cID, area, mirror, keep, version;
     struct item item;
 };
+struct kept_row {
+    int ID, clan, serial, donor;
+    struct item item;
+};
 struct db {
     struct char_row chars[ROWS];
     struct depot_row depot[ROWS];
     struct grave_row grave[GRAVES];
+    struct kept_row kept[KEPT];
     struct blob clan;
-    int club, next_grave;
+    int club, next_grave, next_kept;
     unsigned long long last_save;
 };
 
@@ -239,6 +246,26 @@ static void execute(const char *q) {
         p = strstr(q, "values (");
         if (sscanf(p, "values (%d,%d,%d,%d,%d,%d,'", &r->cID, &value, &r->version, &r->area, &r->mirror, &r->keep) != 6) unknown(q);
         unhex(strchr(p, '\'') + 1, (unsigned char *)&r->item, sizeof(r->item));
+    } else if (!strncmp(q, "insert into clan_armory ", 24)) {
+        struct kept_row *r;
+
+        for (r = work.kept; r->ID; r++)
+            if (r == work.kept + KEPT - 1) unknown("so many items in the armory");
+        r->ID = ++work.next_kept;
+        if (sscanf(strstr(q, "values ("), "values (%d,%d,%d,", &r->clan, &r->serial, &r->donor) != 3) unknown(q);
+        unhex(strchr(q, '\'') + 1, (unsigned char *)&r->item, sizeof(r->item));
+    } else if (!strncmp(q, "select ID from clan_armory ", 27) || !strncmp(q, "select count(*) from clan_armory ", 33)) {
+        int serial = 0, cnt = 0;
+
+        number_after(where, "clan=", &ID), number_after(where, "clan_serial=", &serial);
+        for (n = 0; n < KEPT; n++) {
+            struct kept_row *r = work.kept + n;
+
+            if (!r->ID || r->clan != ID || r->serial != serial) continue;
+            cnt++;
+            if (q[7] == 'I') num(now.rows++, 0, r->ID);
+        }
+        if (q[7] == 'c') num(now.rows++, 0, cnt);
     } else if (!strncmp(q, "delete from graves where ID=", 28)) {
         for (n = 0; n < GRAVES; n++)
             if (work.grave[n].ID == atoi(q + 28)) work.grave[n].ID = 0;
@@ -304,7 +331,7 @@ static void execute(const char *q) {
     } else if (!strncmp(q, "select ID,server,port", 21)) {
         num(0, 0, areaID), text(0, 1, "1"), text(0, 2, "1"), num(0, 3, time_now), text(0, 4, "1"), text(0, 5, "0");
         now.rows = 1;
-    } else if (strstr(q, " graves") || strstr(q, " depot set") || strstr(q, " clans set") || strstr(q, " clubs set")) unknown(q);
+    } else if (strstr(q, " graves") || strstr(q, " depot set") || strstr(q, " clans set") || strstr(q, " clubs set") || strstr(q, " clan_armory")) unknown(q);
 }
 
 static void to_disk(void) {
@@ -367,6 +394,7 @@ unsigned long *__wrap_mysql_fetch_lengths(MYSQL_RES *res) {
     return a->row[a->next - 1].len;
 }
 my_ulonglong __wrap_mysql_num_rows(MYSQL_RES *res) { return ((struct answer *)res)->rows; }
+my_ulonglong __wrap_mysql_insert_id(MYSQL *my) { return work.next_kept; }
 my_ulonglong __wrap_mysql_affected_rows(MYSQL *my) { return affected; }
 unsigned int __wrap_mysql_errno(MYSQL *my) { return my_errno; }
 const char *__wrap_mysql_error(MYSQL *my) { return ""; }
@@ -423,6 +451,8 @@ static void count(struct total *t, const struct db *db) {
     }
     for (n = 0; n < GRAVES; n++)
         if (db->grave[n].ID) count_item(t, &db->grave[n].item);
+    for (n = 0; n < KEPT; n++)
+        if (db->kept[n].ID) count_item(t, &db->kept[n].item);
     if (db->clan.len) t->gold += ((const struct clan *)db->clan.data)->depot.money * 100;
     t->gold += db->club;
 }
@@ -668,12 +698,9 @@ static void deliver_start(void) {
     work.grave[2].ID = ++work.next_grave;
     work.grave[2].item = in;
 }
-static void deliver_play(void) {
+static void comes_back(void) {
     int area, cn, mirror, ID, n;
 
-    leaves(&A);
-    tick_login();
-    point();
     for (n = 0; n < 4; n++) {
         if (find_login("Testman", "secret", &area, &cn, &mirror, &ID, 1, NULL) == 1) break;
         tick_login();
@@ -682,6 +709,12 @@ static void deliver_play(void) {
     needs(n < 4, "she is back");
     A = cn;
     ch[A].duration = 1000;
+}
+static void deliver_play(void) {
+    leaves(&A);
+    tick_login();
+    point();
+    comes_back();
     step();
     leaves(&A);
     step();
@@ -831,6 +864,112 @@ static void shop_play(void) {
     step();
 }
 
+static void member(int cn) {
+    ch[cn].clan = CLAN;
+    strcpy(clan[CLAN].name, "Testers");
+    ch[cn].clan_serial = clan[CLAN].status.serial = 7;
+    map[ch[cn].x + ch[cn].y * MAXMAP].flags |= MF_RESTAREA;
+    in2 = create_item("plain_gold_ring");
+    snprintf(it[in2].description, sizeof(it[in2].description), "tag %d", next_tag++);
+    if (ch[cn].citem) store_citem(cn);
+    ch[cn].citem = in2;
+    it[in2].carried = cn;
+}
+static void armory_start(void) {
+    two_players();
+    member(B);
+}
+static void armory_back_start(void) {
+    two_players();
+    member(A);
+}
+static int in_graves(int ID) {
+    int n, cnt = 0;
+
+    for (n = 0; n < GRAVES; n++) cnt += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
+    return cnt;
+}
+static int in_armory(void) {
+    int n, cnt = 0;
+
+    for (n = 0; n < KEPT; n++) cnt += work.kept[n].ID && work.kept[n].donor;
+    return cnt;
+}
+static void to_armory(int cn) {
+    armory_command(cn, "give");
+    step();
+    armory_tick();
+    ticker += TICKS;
+    armory_command(cn, "give confirm");
+    needs(!ch[cn].citem, "the armory takes it");
+    step();
+    armory_tick();
+}
+static void armory_play(void) {
+    in2 = ch[B].citem;
+    ch[A].gold -= 500; // they shared something: both are in the save
+    ch[B].gold += 500;
+    exchange(A, B);
+    step();
+    to_armory(B);
+    leaves(&A);
+    step();
+    leaves(&B);
+    step();
+    tick_login();
+    needs(in_armory() == 1 && !in_graves(5001), "the clan has it");
+}
+static void armory_full_start(void) {
+    int n;
+
+    armory_start();
+    for (n = 0; n < ARMORY_SIZE; n++) {
+        work.kept[n].ID = ++work.next_kept;
+        work.kept[n].clan = CLAN;
+        work.kept[n].serial = 7;
+    }
+}
+static void armory_full_play(void) {
+    to_armory(B);
+    leaves(&B);
+    step();
+    tick_login();
+    needs(!in_armory() && in_graves(5001) == 1, "the grave keeper has it");
+}
+// Anna isn't ours, so the save of both is refused. The next one is his alone.
+static void armory_refused_play(void) {
+    work.chars[0].area = areaID + 7;
+    to_disk();
+    exchange(A, B);
+    to_armory(B);
+    step();
+    save_char(B, 0);
+    step();
+    leaves(&B);
+    step();
+    tick_login();
+    // saved in between, she left the group before the gift: then it works
+    needs(in_armory() + in_graves(5001) == 1 && (save_step || !in_armory()), "he gets it back");
+}
+// Anna isn't ours, so nothing of hers is written. She comes back as she was, with the ring: the grave keeper must not bring another.
+static void armory_back_play(void) {
+    work.chars[0].area = areaID + 7;
+    to_disk();
+    to_armory(A);
+    leaves(&A);
+    step();
+    tick_login();
+    work.chars[0].area = work.chars[0].mirror = 0;
+    work.depot[0].area = work.depot[0].mirror = work.depot[0].cID = -1;
+    to_disk();
+    comes_back();
+    step();
+    leaves(&A);
+    step();
+    tick_login();
+    needs(!in_armory() && !in_graves(5000), "she has it");
+}
+
 #define MAY_VANISH 1 // the first item: lies on the ground, or was sold
 #define NO_GOLD 2 // gold is made and destroyed
 
@@ -854,6 +993,10 @@ static struct scenario {
     {"trader, stopped", trader_start, trader_stop_play, 0},
     {"trader, one side left", trader_start, trader_gone_play, 0},
     {"shop", shop_start, shop_play, MAY_VANISH | NO_GOLD},
+    {"given to the clan armory", armory_start, armory_play, 0},
+    {"the clan armory is full", armory_full_start, armory_full_play, 0},
+    {"clan armory, save refused", armory_start, armory_refused_play, 0},
+    {"clan armory, back from before", armory_back_start, armory_back_play, 0},
     {"server shutdown", two_players, shutdown_play, 0},
 };
 

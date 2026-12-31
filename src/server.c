@@ -22,6 +22,7 @@
 #include "telemetry.h"
 #include "preconnect.h"
 #include "party.h"
+#include "armory.h"
 #include "create.h"
 #include "los.h"
 #include "path.h"
@@ -421,6 +422,7 @@ int main(int argc, char *args[]) {
         pentstat_tick(); // Astonia 4: what died in the pentagram areas
         preconnect_tick(); // Astonia 4: exit hints and viewers
         party_tick(); // Astonia 4: parties
+        armory_tick(); // Astonia 4: clan armories
         // logins first (an area change is a login): take in new connections
         // and a character the database thread loaded since the last tick,
         // so read_login() below can finish them this tick instead of the next
