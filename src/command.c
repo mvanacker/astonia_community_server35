@@ -1188,6 +1188,8 @@ void show_lostconppd(int cn, struct lostcon_ppd *ppd) {
 void cmd_logout(int cn) {
     int m;
 
+    if (ch[cn].flags & CF_DEAD) return; // dying: he would come back alive with everything he had
+
     if (ch[cn].x > 1 && ch[cn].x < MAXMAP && ch[cn].y > 1 && ch[cn].y < MAXMAP) {
         m = ch[cn].x + ch[cn].y * MAXMAP;
         if (map[m].flags & MF_RESTAREA) {

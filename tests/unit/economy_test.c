@@ -374,6 +374,20 @@ static void naked(void) {
     check(asked("update chars set chr=") == 1, "and is");
 }
 
+static void logout_dying(void) {
+    int cn;
+
+    begin("/logout while dying");
+    cn = player_at(30, 30);
+    map[30 + 30 * MAXMAP].flags |= MF_RESTAREA;
+    ch[cn].flags |= CF_DEAD;
+    cmd_logout(cn);
+    check(ch[cn].flags & CF_DEAD, "he stays to die");
+    ch[cn].flags &= ~CF_DEAD;
+    cmd_logout(cn);
+    check(!ch[cn].flags, "the living may go");
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -398,6 +412,7 @@ int main(void) {
     clan_vault();
     no_room_for_a_body();
     naked();
+    logout_dying();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;
