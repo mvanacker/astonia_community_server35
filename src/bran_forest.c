@@ -19,6 +19,7 @@
 #include "libload.h"
 #include "misc2_ppd.h"
 #include "questlog.h"
+#include "econ.h"
 
 #define BRANFO_EXP_BASE 10000
 
@@ -315,7 +316,7 @@ void aristocrat_driver(int cn, int ret, int lastact) {
                     destroy_item_byID(co, IID_STAFF_ARIAMULET);
                     destroy_item_byID(co, IID_STAFF_ARIKEY);
                     ppd->aristocrat_state = 8;
-                    if (tmp == 1 && (in = create_money_item(1000 * 100))) {
+                    if (tmp == 1 && (in = create_reward_item(co, 1000 * 100, ECON_QUEST))) {
                         if (!give_char_item(co, in)) destroy_item(in);
                     }
                 } else {

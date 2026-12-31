@@ -2,6 +2,8 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
+#include "econ.h"
+
 // defining NULL ourselves saves including stdio
 #ifndef NULL
 #define NULL (void *)0
@@ -89,7 +91,8 @@ void give_military_pts_no_npc(int co, int pts, int exps);
 int give_char_item(int cn, int in);
 const char *Sirname(int cn);
 int create_orb(void);
-int take_money(int cn, int val);
+int take_money(int cn, int val); // a fee
+int take_money_for(int cn, int val, enum econ_source src);
 int fireball_damage(int cn, int co, int str);
 int strike_damage(int cn, int co, int str);
 void set_item_requirements(int in);
@@ -117,7 +120,9 @@ void shutdown_warn(void);
 int check_levelup(int cn);
 int check_can_wear_item(int cn);
 void shutdown_bg(int t, int down);
-void give_money(int cn, int val, char *reason);
+void give_money(int cn, int val, char *reason); // a quest reward
+void give_money_from(int cn, int val, char *reason, enum econ_source src);
+int create_reward_item(int cn, int amount, enum econ_source src);
 int count_enhancements(int in);
 int calculate_complexity(int in);
 double round(double);

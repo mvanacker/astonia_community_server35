@@ -31,6 +31,7 @@
 #include "poison.h"
 #include "sector.h"
 #include "arkhata.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -680,6 +681,7 @@ int fiona_raise(int cn, int co, int v) {
         raise_value_exp(co, v);
         log_char(co, LOG_SYSTEM, 0, "You gained %s.", skill[v].name);
         ch[co].gold -= 10000 * 100;
+        econ_gold(co, ECON_FEE, -10000 * 100);
         ch[co].flags |= CF_ITEMS;
         return 1;
     }

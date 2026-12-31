@@ -22,6 +22,7 @@
 #include "task.h"
 #include "database.h"
 #include "club.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -387,7 +388,7 @@ void clubmaster_driver(int cn, int ret, int lastact) {
 
                         if (val > 0 && ch[co].gold >= val) {
                             club[n].money += val;
-                            take_money(co, val);
+                            take_money_for(co, val, ECON_CLAN);
                             quiet_say(cn, "You have deposited %dG, for a total of %dG, %s.", val / 100, club[n].money / 100, ch[co].name);
                             dlog(co, 0, "Deposited %dG into club %d, for a new total of %dG", val / 100, n, club[n].money / 100);
                             db_update_club(n);
@@ -402,7 +403,7 @@ void clubmaster_driver(int cn, int ret, int lastact) {
 
                         if (val > 0 && club[n].money >= val) {
                             club[n].money -= val;
-                            give_money(co, val, "club withdrawal");
+                            give_money_from(co, val, "club withdrawal", ECON_CLAN);
                             quiet_say(cn, "You have withdrawn %dG, money left in club %dG, %s.", val / 100, club[n].money / 100, ch[co].name);
                             dlog(co, 0, "Withdrew %dG from club %d, for a new total of %dG", val / 100, n, club[n].money / 100);
                             db_update_club(n);
@@ -418,10 +419,7 @@ void clubmaster_driver(int cn, int ret, int lastact) {
 
             if ((in = ch[cn].citem)) { // we still have it
                 // try to give it back
-                if (give_char_item(cn, co)) return;
-
-                // didnt work, let it vanish, then
-                destroy_item(ch[cn].citem);
+                if (!give_char_item(co, in)) destroy_item(in); // didnt work, let it vanish, then
                 ch[cn].citem = 0;
             }
         }

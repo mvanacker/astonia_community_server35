@@ -45,6 +45,7 @@
 #include "version.h"
 #include "config.h"
 #include "demonkind.h"
+#include "econ.h"
 
 unsigned long long rdtsc(void);
 
@@ -138,6 +139,20 @@ void show(char *ptr, int size) {
         else printf("%c", *ptr);
         ptr++;
     }
+}
+
+// The server goes down: everything that belongs to a player goes to the database with him.
+void shutdown_save(void) {
+    int n;
+
+    for (n = 1; n < MAXITEM; n++) {
+        if (it[n].flags & IF_PLAYERBODY) grave_store(n); // the body goes with the server, its items wait for their owner
+    }
+    for (n = 1; n < MAXCHARS; n++) {
+        if (ch[n].flags & CF_PLAYER) exit_char(n);
+    }
+    clan_flush();
+    econ_flush();
 }
 
 int main(int argc, char *args[]) {
@@ -484,11 +499,7 @@ int main(int argc, char *args[]) {
     xlog("Left game loop");
     respawn_check();
 
-    for (n = 1; n < MAXCHARS; n++) {
-        if (ch[n].flags & CF_PLAYER) {
-            exit_char(n);
-        }
-    }
+    shutdown_save();
     area_alive(1);
 
     show_prof();

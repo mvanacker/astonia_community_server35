@@ -33,6 +33,7 @@
 #include "player_driver.h"
 #include "sector.h"
 #include "statistics.h"
+#include "econ.h"
 
 int warrior_tab[] = {
     0,
@@ -1530,6 +1531,7 @@ void shrine_bribes(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
     val = min(val, want);
 
     ch[cn].gold -= val;
+    econ_gold(cn, ECON_SHRINE, -val);
     ch[cn].flags |= CF_ITEMS;
 
     give_exp_bonus(cn, val);
@@ -1876,6 +1878,7 @@ void shrine_braveness(int in, int cn, int nr, int level, struct shrine_ppd *ppd)
 
     give_exp_bonus(cn, cost);
     ch[cn].gold += cost / 10;
+    econ_gold(cn, ECON_SHRINE, cost / 10);
     stats_update(cn, 0, cost / 10);
     ch[cn].flags |= CF_ITEMS;
 
@@ -2326,7 +2329,7 @@ void junkpile(int in, int cn) {
         in2 = create_item("steelbar");
         break;
     case 3:
-        in2 = create_money_item(RANDOM(100 * level) + level);
+        in2 = create_reward_item(cn, RANDOM(100 * level) + level, ECON_CHEST);
         break;
     case 4:
         in2 = create_item("steelbar");

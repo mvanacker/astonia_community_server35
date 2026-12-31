@@ -20,6 +20,7 @@
 #include "date.h"
 #include "create.h"
 #include "telemetry.h"
+#include "econ.h"
 
 void tel(const char *event, const char *format, ...) {
     va_list args;
@@ -106,7 +107,6 @@ void tel_input(int nr) {
     p->tel_cmds++;
 }
 
-// Called once per tick: player count once a minute.
 // How long the ticks of this area server took since the last "online" line.
 static long long work_sum;
 static int work_cnt, work_max, work_slow;
@@ -118,7 +118,9 @@ void tel_work(int usec) {
     if (usec > 1000000 / TICKS) work_slow++;
 }
 
+// Called once per tick: players, characters and tick times once a minute.
 void tel_tick(void) {
+    if (ticker % ECON_FLUSH == 0) econ_flush();
     if (ticker % (TICKS * 60)) return;
     tel("online", "players=%d chars=%d tick_us=%d tick_max_us=%d slow=%d", online, used_chars, work_cnt ? (int)(work_sum / work_cnt) : 0, work_max, work_slow);
     work_sum = work_cnt = work_max = work_slow = 0;

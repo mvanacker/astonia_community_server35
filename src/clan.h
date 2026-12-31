@@ -66,6 +66,7 @@ void showclan(int cn);
 int show_clan_info(int cn, int co, char *buf, size_t size);
 void show_clan_relation(int cn, int cnr);
 void tick_clan(void);
+void clan_flush(void);
 int found_clan(char *name, int cn, int cnr);
 int add_jewel(int nr, int cn, int cnt);
 int cnt_jewels(int nr);

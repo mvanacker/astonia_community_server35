@@ -10,6 +10,7 @@
 #include "create.h"
 #include "container.h"
 #include "expire.h"
+#include "econ.h"
 
 static void expire_timer(int in, int serial, int x, int y, int expire_sn) {
     if (!(it[in].flags)) return; // item was destroyed in the meantime
@@ -18,6 +19,8 @@ static void expire_timer(int in, int serial, int x, int y, int expire_sn) {
     if (it[in].expire_sn != expire_sn) return; // wrong timer instance
 
     if (remove_item_map(in)) {
+        if (it[in].flags & IF_MONEY) econ_gold(0, ECON_DECAY, -it[in].value);
+        else econ_item(0, ECON_DECAY, in, 0);
         if (it[in].content) destroy_item_container(in);
         free_item(in);
         return;
