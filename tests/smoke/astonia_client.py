@@ -101,6 +101,8 @@ CL_USE = 9
 CL_USE_INV = 16
 CL_WARCRY = 19
 CL_HEAL = 12
+CL_FLASH = 17
+CL_PULSE = 38
 CL_TICKER = 33
 CL_CONTAINER_FAST = 34
 CL_LOOK_INV = 22
@@ -337,7 +339,7 @@ class Client:
         self._area_t0 = None
         self._map_counts = None  # (ms, tiles with ground) per tick after SV_LOGINDONE
         self.keepalive = False  # send CL_TICKER before SV_LOGINDONE too (a viewer never gets one)
-        self.ext_before_change = []  # self.ext as it was when the last SV_SERVER arrived
+        self.ext_before_change = []  # self.ext as it was when the last area change began
         self.early = None  # (port, socket) of a login announced ahead
         self.reset_state()
 
@@ -364,6 +366,8 @@ class Client:
         self.dist = 40  # view distance; 25 for servers before protocol 3
         self.tiles = [_empty_tile() for _ in range((2 * self.dist + 1) ** 2)]
         self.names = {}  # cn -> (name, level) from SV_NAME
+        self.mana = None
+        self.effects = []  # types of the effects shown (SV_CEFFECT), in order
         self.values = {}  # value number -> bought value (SV_SETVAL1)
         self.totals = {}  # with gear, spells and attributes (SV_SETVAL0)
         self.ext = []  # SV_EXT messages as (sub-code, payload), oldest first
@@ -561,6 +565,7 @@ class Client:
                 etype = struct.unpack_from("<i", buf, p + 6)[0]
                 if etype not in CEFFECT_LEN:
                     raise ProtocolError("unknown effect type %d" % etype)
+                self.effects.append(etype)
                 n = 2 + CEFFECT_LEN[etype]
             else:
                 raise ProtocolError("unknown server command %d at offset %d" % (c, p))
@@ -594,6 +599,8 @@ class Client:
             self.gold = struct.unpack_from("<I", buf, p + 1)[0]
         elif c == SV_EXP:
             self.exp = struct.unpack_from("<I", buf, p + 1)[0]
+        elif c == SV_SETMANA:
+            self.mana = struct.unpack_from("<H", buf, p + 1)[0]
         elif c == SV_SETHP:
             self.hp = struct.unpack_from("<h", buf, p + 1)[0]
         elif c == SV_SETITEM:
@@ -615,8 +622,9 @@ class Client:
             sprite, flags = struct.unpack_from("<II", buf, p + 1)
             self.citem = (sprite, flags) if sprite else None
         elif c == SV_SERVER:
-            self.ext_before_change = list(self.ext)
             if self.login_done:  # mid-game area change: time it
+                # not at further redirects on the way there, which come with an empty list
+                self.ext_before_change = list(self.ext)
                 self._area_t0 = time.time()
                 self.area_timing = {}
             self.redirect_port = struct.unpack_from("<H", buf, p + 5)[0]
@@ -908,6 +916,10 @@ class Client:
     def drop(self, x: int, y: int):
         """Drop the cursor item onto map tile (x, y)."""
         self.send(struct.pack("<BHH", CL_DROP, x, y))
+
+    def self_spell(self, code: int):
+        """A spell without a target: CL_FLASH, CL_PULSE."""
+        self.send(bytes([code]))
 
     def raise_value(self, v: int):
         """Spend experience on value number v (V_... in the server)."""

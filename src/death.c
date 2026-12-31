@@ -41,6 +41,7 @@
 #include "date.h"
 #include "lostcon.h"
 #include "clan.h"
+#include "exchange.h"
 
 // respawn character tmp at tmpx,tmpy
 // if that place is occupied, try again in one second
@@ -386,6 +387,8 @@ int die_char(int cn, int co, int ispk) {
 
         if (ch[cn].flags & CF_PLAYER) offset = 12;
         else offset = 0;
+
+        exchange_body(cn, ct);
 
         for (n = offset; n < INVENTORYSIZE; n++) {
             if ((in = ch[cn].item[n])) {

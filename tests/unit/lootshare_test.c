@@ -27,6 +27,11 @@
 #include "mission.h"
 #include "military.h"
 #include "missionlord.h"
+#include "act.h"
+#include "demonkind.h"
+#include "party.h"
+#include "see.h"
+#include "pulse.h"
 #include "tool.h"
 #include "lord_data.inc" // the structs of src/missionlord.c, see lootshare_test.sh
 
@@ -205,8 +210,12 @@ void *get_data(int cn, int ID, int size) {
     if (ID == DRD_LORDDRIVER && cn == M) return &hunter;
     return ID == DRD_LORD_PPD && cn == hunter.cn ? &lord_owed : NULL;
 }
+#define QUEST_DRIVER 999 // of a monster whose death a quest counts
+static int credited[CHARS], helped[CHARS];
+static void credit(int victim, int cn) { credited[cn]++; }
 int char_driver(int nr, int type, int cn, int ret, int last_action) {
     if (nr == CDR_MISSIONLORD && type == CDT_DEAD) missionlord_died(cn, ret);
+    if (nr == QUEST_DRIVER && type == CDT_DEAD) killshare_credit(cn, ret, credit);
     return 1;
 }
 void pentstat_kill(int cn, int killer) {}
@@ -763,6 +772,55 @@ static void demon_lord(int size, int killer) {
     hunter.cn = 0;
 }
 
+// Pulse (act.c, pulse.c) slays a weakened demon: that is help for the party, and the kill is shared like any other.
+void party_help(int cn, int co) { helped[cn]++; }
+int demonkind_of(int cn) { return 1; }
+int can_attack(int cn, int co) { return cn != co && !party_spares(cn, co); }
+int party_spares(int cn, int co) { return party_id(cn) && party_id(cn) == party_id(co); }
+int char_see_char(int cn, int co) { return 1; }
+int get_lifeshield_max(int cn) { return 0; }
+void regen_fight(int cn, int co) {}
+int create_show_effect(int type, int cn, int start, int stop, int light, int strength) { return 0; }
+void create_pulse(int x, int y, int str) {}
+int sound_area(int x, int y, int type) { return 0; }
+void notify_char(int cn, int type, int dat1, int dat2, int dat3) {}
+void set_sector(int x, int y) {}
+
+int showhurt;
+#include "pulse_cut.inc" // pulse_target() and pulse_damage() of src/tool.c
+int act(int cn); // act.c
+static void pulse(int size, int health) {
+    int cn, dies = health <= PULSE_WEAK;
+
+    scene(size, 1);
+    memset(credited, 0, sizeof(credited));
+    memset(helped, 0, sizeof(helped));
+    ch[M].driver = QUEST_DRIVER;
+    ch[M].value[0][V_HP] = 10;
+    ch[M].hp = 10 * POWERSCALE * health / 100;
+    carry(30, T_KEY, LOOT_FIXED);
+    map[SPOT].ch = M;
+    map[10 + 10 * MAXMAP].ch = 1;
+    ch[1].value[0][V_PULSE] = ch[1].value[1][V_PULSE] = 100;
+    ch[1].value[0][V_MANA] = 100;
+    ch[1].action = AC_PULSE;
+    ch[1].act1 = 100;
+    act(1);
+    map[SPOT].ch = map[10 + 10 * MAXMAP].ch = 0;
+
+    expect("Pulse slays the weak only", (ch[M].flags & CF_DEAD) != 0, dies);
+    expect("and that is help", helped[1], dies);
+    if (!dies) return;
+    expect("their life is his mana", ch[1].mana, 10 * POWERSCALE * health / 100);
+    expect("he is the killer", ch[M].act1, 1);
+    die_char(M, ch[M].act1, ch[M].act2);
+    for (cn = 1; cn <= size; cn++) {
+        expect("the quest counts it for each", credited[cn], 1);
+        expect("and each has his loot", finds(cn, T_KEY), 1);
+    }
+    accounted("a demon slain by Pulse");
+}
+
 int main(void) {
     int size;
 
@@ -778,6 +836,7 @@ int main(void) {
     income();
     groups();
     for (size = 1; size <= PARTY_MAX; size++) demon_lord(size, 1), demon_lord(size, size);
+    for (size = 1; size <= PARTY_MAX; size++) pulse(size, 50), pulse(size, 100);
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

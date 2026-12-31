@@ -16,12 +16,25 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
+# grep -q ends at the first match: what still writes to it fails then, and with it the pipe (pipefail)
+if grep -nE '\| *grep -[A-Za-z]*q' tests/smoke/run.sh; then
+    echo "FAIL tests/smoke/run.sh pipes into grep -q, use <<<"
+    exit 1
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
 fi
 echo "PASS save format checks"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/savepace_test" tests/unit/savepace_test.c src/savepace.c
+if ! "$out/savepace_test"; then
+    echo "FAIL save pace"
+    exit 1
+fi
+echo "PASS save pace"
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/bond_test" tests/unit/bond_test.c src/bondrule.c src/lootrule.c src/recoveryrule.c
 if ! "$out/bond_test"; then
@@ -38,6 +51,13 @@ if ! "$out/weaponrule_test"; then
     exit 1
 fi
 echo "PASS weapon values and requirements"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pulse_test" tests/unit/pulse_test.c src/pulse.c
+if ! "$out/pulse_test"; then
+    echo "FAIL Pulse rules"
+    exit 1
+fi
+echo "PASS Pulse rules"
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c
 if ! "$out/armoryrule_test"; then
@@ -176,6 +196,19 @@ else
     echo "SKIP regeneration out of combat: no finished build here, run make first"
 fi
 
+if make -q server35 runtime/generic/simple_baddy.dll runtime/generic/base.dll runtime/generic/pents.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/pents_test.sh; then
+        echo "FAIL dense pents: drops or finding the way"
+        exit 1
+    fi
+    echo "PASS dense pents: drops and finding the way"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL dense pents: run make first"
+    exit 1
+else
+    echo "SKIP dense pents: no finished build here, run make first"
+fi
+
 if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then
     if ! CC=$CC tests/unit/economy_test.sh; then
         echo "FAIL gold and items: something is doubled or lost"
@@ -187,6 +220,19 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 else
     echo "SKIP gold and items: no finished build here, run make first"
+fi
+
+if make -q server35 runtime/generic/clubmaster.dll runtime/generic/base.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/exchange_test.sh; then
+        echo "FAIL exchanges: a crash doubles or loses something"
+        exit 1
+    fi
+    echo "PASS exchanges and crashes"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL exchanges and crashes: run make first"
+    exit 1
+else
+    echo "SKIP exchanges and crashes: no finished build here, run make first"
 fi
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm

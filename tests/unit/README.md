@@ -33,11 +33,15 @@ Quests that ask for a kill, in a party (docs/groups.md): the real driver file of
 
 ## lootshare_test.c
 
-Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the real code; `lootshare_test.sh` links the files. After each step every item must be in exactly one place. Checks that a kill with nobody to share it with leaves the monster's things, money and dice untouched and the body open for the same players as before; what each member of a party of 2 to 6 finds; that shares survive the end of the party and somebody leaving, and go with the body; and the odds, over 20,000 kills for each size. A mission's demon lord dies through the real `kill_char()`: his stones are there for each member, his essence for the hunted alone.
+Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the real code; `lootshare_test.sh` links the files. After each step every item must be in exactly one place. Checks that a kill with nobody to share it with leaves the monster's things, money and dice untouched and the body open for the same players as before; what each member of a party of 2 to 6 finds; that shares survive the end of the party and somebody leaving, and go with the body; and the odds, over 20,000 kills for each size. A mission's demon lord dies through the real `kill_char()`: his stones are there for each member, his essence for the hunted alone. A demon slain by Pulse (the real `act_pulse()`) counts as help, for the quest of each member, and leaves loot for each.
 
 ## luck_test.c
 
 Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.
+
+## pulse_test.c
+
+The rules of the Pulse spell (`src/pulse.c`) against Astonia 3's formulas: whom it works on, strength, cost, power and the 75%. The cast itself, with real characters, the mana it brings and who is left alone, is part of `combat_py_test.c`.
 
 ## weaponrule_test.c
 
@@ -59,9 +63,22 @@ Checks regeneration out of combat (`src/regen.h`) in the real server: links ever
 
 Needs a finished `make`; `run.sh` skips it otherwise (and fails in CI).
 
+## pents_test.c
+Dense pents in the real server, like `regen_test.c`, with the demons of all three areas on an empty map: the pieces, tiers and rates of what a group carries, groups with their real driver round a fence, round a corner, through a shut door and through a gap, and the step a fireball caster makes to the side for a clear line. The rates come from thousands of groups with a fixed seed, so a failure is never chance. Needs a finished `make`.
+
 ## economy_test.c
 
 Places where gold or items were once doubled or lost (docs/economy.md), in the real server with the real drivers, like `regen_test.c`. The database is a list of the queries that were sent and a few canned answers (`--wrap` on the MySQL functions), so a test can say what must be written at a shutdown, at a login or at a death. One function per problem: add yours when you fix one. Needs a finished `make`.
+
+## exchange_test.c
+
+Exchanges and crashes (docs/saves.md, "Exchanges"), in the real server like `economy_test.c`, but with a small database that keeps its rows and knows transactions. Every exchange in the list `scenario[]` is played again and again, each time in a process of its own that is killed one point later, with somebody else saved in between and with a database thread that lags behind. Afterwards every item and every coin in the database is counted. The same with a lost connection and a deadlock at every query of a save. Takes about a minute. A new way to hand something over needs one entry: a function that sets it up, one that plays it with `step()` between any two steps.
+
+It also lets three players online be saved in turn for 20 minutes, two of them always sharing something, and stops the database for a while. `tests/unit/exchange_test.sh bench 200 queries.sql` measures instead what an hour of saves costs with 200 players and writes the queries of the first 2 minutes to a file (docs/saves.md, "How often").
+
+## savepace_test.c
+
+When the next player is saved (`src/savepace.c`): an hour each with 1 to 255 players who come together, come and go in crowds, or meet a database that stands still. Nobody waits longer than 2 minutes, and the saves come evenly spread.
 
 ## combat_py_test
 

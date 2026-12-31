@@ -38,9 +38,11 @@
 #include "intent_hook.h"
 #include "hitchance.h"
 #include "demonkind.h"
+#include "pulse.h"
 #include "regen.h"
 #include "party.h"
 #include "looting.h"
+#include "exchange.h"
 #include "classfight.h"
 
 void hurt_equipment(int cn, int divi);
@@ -229,6 +231,7 @@ static int act_take(int cn) {
     ch[cn].citem = in;
     it[in].carried = cn;
     ch[cn].flags |= CF_ITEMS;
+    exchange_got(cn, in);
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
 
@@ -312,6 +315,7 @@ static int act_drop(int cn) {
 
     ch[cn].citem = 0;
     ch[cn].flags |= CF_ITEMS;
+    exchange_left(cn, in);
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
     notify_area(ch[cn].x, ch[cn].y, NT_ITEM, in, 0, 0);
@@ -536,7 +540,9 @@ static int act_attack(int cn) {
 
 // what clients see: a heavy blow is a very slow swing
 int act_shown(int action) {
-    return action == AC_SMASH ? AC_ATTACK3 : action;
+    if (action == AC_SMASH) return AC_ATTACK3;
+    if (action == AC_PULSE) return AC_FREEZE;
+    return action;
 }
 
 // damage of a heavy blow before armor, with this 3d6 roll
@@ -603,9 +609,11 @@ static int act_give(int cn) {
 
     if (ch[co].flags & CF_PLAYER) {
         if (!give_char_item(co, in)) return 0;
+        exchange(cn, co);
     } else {
         if (ch[co].citem) return 0;
 
+        exchange_left(cn, in); // he may give it to somebody else
         ch[co].citem = in;
         it[in].carried = co;
         ch[co].flags |= CF_ITEMS;
@@ -1173,6 +1181,52 @@ static int act_freeze(int cn) {
     return 1;
 }
 
+// Pulse: whoever is weak enough dies, see pulse.h
+static void pulse_someone(int cn, int co) {
+    int power, has, fn;
+
+    if (!pulse_target(cn, co)) return;
+
+    power = pulse_damage(cn, co, ch[cn].act1);
+    has = ch[co].hp + ch[co].lifeshield;
+    if (!pulse_kills(power, has, ch[co].value[0][V_HP] * POWERSCALE + get_lifeshield_max(co) * POWERSCALE, PULSE_WEAK)) return;
+
+    ch[cn].mana = min(ch[cn].mana + has, ch[cn].value[0][V_MANA] * POWERSCALE);
+
+    if ((fn = create_show_effect(EF_PULSEBACK, co, ticker, ticker + 7, 20, power))) {
+        ef[fn].x = ch[cn].x;
+        ef[fn].y = ch[cn].y;
+    }
+    hurt(co, power, cn, 1, 0, 100);
+
+    if (ch[co].flags) {
+        notify_char(co, NT_GOTHIT, cn, 0, 0);
+        notify_area(ch[co].x, ch[co].y, NT_SEEHIT, cn, co, 0);
+    }
+}
+
+static int act_pulse(int cn) {
+    int co, x, y;
+
+    if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) return 0;
+
+    hurt_equipment(cn, 1);
+
+    for (y = max(1, ch[cn].y - PULSE_RANGE); y <= min(MAXMAP - 2, ch[cn].y + PULSE_RANGE); y++) {
+        for (x = max(1, ch[cn].x - PULSE_RANGE); x <= min(MAXMAP - 2, ch[cn].x + PULSE_RANGE); x++) {
+            if ((co = map[x + y * MAXMAP].ch) && co != cn) pulse_someone(cn, co);
+        }
+    }
+
+    create_pulse(ch[cn].x, ch[cn].y, ch[cn].value[1][V_PULSE]);
+
+    if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
+    notify_area(ch[cn].x, ch[cn].y, NT_SPELL, cn, V_PULSE, 0);
+    sound_area(ch[cn].x, ch[cn].y, 31); // Freeze's; v3 had this line, but switched off
+
+    return 1;
+}
+
 void heal_someone(int cn, int str_heal, int str_end, int str_mana) {
     int in, fre = -1, str1, str2;
 
@@ -1431,6 +1485,8 @@ static int act(int cn) {
         return act_frostbolt(cn);
     case AC_FROSTBOLT2:
         return act_ok(cn);
+    case AC_PULSE:
+        return act_pulse(cn);
     case AC_SMASH:
         return act_smash(cn);
 

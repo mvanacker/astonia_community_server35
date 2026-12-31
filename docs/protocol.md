@@ -68,6 +68,21 @@ It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NA
 
 One byte, 1: this client has models for the demon sprites 700 (small), 701 (big) and 702 (caster) of the earth pentagrams, 703 to 705 of the fire and 706 to 708 of the ice pentagrams. Send it once after every login (`SV_LOGINDONE`), area changes included; the server then sends the map in view again. Without it a client gets 3.5's demon, sprite 27, 157 or 39, on the map and for bodies (`100000 + sprite * 1000 + frame`). The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 3.5's. Rules in `src/demonkind.h`.
 
+### Pulse: an old spell with a new number
+
+Mages and Seyan'Du have the skill Pulse again (`src/pulse.h`, `docs/pentagram_quest.md`). It uses only messages Astonia 3 and 3.5 already had, so nothing is negotiated; a client that doesn't know the skill simply doesn't show it. What a client needs:
+
+| What | How |
+|---|---|
+| The skill | value number 44 in `SV_SETVAL0`, `SV_SETVAL1` and item modifiers: "Pulse", bases Intuition, Intuition, Wisdom, cost factor 1, starts at 1, raised with `CL_RAISE` like Bless. Show it with the spells of whoever has it above 0. 41 to 43 are the class picks' numbers |
+| Casting | `CL_PULSE` (38), one byte without a target. Where it can't work the server answers with a line of text and no mana is spent |
+| What he is doing | `SV_ACT` with 19 (`PAC_PULSE`), no coordinates. On the map the action is 22, the gesture of Freeze |
+| Effect 21, `cef_pulse` (`nr`, `type`, `start`) | the wave, at the caster's tile (`SV_UEFFECT`), 6 ticks from `start`, out to 2 tiles |
+| Effect 22, `cef_pulseback` (`nr`, `type`, `cn`, `x`, `y`) | life drawn from the slain character `cn` to the caster on tile `x`, `y`, 7 ticks. One for each demon it slew: the sign that it worked |
+| Settings | text commands `/autopulse` (cast by itself whenever it brings more mana than it costs) and `/nopulse` (not while the lost connection fights on) |
+
+Useful on the action bar: it reaches demons within 2 tiles (a square) that have at most 75% of their life left, and slays those with less than its power. Power in points of life = strength x (100 + 4 x (Pulse - Immunity)) / 1000, at least strength / 100, where strength is Pulse, or 8 x mana if that is less. It costs strength / 8 mana.
+
 ### `EXT_SV_COMBAT` (7): in combat
 
 In combat a player regenerates neither hp nor mana; out of it he does, standing or walking (`src/regen.h` has the rule). Sent to protocol 4 clients when it changes; until the first one arrives the client is out of combat. Payload, 1 byte: 0 out of combat, 1 in combat or less than 4 seconds after, 2 the same against players, 10 seconds. A trap, poison or logging in counts as 1. Tested by `tests/smoke/smoke_test.py` (`regeneration()`).

@@ -60,7 +60,6 @@ static void expire_timer_body(int in, int serial, int x, int y, int dummy) {
 
     if (it[in].flags & IF_PLAYERBODY) {
         ilog("expire: destroying item %s (%s) (%d), cnt=%d, pos=%d,%d", it[in].name, it[in].description, in, container_itemcnt(in), it[in].x, it[in].y);
-        grave_store(in); // the items are kept for the owner, not destroyed
     }
     if (remove_item_map(in)) {
         if (it[in].content) destroy_item_container(in);

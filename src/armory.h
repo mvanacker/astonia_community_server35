@@ -22,5 +22,10 @@ void armory_command(int cn, char *args); // /armory
 void armory_tick(void); // game thread, once a tick
 void armory_db(char *opt1, char *opt2); // database thread
 void armory_chat(char *text);
+// database thread, called by run_batch() for a gift in a save
+int armory_trx_gift(const char *gift);
+int armory_trx_saved(int cID);
+void armory_gift_done(const char *gift, int written);
+void armory_saved(int cID);
 
 #endif

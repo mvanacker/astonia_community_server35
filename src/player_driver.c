@@ -193,6 +193,9 @@ static int check_med_prio_task(int cn, int ac, int ac1, int ac2) {
     case PAC_BANNER:
         if (do_banner(cn)) return 1;
         else return error_state();
+    case PAC_PULSE:
+        if (do_pulse(cn)) return 1;
+        else return error_state();
     }
     return 0;
 }
@@ -930,6 +933,7 @@ void player_driver(int cn, int ret, int last_action) {
     }
 
     if (ch[cn].value[0][V_BLESS] && lppd && lppd->autobless && may_add_spell(cn, IDR_BLESS) && do_bless(cn, cn)) return;
+    if (ch[cn].value[0][V_PULSE] && lppd && lppd->autopulse && fight_driver_pulse_value(cn) && do_pulse(cn)) return;
 
     if (run_queue(nr, cn)) return;
 

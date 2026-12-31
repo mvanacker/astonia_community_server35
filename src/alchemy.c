@@ -406,6 +406,38 @@ int mixer_mix(int cn, int in, int power, int duration, double divi) {
         skl[2] = V_IMMUNITY;
         val[2] = power / divi / 4;
         value = 10;
+    } else if (cnt == 5 && inu == 1 && lfe == 2 && spr == 1 && end == 1) { // flash magic-shield pulse
+        skl[0] = V_FLASH;
+        if ((val[0] = power / divi / 4)) flag = 1;
+        skl[1] = V_MAGICSHIELD;
+        val[1] = power / divi / 4;
+        skl[2] = V_PULSE;
+        val[2] = power / divi / 4;
+        value = 10;
+    } else if (cnt == 5 && str == 1 && lfe == 2 && spr == 1 && end == 1) { // fire magic-shield pulse
+        skl[0] = V_FIRE;
+        if ((val[0] = power / divi / 4)) flag = 1;
+        skl[1] = V_MAGICSHIELD;
+        val[1] = power / divi / 4;
+        skl[2] = V_PULSE;
+        val[2] = power / divi / 4;
+        value = 10;
+    } else if (cnt == 5 && inu == 1 && str == 2 && spr == 1 && end == 1) { // flash immunity pulse
+        skl[0] = V_FLASH;
+        if ((val[0] = power / divi / 4)) flag = 1;
+        skl[1] = V_IMMUNITY;
+        val[1] = power / divi / 4;
+        skl[2] = V_PULSE;
+        val[2] = power / divi / 4;
+        value = 10;
+    } else if (cnt == 5 && str == 3 && spr == 1 && end == 1) { // fire immunity pulse
+        skl[0] = V_FIRE;
+        if ((val[0] = power / divi / 4)) flag = 1;
+        skl[1] = V_IMMUNITY;
+        val[1] = power / divi / 4;
+        skl[2] = V_PULSE;
+        val[2] = power / divi / 4;
+        value = 10;
     } else if (cnt == 4 && wis == 1 && inu == 1 && agi == 1 && str == 1) { // attack parry
         skl[0] = V_ATTACK;
         if ((val[0] = power / divi / 3)) flag = 1;
@@ -470,6 +502,14 @@ int mixer_mix(int cn, int in, int power, int duration, double divi) {
         skl[2] = -1;
         val[2] = 0;
         value = 8;
+    } else if (cnt == 3 && str == 2 && end == 1) { // pulse
+        skl[0] = V_PULSE;
+        if ((val[0] = power / divi / 2)) flag = 1;
+        skl[1] = -1;
+        val[1] = 0;
+        skl[2] = -1;
+        val[2] = 0;
+        value = 3;
     } else if (cnt == 3 && agi == 2 && end == 1) { // dagger
         skl[0] = V_DAGGER;
         if ((val[0] = power / divi / 2)) flag = 1;

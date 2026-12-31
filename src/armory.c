@@ -8,8 +8,8 @@
  * queues notes, and armory_tick() acts on them.
  *
  * Giving an item to the clan is the one step where something moves from a
- * character to the table. The save of the character without the item and the
- * new row are one transaction: a crash leaves the item in one of the two
+ * character to the table. It is part of the transaction that saves him without
+ * the item (exchange_save_gift()): a crash leaves the item in one of the two
  * places, never in both.
  */
 
@@ -32,9 +32,9 @@
 #include "create.h"
 #include "database.h"
 #include "date.h"
-#include "depot.h"
 #include "drdata.h"
 #include "drvlib.h"
+#include "exchange.h"
 #include "gearrule.h"
 #include "log.h"
 #include "map.h"
@@ -50,6 +50,7 @@
 #define MAXHELD (ARMORY_LOANS * 2) // borrowed copies looked at in one go; the rest waits for the next
 
 extern MYSQL mysql;
+extern volatile int db_store;
 int mysql_query_con(MYSQL *my, const char *query);
 MYSQL_RES *mysql_store_result_cnt(MYSQL *my);
 void mysql_free_result_cnt(MYSQL_RES *result);
@@ -59,7 +60,6 @@ void mysql_free_result_cnt(MYSQL_RES *result);
 enum { NOTE_TEXT,
        NOTE_LENT, // item: the clan's, nr and loan
        NOTE_GONE, // nr and loan: this copy is worthless
-       NOTE_BACK, // item: the gift the clan did not get
        NOTE_ANNOUNCE }; // tell all areas to look at cID's copies
 
 struct note {
@@ -235,52 +235,101 @@ static int count(int clan, int serial) {
     return db_int(-1, "select count(*) from clan_armory where clan=%d and clan_serial=%d", clan, serial);
 }
 
-// The game thread queued: begin, the save of the character without the item,
-// this. in_transaction is the connection it began on: when it was lost, so
-// was the save.
-static unsigned long in_transaction;
-static int failures_before; // db_failures when it began
+// ----- gifts: steps of the transaction that saves the giver, see run_batch() -----
 
-static void db_begin(void) {
-    failures_before = db_failures;
-    in_transaction = db_do("start transaction") < 0 ? 0 : mysql_thread_id(&mysql);
+// What a refused save should have given. In the database the giver still has
+// it, in the game nobody: his next save that works takes it from him there,
+// so that one hands it to the grave keeper in the same transaction.
+#define MAXOWED 64
+static struct owed {
+    int cID;
+    struct item item;
+} owed[MAXOWED];
+
+static int gift_nr, gift_full; // of the last armory_trx_gift()
+
+static int read_gift(const char *gift, int *cID, int *clan, int *serial, struct item *in) {
+    int len;
+
+    if (sscanf(gift, "%d %d %d %n", cID, clan, serial, &len) == 3 && unhex(in, gift + len)) return 1;
+    elog("armory: unreadable gift: %s", gift);
+    return 0;
 }
 
-static void db_give(int cID, int clan, int serial, const char *blob) {
-    struct item in, original;
-    char buf[sizeof(in) * 2 + 1];
-    int res = -1, full = 0, nr = 0;
+static int trx_grave(int cID, const struct item *in) {
+    struct item tmp = *in;
+    char hexed[sizeof(tmp) * 2 + 1], buf[sizeof(hexed) + 200];
 
-    if (!unhex(&original, blob)) {
-        elog("armory: unreadable gift of cID %d: %s", cID, blob);
-        db_do("commit");
-        return;
+    tmp.x = tmp.y = tmp.carried = tmp.contained = 0;
+    snprintf(buf, sizeof(buf), "insert into graves (cID,created,save_version,area,mirror,keep,item) values (%d,%d,%d,0,0,0,x'%s')", cID, (int)time(NULL), SAVE_VERSION, hex(hexed, &tmp));
+    return trx_query(buf);
+}
+
+int armory_trx_gift(const char *gift) {
+    struct item in;
+    char hexed[sizeof(in) * 2 + 1], buf[sizeof(hexed) + 200];
+    MYSQL_RES *res;
+    int cID, clan, serial, ret;
+
+    if (!read_gift(gift, &cID, &clan, &serial, &in)) return TRX_REFUSED;
+
+    // locked, so two gifts at the same time can't both get the last place
+    snprintf(buf, sizeof(buf), "select ID from clan_armory where clan=%d and clan_serial=%d for update", clan, serial);
+    if ((ret = trx_query(buf)) != TRX_OK) return ret;
+    if (!(res = mysql_store_result_cnt(&mysql))) {
+        db_store--;
+        return TRX_REFUSED; // or again, if the connection is lost: run_batch() looks
     }
-    in = original;
+    gift_full = mysql_num_rows(res) >= ARMORY_SIZE;
+    mysql_free_result_cnt(res);
+    if (gift_full) return trx_grave(cID, &in); // somebody was faster: like with a body, the grave keeper keeps it for the owner
+
     armory_keep(&in);
+    snprintf(buf, sizeof(buf), "insert into clan_armory (clan,clan_serial,donor,donated,save_version,item) values (%d,%d,%d,%d,%d,x'%s')", clan, serial, cID, (int)time(NULL), SAVE_VERSION, hex(hexed, &in));
+    ret = trx_query(buf);
+    gift_nr = mysql_insert_id(&mysql);
+    return ret;
+}
 
-    if (in_transaction && mysql_thread_id(&mysql) == in_transaction && db_failures == failures_before) {
-        if ((full = count(clan, serial) >= ARMORY_SIZE)) { // somebody was faster: like with a body, the grave keeper keeps it for the owner
-            original.x = original.y = original.carried = original.contained = 0;
-            res = db_do("insert into graves (cID,created,save_version,item) values (%d,%d,%d,x'%s')", cID, (int)time(NULL), SAVE_VERSION, hex(buf, &original));
-        } else res = db_do("insert into clan_armory (clan,clan_serial,donor,donated,save_version,item) values (%d,%d,%d,%d,%d,x'%s')", clan, serial, cID, (int)time(NULL), SAVE_VERSION, hex(buf, &in));
-        if (res == 1) nr = mysql_insert_id(&mysql);
+int armory_trx_saved(int cID) {
+    int n, ret;
+
+    for (n = 0; n < MAXOWED; n++) {
+        if (owed[n].cID == cID && (ret = trx_grave(cID, &owed[n].item)) != TRX_OK) return ret;
     }
-    // From here on the item goes back only if the clan surely doesn't have it: rather lost, with a line in the log, than doubled.
-    if (res == 1 && mysql_thread_id(&mysql) != in_transaction) { // connection lost during the insert: it went in alone, take it out again
-        if (db_do("delete from %s where ID=%d", full ? "graves" : "clan_armory", nr) == 1) res = -1;
-    } else if (res == 1) {
-        db_do("commit");
-        if (db_int(1, "select count(*) from %s where ID=%d", full ? "graves" : "clan_armory", nr) == 0) res = -1;
-    } else db_do("rollback");
-    in_transaction = 0;
+    return TRX_OK;
+}
 
-    if (res != 1) {
-        post_item(NOTE_BACK, cID, 0, 0, &original);
+// The grave keeper has it, or he was loaded again with it
+void armory_saved(int cID) {
+    int n;
+
+    for (n = 0; n < MAXOWED; n++) {
+        if (owed[n].cID == cID) owed[n].cID = 0;
+    }
+}
+
+// The transaction is over
+void armory_gift_done(const char *gift, int written) {
+    struct item in;
+    int cID, clan, serial, n;
+
+    if (!read_gift(gift, &cID, &clan, &serial, &in)) return;
+    if (written) {
+        if (gift_full) post_text(cID, "Somebody else just filled the armory. The grave keeper has your %s: it will be in your depot when you log in again.", in.name);
+        else post_text(cID, "The %s belongs to your clan now. It is #%d in the armory.", in.name, gift_nr);
         return;
     }
-    if (full) post_text(cID, "Somebody else just filled the armory. The grave keeper has your %s: it will be in your depot when you log in again.", in.name);
-    else post_text(cID, "The %s belongs to your clan now. It is #%d in the armory.", in.name, nr);
+
+    for (n = 0; n < MAXOWED && owed[n].cID; n++);
+    if (n == MAXOWED) { // rather lost than doubled
+        elog("armory: gift lost, too many refused: %s", gift);
+        return;
+    }
+    owed[n].item = in;
+    owed[n].cID = cID;
+    elog("armory: the save of cID %d was refused, he gets his %s back", cID, in.name);
+    post_text(cID, "The armory can't be reached right now. You get your %s back: it will be in your depot when you log in again.", in.name);
 }
 
 static void db_borrow(int cID, int clan, int serial, int nr) {
@@ -378,12 +427,6 @@ void armory_db(char *opt1, char *opt2) {
     case 'L':
         db_list(cID, clan, serial);
         break;
-    case 'S': // start of a gift
-        db_begin();
-        break;
-    case 'G':
-        db_give(cID, clan, serial, opt2 ? opt2 : "");
-        break;
     case 'N': // is there room?
         nr = count(clan, serial);
         if (nr < 0) post_text(cID, "The armory can't be reached right now.");
@@ -462,26 +505,23 @@ static void remove_copy(int cn, int in) {
 }
 
 // The character is saved without the item and the item becomes the clan's,
-// in one transaction. Nothing else can get into the queue in between that
-// would matter: only the game thread queues saves.
+// in one transaction
 static void give(int cn, int in) {
     struct item tmp = it[in];
-    char blob[sizeof(tmp) * 2 + 1];
+    char blob[sizeof(tmp) * 2 + 1], gift[sizeof(blob) + 50];
 
     dlog(cn, in, "gave it to the armory of clan %d", get_char_clan(cn));
+    snprintf(gift, sizeof(gift), "%d %d %d %s", ch[cn].ID, get_char_clan(cn), ch[cn].clan_serial, hex(blob, &tmp));
     remove_item_char(in);
     destroy_item(in);
     ch[cn].flags |= CF_ITEMS;
     update_char(cn);
 
-    queue('S', cn, 0, 0, 0, NULL);
-    save_char(cn, 0);
-    queue('G', cn, 0, 0, 0, hex(blob, &tmp));
+    if (!exchange_save_gift(cn, gift)) elog("armory: gift lost: %s", gift);
 }
 
 static void act_on(struct note *nt) {
-    struct depot_ppd *depot;
-    char blob[sizeof(struct item) * 2 + 1], text[20];
+    char text[20];
     int cn, n, in, slot;
 
     if (nt->type == NOTE_ANNOUNCE) {
@@ -491,7 +531,6 @@ static void act_on(struct note *nt) {
     }
 
     if (!(cn = find_player(nt->cID))) {
-        if (nt->type == NOTE_BACK) elog("armory: gift of cID %d lost, he left: %s", nt->cID, hex(blob, &nt->item));
         return; // a copy he didn't get can be asked for again
     }
 
@@ -527,21 +566,6 @@ static void act_on(struct note *nt) {
             log_char(cn, LOG_SYSTEM, 0, "\260c3The %s went back to the clan's armory.", it[in].name);
             remove_copy(cn, in);
         }
-        break;
-
-    case NOTE_BACK: // the save without it is lost too, so the database still has it on him
-        if ((depot = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd)))) depot->changes++; // was in the same save
-        if (!(in = alloc_item())) break;
-        it[in] = nt->item;
-        it[in].serial = serin++;
-        it[in].flags |= IF_USED;
-        if (!give_char_item(cn, in)) {
-            elog("armory: no room to give %s back to %s (%d): %s", it[in].name, ch[cn].name, ch[cn].ID, hex(blob, &nt->item));
-            free_item(in);
-            break;
-        }
-        dlog(cn, in, "got it back, the armory failed");
-        log_char(cn, LOG_SYSTEM, 0, "The armory can't be reached right now. You keep the %s.", it[in].name);
         break;
     }
 }

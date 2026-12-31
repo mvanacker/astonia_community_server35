@@ -70,16 +70,83 @@ Groups: three small ones 40%, a caster behind two small ones 25%, a big and a sm
 
 A group drops as much as one demon did (its first carries it), and counts once for a governor's mission, with its last demon.
 
-They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 1,760 and 1,600 characters.
+They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. `tests/unit/pents_test.c` plays groups that have to go round a fence, round a corner, through a shut door and through a gap. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 1,760 and 1,600 characters.
 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
+
+### Pulse
+Mages and Seyan'Du have Astonia 3's Pulse again, with its numbers (`src/pulse.h`). It slays every weakened demon within 2 tiles and gives the caster the life it had left as mana.
+
+- **Who**: whoever has at most 75% of his life left, if the spell takes all of the rest. Everybody else around isn't touched.
+- **Power**: a tenth of the strength against as much Immunity as the caster has Pulse, as much again for every 25 points more, never less than a hundredth. The strength is the caster's Pulse, or 8 per point of mana if he has less.
+- **Cost**: an eighth of the strength in mana, so 12.5 at 100.
+- **Where**: only against the demons of dense pents, demon lords included (their last bit of life). Never against players or other monsters. Elsewhere, and with `/pents old`, it is refused and costs nothing. `PULSE_ELSEWHERE` widens that: 1 other monsters, 2 players too.
+- **Sound**: Freeze's (31). In Astonia 3 Pulse was silent.
+- **The skill** costs as much to raise as Bless and starts at 1. New mages and Seyan'Du have it, others get it at their next login. Magic items "of Pulse" drop again (as rare as those of Freeze), and Astonia 3's five potions with Pulse can be brewed: 2 Strength and 1 Endurance; Lightning or Fire with Magic Shield and Pulse; Lightning or Fire with Immunity and Pulse (the recipes are listed in `src/alchemy.c`).
+- **Commands**: `/autopulse` casts it by itself when it brings more mana than it costs (off at first), `/nopulse` keeps it out of the fight a lost connection goes on with.
+
+**Exp per hour** in the model (`tools/builds`, `python exprate.py pulse`): typical gear, 8 hours at a time, each with the build and pentagram that pay him most while he practically never dies, missions included, and Pulse cast by the rule of `/autopulse`. In brackets the skill in Pulse. "Lord" is the time for the demon lord after 100 demons of his own level.
+
+| Level | Warrior | Mage without Pulse | Mage with Pulse | Lord: warrior | Lord: mage with Pulse |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 11,500 | 132% | 136% (24) | 36 s | 40 s |
+| 10 | 13,900 | 140% | 153% (27) | 31 s | 38 s |
+| 20 | 22,000 | 145% | 135% (54) | 37 s | 66 s |
+| 25 | 31,600 | 129% | 116% (93) | 29 s | 53 s |
+| 30 | 38,500 | 100% | 106% (93) | 34 s | 83 s |
+| 40 | 51,700 | 91% | 114% (159) | 41 s | 98 s |
+| 50 | 66,200 | 106% | 125% (185) | 37 s | 89 s |
+| 60 | 76,500 | 95% | 114% (213) | 35 s | 89 s |
+| 70 | 96,200 | 86% | 99% (250) | 39 s | 106 s |
+| 80 | 99,300 | 50% | 84% (219) | 50 s | 151 s |
+| 90 | 85,100 | 0% | 51% (248) | 76 s | 266 s |
+| 100 | 39,700 | 0% | 0% (248) | 164 s | 437 s |
+
+- Differences below about 10% mean little: the choice of build and place is that noisy. At 20 and 25 Pulse isn't worth its exp yet, a mage leaves it alone there. 0% means that he survives only where demons are too low to pay him.
+- **Up to level 70 mages keep up with warriors, from 80 on Pulse alone is not enough.** Demons gain Immunity faster than a mage can gain fire, so his fireballs hardly weaken them to the 75% that Pulse needs. Against the lord Pulse does next to nothing: he is alone, and it takes only his last bit of life.
+- What would close the gap, tried in the model only and not built (one run each): half as much damage again from fire brings level 80 to 99% but level 90 only to 61%. Astonia 3's own fireball damage against these demons, as warriors have its weapon values, gives 137% at 70, 129% at 80, 115% at 90 and 104% at 100, so it is too much below 80.
 
 ### Drops
 | What | How often |
 |---|---|
 | Any slot | 1 in 4 of the magic items demons carry is made from the 21 kinds of Astonia 3, armor, helmets and weapons included. The tier of armor and weapons goes by the demon's level: 1 up to 9, then one more every 7 levels, 10 from 66 on. The others are 3.5's ring, cape, belt, amulet or boots |
 | Demon armor | 1 group in 2,000 carries a piece of Astonia 3's demon armor: `zones/generic/demonskin.itm`, three sets (earth, fire, ice). The metal pieces protect like tier 5, 8 and 10, the cloth ones like cloth, none can be enhanced |
+
+#### Stones per hour (open, the user decides)
+The chance of a stone per group is still 3.5's chance per demon: 7% at the earth pentagrams, 9% at the fire ones and 11% at the ice ones (`rprob` in `zones/4/pents.chr`, `zones/7/fire_pents.chr` and `zones/9/ice_pents.chr`, in 10,000ths). Groups fall faster than 3.5's demons did, so an hour brings more stones, in the middle of the rows below about a third more. This is what the chance per group would have to be to bring as many stones as 3.5 did. Nothing is changed yet.
+
+| Level | Class | 3.5: demons | kills/h | stones/h | Dense: demons | groups/h | stones/h | Change | Chance now | Chance that keeps 3.5's |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 10 | warrior | 8 | 169 | 11.8 earth | 12 | 268 | 18.7 earth | +59% | 7% | 4.4% |
+| 10 | mage | 14 | 192 | 13.4 earth | 14 | 293 | 20.5 earth | +53% | 7% | 4.6% |
+| 20 | warrior | 18 | 199 | 13.9 earth | 18 | 308 | 21.6 earth | +55% | 7% | 4.5% |
+| 20 | mage | 18 | 252 | 17.6 earth | 24 | 274 | 19.2 earth | +9% | 7% | 6.4% |
+| 25 | warrior | 24 | 186 | 13.0 earth | 28 | 224 | 15.7 earth | +21% | 7% | 5.8% |
+| 25 | mage | 26 | 216 | 15.1 earth | 28 | 292 | 20.4 earth | +35% | 7% | 5.2% |
+| 30 | warrior | 24 | 214 | 15.0 earth | 34 | 215 | 15.0 earth | +0% | 7% | 7.0% |
+| 30 | mage | 28 | 246 | 17.2 earth | 34 | 224 | 15.7 earth | -9% | 7% | 7.7% |
+| 40 | warrior | 36 | 186 | 13.0 earth | 46 | 205 | 18.4 fire | +42% | 9% | 6.3% |
+| 40 | mage | 38 | 266 | 18.6 earth | 44 | 206 | 18.6 fire | -0% | 9% | 9.0% |
+| 50 | warrior | 42 | 157 | 14.2 fire | 56 | 210 | 18.9 fire | +34% | 9% | 6.7% |
+| 50 | mage | 56 | 171 | 15.4 fire | 56 | 229 | 20.6 fire | +34% | 9% | 6.7% |
+| 60 | warrior | 54 | 157 | 14.2 fire | 66 | 205 | 18.4 fire | +30% | 9% | 6.9% |
+| 60 | mage | 58 | 217 | 19.5 fire | 60 | 257 | 23.1 fire | +18% | 9% | 7.6% |
+| 70 | warrior | 62 | 174 | 15.7 fire | 76 | 227 | 25.0 ice | +59% | 11% | 6.9% |
+| 70 | mage | 62 | 197 | 17.8 fire | 76 | 193 | 21.3 ice | +20% | 11% | 9.2% |
+| 80 | warrior | 76 | 104 | 11.4 ice | 90 | 190 | 20.9 ice | +83% | 11% | 6.0% |
+| 90 | warrior | 82 | 86 | 9.4 ice | 94 | 165 | 18.1 ice | +92% | 11% | 5.7% |
+| 90 | mage | 58 | 201 | 18.1 fire | 58 | 240 | 21.6 fire | +19% | 9% | 7.6% |
+| 100 | warrior | 90 | 64 | 7.0 ice | 90 | 193 | 21.2 ice | +202% | 11% | 3.6% |
+| 100 | mage | 58 | 205 | 18.5 fire | 58 | 242 | 21.8 fire | +18% | 9% | 7.6% |
+| 110 | warrior | 58 | 186 | 16.8 fire | 58 | 249 | 22.4 fire | +34% | 9% | 6.7% |
+| 110 | mage | 58 | 204 | 18.4 fire | 58 | 236 | 21.2 fire | +16% | 9% | 7.8% |
+| 120 | warrior | 58 | 184 | 16.6 fire | 58 | 252 | 22.7 fire | +37% | 9% | 6.6% |
+| 120 | mage | 58 | 205 | 18.5 fire | 58 | 246 | 22.2 fire | +20% | 9% | 7.5% |
+
+One number per area comes closest with **5.7% earth, 7.3% fire and 6.3% ice** (`rprob` 570, 730 and 630), the averages of the rows of each area. No single number fits everybody: the ends are 4.4 to 7.7% earth, 6.3 to 9.0% fire, 3.6 to 9.2% ice.
+
+From the model (`python tools/builds/exprate.py stones`): alone, typical gear, the normal way of playing, missions running, everybody where he gets the most exp. With dense pents that is often against stronger demons, so at 40 and 70 a player gets stones of the next kind; the table counts stones, not what they are worth. Mages have no row at 80, the model has none that survives there.
 
 ### Clients
 A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons, 703 to 705 for fire and 706 to 708 for ice demons, in the order small, big, caster. Others get 3.5's one demon of the element.
