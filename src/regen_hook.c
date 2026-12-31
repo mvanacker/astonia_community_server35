@@ -86,6 +86,10 @@ void regen_chase(int cn, int co) {
     regen_note(mark_of(co), ticker, 0);
 }
 
+int regen_is_free(int cn) {
+    return is_char(cn) && regen_state(mark_of(cn), ticker) == REGEN_FREE;
+}
+
 // Paid by the tick, not by the action: act_idle() pays whole actions when
 // they end, which would make the rate depend on how long a step takes. So
 // it leaves the hp and mana of players to us, and nothing is paid twice

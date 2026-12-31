@@ -1981,7 +1981,7 @@ void sanwyn(int cn, int ret, int lastact) {
                     say(cn, "Dirty hands indeed! Well, well, well. We'll be able to stir up quite a bit of trouble with these.");
                     ppd->sanwyn_state++;
                     didsay = 1;
-                    questlog_done(co, 29);
+                    if (!questlog_isdone(co, 29)) questlog_done(co, 29); // "repeat" comes here again
                     break;
                 case 8:
                     break; // done

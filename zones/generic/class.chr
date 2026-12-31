@@ -1,0 +1,20 @@
+battle_standard:
+name="Battle Standard"
+description="A battle standard."
+sprite=322
+sound=1
+driver=175
+flag=CF_NOBODY
+flag=CF_ITEMDEATH
+flag=CF_NOGIVE
+flag=CF_NONOTIFY
+
+V_HP=20
+V_ENDURANCE=1
+V_MANA=0
+
+V_WIS=1
+V_INT=1
+V_AGI=1
+V_STR=1
+;

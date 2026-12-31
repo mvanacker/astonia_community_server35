@@ -154,6 +154,7 @@
 #define CDR_MONK_WORKER 186 // monk nomads plain (the ones to protect)
 #define CDR_MONK_GOVIDA 187 // monk nomads plain (end of salt mine quest)
 #define CDR_MONK_GATAMA 188 // monk nomads plain (start of salt mine quest)
+#define CDR_BANNER 175 // a battle standard (classfight.c)
 #define CDR_LAB5DAEMON 189 // lab5: master daemons of the labyrinth
 #define CDR_LAB5MAGE 190 // lab5: the mage driver
 #define CDR_LAB5SEYAN 191 // lab5: the seyan driver
@@ -368,9 +369,11 @@
 #define IDR_UWTALK 1019
 #define IDR_HEAL 1020
 #define IDR_FLASHY 1021
+#define IDR_FROSTBOLT 1022 // Frostbolt: slowed a little (classfight.c)
+#define IDR_CLASSHEAL 1023 // the Heal of the class skills, beside a potion (classfight.c)
 
 #define IDR_ISSPELL(a) ((a) >= 1000 && (a) < 2000)
-#define IDR_DONTSAVE(a) ((a) == IDR_CURSE || (a) == IDR_MELTINGKEY || (a) == IDR_BACKTOFIRE || (a) == IDR_PALACEBOMB || (a) == IDR_PALACECAP || (a) == IDR_FLASHY || (a) == IDR_FIRE)
+#define IDR_DONTSAVE(a) ((a) == IDR_CURSE || (a) == IDR_MELTINGKEY || (a) == IDR_BACKTOFIRE || (a) == IDR_PALACEBOMB || (a) == IDR_PALACECAP || (a) == IDR_FLASHY || (a) == IDR_FIRE || (a) == IDR_FROSTBOLT)
 #define IDR_ONECARRY(a) ((a) == IDR_CLANJEWEL || (a) == IDR_PALACEBOMB || (a) == IDR_PALACECAP)
 
 int walk_or_use_driver(int cn, int dir);
