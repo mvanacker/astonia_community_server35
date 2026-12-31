@@ -175,7 +175,7 @@ def missions():
 
     def group_of_three():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies.
-        A pentagram that is touched calls a group at once, unless its last one still lives: then that one is looked at."""
+        A pentagram that is touched calls a group at once, unless its last one still lives."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
         met, tries = set(), 0  # at the pentagrams before
         # all pentagrams that call level 19 and 20, those with no other close by first; 20 in 100 touches bring such a group
@@ -191,7 +191,7 @@ def missions():
             g.use(x, y)
             g.wait_for(lambda: near() - before, 4)
             g.pump(0.4)  # their names come one after the other
-            came = near(7) - before or near(7)  # none came: one that is there since the server started will do, later most pentagrams have theirs
+            came = near(7) - before
             group = small() & came
             log("pentagram at %d,%d: %d demons, %d small ones of level 20" % (x, y, len(came), len(group)))
             met |= near(7)
@@ -228,7 +228,7 @@ def missions():
                 continue
             check(counted() and not left and not any("48 to go" in t for t in g.text), "three small demons of one pentagram count as one, with the last of them (still alive then: %r)" % left)
             return
-        check(False, "one of %d pentagrams has three small level 20 demons" % len(spots))
+        check(False, "one of %d pentagrams calls three small level 20 demons (all but 1 time in 5000)" % len(spots))
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
