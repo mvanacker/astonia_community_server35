@@ -22,7 +22,7 @@ Area looting (docs/looting.md): Godtest kills the Mad Knights that come running,
 
 What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on and take it off.
 
-The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages.
+The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages. Then Godtest talks to Sanwyn (three papers, one by one), William and Kalanur, to see the windows work in the other area servers.
 
 Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
 

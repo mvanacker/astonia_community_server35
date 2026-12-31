@@ -17,7 +17,7 @@ Each NPC is a driver with a `switch` over a state saved on the player (`gwendy_s
 
 The code is `src/dialogue.c`.
 
-**A table (`src/dialogue_table.c`) says what the driver can't be asked without side effects**: which states belong to which quest, what is handed in where, and goal, reward and choice labels. Markers and choices come from it. `tests/unit/dialogue_test.c` plays the real drivers in every state against the table, so the two can't drift apart.
+**A table (`src/dialogue_table.c`) says what the driver can't be asked without side effects**: which states belong to which quest, what is handed in where, and goal, reward and choice labels. Markers and choices come from it. `tests/unit/dialogue_test.c` and `dialogue_areas_test.c` play the real drivers in every state against the table, so the two can't drift apart.
 
 What the player sees and what happens when:
 
@@ -70,33 +70,45 @@ Terion tells stories in step with Gwendylon's quests and Reskin's; Geronimo mutt
 
 ## The other quests
 
-Not in the table yet, so no markers there; the drivers have the same shape. Adding one is a row per quest plus the hook in its driver.
+Same shape, a row per quest in `src/dialogue_table.c` and the hook in the driver. Items of several-item quests are in `handins[]`, progress ("2 of 3") in `collections[]`.
 
 | Quests | Giver (driver) | Handed in |
 |---|---|---|
-| 21 | Clara (swamp.c) | kill, then talk |
-| 22, 23 | William, Imp (forest.c) | bear kills told to the Imp; mantis |
-| 24 | Hermit (forest.c) | kill, then talk |
-| 25-28 | Guild master (exkordon.c) | robbers killed; note; golden lockpick |
-| 29 | Sanwyn (exkordon.c) | three notes, paid one by one |
+| 21 The Swamp Beast | Clara (swamp.c), after Kelly's report | kill, then talk |
+| 22, 23 | William (forest.c); the Imp counts the bears | bears: talk to the Imp; mantis |
+| 24 | Hermit (forest.c), after quest 23's story | kill, then talk |
+| 25-28 | Guild master (exkordon.c), members only | "I am done"; barrels burnt: talk; agreement; golden lockpick |
+| 29 | Sanwyn (exkordon.c) | three papers, paid one by one |
 | 30, 31 | Skeleton, Cervik (exkordon.c) | cross; poison |
-| 32-34 | Kalanur, Kir Laas, Kir Garan (nomad.c) | dice game; letter; statue |
-| 35-37 | Imperial Commander (below_aston2.c) | book; contraband, paid one by one; kill |
+| 32-34 | Kalanur, Kir Laas, Kir Garan (nomad.c) | 100 ounces of salt; letter; statue |
+| 35-37 | Imperial Commander (below_aston2.c) | book; contraband, paid one by one; kill, then talk |
 | 38, 39 | Aristocrat, Yoatin (bran_forest.c) | amulet; bear head |
 | 40-44 | Count, Brenneth, Spirit (brannington.c) | jewels, paid one by one; dagger, potion, journal; relic |
-| 45, 46 | Broklin (brannington.c) | pickaxe; kill |
-| 47-53 | Dwarven chief and shaman (brannington.c) | kills, teeth, berries, heads |
-| 54-59 | Glori, Homden (caligar.c) | talk, obelisks, key parts; ring |
-| 64-78 | Arkhata (arkhata.c, 64 in brannington.c) | items, two of them against the clock; kills |
+| 45, 46 | Broklin (brannington.c) | pickaxe; kill, then talk |
+| 55-59 | Glori, Homden (caligar.c) | training grounds watched, obelisks, key parts, key: talk; ring |
+| 64-78 | Brannington's guard (64, brannington.c), Arkhata (arkhata.c) | items; kills; 71 letters and 76 notes one by one; 75 and 76 against the clock |
+| 47-53 | Dwarven chief and shaman of Grimroot | only names in the quest log: there is no driver in this repository |
 | 61-63 | Carlos, Rouven | only names in the quest log, no driver |
+
+Windows without a quest log quest: barkeeper and thieves' guards of Exkordon, Broklin's trade, Grinnich, Shanra, the salt traders and dice players, Arquin and the smith of Caligar, Fiona's fights, Gregor and Johan, the captain, the judge and the freed student.
+
+Things that differ from Cameron and Aston:
+
+- **One driver, several people**: the nomads share a driver and so do the monks. `dlg_id()` gives each a number of their own (`DLG_NOMAD + nr`, `DLG_MONK + 1` to `4`).
+- **Two hand-ins fit on a page**; with more in the backpack the next one is offered on the page after.
+- **Lost things**: "Send me to the basement again." (Shanra), "I need another watch." (clerk), "I lost one of the papers." (judge) are choices for words the driver knew already. The guild master notices a lost tool by himself and starts over, as before.
+- **"Tell me again"** never pays twice: Clara's replay starts after the point where she hands out exp for the report.
+- **Smith of Caligar**: key and dictionary now come with a line saying what was paid.
 
 ## Secrets: only by typing or handing over
 
 Never offered by the window, on purpose:
 
-- Everyone in Cameron and Aston: "how are you", "what's up", "hello", "hail".
+- Everyone: "how are you", "what's up", "hello", "hail".
 - The shrike talisman for Yoakin (hand it over), which the quest log doesn't know either.
 - Bank, trader, clubs and arenas: their words with names and amounts.
 - "trade" said to a merchant by name still works.
-- Outside these two areas: the four demon names below Aston (below_aston.c), the lizard greeting and dice names (nomad.c), bribes, threats and passes of Exkordon's guards (exkordon.c), "thousand gold" and "five thousand silver" (brannington.c), "pay 10000g" (caligar.c), the chatter of the fire army (fdemon.c), Yendor and the shrines (random.c), the words of the warped world (warped.c), and the riddle words of the Labyrinth (lab1.c to lab5.c). Keep them out of the tables when those areas get windows.
+- The four demon names below Aston (below_aston.c), the lizard greeting (nomad.c), bribes and threats for Exkordon's guards (exkordon.c), "bet" with a number (nomad.c), "raise" with a skill (Fiona, arkhata.c), "reset me" (Kelly and others).
+- Not secret, because the NPC marks them: "pay a fee" and "buy pass" (exkordon.c), the dice names (nomad.c), "thousand gold" and "five thousand silver" (brannington.c), "pay 10000g" and "yes, okay" (caligar.c), "aye" and "enter" (arkhata.c).
+- Areas without windows yet: the chatter of the fire army (fdemon.c), Yendor and the shrines (random.c), the words of the warped world (warped.c), and the riddle words of the Labyrinth (lab1.c to lab5.c). Keep them out of the tables when those areas get windows.
 - Dead words: "promise", "word", "oath" (cameron.c), "list" and "money" (aston.c) are in the word lists, but nothing answers them.

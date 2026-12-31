@@ -30,6 +30,7 @@
 #include "player_driver.h"
 #include "questlog.h"
 #include "exkordon.h"
+#include "dialogue.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -651,12 +652,12 @@ void barkeeper(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -677,7 +678,7 @@ void barkeeper(int cn, int ret, int lastact) {
             ppd = set_data(co, DRD_TWOCITY_PPD, sizeof(struct twocity_ppd));
 
             if (ppd) {
-                if (ppd->sanwyn_state < 5) { // don't talk over sanwyn giving out her quest
+                if (ppd->sanwyn_state < 5 && !dlg_talking(cn, co)) { // don't talk over sanwyn giving out her quest
                     remove_message(cn, msg);
                     continue;
                 }
@@ -717,7 +718,7 @@ void barkeeper(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -835,12 +836,12 @@ void servant(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -901,7 +902,7 @@ void servant(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1303,12 +1304,12 @@ void thiefguard(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1372,7 +1373,7 @@ void thiefguard(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1469,12 +1470,12 @@ void thiefmaster(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1727,7 +1728,7 @@ void thiefmaster(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1913,12 +1914,12 @@ void sanwyn(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1996,7 +1997,7 @@ void sanwyn(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2381,12 +2382,12 @@ void skelly(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2439,7 +2440,7 @@ void skelly(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2549,12 +2550,12 @@ void alchemist(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2616,7 +2617,7 @@ void alchemist(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }

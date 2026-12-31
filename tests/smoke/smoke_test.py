@@ -781,6 +781,56 @@ def dialogue():
     logout(c)
 
 
+def dialogues_elsewhere():
+    """The window in Exkordon, the forest and the nomad plains: papers handed
+    in one by one, a word that is a choice, an NPC that shares its driver."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+
+    def visit(name, x, y, area):
+        changes = g.area_changes
+        g.say("/goto %d %d %d" % (x, y, area))
+        g.wait_for(lambda: g.area_changes > changes and g.login_done and g.find_character(name) is not None, 30)
+        npc = g.find_character(name)
+        check(npc is not None, "sees %s (at %s)" % (name, (g.x, g.y)))
+        g.subscribe_dialog()
+        return (npc or {"cn": 0})["cn"]
+
+    sanwyn = visit("Sanwyn", 54, 112, 17)
+    check(g.wait_for(lambda: g.marker(sanwyn) == 1, 5), "Sanwyn has a quest (%d)" % g.marker(sanwyn))
+    page = g.open_dialog(sanwyn)
+    if check(page and page["kind"] == "page" and page["quests"] and page["quests"][0]["need"] == 3, "her window (%r)" % page):
+        for nr, label in enumerate(("first", "second", "third"), 1):
+            check(g.citem is None, "nothing in his hand before paper %d (%r)" % (nr, g.citem))
+            g.say("/create palace_note%d" % nr)
+            check(g.wait_for(lambda: g.citem is not None, 5), "a paper from the palace")
+            page = g.open_dialog(sanwyn)
+            labels = [c["label"] for c in page["choices"]] if page and page["kind"] == "page" else []
+            if not check(any(label in t for t in labels), "she takes the %s paper (%r)" % (label, labels)):
+                break
+            page = g.choose(page, label)
+            check(g.wait_for(lambda: g.citem is None, 5), "and has it now")
+        check(page and page["kind"] == "page" and "Dirty hands indeed" in page["text"], "the third paper finishes her quest (%r)" % page)
+
+    william = visit("William", 183, 126, 16)
+    page = g.open_dialog(william)
+    if check(page and page["kind"] == "page" and page["quests"] and page["quests"][0]["need"] == 21, "William tells of the bears (%r)" % page):
+        page = g.choose(page, "Imp")
+        check(page and page["kind"] == "page" and page["text"], "and of the imp, by a choice (%r)" % page)
+    check(g.wait_for(lambda: g.marker(william) == 3, 5), "then he waits (%d)" % g.marker(william))
+
+    kalanur = visit("Kalanur", 230, 236, 19)
+    page = g.open_dialog(kalanur)
+    check(page and page["kind"] == "page" and page["quests"] and page["quests"][0]["need"] == 100 and any("Llakal Sla" in c["label"] for c in page["choices"]), "Kalanur wants salt (%r)" % page)
+
+    changes = g.area_changes
+    g.say("/goto 126 179 1")
+    check(g.wait_for(lambda: g.area_changes > changes and g.login_done, 30), "back in Cameron")
+    g.pump(1.0)
+    logout(g)
+
+
 def recovery():
     """Item recovery (src/recovery.c, docs/recovery.md): three swords go into
     the trash bin, an enhanced one among them, survive a new login, come back exactly as they were, and
@@ -1407,6 +1457,7 @@ def main():
     missions()
     worn_items()
     dialogue()
+    dialogues_elsewhere()
     recovery()
     parties()
     party_missions()

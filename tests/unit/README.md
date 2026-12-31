@@ -33,7 +33,9 @@ Checks the expected damage per second behind the item-impact tooltip (`src/impac
 
 ## dialogue_test
 
-`dialogue_test.c` checks the quest markers and the dialogue window (docs/dialogue.md). The NPC drivers (`src/cameron.c`, `src/aston.c`), the quest log and the message queues are the real ones, the world is stubbed. It puts a player into every state of every quest giver, with and without the item, with earlier quests undone, done or done again, and with every condition at every value, asks for the marker, and then plays the driver to see whether the marker told the truth. Then it plays quests through the window. When you change a quest in a driver, this test tells you to change its row in `src/dialogue_table.c`. Built once per area. `dialogue_stubs.c` has functions that must not be called.
+`dialogue_test.c` checks the quest markers and the dialogue window (docs/dialogue.md). The NPC drivers (`src/cameron.c`, `src/aston.c`), the quest log and the message queues are the real ones, the world is stubbed. It puts a player into every state of every quest giver, with and without the item, with earlier quests undone, done or done again, and with every condition at every value, asks for the marker, and then plays the driver to see whether the marker told the truth. Then it plays quests through the window. When you change a quest in a driver, this test tells you to change its row in `src/dialogue_table.c`. Built once per area. `dialogue_world.h` is the stubbed world, `dialogue_stubs.c` has functions that must not be called.
+
+`dialogue_areas_test.c` does the same for the nine files outside Cameron and Aston, each in its own build: every state in 32 situations, every quest giver has a choice besides "Farewell" while their quest is open, every item can be handed in through the window, and some whole quests.
 
 ## regen_test.c
 
