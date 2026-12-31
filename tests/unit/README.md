@@ -74,7 +74,7 @@ Places where gold or items were once doubled or lost (docs/economy.md), in the r
 
 Exchanges and crashes (docs/saves.md, "Exchanges"), in the real server like `economy_test.c`, but with a small database that keeps its rows and knows transactions. Every exchange in the list `scenario[]` is played again and again, each time in a process of its own that is killed one point later, with somebody else saved in between and with a database thread that lags behind. Afterwards every item and every coin in the database is counted. The same with a lost connection and a deadlock at every query of a save. Takes about a minute. A new way to hand something over needs one entry: a function that sets it up, one that plays it with `step()` between any two steps.
 
-It also lets three players online be saved in turn for 20 minutes, two of them always sharing something, and stops the database for a while. `tests/unit/exchange_test.sh bench 200 queries.sql` measures instead what an hour of saves costs with 200 players and writes the queries of the first 2 minutes to a file (docs/saves.md, "How often").
+It also lets three players online be saved in turn for 20 minutes, two of them always sharing something, and stops the database for a while; and it drops their connections: whoever loses his is saved at once and keeps his turn until his character leaves. `tests/unit/exchange_test.sh bench 200 queries.sql` measures instead what an hour of saves costs with 200 players and writes the queries of the first 2 minutes to a file (docs/saves.md, "How often").
 
 ## savepace_test.c
 

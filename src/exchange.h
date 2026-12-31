@@ -56,6 +56,11 @@ int exchange_save(int cn, int area, int depot);
 // The tick of the last save of cn, or of whoever in his group has waited longer.
 // A login counts as a save. group: the same number for everybody in it
 int exchange_saved(int cn, int *group);
+// A player's character came into the game (tick_login()). It stays in the list
+// of exchange_players() until it is freed, connected or not. The list is only
+// good until somebody comes or goes; returns how many there are.
+void exchange_enter(int cn);
+int exchange_players(const int **list);
 // The same, and gift goes to his clan's armory with it (armory.c)
 int exchange_save_gift(int cn, const char *gift);
 void exchange_save_clan(int cnr);

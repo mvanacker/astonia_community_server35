@@ -45,6 +45,7 @@ struct deal {
 };
 
 static struct node *node;
+static int *players, players_cnt, *place; // characters of players in the game, and where in there by character number, 0: not
 static struct deal deal[MAXDEAL];
 static struct exchange_tag *left; // by item number
 
@@ -52,8 +53,10 @@ static int ready(void) {
     if (!node) {
         node = xcalloc(sizeof(struct node) * NODES, IM_BASE);
         left = xcalloc(sizeof(struct exchange_tag) * MAXITEM, IM_BASE);
+        players = xcalloc(sizeof(int) * (MAXCHARS + 1), IM_BASE);
+        place = xcalloc(sizeof(int) * MAXCHARS, IM_BASE);
     }
-    return node && left;
+    return node && left && players && place;
 }
 
 static int is_player(int cn) {
@@ -198,6 +201,17 @@ int exchange_save(int cn, int area, int depot) {
     return save_ring(cn, area, depot, NULL);
 }
 
+void exchange_enter(int cn) {
+    if (!is_player(cn) || !ready() || place[cn]) return;
+    players[place[cn] = ++players_cnt] = cn;
+    node[cn].saved = ticker;
+}
+
+int exchange_players(const int **list) {
+    *list = players + 1;
+    return players_cnt;
+}
+
 int exchange_saved(int cn, int *group) {
     int n = cn, first;
 
@@ -284,10 +298,15 @@ void exchange_end(int nr1, int cID1, int nr2, int cID2) {
 }
 
 void exchange_forget_char(int cn) {
-    if (!node) return;
+    if (!node || !place) return;
     leave_ring(cn);
     node[cn].save++;
     node[cn].saved = 0;
+    if (!place[cn]) return;
+    // the last one takes his place
+    players[place[cn]] = players[players_cnt];
+    place[players[players_cnt--]] = place[cn];
+    place[cn] = 0;
 }
 
 void exchange_forget_body(int ct) {

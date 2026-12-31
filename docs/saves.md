@@ -67,7 +67,7 @@ Change both sides first, in the same tick, then nothing can come between. An ite
 How it is written:
 
 - `save_char()`, `db_update_clan()` and `db_update_club()` all save the whole group. Backups, logouts, area changes and the shutdown need nothing of their own.
-- A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and somebody who was leaving is released with his last save. Those who stay are saved again later, without the link; what they got from the refused one may then exist twice, so look into every such line.
+- A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and somebody who was leaving is released with his last save. Those who stay are saved again later, without the link; what they got from the refused one may then exist twice, so look into every such line. The telemetry has each as `saverefused`, and the smoke test fails if there is one.
 - A lost connection or a deadlock repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
 - All tables of a save must be InnoDB. Each area server checks at start and converts them if not.
 - A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. The trader's items are kept the same way, and go to whoever they were meant for if he has left.
@@ -81,12 +81,13 @@ Cost on the game thread, per save, with 40 items in the backpack and 80 in the d
 
 ## How often
 
-Everybody online is saved at least every 2 minutes, however many there are (`SAVE_INTERVAL` in `src/savepace.h`), and besides that whenever he leaves an area. 3.5 saved one player every 85 seconds, so with 40 in an area each had his turn once an hour.
+Everybody in the game is saved at least every 2 minutes, connected or not, however many there are (`SAVE_INTERVAL` in `src/savepace.h`), and besides that whenever he leaves an area. 3.5 saved one player every 85 seconds, so with 40 in an area each had his turn once an hour.
 
 - `backup_players()` (`src/player.c`) looks every tick who has waited longest. `save_due()` says when it is time: as late as possible, but so that everybody still gets his save in time. That spreads them evenly, with 200 players one every 14 ticks, also when all came at the same moment.
 - At most one save a tick, with the whole group (above). For a group there is one turn, and whoever was saved with somebody else, or for another reason, goes to the end of the line.
 - While the database thread has something waiting, no save is added. After a slow database those who are late come one after the other. The `saves` line of the telemetry has the longest wait (`oldest_s`).
-- Whoever lost his connection isn't in the line any more. He is saved when his character leaves the game (`LAGOUT_TIME`), or with his group.
+- Whoever loses his connection is saved at once, unless he was saved in the last 5 seconds (`SAVE_FRESH`), or as soon as the database thread has time. While his character stays in the game (`LAGOUT_TIME`, 5 minutes) he keeps his place in the line.
+- The line is `exchange_players()`: `tick_login()` puts a character in, `free_char()` takes it out. So nothing has to walk all characters every tick.
 
 What it costs, measured with 40 items in every backpack, 80 in the depot and 4 KB of quests and the like (`tests/unit/exchange_test.sh bench <players> [file]`; its file played into a MariaDB 10.11 with default settings on a desktop computer):
 
