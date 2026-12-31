@@ -652,7 +652,20 @@ class Client:
             if len(data) < 12:  # a newer server may add fields at the end
                 raise ValueError("EXT_SV_INTENT with length %d" % len(data))
             attacker, kind, danger, ticks, radius, target, x, y = struct.unpack_from("<HBBBBHHH", data)
-            out.append({"attacker": attacker, "kind": INTENT_KINDS.get(kind, kind), "danger": danger, "ticks": ticks, "radius": radius, "target": target, "x": x, "y": y})
+            out.append({"attacker": attacker, "kind": INTENT_KINDS.get(kind, kind), "danger": danger, "ticks": ticks, "radius": radius, "target": target, "x": x, "y": y, "marks": self.marks(data[12:], x, y)})
+        return out
+
+    @staticmethod
+    def marks(data, x, y) -> list:
+        """The marked ground of a demon lord's attack behind the 12 bytes (src/lordattack.c)."""
+        if not data:
+            return []
+        if len(data) < 1 + data[0] * 8:
+            raise ValueError("EXT_SV_INTENT with %d marks in %d bytes" % (data[0], len(data)))
+        out = []
+        for n in range(data[0]):
+            x1, y1, x2, y2, radius, ticks, stay, kind = struct.unpack_from("<bbbbBBBB", data, 1 + n * 8)
+            out.append({"x1": x + x1, "y1": y + y1, "x2": x + x2, "y2": y + y2, "radius": radius, "ticks": ticks, "stay": stay, "kind": INTENT_KINDS.get(kind, kind)})
         return out
 
     def area_messages(self, ext=None) -> list:

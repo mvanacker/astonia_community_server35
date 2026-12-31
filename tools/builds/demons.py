@@ -75,7 +75,7 @@ def demons(kind=0):
     return {int(who[6:]): d for nr, name in AREAS.items() for who, d in monsters(f'{ROOT}/zones/{nr}/{name}.chr', r'penter\d+', kind).items()}
 
 
-def of_level(level): return next(d for d in demons().values() if d['level'] == level)
+def of_level(level, kind=0): return next(d for d in demons(kind).values() if d['level'] == level)
 
 
 def need_immunity(level):
