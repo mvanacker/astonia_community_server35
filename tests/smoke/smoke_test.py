@@ -177,10 +177,10 @@ def missions():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies.
         A pentagram that is touched calls a group at once, unless its last one still lives."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
-        met = set()  # they come after him from one pentagram to the next
-        # level 19 and 20 pentagrams with no other within 5 tiles, two in ten hold such a group
-        for x, y in ((143, 64), (159, 64), (137, 68), (154, 69), (175, 69), (164, 75), (143, 76), (132, 77), (152, 78), (189, 80), (164, 81), (183, 81), (171, 82), (184, 89), (179, 91),
-                     (155, 92), (139, 96), (173, 96), (188, 96), (165, 102), (158, 107), (185, 107), (132, 113), (166, 115), (151, 119), (159, 120), (172, 121), (186, 121)):
+        met = set()  # at the pentagrams before
+        # all pentagrams that call level 19 and 20, those with no other close by first; 15 in 100 touches bring such a group
+        spots = [(143, 64), (159, 64), (137, 68), (154, 69), (175, 69), (164, 75), (143, 76), (132, 77), (152, 78), (189, 80), (164, 81), (183, 81), (171, 82), (184, 89), (179, 91), (155, 92), (139, 96), (173, 96), (188, 96), (165, 102), (158, 107), (185, 107), (132, 113), (166, 115), (151, 119), (159, 120), (172, 121), (186, 121), (188, 64), (189, 64), (143, 83), (140, 86), (148, 96), (146, 99), (148, 109), (176, 109), (144, 112), (173, 112), (140, 114)]
+        for x, y in spots:
             g.say("/goto %d %d 4" % (x, y))
             g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
             g.send_ext(ac.EXT_CL_KINDS, b"\x01")
@@ -198,32 +198,42 @@ def missions():
             met |= near(4)
             if len(group) != 3:
                 continue
-            early, end = [], time.time() + 90
-            alive = lambda: sorted(group & {c["cn"] for c in demons()})
-            while alive() and time.time() < end:
-                cn = alive()[0]
-                g.attack(cn)
-                g.wait_for(lambda: cn not in alive(), 15)
-                if cn in alive():
-                    continue
-                group.discard(cn)  # for good: the next demon to appear may get his number
-                if alive():
-                    g.attack(alive()[0])  # not idle, or he hits back at others
-                    g.pump(0.3)
-                    if alive():
-                        early.append(counted())
-            g.wait_for(counted, 3)
-            g.pump(0.5)  # a second one would count now
-            check(not alive() and counted() and not any(early) and not any("48 to go" in t for t in g.text),
-                  "three small demons of one pentagram count as one, with the last of them (counted before that: %r, alive: %r)" % (early, alive()))
+            place = {c["cn"]: (c["x"], c["y"]) for c in demons() if c["cn"] in group}
+
+            def alive():
+                """Those of the three in view. The next demon to appear may get a dead one's number: it stands elsewhere."""
+                for c in demons():
+                    if c["cn"] in place:
+                        px, py = place[c["cn"]]
+                        if max(abs(c["x"] - px), abs(c["y"] - py)) > 2:
+                            del place[c["cn"]]
+                        else:
+                            place[c["cn"]] = (c["x"], c["y"])
+                return sorted(set(place) & {c["cn"] for c in demons()})
+
+            end = time.time() + 90
+            while not counted() and time.time() < end:  # and no longer: others come, and count as well
+                cn = (alive() or [0])[0]
+                if cn:
+                    g.attack(cn)
+                    g.wait_for(lambda: counted() or cn not in alive(), 15)
+                else:
+                    g.pump(0.2)  # none in view
+            g.wait_for(lambda: not alive(), 3)  # the last one takes a moment to fall
+            left = alive()
+            check(counted() and not left and not any("48 to go" in t for t in g.text), "three small demons of one pentagram count as one, with the last of them (still alive then: %r)" % left)
             return
-        check(False, "one of 28 pentagrams calls three small level 20 demons (all but 1 time in 500)")
+        check(False, "one of %d pentagrams calls three small level 20 demons (all but 1 time in 500)" % len(spots))
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
     g.text.clear()
     counted = lambda: any("Mission kill, 49 to go" in t for t in g.text)
+    g.say("/invisible")  # or demons come running, and those he hits back at count as well
+    check(hears("Invisible is on"), "Godtest is invisible")
     group_of_three()
+    g.say("/invisible")
+    check(hears("Invisible is off"), "and visible again")
     end = time.time() + 240
     while not counted() and time.time() < end:
         for x, y in ((153, 70), (174, 70), (142, 77), (131, 78), (188, 81), (163, 82), (170, 83), (183, 90)):
