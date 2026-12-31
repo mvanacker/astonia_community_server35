@@ -341,6 +341,23 @@ static void clan_vault(void) {
     check(it[co].flags != 0, "the things of others stay in the world");
 }
 
+static void no_room_for_a_body(void) {
+    int cn, before, n, x, y;
+
+    begin("no room for a body");
+    cn = player_at(30, 30);
+    give(cn, "torch");
+    for (n = 0; n < 12 && ch[cn].item[n]; n++);
+    it[ch[cn].item[n] = create_item("torch")].carried = cn;
+    ch[cn].gold = 12345;
+    before = carries(cn);
+    for (y = 20; y < 41; y++)
+        for (x = 20; x < 41; x++) map[x + y * MAXMAP].flags |= MF_MOVEBLOCK;
+    die_char(cn, 0, 0);
+    check(left_cnt == 1, "he is saved and leaves for his rest point");
+    check(left_items == before && left_gold == 12345, "with his things and his gold");
+}
+
 // A character without a single item: packing nothing wrote over the stack and took the area server down.
 static void naked(void) {
     int cn, n;
@@ -379,6 +396,7 @@ int main(void) {
     body_at_shutdown();
     clubmaster();
     clan_vault();
+    no_room_for_a_body();
     naked();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
