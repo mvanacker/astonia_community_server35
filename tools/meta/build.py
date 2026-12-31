@@ -106,7 +106,7 @@ class Build:
 def load(d):
     b = Build(d['cls'], d['level'], {V[s]: x for s, x in d['raised'].items()}, [tuple(sorted(V[s] for s in i)) for i in d['items']],
               d['weapon'], d['armor'], d['exp'], d['arch'])
-    b.policies = [tuple(p) for p in d.get('policies', [])]
+    b.policies = [tuple(p) + (0,) * (len(e.POLICY) - len(p)) for p in d.get('policies', [])]  # shorter in files from before the class picks
     return b
 
 

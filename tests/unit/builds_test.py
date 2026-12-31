@@ -38,8 +38,8 @@ for line in open(sys.argv[1]):
     elif w[0] == 'T':
         cls, level, weapon = w[1], int(w[3]), c.NAME[int(w[4])]
         i = w.index('R') + 1
-        r = {k: int(x) for k, x in enumerate(w[i:i + 41]) if int(x)}
-        i += 41
+        r = {k: int(x) for k, x in enumerate(w[i:i + 44]) if int(x)}
+        i += 44
         gear, fixed = {}, {}
         while w[i] == 'M':
             k, v, q, cx = (int(x) for x in w[i + 1:i + 5])

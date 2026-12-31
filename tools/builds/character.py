@@ -13,7 +13,8 @@ V = dict(hp=0, endurance=1, mana=2, wis=3, int=4, agi=5, str=6, armor=7,
          tactics=21, surround=22, speedskill=23, barter=24, perception=25,
          stealth=26, bless=27, heal=28, freeze=29, magicshield=30, lightning=31,
          fire=32, regenerate=33, meditate=34, immunity=35, demon=36, duration=37,
-         rage=38, cold=39, profession=40)
+         rage=38, cold=39, profession=40,
+         whirlwind=41, charge=42, banner=43)  # the class picks (docs/classes.md)
 V_MAX = 50
 NAME = {n: s for s, n in V.items()}
 ALIAS = {'percept': 'perception', 'flash': 'lightning', 'fireball': 'fire', 'ms': 'magicshield',
@@ -28,7 +29,7 @@ for _n in ('hp', 'endurance', 'mana'): SKILL[V[_n]] = (None, 3, 25)
 for _n in ('wis', 'int', 'agi', 'str'): SKILL[V[_n]] = (None, 2, 10)
 for _n in ('armor', 'weapon', 'offense', 'defense', 'light'): SKILL[V[_n]] = (None, 0, 0)
 SKILL[V['speed']] = ((_A, _A, _S), 0, 0)
-for _n in ('dagger', 'staff', 'sword', 'attack', 'parry', 'warcry', 'tactics', 'surround', 'speedskill'):
+for _n in ('dagger', 'staff', 'sword', 'attack', 'parry', 'warcry', 'tactics', 'surround', 'speedskill', 'whirlwind', 'charge', 'banner'):
     SKILL[V[_n]] = ((_I, _A, _S), 1, 1)
 for _n in ('hand', 'twohand'): SKILL[V[_n]] = ((_A, _S, _S), 1, 1)
 for _n in ('barter', 'perception', 'bless', 'heal', 'freeze', 'magicshield', 'lightning', 'fire'):
@@ -118,7 +119,8 @@ def effectivity(quality, complexity):
     """How well an item works: 1.1 as found, 1.05 cap with silver, 1.2 with gold
     (mine.c), less when worn out. create.c: update_char"""
     if complexity <= 0: return 1.0
-    return quality / complexity if int(complexity * 1.2) > quality else 1.2
+    # the server multiplies by 1.2 with 80 bits: a hair less than 6/5, so 5 * 1.2 is cut to 5
+    return quality / complexity if (6 * complexity - 1) // 5 > quality else 1.2
 
 
 def effective(value, eff):
@@ -197,7 +199,7 @@ def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):
         elif n <= _S and f[n] < 0: f[n] = 0
     if r.get(V['tactics']):
         t = tactics_bonus(f[V['tactics']])
-        for n in range(FIRST_SKILL, V['demon']):
+        for n in (*range(FIRST_SKILL, V['demon']), V['whirlwind'], V['charge'], V['banner']):
             if n not in (V['tactics'], V['bless'], V['magicshield']) and r.get(n): f[n] += t
     if r.get(V['speedskill']): f[V['speed']] += int(f[V['speedskill']] / 2)
     # balance.c
