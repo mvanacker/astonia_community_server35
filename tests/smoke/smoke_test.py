@@ -910,7 +910,8 @@ def dialogue():
 
 def dialogues_elsewhere():
     """The window in Exkordon, the forest and the nomad plains: papers handed
-    in one by one, a word that is a choice, an NPC that shares its driver."""
+    in one by one, a book in the library, a word that is a choice, an NPC
+    that shares its driver."""
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
@@ -948,6 +949,14 @@ def dialogues_elsewhere():
             page = g.choose(page, label)
             check(g.wait_for(lambda: g.citem is None, 5), "and has it now")
         check(page and page["kind"] == "page" and "Dirty hands indeed" in page["text"], "the third paper finishes her quest (%r)" % page)
+
+    # a book in the library has a text (docs/story-texts.md)
+    g.say("/goto 6 63")
+    check(g.wait_for(lambda: (g.x, g.y) == (6, 63), 10), "in the library of Exkordon (at %s)" % ((g.x, g.y),))
+    g.text.clear()
+    g.use(5, 63)
+    check(g.wait_for(lambda: any(" by " in t or "Anonymous" in t for t in g.text), 5) and not any("After reading the title" in t for t in g.text), "a book to read (%r)" % g.text[-2:])
+    g.pump(1.0)
 
     william = visit("William", 183, 126, 16, (176, 121))
     page = g.open_dialog(william)

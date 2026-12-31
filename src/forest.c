@@ -623,6 +623,11 @@ void hermit_driver(int cn, int ret, int lastact) {
                     didsay = 1;
                     break;
                 case 7:
+                    say(cn, "All I can tell thee is that their tracks begin in the middle of a clearing, as if somebody had opened a door there. I found no door.");
+                    ppd->hermit_state++;
+                    didsay = 1;
+                    break;
+                case 8:
                     break;
                 }
                 if (didsay) {

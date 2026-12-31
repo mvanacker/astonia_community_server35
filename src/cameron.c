@@ -326,6 +326,7 @@ void gwendylon_driver(int cn, int ret, int lastact) {
                     }
                     break;
                 case 17:
+                    quiet_say(cn, "One thing troubles me, %s. There is a number chalked inside the last skull, in a merchant's hand: two hundred and eleven. One does not number four skulls.", ch[co].name);
                     quiet_say(cn, "I do not have any more work for thee, %s.", ch[co].name);
                     ppd->gwendy_state++;
                     didsay = 1;

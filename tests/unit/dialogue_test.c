@@ -219,7 +219,7 @@ static void test_pages(void) {
                     p = choose_label(PC, "Tell me again");
                     check(p->kind == 1 && p->text[0], "driver %d state %d variant %d: no text again", npcs[n], state, variant);
                     check(*dlg_state(PC, npcs[n]) >= now, "driver %d state %d variant %d: telling it again went back to %d", npcs[n], state, variant, *dlg_state(PC, npcs[n]));
-                    check(!spoken[0], "driver %d state %d variant %d: told again aloud: %s", npcs[n], state, variant, spoken);
+                    check(!spoken[0] || (npcs[n] == CDR_KELLY && *dlg_state(PC, CDR_KELLY) == 27), "driver %d state %d variant %d: told again aloud: %s", npcs[n], state, variant, spoken); // she skips to what she never said
                 }
             }
         }
@@ -500,6 +500,14 @@ static void test_maren(void) {
     p = choose_label(PC, "Lower Sword to 39");
     check(ch[PC].value[1][V_SWORD] == 39 && ch[PC].gold == 3800 && ch[PC].exp_used == calc_exp(PC), "Sword lowered once (%d, gold %d)", ch[PC].value[1][V_SWORD], ch[PC].gold);
     check(strstr(p->text, "Thy Sword is 39 now") && strstr(spoken, "Thy Sword is 39 now") && find_choice(p, "Lower Sword to 38") >= 0, "and she says so: %s", p->text);
+
+    // what she makes of the plaque (docs/story-texts.md)
+    setup(CDR_KELLY);
+    area3(PC)->kelly_state = 26;
+    p = open_npc(PC);
+    check(strstr(p->text, "They all signed something") && area3(PC)->kelly_state == 27, "Kelly on the plaque: %s", p->text);
+    p = open_npc(PC);
+    check(area3(PC)->kelly_state == 27 && strstr(p->text, "They all signed something") && !spoken[0], "told aloud once: %s", spoken);
 }
 
 static void test_aston(void) {

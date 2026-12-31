@@ -2516,8 +2516,13 @@ void jada_driver(int cn, int ret, int lastact) {
                     break;
                 case 4:
                     break; // waiting for blade
-                case 5:
-                    break; // got blade, all done
+                case 5: // got blade
+                    say(cn, "Strange. Thou hast carried it all the way up here and not cut thyself once. This was made to open something, %s, not to cut. And there is a name on the hilt: Cerasa.", ch[co].name);
+                    ppd->jada_state++;
+                    didsay = 1;
+                    break;
+                case 6:
+                    break; // all done
                 }
                 if (didsay) {
                     dat->last_talk = ticker;

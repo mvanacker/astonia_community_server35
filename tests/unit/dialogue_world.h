@@ -143,6 +143,8 @@ TALK(emote)
 TALK(shout)
 TALK(holler)
 
+static char system_chat[1024]; // the last line of log_char()
+
 int log_char(int cn, int type, int dat1, char *format, ...) {
     va_list args;
     char buf[1024];
@@ -150,6 +152,7 @@ int log_char(int cn, int type, int dat1, char *format, ...) {
     va_start(args, format);
     vsnprintf(buf, sizeof(buf), format, args);
     va_end(args);
+    strcpy(system_chat, buf);
     if (type == LOG_SYSTEM) dlg_note(cn, buf);
     return 1;
 }
