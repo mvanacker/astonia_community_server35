@@ -34,7 +34,7 @@ LINES = {
                f'if (it[in].drdata[3] == {minerate.DIGS}) {{', 'ch[cn].endurance -= POWERSCALE / 4'],
     'demonkind.c': ['return blow * (250 + level * 2) / 100;', 'return max(1, percent((level * per + 99) / 100, demonkind_rule[kind].worth));', '{95, 90, 85, 80, 75, 70, 65, 60, 40, 20}', 'value[V_HP] = max(3, percent(value[V_HP], r->hp));'],
     'date.c': ['#define DAYLEN (60 * 60 * 2)'],
-    'combat.c': ['return total_exp / 25;'],
+    'combat.c': ['loss = DEATH_FACTOR * min(level, 70) * min(level, 60);'],
     'tool.c': ['return pow(level + 1, 4) - pow(level, 4);'],
 }
 

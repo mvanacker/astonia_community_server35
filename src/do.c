@@ -34,6 +34,7 @@
 #include "party.h"
 #include "classfight.h"
 #include "escape.h"
+#include "bond.h"
 
 #define DUR_COMBAT_ACTION 12 // ex 8
 #define DUR_MISC_ACTION 12 // ex 8
@@ -498,6 +499,18 @@ int do_give(int cn, int dir) {
 
     if ((it[in].flags & IF_BONDTAKE) && ((ch[cn].flags & CF_GOD) || (ch[co].flags & CF_GOD))) {
         it[in].ownerID = ch[co].ID;
+    }
+    // the same for gear bound to an account, so staff can put things right
+    if ((it[in].flags & IF_BONDACCOUNT) && ((ch[cn].flags & CF_GOD) || (ch[co].flags & CF_GOD)) && ch[co].sID && ch[co].sID != it[in].bond_account) {
+        dlog(cn, in, "rebound from account %u to %s, account %u", it[in].bond_account, ch[co].name, ch[co].sID);
+        it[in].bond_account = ch[co].sID;
+        it[in].flags |= IF_FORCEUPDATE;
+    }
+
+    if (!bond_mine(co, in)) {
+        log_char(cn, LOG_SYSTEM, 0, "The %s is bound to your account. You can only give it to your own characters.", it[in].name);
+        error = ERR_ACCESS_DENIED;
+        return 0;
     }
 
     if (!can_carry(co, in, 1)) return 0;
@@ -1310,6 +1323,12 @@ int container(int cn, int pos, int flag, int fast) {
 
         if (noquest && in && (it[in].flags & IF_QUEST)) {
             error = ERR_QUESTITEM;
+            return 0;
+        }
+
+        if (in && !bond_mine(cn, in)) { // whoever killed him can't take what is bound
+            log_char(cn, LOG_SYSTEM, 0, "The %s is bound to another account.", it[in].name);
+            error = ERR_ACCESS_DENIED;
             return 0;
         }
 

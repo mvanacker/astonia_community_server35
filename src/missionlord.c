@@ -42,6 +42,7 @@
 #include "sector.h"
 #include "telemetry.h"
 #include "econ.h"
+#include "essence.h"
 
 #define LORD_COMES (TICKS * 5) // after the last demon
 #define LORD_FIRST (TICKS * 3) // his first marked attack, after he came
@@ -52,10 +53,6 @@
 #define LORD_BORED (TICKS * 180) // so long without a blow from anybody: he leaves
 #define LORD_GROUP 11 // his own: the demons around neither help him nor mind him
 #define PENTER_LEVEL 5 // template penter<n> is a demon of level n + 5, zones/4, 7 and 9
-
-// Rare essence for the body of a lord. It is made in essence.c, which comes
-// with the bound gear; until then this is NULL and lords drop none.
-extern int essence_drop(int cn, int co, int n) __attribute__((weak));
 
 // Saved with the player (DRD_LORD_PPD): changing it needs a migration, see save.h.
 struct lord_ppd {
@@ -483,8 +480,7 @@ void missionlord_died(int cn, int co) {
     log_char(owner, LOG_SYSTEM, 0, "\260c3You have slain the demon lord! That is %d experience, %d military points%s.", r.exp, r.points, money);
 
     add_stones(cn, mission_lord_stones(dat->count));
-    essence = essence_drop && RANDOM(1000) < mission_lord_essence(dat->count);
-    if (essence) essence_drop(cn, owner, 1);
+    essence = RANDOM(1000) < mission_lord_essence(dat->count) && essence_drop(cn, owner, 1);
 
     tel("lord", "what=slain id=%d lvl=%d demon=%d count=%d secs=%d exp=%d pts=%d pay=%d stones=%d essence=%d hits=%d misses=%d party=%d",
         ch[owner].ID, ch[owner].level, ch[cn].level, dat->count, (ticker - dat->came) / TICKS, r.exp, r.points, r.pay,

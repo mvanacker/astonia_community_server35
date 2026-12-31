@@ -232,6 +232,84 @@ static void test_weapons(int version) {
     expect("weapons, data cut off", save_load_check(2, &b), "cut off");
 }
 
+// ----- before version 4 nothing was bound, however much it was enhanced -----
+
+static struct item old_ring(int strength) {
+    struct item in;
+    int n;
+
+    memset(&in, 0, sizeof(in));
+    in.flags = IF_USED | IF_TAKE | IF_WNLRING | IF_BONDTAKE;
+    in.ownerID = 4711;
+    in.mod_index[0] = V_ATTACK, in.mod_value[0] = strength;
+    in.quality = 9000, in.complexity = 8000;
+    in.sprite = 77;
+    in.bond_account = 1; // whatever may have been in the spare numbers
+    for (n = 0; n < 3; n++) in.dummy[n] = 5 + n;
+    return in;
+}
+
+static void is_free(const char *what, const struct item *got, int strength) {
+    struct item want = old_ring(strength);
+
+    want.bond_account = 0;
+    memset(want.dummy, 0, sizeof(want.dummy));
+    number(what, memcmp(got, &want, sizeof(want)), 0);
+}
+
+static void test_binding(int version) {
+    static struct character c;
+    static struct item itm[2];
+    static unsigned char ppd[8 + sizeof(struct depot_ppd) + 8 + sizeof(struct recovery_ppd) + 12];
+    static struct depot_ppd depot;
+    static struct recovery_ppd recovery;
+    struct save_blobs b;
+    unsigned char *p = ppd;
+    int head[3];
+
+    memset(&c, 0, sizeof(c));
+    c.flags = CF_USED | CF_PLAYER | CF_WARRIOR;
+    c.item[0] = 1, c.citem = 2;
+    itm[0] = old_ring(12), itm[1] = old_ring(1);
+    memset(&depot, 0, sizeof(depot));
+    depot.gold = 1234;
+    depot.itm[0] = old_ring(3), depot.itm[MAXDEPOT - 1] = old_ring(20);
+    memset(&recovery, 0, sizeof(recovery));
+    recovery.slot[RECOVERY_MAX - 1].id = 7;
+    recovery.slot[RECOVERY_MAX - 1].item = old_ring(9);
+
+    head[0] = DRD_CHARDEPOT_PPD, head[1] = sizeof(depot);
+    memcpy(p, head, 8), memcpy(p + 8, &depot, sizeof(depot)), p += 8 + sizeof(depot);
+    head[0] = DRD_RECOVERY_PPD, head[1] = sizeof(recovery);
+    memcpy(p, head, 8), memcpy(p + 8, &recovery, sizeof(recovery)), p += 8 + sizeof(recovery);
+    head[0] = DRD_FIRSTKILL_PPD, head[1] = 4, head[2] = 456;
+    memcpy(p, head, 12), p += 12;
+
+    b = (struct save_blobs){(unsigned char *)&c, sizeof(c), (unsigned char *)itm, sizeof(itm), ppd, p - ppd};
+    expect("enhanced items of an old save", save_load_check(version, &b), NULL);
+    number("no data is lost", b.itm_len == sizeof(itm) && b.ppd_len == p - ppd, 1);
+    is_free("a worn +12 is free and else unchanged", itm, 12);
+    is_free("what was on the cursor", itm + 1, 1);
+    memcpy(&depot, ppd + 8, sizeof(depot));
+    memcpy(&recovery, ppd + 8 + sizeof(depot) + 8, sizeof(recovery));
+    is_free("the first in the depot", depot.itm, 3);
+    is_free("the last in the depot", depot.itm + MAXDEPOT - 1, 20);
+    number("gold in the depot", depot.gold, 1234);
+    is_free("a destroyed item", &recovery.slot[RECOVERY_MAX - 1].item, 9);
+    number("its number", recovery.slot[RECOVERY_MAX - 1].id, 7);
+    memcpy(head, p - 12, 12);
+    number("the record after is untouched", head[0] == DRD_FIRSTKILL_PPD && head[2] == 456, 1);
+
+    b.ppd_len -= 4;
+    expect("cut off", save_load_check(version, &b), "cut off");
+
+    // a save of today keeps its bindings
+    itm[0].flags |= IF_BONDACCOUNT, itm[0].bond_account = 42;
+    b.ppd_len = 0;
+    expect("a save of today", save_load_check(SAVE_VERSION, &b), NULL);
+    number("stays bound", (itm[0].flags & IF_BONDACCOUNT) && itm[0].bond_account == 42, 1);
+}
+
 int main(void) {
     static struct character c;
     static unsigned char itm[SAVE_ITEM_SIZE * (INVENTORYSIZE + 1)];
@@ -270,6 +348,7 @@ int main(void) {
     test_missions();
     test_weapons(1);
     test_weapons(2);
+    for (int version = 1; version <= 3; version++) test_binding(version);
 
     // the newer-version check also applies to new characters
     b = (struct save_blobs){(unsigned char *)&newflags, sizeof(newflags), itm, 8, itm, 24};
