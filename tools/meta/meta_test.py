@@ -94,7 +94,7 @@ check('two against one', win, 1.0, 0.02)
 new = dict(long, class_skills=1)
 a = flat(freeze=100, mana=60)
 x = e.fight(a, e.policy(frost=1, dist=5, swing=0, hold=0), flat(immunity=90, armor=600), DUMMY, 50, 1, e.rules(**dict(new, near=5, far=5, limit=320)), True)
-parts = [66, 72, 79] + [86] * 7  # percent of a fireball: the slow of the hits before counts
+parts = [45, 50, 55] + [60] * 7  # percent of a fireball: the slow of the hits before counts
 check('ten frostbolts', x['a']['hp'], sum(k.after_armor_raw(k.fireball_raw(100, 90) * p // 100, 600, *k.HURT['fireball'][:2]) for p in parts) / 1000, 0.4)
 a = flat(whirlwind=100, fight=100, weapon=700, endurance=12)
 x = e.fight(a, e.policy(whirl=1, swing=0, hold=0), flat(defense=300, armor=0), DUMMY, 200, 1, e.rules(**dict(new, limit=120)), True)

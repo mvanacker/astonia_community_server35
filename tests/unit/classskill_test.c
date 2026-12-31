@@ -49,11 +49,11 @@ int main(void) {
         holds("standard grows", s, banner_bonus(s) > banner_bonus(s - 13) && banner_hp(s) > 0);
 
         for (i = s - 49; i <= s + 49; i += 7) {
-            // Frostbolt: weaker than a fireball, as strong on somebody frozen, in between when a little slowed
+            // Frostbolt: always weaker than a fireball, less so on somebody frozen, in between when a little slowed
             int cold = frost_damage(s, i, 0), slowed = frost_damage(s, i, frost_slow(s, i, FROST_STACKS)), frozen = frost_damage(s, i, freeze(s, i)), fire = fireball(s, i);
 
-            holds("two thirds of a fireball", s, cold >= fire * 62 / 100 && cold <= fire * 68 / 100);
-            expect("a fireball on somebody frozen", frozen, fire);
+            holds("so much of a fireball", s, cold >= fire * (FROST_LOW - 4) / 100 && cold <= fire * (FROST_LOW + 2) / 100);
+            holds("weaker than a fireball on somebody frozen, too", s, frozen >= fire * (FROST_HIGH - 4) / 100 && frozen <= fire * (FROST_HIGH + 2) / 100);
             holds("slowed is between", s, slowed > cold && slowed < frozen);
             holds("no more than frozen", s, frost_damage(s, i, freeze(s, i) * 3) == frozen);
 

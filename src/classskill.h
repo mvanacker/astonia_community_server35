@@ -41,8 +41,8 @@
 #define FROST_STACKS 3 // so many hits add up
 #define FROST_PART 5 // each slows by a fifth of a Freeze
 #define FROST_TIME (4 * CLASS_TICKS) // after the last hit
-#define FROST_LOW 66 // percent of a fireball's damage on somebody who isn't slowed
-#define FROST_HIGH 100 // on somebody frozen
+#define FROST_LOW 45 // percent of a fireball's damage on somebody who isn't slowed
+#define FROST_HIGH 70 // on somebody frozen
 
 // Heal: a healer is worth more to his friends than to himself
 #define CLASSHEAL_COST 1 // mana for a point
