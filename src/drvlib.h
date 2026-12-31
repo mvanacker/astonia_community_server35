@@ -329,6 +329,7 @@
 #define IDR_SIGN 150 // generic sign
 #define IDR_ARKHATA 151 //
 
+#define IDR_ESSENCE 160 // essence of a demon lord: pays for the force weld (essence.c)
 #define IDR_DOUBLE_DOOR 187 // double door driver (in base.c)
 #define IDR_SALTMINE_ITEM 188 // nomads plain (saltmine) items
 
