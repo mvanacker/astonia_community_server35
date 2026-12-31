@@ -578,6 +578,12 @@ def parties():
     check(until(lambda: a.party() == {} and b.party() == {}, 10) and heard(b, "the party is over"), "when only one is left the party is over")
     if os.environ.get("SMOKE_DB_CMD"):
         check(db_value("select count(*) from party") == "0" and db_value("select count(*) from party_member") == "0", "and gone from the database")
+    # anybody who logs out off a blue square stays in the game for minutes
+    god.say("/goto 170 181 3")
+    until(lambda: (god.x, god.y) == (170, 181))
+    for name in ("Fighttest", "Healtest"):
+        god.say("/summon %s" % name)
+        until(lambda: False, 0.5)
     for c in everybody:
         c.say("/logout")
     until(lambda: False, 2.0)
@@ -591,6 +597,12 @@ def party_missions():
     level stand close together, so the levels decide whose turn it is here;
     the turns among missions for the same level are in killshare_test.c."""
     if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    # the server saves a character when it leaves the game, over whatever is written here before
+    gone, end = lambda: db_value("select count(*) from chars where name in ('Fighttest','Healtest') and current_area<>0") == "0", time.time() + 20
+    while not gone() and time.time() < end:
+        time.sleep(0.5)
+    if not check(gone(), "Fighttest and Healtest have left the game"):
         return
     old_mission("Fighttest", points=0, level=12, total=20, left=8)
     old_mission("Healtest", points=0, level=11, total=20, left=8)
@@ -610,8 +622,9 @@ def party_missions():
 
     # both may go where they like and can't die, for as long as this takes
     for name in ("Fighttest", "Healtest"):
-        god.say("/god " + name)
-        until(lambda: False, 0.3)
+        god.say("/god " + name)  # takes a moment for somebody in another area
+        check(until(lambda: heard(god, "Set %s god to on" % name) or heard(god, "Set flag on %s to on" % name), 20), "%s may use god commands" % name)
+    until(lambda: False, 0.5)
     for c in (a, b):
         c.say("/immortal")
         until(lambda: heard(c, "Immortal is o"))
@@ -639,7 +652,7 @@ def party_missions():
         cn, end = demon(), time.time() + 60
         while cn and time.time() < end and kills() != want:
             a.attack(cn)
-            until(lambda: kills() == want or demon() != cn, 3)
+            until(lambda: kills() == want, 3)
         check(cn and until(lambda: kills() == want, 2), "a level %d demon counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
     until(lambda: False, 0.5)
     check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two demons, one for each")
@@ -649,6 +662,8 @@ def party_missions():
     a.say("/party leave")
     until(lambda: a.party() == {})
     for c in (b, a):
+        c.say("/goto 126 179 1")  # a blue square
+        until(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 2, 30)
         c.say("/god " + c.name.decode())
     until(lambda: False, 0.5)
     for c in clients:
