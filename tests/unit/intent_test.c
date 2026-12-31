@@ -38,9 +38,13 @@ int main(void) {
     expect("warcry", intent_kind(AC_WARCRY), INTENT_WARCRY);
     expect("earth rain", intent_kind(AC_EARTHRAIN), INTENT_EARTHRAIN);
     expect("earth mud", intent_kind(AC_EARTHMUD), INTENT_EARTHMUD);
+    expect("heavy blow", intent_kind(AC_SMASH), INTENT_SMASH);
+    expect("a heavy blow is always shown", intent_telegraphed(INTENT_SMASH, INTENT_DANGER_LOW), 1);
+    expect("a heavy blow is at a tile", intent_centred_on_caster(INTENT_SMASH), 0);
+    expect("radius of a heavy blow", intent_radius(INTENT_SMASH), 1);
     for (a = 0; a <= AC_DIE; a++) {
         if (a >= AC_ATTACK1 && a <= AC_ATTACK3) continue;
-        if (a == AC_FIREBALL1 || a == AC_BALL1 || a == AC_FIRERING || a == AC_FLASH || a == AC_FREEZE || a == AC_WARCRY || a == AC_EARTHRAIN || a == AC_EARTHMUD) continue;
+        if (a == AC_FIREBALL1 || a == AC_BALL1 || a == AC_FIRERING || a == AC_FLASH || a == AC_FREEZE || a == AC_WARCRY || a == AC_EARTHRAIN || a == AC_EARTHMUD || a == AC_SMASH) continue;
         expect("other actions are no intent", intent_kind(a), INTENT_NONE);
     }
 
