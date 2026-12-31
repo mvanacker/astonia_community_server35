@@ -429,22 +429,12 @@ int die_char(int cn, int co, int ispk) {
 
             dlog(cn, 0, "died through PK");
         } else {
-            int loss, minus, cnt;
-
-            loss = death_loss(ch[cn].exp);
-
-            if (loss < 25) loss = 0;
-            else {
-                minus = ch[cn].exp_used - ch[cn].exp;
-                if (minus > 0) {
-                    cnt = minus / loss + 4;
-                    loss = loss * 3 / cnt;
-                }
-            }
+            int loss = death_loss(ch[cn].level, ch[cn].exp, ch[cn].exp_used);
 
             if (loss) log_char(cn, LOG_SYSTEM, 0, "Thou died and lost some experience points.");
             else log_char(cn, LOG_SYSTEM, 0, "Thou died, but since thou art still a Newbie, thou did not lose any experience points.");
 
+            tel_death_loss(cn, loss);
             ch[cn].exp -= loss;
 
             dlog(cn, 0, "died and lost %d exp", loss);
@@ -510,23 +500,14 @@ static int god_save_char(int cn) {
 }
 
 static int shutdown_save_char(int cn) {
-    int loss, minus, cnt;
+    int loss = death_loss(ch[cn].level, ch[cn].exp, ch[cn].exp_used);
 
     log_player_death(cn, "shutdown save", 0);
-
-    loss = death_loss(ch[cn].exp);
-    if (loss < 25) loss = 0;
-    else {
-        minus = ch[cn].exp_used - ch[cn].exp;
-        if (minus > 0) {
-            cnt = minus / loss + 4;
-            loss = loss * 3 / cnt;
-        }
-    }
 
     if (loss) log_char(cn, LOG_SYSTEM, 0, "Thou died and lost some experience points. Because of the coming shutdown, you did not lose your items.");
     else log_char(cn, LOG_SYSTEM, 0, "Thou died, but since thou art still a Newbie, thou did not lose any experience points. Because of the coming shutdown, you did not lose your items. Consider yourself lucky.");
 
+    tel_death_loss(cn, loss);
     ch[cn].exp -= loss;
 
     dlog(cn, 0, "died and lost %d exp", loss);
