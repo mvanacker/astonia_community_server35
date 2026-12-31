@@ -452,6 +452,43 @@ static void login_nobody_waits_for(void) {
     db_has_grave = 0;
 }
 
+// The nomad remembers a high throw when the player walks away from it.
+static void dice(void) {
+    struct {
+        int nr, dice_skill, min_bet, max_bet, lasttalk, play_with, play_timer, bet, my_throw, max_loss;
+    } dat = {1, 5, 25, 200, 0, 0, 0, 0, 0, 2000}; // struct nomad_data
+    void (*bet)(int, void *, int, int, struct nomad_ppd *, int);
+    struct nomad_ppd ppd;
+    int cn, co, in, n, sum, wrong = 0, seen = 0;
+    void *lib;
+
+    begin("dice with a nomad");
+    lib = dlopen("runtime/19/nomad.dll", RTLD_NOW);
+    if (!lib || !(bet = (void (*)(int, void *, int, int, struct nomad_ppd *, int))dlsym(lib, "nomad_bet"))) {
+        check(0, "no nomad.dll");
+        return;
+    }
+    cn = npc_at(30, 30, 0);
+    co = player_at(31, 30);
+    in = ch[co].item[40] = create_item("salt");
+    it[in].carried = co;
+    *(unsigned int *)it[in].drdata = 1000;
+
+    for (n = 0; n < 200; n++) {
+        memset(&ppd, 0, sizeof(ppd));
+        dat.play_with = 0;
+        bet(cn, &dat, co, 100, &ppd, 1);
+        if (!ppd.open_bet) continue;
+        seen++;
+        sum = dat.my_throw;
+        dat.play_with = 0; // the player walks away and comes back
+        bet(cn, &dat, co, 200, &ppd, 1);
+        wrong += dat.my_throw != sum;
+    }
+    check(seen > 20, "he throws high now and then");
+    check(!wrong, "the throw is the one the player walked away from");
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -480,6 +517,7 @@ int main(void) {
     logout_dying();
     reconnect();
     login_nobody_waits_for();
+    dice();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;
