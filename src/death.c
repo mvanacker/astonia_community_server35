@@ -667,7 +667,7 @@ int kill_score_level(int cnlev, int cclev) {
 
 int kill_score(int cn, int cc) {
     // no experience for killing players
-    if (ch[cn].flags & CF_PLAYER) return 0;
+    if ((ch[cn].flags & CF_PLAYER) || ch[cn].driver == CDR_BANNER) return 0;
 
     return demonkind_score(cn, kill_score_level(ch[cn].level, cc ? ch[cc].level : 0), cc ? ch[cc].level : 0);
 }

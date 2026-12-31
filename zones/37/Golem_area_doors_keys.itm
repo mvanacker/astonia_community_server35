@@ -27,7 +27,7 @@ sprite=13414
 flag=IF_TAKE
 flag=IF_USE
 flag=IF_QUEST
-ID=010000CA
+ID=010000D0
 driver=151
 arg="02"
 ;
