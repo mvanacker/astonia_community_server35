@@ -1,0 +1,139 @@
+"""Is every pair of class skills worth taking? (docs/classes.md)
+
+    python tools/meta/picks.py --level 50 --minutes 10        warriors and mages, then the Seyan'Du, one core
+    python tools/meta/picks.py --show tools/meta/out/picks_*.json
+
+Every pair gets a build of its own, bred for some rounds against all six
+warriors and six mages at once, everybody as common as everybody else.
+Then each fights each: the numbers are wins in percent of fights in which
+both sides play as well as the search can. The Seyan'Du (36 pairs) are bred
+against the same twelve. Rules: class_skills=1, nobody has a potion.
+"""
+
+import argparse
+import glob
+import itertools
+import json
+import os
+import random
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build as bld  # noqa: E402
+import engine as e  # noqa: E402
+import meta  # noqa: E402
+
+V = bld.V
+SHORT = dict(warcry='Warcry', whirlwind='Whirlwind', charge='Charge', banner='Standard', lightning='Lightning', fire='Fire', freeze='Freeze', heal='Heal')
+STYLES = {'warrior': ('attack parry', 'attack immunity', 'parry immunity'), 'mage': ('magicshield immunity', 'magicshield', 'immunity'),
+          'seyan': ('attack parry', 'attack immunity', 'immunity')}
+
+
+def pairs(cls):
+    war, mag = (list(itertools.combinations(bld.POOL[x], 2)) for x in ('warrior', 'mage'))
+    return war if cls == 'warrior' else mag if cls == 'mage' else [a + b for a in war for b in mag]
+
+
+def name(b): return f'{b.cls} ' + '+'.join(SHORT[s] for s in b.picks)
+
+
+def first(cls, picks, level, rng, field, rule):
+    """The best of several rough builds around the picks against the field."""
+    out = []
+    for style in STYLES[cls]:
+        for main in (picks, picks[:1], picks[1:]) if cls != 'seyan' else (picks[:2], picks[2:]):
+            b = bld.sketch(cls, level, list(main) + style.split(), rng, picks=picks)
+            p = bld.usual(b)
+            out.append((sum(meta.judge(b, p, o, bld.usual(o), 60, 7, rule) for o in field) if field else rng.random(), len(out), b))
+    return max(out, key=lambda x: x[:2])[2]
+
+
+def some(field, rng):
+    """Two warriors and two mages of the field, others every time: all twelve take too long."""
+    return [(0.25, b) for cls in ('warrior', 'mage') for b in rng.sample([o for o in field if o.cls == cls], 2)]
+
+
+def value(a, b, rule, n=300):
+    return meta.Match(a, b, rule, 80, 2).again(a, b, n, rule)
+
+
+def damage(b, rule):
+    """Points a second on somebody of the same level who stands there: armor of light mail, Immunity as high as a warrior's usually is."""
+    f = dict.fromkeys(e.STATS, 0)
+    f.update(hp=100, endurance=25, armor=700, defense=b.level * 4, immunity=int(b.level * 1.2))
+    dummy = e.ints([f[s] for s in e.STATS] * e.ROWS)
+    r = list(rule)
+    r[list(e.RULES).index('extra_hp')], r[list(e.RULES).index('limit')], r[list(e.RULES).index('hold')] = 900000, 30 * 24, 0
+    best = 0
+    for p in b.policies[-3:] + [bld.usual(b)]:
+        x = e.fight(b.tab, p, dummy, e.policy(dist=-1), 60, 3, e.ints(r), True)
+        best = max(best, x['a']['hp'] / x['seconds'])
+    return best
+
+
+def run(level, minutes, sd, rule, log=print):
+    rng, begin = random.Random(sd), time.time()
+    meta.SEED[0] = sd * 7919
+    field = [first(c, p, level, rng, None, rule) for c in ('warrior', 'mage') for p in pairs(c)]
+    field = [first(b.cls, b.picks, level, rng, field, rule) for b in field]
+    turn = 0
+    while time.time() - begin < minutes * 40 or turn % len(field):  # two thirds of the time
+        i = turn % len(field)
+        field[i], x = meta.climb(field[i], some([o for o in field if o is not field[i]], rng), rng, rule, 4, 40)
+        turn += 1
+        if turn % len(field) == 0: log(f'{level}: {time.time() - begin:.0f} s, {turn // len(field)} rounds')
+    seyan = []
+    for p in pairs('seyan'): seyan.append(first('seyan', p, level, rng, field, rule))
+    left = minutes * 60 - (time.time() - begin)
+    began, turn = time.time(), 0
+    while time.time() - began < left or turn % len(seyan):
+        i = turn % len(seyan)
+        seyan[i], x = meta.climb(seyan[i], some(field, rng), rng, rule, 3, 30)
+        turn += 1
+    log(f'{level}: {time.time() - begin:.0f} s, Seyan\'Du {turn // len(seyan)} rounds')
+    all_ = field + seyan
+    wins = [[0.5] * len(field) for _ in all_]
+    for i, a in enumerate(all_):
+        for j, b in enumerate(field):
+            if j < min(i, len(field)): wins[i][j] = value(a, b, rule)
+            if j < i < len(field): wins[j][i] = 1 - wins[i][j]
+    return dict(level=level, seed=sd, rules=list(rule), builds=[b.data() for b in all_], wins=[[round(x, 3) for x in w] for w in wins],
+                damage=[round(damage(b, rule), 2) for b in all_])
+
+
+def show(d):
+    all_ = [bld.load(x) for x in d['builds']]
+    field = [b for b in all_ if b.cls != 'seyan']
+    print(f'\nlevel {d["level"]}: wins in percent against the warriors, the mages, all twelve; best and worst fight; damage a second on a dummy')
+    rows = []
+    for b, w, dam in zip(all_, d['wins'], d['damage']):
+        k = [100 * x for x, o in zip(w, field) if o.picks != b.picks]
+        war = [100 * x for x, o in zip(w, field) if o.cls == 'warrior' and o.picks != b.picks]
+        mag = [100 * x for x, o in zip(w, field) if o.cls == 'mage' and o.picks != b.picks]
+        rows.append((b, sum(war) / len(war), sum(mag) / len(mag), sum(k) / len(k), max(k), min(k), dam))
+    for cls in ('warrior', 'mage', 'seyan'):
+        for b, war, mag, k, hi, lo, dam in sorted((r for r in rows if r[0].cls == cls), key=lambda r: -r[3])[:12 if cls != 'seyan' else 40]:
+            print(f'  {name(b):48s}{war:5.0f}{mag:5.0f}{k:6.0f}   {hi:4.0f}{lo:4.0f}  {dam:5.1f}   ' + ' '.join(f'{n}={x}' for n, x in b.f.items() if n in ('hp', 'mana', 'immunity', 'magicshield', *b.picks)))
+        mine = [r for r in rows if r[0].cls == cls]
+        for s in bld.POOL['warrior'] + bld.POOL['mage']:
+            t = [r[3] for r in mine if s in r[0].picks]
+            if t and cls == 'seyan': print(f'    with {SHORT[s]:10s} {sum(t) / len(t):4.0f} on average, {max(t):4.0f} at best')
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--level', type=int, default=50)
+    ap.add_argument('--minutes', type=float, default=10)
+    ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--set', nargs='*', default=[])
+    ap.add_argument('--show', nargs='*')
+    a = ap.parse_args()
+    if a.show:
+        for f in sorted((x for p in a.show for x in glob.glob(p)), key=lambda f: json.load(open(f))['level']): show(json.load(open(f)))
+        sys.exit()
+    d = run(a.level, a.minutes, a.seed, e.rules(**{'class_skills': 1, **{k: int(v) for k, v in (x.split('=') for x in a.set)}}), lambda s: print(s, flush=True))
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
+    os.makedirs(out, exist_ok=True)
+    json.dump(d, open(os.path.join(out, f'picks_{a.level}_{a.seed}.json'), 'w'))
+    show(d)

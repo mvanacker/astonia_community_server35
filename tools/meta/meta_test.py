@@ -90,5 +90,21 @@ p = bld.usual(b)
 win = e.fight([b.tab, b.tab], p + p, b.tab, p, 300)
 check('two against one', win, 1.0, 0.02)
 
+# the class picks (src/classskill.c): Frostbolt, Whirlwind, Charge, the new Heal
+new = dict(long, class_skills=1)
+a = flat(freeze=100, mana=60)
+x = e.fight(a, e.policy(frost=1, dist=5, swing=0, hold=0), flat(immunity=90, armor=600), DUMMY, 50, 1, e.rules(**dict(new, near=5, far=5, limit=320)), True)
+parts = [66, 72, 79] + [86] * 7  # percent of a fireball: the slow of the hits before counts
+check('ten frostbolts', x['a']['hp'], sum(k.after_armor_raw(k.fireball_raw(100, 90) * p // 100, 600, *k.HURT['fireball'][:2]) for p in parts) / 1000, 0.4)
+a = flat(whirlwind=100, fight=100, weapon=700, endurance=12)
+x = e.fight(a, e.policy(whirl=1, swing=0, hold=0), flat(defense=300, armor=0), DUMMY, 200, 1, e.rules(**dict(new, limit=120)), True)
+check('spins', x['a']['spins'], 4, 0)
+check('spins hurt', x['a']['hp'], 4 * 0.8 * k.hit_percent(0) / 100 * k.melee_hit_avg(700, 0), 0.4)
+a = flat(charge=100, fight=100, weapon=700, endurance=10, offense=1)
+x = e.fight(a, e.policy(charge=1, swing=0, hold=0), flat(defense=300, armor=0, immunity=100), DUMMY, 200, 1, e.rules(**dict(new, near=6, far=6, limit=100)), True)
+check('a charge from 6 tiles', x['a']['hp'], 2 * k.melee_hit_avg(700, 0), 0.2)
+x = e.fight(flat(heal=100, mana=100, hp=100), e.policy(heal=90, swing=0, dist=1, hold=0), flat(offense=300, weapon=700), e.policy(), 50, 1, e.rules(react=0, class_skills=1, limit=40 * 24), True)
+check('heals, one at a time', x['a']['heals'], 2, 0.3)
+
 print('PASS' if not BAD else f'{len(BAD)} FAILED')
 sys.exit(1 if BAD else 0)

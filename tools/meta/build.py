@@ -10,12 +10,24 @@ ATT = [V[s] for s in ('wis', 'int', 'agi', 'str')]
 WEAPONS = {'warrior': ('sword', 'twohand'), 'seyan': ('sword', 'twohand'), 'mage': ('dagger', 'staff')}
 ARMORS = {'warrior': ('plate', 'light'), 'seyan': ('plate', 'light'), 'mage': ('cloth',)}
 USEFUL = {
-    'warrior': 'hp endurance wis int agi str WEAPON attack parry tactics immunity warcry speedskill regenerate stealth perception rage',
+    'warrior': 'hp endurance wis int agi str WEAPON attack parry tactics immunity warcry whirlwind charge banner speedskill regenerate stealth perception rage',
     'mage': 'hp endurance mana wis int agi str bless heal freeze magicshield lightning fire immunity meditate duration stealth perception WEAPON',
-    'seyan': 'hp endurance mana wis int agi str WEAPON attack parry tactics immunity warcry speedskill heal freeze lightning fire '
+    'seyan': 'hp endurance mana wis int agi str WEAPON attack parry tactics immunity warcry whirlwind charge banner speedskill heal freeze lightning fire '
              'meditate stealth perception',
 }
 _GEAR = {}
+POOL = {'warrior': ('warcry', 'whirlwind', 'charge', 'banner'), 'mage': ('lightning', 'fire', 'freeze', 'heal')}  # src/classpick.c
+
+
+def start_of(cls, arch, picks=None):
+    """Raised values at the start; picks: the class skills chosen (docs/classes.md), None: as in 3.5."""
+    r = c.class_start(cls, arch)
+    if picks is None: return r
+    for pool in ('warrior', 'mage') if cls == 'seyan' else (cls,):
+        for s in POOL[pool]:
+            r.pop(V[s], None)
+            if s in picks: r[V[s]] = 1
+    return r
 
 
 class Gear:
@@ -49,9 +61,10 @@ def gear_of(level, arch):
 
 
 class Build:
-    def __init__(self, cls, level, r, items, weapon, armor, exp=None, arch=None, tag=''):
+    def __init__(self, cls, level, r, items, weapon, armor, exp=None, arch=None, tag='', picks=None):
         self.cls, self.level, self.r, self.items = cls, level, r, tuple(sorted(items))
         self.weapon, self.armor, self.tag = weapon, armor, tag
+        self.picks = picks
         self.exp = park_exp(level) if exp is None else exp
         self.arch = level >= ARCH_FROM if arch is None else arch
         self.without = ()  # policies this build may not use, to test a school of magic on its own
@@ -72,7 +85,7 @@ class Build:
 
     def copy(self, r=None, items=None, weapon=None, armor=None):
         b = Build(self.cls, self.level, r or self.r, self.items if items is None else items, weapon or self.weapon, armor or self.armor,
-                  self.exp, self.arch, self.tag)
+                  self.exp, self.arch, self.tag, self.picks)
         b.policies, b.without = list(self.policies), self.without
         return b
 
@@ -98,21 +111,21 @@ class Build:
         return f'{self.name()} [{self.weapon}, {self.armor}] raised(final): {r}; items: ' + ', '.join(f'{n}x {i}' for i, n in items.items())
 
     def data(self):
-        return dict(cls=self.cls, level=self.level, exp=self.exp, arch=self.arch, weapon=self.weapon, armor=self.armor,
+        return dict(cls=self.cls, level=self.level, exp=self.exp, arch=self.arch, picks=self.picks, weapon=self.weapon, armor=self.armor,
                     raised={NAME[s]: x for s, x in self.r.items()}, items=[[NAME[s] for s in i] for i in self.items],
                     finals=self.f, policies=[list(p) for p in self.policies])
 
 
 def load(d):
     b = Build(d['cls'], d['level'], {V[s]: x for s, x in d['raised'].items()}, [tuple(sorted(V[s] for s in i)) for i in d['items']],
-              d['weapon'], d['armor'], d['exp'], d['arch'])
+              d['weapon'], d['armor'], d['exp'], d['arch'], picks=d.get('picks'))
     b.policies = [tuple(p) + (0,) * (len(e.POLICY) - len(p)) for p in d.get('policies', [])]  # shorter in files from before the class picks
     return b
 
 
-def useful(cls, weapon, arch):
+def useful(cls, weapon, arch, picks=None):
     out = [V[weapon if s == 'WEAPON' else s] for s in USEFUL[cls].split()]
-    start = c.class_start(cls, arch)
+    start = start_of(cls, arch, picks)
     return [s for s in out if s in start]
 
 
@@ -134,13 +147,13 @@ def combos_for(stats, arch, level):
     return [x for x in c.COMBOS if len(x) in gives and all(s in stats for s in x)]
 
 
-def sketch(cls, level, main, rng, exp=None, arch=None):
+def sketch(cls, level, main, rng, exp=None, arch=None, picks=None):
     """A rough build around some skills: a start for the search, not an answer."""
     arch = level >= ARCH_FROM if arch is None else arch
     weapon = rng.choice(WEAPONS[cls])
-    r = c.class_start(cls, arch)
+    r = start_of(cls, arch, picks)
     left = park_exp(level) if exp is None else exp
-    stats = useful(cls, weapon, arch)
+    stats = useful(cls, weapon, arch, picks)
     main = [V[s] for s in main]
     w = {s: 0.02 for s in stats}
     for s in main: w[s] = 1.0
@@ -154,7 +167,7 @@ def sketch(cls, level, main, rng, exp=None, arch=None):
     good = [s for s in stats if w[s] >= 0.2]
     pick = [x for x in combos_for(good, arch, level) if any(s in main for s in x)] or combos_for(stats, arch, level)
     return Build(cls, level, r, [rng.choice(pick) for _ in range(gear_of(level, arch).slots)] if pick else [], weapon, rng.choice(ARMORS[cls]),
-                 exp, arch, 'sketch')
+                 exp, arch, 'sketch', picks)
 
 
 def twin(b, rng):
@@ -179,7 +192,8 @@ def usual(b):
     melee = b.r.get(V['attack'], 0) > 5
     p = e.policy(shield=50 if f['magicshield'] else 0, freeze=int(f['freeze'] > 0.7 * top), warcry=int(f['warcry'] > 0.6 * max(1, f['immunity'])),
                     flash=int(f['lightning'] > 0.8 * top), ball=int(f['lightning'] > 0.8 * top), fire=int(f['fire'] > 0.8 * top),
-                    ring=int(f['fire'] > 0.8 * top), dist=1 if melee else 4)
+                    ring=int(f['fire'] > 0.8 * top), dist=1 if melee else 4, whirl=int(f['whirlwind'] > 0), charge=int(f['charge'] > 0), banner=int(f['banner'] > 0),
+                    frost=int(b.picks is not None and f['freeze'] > 0.7 * top), heal=60 if b.picks is not None and f['heal'] > 0.5 * top else 0)
     return tuple(0 if n in b.without else x for n, x in zip(e.POLICY, p))
 
 
@@ -191,6 +205,10 @@ def choices(b):
     if has('heal'): out.append(('heal', (0, 30, 60, 90)))
     if has('freeze'): out.append(('freeze', (0, 1)))
     if has('warcry'): out.append(('warcry', (0, 1)))
+    if has('whirlwind'): out.append(('whirl', (0, 1)))
+    if has('charge'): out.append(('charge', (0, 1, 2)))
+    if has('banner'): out.append(('banner', (0, 1)))
+    if has('freeze') and b.picks is not None: out.append(('frost', (0, 1)))
     if has('lightning'): out += [('flash', (0, 1)), ('ball', (0, 1))]
     if has('fire'): out += [('fire', (0, 1)), ('ring', (0, 1, 2))]
     if has('magicshield') and f['mana'] > 5: out.append(('reserve', (0, 50, 100)))
@@ -199,14 +217,14 @@ def choices(b):
 
 def nudges(b, rng, count):
     """Builds a small or not so small step away: exp moved, items swapped, other weapon or armor."""
-    stats = useful(b.cls, b.weapon, b.arch)
+    stats = useful(b.cls, b.weapon, b.arch, b.picks)
     types = combos_for(stats, b.arch, b.level)
     out = []
     while len(out) < count:
         r, items, weapon, armor = dict(b.r), list(b.items), b.weapon, b.armor
         kind = rng.random()
         if kind < 0.65 or not items:
-            start = c.class_start(b.cls, b.arch)
+            start = start_of(b.cls, b.arch, b.picks)
             down = [s for s in stats if r[s] > start[s]]
             for s in rng.sample(down, min(len(down), rng.choice((1, 1, 2, 3)))):
                 r[s] = max(start[s], r[s] - max(1, int((r[s] - start[s]) * rng.choice((0.03, 0.08, 0.2, 0.5, 1)))))

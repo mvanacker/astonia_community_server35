@@ -86,6 +86,8 @@ LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2,
 EXT_CL_DIALOG = 4  # dialogue window (src/dialogue.h, docs/protocol.md)
 EXT_SV_MARKER = 8
 EXT_SV_DIALOG = 9
+EXT_SV_CLASS = 15  # class picks (docs/classes.md)
+EXT_CL_CLASS = 12
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -677,7 +679,7 @@ class Client:
         for i, t in enumerate(self.tiles):
             if t["csprite"] and t["seen"]:
                 name, level = self.names.get(t["cn"], ("", 0))
-                out.append({"x": i % w + self.x - self.dist, "y": i // w + self.y - self.dist, "cn": t["cn"], "name": name, "level": level, "sprite": t["csprite"], "health": t["health"]})
+                out.append({"x": i % w + self.x - self.dist, "y": i // w + self.y - self.dist, "cn": t["cn"], "name": name, "level": level, "sprite": t["csprite"], "health": t["health"], "action": t["action"]})
         return out
 
     def find_character(self, name: str):
