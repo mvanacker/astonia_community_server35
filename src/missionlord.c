@@ -38,6 +38,7 @@
 #include "missionlord.h"
 #include "demonkind.h"
 #include "party.h"
+#include "lootshare.h"
 #include "sector.h"
 #include "telemetry.h"
 #include "econ.h"
@@ -439,6 +440,7 @@ static void add_stones(int cn, int cnt) {
         if (!(in = create_item(stone[element()]))) return;
         ch[cn].item[n] = in;
         it[in].carried = cn;
+        loot_mark(in, cn, LOOT_FIXED, 0); // promised, so in a party as many for each
         cnt--;
     }
 }
