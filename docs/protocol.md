@@ -43,6 +43,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 9 | `EXT_SV_DIALOG`: dialogue window: a page, or close it | |
 | 11 | `EXT_SV_RECOVERY`: destroyed items that can be taken back (see docs/recovery.md) | |
 | 10 | `EXT_SV_PARTY`: the party's members and invitations | |
+| 12 | `EXT_SV_LOOTSHARE`: bodies in which the player has a share of his party's kill (see docs/looting.md, "Group loot") | |
 | 12 | | `EXT_CL_CLASS`: class skills: pick, change, use |
 | 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
 
