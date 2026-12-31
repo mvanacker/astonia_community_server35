@@ -975,7 +975,7 @@ static int useful(int cn, int npc) {
     case CDR_FIONA:
         return state_of(cn, CDR_FIONA) >= 5 && state_of(cn, CDR_FIONA) <= 18;
     case CDR_ARKHATAMONK:
-                if (dlg_id(npc) == DLG_MONK + 1) return state_of(cn, DLG_MONK + 1) < 7 && state_of(cn, CDR_RAMIN) >= 7;
+        if (dlg_id(npc) == DLG_MONK + 1) return state_of(cn, DLG_MONK + 1) < 7 && state_of(cn, CDR_RAMIN) >= 7;
         return dlg_id(npc) == DLG_MONK + 2 && state_of(cn, DLG_MONK + 2) == 7;
     case CDR_CAPTAIN:
     case CDR_JUDGE:
