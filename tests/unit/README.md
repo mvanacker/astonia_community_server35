@@ -21,11 +21,15 @@ Checks the governor's missions (`src/mission.c`): however the same demons are sp
 
 ## party_test.c and killshare_test.c
 
-The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool.
+The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is.
 
 ## luck_test.c
 
 Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.
+
+## weaponrule_test.c
+
+Checks the weapon tables in `zones/` against the values and skill requirements of the Astonia 3 server, the conversion of weapons made by 3.5 (`src/weaponrule.c`), bare hands, and who may put a weapon on or keep it on at login (cut out of `src/tool.c`). `save_test.c` runs the conversion through whole saves.
 
 ## impact_test.c
 
@@ -40,6 +44,10 @@ Checks the expected damage per second behind the item-impact tooltip (`src/impac
 Checks regeneration out of combat (`src/regen.h`) in the real server: links everything `make` built except the main loop and the chat server, starts it on an empty map and lets monsters run their real driver. Covers the rate standing, walking and with orders in between, every way into and out of combat (blows, misses, spells, traps, healing a friend, a monster chasing in and out of sight, giving up, dying, breaking off to rest), players against players, and what must not hold a player in combat for good: monsters that can't get to him, weak demons that run from him, one that hunts somebody else, a door that stays shut.
 
 Needs a finished `make`; `run.sh` skips it otherwise (and fails in CI).
+
+## economy_test.c
+
+Places where gold or items were once doubled or lost (docs/economy.md), in the real server with the real drivers, like `regen_test.c`. The database is a list of the queries that were sent and a few canned answers (`--wrap` on the MySQL functions), so a test can say what must be written at a shutdown, at a login or at a death. One function per problem: add yours when you fix one. Needs a finished `make`.
 
 ## combat_py_test
 
@@ -61,6 +69,10 @@ docker run --rm -v "$PWD:/w" -w /w astonia-builder:latest tests/unit/builds_test
 python tests/unit/builds_test.py ref.txt
 python tests/unit/builds_solver_test.py 60
 ```
+
+## demonkind_test
+
+`demonkind_test.c` checks `src/demonkind.c` and `src/demonkind_hook.c`, the groups of dense pents: what a pentagram pays and has in hit points at every level, that three areas full of them fit the character limits, Astonia 3's kill exp by level, the switch, only casters have fire, a group counts once for a mission, level and class stay, a caster backs off only part of the time, and clients that don't know the new sprites get the old one.
 
 ## exprate_test
 

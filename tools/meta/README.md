@@ -29,7 +29,7 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - Regeneration follows `src/regen.h`: hp and mana 10 seconds after the last hostile act, walking too. `--set regen_wait=0` is 3.5 (4 seconds, only standing), which the files in `mixes/` were found with. Over those mixes the change moves a matchup by 0 to 2 points on average, 30 at most. In the pairs that changed, 3.5's rule never paid anything; the largest changes (level 64) are all in fights that run out of time.
 - Movement picks the best next tile; no path finding.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
-- Best quality weapons and metal armor at every level, arch from 25. No poison, demons, pulses or profession bonuses.
+- Weapons of the best quality the raised skill allows, metal armor of the best at every level, arch from 25. No poison, demons, pulses or profession bonuses.
 - The search is local. A mix is "no better answer found", not a proof.
 
 ## Results, 3.5 rules, no potions (December 2026)

@@ -1208,6 +1208,13 @@ static void fight_driver_after(int cn, int co, struct fight_driver_data *dat) {
     dat->after_ID = charID(co);
 }
 
+// for drivers with moves of their own: the action cn just started is after co
+void fight_driver_chase(int cn, int co) {
+    struct fight_driver_data *dat;
+
+    if ((dat = set_data(cn, DRD_FIGHTDRIVER, sizeof(struct fight_driver_data)))) fight_driver_after(cn, co, dat);
+}
+
 // attack specific enemy. enemy should be in the fight driver enemy array for fireball to work
 static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     struct task task[maxtasktype];
@@ -1704,6 +1711,25 @@ int fight_driver_attack_visible(int cn, int nomove) {
         if (fight_driver_attack_enemy(cn, dat->enemy[bn].cn, nomove)) return 1;
         bad[bn] = 1;
     }
+}
+
+// the closest visible enemy, 0 if there is none. Assumes that the data is up
+// to date. For drivers that do something of their own before the common one.
+int fight_driver_nearest(int cn) {
+    struct fight_driver_data *dat;
+    int n, co, best = 0, bdist = 0, dist;
+
+    if (!(dat = get_data(cn, DRD_FIGHTDRIVER, sizeof(struct fight_driver_data)))) return 0;
+
+    for (n = 0; n < 10; n++) {
+        if (!(co = dat->enemy[n].cn) || !dat->enemy[n].visible) continue;
+        dist = char_dist(cn, co);
+        if (!best || dist < bdist) {
+            best = co;
+            bdist = dist;
+        }
+    }
+    return best;
 }
 
 // will hunt down one invisible enemy

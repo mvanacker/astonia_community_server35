@@ -26,6 +26,7 @@
 #include "statistics.h"
 #include "strbuf.h"
 #include "telemetry.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -314,6 +315,7 @@ static void pay_mission(int cn, int co, struct military_ppd *ppd) {
 
     if (r.pay) {
         ch[co].gold += r.pay;
+        econ_gold(co, ECON_MISSION, r.pay);
         stats_update(co, 0, r.pay);
         ch[co].flags |= CF_ITEMS;
         snprintf(money, sizeof(money), ", and %.2fG for a mercenary", r.pay / 100.0);
