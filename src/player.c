@@ -62,6 +62,7 @@
 #include "recovery.h"
 #include "recoveryrule.h"
 #include "worn.h"
+#include "demonkind.h"
 #include "dialogue.h"
 #include "regen.h"
 #include "preconnect.h"
@@ -380,6 +381,7 @@ static void read_login(int nr) {
     player[nr]->login_time = realtime;
     player[nr]->ticker = ticker;
     player[nr]->client_version = 0;
+    player[nr]->knows_kinds = 0;
 
     // we use the old vendor field to transmit the client version
     if ((magic & 0xffffff00) == 0x8fd46100) player[nr]->client_version = magic & 0xff;
@@ -1723,7 +1725,7 @@ static int trans_light(int light) {
 #define MAXEF 64
 static void player_map(int nr) {
     int xoff, yoff, x, y, m, c, in, co, xs, xe, light = 0, skipx, n, dark = 0;
-    int isprite, flags, cn;
+    int isprite, flags, cn, sprite, action;
     char buf01[256];
     char buf10[256];
     char buf11[256];
@@ -1838,16 +1840,18 @@ static void player_map(int nr) {
 
             // character
             if ((co = map[m].ch) && char_see_char(cn, co)) {
-                if (cmap[c].cn != co || cmap[c].csprite != ch[co].sprite) {
+                sprite = demonkind_look(ch[co].sprite, player[nr]->knows_kinds);
+                if (cmap[c].cn != co || cmap[c].csprite != sprite) {
                     buf10[3] |= 1;
-                    *(unsigned int *)(buf10 + p10) = cmap[c].csprite = ch[co].sprite;
+                    *(unsigned int *)(buf10 + p10) = cmap[c].csprite = sprite;
                     p10 += 4;
                     *(unsigned short *)(buf10 + p10) = cmap[c].cn = co;
                     p10 += 2;
                 }
-                if (cmap[c].action != classfight_action(ch[co].action) || cmap[c].duration != ch[co].duration) {
+                action = classfight_action(act_shown(ch[co].action));
+                if (cmap[c].action != action || cmap[c].duration != ch[co].duration) {
                     buf10[3] |= 2;
-                    *(unsigned char *)(buf10 + p10) = cmap[c].action = classfight_action(ch[co].action);
+                    *(unsigned char *)(buf10 + p10) = cmap[c].action = action;
                     p10++;
                     *(unsigned char *)(buf10 + p10) = cmap[c].duration = ch[co].duration;
                     p10++;
@@ -1877,7 +1881,7 @@ static void player_map(int nr) {
                     buf[0] = SV_NAME;
                     *(unsigned short *)(buf + 1) = co;
                     *(unsigned char *)(buf + 3) = ch[co].level;
-                    if (ch[co].sprite == 27) { // hack to make demon sprite look more natural
+                    if (demonkind_is_sprite(ch[co].sprite)) { // hack to make demon sprite look more natural
                         *(unsigned short *)(buf + 4) = 0;
                         *(unsigned short *)(buf + 6) = 0;
                         *(unsigned short *)(buf + 8) = 0;
@@ -1979,7 +1983,7 @@ static void player_map(int nr) {
 
                 // item
                 if ((in = map[m].it) && char_see_item(cn, in)) {
-                    isprite = it[in].sprite;
+                    isprite = demonkind_look_body(it[in].sprite, player[nr]->knows_kinds);
                     if (it[in].flags & IF_TAKE) flags |= CMF_TAKE;
                     if (it[in].flags & IF_USE) flags |= CMF_USE;
                     if (it[in].flags & IF_PLAYERBODY) isprite |= 0x80000000;

@@ -12,7 +12,9 @@
 #include "drdata.h"
 #include "party.h"
 #include "killshare.h"
+#include "demonkind.h"
 #include "btrace.h"
+#include "drvlib.h"
 
 // server.h hides calloc/free behind its own allocator; the test may use them
 #undef calloc
@@ -32,15 +34,39 @@ int ticker;
 static int exp_got[TESTCHARS];
 static void *block[TESTCHARS];
 
+static struct demonkind_data kind[TESTCHARS]; // of the demons that came in a group
+static int has_kind[TESTCHARS];
+
 void *set_data(int cn, int ID, int size) {
+    if (ID == DRD_DEMONKIND) {
+        has_kind[cn] = 1;
+        return kind + cn;
+    }
     if (ID != DRD_KILLSHARE) return NULL;
     if (!block[cn]) block[cn] = calloc(1, size);
     return block[cn];
 }
 
 void *get_data(int cn, int ID, int size) {
+    if (ID == DRD_DEMONKIND) return has_kind[cn] ? kind + cn : NULL;
     if (ID != DRD_KILLSHARE) return NULL;
     return block[cn];
+}
+
+// what demonkind_hook.c needs besides, for nothing used here
+struct player **player;
+int areaID = 4, online;
+
+void tel(const char *event, const char *format, ...) {
+}
+
+void update_char(int cn) {
+}
+
+void set_sector(int x, int y) {
+}
+
+void player_reset_map_cache(int nr) {
 }
 
 int char_dist(int cn, int co) {
@@ -364,6 +390,41 @@ static void mission_turns(void) {
     expect("nobody in the party needs it", killshare_mission(M, 9, wants), 1);
 }
 
+// Small demons in a party, the rule of kill_char(): a group counts as one, with
+// its last, and only that one uses up a turn, whoever slays which of them.
+static void groups_and_turns(void) {
+    static const int demon[DEMONKIND_GROUP] = {20, 21, 22, 23, 24};
+    int g, n, k, who, counted = 0;
+
+    six();
+    need[1] = need[2] = need[3] = 100;
+    for (g = 0; g < 9; g++) {
+        for (n = 0; n < DEMONKIND_GROUP; n++) {
+            free(block[demon[n]]);
+            block[demon[n]] = NULL;
+            make(demon[n], 0, 40, 10);
+            ch[demon[n]].driver = CDR_PENTER;
+            ch[demon[n]].serial = 5000 + g * 10 + n;
+        }
+        memset(kind, 0, sizeof(kind));
+        demonkind_mates(demon, DEMONKIND_GROUP);
+
+        for (n = 0; n < DEMONKIND_GROUP; n++) {
+            k = demon[(n + g) % DEMONKIND_GROUP];
+            killshare_record(k, 1 + (g + n) % 6, 5000);
+            ch[k].flags |= CF_DEAD;
+            expect("only the last of the group counts", demonkind_counts(k), n == DEMONKIND_GROUP - 1);
+            if (!demonkind_counts(k)) continue;
+            who = killshare_mission(k, 1 + (g + n) % 6, wants);
+            need[who]--;
+            done[who]++;
+            counted++;
+        }
+    }
+    expect("nine groups, nine kills", counted, 9);
+    for (n = 1; n <= 3; n++) expect("three groups for each mission", done[n], 3);
+}
+
 int main(void) {
     enum { MON = 10,
            A = 1,
@@ -487,6 +548,7 @@ int main(void) {
 
     parties();
     mission_turns();
+    groups_and_turns();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

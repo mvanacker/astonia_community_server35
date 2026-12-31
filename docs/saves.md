@@ -31,6 +31,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 |---|---|
 | 1 | the 3.5 layout |
 | 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain or the silver found so far |
+| 3 | weapons get the values and skill requirements of Astonia 3 (`weaponrule_convert()` in `src/weaponrule.c`): the inventory, the character's depot and the list of destroyed items |
 
 The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
 
@@ -41,6 +42,8 @@ A character saved by a newer version cannot log in on an older server, so going 
 ## Same size, other meaning
 
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
+
+The account depot (`depot` table) has no version, so `load_depot()` converts its weapons every time; converting a converted weapon does nothing. Weapons in the `graves` table are converted on delivery.
 
 ## Not covered yet
 

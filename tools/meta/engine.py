@@ -16,6 +16,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'builds'))
 import character as c  # noqa: E402
+from combat import weapon_elsewhere  # noqa: E402
 
 V = c.V
 ROWS = 13
@@ -83,6 +84,9 @@ def table(cls, r, gear, level, weapon, fixed):
         g = dict(gear)
         for a in ('wis', 'int', 'agi', 'str'): g[V[a]] = g.get(V[a], 0) - k
         f = c.finals(cls, r, g, bless, level, weapon, fixed)
+        if fixed.get(V['weapon']) == c.BEST:  # against players a weapon counts as in 3.5
+            held = c.held_weapon(weapon, r.get(V[weapon], 0), f[V[weapon]])
+            f[V['weapon']] += weapon_elsewhere(held, weapon == 'hand') - held
         row = [f.get(V.get(s), 0) for s in STATS]  # 'fight' is the weapon skill in use
         row[-2] = f[V[weapon]]
         if row[-1]: row[-1] = f[V[weapon]] + 2 * f[V['surround']] - 20

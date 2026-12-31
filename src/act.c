@@ -37,6 +37,7 @@
 #include "mem.h"
 #include "intent_hook.h"
 #include "hitchance.h"
+#include "demonkind.h"
 #include "regen.h"
 #include "party.h"
 #include "looting.h"
@@ -396,7 +397,7 @@ static int sub_attack(int cn, int co, int offense, int defense, int position, in
     // (and hits) can't run long while the odds per swing stay the same
     if (!hit_luck) hit_luck = xcalloc(sizeof(struct luck_bag) * MAXCHARS, IM_BASE);
     if ((tmp = luck_d100(&hit_luck[cn], luck_rand)) < chance) {
-        dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], die(3, 6));
+        dam = combat_hit_damage(weapon_against(cn, co), die(3, 6));
         if (direct) sound_area(ch[cn].x, ch[cn].y, 7);
     } else {
         dam = 0;
@@ -415,6 +416,7 @@ static int sub_attack(int cn, int co, int offense, int defense, int position, in
                         chance,
                         dam / 1000.0);
 
+    pentstat_swing(cn, co, dam, direct);
     hurt(co, dam / ATTACK_DIV, cn, ATTACK_DIV, 75, 90);
 
     return dam;
@@ -431,8 +433,9 @@ void class_blow(int cn, int co, int offense, int percent) {
         if (!hit_luck) hit_luck = xcalloc(sizeof(struct luck_bag) * MAXCHARS, IM_BASE);
         hit = luck_d100(&hit_luck[cn], luck_rand) < h.chance;
     }
-    if (hit) dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], die(3, 6)) * percent / 100;
+    if (hit) dam = combat_hit_damage(weapon_against(cn, co), die(3, 6)) * percent / 100;
 
+    pentstat_swing(cn, co, dam, 0);
     hurt(co, dam / ATTACK_DIV, cn, ATTACK_DIV, 75, 90);
 }
 
@@ -528,6 +531,36 @@ static int act_attack(int cn) {
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
 
+    return 1;
+}
+
+// what clients see: a heavy blow is a very slow swing
+int act_shown(int action) {
+    return action == AC_SMASH ? AC_ATTACK3 : action;
+}
+
+// damage of a heavy blow before armor, with this 3d6 roll
+int smash_damage(int cn, int roll) {
+    return demonkind_smash(combat_hit_damage(ch[cn].value[0][V_WEAPON], roll) / ATTACK_DIV, ch[cn].level);
+}
+
+// A heavy blow hits whoever still stands around the tile it was aimed at. No
+// defense helps, only armor and the magic shield: the telegraph is the chance.
+static int act_smash(int cn) {
+    int x, y, co, xc, yc;
+
+    xc = ch[cn].act1 % MAXMAP;
+    yc = ch[cn].act1 / MAXMAP;
+
+    sound_area(xc, yc, 7);
+    for (y = max(1, yc - SMASH_RADIUS); y <= min(MAXMAP - 2, yc + SMASH_RADIUS); y++) {
+        for (x = max(1, xc - SMASH_RADIUS); x <= min(MAXMAP - 2, xc + SMASH_RADIUS); x++) {
+            if (!(co = map[x + y * MAXMAP].ch) || co == cn) continue;
+            if (!can_attack(cn, co) || !char_see_char(cn, co)) continue;
+            hurt(co, smash_damage(cn, die(3, 6)), cn, ATTACK_DIV, 75, 90);
+            if (!ch[cn].flags) return 0; // hurt might kill cn, too
+        }
+    }
     return 1;
 }
 
@@ -1395,6 +1428,8 @@ static int act(int cn) {
         return act_frostbolt(cn);
     case AC_FROSTBOLT2:
         return act_ok(cn);
+    case AC_SMASH:
+        return act_smash(cn);
 
     default:
         elog("act(): unknown action %d for character %s (%d)", ch[cn].action, ch[cn].name, cn);

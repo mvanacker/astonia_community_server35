@@ -37,7 +37,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 4 | `EXT_SV_AREA`: area pre-connect, exit hints and the view-only connection (see "Area pre-connect") | |
 | 5 | `EXT_SV_WORN`: what a player character in view wears | |
 | 6 | `EXT_SV_LOOT`: looting (see docs/looting.md) | `EXT_CL_RECOVERY`: destroyed items, its first byte says what (docs/recovery.md) |
-| 7 | `EXT_SV_COMBAT`: is the player in combat | |
+| 7 | `EXT_SV_COMBAT`: is the player in combat | `EXT_CL_KINDS`: this client can draw the kinds of demons |
 | 4 | | `EXT_CL_DIALOG`: dialogue window: subscribe, open, choose, close |
 | 8 | `EXT_SV_MARKER`: marker above a character in view | `EXT_CL_AREA`: on a view connection only, where the player is (see "Area pre-connect") |
 | 9 | `EXT_SV_DIALOG`: dialogue window: a page, or close it | |
@@ -62,6 +62,10 @@ Payload, 4 bytes plus 5 per item, little-endian:
 | after the sprites | 1 each | how strongly the item is enchanted, same order: its highest modifier other than armor, weapon, speed, demon, light and cold, 0 for a plain item. Cloth has one sprite for all strengths, so this is what a client can dress a mage by. Older servers leave these bytes out |
 
 It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NAME` for a character makes the client forget its outfit (the number may now belong to someone else); the server sends the outfit again in the same tick if it is a player.
+
+### `EXT_CL_KINDS` (7): the kinds of demons
+
+One byte, 1: this client has models for the demon sprites 700 (small), 701 (big) and 702 (caster); 703 to 705 are kept for fire demons, 706 to 708 for ice demons. Send it once after every login (`SV_LOGINDONE`), area changes included; the server then sends the map in view again. Without it a client gets sprite 27, 3.5's demon, for all of them, on the map and for bodies (`100000 + sprite * 1000 + frame`). The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 27. Rules in `src/demonkind.h`.
 
 ### `EXT_SV_COMBAT` (7): in combat
 
@@ -142,6 +146,9 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 | 7 warcry | `AC_WARCRY` | around the caster | 10 |
 | 8 earth rain | `AC_EARTHRAIN` | the aimed tile | 1 |
 | 9 earth mud | `AC_EARTHMUD` | the aimed tile | 1 |
+| 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began (and the player standing there) | 1 |
+
+A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration. Draw it on the tile: it does not follow the target.
 
 Danger: for melee and fire (fireball, fire ring) the server estimates the damage if the attack lands (average weapon roll or fireball damage, after the target's armor; 0 against immortal characters) relative to the target's hit points plus magic shield: under 10% low, under 25% medium, under 50% high, else deadly. Hit chance is not counted. Other kinds use a default: flash, freeze and earth mud medium; lightning ball, warcry (a stun) and earth rain high.
 

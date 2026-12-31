@@ -39,6 +39,7 @@
 #define EXT_CL_LOOT 3 // area and auto looting (looting.h)
 #define EXT_CL_DIALOG 4 // dialogue window: subscribe, open, choose, close (dialogue.h)
 #define EXT_CL_RECOVERY 6 // list, take back or describe destroyed items (recovery.h)
+#define EXT_CL_KINDS 7 // the client can draw the kinds of demons (demonkind.h)
 #define EXT_CL_AREA 8 // on a view of the next area: where the player is (preconnect.h)
 #define EXT_CL_CLASS 12 // class picks and the skills that came with them (classpick.h)
 

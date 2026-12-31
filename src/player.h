@@ -55,6 +55,7 @@ struct player {
     int sock;
     unsigned int addr;
     unsigned int client_version;
+    unsigned char knows_kinds; // the client said it can draw the kinds of demons (demonkind.h)
     int dist;
 
     // idle ticker

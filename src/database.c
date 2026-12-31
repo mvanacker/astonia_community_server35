@@ -17,6 +17,7 @@
 #define GRAVES_TABLE "create table if not exists graves (ID int not null auto_increment, cID int not null, created int not null, save_version int not null, item blob not null, primary key (ID), key cID (cID))"
 #include "mirror.h"
 #include "save.h"
+#include "weaponrule.h"
 #include "log.h"
 #include "create.h"
 #include "tool.h"
@@ -476,6 +477,7 @@ static int deliver_graves(int cID, struct depot_ppd *depot) {
             continue;
         }
         memcpy(&tmp, row[1], sizeof(tmp));
+        if (atoi(row[2]) < 3) weaponrule_convert(&tmp);
 
         if (!(tmp.flags & IF_MONEY)) {
             while (slot < MAXDEPOT && depot->itm[slot].flags) slot++;
@@ -2036,6 +2038,7 @@ int load_depot(int sID, int cID, struct depot_ppd *dest) {
     char query[80];
     MYSQL_RES *result;
     MYSQL_ROW row;
+    int n;
 
     if (!sID || !cID || !dest) {
         elog("load_depot got illegal input: %d %d %p.", sID, cID, dest);
@@ -2084,6 +2087,7 @@ int load_depot(int sID, int cID, struct depot_ppd *dest) {
 
     bzero(dest, sizeof(login.depot));
     if (row[0]) uncompress_string((unsigned char *)dest, row[0], sizeof(struct depot_ppd));
+    for (n = 0; n < MAXDEPOT; n++) weaponrule_convert(dest->itm + n); // this table has no save version, and converting twice does nothing
 
     mysql_free_result_cnt(result);
     snprintf(query, sizeof(query), "update depot set area=%d, mirror=%d, cID=%d where ID=%d", areaID, areaM, cID, sID);

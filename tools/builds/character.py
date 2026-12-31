@@ -164,9 +164,22 @@ WELD_SLOTS = ('head', 'body', 'arms', 'legs', 'right hand')  # get mods by the s
 # Armor value, speed (V_ARMOR and V_SPEED points; 20 armor = 1 shown), zones/generic/*.itm.
 # Plate q3: helmet, armor, sleeves, leggings; cape, belt and boots are the same for all.
 ARMOR = {'cloth': (386, 0), 'light': (560, -4), 'plate': (649, -93)}
-# Weapon value, defense penalty by weapon skill, grade 10 quality 3
-WEAPON = {'dagger': (494, -19), 'staff': (498, -19), 'sword': (500, -19), 'twohand': (506, -19), 'hand': (375, 0)}
+# Weapons, zones/generic/weapons.itm and src/weaponrule.c: 10 points per tier, mithril (quality 3) 4 more, by kind:
+WEAPON = {'dagger': -3, 'staff': -2, 'sword': 0, 'twohand': 3}
+WEAPON_POINT = 20  # V_WEAPON units per point
+BEST = 'best'  # fixed[V['weapon']]: the best weapon the raised skill allows, as finals() works it out
 WEAPON_CLASS = {'staff': ('mage',), 'sword': ('warrior', 'seyan'), 'twohand': ('warrior', 'seyan')}
+
+
+def weapon_tier(raised):
+    """Tier 1 needs the weapon skill at 1, tier 2 at 10, tier 10 at 90 (raised, without mods)."""
+    return min(10, raised // 10 + 1)
+
+
+def held_weapon(weapon, raised, final=0):
+    """V_WEAPON of the best mithril weapon for this skill; of bare hands, by their final value."""
+    if weapon == 'hand': return max(0, min(90, final // 2)) * WEAPON_POINT
+    return (10 * weapon_tier(raised) + 4 + WEAPON[weapon]) * WEAPON_POINT
 
 
 # ----- finals (create.c update_char) -----
@@ -176,8 +189,11 @@ def tactics_bonus(f): return f * 15 // 100
 def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):
     """All final values. r, gear: {index: value}; gear already after effectivity;
     bless = what the Bless spell adds to each attribute; weapon = weapon skill in
-    use; fixed: {index: mod} for armor, weapon, offense, defense, speed."""
-    gear, fixed = gear or {}, fixed or {}
+    use; fixed: {index: mod} for armor, weapon, offense, defense, speed (weapon
+    BEST: the best one the raised weapon skill allows)."""
+    gear, fixed = gear or {}, dict(fixed or {})
+    best = fixed.get(V['weapon']) == BEST
+    if best: del fixed[V['weapon']]
     f = {}
     mage = cls == 'mage'
     for n in sorted(SKILL):
@@ -213,6 +229,7 @@ def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):
     f[V['offense']] = off + fixed.get(V['offense'], 0)
     f[V['defense']] = dfn + fixed.get(V['defense'], 0)
     f[V['weapon']] += int(f[_S] * 20 / 8)
+    if best: f[V['weapon']] += held_weapon(weapon, r.get(V[weapon], 0), fight)
     return f
 
 
