@@ -716,14 +716,15 @@ def party_missions():
     b.say("/goto 149 46 4")
     until(lambda: all(c.login_done and abs(c.x - 150) + abs(c.y - 46) <= 6 for c in (a, b)), 30)
     kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
-    for level, who, want in ((11, "Healtest, who only stands by", (0, 1)), (12, "Fighttest himself", (1, 1))):
+    for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):  # they may come at him in any order
         demon = lambda: next((c["cn"] for c in a.characters() if c["name"] == "Demon" and c["level"] == level), None)
         until(demon, 10)
-        cn, end = demon(), time.time() + 60
-        while cn and time.time() < end and kills() != want:
-            a.attack(cn)
-            until(lambda: kills() == want, 3)
-        check(cn and until(lambda: kills() == want, 2), "a level %d demon counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
+        end = time.time() + 60
+        while time.time() < end and not kills()[of]:
+            if demon():
+                a.attack(demon())
+            until(lambda: kills()[of], 3)
+        check(until(lambda: kills()[of], 2), "a level %d demon counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
     until(lambda: False, 0.5)
     check(kills() == (1, 1) and not heard(a, "6 to go") and not heard(b, "6 to go"), "two demons, one for each")
 
