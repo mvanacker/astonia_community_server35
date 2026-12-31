@@ -60,6 +60,7 @@ void regen_carry(int cn); // about to walk over a paired border: the marks go al
 void regen_arrive(int cn, int seam); // after regen_reset(): over a border the marks go on where they were
 void regen_fight(int cn, int co); // cn did something hostile to co, 0: nobody did (a trap, poison)
 void regen_chase(int cn, int co); // cn is after co
+int regen_is_free(int cn); // out of combat
 void regen_tick(int cn); // once a tick for every player
 void regen_send(int nr); // EXT_SV_COMBAT, when it changed
 
