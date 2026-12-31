@@ -42,6 +42,7 @@
 #include "depot.h"
 #include "note.h"
 #include "preconnect.h"
+#include "essence.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -4074,6 +4075,9 @@ int it_driver(int nr, int in, int cn) {
         return 1;
     case IDR_SIGN:
         sign(in, cn);
+        return 1;
+    case IDR_ESSENCE:
+        essence_driver(in, cn);
         return 1;
 
     default:

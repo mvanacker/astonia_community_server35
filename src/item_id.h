@@ -27,6 +27,7 @@
 #define DEV_ID_VELVET 0x0A // keys from mission area
 
 #define DEV_ID_FIRENA 0x13 // firena and tolight
+#define DEV_ID_ASTONIA4 0x14 // Astonia 4 additions
 
 #endif
 
@@ -353,3 +354,5 @@
 
 
 */
+
+#define IID_ESSENCE MAKE_ITEMID(DEV_ID_ASTONIA4, 0x000001) // essence.c

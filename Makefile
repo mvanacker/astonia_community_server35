@@ -96,6 +96,7 @@ OBJS+=.obj/party.o .obj/party_logic.o
 OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
 OBJS+=.obj/mission.o
+OBJS+=.obj/essence.o
 
 -include $(wildcard .obj/*.d)
 -include $(wildcard .dllobj/*.d)
