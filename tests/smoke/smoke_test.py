@@ -646,9 +646,9 @@ def party_missions():
     a.say("/accept")
     check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party again")
 
-    a.say("/goto 150 45 4")
+    a.say("/goto 150 46 4")
     b.say("/goto 149 46 4")
-    until(lambda: all(c.login_done and abs(c.x - 150) + abs(c.y - 45) <= 6 for c in (a, b)), 30)
+    until(lambda: all(c.login_done and abs(c.x - 150) + abs(c.y - 46) <= 6 for c in (a, b)), 30)
     kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
     for level, who, want in ((11, "Healtest, who only stands by", (0, 1)), (12, "Fighttest himself", (1, 1))):
         demon = lambda: next((c["cn"] for c in a.characters() if c["name"] == "Demon" and c["level"] == level), None)
