@@ -14,11 +14,11 @@ import pentmap as pm
 
 # the lines the model copies: when one changes, exprate.py has to follow
 LINES = {
-    'pents.c': ['if (ch[cn].level > level * 2 + 6 + 12) {', 'value = level * 50 + nr;', 'if (didsolve) nppd->bonus += value * 2;',
+    'pents.c': ['if (!chosen && ch[cn].level > level * 2 + 6 + 12) {', 'value = level * 50 + nr;', 'if (didsolve) nppd->bonus += value * 2;',
                 'nppd->pent_worth[n] = value / 5;', 'nppd->pent_worth[5] = value;', 'nppd->bonus += value / 2 + RANDOM(value);',
                 'nppd->bonus += level;', 'solve = 12 + (cnt + 1) * 4 + RANDOM((cnt + 1) * 7);', 'if (solve > total - total / 4) solve = total - total / 4;',
                 'min(level_value(ch[cn].level) / 6, exp)', 'if (!RANDOM(pents_dense_here() ? DENSE_REFILL : CLASSIC_REFILL)) cnt = 1;', 'ticker + RANDOM(TICKS * 5) + TICKS * 2',
-                'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'if (pents_dense_here()) {', 'group = demonkind_pick(RANDOM(100));', 'nr = level * 2 + RANDOM(2);', '"penter%d", nr'],
+                'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'if (pents_dense_here()) {', 'group = chosen ? chosen : demonkind_pick(RANDOM(100));', 'nr = level * 2 + RANDOM(2);', '"penter%d", nr'],
     'mission.h': ['#define MISSION_LENGTHS {50, 100, 200, 400}', f'#define MISSION_BELOW {e.MISSION_BELOW} ', f'#define MISSION_ABOVE {e.MISSION_ABOVE} ',
                   f'#define MISSION_MIN_LEVEL {e.MISSION_MIN} ', f'#define MISSION_MAX_LEVEL {e.MISSION_MAX} ', '#define MISSION_EXP_PERCENT 100 ',
                   f'#define MISSION_POINTS {round(e.MISSION_POINTS * 100)} ', f'#define ARMY_RANKS {e.RANKS} ',

@@ -66,6 +66,16 @@ extern const int demonkind_groups;
 // Which group a roll of 0 to 99 calls.
 const struct demonkind_group *demonkind_pick(int roll);
 
+// For tests, "/pents group 2 20": a pentagram a god touches calls this group
+// (1 is the first of the table) at this level, in place of the one that is
+// there. 0: as rolled, for the group or the level. Nobody else's touch and no
+// timer is changed. Not saved. Returns 0 if there is no such group.
+int demonkind_choose(int group, int level);
+const struct demonkind_group *demonkind_chosen(void); // NULL: none, as always without the command
+int demonkind_chosen_template(int pentagram); // the number in penter<nr>, -1: as rolled
+
+#define PENTER_LEVEL 5 // the level of a demon penter<nr> is nr and this
+
 // Change raised values (ch.value[1]) of a template demon to those of a kind.
 void demonkind_values(int kind, short *value);
 
