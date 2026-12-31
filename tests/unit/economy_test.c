@@ -416,6 +416,26 @@ static void reconnect(void) {
     db_current = db_has_grave = 0;
 }
 
+static void login_nobody_waits_for(void) {
+    int cn, area, mirror, ID;
+
+    begin("gone before the login is done");
+    login();
+    db_has_grave = 1;
+    db_grave.flags = IF_USED | IF_TAKE;
+    check(!find_login("Testman", "secret", &area, &cn, &mirror, &ID, 1, NULL), "wait");
+    db_run();
+    check(asked("update depot set area=40") == 1 && asked("delete from graves") == 1, "the depot is his, with what lay in the grave");
+    sent_cnt = 0;
+
+    ticker += 10;
+    find_login("Somebody", "secret", &area, &cn, &mirror, &ID, 1, NULL);
+    db_run();
+    check(asked("update depot set data=\"data\",area=-1") == 1, "the depot is saved and free again");
+    check(asked("update chars set chr=") == 1, "and the character");
+    db_has_grave = 0;
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -442,6 +462,7 @@ int main(void) {
     naked();
     logout_dying();
     reconnect();
+    login_nobody_waits_for();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

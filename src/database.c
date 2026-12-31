@@ -622,20 +622,6 @@ int release_char(int cn) {
     return 1;
 }
 
-int release_char_nolock(int cn) {
-    char buf[256];
-
-    xlog("release char %s (%d, ID=%d)", ch[cn].name, cn, ch[cn].ID);
-
-    snprintf(buf, sizeof(buf), "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
-    if (!add_query(DT_QUERY, buf, "release_char", 1)) {
-        elog("Failed to release char %s (ID=%d) on logout", ch[cn].name, ch[cn].ID);
-        return 0;
-    }
-
-    return 1;
-}
-
 void exit_database(void) {
     if (multi) wait_db_thread(); // wait for background thread to write back data still in buffers
     else tick_login(); // write back data still in buffers
@@ -1336,8 +1322,13 @@ int find_login(char *name, char *password, int *area_ptr, int *cn_ptr, int *mirr
     if (login.status > LS_CREATE && ticker > login.age + 2) {
         if (login.status == LS_OK) { // character has been created but client did not pick it up - we must destroy it.
             if (!login.didusurp) {
-                release_char_nolock(login.cn);
+                // save him, don't just release him: the depot is his since load_char() and may hold what the grave
+                // keeper brought. save_char() needs the lock; nobody else touches login before it says LS_READ
+                login.status = LS_EMPTY;
+                pthread_mutex_unlock(&data_mutex);
+                save_char(login.cn, areaID);
                 remove_destroy_char(login.cn);
+                pthread_mutex_lock(&data_mutex);
             } else {
                 ch[login.cn].driver = CDR_LOSTCON;
             }
@@ -1884,7 +1875,7 @@ void tick_login(void) {
                 ch[cn].tmpy = ch[cn].resty;
                 xlog("sending %s back to the rest point %d,%d in area %d", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy, ch[cn].tmpa);
                 save_char(cn, ch[cn].tmpa);
-            } else release_char(cn);
+            } else save_char(cn, areaID); // not just released: his depot would stay taken and what the grave keeper brought be lost
             destroy_char(cn);
             login_failed();
             return;
