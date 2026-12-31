@@ -641,12 +641,17 @@ void ef_frostbolt(int fn) {
 
 // ----- Heal -----
 
-int classfight_heals(void) {
-    return classpick_on();
+int classfight_heals(int cn) {
+    return classpick_on() && (ch[cn].flags & CF_PLAYER); // monsters heal as ever
 }
 
-int classfight_heal_points(int cn) {
-    return classheal_points(spellpower(cn, V_HEAL), ch[cn].mana);
+// what cn's Heal gives co now. He pays for it here
+int classfight_heal_cast(int cn, int co) {
+    int points = classheal_points(spellpower(cn, V_HEAL), ch[cn].mana, cn == co);
+
+    ch[cn].mana -= classheal_mana(points, cn == co);
+
+    return points;
 }
 
 void classfight_heal(int co, int points) {

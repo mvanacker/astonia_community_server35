@@ -67,9 +67,11 @@ int main(void) {
         holds("stun is a slow", s, charge_stun(s, s) < 0);
     }
 
-    // Heal: a point for a point of mana
-    expect("heal by skill", classheal_points(100, 1000000), 100 * 10 * CLASSHEAL_PERCENT);
-    expect("heal by mana", classheal_points(100, 7000), 7000);
+    // Heal: a point for a point of mana, on others
+    expect("heal by skill", classheal_points(100, 1000000, 0), 100 * 10 * CLASSHEAL_PERCENT);
+    expect("heal by mana", classheal_points(100, 7000, 0), 7000);
+    expect("half as much for himself", classheal_points(100, 7000, 1), 3500);
+    for (n = 0; n < 9001; n += 37) holds("never more mana than he has", n, classheal_mana(classheal_points(80, n, 1), 1) <= n && classheal_mana(classheal_points(80, n, 0), 0) <= n);
 
     // health first, the rest into the magic shield
     hp = 90000, shield = 5000;

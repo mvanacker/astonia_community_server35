@@ -377,8 +377,8 @@ static void decide(Fight *g, int i) {
     }
     if (f[HEAL] && p[P_HEAL] && c->mana >= 1000 && !c->hleft && c->hp < f[HP] * 10 * p[P_HEAL]) {
         begin(g, c, HEALC, 12, 250, 1);
-        c->aim = r[R_CLASS] ? classheal_points(f[HEAL], c->mana) : imin(f[HEAL] * 1000, c->mana);
-        c->mana -= c->aim;
+        c->aim = r[R_CLASS] ? classheal_points(f[HEAL], c->mana, 1) : imin(f[HEAL] * 1000, c->mana);
+        c->mana -= r[R_CLASS] ? classheal_mana(c->aim, 1) : c->aim;
         if (!r[R_CLASS]) c->aim = c->aim / 100 * r[R_HEALPART];
         stats(g, i)[S_HEAL]++;
         return;

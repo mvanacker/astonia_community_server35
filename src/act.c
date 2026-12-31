@@ -1184,7 +1184,7 @@ static int act_heal(int cn, int flag) {
 
     str = ch[cn].act2;
     if (str < 1) return 0;
-    if (classfight_heals()) classfight_heal(co, str);
+    if (classfight_heals(cn)) classfight_heal(co, str);
     else heal_someone(co, str / 2, 0, 0);
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);

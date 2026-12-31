@@ -88,7 +88,7 @@ int get_char_clan(int cn) {
 int classfight_stun(int co, int duration) {
     return 1;
 }
-int classfight_heals(void) {
+int classfight_heals(int cn) {
     return 0;
 }
 int classfight_bonus(int cn) {

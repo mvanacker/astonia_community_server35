@@ -104,7 +104,7 @@ a = flat(charge=100, fight=100, weapon=700, endurance=10, offense=1)
 x = e.fight(a, e.policy(charge=1, swing=0, hold=0), flat(defense=300, armor=0, immunity=100), DUMMY, 200, 1, e.rules(**dict(new, near=6, far=6, limit=100)), True)
 check('a charge from 6 tiles', x['a']['hp'], 2 * k.melee_hit_avg(700, 0), 0.2)
 x = e.fight(flat(heal=100, mana=100, hp=100), e.policy(heal=90, swing=0, dist=1, hold=0), flat(offense=300, weapon=700), e.policy(), 50, 1, e.rules(react=0, class_skills=1, limit=40 * 24), True)
-check('heals, one at a time', x['a']['heals'], 2, 0.3)
+check('one heal: 50 points on himself cost all 100 mana', x['a']['heals'], 1)
 
 print('PASS' if not BAD else f'{len(BAD)} FAILED')
 sys.exit(1 if BAD else 0)

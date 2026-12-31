@@ -29,8 +29,8 @@ int classfight_action(int action); // what clients are told: they don't know the
 // the next ones until a while after it. Always yes with the switch off.
 int classfight_stun(int co, int duration);
 
-int classfight_heals(void); // the new Heal instead of 3.5's
-int classfight_heal_points(int cn); // what a Heal of cn gives now, and costs
+int classfight_heals(int cn); // the new Heal instead of 3.5's
+int classfight_heal_cast(int cn, int co); // takes the mana, returns the points
 void classfight_heal(int co, int points); // starts it on co
 void classfight_heal_tick(int cn, int in, int pos, int cserial, int iserial); // timer
 

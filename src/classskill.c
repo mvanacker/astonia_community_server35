@@ -61,8 +61,12 @@ int frost_damage(int skill, int immunity, int slow) {
     return dam * (FROST_LOW + (FROST_HIGH - FROST_LOW) * frozen / 100) / 100;
 }
 
-int classheal_points(int skill, int mana) {
-    return at_most(skill * 10 * CLASSHEAL_PERCENT, mana);
+int classheal_points(int skill, int mana, int self) {
+    return at_most(skill * 10 * CLASSHEAL_PERCENT, mana / (self ? CLASSHEAL_COST_SELF : CLASSHEAL_COST));
+}
+
+int classheal_mana(int points, int self) {
+    return points * (self ? CLASSHEAL_COST_SELF : CLASSHEAL_COST);
 }
 
 int classheal_give(int points, int *hp, int hp_max, int *shield, int shield_max) {

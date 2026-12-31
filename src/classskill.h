@@ -44,7 +44,9 @@
 #define FROST_LOW 66 // percent of a fireball's damage on somebody who isn't slowed
 #define FROST_HIGH 100 // on somebody frozen
 
-// Heal: 1 mana for 1 point
+// Heal: a healer is worth more to his friends than to himself
+#define CLASSHEAL_COST 1 // mana for a point
+#define CLASSHEAL_COST_SELF 2 // on oneself, as in 3.5
 #define CLASSHEAL_PERCENT 50 // points for 100 of the skill
 #define CLASSHEAL_TICKS (8 * CLASS_TICKS)
 #define CLASSHEAL_STEPS 31 // it comes in so many parts, one every quarter of a second
@@ -65,7 +67,8 @@ int banner_hp(int power); // hit points of the standard
 int frost_slow(int skill, int immunity, int stacks); // speed, negative, 0: too weak
 int frost_damage(int skill, int immunity, int slow); // slow: the speed he has lost to spells already, negative
 
-int classheal_points(int skill, int mana); // also the mana it costs
+int classheal_points(int skill, int mana, int self); // with so much mana left
+int classheal_mana(int points, int self); // what they cost
 // one tick of healing: health first, what is left into the magic shield. Returns what was used
 int classheal_give(int points, int *hp, int hp_max, int *shield, int shield_max);
 

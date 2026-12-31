@@ -728,14 +728,14 @@ int do_heal(int cn, int co) {
 
     str = spellpower(cn, V_HEAL) * POWERSCALE; // strength is spell strength
     str = min(str, ch[cn].mana); // but only with as much mana as we have left
-    if (classfight_heals()) str = classfight_heal_points(cn);
 
     if (str < 1) {
         error = ERR_NO_EFFECT;
         return 0;
     }
 
-    ch[cn].mana -= str;
+    if (classfight_heals(cn)) str = classfight_heal_cast(cn, co);
+    else ch[cn].mana -= str;
     ch[cn].dir = bigdir(ch[cn].dir);
 
     if (cn == co) {
