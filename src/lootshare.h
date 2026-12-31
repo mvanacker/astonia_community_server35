@@ -44,6 +44,14 @@ enum {
 // Monster cn was made with item in. tmp: the item's template, 0: copy it as it is.
 void loot_mark(int in, int cn, int kind, int tmp);
 
+// What the others roll, if a driver changed what the template gives a monster.
+enum {
+    LOOTSRC_TEMPLATE,
+    LOOTSRC_NOTHING, // it carries nothing: all but the first of a group of demons
+    LOOTSRC_DENSE // the first: the template, and what demonkind.h adds
+};
+void loot_source(int cn, int source);
+
 // For the drivers of monsters that leave no body but drop item[30], when they
 // are created: sets CF_ITEMDEATH if there is something to drop.
 void loot_on_ground(int cn);

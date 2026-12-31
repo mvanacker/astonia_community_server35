@@ -70,6 +70,7 @@ Who shares: the killer, and the members of his party who get exp for the kill (`
 | Ore of golems | one for each, with the percentage below of the units |
 | Quest items that are rolled (skulls, parchments, contraband) | rolled once at the usual chance, and then everybody gets one |
 | Money | rolled once, each gets the percentage below of it |
+| Dense pents (docs/pentagram_quest.md) | the first demon of a group carries what one demon would, so the others roll for it alone; the other demons give nobody anything. Magic items of any slot and demon armor at their own odds, times the percentage below |
 | Anything the monster came by some other way | exists once, and is the killer's |
 
 | Members who share | 1 | 2 | 3 | 4 | 5 | 6 |
@@ -89,7 +90,7 @@ These numbers are `LOOTSHARE_PERCENT` in `src/lootshare.h`, the only place.
 
 A share is a container of its own, linked to the body (`next_share`). Things for the others are made new when the monster dies (own serial number); they are never the same item seen by two. So an item lies in one container, and taking it is the same code as ever. Leaving the party, logging out, dying or changing area doesn't touch the shares: they belong to the character ID, and are still there if he comes back in time. When the body goes, all its containers go with it.
 
-`loot_mark()` remembers where each of a monster's things came from. Drivers that hand a monster loot in code (mine.c, random.c) must call it, or the thing counts as existing once.
+`loot_mark()` remembers where each of a monster's things came from. Drivers that hand a monster loot in code (mine.c, random.c) must call it, or the thing counts as existing once. A driver that takes away or changes what the template gives says so with `loot_source()`.
 
 ### Telemetry
 

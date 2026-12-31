@@ -70,6 +70,18 @@ int dlog(int cn, int in, char *format, ...) {
 }
 void btrace(char *msg) {
 }
+static int dense; // FOE is a demon of dense pentagrams
+
+int demonkind_of(int cn) {
+    return cn == FOE && dense;
+}
+
+void pentstat_swing(int cn, int co, int dam, int direct) {
+}
+
+void party_help(int cn, int co) {
+}
+
 void set_sector(int x, int y) {
 }
 int sound_area(int x, int y, int type) {
@@ -312,7 +324,7 @@ static void test_melee(void) {
     static const int dirs[4] = {DX_RIGHT, DX_LEFT, DX_UP, DX_DOWN};
     struct impact_fighter me, foe;
     struct hitchance h;
-    int n, k;
+    int n, k, held, fists;
 
     for (n = 0; n < 6000; n++) { // the whole gathering, from the map to the chance
         if (n % 50 == 0) reset();
@@ -338,7 +350,20 @@ static void test_melee(void) {
     for (n = 0; n < 2000; n++) { // real swings: what reaches hurt()
         if (n % 50 == 0) reset();
         ch[ME].value[0][V_OFFENSE] = 300;
-        ch[ME].value[0][V_WEAPON] = rnd(0, 900);
+        memset(it + 1, 0, sizeof(struct item)); // a sword, or bare hands
+        it[1].flags = IF_USED | IF_WNRHAND | IF_SWORD;
+        it[1].mod_index[0] = V_ATTACK, it[1].mod_value[0] = 7;
+        it[1].mod_index[1] = V_WEAPON, it[1].mod_value[1] = rnd(1, 2140);
+        it[1].mod_index[2] = -V_SWORD, it[1].mod_value[2] = 1;
+        fists = n % 3 == 0;
+        ch[ME].flags |= CF_PLAYER;
+        ch[ME].item[WN_RHAND] = fists ? 0 : 1;
+        ch[ME].value[1][V_HAND] = 1;
+        ch[ME].value[0][V_HAND] = rnd(1, 200);
+        held = fists ? fist_weapon_value(ME) : it[1].mod_value[1];
+        ch[ME].value[0][V_WEAPON] = held + rnd(0, 700);
+        dense = n % 2;
+        printf("weapon_against %d %d %d %d = %d\n", ch[ME].value[0][V_WEAPON], held, fists, dense, weapon_against(ME, FOE));
         hits = 0;
         ch[ME].act1 = FOE;
         ch[ME].value[1][V_RAGE] = 1;
@@ -346,7 +371,7 @@ static void test_melee(void) {
         ch[ME].rage = rnd(0, 150000);
         k = ch[ME].rage;
         act_attack(ME);
-        printf("swing %d = %d %d %d %d\n", ch[ME].value[0][V_WEAPON], hit[0].dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
+        printf("swing %d %d %d %d = %d %d %d %d\n", ch[ME].value[0][V_WEAPON], held, fists, dense, hit[0].dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
         printf("rage_after_swing %d %d = %d\n", k, ch[ME].value[0][V_RAGE], ch[ME].rage);
         k = ch[ME].rage;
         reduce_rage(ME);

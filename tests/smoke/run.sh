@@ -72,6 +72,26 @@ if [ "${SANITIZE:-0}" = "1" ]; then
     echo "PASS no sanitizer reports"
 fi
 
+echo "Checking the pentagram areas..."
+# every minute: characters, time of a tick (41,666 us is all there is at 24 a second), ticks that took longer
+online=$($COMPOSE logs server | grep " TEL .*ev=online" || true)
+for area in 4 7 9; do
+    lines=$(echo "$online" | grep " a=$area " | sed 's/.*ev=online //')
+    echo "    area $area: $(echo "$lines" | awk '{ for (n = 1; n <= NF; n++) { split($n, a, "="); v[a[1]] = a[2] } if (v["chars"] > c) c = v["chars"]; if (v["tick_us"] > t) t = v["tick_us"]; if (v["tick_max_us"] > m) m = v["tick_max_us"]; s += v["slow"]; k++ } END { print k " minutes, up to " c " characters, average tick at most " t " us, longest " m " us, " s " ticks over 41,666 us" }')"
+    chars=$(echo "$lines" | sed 's/.*chars=\([0-9]*\).*/\1/' | sort -n | tail -1)
+    ticks=$(echo "$lines" | sed 's/.*tick_us=\([0-9]*\).*/\1/' | sort -n | tail -1)
+    if [ "$chars" -lt 1000 ]; then
+        echo "FAIL dense pentagrams of area $area call few demons"
+        exit 1
+    fi
+    if [ "${SANITIZE:-0}" != "1" ] && [ "$ticks" -gt 20000 ]; then
+        echo "FAIL the ticks of area $area take half of the time there is"
+        exit 1
+    fi
+done
+$COMPOSE logs server | grep " TEL .*ev=pents " | sed 's/.*\( a=[479]\) .*ev=pents/   \1/' || true
+echo "PASS the pentagram areas are full and keep 24 ticks a second"
+
 echo "Checking terrain..."
 # read the log first: grep -q would end the pipe early and fail it under pipefail
 terrain=$($COMPOSE logs server | grep "terrain:" || true)

@@ -102,6 +102,9 @@ const struct item *item_template(int tmp) { return template + tmp; }
 void char_loot_table(int tmp, struct loot_table *t) { *t = table; }
 int create_item(char *name) { return create_item_nr(T_BODY); }
 int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_SPECIAL); }
+int demonkind_score(int cn, int score, int killer) { return score; }
+int demonkind_special(int level) { return RANDOM(4) ? 0 : create_item_nr(T_HEAD); }
+int demonkind_armor(int level) { return RANDOM(20) ? 0 : create_item_nr(T_CAP); }
 int create_money_item(int amount) {
     int in = create_item_nr(T_MONEY);
 
@@ -669,6 +672,48 @@ static void income(void) {
     }
 }
 
+// A group of demons drops as much as one: its first by the odds of dense pents, the others nothing.
+static void groups(void) {
+    int k, m, kills = 20000, special = 0, any = 0, armor = 0;
+
+    for (k = 0; k < 1000; k++) {
+        scene(3, 1);
+        table.item[0] = T_STONE, table.prob[0] = 9999;
+        table.special_prob = 1;
+        loot_source(M, LOOTSRC_NOTHING);
+        slay(1);
+        expect("not the first of a group: nothing for anybody", finds(1, 0) + finds(2, 0) + finds(3, 0), 0);
+    }
+    for (k = 0; k < kills; k++) {
+        scene(3, 1);
+        table.special_prob = 5;
+        loot_source(M, LOOTSRC_DENSE);
+        slay(1);
+        for (m = 2; m <= 3; m++) {
+            special += finds(m, T_SPECIAL);
+            any += finds(m, T_HEAD);
+            armor += finds(m, T_CAP);
+        }
+    }
+    near_to("magic items as from the template", special / (2.0 * kills), 0.82 / 5 * 3 / 4, 0.006);
+    near_to("of any slot", any / (2.0 * kills), 0.82 / 5 / 4, 0.004);
+    near_to("demon armor", armor / (2.0 * kills), 0.82 / 20, 0.004);
+
+    // the next monster with this number is an ordinary one
+    scene(2, 1);
+    loot_source(M, LOOTSRC_NOTHING);
+    ch[M].serial = sercn++;
+    table.item[0] = T_STONE, table.prob[0] = 10000;
+    for (k = m = 0; k < 50; k++) {
+        ch[M].flags = CF_USED;
+        slay(1);
+        m += finds(2, T_STONE);
+        free_container(it[body()].content);
+        map[SPOT].it = 0;
+    }
+    expect("another monster since", m > 25, 1);
+}
+
 int main(void) {
     int size;
 
@@ -682,6 +727,7 @@ int main(void) {
     bags();
     chances();
     income();
+    groups();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

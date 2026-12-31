@@ -12,6 +12,7 @@
 #include "mem.h"
 #include "create.h"
 #include "container.h"
+#include "demonkind.h"
 #include "drvlib.h"
 #include "item_id.h"
 #include "killshare.h"
@@ -31,6 +32,7 @@ struct mark {
 
 // what is known about a monster besides struct character
 struct kill {
+    int source, source_serial; // LOOTSRC_*, and its serial if somebody said so
     int ground; // its serial if it drops item[30] instead of leaving a body
     int serial; // its serial once a party killed it
     int cnt; // members with a share, the killer first
@@ -64,6 +66,12 @@ void loot_mark(int in, int cn, int kind, int tmp) {
     marks[in].owner = ch[cn].serial;
     marks[in].kind = kind;
     marks[in].tmp = tmp;
+}
+
+void loot_source(int cn, int source) {
+    if (!init()) return;
+    kills[cn].source = source;
+    kills[cn].source_serial = ch[cn].serial;
 }
 
 static int kind_of(int in, int cn) {
@@ -152,8 +160,8 @@ static int wants(const struct kill *k, int m, int in) {
 }
 
 // The rolls of a template for member m, one item at most if it lies on the ground.
-static void roll(int m, const struct loot_table *t, int percent, int ground) {
-    int n;
+static void roll(int m, const struct loot_table *t, int percent, int ground, int dense) { // dense: level of the demon, 0: none
+    int n, in;
 
     for (n = 0; n < MAXLOOTRAND; n++) {
         if (ground && extra_cnt[m]) return;
@@ -161,13 +169,17 @@ static void roll(int m, const struct loot_table *t, int percent, int ground) {
         if (RANDOM(10000 * 100) < t->prob[n] * percent) give(m, create_item_nr(t->item[n]));
     }
     if (ground && extra_cnt[m]) return;
-    if (t->special_prob && RANDOM(t->special_prob) == 0 && RANDOM(100) < percent) give(m, create_special_item(t->special_str, 5, 10000));
+    if (t->special_prob && RANDOM(t->special_prob) == 0 && RANDOM(100) < percent) {
+        if (!dense || !(in = demonkind_special(dense))) in = create_special_item(t->special_str, 5, 10000);
+        give(m, in);
+    }
+    if (dense && RANDOM(100) < percent) give(m, demonkind_armor(dense));
 }
 
 int lootshare_die(int cn) {
     struct kill *k;
     struct loot_table t;
-    int n, m, in, kind, cnt, percent, ground, part, any, all;
+    int n, m, in, kind, cnt, percent, ground, part, any, all, source;
 
     if (!kills || (k = kills + cn)->cnt < 2 || k->serial != ch[cn].serial) return 0;
 
@@ -221,7 +233,8 @@ int lootshare_die(int cn) {
     }
 
     // what it might have carried
-    for (m = 1; m < cnt; m++) roll(m, &t, percent, ground);
+    source = k->source_serial == ch[cn].serial ? k->source : LOOTSRC_TEMPLATE;
+    for (m = 1; m < cnt && source != LOOTSRC_NOTHING; m++) roll(m, &t, percent, ground, source == LOOTSRC_DENSE ? ch[cn].level : 0);
 
     if (ch[cn].gold) {
         part = max(1, (long long)ch[cn].gold * percent / 100);
