@@ -151,7 +151,7 @@ def show(d):
             if t and cls == 'seyan': print(f'    with {SHORT[s]:10s} {sum(t) / len(t):4.0f} on average, {max(t):4.0f} at best')
 
 
-def groups(d, rule, n=80, log=print):
+def groups(d, rule, n=40, log=print):
     """Four against four on the open field: two of each warrior with the same two mages, then two of each mage with the same
     two warriors; everybody against everybody. Each pair plays the best of the ways known for it. Warcry, Whirlwind and
     Battle Standard are for this, not for duels. Real rooms with walls: the group simulator (tools/meta/group.c)."""

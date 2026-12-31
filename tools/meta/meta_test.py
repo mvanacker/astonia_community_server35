@@ -99,7 +99,7 @@ check('ten frostbolts', x['a']['hp'], sum(k.after_armor_raw(k.fireball_raw(100, 
 a = flat(whirlwind=100, fight=100, weapon=700, endurance=12)
 x = e.fight(a, e.policy(whirl=1, swing=0, hold=0), flat(defense=300, armor=0), DUMMY, 200, 1, e.rules(**dict(new, limit=120)), True)
 check('spins', x['a']['spins'], 4, 0)
-check('spins hurt', x['a']['hp'], 4 * 0.8 * k.hit_percent(0) / 100 * k.melee_hit_avg(700, 0), 0.4)
+check('spins hurt', x['a']['hp'], 4 * 1.25 * k.hit_percent(0) / 100 * k.melee_hit_avg(700, 0), 0.4)
 a = flat(charge=100, fight=100, weapon=700, endurance=10, offense=1)
 x = e.fight(a, e.policy(charge=1, swing=0, hold=0), flat(defense=300, armor=0, immunity=100), DUMMY, 200, 1, e.rules(**dict(new, near=6, far=6, limit=100)), True)
 check('a charge from 6 tiles', x['a']['hp'], 2 * k.melee_hit_avg(700, 0), 0.2)

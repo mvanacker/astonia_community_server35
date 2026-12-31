@@ -43,7 +43,7 @@ int main(void) {
     for (s = 16; s <= 250; s += 13) {
         // Whirlwind and Charge grow with the skill, and a third of it is the weapon skill
         holds("more spins", s, whirl_spins(s) >= whirl_spins(s - 13) && whirl_spins(s) >= WHIRL_SPINS && whirl_spins(s) <= WHIRL_SPINS_MAX);
-        holds("a spin hits less than a blow", s, whirl_percent(s) >= whirl_percent(s - 13) && whirl_percent(s) < 100);
+        holds("a spin is more than a blow with Surround Hit, less than a charge", s, whirl_percent(s) >= whirl_percent(s - 13) && whirl_percent(s) > 100 && whirl_percent(s) < charge_percent(s));
         holds("a charge hits more than a blow", s, charge_percent(s) >= charge_percent(s - 13) && charge_percent(s) > 100);
         holds("weapon skill helps", s, classskill_power(s, s + 30) > classskill_power(s, s));
         holds("standard grows", s, banner_bonus(s) > banner_bonus(s - 13) && banner_hp(s) > 0);

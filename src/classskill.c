@@ -21,7 +21,7 @@ int whirl_spins(int power) {
 }
 
 int whirl_percent(int power) {
-    return at_most(95, 60 + power / 5);
+    return at_most(150, 100 + power / 4);
 }
 
 int charge_percent(int power) {
