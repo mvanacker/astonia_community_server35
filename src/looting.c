@@ -24,6 +24,7 @@
 #include "talk.h"
 #include "tool.h"
 #include "lootrule.h"
+#include "lootshare.h"
 #include "looting.h"
 #include "recovery.h"
 #include "econ.h"
@@ -32,6 +33,7 @@
 #define MAXBODIES 24 // in one window; the reach is 9 x 9 tiles
 #define AUTO_TICKS 6 // each player looks around four times a second
 #define REQUESTS_PER_TICK 8
+#define MAXSHARES 60 // bodies in one EXT_SV_LOOTSHARE
 
 struct loot_ppd {
     int flags; // LOOT_*, LOOT_CHOSEN once the player set them
@@ -67,15 +69,11 @@ static int loot_flags(int cn) {
 }
 
 // The container of a body cn may open, 0: it isn't one or they may not. The
-// rule of use_item(). Shares of a group's kill belong here.
+// rule of use_item(). In a party's kill it is his own share.
 static int body_open(int cn, int in) {
-    int ct;
-
     if (in < 1 || in >= MAXITEM || !(it[in].flags & IF_USE) || (it[in].flags & (IF_TAKE | IF_DEPOT))) return 0;
-    if ((ct = it[in].content) < 1 || ct >= MAXCONTAINER) return 0;
-    if (con[ct].owner && charID(cn) != con[ct].owner && charID(cn) != con[ct].killer) return 0;
 
-    return ct;
+    return container_for(cn, in);
 }
 
 // May cn have this item from that body? The rules of container().
@@ -91,7 +89,7 @@ static int may_have(int cn, int body, int ct, int in) {
 // Bodies cn may open close to x,y, nearest first; not the one on x,y itself.
 static int bodies_near(int cn, int x, int y, int *list, int max) {
     unsigned char blocked[LOOT_SIDE][LOOT_SIDE], reach[LOOT_SIDE][LOOT_SIDE];
-    int dx, dy, m, in, step, cnt = 0;
+    int dx, dy, m, in, ct, step, cnt = 0;
 
     for (dy = 0; dy < LOOT_SIDE; dy++) {
         for (dx = 0; dx < LOOT_SIDE; dx++) {
@@ -114,7 +112,7 @@ static int bodies_near(int cn, int x, int y, int *list, int max) {
             for (dx = 0; dx < LOOT_SIDE; dx++) {
                 if (reach[dy][dx] != step || cnt >= max) continue;
                 in = map[(x + dx - LOOT_REACH) + (y + dy - LOOT_REACH) * MAXMAP].it;
-                if (body_open(cn, in) && container_itemcnt(in)) list[cnt++] = in;
+                if ((ct = body_open(cn, in)) && container_count(ct)) list[cnt++] = in;
             }
         }
     }
@@ -267,7 +265,7 @@ static void send_contents(int nr, struct loot_state *s) {
     *p++ = cnt > 1 ? cnt - 1 : 0;
     for (i = 1; i < cnt; i++) {
         p = put_place(p, list[i]);
-        ct = it[list[i]].content;
+        ct = container_for(cn, list[i]);
         count = p++;
         *count = 0;
         for (n = 0; n < CONTAINERSIZE; n++) {
@@ -353,7 +351,7 @@ void loot_receive(int nr, const unsigned char *data, int len) {
         break;
     case LOOT_CL_NEAR: // [x][y]
         if (len < 5 || !(loot_flags(cn) & LOOT_AREA) || abs(x - ch[cn].x) > DIST(nr) || abs(y - ch[cn].y) > DIST(nr)) return;
-        if (x < 1 || y < 1 || x >= MAXMAP - 1 || y >= MAXMAP - 1 || !body_open(cn, map[x + y * MAXMAP].it)) return;
+        if (x < 1 || y < 1 || x >= MAXMAP - 1 || y >= MAXMAP - 1 || !body_open(cn, body = map[x + y * MAXMAP].it) || container_spent(cn, body)) return;
         cnt = bodies_near(cn, x, y, list, MAXBODIES);
         send_places(nr, LOOT_SV_NEAR, x, y, list, cnt);
         break;
@@ -368,7 +366,7 @@ void loot_receive(int nr, const unsigned char *data, int len) {
         break;
     case LOOT_CL_LOOK: // [x][y][slot][number for the answer u16]
         if (len < 8 || data[5] >= CONTAINERSIZE || !(body = body_at(cn, x, y))) return;
-        i = con[it[body].content].item[data[5]];
+        i = con[container_for(cn, body)].item[data[5]];
         if (i) look_item(cn, it + i, 3000 + (data[6] + data[7] * 256) % 1000);
         break;
     default:
@@ -382,7 +380,7 @@ static void auto_loot(int nr, struct loot_state *s) {
     cnt = bodies_near(cn, x, y, list, MAXBODIES);
     // one body at a time: the first that has something for us
     for (i = 0; i < cnt; i++) {
-        if ((it[list[i]].flags & IF_PLAYERBODY) && con[it[list[i]].content].owner != charID(cn)) continue; // robbing somebody takes a click
+        if ((it[list[i]].flags & IF_PLAYERBODY) && con[container_for(cn, list[i])].owner != charID(cn)) continue; // robbing somebody takes a click
         count = 0;
         fits = take_all(cn, list[i], &count);
         tell_full(cn, s, fits, count);
@@ -391,6 +389,29 @@ static void auto_loot(int nr, struct loot_state *s) {
             return;
         }
     }
+}
+
+// EXT_SV_LOOTSHARE: the bodies around the player in which he has or had a
+// share of a party's kill. All of them, whenever something changed.
+static void send_shares(int nr) {
+    struct lootshare_view v[MAXSHARES];
+    unsigned char buf[2 + MAXSHARES * 5], *p = buf;
+    int i, cnt, cn = player[nr]->cn;
+    unsigned int check;
+
+    cnt = lootshare_near(cn, DIST(nr), loot_flags(cn) & LOOT_TRASH, v, MAXSHARES);
+    if (!cnt && !player[nr]->shares_sent) return;
+
+    *p++ = 0;
+    *p++ = cnt;
+    for (i = 0; i < cnt; i++) {
+        p = put_place(p, v[i].in);
+        *p++ = v[i].state;
+    }
+    check = cnt ? crc32(0, buf, p - buf) | 1 : 0;
+    if (check == player[nr]->shares_sent) return;
+    player[nr]->shares_sent = check;
+    ext_send(nr, EXT_SV_LOOTSHARE, buf, p - buf);
 }
 
 void loot_tick(int nr) {
@@ -403,6 +424,7 @@ void loot_tick(int nr) {
 
     s = state_of(nr);
     if ((ticker + nr) % AUTO_TICKS == 0 && (loot_flags(cn) & LOOT_AUTO)) auto_loot(nr, s);
+    if ((ticker + nr) % AUTO_TICKS == 0) send_shares(nr);
     if (ch[cn].con_in || s->sent) send_contents(nr, s);
 }
 

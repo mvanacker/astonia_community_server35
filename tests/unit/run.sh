@@ -53,6 +53,13 @@ if ! "$out/lootrule_test"; then
     exit 1
 fi
 echo "PASS looting rules"
+
+if ! CC=$CC tests/unit/lootshare_test.sh; then
+    echo "FAIL group loot"
+    exit 1
+fi
+echo "PASS group loot"
+
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/party_test" tests/unit/party_test.c src/party_logic.c
 if ! "$out/party_test"; then
     echo "FAIL parties"
@@ -190,6 +197,16 @@ if ! "$out/mission_test"; then
     exit 1
 fi
 echo "PASS governor missions"
+# what a demon lord leaves, with the real missionlord.c and essence.c. What
+# the test doesn't reach stays unresolved on purpose; calling it crashes.
+$CC -m32 -no-pie -O2 -Wall -Werror -Wno-pointer-sign -Isrc -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all \
+    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/essence.c src/mission.c -lm
+if ! "$out/lorddrop_test"; then
+    echo "FAIL what a demon lord leaves"
+    exit 1
+fi
+echo "PASS what a demon lord leaves"
+
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/lordattack_test" tests/unit/lordattack_test.c src/lordattack.c -lm
 if ! "$out/lordattack_test"; then
     echo "FAIL attacks of demon lords"

@@ -6,6 +6,7 @@
 
 #include "server.h"
 #include "killshare.h"
+#include "lootshare.h"
 #include "demonkind.h"
 #include "regen.h"
 #include "combat.h"
@@ -213,6 +214,7 @@ int kill_char(int cn, int co) {
 
     ch[cn].flags |= CF_DEAD;
 
+    if (ch[cn].flags) lootshare_kill(cn, missionlord_looter(cn, co)); // before the exp, which may lift somebody a level
     if (co && ch[cn].flags) {
         pentstat_kill(cn, co);
         killshare_award(cn, co);
@@ -293,7 +295,7 @@ int drop_grave(int in, int x, int y, int isplayer) {
 [6..7]	c3 for player bodies
 [8..11]	expire timer call count */
 int die_char(int cn, int co, int ispk) {
-    int in, n, x, y, sprite, dir, tmp, ct, offset;
+    int in, n, x, y, sprite, dir, tmp, ct, offset, bag;
 
     x = ch[cn].x;
     y = ch[cn].y;
@@ -306,6 +308,9 @@ int die_char(int cn, int co, int ispk) {
 
     // remove all effects from char
     destroy_chareffects(cn);
+
+    // a party's kill: a share for every member, see lootshare.h
+    bag = lootshare_die(cn);
 
     // create item to pose as dead body
     if (ch[cn].flags & CF_NOBODY) {
@@ -325,6 +330,10 @@ int die_char(int cn, int co, int ispk) {
                 break;
             }
             snprintf(it[in].description, sizeof(it[in].description), "%s's body.", ch[cn].name);
+            if (bag) {
+                it[in].sprite = LOOTSHARE_BAG;
+                snprintf(it[in].description, sizeof(it[in].description), "Left behind by %s.", ch[cn].name);
+            }
             if (ch[cn].flags & CF_PLAYER) {
                 it[in].flags |= IF_PLAYERBODY;
                 *(unsigned short *)(it[in].drdata + 2) = ch[cn].c1;
@@ -365,6 +374,7 @@ int die_char(int cn, int co, int ispk) {
         if ((ch[cn].flags & (CF_WARRIOR | CF_MAGE)) != (CF_WARRIOR | CF_MAGE)) con[ct].owner_not_seyan = 1;
 
         con[ct].killer = charID(co);
+        lootshare_body(in, cn);
 
         if (ch[cn].flags & CF_PLAYER) offset = 12;
         else offset = 0;
@@ -395,6 +405,8 @@ int die_char(int cn, int co, int ispk) {
         }
     } else { // no body, or no room for it: a player keeps his things, only the spells go
         int keep = (ch[cn].flags & CF_PLAYER) != 0;
+
+        lootshare_body(0, cn);
 
         for (n = 0; n < INVENTORYSIZE; n++) {
             if (keep && (n < 12 || n >= 30)) continue;

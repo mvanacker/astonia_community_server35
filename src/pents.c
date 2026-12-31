@@ -23,6 +23,7 @@
 #include "missionlord.h"
 #include "do.h"
 #include "demonkind.h"
+#include "lootshare.h"
 #include "item_id.h"
 #include "telemetry.h"
 
@@ -372,15 +373,6 @@ static int pent_place(int in, int co) {
     return 0;
 }
 
-// Demon armor of Astonia 3, looks more than protection (zones/generic/demonskin.itm).
-static int pent_gear(int level) {
-    static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "cape", "cape", "boots", "boots"};
-    char name[80];
-
-    snprintf(name, sizeof(name), "demon_%s%d", piece[RANDOM(ARRAYSIZE(piece))], demonkind_gear(level));
-    return create_item(name);
-}
-
 // The demon that carries what the template drops: one magic item in
 // DENSE_ANYSLOT is of any slot, and now and then there is demon armor.
 static void pent_loot(int co) {
@@ -388,20 +380,21 @@ static void pent_loot(int co) {
 
     for (n = 30; n < INVENTORYSIZE; n++) {
         if (!(in = ch[co].item[n]) || it[in].ID != IID_GENERIC_SPECIAL) continue;
-        if (!RANDOM(DENSE_ANYSLOT) && (new = create_special_item_any(demonkind_tier(ch[co].level), 10000))) {
+        if ((new = demonkind_special(ch[co].level))) {
             remove_item_char(in);
             destroy_item(in);
             ch[co].item[n] = in = new;
             it[in].carried = co;
+            loot_mark(in, co, LOOT_SPECIAL, 0);
         }
         tel("pentitem", "demon=%d gear=0 item=\"%s\"", ch[co].level, it[in].name);
     }
 
-    if (RANDOM(DENSE_GEAR)) return;
     for (n = 30; n < INVENTORYSIZE && ch[co].item[n]; n++);
-    if (n == INVENTORYSIZE || !(in = pent_gear(ch[co].level))) return;
+    if (n == INVENTORYSIZE || !(in = demonkind_armor(ch[co].level))) return;
     ch[co].item[n] = in;
     it[in].carried = co;
+    loot_mark(in, co, LOOT_SPECIAL, 0);
     tel("pentitem", "demon=%d gear=1 item=\"%s\"", ch[co].level, it[in].name);
 }
 
@@ -425,6 +418,8 @@ static int pent_spawn(int in, int nr, int kind, int others) {
     ch[co].tmpx = ch[co].x;
     ch[co].tmpy = ch[co].y;
 
+    loot_source(co, others ? LOOTSRC_NOTHING : kind ? LOOTSRC_DENSE
+                                                    : LOOTSRC_TEMPLATE);
     if (others) {
         for (n = 30; n < INVENTORYSIZE; n++) {
             if (!(it_nr = ch[co].item[n])) continue;
