@@ -523,6 +523,24 @@ static void hand(int cn, int ID) {
     run_npc(TICKS * 11);
 }
 
+// ----- repeating never pays -----
+
+static __attribute__((unused)) void repeat_npc(int id, int state) {
+    int before[MAXQUEST], n, gold;
+
+    meet(PC); // whatever they have to give now, they give
+    meet(PC);
+    exp_paid = gold_paid = 0;
+    gold = ch[PC].gold;
+    for (n = 0; n < MAXQUEST; n++) before[n] = quest_of(PC)[n].done;
+    for (n = 0; n < 3; n++) {
+        hear(PC, "repeat");
+        meet(PC);
+    }
+    for (n = 0; n < MAXQUEST; n++) check(quest_of(PC)[n].done == before[n], "npc %d state %d: 'repeat' finishes quest %d", id, state, n);
+    check(!exp_paid && !gold_paid && ch[PC].gold == gold, "npc %d state %d: 'repeat' pays %d exp, %d gold", id, state, exp_paid, gold_paid);
+}
+
 static void make_world(int area) {
     int n;
 
