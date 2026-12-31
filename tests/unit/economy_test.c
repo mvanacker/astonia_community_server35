@@ -292,6 +292,31 @@ static void body_at_shutdown(void) {
     check(asked("insert into graves") >= 2, "the grave keeper has the torch and the gold");
 }
 
+static void clubmaster(void) {
+    int cn, co, other, in, theirs, n;
+
+    begin("a gift to the clubmaster");
+    cn = npc_at(30, 30, CDR_CLUBMASTER);
+    co = player_at(31, 30);
+    other = player_at(33, 33);
+
+    // an item of somebody else whose number is that of the player
+    it[co] = it[theirs = create_item("torch")];
+    free_item(theirs);
+    theirs = co;
+    ch[other].item[40] = theirs;
+    it[theirs].carried = other;
+
+    in = create_item("torch");
+    ch[cn].citem = in;
+    it[in].carried = cn;
+    notify_char(cn, NT_GIVE, co, 0, 0);
+    for (n = 0; n < 3; n++) char_driver(CDR_CLUBMASTER, CDT_DRIVER, cn, 0, 0);
+
+    check(it[in].flags && it[in].carried == co && !ch[cn].citem, "he gives it back");
+    check(it[theirs].carried == other, "and leaves the things of others alone");
+}
+
 // A character without a single item: packing nothing wrote over the stack and took the area server down.
 static void naked(void) {
     int cn, n;
@@ -328,6 +353,7 @@ int main(void) {
 
     clan_bank();
     body_at_shutdown();
+    clubmaster();
     naked();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);

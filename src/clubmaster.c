@@ -418,10 +418,7 @@ void clubmaster_driver(int cn, int ret, int lastact) {
 
             if ((in = ch[cn].citem)) { // we still have it
                 // try to give it back
-                if (give_char_item(cn, co)) return;
-
-                // didnt work, let it vanish, then
-                destroy_item(ch[cn].citem);
+                if (!give_char_item(co, in)) destroy_item(in); // didnt work, let it vanish, then
                 ch[cn].citem = 0;
             }
         }
