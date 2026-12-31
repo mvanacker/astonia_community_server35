@@ -133,7 +133,7 @@ COST = {'bless': 5, 'freeze': 6, 'flash': 6, 'ball': 6, 'fireball': 6, 'firering
 # ticks at factor 1.0, do.c DUR_* (fireball, ball: 6 to the launch, 6 after)
 BASE_TICKS = {
     'attack': 12, 'spell': 12, 'bless': 12, 'freeze': 12, 'heal': 12, 'magicshield': 12,
-    'flash': 12, 'firering': 12, 'warcry': 12, 'fireball': 6, 'ball': 6,
+    'flash': 12, 'firering': 12, 'warcry': 12, 'pulse': 12, 'fireball': 6, 'ball': 6,
     'take': 12, 'drop': 12, 'give': 12, 'use': 8, 'step': 8,
 }
 
@@ -419,6 +419,17 @@ def _spell_damage(resist, base, strength):
 def fireball_raw(fire, immunity):
     """balance.c fireball_damage, before armor. Fire ring uses the same."""
     return _spell_damage(resist_raw(fire, immunity), FIREBALL_DAMAGE, fire)
+
+
+def pulse_strength(pulse, mana): return min(pulse, int(mana * 8))  # pulse.c
+
+
+def pulse_cost(strength): return strength / 8  # mana
+
+
+def pulse_power(pulse, strength, immunity):
+    """pulse.c: life and shield a Pulse takes. It works only on somebody it kills and who has at most 75% left."""
+    return strength * (max(10, 100 + (pulse - immunity) * 4) * 10) // 10 / POWERSCALE
 
 
 def strike_raw(flash, immunity):

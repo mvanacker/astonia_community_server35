@@ -113,6 +113,7 @@ struct qa qa[] = {
     {{"raise", "magic", "shield", NULL}, NULL, V_MAGICSHIELD + 100},
     {{"raise", "lightning", NULL}, NULL, V_FLASH + 100},
     {{"raise", "fire", NULL}, NULL, V_FIRE + 100},
+    {{"raise", "pulse", NULL}, NULL, V_PULSE + 100},
     {{"raise", "regenerate", NULL}, NULL, V_REGENERATE + 100},
     {{"raise", "meditate", NULL}, NULL, V_MEDITATE + 100},
     {{"raise", "immunity", NULL}, NULL, V_IMMUNITY + 100},

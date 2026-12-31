@@ -300,6 +300,7 @@ def class_picks():
     m = enter("Bolttest")
     check(hears(m, "Thou mayest choose a mage skill: Lightning, Fire, Freeze, Heal"), "a new mage is asked to choose (%r)" % m.text[-3:])
     ask(m, "/class pick freeze", "Thou hast learned Freeze", "picks Freeze")
+    check(sees(m, lambda: m.values.get(44) == 1), "and has Pulse as well, a basic skill like Bless (%r)" % m.values.get(44))
     m.say("/setskill Bolttest Freeze 60")
     m.say("/setskill Bolttest Mana 60")  # for more than one bolt
     m.say("/immortal")
@@ -1424,7 +1425,7 @@ def party_missions():
     for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):
         for x, y in ((166, 5), (175, 59), (171, 20), (188, 26)):  # far from the demons that stand about on their own; one from next door may still come by
             for c in (a, b):
-                c.say("/goto %d %d 4" % (x, y))
+                c.say("/goto %d %d 4" % beside_pentagram(4, "pents.map", x, y))
             until(lambda: all(c.login_done and abs(c.x - x) + abs(c.y - y) <= 6 for c in (a, b)), 30)
             until(lambda: False, 0.5)
             group = call_group(a, x, y, 1, level, 3, until)
@@ -1872,6 +1873,13 @@ def recovery():
     logout(g)
 
 
+def beside_pentagram(area, name, x, y):
+    """Floor beside the pentagram at (x, y). Many are in a wall with one way
+    out: /goto onto the pentagram itself fails while a demon steps there, and
+    from another area that ends the login."""
+    return next(at for at in ((x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)) if not not_floor(area, name, [at]))
+
+
 def not_floor(area, name, spots):
     """Those of the spots where nobody can stand by the zone file: a wall, or
     something lies there. /goto then needs luck to find room beside it."""
@@ -1986,7 +1994,7 @@ def dense_pents():
     demons = lambda x, y, size: [c for c in g.characters() if c["name"] == "Demon" and c["health"] and far(c, x, y) <= size]
 
     def visit(x, y):
-        g.say("/goto %d %d 7" % (x, y))
+        g.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         return g.wait_for(lambda: far({"x": x, "y": y}, g.x, g.y) <= 4 and g.login_done, 30)
 
     def rules(name):
@@ -2067,6 +2075,103 @@ def dense_pents():
     logout(g)
 
 
+def pulse():
+    """Pulse (src/pulse.h): every mage has it, also one made before it came
+    back; outside dense pentagrams it is refused and costs nothing; in them it
+    slays weakened demons near the mage and their life becomes his mana."""
+    V_PULSE = 44
+
+    def enter():
+        m = ac.Client(HOST, "Pulsetest", PASSWORD, log=log)
+        m.connect(timeout=30)
+        m.pump(1.0)
+        return m
+
+    m = enter()
+    check(m.values.get(V_PULSE) == 1, "a new mage has Pulse 1 (%r)" % m.values.get(V_PULSE))
+    m.say("/setskill Pulsetest Pulse 0")
+    check(m.wait_for(lambda: m.values.get(V_PULSE) == 0, 5), "a mage without Pulse")
+    logout(m)
+    m = enter()
+    check(m.values.get(V_PULSE) == 1, "gets it at the next login (%r)" % m.values.get(V_PULSE))
+
+    for skill, value in (("Hitpoints", 90), ("Mana", 100), ("Wisdom", 90), ("Intuition", 90), ("Lightning", 45), ("Pulse", 110)):
+        m.say("/setskill Pulsetest %s %d" % (skill, value))
+        m.pump(0.1)
+    m.say("/heal")
+    m.pump(0.5)
+    full = m.mana
+
+    def told(text):
+        return any(text in t for t in m.text)
+
+    m.text.clear()
+    m.self_spell(ac.CL_PULSE)
+    check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5) and m.mana >= full, "Pulse is refused in Cameron and costs nothing (mana %s of %s)" % (m.mana, full))
+    check(m.wait_for(lambda: m.mana >= 90, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
+    m.say("/immortal")
+    m.wait_for(lambda: told("Immortal is"), 5)
+    if told("Immortal is off"):
+        m.say("/immortal")
+
+    spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41)]
+    far = lambda c: max(abs(c["x"] - m.x), abs(c["y"] - m.y))
+    demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
+    casts = gains = 0
+    seen = set()
+    m.say("/pents group 1")  # three small ones at each pentagram he touches
+    exp, end, n = m.exp, time.time() + 150, 0
+    while time.time() < end and gains < 3:
+        x, y = spots[n % len(spots)]
+        n += 1
+        m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
+        if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
+            break
+        m.pump(0.3)
+        m.use(x, y)
+        m.pump(1.0)
+        m.say("/heal")
+        flash, stay = 0, min(end, time.time() + 20)
+        while time.time() < stay:
+            near = sorted(demons(7), key=far)
+            if not near:
+                break
+            weak = [c for c in demons(2) if c["health"] <= 70]
+            if weak and m.mana and m.mana > 14:  # it costs 13.75
+                before, m.effects[:] = m.mana, []
+                m.self_spell(ac.CL_PULSE)
+                m.wait_for(lambda: 21 in m.effects, 2)
+                m.pump(0.3)
+                casts += 1
+                seen |= set(m.effects) & {21, 22}
+                if 22 in m.effects and not [c for c in demons(3) if c["cn"] in {w["cn"] for w in weak}]:
+                    gains += 1
+                    log("Pulse on %d weak ones: mana %s to %s" % (len(weak), before, m.mana))
+                continue
+            if time.time() > flash:  # lightning wears them down slowly
+                m.self_spell(ac.CL_FLASH)
+                flash = time.time() + 5
+            elif far(near[0]) > 1:
+                m.attack(near[0]["cn"])
+            m.pump(0.2)
+    m.say("/pents group 0")
+    check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
+    check(m.exp > exp, "and brings their exp (%d)" % (m.exp - exp))
+
+    m.text.clear()
+    m.say("/pents old")
+    m.wait_for(lambda: told("Pentagrams here are old"), 5)
+    m.text.clear()
+    m.self_spell(ac.CL_PULSE)
+    check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5), "and is refused with /pents old")
+    m.say("/pents dense")
+    m.say("/immortal")
+    m.pump(0.3)
+    m.say("/goto 128 179 1")
+    m.wait_for(lambda: (m.x, m.y) == (128, 179) and m.login_done, 30)
+    logout(m)
+
+
 def death():
     """A death that costs experience (death_loss() in src/combat.c): Godtest
     without a save, mortal and weak, among the demons of the fire pentagrams.
@@ -2098,7 +2203,7 @@ def death():
     while not died() and time.time() < end:
         x, y = spots[n % len(spots)]
         n += 1
-        g.say("/goto %d %d 7" % (x, y))
+        g.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         g.wait_for(lambda: died() or (abs(g.x - x) + abs(g.y - y) <= 8 and g.login_done), 30)
         g.say("/saves 0")  # a new level brings one
         g.use(x, y)
@@ -2770,6 +2875,7 @@ def main():
     open_borders()
     class_picks()
     daylight(0)
+    pulse()
     dense_pents()  # late: Godtest is of a high level afterwards
     death()
     if os.environ.get("SMOKE_SERVER_CMD"):

@@ -75,6 +75,38 @@ They come on the free tiles nearest to the pentagram, up to 3 away, that can be 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
 
+### Pulse
+Mages and Seyan'Du have Astonia 3's Pulse again, with its numbers (`src/pulse.h`). It slays every weakened demon within 2 tiles and gives the caster the life it had left as mana.
+
+- **Who**: whoever has at most 75% of his life left, if the spell takes all of the rest. Everybody else around isn't touched.
+- **Power**: a tenth of the strength against as much Immunity as the caster has Pulse, as much again for every 25 points more, never less than a hundredth. The strength is the caster's Pulse, or 8 per point of mana if he has less.
+- **Cost**: an eighth of the strength in mana, so 12.5 at 100.
+- **Where**: only against the demons of dense pents, demon lords included (their last bit of life). Never against players or other monsters. Elsewhere, and with `/pents old`, it is refused and costs nothing. `PULSE_ELSEWHERE` widens that: 1 other monsters, 2 players too.
+- **Sound**: Freeze's (31). In Astonia 3 Pulse was silent.
+- **The skill** costs as much to raise as Bless and starts at 1. New mages and Seyan'Du have it, others get it at their next login. Magic items "of Pulse" drop again (as rare as those of Freeze), and Astonia 3's five potions with Pulse can be brewed: 2 Strength and 1 Endurance; Lightning or Fire with Magic Shield and Pulse; Lightning or Fire with Immunity and Pulse (the recipes are listed in `src/alchemy.c`).
+- **Commands**: `/autopulse` casts it by itself when it brings more mana than it costs (off at first), `/nopulse` keeps it out of the fight a lost connection goes on with.
+
+**Exp per hour** in the model (`tools/builds`, `python exprate.py pulse`): typical gear, 8 hours at a time, each with the build and pentagram that pay him most while he practically never dies, missions included, and Pulse cast by the rule of `/autopulse`. In brackets the skill in Pulse. "Lord" is the time for the demon lord after 100 demons of his own level.
+
+| Level | Warrior | Mage without Pulse | Mage with Pulse | Lord: warrior | Lord: mage with Pulse |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 11,500 | 132% | 136% (24) | 36 s | 40 s |
+| 10 | 13,900 | 140% | 153% (27) | 31 s | 38 s |
+| 20 | 22,000 | 145% | 135% (54) | 37 s | 66 s |
+| 25 | 31,600 | 129% | 116% (93) | 29 s | 53 s |
+| 30 | 38,500 | 100% | 106% (93) | 34 s | 83 s |
+| 40 | 51,700 | 91% | 114% (159) | 41 s | 98 s |
+| 50 | 66,200 | 106% | 125% (185) | 37 s | 89 s |
+| 60 | 76,500 | 95% | 114% (213) | 35 s | 89 s |
+| 70 | 96,200 | 86% | 99% (250) | 39 s | 106 s |
+| 80 | 99,300 | 50% | 84% (219) | 50 s | 151 s |
+| 90 | 85,100 | 0% | 51% (248) | 76 s | 266 s |
+| 100 | 39,700 | 0% | 0% (248) | 164 s | 437 s |
+
+- Differences below about 10% mean little: the choice of build and place is that noisy. At 20 and 25 Pulse isn't worth its exp yet, a mage leaves it alone there. 0% means that he survives only where demons are too low to pay him.
+- **Up to level 70 mages keep up with warriors, from 80 on Pulse alone is not enough.** Demons gain Immunity faster than a mage can gain fire, so his fireballs hardly weaken them to the 75% that Pulse needs. Against the lord Pulse does next to nothing: he is alone, and it takes only his last bit of life.
+- What would close the gap, tried in the model only and not built (one run each): half as much damage again from fire brings level 80 to 99% but level 90 only to 61%. Astonia 3's own fireball damage against these demons, as warriors have its weapon values, gives 137% at 70, 129% at 80, 115% at 90 and 104% at 100, so it is too much below 80.
+
 ### Drops
 | What | How often |
 |---|---|

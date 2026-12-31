@@ -9,7 +9,7 @@ Warriors and mages choose 2 of the 4 skills that define their class, a Seyan'Du 
 | Charge (new) | Freeze, now with Frostbolt |
 | Battle Standard (new) | Heal, changed |
 
-Everything else (weapon skills, Attack, Parry, Immunity, Tactics, Magic Shield, Bless, ...) stays with the class for everybody.
+Everything else (weapon skills, Attack, Parry, Immunity, Tactics, Magic Shield, Bless, Pulse, ...) stays with the class for everybody.
 
 ## Choosing
 

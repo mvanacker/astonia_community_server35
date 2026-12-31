@@ -44,6 +44,7 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | How long the demon lord after a mission takes and what he pays, by level and length | `python exprate.py lords` (2 to 3 minutes) |
 | Kill exp capped at your own level + 5 | add `--cap 5` |
 | 3.5's pentagrams against dense ones, with the swings per demon, and one fight with each group | `python exprate.py kinds --level 25` (1 to 5 minutes a level) |
+| Warriors against mages without and with Pulse in dense pents, and the lord after 100 demons | `python exprate.py pulse --level 50` (1 to 3 minutes a level) |
 | Stones per hour with either, and the chance per group that keeps 3.5's number | `python exprate.py stones` (reads `exprate.json`) |
 | New builds | `python exprate_builds.py` (about 30 minutes, writes `pent_builds.json`) |
 

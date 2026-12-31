@@ -44,6 +44,7 @@ $COMPOSE exec -T server /entrypoint.sh create_character 1 Typetest MWG # and by 
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Fighttest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Healtest FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Oldtest MW
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Pulsetest FMG # a mage in the pentagrams
 $COMPOSE exec -T server /entrypoint.sh create_account other@test.invalid smokepass1 # another player
 $COMPOSE exec -T server /entrypoint.sh create_character 2 Othertest MW
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Picktest MWG # chooses class skills: never logs in before

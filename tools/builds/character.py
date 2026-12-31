@@ -14,7 +14,7 @@ V = dict(hp=0, endurance=1, mana=2, wis=3, int=4, agi=5, str=6, armor=7,
          stealth=26, bless=27, heal=28, freeze=29, magicshield=30, lightning=31,
          fire=32, regenerate=33, meditate=34, immunity=35, demon=36, duration=37,
          rage=38, cold=39, profession=40,
-         whirlwind=41, charge=42, banner=43)  # the class picks (docs/classes.md)
+         whirlwind=41, charge=42, banner=43, pulse=44)  # the class picks (docs/classes.md)
 V_MAX = 50
 NAME = {n: s for s, n in V.items()}
 ALIAS = {'percept': 'perception', 'flash': 'lightning', 'fireball': 'fire', 'ms': 'magicshield',
@@ -32,7 +32,7 @@ SKILL[V['speed']] = ((_A, _A, _S), 0, 0)
 for _n in ('dagger', 'staff', 'sword', 'attack', 'parry', 'warcry', 'tactics', 'surround', 'speedskill', 'whirlwind', 'charge', 'banner'):
     SKILL[V[_n]] = ((_I, _A, _S), 1, 1)
 for _n in ('hand', 'twohand'): SKILL[V[_n]] = ((_A, _S, _S), 1, 1)
-for _n in ('barter', 'perception', 'bless', 'heal', 'freeze', 'magicshield', 'lightning', 'fire'):
+for _n in ('barter', 'perception', 'bless', 'heal', 'freeze', 'magicshield', 'lightning', 'fire', 'pulse'):
     SKILL[V[_n]] = ((_I, _I, _W), 1, 1)
 SKILL[V['stealth']] = ((_I, _A, _A), 1, 1)
 SKILL[V['regenerate']] = ((_S, _S, _S), 1, 1)
@@ -51,8 +51,8 @@ WEAPON_SKILLS = ('dagger', 'hand', 'staff', 'sword', 'twohand')
 _WARRIOR = ('dagger hand sword twohand attack parry warcry tactics surround speedskill '
             'barter perception stealth regenerate immunity').split()
 _MAGE = ('dagger hand staff barter perception stealth bless heal freeze magicshield '
-         'lightning fire meditate immunity').split()
-_SEYAN = _WARRIOR + 'heal freeze lightning fire meditate'.split()
+         'lightning fire meditate immunity pulse').split()
+_SEYAN = _WARRIOR + 'heal freeze lightning fire meditate pulse'.split()
 CLASSES = {'warrior': _WARRIOR, 'mage': _MAGE, 'seyan': _SEYAN}
 
 
@@ -140,7 +140,7 @@ def best_mod(level, count, arch, vmax=20):
 # special_item.c: the mod combinations an item can be created with
 COMBOS = """wis int agi str hp mana endurance dagger hand staff sword twohand
 attack parry warcry tactics surround speedskill barter perception stealth bless heal freeze magicshield
-lightning fire regenerate meditate immunity duration rage""".split()
+lightning fire regenerate meditate immunity duration rage pulse""".split()
 COMBOS += """stealth+endurance perception+int heal+regenerate mana+duration attack+parry lightning+magicshield
 attack+rage attack+sword parry+sword attack+twohand parry+twohand attack+tactics parry+tactics
 lightning+fire+bless magicshield+freeze+heal attack+parry+immunity lightning+magicshield+immunity
@@ -186,6 +186,11 @@ def held_weapon(weapon, raised, final=0):
 def tactics_bonus(f): return f * 15 // 100
 
 
+def tactical(v):
+    """Does Tactics add to this skill?"""
+    return (FIRST_SKILL <= v < V['demon'] or v in (V['whirlwind'], V['charge'], V['banner'], V['pulse'])) and v not in (V['tactics'], V['bless'], V['magicshield'])
+
+
 def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):
     """All final values. r, gear: {index: value}; gear already after effectivity;
     bless = what the Bless spell adds to each attribute; weapon = weapon skill in
@@ -215,8 +220,8 @@ def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):
         elif n <= _S and f[n] < 0: f[n] = 0
     if r.get(V['tactics']):
         t = tactics_bonus(f[V['tactics']])
-        for n in (*range(FIRST_SKILL, V['demon']), V['whirlwind'], V['charge'], V['banner']):
-            if n not in (V['tactics'], V['bless'], V['magicshield']) and r.get(n): f[n] += t
+        for n in SKILL:
+            if tactical(n) and r.get(n): f[n] += t
     if r.get(V['speedskill']): f[V['speed']] += int(f[V['speedskill']] / 2)
     # balance.c
     fight = f.get(V[weapon] if weapon else V['hand'], 0)

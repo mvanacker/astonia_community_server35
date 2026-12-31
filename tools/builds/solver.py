@@ -183,7 +183,7 @@ class Problem:
             shared |= set(local[1:])  # all but one: the last one's need follows from the others
         used = set(shared) | {s for t in self.goals + self.floors for s in t.w}
         tactics = V['tactics'] in self.start and any(
-            c.FIRST_SKILL <= s < V['demon'] and s not in (V['tactics'], V['bless'], V['magicshield']) for s in used)
+            c.tactical(s) for s in used)
         if speed is not None and V['speedskill'] in self.start: used.add(V['speedskill'])
         if tactics: used.add(V['tactics'])
         if self.mage and bless: used.add(V['bless'])
@@ -261,7 +261,7 @@ class Problem:
                     r = need_raised('own', lo[i], 0, 60, b, self.start[s2], self.cap[s2])
                     u[s2] -= min(low, (self.cap[s2] if r is None else r) // 2)
                 base = self._base(s, u)
-            if s < V['demon'] and s not in (V['tactics'], V['bless'], V['magicshield']): n -= t
+            if c.tactical(s): n -= t
             out[s] = ('skill', n, base, 0)
         return out
 
@@ -379,7 +379,7 @@ class Problem:
         for s, need, w in shift:
             if s > V['str']:
                 w = dict(w)
-                if s < V['demon'] and s not in (V['tactics'], V['bless'], V['magicshield']) and jt is not None:
+                if c.tactical(s) and jt is not None:
                     w[jt] = w.get(jt, 0) - 1.0
                 for a in c.SKILL[s][0] or ():
                     i = at.get(('att', a))

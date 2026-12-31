@@ -28,6 +28,7 @@
 #include "sector.h"
 #include "do.h"
 #include "demonkind.h"
+#include "pulse.h"
 #include "drdata.h"
 #include "misc_ppd.h"
 #include "clan.h"
@@ -677,6 +678,55 @@ int do_freeze(int cn) {
     ch[cn].mana -= FREEZECOST;
 
     ch[cn].action = AC_FREEZE;
+    ch[cn].duration = speed(ch[cn].value[0][V_SPEED], ch[cn].speed_mode, DUR_MAGIC_ACTION);
+    if (ch[cn].speed_mode == SM_FAST) ch[cn].endurance -= end_cost(cn);
+    ch[cn].dir = bigdir(ch[cn].dir);
+
+    return 1;
+}
+
+// Pulse, see pulse.h. Where it can't work the caster is told and keeps his mana.
+int do_pulse(int cn) {
+    if (cn < 1 || cn >= MAXCHARS) {
+        error = ERR_ILLEGAL_CHARNO;
+        return 0;
+    }
+
+    if (ch[cn].flags & (CF_DEAD)) {
+        error = ERR_DEAD;
+        return 0;
+    }
+
+    if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) {
+        error = ERR_UNCONCIOUS;
+        return 0;
+    }
+
+    if (warcried(cn)) {
+        error = ERR_UNCONCIOUS;
+        return 0;
+    }
+
+    if (!ch[cn].value[0][V_PULSE]) {
+        error = ERR_UNKNOWN_SPELL;
+        return 0;
+    }
+
+    if (!PULSE_ELSEWHERE && !pents_dense_here()) {
+        if (ch[cn].flags & CF_PLAYER) log_char(cn, LOG_SYSTEM, 0, "Pulse works only on pentagram demons.");
+        error = ERR_NO_EFFECT;
+        return 0;
+    }
+
+    if (ch[cn].mana < POWERSCALE) {
+        error = ERR_MANA_LOW;
+        return 0;
+    }
+
+    ch[cn].act1 = pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana);
+    ch[cn].mana -= pulse_cost(ch[cn].act1);
+
+    ch[cn].action = AC_PULSE;
     ch[cn].duration = speed(ch[cn].value[0][V_SPEED], ch[cn].speed_mode, DUR_MAGIC_ACTION);
     if (ch[cn].speed_mode == SM_FAST) ch[cn].endurance -= end_cost(cn);
     ch[cn].dir = bigdir(ch[cn].dir);

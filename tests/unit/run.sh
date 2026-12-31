@@ -52,6 +52,13 @@ if ! "$out/weaponrule_test"; then
 fi
 echo "PASS weapon values and requirements"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pulse_test" tests/unit/pulse_test.c src/pulse.c
+if ! "$out/pulse_test"; then
+    echo "FAIL Pulse rules"
+    exit 1
+fi
+echo "PASS Pulse rules"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c
 if ! "$out/armoryrule_test"; then
     echo "FAIL clan armory rules"

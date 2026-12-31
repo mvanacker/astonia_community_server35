@@ -2185,6 +2185,7 @@ void tick_login(void) {
     if (ch[cn].level >= 20 && !ch[cn].value[1][V_PROFESSION]) {
         ch[cn].value[1][V_PROFESSION] = 1;
     }
+    if ((ch[cn].flags & CF_MAGE) && !ch[cn].value[1][V_PULSE]) ch[cn].value[1][V_PULSE] = 1; // made before Pulse came back
     classchoice_login(cn);
     check_prof_max(cn);
     check_can_wear_item(cn);

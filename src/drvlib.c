@@ -29,6 +29,7 @@
 #include "drvlib.h"
 #include "fight.h"
 #include "regen.h"
+#include "pulse.h"
 #include "log.h"
 
 int walk_or_use_driver(int cn, int dir) {
@@ -1143,6 +1144,35 @@ static int fight_driver_attackback_value(int cn, int co) {
     return HIGH_PRIO;
 }
 
+// What Pulse would bring from the enemy on this tile
+static int check_pulse_field(int cn, int x, int y) {
+    int co, has, power;
+
+    if (x < 1 || y < 1 || x >= MAXMAP - 1 || y >= MAXMAP - 1) return 0;
+    if (!(co = map[x + y * MAXMAP].ch) || co == cn || !pulse_target(cn, co)) return 0;
+
+    // he has enough mana to refill life or shield, or is doing it
+    if (ch[co].mana > POWERSCALE * 4 && (ch[co].value[1][V_MAGICSHIELD] || ch[co].value[1][V_HEAL])) return 0;
+    if (ch[co].action == AC_HEAL_SELF || ch[co].action == AC_MAGICSHIELD) return 0;
+
+    has = ch[co].hp + ch[co].lifeshield;
+    power = pulse_damage(cn, co, pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana)) * 0.95;
+    if (!pulse_kills(power, has, ch[co].value[0][V_HP] * POWERSCALE + get_lifeshield_max(co) * POWERSCALE, PULSE_WEAK_DRIVER)) return 0;
+
+    return has;
+}
+
+// Is Pulse worth casting now, does it bring more mana than it costs?
+int fight_driver_pulse_value(int cn) {
+    int x, y, gain = 0;
+
+    for (y = ch[cn].y - PULSE_RANGE; y <= ch[cn].y + PULSE_RANGE; y++)
+        for (x = ch[cn].x - PULSE_RANGE; x <= ch[cn].x + PULSE_RANGE; x++) gain += check_pulse_field(cn, x, y);
+
+    if (gain * 0.95 > pulse_cost(pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana))) return HIGH_PRIO + ch[cn].value[0][V_PULSE];
+    return 0;
+}
+
 int attack_back_driver(int cn, int co) {
     int x, y, diag, dir;
 
@@ -1186,6 +1216,7 @@ enum tasktype { freeze,
                 earthmud,
                 heal,
                 ms,
+                pulse,
                 attackback,
                 flee,
                 firering,
@@ -1221,7 +1252,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     int maxvalue = 0, maxtask = 0, n, ret, cdist, tdist, tmp;
     int sillyness = ch[cn].level / 2 + 5, val;
     struct fight_driver_data *dat;
-    int nowarcry = 0;
+    int nowarcry = 0, nopulse = 0;
 
     if (ch[cn].flags & CF_PLAYER) {
         struct lostcon_ppd *lc;
@@ -1230,6 +1261,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
 
         if (lc) {
             nowarcry = lc->nowarcry;
+            nopulse = lc->nopulse;
         }
     }
 
@@ -1419,6 +1451,12 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
         maxtask++;
     }
 
+    if (!nopulse && ch[cn].value[1][V_PULSE] && ch[cn].mana > POWERSCALE && (tmp = fight_driver_pulse_value(cn))) {
+        task[maxtask].task = pulse;
+        maxvalue += (task[maxtask].value = tmp);
+        maxtask++;
+    }
+
     if (!nomove && (tmp = fight_driver_attackback_value(cn, co))) {
         task[maxtask].task = attackback;
         maxvalue += (task[maxtask].value = tmp);
@@ -1502,6 +1540,9 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
                 break;
             case ms:
                 ret = do_magicshield(cn);
+                break;
+            case pulse:
+                ret = do_pulse(cn);
                 break;
             case attackback:
                 ret = attack_back_driver(cn, co);

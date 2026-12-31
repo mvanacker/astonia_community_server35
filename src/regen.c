@@ -43,6 +43,7 @@ int regen_action_hostile(int action) {
     case AC_CHARGE:
     case AC_FROSTBOLT1:
     case AC_FROSTBOLT2:
+    case AC_PULSE:
         return 1;
     default:
         return 0;

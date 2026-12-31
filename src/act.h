@@ -47,6 +47,8 @@
 #define AC_FROSTBOLT2 33
 #define AC_SMASH 28 // heavy blow at a tile, clients see AC_ATTACK3 (act_shown)
 
+#define AC_PULSE 34 // clients see AC_FREEZE (act_shown)
+
 #define AC_DIE 50
 
 void tick_char(void);
