@@ -29,7 +29,7 @@ The rules of parties (`docs/groups.md`): who may invite and join, who leads when
 
 ## lootshare_test.c
 
-Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the real code; `lootshare_test.sh` links the files. After each step every item must be in exactly one place. Checks that a kill with nobody to share it with leaves the monster's things, money and dice untouched and the body open for the same players as before; what each member of a party of 2 to 6 finds; that shares survive the end of the party and somebody leaving, and go with the body; and the odds, over 20,000 kills for each size.
+Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the real code; `lootshare_test.sh` links the files. After each step every item must be in exactly one place. Checks that a kill with nobody to share it with leaves the monster's things, money and dice untouched and the body open for the same players as before; what each member of a party of 2 to 6 finds; that shares survive the end of the party and somebody leaving, and go with the body; and the odds, over 20,000 kills for each size. A mission's demon lord dies through the real `kill_char()`: his stones are there for each member, his essence for the hunted alone.
 
 ## luck_test.c
 

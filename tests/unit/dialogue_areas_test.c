@@ -263,6 +263,8 @@ static void prepare(int nr, int state, int variant) {
     }
     arkhata(PC)->clerk_time = realtime - 100;
     *dlg_state(PC, id) = state;
+    if (id == CDR_COUNTESSABRAN && state == 3) staffer(PC)->countbran_bits |= 8; // has thanked and paid
+    if (id == CDR_DAUGHTERBRAN && state == 3) staffer(PC)->countbran_bits |= 16;
     if (id == CDR_SMUGGLECOM) staffer(PC)->smugglecom_bits = state > 6 || (variant & V_READY) ? 15 : 1;
     if (id == CDR_TWOSANWYN) twocity(PC)->sanwyn_bits = state > 6 ? 7 : 1;
     if (id == CDR_ARKHATACLERK) arkhata(PC)->clerk_bits = state > 5 ? 7 : 0;
@@ -389,6 +391,8 @@ static void test_states(void) {
         for (state = 0; state <= npcs[n].last; state++) {
             if ((id == CDR_KRENACH && state == 1) || (id == CDR_RAMMY && state == 18)) continue; // they don't stop there
             for (variant = 0; variant < V_COUNT; variant++) {
+                prepare(n, state, variant);
+                repeat_npc(id, state);
                 check_marker(n, state, variant);
 
                 prepare(n, state, variant);
@@ -695,10 +699,23 @@ static void test_area(void) {
     p = open_npc(PC);
     p = choose_label(PC, "Pay 10000g");
     check(ch[PC].gold == 0 && strstr(p->text, "dictionary"), "the dictionary: %s", p->text);
+
+    // a part of the chest's key is no ring
+    setup_id(CDR_CALIGARHOMDEN, 0);
+    caligar(PC)->homden_state = 4;
+    questlog_open(PC, 59);
+    give_part(IID_CALIGARPALACEKEYPART);
+    p = open_npc(PC);
+    check(find_choice(p, "ring") < 0, "no ring: %s", p->text);
+    hand(PC, IID_CALIGARPALACEKEYPART);
+    check(!quest_of(PC)[59].done && has_item(PC, IID_CALIGARPALACEKEYPART), "he keeps his key part");
+
     clue(CDR_CALIGARHOMDEN, 0, 10, "but not his signature");
 #endif
 
 #ifdef AREA_arkhata
+    int n;
+
     setup_id(CDR_ARKHATACLERK, 0);
     arkhata(PC)->captain_state = 5;
     p = open_npc(PC);
@@ -719,6 +736,50 @@ static void test_area(void) {
     realtime += 10000;
     p = open_npc(PC);
     check(!strstr(p->text, "too late"), "and he isn't late afterwards: %s", p->text);
+
+    // too late: he has another try to offer, again and again, also to who failed long ago
+    for (n = 0; n < 3; n++) {
+        setup_id(CDR_ARKHATACLERK, 0);
+        arkhata(PC)->captain_state = 5;
+        arkhata(PC)->clerk_state = n < 2 ? 5 : 6;
+        arkhata(PC)->clerk_time = realtime - 10000;
+        arkhata(PC)->clerk_bits = 3;
+        questlog_open(PC, 76);
+        p = open_npc(PC);
+        check(!!strstr(p->text, "failed me") == (n < 2) && strstr(p->text, "next transport") && p->quest.qnr == 76 && p->quest.have == 0, "another try: %s", p->text);
+        p = choose_label(PC, "Aye");
+        check(arkhata(PC)->clerk_state == 5 && arkhata(PC)->clerk_time == realtime, "the time runs again");
+        if (n == 0) {
+            realtime += 10000;
+            p = open_npc(PC);
+            check(strstr(p->text, "failed me") && find_choice(p, "Aye") >= 0, "failed twice: %s", p->text);
+            choose_label(PC, "Aye");
+        }
+        give_part(IID_ARKHATA_NOTE1);
+        give_part(IID_ARKHATA_NOTE2);
+        give_part(IID_ARKHATA_NOTE3);
+        open_npc(PC);
+        choose_label(PC, "first");
+        choose_label(PC, "second");
+        choose_label(PC, "third");
+        check(quest_of(PC)[76].done == 1 && quest_of(PC)[76].flags == QF_DONE, "done at last");
+        p = open_npc(PC);
+        check(!strstr(p->text, "next transport"), "and that was it: %s", p->text);
+    }
+
+    // a part of the golems' key is no dictionary
+    setup_id(DLG_MONK + 3, 0);
+    arkhata(PC)->monk_state = 28;
+    questlog_open(PC, 78);
+    give_part(IID_ARKHATA_AKEY1);
+    p = open_npc(PC);
+    check(find_choice(p, "dictionary") < 0, "no dictionary: %s", p->text);
+    hand(PC, IID_ARKHATA_AKEY1);
+    check(!quest_of(PC)[78].done && has_item(PC, IID_ARKHATA_AKEY1), "he keeps his key part");
+    give_part(IID_ARKHATA_DICTIONARY);
+    open_npc(PC);
+    choose_label(PC, "dictionary");
+    check(arkhata(PC)->monk_state > 28 && !has_item(PC, IID_ARKHATA_DICTIONARY) && has_item(PC, IID_ARKHATA_AKEY1), "the dictionary goes, the key part stays");
 
     // Fiona's offer stays open between fights
     setup_id(CDR_FIONA, 0);

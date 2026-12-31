@@ -22,8 +22,13 @@
 #include "item_id.h"
 #include "killshare.h"
 #include "lootrule.h"
+#include "libload.h"
 #include "lootshare.h"
+#include "mission.h"
+#include "military.h"
+#include "missionlord.h"
 #include "tool.h"
+#include "lord_data.inc" // the structs of src/missionlord.c, see lootshare_test.sh
 
 #undef calloc
 #undef free
@@ -100,7 +105,7 @@ void free_item(int in) {
 }
 const struct item *item_template(int tmp) { return template + tmp; }
 void char_loot_table(int tmp, struct loot_table *t) { *t = table; }
-int create_item(char *name) { return create_item_nr(T_BODY); }
+int create_item(char *name) { return create_item_nr(strncmp(name, "alc_stone", 9) ? T_BODY : T_STONE); }
 int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_SPECIAL); }
 int demonkind_score(int cn, int score, int killer) { return score; }
 int demonkind_special(int level) { return RANDOM(4) ? 0 : create_item_nr(T_HEAD); }
@@ -125,7 +130,7 @@ int remove_char(int cn) { return 1; }
 void destroy_chareffects(int cn) {}
 int bigdir(int dir) { return 1; }
 void destroy_char(int cn) { ch[cn].flags = 0; }
-int notify_area(int x, int y, int type, int dat1, int dat2, int dat3) { return 1; }
+void notify_area(int x, int y, int type, int dat1, int dat2, int dat3) {}
 int drop_item_extended(int in, int x, int y, int dist) {
     if (map[x + y * MAXMAP].it) return 0;
     map[x + y * MAXMAP].it = in;
@@ -176,6 +181,8 @@ int store_citem(int cn) { // into the backpack, or the purse
 }
 void check_container_item(int cn); // act.c
 
+#define M 20 // the monster, at 11,10; players stand at 10,10
+
 static int party[CHARS];
 int party_id(int cn) { return party[cn]; }
 int party_near(int ID, int co, int who[PARTY_MAX]) {
@@ -188,13 +195,35 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
 unsigned int party_last_turn(int cn) { return 0; }
 void party_take_turn(int cn) {}
 void give_exp_bonus(int cn, int val) {}
-void *set_data(int cn, int ID, int size) { return NULL; }
-void *get_data(int cn, int ID, int size) { return NULL; }
+static struct lord_data hunter; // on M, for the player of hunter.cn
+static struct lord_ppd lord_owed;
+static struct military_ppd military;
+void *set_data(int cn, int ID, int size) { return ID == DRD_MILITARY_PPD ? &military : get_data(cn, ID, size); }
+void *get_data(int cn, int ID, int size) {
+    if (!hunter.cn) return NULL;
+    if (ID == DRD_LORDDRIVER && cn == M) return &hunter;
+    return ID == DRD_LORD_PPD && cn == hunter.cn ? &lord_owed : NULL;
+}
+int char_driver(int nr, int type, int cn, int ret, int last_action) {
+    if (nr == CDR_MISSIONLORD && type == CDT_DEAD) missionlord_died(cn, ret);
+    return 1;
+}
+void pentstat_kill(int cn, int killer) {}
+int register_kill_in_section(int cn, int co) { return 0; }
+int demonkind_counts(int cn) { return 1; }
+void stats_update(int cn, int onl, int gold) {}
+void army_promotion(int cn, int co) {}
+int essence_drop(int cn, int co, int n) { // as in src/essence.c
+    int slot = 30;
+
+    while (ch[cn].item[slot]) slot++;
+    it[ch[cn].item[slot] = create_item_nr(T_SPECIAL)].carried = cn;
+    return 1;
+}
 int char_dist(int cn, int co) { return abs(ch[cn].x - ch[co].x) + abs(ch[cn].y - ch[co].y); }
 
 // ----- scenes -----
 
-#define M 20 // the monster, at 11,10; players stand at 10,10
 #define X 11
 #define Y 10
 #define SPOT (X + Y * MAXMAP)
@@ -714,6 +743,25 @@ static void groups(void) {
     expect("another monster since", m > 25, 1);
 }
 
+// The lord of a mission for 500 demons, dying the way the server lets him: 10 stones for each member, the essence for the hunted alone.
+static void demon_lord(int size, int killer) {
+    int m;
+
+    scene(size, 1);
+    ch[M].driver = CDR_MISSIONLORD;
+    memset(&hunter, 0, sizeof(hunter));
+    hunter.cn = 1, hunter.ID = charID(1), hunter.count = lord_owed.count = 500, lord_owed.level = 30;
+    kill_char(M, killer);
+    expect("the hunted is paid", hunter.slain, 1);
+    die_char(M, ch[M].act1, ch[M].act2);
+    for (m = 1; m <= size; m++) {
+        expect("a demon lord's stones for each", finds(m, T_STONE), mission_lord_stones(500));
+        expect("his essence for the hunted alone", finds(m, T_SPECIAL), m == 1);
+    }
+    accounted("a demon lord's body");
+    hunter.cn = 0;
+}
+
 int main(void) {
     int size;
 
@@ -728,6 +776,7 @@ int main(void) {
     chances();
     income();
     groups();
+    for (size = 1; size <= PARTY_MAX; size++) demon_lord(size, 1), demon_lord(size, size);
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

@@ -14,6 +14,7 @@
 #include <errno.h>
 
 #include "server.h"
+#include "classfight.h"
 #include "terrain.h"
 #include "tool.h"
 #include "lootshare.h"
@@ -1598,7 +1599,7 @@ void update_char(int cn) {
 
                     if (!(ch[cn].flags & CF_WARRIOR) && it[in].driver == IDR_BLESS) bless[v1] += v;
                     else if (v1 == V_SPEED && it[in].driver == IDR_WARCRY) spellspeed = min(spellspeed, it[in].mod_value[m]);
-                    else if (v1 == V_SPEED && it[in].driver == IDR_FREEZE) spellspeed = min(spellspeed, it[in].mod_value[m]);
+                    else if (v1 == V_SPEED && (it[in].driver == IDR_FREEZE || it[in].driver == IDR_FROSTBOLT)) spellspeed = min(spellspeed, it[in].mod_value[m]);
                     else mod[v1] += v;
                 }
             }
@@ -1672,6 +1673,18 @@ void update_char(int cn) {
         for (n = V_DAGGER; n < V_DEMON; n++) {
             if (n != V_TACTICS && n != V_BLESS && n != V_MAGICSHIELD && ch[cn].value[1][n]) ch[cn].value[0][n] += skill_bonus;
         }
+    }
+
+    // class skills of Astonia 4: nobody has these values, or stands near a standard, while the switch is off
+    if (ch[cn].value[1][V_TACTICS]) {
+        for (n = V_WHIRLWIND; n <= V_BANNER; n++) {
+            if (ch[cn].value[1][n]) ch[cn].value[0][n] += tactics2skill(ch[cn].value[0][V_TACTICS]);
+        }
+    }
+    if ((n = classfight_bonus(cn))) { // outside the 50% limit for gear
+        if (ch[cn].value[1][V_PARRY]) ch[cn].value[0][V_PARRY] += n;
+        if (ch[cn].value[1][V_IMMUNITY]) ch[cn].value[0][V_IMMUNITY] += n;
+        if (ch[cn].value[1][V_MAGICSHIELD]) ch[cn].value[0][V_MAGICSHIELD] += n;
     }
 
     if (ch[cn].value[1][V_SPEEDSKILL]) ch[cn].value[0][V_SPEED] += ch[cn].value[0][V_SPEEDSKILL] / 2;

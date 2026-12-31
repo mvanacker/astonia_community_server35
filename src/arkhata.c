@@ -3190,13 +3190,18 @@ void clerk_driver(int cn, int ret, int lastact) {
                     break; // waiting for answer
                 case 5:
                     if (realtime - ppd->clerk_time > CLERKTIME) {
-                        say(cn, "Thou art too late, %s. Thou hast failed me.", ch[co].name);
+                        if (!questlog_isdone(co, 76)) say(cn, "Thou art too late, %s. Thou hast failed me.", ch[co].name);
                         ppd->clerk_state = 6;
                         didsay = 1;
                     }
                     break; // waiting for scrolls
                 case 6:
-                    break; // all done
+                    if (questlog_isdone(co, 76)) break; // all done
+                    say(cn, "But the next transport leaves in two days, and the notes for that one are gone as well.");
+                    ppd->clerk_bits = 0;
+                    ppd->clerk_state = 3; // his question again
+                    didsay = 1;
+                    break;
                 }
                 if (didsay) {
                     dat->last_talk = ticker;
