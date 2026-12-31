@@ -1241,12 +1241,18 @@ def dense_pents():
         exp = g.exp
         hunt(45)
         check(g.exp > exp, "slays 3.5's demons after the switch (%d exp)" % (g.exp - exp))
-        seen = []
-        for x, y in spots[:8]:
+        # demons follow him for 20 tiles, from a dozen pentagrams: count away from where the hunt ended, and not next door each time
+        quiet, seen, groups = [(g.x, g.y)], [], set()
+        for x, y in spots:
+            if far({"x": x, "y": y}, *quiet[0]) <= 20 or any(far({"x": x, "y": y}, *spot) <= 12 for spot in quiet[1:]):
+                continue
+            quiet.append((x, y))
             visit(x, y)
             g.pump(0.3)
             seen.append(len(demons(x, y, 2)))
-        check(max(seen) <= 2, "one demon to a pentagram (at the pentagrams: %r)" % seen)
+            groups |= {(c["x"], c["y"], c["sprite"]) for c in demons(x, y, 40) if c["sprite"] in (700, 701, 702)}
+        check(not groups, "nobody of the groups is left after /pents old (%r)" % sorted(groups))
+        check(seen and max(seen) <= 2, "one demon to a pentagram (at the pentagrams: %r)" % seen)
         check(rules("dense"), "/pents dense")
     g.say("/immortal")
     g.pump(0.3)
