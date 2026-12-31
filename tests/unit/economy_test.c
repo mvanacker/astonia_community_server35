@@ -278,6 +278,20 @@ static void clan_bank(void) {
     areaID = 40;
 }
 
+static void body_at_shutdown(void) {
+    int cn, in;
+
+    begin("body at a shutdown");
+    cn = player_at(30, 30);
+    in = give(cn, "torch");
+    ch[cn].gold = 12345;
+    die_char(cn, 0, 0);
+    check(it[in].flags && it[in].contained, "his things lie in the body");
+    shutdown_save();
+    db_run();
+    check(asked("insert into graves") >= 2, "the grave keeper has the torch and the gold");
+}
+
 // A character without a single item: packing nothing wrote over the stack and took the area server down.
 static void naked(void) {
     int cn, n;
@@ -313,6 +327,7 @@ int main(void) {
     player = xcalloc(sizeof(struct player *) * MAXPLAYER, IM_BASE); // nobody is connected
 
     clan_bank();
+    body_at_shutdown();
     naked();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);

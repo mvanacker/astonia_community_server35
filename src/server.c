@@ -143,6 +143,9 @@ void show(char *ptr, int size) {
 void shutdown_save(void) {
     int n;
 
+    for (n = 1; n < MAXITEM; n++) {
+        if (it[n].flags & IF_PLAYERBODY) grave_store(n); // the body goes with the server, its items wait for their owner
+    }
     for (n = 1; n < MAXCHARS; n++) {
         if (ch[n].flags & CF_PLAYER) exit_char(n);
     }
