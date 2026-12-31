@@ -1533,7 +1533,7 @@ def dense_pents():
             visit(x, y)
             g.pump(0.3)
             seen.append(len(demons(x, y, 2)))
-            groups |= {(c["x"], c["y"], c["sprite"]) for c in demons(x, y, 40) if c["sprite"] in (700, 701, 702)}
+            groups |= {(c["x"], c["y"], c["sprite"]) for c in demons(x, y, 40) if c["sprite"] in range(700, 709)}
         check(not groups, "nobody of the groups is left after /pents old (%r)" % sorted(groups))
         check(seen and max(seen) <= 2, "one demon to a pentagram (at the pentagrams: %r)" % seen)
         check(rules("dense"), "/pents dense")
