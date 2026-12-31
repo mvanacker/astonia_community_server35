@@ -16,6 +16,7 @@
 #define NEED_PLAYER_STRUCT
 #include "player.h"
 #undef NEED_PLAYER_STRUCT
+#include "econ.h"
 #include "drdata.h"
 #include "drvlib.h"
 #include "notify.h"
@@ -185,7 +186,9 @@ int create_item(char *name) {
     snprintf(it[in].name, sizeof(it[in].name), "%s", name);
     return in;
 }
-int create_money_item(unsigned int amount) {
+void econ_gold(int cn, enum econ_source src, int amount) {
+}
+int create_reward_item(int cn, int amount, enum econ_source src) {
     int in = new_item(0);
 
     gold_paid += amount;
