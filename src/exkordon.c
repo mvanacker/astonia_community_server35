@@ -31,6 +31,7 @@
 #include "player_driver.h"
 #include "questlog.h"
 #include "exkordon.h"
+#include "dialogue.h"
 #include "econ.h"
 
 // library helper functions needed for init
@@ -655,12 +656,12 @@ void barkeeper(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -681,7 +682,7 @@ void barkeeper(int cn, int ret, int lastact) {
             ppd = set_data(co, DRD_TWOCITY_PPD, sizeof(struct twocity_ppd));
 
             if (ppd) {
-                if (ppd->sanwyn_state < 5) { // don't talk over sanwyn giving out her quest
+                if (ppd->sanwyn_state < 5 && !dlg_talking(cn, co)) { // don't talk over sanwyn giving out her quest
                     remove_message(cn, msg);
                     continue;
                 }
@@ -721,7 +722,7 @@ void barkeeper(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -839,12 +840,12 @@ void servant(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -905,7 +906,7 @@ void servant(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1307,12 +1308,12 @@ void thiefguard(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1376,7 +1377,7 @@ void thiefguard(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1473,12 +1474,12 @@ void thiefmaster(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1731,7 +1732,7 @@ void thiefmaster(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1915,12 +1916,12 @@ void sanwyn(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -1998,7 +1999,7 @@ void sanwyn(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2123,12 +2124,15 @@ void bookcase(int in, int cn) {
         switch (r) {
         case 0:
             name = "Tales of Two Towns by Karl Dicker";
+            text = "'It was the best of towns, it was Exkordon.' The other town is Aston, and it comes off badly.";
             break;
         case 1:
             name = "The Art of Warfare by Hun Yu";
+            text = "Chapter one: know thine enemy. Chapter two: know thyself. Chapter three: if neither helped, know the way out.";
             break;
         case 2:
             name = "Chris Maas visits Carol by Karl Dicker";
+            text = "A miser is visited by three ghosts in one night and gives all his gold away. In Exkordon he would have hired a guard for the door.";
             break;
         case 3:
             name = "Secrets of Adygalah Alchemy by Leonarda";
@@ -2136,69 +2140,91 @@ void bookcase(int in, int cn) {
             break;
         case 4:
             name = "The rise and fall of the Seyan Empire by Takitus";
+            text = "The rise takes nine volumes. Every emperor, Takitus writes, signs the plaque before he is crowned. 'I asked what it is that he signs. Nobody could tell me.' The volume on the fall is empty.";
             break;
         case 5:
             name = "History of Ancient Astonia by Chiasmaphora";
+            text = "The ancients left us towers, tunnels and diaries. The diaries agree on one thing: the other side started it. Chiasmaphora has found none that was written after the year 103.";
             break;
         case 6:
             name = "Treatise on the Mastery of Mana by Mage Niuma";
+            text = "'Never cast thy last spell. Thou wilt need it to get home.' The other four hundred pages say the same, with drawings.";
             break;
         case 7:
             name = "The Song of the Warrior by Sir Regis Le Voleir";
+            text = "Eighty verses about a sword and one about his wife. The one is better.";
             break;
         case 8:
             name = "The Book of Ishtar, Anonymous";
+            text = "He taught us to read, to build and to fight, and he answered all our questions. Only when we asked what he had done before he came to us, he said that it was late.";
             break;
         case 9:
             name = "Concessions to Fear by Kentindher";
+            text = "'On the stairs to the crypt I remembered an errand in town.' An honest book.";
             break;
         case 10:
             name = "Poems of War and Homecoming by Melthold of Anten";
+            text = "There are forty poems of war. The page for the homecoming is blank.";
             break;
         case 11:
             name = "Memoires of a Lady-in-Waiting by Dame Sakanor";
+            text = "'His Majesty went in to sign the plaque, came out as white as his collar and asked for wine. I waited.' She does a lot of waiting.";
             break;
         case 12:
             name = "Comprehension and Expression by Master Getsades";
+            text = "The author fears that few will understand him. He is right.";
             break;
         case 13:
             name = "Great Astonian Thinkers by Master Riotan";
+            text = "It is a very thin book.";
             break;
         case 14:
             name = "A Portrait of the Seyan'Du as A Young Mage by Esjamocey";
+            text = "The first sentence goes on for eleven pages. By then the young mage has nearly found his hat.";
             break;
         case 15:
             name = "Critique of Pure Courage by Imanel Dique";
+            text = "'Courage without reason is blind. Reason without courage is still at home.'";
             break;
         case 16:
             name = "Collected Essays by Lindmar the Elder";
+            text = "On salt. On bridges. On the rudeness of merchants. On the rudeness of merchants, continued.";
             break;
         case 17:
             name = "The Reforming of Curves by Master Elyosod";
+            text = "Geometry, and quite dry. Someone who expected another sort of book has left disappointed notes in the margin.";
             break;
         case 18:
             name = "Advanced Agility in Forty-two Steps by Seyan'Du Bartoshi";
+            text = "'Step one: put down this book.' Nobody seems to have read step two.";
             break;
         case 19:
             name = "The Oath by Sheney";
+            text = "The heroes swear an oath in the first chapter and spend nine hundred pages regretting it.";
             break;
         case 20:
             name = "The Strife for Light by Father Ignato";
+            text = "Father Ignato writes against torches, which make the faithful lazy. The later pages are hard to read. They seem to have been written in the dark.";
             break;
         case 21:
             name = "The Aston Years by Lord Ironborn";
+            text = "Lord Ironborn did not care for Aston. He stayed for thirty years and wrote down the price of every meal.";
             break;
         case 22:
             name = "Luctim - Superstition or Reality? by Mintu the Enlightened";
+            text = "Superstition, says the first half. The second half was written after a journey, and says nothing at all.";
             break;
         case 23:
             name = "I Have, Alas by Goytila";
+            text = "'I have, alas, studied magic, law and alchemy, and am no wiser than before.' The bill from the academy is still in the book.";
             break;
         case 24:
             name = "A Midwinter Day's Wake by Pearshaks";
+            text = "Three couples lose their way in a snowed-in forest. In the end all of them are married, some of them to the right person.";
             break;
         case 25:
             name = "Fama Fraternitatis by Valentin Andreae";
+            text = "The pamphlet of a brotherhood so secret that it had to be printed twice.";
             break;
         }
     } else { // special books
@@ -2383,12 +2409,12 @@ void skelly(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2441,7 +2467,7 @@ void skelly(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2551,12 +2577,12 @@ void alchemist(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -2618,7 +2644,7 @@ void alchemist(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }

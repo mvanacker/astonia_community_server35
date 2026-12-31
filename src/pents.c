@@ -20,6 +20,7 @@
 #include "clan.h"
 #include "act.h"
 #include "skill.h"
+#include "missionlord.h"
 #include "do.h"
 #include "demonkind.h"
 #include "lootshare.h"
@@ -702,6 +703,9 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
     case CDR_PENTER:
         penter(cn, ret, lastact);
         return 1;
+    case CDR_MISSIONLORD:
+        missionlord_driver(cn, ret, lastact);
+        return 1;
 
     default:
         return 0;
@@ -725,6 +729,9 @@ int it_driver(int nr, int in, int cn) {
 int ch_died_driver(int nr, int cn, int co) {
     switch (nr) {
     case CDR_PENTER:
+        return 1;
+    case CDR_MISSIONLORD:
+        missionlord_died(cn, co);
         return 1;
     default:
         return 0;

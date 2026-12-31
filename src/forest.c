@@ -24,6 +24,7 @@
 #include "sector.h"
 #include "questlog.h"
 #include "statistics.h"
+#include "dialogue.h"
 #include "econ.h"
 
 // library helper functions needed for init
@@ -177,12 +178,12 @@ void imp_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -368,12 +369,12 @@ void william_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -451,7 +452,7 @@ void william_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -561,12 +562,12 @@ void hermit_driver(int cn, int ret, int lastact) {
             }
 
             // only talk every ten seconds
-            if (ticker < dat->last_talk + TICKS * 5) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 5) {
                 remove_message(cn, msg);
                 continue;
             }
 
-            if (ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -623,6 +624,11 @@ void hermit_driver(int cn, int ret, int lastact) {
                     didsay = 1;
                     break;
                 case 7:
+                    say(cn, "All I can tell thee is that their tracks begin in the middle of a clearing, as if somebody had opened a door there. I found no door.");
+                    ppd->hermit_state++;
+                    didsay = 1;
+                    break;
+                case 8:
                     break;
                 }
                 if (didsay) {
@@ -639,7 +645,7 @@ void hermit_driver(int cn, int ret, int lastact) {
 
             if (ticker > dat->last_talk + TICKS * 10 && dat->current_victim) dat->current_victim = 0;
 
-            if (dat->current_victim && dat->current_victim != co) {
+            if (!dlg_talking(cn, co) && dat->current_victim && dat->current_victim != co) {
                 remove_message(cn, msg);
                 continue;
             }

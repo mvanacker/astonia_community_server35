@@ -11,6 +11,12 @@
  * early pays for what was done. Silver dug in the Mine is counted in demons:
  * so many units are worth one demon of the same level. Fractions that don't
  * make a whole one are kept for the next mission, never rounded away.
+ *
+ * On top of that comes the demon lord who hunts whoever finished a mission
+ * against demons (missionlord.c). He pays a share of what the mission pays,
+ * and the share grows with its length and with how far the demons are above
+ * the player: ten short missions never beat a long one, and the hardest lord
+ * somebody can still beat pays best.
  */
 
 #ifndef MISSION_H
@@ -30,11 +36,27 @@
 
 // Units of silver that count as one demon, for the parts of the Mine with
 // golems of level 10, 20 .. 80. Set so that an hour of digging earns the
-// points of an hour of demon missions: tools/builds/minerate.py. Each must
+// points of an hour of demon missions in dense pents: tools/builds/minerate.py. Each must
 // divide MISSION_PARTS (mission_test.c checks).
-#define MISSION_SILVER {2, 4, 6, 8, 12, 14, 16, 24}
+#define MISSION_SILVER {1, 3, 5, 8, 9, 10, 12, 15}
 #define MISSION_DEPTHS 8
 #define MISSION_PARTS 50400
+
+// the demon lord at the end; tools/builds/exprate.py lords has what an hour of fighting him pays
+#define LORD_HEALTH 3 // he has the health of so many of 3.5's demons per 100 of the mission
+#define LORD_HEALTH_DENSE 8 // and in dense pents (demonkind.h), where he has no armor and weapons count in full
+#define LORD_EXP_DENSE 250 // percent of the exp below he pays there: an hour in dense pents pays so much more
+#define LORD_SHARE 50 // pays so much of what the mission paid, in permille,
+#define LORD_SHARE_100 25 //   so much more per 100 demons of its length,
+#define LORD_SHARE_LEVEL 15 // and per level he is above the player
+#define LORD_ESSENCE 2 // chance of a rare essence, permille per demon: 10% for 50, 100% for 500
+#define LORD_STONES 50 // one stone per so many demons, at least one
+#define LORD_ATTACKS {50, 100, 200, 400} // from so many demons on he knows one attack more
+#define LORD_POWER 150 // his attacks are cast with so many percent of a demon's skill
+#define LORD_RAIN_BASE 4 // strength of his acid rain and mud: this
+#define LORD_RAIN_LEVEL 4 //   and one more for every so many levels
+#define LORD_BREATH_HP 15 // percent of hp and mana the hunted gets back for every attack that misses him
+#define LORD_BREATH_MANA 60 //  (nothing regenerates in combat, and the longest fights take minutes)
 
 #define ARMY_RANKS 46 // ranks with a name, rank n takes n^3 points: 97,336 for the last
 #define ARMY_RANK_RULES 24 // Warlord: ranks above it are a title, no rule counts them
@@ -80,8 +102,19 @@ int mission_kill(struct mission *m, int demon); // 1 if a demon of this level co
 int mission_dig(struct mission *m, int depth, int amount); // units that counted
 int mission_solved(const struct mission *m);
 void mission_pay(const struct mission *m, int mercenary, struct mission_rest *rest, struct mission_reward *r);
+
+int mission_lord_health(int demon_hp, int count, int dense); // hp of the lord after count demons with demon_hp each
+int mission_lord_share(int count, int demon, int level); // permille of the mission's pay
+int mission_lord_attacks(int count); // how many of his attacks he knows, 1 .. 4
+int mission_lord_essence(int count); // permille
+int mission_lord_stones(int count);
+int mission_lord_rain(int demon);
+// Pay for the lord of a mission for count demons with points military points per 100.
+void mission_lord_pay(int count, int demon, int points, int level, int mercenary, int dense, struct mission_rest *rest, struct mission_reward *r);
+
 int mission_words(char word[][256], int cnt, int *count, int *level, int *type);
 
 int army_rank_for(int points);
+const char *army_rank_name(int rank); // 0 "nobody" .. ARMY_RANKS, all of them in one table in mission.c
 
 #endif
