@@ -124,12 +124,16 @@ static void test_payloads(void) {
         'a', 'b', 'c', '1', '2', '3', 'd', 'e', 'f', '4', '5', '6', 'g', 'h', 'i', '7',
         0xfd, 0, 0xf1, 0, // exit x 253, y 241
         0x09, 0xff, 0x22, 0xff, // seam offset -247, -222
-        1}; // paired
+        3, // paired, with a box
+        0xfb, 0, 0xed, 0, 0xfd, 0, 0xf5, 0, 2}; // the passage 251,237 to 253,245 on the east border
+    static const struct pc_box box = {251, 237, 253, 245};
+    static const unsigned char pos[] = {PC_CL_POS, 0xf6, 0xff, 0x16, 0}; // -10,22
+    int x = 0, y = 0;
     static const unsigned char want_depart[PC_DEPART_LEN] = {3, 7, 0, 0, 0, 4, 0, 0x16, 0, 3}; // id 7, arrival 4,22, dir 3
     static const unsigned char want_cancel[PC_CANCEL_LEN] = {2, 7, 0, 0, 0};
     static const unsigned char want_viewer[PC_VIEWER_LEN] = {4, 0xf9, 0, 0xf1, 0};
 
-    expect("hint length", pc_encode_hint(buf, 0x12345678, 3, 1, 0x0100007f, 27585, 249, 241, "abc123def456ghi7", 253, 241, -247, -222, PC_HINT_PAIRED), PC_HINT_LEN);
+    expect("hint length", pc_encode_hint(buf, 0x12345678, 3, 1, 0x0100007f, 27585, 249, 241, "abc123def456ghi7", 253, 241, -247, -222, PC_HINT_PAIRED | PC_HINT_BOX, &box, PC_SIDE_E), PC_HINT_LEN);
     expect("hint bytes", memcmp(buf, want_hint, PC_HINT_LEN), 0);
     expect("cancel length", pc_encode_id(buf, PC_KIND_CANCEL, 7), PC_CANCEL_LEN);
     expect("cancel bytes", memcmp(buf, want_cancel, PC_CANCEL_LEN), 0);
@@ -137,6 +141,9 @@ static void test_payloads(void) {
     expect("depart bytes", memcmp(buf, want_depart, PC_DEPART_LEN), 0);
     expect("viewer length", pc_encode_viewer(buf, 249, 241), PC_VIEWER_LEN);
     expect("viewer bytes", memcmp(buf, want_viewer, PC_VIEWER_LEN), 0);
+    expect("a position is read, beyond the map too", pc_decode_pos(pos, 5, &x, &y) && x == -10 && y == 22, 1);
+    expect("a cut one isn't", pc_decode_pos(pos, 4, &x, &y), 0);
+    expect("nor another kind", pc_decode_pos(pos + 1, 5, &x, &y), 0);
 }
 
 static void add_block(struct pc_exit *ex, int *n, int x0, int y0, int x1, int y1, int area, int tx, int ty) {
@@ -220,7 +227,60 @@ static void test_pairing(void) {
     expect("passages on the same border don't pair", pc_pair_exits(aston, na, 3, lc, nc), 0);
 }
 
+// Which exit is hinted when there is a border nearby, and what a view across it shows.
+static void test_seam_view(void) {
+    static struct pc_exit ex[64], other[64];
+    static struct pc_link l[64];
+    struct pc_who w = {48, 23, 10, 0, 0};
+    struct pc_box b;
+    int n = 0, no = 0, x, y, i, seam;
+
+    add_block(ex, &n, 2, 21, 4, 26, 3, 249, 241);
+    ex[n] = door(30, 23, 2);
+    seam = n++;
+    add_block(other, &no, 251, 237, 253, 245, 1, 7, 23);
+    pc_group_exits(ex, n);
+    to_links(other, no, 3, l);
+    expect("18 paired", pc_pair_exits(ex, n, 1, l, no), 18);
+
+    i = pc_pick_hint(ex, n, &w);
+    expect("the border is hinted before the 40 tile view reaches it, past a nearer door", i >= 0 && ex[i].paired, 1);
+    w.x = 51;
+    expect("not from further than that: the door", pc_pick_hint(ex, n, &w), seam);
+    w.x = 34;
+    expect("standing at the door it is the door", pc_pick_hint(ex, n, &w), seam);
+    w.x = 7;
+    i = pc_pick_hint(ex, n, &w);
+    expect("at the border the nearest tile of it", ex[i].x, 4);
+    w.x = 48;
+    w.y = 90;
+    expect("nothing far from both", pc_pick_hint(ex, n, &w), -1);
+
+    expect("the passage lies west", pc_passage(ex, n, 5, &b), PC_SIDE_W);
+    expect("and has its box", b.x0 == 2 && b.y0 == 21 && b.x1 == 4 && b.y1 == 26, 1);
+
+    pc_eye(&b, 40, 23, &x, &y);
+    expect("coming from inland the eye is at the first tile he can cross on", x == 4 && y == 23, 1);
+    pc_eye(&b, 40, 90, &x, &y);
+    expect("beside the passage at its end", x == 4 && y == 26, 1);
+    pc_eye(&b, -200, -200, &x, &y);
+    expect("never further in than the passage", x == 2 && y == 21, 1);
+
+    expect("no torch, no light", pc_torch(0, 4, 23, 4, 23, 4, 23), 0);
+    expect("his own tile", pc_torch(100, 4, 23, 4, 23, 4, 23), 100);
+    expect("falls off like any light", pc_torch(100, 4, 23, 4, 23, 1, 23), 10);
+    expect("from further away less", pc_torch(100, 8, 23, 4, 23, 1, 23), 2);
+    expect("claiming to be deep inside lights no more than from the passage", pc_torch(100, 1, 23, 4, 23, 1, 23), 10);
+
+    expect("a wait goes on where it was", pc_carry_ticks(60, 0, 24, 240), 60);
+    expect("less the time on the way", pc_carry_ticks(60, 1, 24, 240), 36);
+    expect("and is over some time", pc_carry_ticks(60, 3, 24, 240), 0);
+    expect("a save from long ago", pc_carry_ticks(60, 2000000000, 24, 240), 0);
+    expect("nonsense in a save is cut", pc_carry_ticks(1000000, -5, 24, 240), 240);
+}
+
 int main(void) {
+    test_seam_view();
     test_pairing();
     test_pick();
     test_may_pass();

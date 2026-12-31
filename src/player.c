@@ -157,7 +157,7 @@ static void check_ingame_idle(int nr) {
     }
 }
 
-static void remove_input(int nr, int len) {
+void remove_input(int nr, int len) {
     if (len > player[nr]->in_len) {
         elog("remove_input(): trying to remove too much (%d from %d).", len, player[nr]->in_len);
         player[nr]->in_len = 0;
@@ -229,6 +229,18 @@ static void read_login(int nr) {
         return;
     }
 
+    if ((magic & 0xffffff00) == PRELOGIN_MAGIC) { // Astonia 4: a login announced ahead, the real one follows on this connection (preconnect.c)
+        memcpy(name, player[nr]->inbuf, sizeof(ch[0].name));
+        name[sizeof(ch[0].name) - 1] = 0;
+        memcpy(password, player[nr]->inbuf + sizeof(ch[0].name), MAXPASSWORD);
+        decrypt(name, password);
+        password[MAXPASSWORD - 1] = 0;
+        remove_input(nr, sizeof(ch[0].name) + MAXPASSWORD + 4 + 12);
+        preconnect_early(nr, name, password);
+        if (player[nr] && player[nr]->state == ST_CONNECT) read_login(nr); // it may be here already
+        return;
+    }
+
     // the low byte of the magic is the client's protocol version
     if (((magic & 0xffffff00) == 0x8fd46100 ? (int)(magic & 0xff) : 0) < config_data.min_client_version) {
         player_client_exit(nr, "Your client is too old for this server. Please update it.");
@@ -264,6 +276,13 @@ static void read_login(int nr) {
     if (ret > 0 && cn > 0 && !ch[cn].flags) { // the character we got was kicked in the meantime, try again...
         xlog("avoided race in read_login() - shouldnt happen anymore!");
         return;
+    }
+
+    // Announced ahead, he comes over a border: his old area has let him go
+    // but may not have saved him yet. Wait for that instead of sending him back.
+    if (ret > 0 && area > 0 && player[nr]->early_first) {
+        if (!player[nr]->seam_until) player[nr]->seam_until = ticker + TICKS / 2;
+        if (ticker < player[nr]->seam_until) return;
     }
 
     remove_input(nr, sizeof(ch[0].name) + MAXPASSWORD + 4 + 12);
@@ -1731,6 +1750,8 @@ static void player_map(int nr) {
     // make sure los is current
     redo = update_los(cn, ch[cn].x, ch[cn].y, DISTMAX);
 
+    if (player[nr]->state == ST_VIEWER) redo |= preconnect_view_moved(nr); // his torch came along
+
     // check for scrolling
     redo |= player_check_scroll(nr, ch[cn].x, ch[cn].y);
     if (!player[nr]) return;
@@ -1781,7 +1802,7 @@ static void player_map(int nr) {
 
             m = x + xoff + (y + yoff) * MAXMAP;
 
-            light = max(map[m].light, check_dlightm(m));
+            light = max(map[m].light + (player[nr]->state == ST_VIEWER ? preconnect_view_light(nr, x + xoff, y + yoff) : 0), check_dlightm(m));
             dark = 0;
             if ((ch[cn].flags & CF_INFRAVISION) && light < 4) {
                 light = max(4, light);
@@ -2849,6 +2870,7 @@ void tick_player(void) {
                 break;
             case ST_VIEWER:
                 if (player[n]->cn) player_map(n);
+                if (player[n]) worn_send(n); // or he sees players beyond the border undressed, and their torches dark
                 break;
             default:
                 elog("tick_player(): Unknown player state %d for player %d.", player[n]->state, n);

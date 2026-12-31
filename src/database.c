@@ -50,7 +50,8 @@
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, primary key (area,x,y), key to_area (to_area))"
-#define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
+#define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, light int not null default 0, x0 int not null default 0, y0 int not null default 0, x1 int not null default 0, y1 int not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
+#define PRECONNECT_COLUMNS "alter table preconnect add column if not exists light int not null default 0, add column if not exists x0 int not null default 0, add column if not exists y0 int not null default 0, add column if not exists x1 int not null default 0, add column if not exists y1 int not null default 0"
 
 #define DT_QUERY 1
 #define DT_LOAD 2
@@ -282,6 +283,10 @@ int init_database(void) {
     // one-time passes for area pre-connect views (preconnect.c)
     if (mysql_query(&mysql, PRECONNECT_TABLE)) {
         elog("Could not create table preconnect: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    if (mysql_query(&mysql, PRECONNECT_COLUMNS)) { // from before views followed the player
+        elog("Could not add the columns of table preconnect: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     // cross-area exits of all areas, for pairing edge exits (preconnect.c)
@@ -748,6 +753,7 @@ int change_area(int cn, int area, int x, int y) {
     ch[cn].tmpy = y;
     ch[cn].tmpa = area;
     ch[cn].flags |= CF_AREACHANGE;
+    if (ch[cn].flags & CF_SEAMCROSS) regen_carry(cn); // Astonia 4: nothing starts afresh at a border you walk over
 
     kick_char(cn);
 
@@ -1853,6 +1859,7 @@ void tick_login(void) {
     ch[cn].player = 0;
     ch[cn].regen_ticker = ticker;
     regen_reset(cn);
+    regen_arrive(cn, seam);
 
     if (!(ch[cn].flags & CF_GOD)) ch[cn].flags &= ~(CF_INVISIBLE | CF_IMMORTAL | CF_INFRARED);
 
@@ -1881,6 +1888,53 @@ void tick_login(void) {
     }
 
     login_ok(cn, 0);
+}
+
+// Checking a password takes about 60 ms on purpose, and a login does it with
+// the tables locked. A password that was right a moment ago, against the
+// same stored hash, needs no second check: that is every area change of
+// somebody who announced it (preconnect_early()) or just came from there.
+// Only right ones are remembered. Database thread only.
+#define PWD_REMEMBER 32
+#define PWD_SECONDS 180
+
+static struct {
+    char stored[256], pass[MAXPASSWORD + 1];
+    int until;
+} pwd_known[PWD_REMEMBER];
+
+static int password_ok(const char *stored, const char *pass) {
+    int n, oldest = 0, now = time(NULL);
+
+    for (n = 0; n < PWD_REMEMBER; n++) {
+        if (pwd_known[n].until > now && !strcmp(pwd_known[n].stored, stored) && !strcmp(pwd_known[n].pass, pass)) return 1;
+        if (pwd_known[n].until < pwd_known[oldest].until) oldest = n;
+    }
+    if (argon2id_verify_password(stored, pass, NULL) != 1) return 0;
+    if (strlen(stored) < sizeof(pwd_known[0].stored) && strlen(pass) < sizeof(pwd_known[0].pass)) {
+        strcpy(pwd_known[oldest].stored, stored);
+        strcpy(pwd_known[oldest].pass, pass);
+        pwd_known[oldest].until = now + PWD_SECONDS;
+    }
+    return 1;
+}
+
+void db_check_password(char *name, char *password, unsigned int ip) {
+    MYSQL_RES *result;
+    MYSQL_ROW row;
+    char buf[256];
+
+    if (is_badpass_ip(&mysql, ip)) return;
+    // the name is letters only (preconnect_early())
+    snprintf(buf, sizeof(buf), "select account.password from chars,account where chars.name='%.40s' and account.ID=chars.sID", name);
+    if (mysql_query_con(&mysql, buf)) {
+        elog("early login: could not read the account of %s: %s (%d)", name, mysql_error(&mysql), mysql_errno(&mysql));
+        return;
+    }
+    if (!(result = mysql_store_result_cnt(&mysql))) return;
+    row = mysql_fetch_row(result);
+    if (!row || !row[0] || !password_ok(row[0], password)) add_badpass_ip(&mysql, ip); // counts like a failed login
+    mysql_free_result_cnt(result);
 }
 
 static int load_char_pwd(char *pass, int sID, int logout_time, int *ptimeleft) {
@@ -1917,7 +1971,7 @@ static int load_char_pwd(char *pass, int sID, int logout_time, int *ptimeleft) {
         return 1;
     }
 
-    if (argon2id_verify_password(row[0], pass, NULL) != 1) {
+    if (!password_ok(row[0], pass)) {
         mysql_free_result_cnt(result);
         return 1;
     }

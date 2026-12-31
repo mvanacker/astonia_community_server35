@@ -510,6 +510,35 @@ static void marks(void) {
     check(cn == nr && regenerates(cn), "somebody new with the same number doesn't inherit one");
     regen_reset(cn);
     check(!hp_in(cn, 4 * TICKS) && regenerates(cn), "logging in starts with the usual wait");
+
+    // over a paired border: saved on one side, loaded on the other
+    begin("over a border");
+    time_now = 1000; // the game loop sets it
+    cn = player_at(30, 30);
+    tick(REGEN_TIME + 10);
+    regen_carry(cn);
+    regen_reset(cn);
+    regen_arrive(cn, 1);
+    check(hp_in(cn, TICKS) > 0, "out of combat it goes on without a wait");
+    regen_reset(cn);
+    regen_arrive(cn, 1);
+    check(!hp_in(cn, TICKS), "a carried mark is good for one login");
+
+    tick(REGEN_TIME + 10);
+    co = player_at(33, 30);
+    regen_fight(cn, co);
+    tick(2 * TICKS);
+    regen_carry(cn);
+    regen_reset(cn);
+    regen_arrive(cn, 1);
+    check(!hp_in(cn, REGEN_TIME_PVP - 2 * TICKS - 2), "the ten seconds after a player fight go on, not four");
+    check(hp_in(cn, TICKS) > 0, "and end when they would have");
+
+    regen_fight(cn, co);
+    regen_carry(cn);
+    regen_reset(cn);
+    regen_arrive(cn, 0);
+    check(!hp_in(cn, REGEN_TIME - 2) && hp_in(cn, TICKS) > 0, "any other login starts with the usual wait");
 }
 
 int main(void) {

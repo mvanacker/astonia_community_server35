@@ -77,8 +77,8 @@ start_server() {
     ./chatserver &
     sleep 1
     
-    # Define areas to start
-    AREAS="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 22 23 24 25 26 28 29 30 33 36 37"
+    # Define areas to start; AS35_AREAS="1 3" starts only some, for a small test stack
+    AREAS="${AS35_AREAS:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 22 23 24 25 26 28 29 30 33 36 37}"
     
     # Start all area servers (no -d flag, run in background with &)
     for area in $AREAS; do
