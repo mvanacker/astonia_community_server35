@@ -17,6 +17,7 @@
 #include "classfight.h"
 #include "terrain.h"
 #include "tool.h"
+#include "lootshare.h"
 #include "log.h"
 #include "skill.h"
 #include "light.h"
@@ -475,7 +476,7 @@ struct it_temp {
     struct item item;
 } *it_temp;
 
-#define MAXRANDITEM 10
+#define MAXRANDITEM MAXLOOTRAND
 
 struct ch_temp {
     char name[80];
@@ -894,6 +895,33 @@ int create_item_nr(int tmp) {
     return n;
 }
 
+// Another item just like in, belonging to nobody yet. 0: MAXITEM reached.
+int copy_item(int in) {
+    int n;
+
+    if (!(n = alloc_item())) return 0;
+
+    it[n] = it[in];
+    it[n].serial = serin++;
+    it[n].x = it[n].y = it[n].carried = it[n].contained = it[n].content = 0;
+
+    if (it[n].driver) call_item(it[n].driver, n, 0, ticker + 1);
+
+    return n;
+}
+
+const struct item *item_template(int tmp) {
+    return &it_temp[tmp].item;
+}
+
+// What monsters of template tmp may carry, and how likely (lootshare.c).
+void char_loot_table(int tmp, struct loot_table *t) {
+    memcpy(t->item, ch_temp[tmp].rand_item, sizeof(t->item));
+    memcpy(t->prob, ch_temp[tmp].rand_prob, sizeof(t->prob));
+    t->special_prob = ch_temp[tmp].special_prob;
+    t->special_str = ch_temp[tmp].special_str;
+}
+
 int create_item(char *name) {
     int tmp;
 
@@ -967,6 +995,7 @@ int create_char_nr(int ctmp, int tmpa) {
             }
             ch[n].item[m] = in;
             it[in].carried = n;
+            loot_mark(in, n, LOOT_FIXED, itmp);
         }
     }
     for (m = 0; m < MAXRANDITEM; m++) {
@@ -977,6 +1006,7 @@ int create_char_nr(int ctmp, int tmpa) {
                 if (f < INVENTORYSIZE) {
                     ch[n].item[f] = in;
                     it[in].carried = n;
+                    loot_mark(in, n, LOOT_ROLLED, itmp);
                 } else {
                     elog("carrying capacity exceeded");
                     free_item(in);
@@ -992,6 +1022,7 @@ int create_char_nr(int ctmp, int tmpa) {
             if (f < INVENTORYSIZE) {
                 ch[n].item[f] = in;
                 it[in].carried = n;
+                loot_mark(in, n, LOOT_SPECIAL, 0);
             } else {
                 elog("carrying capacity exceeded");
                 free_item(in);
