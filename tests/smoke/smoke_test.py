@@ -1508,14 +1508,27 @@ def recovery():
     logout(g)
 
 
+def not_floor(area, name, spots):
+    """Those of the spots where nobody can stand by the zone file: a wall, or
+    something lies there. /goto then needs luck to find room beside it."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "zones", str(area), name)
+    with open(path, encoding="latin-1") as f:
+        fields = {part.split('"', 1)[0]: part.splitlines()[1:] for part in f.read().split('field="')[1:]}
+    free = lambda lines: lines is not None and not any(line.strip() == "flag=MF_MOVEBLOCK" or line.startswith("it=") for line in lines)
+    return [spot for spot in spots if not free(fields.get("%d,%d" % spot))]
+
+
 def demon_kinds():
     """The kinds of demons in the earth pentagrams (src/demonkind.h): old
     clients see 3.5's demon, a client that says so the three kinds; a big one
     announces its heavy blow, and a caster's fireball hurts from a distance."""
     small, big, caster = 700, 701, 702
-    # beside some pentagrams of level 2 (demons of level 9 and 10), zones/4/pents.map
-    spots = [(92, 12), (109, 12), (66, 15), (76, 15), (107, 17), (67, 18), (121, 18), (82, 19), (92, 24), (101, 24), (107, 25), (116, 25), (74, 28), (81, 30),
-             (101, 30), (112, 31), (106, 36), (70, 37), (94, 38), (87, 41), (100, 42), (119, 44), (64, 46), (71, 46), (117, 49), (72, 50), (89, 51), (110, 55)]
+    # floor beside some pentagrams of level 2 (demons of level 9 and 10), zones/4/pents.map
+    spots = [(92, 11), (109, 11), (67, 15), (77, 15), (107, 18), (67, 17), (122, 18), (82, 18), (91, 24), (100, 24), (107, 24), (115, 25), (74, 29), (82, 30),
+             (101, 31), (113, 31), (105, 36), (70, 38), (95, 38), (87, 40), (100, 41), (119, 43), (65, 46), (71, 47), (118, 49), (72, 49), (89, 52), (110, 56)]
+    blocked = not_floor(4, "pents.map", spots)
+    if not check(not blocked, "every spot of this test is free floor, no wall and no pentagram (not: %r)" % blocked):
+        return
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
