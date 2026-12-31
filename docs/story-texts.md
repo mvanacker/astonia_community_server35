@@ -199,3 +199,9 @@ The bookcases show a random book at each look (src/exkordon.c, `bookcase()`). Th
 > The pamphlet of a brotherhood so secret that it had to be printed twice.
 
 Checked for the story books: no diary in src/book.c has a later date than day 177 of the year 103; "Ishtar was here to teach us" (Kelly, src/aston.c); the plaque has the signatures of all emperors (Kelly).
+
+## Other lines
+
+**Arkhata: the clerk in the fortress**, after "Thou hast failed me", so that the quest can be tried again (src/arkhata.c)
+
+> But the next transport leaves in two days, and the notes for that one are gone as well.

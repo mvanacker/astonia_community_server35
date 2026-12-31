@@ -32,6 +32,7 @@
 #define EXT_SV_RECOVERY 11 // destroyed items that can be taken back (recovery.h)
 #define EXT_SV_PARTY 10 // the party: members, their state, invitations (party.h)
 #define EXT_SV_LOOTSHARE 12 // bodies with loot for each member of the party (lootshare.h, sent by looting.c)
+#define EXT_SV_CLASS 15 // class picks and the skills that came with them (classpick.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
@@ -41,6 +42,7 @@
 #define EXT_CL_RECOVERY 6 // list, take back or describe destroyed items (recovery.h)
 #define EXT_CL_KINDS 7 // the client can draw the kinds of demons (demonkind.h)
 #define EXT_CL_AREA 8 // on a view of the next area: where the player is (preconnect.h)
+#define EXT_CL_CLASS 12 // class picks and the skills that came with them (classpick.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below
 // protocol 4. Returns 1 if sent.
