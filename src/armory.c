@@ -239,8 +239,10 @@ static int count(int clan, int serial) {
 // this. in_transaction is the connection it began on: when it was lost, so
 // was the save.
 static unsigned long in_transaction;
+static int failures_before; // db_failures when it began
 
 static void db_begin(void) {
+    failures_before = db_failures;
     in_transaction = db_do("start transaction") < 0 ? 0 : mysql_thread_id(&mysql);
 }
 
@@ -257,20 +259,19 @@ static void db_give(int cID, int clan, int serial, const char *blob) {
     in = original;
     armory_keep(&in);
 
-    if (in_transaction && mysql_thread_id(&mysql) == in_transaction) {
+    if (in_transaction && mysql_thread_id(&mysql) == in_transaction && db_failures == failures_before) {
         if ((full = count(clan, serial) >= ARMORY_SIZE)) { // somebody was faster: like with a body, the grave keeper keeps it for the owner
             original.x = original.y = original.carried = original.contained = 0;
             res = db_do("insert into graves (cID,created,save_version,item) values (%d,%d,%d,x'%s')", cID, (int)time(NULL), SAVE_VERSION, hex(buf, &original));
         } else res = db_do("insert into clan_armory (clan,clan_serial,donor,donated,save_version,item) values (%d,%d,%d,%d,%d,x'%s')", clan, serial, cID, (int)time(NULL), SAVE_VERSION, hex(buf, &in));
         if (res == 1) nr = mysql_insert_id(&mysql);
     }
+    // From here on the item goes back only if the clan surely doesn't have it: rather lost, with a line in the log, than doubled.
     if (res == 1 && mysql_thread_id(&mysql) != in_transaction) { // connection lost during the insert: it went in alone, take it out again
-        db_do("delete from %s where ID=%d", full ? "graves" : "clan_armory", nr);
-        res = -1;
-    }
-    if (res == 1) {
+        if (db_do("delete from %s where ID=%d", full ? "graves" : "clan_armory", nr) == 1) res = -1;
+    } else if (res == 1) {
         db_do("commit");
-        if (mysql_thread_id(&mysql) != in_transaction && db_int(0, "select count(*) from %s where ID=%d", full ? "graves" : "clan_armory", nr) != 1) res = -1;
+        if (db_int(1, "select count(*) from %s where ID=%d", full ? "graves" : "clan_armory", nr) == 0) res = -1;
     } else db_do("rollback");
     in_transaction = 0;
 
@@ -481,7 +482,7 @@ static void give(int cn, int in) {
 static void act_on(struct note *nt) {
     struct depot_ppd *depot;
     char blob[sizeof(struct item) * 2 + 1], text[20];
-    int cn, n, in;
+    int cn, n, in, slot;
 
     if (nt->type == NOTE_ANNOUNCE) {
         snprintf(text, sizeof(text), "%d", nt->cID);
@@ -500,17 +501,20 @@ static void act_on(struct note *nt) {
         break;
 
     case NOTE_LENT:
-        for (n = 30; n < INVENTORYSIZE && ch[cn].item[n]; n++);
-        if (n == INVENTORYSIZE || (ch[cn].flags & CF_DEAD) || !(in = alloc_item())) {
+        for (slot = 30; slot < INVENTORYSIZE && ch[cn].item[slot]; slot++);
+        if (slot == INVENTORYSIZE || (ch[cn].flags & CF_DEAD) || !(in = alloc_item())) {
             queue('F', cn, nt->nr, nt->loan, 0, NULL);
             log_char(cn, LOG_SYSTEM, 0, "You have no room for it in your backpack.");
             break;
+        }
+        for (n = 0; n <= INVENTORYSIZE; n++) { // the copy of an older loan
+            if (slot_of(cn, n) && it[slot_of(cn, n)].armory == nt->nr) remove_copy(cn, slot_of(cn, n));
         }
         it[in] = nt->item;
         armory_lend(it + in, nt->nr, nt->loan, ch[cn].sID);
         it[in].serial = serin++;
         it[in].carried = cn;
-        ch[cn].item[n] = in;
+        ch[cn].item[slot] = in;
         ch[cn].flags |= CF_ITEMS;
         dlog(cn, in, "borrowed #%u (loan %u) from clan %d", nt->nr, nt->loan, get_char_clan(cn));
         tel("borrow", "id=%d lvl=%d clan=%d nr=%u need=%d", ch[cn].ID, ch[cn].level, get_char_clan(cn), nt->nr, it[in].min_level);

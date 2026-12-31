@@ -21,7 +21,7 @@ The table `clan_armory` is the truth, and the clan's item never leaves it. The b
 
 Lending is one conditional `update` in the database, so two members in two areas can't both get the item.
 
-Giving is the only step that moves an item from a character to the table. The save of the character without the item and the new row are one transaction. If the connection breaks in between, both are undone and the player gets the item back. If the clan's last place was just taken, the grave keeper puts it into the owner's depot at the next login.
+Giving is the only step that moves an item from a character to the table. The save of the character without the item and the new row are one transaction. If the save fails or the connection breaks, both are undone and the player gets the item back; if it is not certain that the clan did not get it, it stays away and the log has it (rather lost than doubled). If the clan's last place was just taken, the grave keeper puts it into the owner's depot at the next login.
 
 ## Open
 

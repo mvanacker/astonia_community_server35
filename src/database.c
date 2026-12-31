@@ -1120,6 +1120,8 @@ static void spec_log(unsigned char *src) {
     printf("Query: %s\n", buf);
 }
 
+int db_failures; // queued writes that did not happen, for armory.c
+
 static void db_thread_sub(void) {
     int type;
     char *opt1, *opt2;
@@ -1143,7 +1145,8 @@ static void db_thread_sub(void) {
         case DT_QUERY:
             if (mysql_query_con(&mysql, opt1)) {
                 elog("Failed to create %s entry query=\"%60.60s\": Error: %s (%d)", opt2, opt1, mysql_error(&mysql), mysql_errno(&mysql));
-            }
+                db_failures++;
+            } else if (mysql_affected_rows(&mysql) == 0 && opt2 && !strcmp(opt2, "save_char")) db_failures++; // he isn't in this area any more
             if (mysql_affected_rows(&mysql) == 0) {
                 if (strncmp(opt1, "insert ignore", 13)) {
                     elog("(%20.20s) affected %llu rows", opt1, mysql_affected_rows(&mysql));

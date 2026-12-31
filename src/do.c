@@ -1323,6 +1323,11 @@ int container(int cn, int pos, int flag, int fast) {
             error = ERR_QUESTITEM;
             return 0;
         }
+        if (it[in2].armory) {
+            log_char(cn, LOG_SYSTEM, 0, "The %s belongs to your clan's armory.", it[in2].name);
+            error = ERR_ACCESS_DENIED;
+            return 0;
+        }
 
         in = con[ct].item[pos];
 
