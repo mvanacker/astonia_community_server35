@@ -1,0 +1,11 @@
+essence:
+name="Demon Essence"
+description="1 Demon Essence."
+sprite=59772
+value=1000
+flag=IF_TAKE
+flag=IF_USE
+driver=160
+arg="01000000"          # how many
+ID=14000001             # Astonia 4, ID 1
+;
