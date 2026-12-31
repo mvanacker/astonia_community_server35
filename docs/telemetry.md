@@ -21,6 +21,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
 | `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |
+| `lord` | the demon lord after a mission (missionlord.c) | `what`: `came`, `slain`, `lost` (the kill was not the hunted's), `won` (the hunted died or was saved), `left` (`why`). `id lvl` of the hunted, `dense` (came in dense pents), `demon` his level, `count` of the mission, `hp`, `secs` the fight took; for `slain` also `exp pts pay stones essence`, `hits misses` of his marked attacks, `party` |
 | `gold` | every 5 minutes and at a shutdown, one line per source and band of levels that moved gold for good | `src`, `lvl` (first level of the band: 20 is 20 to 29), `n` (how often), `in out` (silver that came into purses and left them) |
 | `biggold` | a single sum of 1,000G or more, at once (it is in the sums too) | `id lvl src amount` (silver, negative: paid) |
 | `item` | an item worth 100G or more comes into the game or leaves it | `id lvl src`, `act` (new or gone), `value` (silver), `item` (its ID), `name` |

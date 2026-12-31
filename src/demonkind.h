@@ -25,7 +25,8 @@
 #define DEMONKIND_BIG 2
 #define DEMONKIND_CASTER 3
 #define DEMONKIND_ICE 4 // the ice pentagrams' caster: 3.5's ice demon with Freeze, Lightning and Warcry
-#define DEMONKINDS 5
+#define DEMONKIND_LORD 5 // the lord at the end of a governor's mission (missionlord.c), called by no pentagram
+#define DEMONKINDS 6
 
 #define DEMONKIND_GROUP 5 // most demons one pentagram calls
 
