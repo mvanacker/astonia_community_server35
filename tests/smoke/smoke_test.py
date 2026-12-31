@@ -650,6 +650,158 @@ def looting(g):
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     next_body(g, fight, switches)
     g.say("/immortal")
+def free_slot(c):
+    return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items)
+
+
+def drop_beside(c, others=()):
+    """Drops the item on the cursor onto a free tile next to c, returns which one or None."""
+    for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        x, y = c.x + dx, c.y + dy
+        t = c.tile(x, y) or {}
+        if not t.get("gsprite") or t["isprite"] or t["cn"]:
+            continue
+        c.drop(x, y)
+        end = time.time() + 3
+        while time.time() < end:
+            for o in (c, *others):
+                o.pump(0.03)
+            if c.citem is None:
+                return x, y
+    return None
+
+
+def binding():
+    """Gear bound to an account (src/bond.c, docs/binding.md): a ring goes
+    from hand to hand until Fighttest enhances it. From then on another
+    player can't be given it, can't pick it up and can't wear it, while
+    another character of the same account can."""
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(0.5)
+        return c
+
+    god, a, alt, other = everybody = [enter(n) for n in ("Godtest", "Fighttest", "Healtest", "Othertest")]
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in everybody:
+                if c.connected:
+                    c.pump(0.03)
+            if cond():
+                return True
+        return bool(cond())
+
+    def said(c, words, since=0):
+        return until(lambda: any(words in t for t in c.text[since:]), 5)
+
+    def give(giver, taker, name, works=True):
+        until(lambda: giver.find_character(name), 5)
+        who = giver.find_character(name)
+        if not who:
+            return False
+        giver.give(who["cn"])
+        if not works:
+            until(lambda: False, 3)
+            return giver.citem is not None and taker.citem is None
+        return until(lambda: giver.citem is None and taker.citem is not None)
+
+    def blue(c, x, y):  # where one can log out; walks only from standing still
+        until(lambda: False, 1.0)
+        c.move(x, y)
+        return until(lambda: (c.x, c.y) == (x, y))
+
+    def leave(c):
+        c.say("/logout")
+        until(lambda: not c.connected or c.exit_reason is not None)
+        c.close()
+        time.sleep(1.0)
+
+    # all in one place, whatever they did before
+    for n, c in enumerate(everybody):
+        god.say("/summon %s" % ("Fighttest", "Healtest", "Othertest")[n - 1] if n else "/goto 126 182 1")
+        until(lambda: False, 1.0)
+    for c in everybody:
+        if c.citem:
+            c.swap(free_slot(c))
+    until(lambda: all(c.citem is None for c in everybody))
+
+    god.say("/create plain_gold_ring")
+    until(lambda: god.citem is not None)
+    n = len(god.text)
+    god.say("/itemmod 0 Strength 2")
+    said(god, "Base Value", n)
+    check(give(god, a, "Fighttest"), "an unbound ring can be given away")
+    check(give(a, other, "Othertest") and give(other, a, "Fighttest"), "to another player and back")
+
+    # the orb: the first use only tells what will happen
+    ring = free_slot(a)
+    a.swap(ring)
+    until(lambda: a.citem is None)
+    god.say("/create orb100000")
+    until(lambda: god.citem is not None)
+    check(give(god, a, "Fighttest"), "gets an orb")
+    orb = free_slot(a)
+    a.swap(orb)
+    until(lambda: a.citem is None)
+    a.swap(ring)
+    until(lambda: a.citem is not None)
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "will bind the", n) and not any("Strength +3" in t for t in a.text[n:]), "the orb asks before it binds (%r)" % a.text[n:])
+    check(give(a, other, "Othertest") and give(other, a, "Fighttest"), "having been asked binds nothing")
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "Strength +3", n) and said(a, "Bound to your account", n), "used again it enhances and binds (%r)" % a.text[n:])
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "Strength +4", n) and not any("will bind" in t for t in a.text[n:]), "the next time it doesn't ask")
+
+    n = len(a.text)
+    check(give(a, other, "Othertest", works=False) and said(a, "is bound to your account", n), "it can't be given to another player any more (%r)" % a.text[n:])
+    check(give(a, alt, "Healtest") and give(alt, a, "Fighttest"), "but to one's own character and back")
+
+    # on the ground, between them
+    until(lambda: False, 1.0)
+    at = drop_beside(a, (god, alt, other))
+    if not check(at, "it can be dropped (from %s)" % ((a.x, a.y),)):
+        return
+    x, y = at
+    until(lambda: False, 1.0)
+    n = len(other.text)
+    other.take(x, y)
+    check(said(other, "is bound to another account", n) and other.citem is None, "another player can't pick it up (%r)" % other.text[n:])
+    alt.take(x, y)
+    check(until(lambda: alt.citem is not None), "one's own character can")
+    slot = free_slot(alt)
+    alt.swap(slot)
+    until(lambda: alt.citem is None)
+    blue(alt, 125, 178)
+    leave(alt)
+    alt = everybody[2] = enter("Healtest")
+    n = len(alt.text)
+    alt.look_inv(slot)
+    check(said(alt, "Strength +4", n) and said(alt, "Bound to your account", n), "after a new login it is still bound (%r)" % alt.text[n:])
+
+    # staff can put things right
+    alt.swap(slot)
+    until(lambda: alt.citem is not None)
+    check(give(alt, god, "Godtest") and give(god, other, "Othertest"), "a god can hand it to another account")
+    slot = free_slot(other)
+    other.swap(slot)
+    until(lambda: other.citem is None)
+    n = len(other.text)
+    other.look_inv(slot)
+    check(said(other, "Bound to your account", n), "which it is bound to then (%r)" % other.text[n:])
+
+    for c, x, y in ((god, 127, 180), (a, 127, 178), (alt, 125, 178), (other, 125, 180)):
+        blue(c, x, y)
+    for c in everybody:
+        leave(c)
+
+
 def parties():
     """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
     a kill with a member who does nothing but stand there, talk, change area,
@@ -733,7 +885,7 @@ def parties():
         god.say("/summon Fighttest")
         until(lambda: False, 1.0)
         god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
-        until(lambda: (god.x, god.y) == (126, 179))
+        until(lambda: abs(god.x - 126) + abs(god.y - 179) <= 3)  # somebody may stand there
         exp = {c: c.exp for c in everybody}
         wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
         if wolf:
@@ -1383,14 +1535,27 @@ def recovery():
     logout(g)
 
 
+def not_floor(area, name, spots):
+    """Those of the spots where nobody can stand by the zone file: a wall, or
+    something lies there. /goto then needs luck to find room beside it."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "zones", str(area), name)
+    with open(path, encoding="latin-1") as f:
+        fields = {part.split('"', 1)[0]: part.splitlines()[1:] for part in f.read().split('field="')[1:]}
+    free = lambda lines: lines is not None and not any(line.strip() == "flag=MF_MOVEBLOCK" or line.startswith("it=") for line in lines)
+    return [spot for spot in spots if not free(fields.get("%d,%d" % spot))]
+
+
 def demon_kinds():
     """The kinds of demons in the earth pentagrams (src/demonkind.h): old
     clients see 3.5's demon, a client that says so the three kinds; a big one
     announces its heavy blow, and a caster's fireball hurts from a distance."""
     small, big, caster = 700, 701, 702
-    # beside some pentagrams of level 2 (demons of level 9 and 10), zones/4/pents.map
-    spots = [(92, 12), (109, 12), (66, 15), (76, 15), (107, 17), (67, 18), (121, 18), (82, 19), (92, 24), (101, 24), (107, 25), (116, 25), (74, 28), (81, 30),
-             (101, 30), (112, 31), (106, 36), (70, 37), (94, 38), (87, 41), (100, 42), (119, 44), (64, 46), (71, 46), (117, 49), (72, 50), (89, 51), (110, 55)]
+    # floor beside some pentagrams of level 2 (demons of level 9 and 10), zones/4/pents.map
+    spots = [(92, 11), (109, 11), (67, 15), (77, 15), (107, 18), (67, 17), (122, 18), (82, 18), (91, 24), (100, 24), (107, 24), (115, 25), (74, 29), (82, 30),
+             (101, 31), (113, 31), (105, 36), (70, 38), (95, 38), (87, 40), (100, 41), (119, 43), (65, 46), (71, 47), (118, 49), (72, 49), (89, 52), (110, 56)]
+    blocked = not_floor(4, "pents.map", spots)
+    if not check(not blocked, "every spot of this test is free floor, no wall and no pentagram (not: %r)" % blocked):
+        return
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
@@ -2193,6 +2358,7 @@ def main():
     dialogue()
     dialogues_elsewhere()
     recovery()
+    binding()
     parties()
     party_missions()
     group_loot()

@@ -52,6 +52,7 @@
 #include "club.h"
 #include "btrace.h"
 #include "spell.h"
+#include "bond.h"
 
 int _get_complexity_cost(struct item *in);
 
@@ -297,6 +298,7 @@ int check_requirements(int cn, int in) {
     if ((it[in].needs_class & 8) && !(ch[cn].flags & CF_ARCH)) return 0;
 
     if ((it[in].flags & IF_BONDWEAR) && it[in].ownerID != ch[cn].ID) return 0;
+    if (!bond_mine(cn, in)) return 0;
 
     return 1;
 }
@@ -406,6 +408,10 @@ int can_carry(int cn, int in, int quiet) {
     }
 
     if ((it[in].flags & IF_BONDTAKE) && it[in].ownerID != ch[cn].ID) return 0;
+    if (!bond_mine(cn, in)) {
+        if (!quiet) log_char(cn, LOG_SYSTEM, 0, "The %s is bound to another account.", it[in].name);
+        return 0;
+    }
 
     return 1;
 }
@@ -793,6 +799,11 @@ int look_item(int cn, struct item *in, int slot) {
 
     if (in->flags & IF_BONDTAKE) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can take it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
     if (in->flags & IF_BONDWEAR) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can wear it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
+
+    if (in->flags & IF_BONDACCOUNT) {
+        if (bond_allows(in, ch[cn].sID)) log_char(cn, LOG_SYSTEM, 0, "Bound to your account: only your own characters can use it.");
+        else log_char(cn, LOG_SYSTEM, 0, "Bound to another account.");
+    }
 
     if (in->flags & IF_QUEST) log_char(cn, LOG_SYSTEM, 0, "This is a quest item. You cannot drop it or give it away.");
     if (in->flags & IF_NOENHANCE) log_char(cn, LOG_SYSTEM, 0, "This item resists magic, so you cannot enhance it using orbs or shrines.");
