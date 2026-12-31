@@ -9,6 +9,7 @@
 #include "create.h"
 #include "mem.h"
 #include "container.h"
+#include "exchange.h"
 
 struct container *con;
 
@@ -47,6 +48,7 @@ void free_container(int ct) {
         return;
     }
 
+    exchange_forget_body(ct);
     con[ct].cn = 0;
     con[ct].in = 0;
 
@@ -95,6 +97,8 @@ int destroy_item_container(int in) {
         elog("destroy_item_container(): trying to destroy already erased container %d", ct);
         return 0;
     }
+
+    exchange_bury(ct); // a player's things are kept for him, not destroyed
 
     for (n = 0; n < CONTAINERSIZE; n++) {
         if ((in2 = con[ct].item[n])) {
@@ -168,6 +172,7 @@ int remove_item_container(int in) {
     if (n == CONTAINERSIZE) return 0;
 
     con[ct].item[n] = 0;
+    exchange_left_body(ct, in);
     it[in].contained = 0;
 
     return 1;

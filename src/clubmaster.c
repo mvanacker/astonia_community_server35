@@ -23,6 +23,7 @@
 #include "database.h"
 #include "club.h"
 #include "econ.h"
+#include "exchange.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -391,6 +392,7 @@ void clubmaster_driver(int cn, int ret, int lastact) {
                             take_money_for(co, val, ECON_CLAN);
                             quiet_say(cn, "You have deposited %dG, for a total of %dG, %s.", val / 100, club[n].money / 100, ch[co].name);
                             dlog(co, 0, "Deposited %dG into club %d, for a new total of %dG", val / 100, n, club[n].money / 100);
+                            exchange_club(co, n);
                             db_update_club(n);
                         } else quiet_say(cn, "You do not have that much gold, %s.", ch[co].name);
                     }
@@ -406,6 +408,7 @@ void clubmaster_driver(int cn, int ret, int lastact) {
                             give_money_from(co, val, "club withdrawal", ECON_CLAN);
                             quiet_say(cn, "You have withdrawn %dG, money left in club %dG, %s.", val / 100, club[n].money / 100, ch[co].name);
                             dlog(co, 0, "Withdrew %dG from club %d, for a new total of %dG", val / 100, n, club[n].money / 100);
+                            exchange_club(co, n);
                             db_update_club(n);
                         } else quiet_say(cn, "The club does not have that much gold, %s.", ch[co].name);
                     }

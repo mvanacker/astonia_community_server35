@@ -42,6 +42,7 @@
 #include "skill.h"
 #include "respec.h"
 #include "dialogue.h"
+#include "exchange.h"
 
 // char_dist(): a straight tile counts 2, a diagonal one 3
 #define OPEN_DIST 10 // 5 straight tiles, most NPCs don't talk to anyone further away
@@ -437,6 +438,7 @@ static int hand_over(struct dlg_session *s) {
     if (s->item == IID_ALCHEMY_INGREDIENT) s->refused |= 1 << (it[in].drdata[0] & 31); // offer it once
 
     ch[cn].flags |= CF_ITEMS;
+    exchange_left(cn, in);
     ch[npc].citem = in;
     ch[npc].flags |= CF_ITEMS;
     it[in].carried = npc;

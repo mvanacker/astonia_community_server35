@@ -43,6 +43,7 @@
 #include "note.h"
 #include "preconnect.h"
 #include "econ.h"
+#include "exchange.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -2839,6 +2840,8 @@ struct trader_data {
     int memcleartimer;
 
     int s1ID, s2ID;
+
+    int deal1, deal2; // what I hold for each, saved with him (exchange.h)
 };
 
 int find_char_byname(char *name) {
@@ -2868,23 +2871,44 @@ int is_gk_room(int cn) {
     return 0;
 }
 
+// Give c2 what one side gave, 0: he has left. Returns with what doesn't reach him.
+static void hand_out(int deal, int c2, int *itm, int *cnt) {
+    int in, n = 0;
+
+    while (n < *cnt) {
+        in = itm[n];
+        it[in].flags &= ~IF_VOID;
+        if (!c2 || is_gk_room(c2) || !give_char_item(c2, in)) {
+            n++;
+            continue;
+        }
+        dlog(c2, in, "was given from trader");
+        memmove(itm + n, itm + n + 1, sizeof(int) * (--*cnt - n));
+        exchange_take(deal, c2, itm, *cnt);
+    }
+}
+
+// the grave keeper has them
+static void clear_up(int *deal, int *itm, int *cnt, char *name) {
+    int n;
+
+    for (n = 0; n < *cnt; n++) {
+        dlog(0, itm[n], "%s: %s", name, *deal ? "trader left item to the grave keeper" : "lost item in trade");
+        destroy_item(itm[n]);
+        itm[n] = 0;
+    }
+    *deal = *cnt = 0;
+}
+
 void return_items(struct trader_data *dat, int switched) {
-    int c2, n;
+    int c2, to[2] = {0, 0}, tokens = dat->c1token || dat->c2token;
     struct depot_ppd *ppd;
 
     if (switched) c2 = find_char_byID(dat->c2ID);
     else c2 = find_char_byID(dat->c1ID);
 
-    for (n = 0; n < dat->c1cnt; n++) {
-        it[dat->c1itm[n]].flags &= ~IF_VOID;
-        if (!c2 || is_gk_room(c2) || !give_char_item(c2, dat->c1itm[n])) {
-            if (switched) dlog(0, dat->c1itm[n], "%s: lost item in trade", dat->c2name);
-            else dlog(0, dat->c1itm[n], "%s: lost item in trade", dat->c1name);
-            destroy_item(dat->c1itm[n]);
-        } else dlog(c2, dat->c1itm[n], "was given from trader");
-        dat->c1itm[n] = 0;
-    }
-    dat->c1cnt = 0;
+    if (c2) to[0] = c2;
+    hand_out(dat->deal1, c2, dat->c1itm, &dat->c1cnt);
 
     if (dat->c1token) {
         if (c2 && (ppd = set_data(c2, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) && ppd->loaded) {
@@ -2902,7 +2926,6 @@ void return_items(struct trader_data *dat, int switched) {
             }
 
             ppd->changes++;
-            save_char(c2, 0);
         } else {
             if (switched) elog("%s: lost %d payment tokens in trade", dat->c2name, dat->c1token);
             else elog("%s: lost %d payment tokens in trade", dat->c1name, dat->c1token);
@@ -2913,16 +2936,8 @@ void return_items(struct trader_data *dat, int switched) {
     if (switched) c2 = find_char_byID(dat->c1ID);
     else c2 = find_char_byID(dat->c2ID);
 
-    for (n = 0; n < dat->c2cnt; n++) {
-        it[dat->c2itm[n]].flags &= ~IF_VOID;
-        if (!c2 || is_gk_room(c2) || !give_char_item(c2, dat->c2itm[n])) {
-            if (switched) dlog(0, dat->c2itm[n], "%s: lost item in trade", dat->c1name);
-            else dlog(0, dat->c2itm[n], "%s: lost item in trade", dat->c2name);
-            destroy_item(dat->c2itm[n]);
-        } else dlog(c2, dat->c2itm[n], "was given from trader");
-        dat->c2itm[n] = 0;
-    }
-    dat->c2cnt = 0;
+    if (c2) to[1] = c2;
+    hand_out(dat->deal2, c2, dat->c2itm, &dat->c2cnt);
 
     if (dat->c2token) {
         if (c2 && (ppd = set_data(c2, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) && ppd->loaded) {
@@ -2939,13 +2954,20 @@ void return_items(struct trader_data *dat, int switched) {
             }
 
             ppd->changes++;
-            save_char(c2, 0);
         } else {
             if (switched) elog("%s: lost %d payment tokens in trade", dat->c1name, dat->c2token);
             else elog("%s: lost %d payment tokens in trade", dat->c2name, dat->c2token);
         }
         dat->c2token = 0;
     }
+
+    // both sides of the deal in one save
+    if (switched) exchange(to[0], to[1]);
+    exchange_end(dat->deal1, switched ? dat->c2ID : dat->c1ID, dat->deal2, switched ? dat->c1ID : dat->c2ID);
+    if (tokens && to[0]) save_char(to[0], 0);
+    if (tokens && to[1]) save_char(to[1], 0);
+    clear_up(&dat->deal1, dat->c1itm, &dat->c1cnt, switched ? dat->c2name : dat->c1name);
+    clear_up(&dat->deal2, dat->c2itm, &dat->c2cnt, switched ? dat->c1name : dat->c2name);
 }
 
 void trader_driver(int cn, int ret, int lastact) {
@@ -3211,6 +3233,7 @@ void trader_driver(int cn, int ret, int lastact) {
                 } else {
                     dat->c1itm[dat->c1cnt++] = ch[cn].citem;
                     it[ch[cn].citem].flags |= IF_VOID;
+                    dat->deal1 = exchange_hold(dat->deal1, co, dat->c1itm, dat->c1cnt);
                     c2 = find_char_byID(dat->c2ID);
                     if (c2) {
                         log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);
@@ -3229,6 +3252,7 @@ void trader_driver(int cn, int ret, int lastact) {
                 } else {
                     dat->c2itm[dat->c2cnt++] = ch[cn].citem;
                     it[ch[cn].citem].flags |= IF_VOID;
+                    dat->deal2 = exchange_hold(dat->deal2, co, dat->c2itm, dat->c2cnt);
                     c2 = find_char_byID(dat->c1ID);
                     if (c2) {
                         log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);

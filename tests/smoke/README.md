@@ -2,7 +2,7 @@
 
 One end-to-end test of the whole server: it builds the Docker image, starts all 30 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
 
-It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). It finishes by checking that no area server crashed.
+It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). At the end one player gives another gold and a sword and logs out, the area server is killed and started again, and both must have exactly what they had (`crash()`). It finishes by checking that all area servers are running.
 
 Run it from anywhere (needs Docker and Python 3):
 

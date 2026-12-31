@@ -14,6 +14,8 @@
 
 #include "server.h"
 #define GRAVES_TABLE "create table if not exists graves (ID int not null auto_increment, cID int not null, created int not null, save_version int not null, item blob not null, primary key (ID), key cID (cID))"
+#define GRAVES_COLUMNS "alter table graves add column if not exists area int not null default 0, add column if not exists mirror int not null default 0, add column if not exists keep int not null default 0, add key if not exists place (area,mirror,keep)"
+#define LAST_SAVE_TABLE "create table if not exists last_save (area int not null, mirror int not null, nr bigint unsigned not null, primary key (area,mirror)) engine=InnoDB"
 #include "mirror.h"
 #include "save.h"
 #include "log.h"
@@ -46,6 +48,7 @@
 #include "preconnect.h"
 #include "regen.h"
 #include "party.h"
+#include "exchange.h"
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
@@ -82,6 +85,7 @@
 #define DT_LOADDEPOT 26
 #define DT_PRECONNECT 27 // Astonia 4: area pre-connect passes (preconnect.c)
 #define DT_PARTY 28 // Astonia 4: parties (party.c)
+#define DT_SAVE 29 // Astonia 4: a batch, everything in one transaction (exchange.c)
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -232,6 +236,33 @@ static void wait_db_thread(void) {
          save_char_cnt, save_area_cnt, exit_char_cnt, save_subscriber_cnt, save_char_mirror_cnt, load_char_cnt);
 }
 
+// saves are transactions, which only InnoDB tables have (MariaDB's default)
+static int need_transactions(void) {
+    static const char *const table[] = {"chars", "depot", "graves", "clans", "clubs", "last_save"};
+    char query[256];
+    MYSQL_RES *result;
+    int n, cnt;
+
+    for (n = 0; n < ARRAYSIZE(table); n++) {
+        snprintf(query, sizeof(query), "select engine from information_schema.tables where table_schema=database() and table_name='%s' and engine<>'InnoDB'", table[n]);
+        if (mysql_query(&mysql, query) || !(result = mysql_store_result(&mysql))) {
+            elog("Could not read the engine of table %s: Error: %s (%d)", table[n], mysql_error(&mysql), mysql_errno(&mysql));
+            return 0;
+        }
+        cnt = mysql_num_rows(result);
+        mysql_free_result(result);
+        if (!cnt) continue;
+
+        xlog("converting table %s to InnoDB", table[n]);
+        snprintf(query, sizeof(query), "alter table %s engine=InnoDB", table[n]);
+        if (mysql_query(&mysql, query)) {
+            elog("Could not convert table %s: Error: %s (%d)", table[n], mysql_error(&mysql), mysql_errno(&mysql));
+            return 0;
+        }
+    }
+    return 1;
+}
+
 // start connection to database and initialise database if needed
 int init_database(void) {
     char buf[1024];
@@ -281,6 +312,22 @@ int init_database(void) {
         elog("Could not create table graves: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
+    if (mysql_query(&mysql, GRAVES_COLUMNS)) { // from before bodies were saved while they lie there
+        elog("Could not add the columns of table graves: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    snprintf(buf, sizeof(buf), "update graves set area=0,mirror=0,keep=0 where area=%d and mirror=%d", areaID, areaM);
+    if (mysql_query(&mysql, buf)) {
+        elog("Could not sweep database(3): Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    if (mysql_affected_rows(&mysql)) xlog("sweep_database: the grave keeper has %lld items from before the crash", mysql_affected_rows(&mysql));
+    if (mysql_query(&mysql, LAST_SAVE_TABLE)) {
+        elog("Could not create table last_save: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    if (!need_transactions()) return 0;
+
     // one-time passes for area pre-connect views (preconnect.c)
     if (mysql_query(&mysql, PRECONNECT_TABLE)) {
         elog("Could not create table preconnect: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -314,9 +361,6 @@ int init_database(void) {
 }
 
 #define MAXDRDATA (1024 * 64)
-
-// save character cn to database
-// will mark cn as logged out if area is not zero
 
 #define COMPRESS_MAGIC 0x84736251
 
@@ -400,121 +444,103 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout) {
     return size;
 }
 
-static void spec_log(unsigned char *src);
-void save_depot(int sID, struct depot_ppd *dat, int cID, int leaving) {
-    char buf[sizeof(struct depot_ppd) * 2 + 12 + 1024];
-    char query[sizeof(struct depot_ppd) * 2 + 12 + 1024 + 160];
-    int xlen = 0;
+// ----- saving: everything that belongs together in one transaction (exchange.c) -----
+//
+// The game thread writes a batch, the database thread runs it: all of it or
+// nothing. A batch is a list of strings, each with its kind in front.
 
-    if (!dat->loaded) return;
+#define BATCH_GUARD 'g' // "<n> <query>": the query must count n rows, or nothing is written
+#define BATCH_QUERY 'q'
+#define BATCH_REFUSED 'r' // only when a guard failed
 
-    if (dat->lastsave == dat->changes) {
-        if (leaving) {
-            snprintf(query, sizeof(query), "update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", sID, areaID, areaM, cID);
-            if (!add_query(DT_QUERY, query, "save_depot", 0)) elog("Failed to update (small) depot (sID=%d) on logout", sID);
-        }
-        return;
+struct text {
+    char *buf;
+    int len, size;
+};
+
+static struct text batch, batch_chars, batch_depots;
+static int batch_char_cnt, batch_depot_cnt, batch_leaves;
+static unsigned long long batch_nr;
+static volatile int refused_cnt; // batches that were not written
+
+static void text_need(struct text *t, int len) {
+    if (t->len + len <= t->size) return;
+    t->size = (t->len + len) * 2;
+    t->buf = xrealloc(t->buf, t->size, IM_DATABASE);
+    if (!t->buf) {
+        elog("memory low in text_need!");
+        exit(1);
     }
+}
+
+static void text_add(struct text *t, const char *format, ...) __attribute__((format(printf, 2, 3)));
+static void text_add(struct text *t, const char *format, ...) {
+    va_list args;
+    int len;
+
+    text_need(t, 1024);
+    va_start(args, format);
+    len = vsnprintf(t->buf + t->len, 1024, format, args);
+    va_end(args);
+    if (len >= 1024) elog("text_add: %.40s... is too long", t->buf + t->len);
+    t->len += min(len, 1023);
+}
+
+static void text_raw(struct text *t, const void *data, int len) {
+    text_need(t, len * 2 + 1);
+    t->len += mysql_real_escape_string(&mysql, t->buf + t->len, data, len);
+}
+
+static void text_packed(struct text *t, void *data, int len) {
+    text_need(t, len * 4 + 256); // compress_escape_string() packs into twice the size, each byte may need two
+    t->len += compress_escape_string(&mysql, (unsigned char *)t->buf + t->len, data, len, NULL);
+}
+
+static void text_end(struct text *t) {
+    text_need(t, 1);
+    t->buf[t->len++] = 0;
+}
+
+void batch_begin(void) {
+    batch.len = batch_chars.len = batch_depots.len = 0;
+    batch_char_cnt = batch_depot_cnt = batch_leaves = 0;
+}
+
+static void batch_depot(int cn, struct depot_ppd *dat, int leaving) {
+    static int *seen;
+    int sID = ch[cn].sID, cID = ch[cn].ID, refused = refused_cnt, changed;
+
+    if (!seen && !(seen = xcalloc(sizeof(int) * MAXCHARS, IM_BASE))) return;
+    changed = dat->lastsave != dat->changes || seen[cn] != refused; // his last changes may have been in one of them
+
+    if (!dat->loaded || (!changed && !leaving)) return;
     dat->lastsave = dat->changes;
+    seen[cn] = refused;
 
-    compress_escape_string(&mysql, buf, (unsigned char *)dat, sizeof(struct depot_ppd), &xlen);
+    text_add(&batch_depots, "%s(ID=%d and cID=%d)", batch_depot_cnt++ ? " or " : "", sID, cID);
+    text_add(&batch, "%cupdate depot set ", BATCH_QUERY);
+    if (changed) {
+        text_add(&batch, "data='");
+        text_packed(&batch, dat, sizeof(struct depot_ppd));
+        text_add(&batch, "'%s", leaving ? "," : "");
+    }
+    if (leaving) text_add(&batch, "area=-1,mirror=-1,cID=-1");
+    text_add(&batch, " where ID=%d and area=%d and mirror=%d and cID=%d", sID, areaID, areaM, cID);
+    text_end(&batch);
 
-    if (leaving) snprintf(query, sizeof(query), "update depot set data=\"%s\",area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
-    else snprintf(query, sizeof(query), "update depot set data=\"%s\" where ID=%d and area=%d and mirror=%d and cID=%d", buf, sID, areaID, areaM, cID);
-    if (!add_query(DT_QUERY, query, "save_depot", 0)) elog("Failed to update depot (sID=%d) on logout", sID);
+    if (leaving) {
+        text_add(&batch, "%cupdate depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", BATCH_REFUSED, sID, areaID, areaM, cID);
+        text_end(&batch);
+    }
 }
 
-// The grave keeper: a player body is about to decay with items still in it.
-// Keep them in the graves table; they go to the owner's depot at the next
-// login (deliver_graves). Called from the game thread.
-void grave_store(int body) {
-    int ct, n, in, cID, cnt = 0;
-    struct item tmp;
-    char ebuf[sizeof(struct item) * 2 + 1], query[sizeof(ebuf) + 160];
-
-    if (!(it[body].flags & IF_PLAYERBODY) || !(ct = it[body].content)) return;
-    if (!(con[ct].owner & 0x80000000)) return; // owner is not a saved character
-    cID = con[ct].owner & 0x7fffffff;
-
-    for (n = 0; n < CONTAINERSIZE; n++) {
-        if (!(in = con[ct].item[n])) continue;
-        if (IDR_DONTSAVE(it[in].driver) || (it[in].flags & IF_LABITEM)) continue; // never kept, as at login
-
-        tmp = it[in];
-        tmp.x = tmp.y = tmp.carried = tmp.contained = 0;
-        mysql_real_escape_string(&mysql, ebuf, (char *)&tmp, sizeof(tmp));
-        snprintf(query, sizeof(query), "insert into graves (cID,created,save_version,item) values (%d,%d,%d,'%s')", cID, time_now, SAVE_VERSION, ebuf);
-        if (!add_query(DT_QUERY, query, "grave_store", 0)) elog("grave_store: could not queue item %s for cID %d", it[in].name, cID);
-        else cnt++;
-    }
-    if (cnt) xlog("grave keeper: kept %d items from %s for cID %d", cnt, it[body].description, cID);
-}
-
-// Move items the grave keeper kept for character cID into the depot, as
-// far as there is room. Called from the database thread at login, after
-// load_depot. Returns the number of items moved.
-static int deliver_graves(int cID, struct depot_ppd *depot) {
-    char query[128];
-    MYSQL_RES *result;
-    MYSQL_ROW row;
-    unsigned long *len;
-    struct item tmp;
-    int slot = 0, cnt = 0;
-
-    snprintf(query, sizeof(query), "select ID,item,save_version from graves where cID=%d order by ID", cID);
-    if (mysql_query_con(&mysql, query)) {
-        elog("deliver_graves: select failed: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
-        return 0;
-    }
-    if (!(result = mysql_store_result_cnt(&mysql))) return 0;
-
-    while ((row = mysql_fetch_row(result))) {
-        len = mysql_fetch_lengths(result);
-        if (!row[0] || !row[1] || !row[2] || atoi(row[2]) < SAVE_ITEM_VERSION || atoi(row[2]) > SAVE_VERSION || len[1] != sizeof(struct item)) {
-            elog("deliver_graves: cannot read grave item %s for cID %d (version %s), kept", row[0] ? row[0] : "?", cID, row[2] ? row[2] : "?");
-            continue;
-        }
-        memcpy(&tmp, row[1], sizeof(tmp));
-
-        if (!(tmp.flags & IF_MONEY)) {
-            while (slot < MAXDEPOT && depot->itm[slot].flags) slot++;
-            if (slot >= MAXDEPOT) break; // depot full, the rest waits for the next login
-        }
-
-        snprintf(query, sizeof(query), "delete from graves where ID=%d", atoi(row[0]));
-        if (mysql_query_con(&mysql, query)) {
-            elog("deliver_graves: delete failed: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
-            break;
-        }
-
-        if (tmp.flags & IF_MONEY) depot->gold += tmp.value;
-        else depot->itm[slot] = tmp;
-        cnt++;
-    }
-    mysql_free_result_cnt(result);
-
-    if (cnt) {
-        depot->grave_items += cnt;
-        depot->changes++;
-    }
-    return cnt;
-}
-
-// save character cn to database
-// will mark cn as logged out if area is not zero
-int save_char(int cn, int area) {
-    unsigned char cdata[sizeof(struct character)], idata[sizeof(struct item) * (INVENTORYSIZE + 1)], ddata[MAXDRDATA];
-    unsigned char cbuf[sizeof(cdata) * 2], ibuf[sizeof(idata) * 2], dbuf[sizeof(ddata) * 2];
-    unsigned char buf[sizeof(cbuf) + sizeof(ibuf) + sizeof(dbuf) + 256];
-    int n, in, ilen = 0, dlen = 0, xilen = 0, xdlen = 0;
-    struct item *itmp;
+// character cn with his items and data. area: 0 he stays, else he leaves for it.
+// depot_leaves: the depot of the account goes, he stays
+void batch_char(int cn, int area, int depot_leaves) {
+    static unsigned char idata[sizeof(struct item) * (INVENTORYSIZE + 1)], ddata[MAXDRDATA];
+    int n, in, ilen = 0, dlen = 0;
+    struct item *itmp = (void *)(idata);
     struct data *dat;
-
-    // character data
-    memcpy(cdata, ch + cn, sizeof(struct character));
-
-    // items
-    itmp = (void *)(idata);
 
     for (n = 0; n < INVENTORYSIZE; n++) {
         if ((in = ch[cn].item[n])) {
@@ -537,7 +563,7 @@ int save_char(int cn, int area) {
     for (dat = ch[cn].dat; dat; dat = dat->next) {
         if (!(dat->ID & PERSISTENT_PLAYER_DATA)) continue;
         if (dat->ID == DRD_DEPOT_PPD) {
-            save_depot(ch[cn].sID, dat->data, ch[cn].ID, area);
+            batch_depot(cn, (struct depot_ppd *)dat->data, area || depot_leaves);
             continue;
         }
 
@@ -554,58 +580,329 @@ int save_char(int cn, int area) {
         dlen += dat->size;
     }
 
-    mysql_real_escape_string(&mysql, cbuf, cdata, sizeof(struct character));
-    ilen = compress_escape_string(&mysql, ibuf, idata, ilen, &xilen);
-    dlen = compress_escape_string(&mysql, dbuf, ddata, dlen, &xdlen);
+    text_add(&batch_chars, "%s%d", batch_char_cnt++ ? "," : "", ch[cn].ID);
 
-    // note the ...and current_area=areaID and current_mirror=areaM, this makes sure that we will not overwrite
-    // the data if the character already left our area (needed because this is a delayed write)
+    text_add(&batch, "%cupdate chars set chr='", BATCH_QUERY);
+    text_raw(&batch, ch + cn, sizeof(struct character));
+    text_add(&batch, "',item='");
+    text_packed(&batch, idata, ilen);
+    text_add(&batch, "',ppd='");
+    text_packed(&batch, ddata, dlen);
+    text_add(&batch, "',save_version=%d,", SAVE_VERSION);
+    if (area) text_add(&batch, "current_area=0,current_mirror=0,allowed_area=%d,logout_time=%d,", area, time_now);
+    text_add(&batch, "class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
+             (unsigned int)(ch[cn].flags & 0x0fffffff),
+             ch[cn].clan,
+             ch[cn].clan_rank,
+             ch[cn].clan_serial,
+             max(ch[cn].exp, ch[cn].exp_used),
+             ch[cn].mirror,
+             ch[cn].ID,
+             areaID,
+             areaM);
+    text_end(&batch);
 
-    if (!area) { // just a data backup.
-        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',save_version=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
-                 cbuf,
-                 ibuf,
-                 dbuf,
-                 SAVE_VERSION,
-                 (unsigned int)(ch[cn].flags & 0x0fffffff),
-                 ch[cn].clan,
-                 ch[cn].clan_rank,
-                 ch[cn].clan_serial,
-                 max(ch[cn].exp, ch[cn].exp_used),
-                 ch[cn].mirror,
-                 ch[cn].ID,
-                 areaID,
-                 areaM);
-        save_char_cnt++;
-    } else { // logout
-        snprintf(buf, sizeof(buf), "update chars set chr='%s',item='%s',ppd='%s',save_version=%d,current_area=0,current_mirror=0,allowed_area=%d,logout_time=%d,class=%u,clan=%d,clan_rank=%d,clan_serial=%d,experience=%d,mirror=%d where ID=%d and current_area=%d and current_mirror=%d",
-                 cbuf,
-                 ibuf,
-                 dbuf,
-                 SAVE_VERSION,
-                 area,
-                 time_now,
-                 (unsigned int)(ch[cn].flags & 0x0fffffff),
-                 ch[cn].clan,
-                 ch[cn].clan_rank,
-                 ch[cn].clan_serial,
-                 max(ch[cn].exp, ch[cn].exp_used),
-                 ch[cn].mirror,
-                 ch[cn].ID,
-                 areaID,
-                 areaM);
-        exit_char_cnt++;
-    }
-
-    if (!add_query(DT_QUERY, buf, "save_char", 0)) {
-        elog("Failed to update account %s (ID=%d) on logout", ch[cn].name, ch[cn].ID);
-        return 0;
-    }
     if (area) {
-        add_query(DT_UPDATEGLOBAL, "", "update_global", 0);
+        // he can't stay online in an area he left; he comes back as he was last saved
+        text_add(&batch, "%cupdate chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", BATCH_REFUSED, ch[cn].ID, areaID, areaM);
+        text_end(&batch);
+        batch_leaves = 1;
+        exit_char_cnt++;
+    } else save_char_cnt++;
+}
+
+// Things of character cID that lie in a body or are held by an NPC. keep: the
+// number they are known by until batch_bury(). Returns 1 if any were written.
+int batch_things(int keep, int cID, const int *item, int cnt, int stored) {
+    struct item tmp;
+    int n, written = 0;
+
+    if (stored) {
+        text_add(&batch, "%cdelete from graves where area=%d and mirror=%d and keep=%d", BATCH_QUERY, areaID, areaM, keep);
+        text_end(&batch);
     }
+    for (n = 0; n < cnt; n++) {
+        tmp = it[item[n]];
+        if (IDR_DONTSAVE(tmp.driver) || (tmp.flags & IF_LABITEM)) continue; // never kept, as at login
+
+        tmp.x = tmp.y = tmp.carried = tmp.contained = 0;
+        tmp.flags &= ~IF_VOID;
+        text_add(&batch, "%cinsert into graves (cID,created,save_version,area,mirror,keep,item) values (%d,%d,%d,%d,%d,%d,'", BATCH_QUERY, cID, time_now, SAVE_VERSION, areaID, areaM, keep);
+        text_raw(&batch, &tmp, sizeof(tmp));
+        text_add(&batch, "')");
+        text_end(&batch);
+        written++;
+    }
+    return written > 0;
+}
+
+// The grave keeper has them now, deliver_graves() brings them at the next login
+void batch_bury(int keep) {
+    text_add(&batch, "%cupdate graves set area=0,mirror=0,keep=0 where area=%d and mirror=%d and keep=%d", BATCH_QUERY, areaID, areaM, keep);
+    text_end(&batch);
+}
+
+void batch_clan(int cnr) {
+    extern struct clan clan[];
+    extern int this_clan_changed[];
+
+    this_clan_changed[cnr] = 0;
+    text_add(&batch, "%cupdate clans set data='", BATCH_QUERY);
+    text_raw(&batch, &clan[cnr], sizeof(struct clan));
+    text_add(&batch, "' where ID=%d", cnr);
+    text_end(&batch);
+}
+
+void batch_club(int cnr) {
+    char ename[2 * sizeof(club[0].name) + 1];
+
+    text_add(&batch, "%cupdate clubs set name='%s', paid=%d, money=%d, serial=%d where ID=%d", BATCH_QUERY, sql_esc(ename, sizeof(ename), club[cnr].name), club[cnr].paid, club[cnr].money, club[cnr].serial, cnr);
+    text_end(&batch);
+}
+
+static int add_batch(char *text);
+
+int batch_end(void) {
+    char head[256], *text, *p;
+    int size;
+
+    if (!batch.len) return 1; // nothing changed
+
+    // The guards lock their rows, characters first, so nobody else can come between. load_char() locks the tables in
+    // the same order.
+    size = batch.len + batch_chars.len + batch_depots.len + 1024;
+    if (!(text = p = xmalloc(size, IM_QUERY))) return 0;
+    if (batch_char_cnt) {
+        text_end(&batch_chars);
+        p += sprintf(p, "%c%d select ID from chars where current_area=%d and current_mirror=%d and ID in (%s) order by ID for update", BATCH_GUARD, batch_char_cnt, areaID, areaM, batch_chars.buf) + 1;
+    }
+    if (batch_depot_cnt) {
+        text_end(&batch_depots);
+        p += sprintf(p, "%c%d select ID from depot where area=%d and mirror=%d and (%s) order by ID for update", BATCH_GUARD, batch_depot_cnt, areaID, areaM, batch_depots.buf) + 1;
+    }
+    memcpy(p, batch.buf, batch.len);
+    p += batch.len;
+
+    // tells after a lost connection whether the commit was the last thing that worked
+    if (!batch_nr) batch_nr = (unsigned long long)time(NULL) << 24;
+    snprintf(head, sizeof(head), "%creplace into last_save (area,mirror,nr) values (%d,%d,%llu)", BATCH_QUERY, areaID, areaM, ++batch_nr);
+    strcpy(p, head);
+    p += strlen(p) + 1;
+    *p = 0;
+
+    add_batch(text);
+    if (batch_leaves) add_query(DT_UPDATEGLOBAL, "", "update_global", 0);
     return 1;
 }
+
+static int lost_connection(void) {
+    int err = mysql_errno(&mysql);
+
+    return err >= CR_MIN_ERROR && err <= CR_MAX_ERROR;
+}
+
+static void reconnect(void) {
+    elog("lost connection to server: %s", mysql_error(&mysql));
+    mysql_close(&mysql);
+    sleep(1);
+    mysql_real_connect(&mysql, config_data.dbhost, config_data.dbuser, config_data.dbpass, config_data.dbname, 0, NULL, 0);
+}
+
+enum { TRX_OK,
+       TRX_AGAIN,
+       TRX_REFUSED };
+
+// One step of a transaction. After a lost connection the whole of it must be repeated, not the last query.
+static int trx_query(const char *query) {
+    int err;
+
+    query_cnt++;
+    if (!mysql_query(&mysql, query)) return TRX_OK;
+    if (lost_connection()) return TRX_AGAIN;
+    err = mysql_errno(&mysql);
+    if (err == ER_LOCK_DEADLOCK || err == ER_LOCK_WAIT_TIMEOUT) return TRX_AGAIN;
+
+    elog("save: %.60s: Error: %s (%d)", query, mysql_error(&mysql), err);
+    return TRX_REFUSED;
+}
+
+static int trx_guard(const char *text) {
+    MYSQL_RES *result;
+    int want = atoi(text), got, ret;
+
+    if ((ret = trx_query(strchr(text, ' ') + 1)) != TRX_OK) return ret;
+    if (!(result = mysql_store_result_cnt(&mysql))) {
+        db_store--;
+        return lost_connection() ? TRX_AGAIN : TRX_REFUSED;
+    }
+    got = mysql_num_rows(result);
+    mysql_free_result_cnt(result);
+    if (got == want) return TRX_OK;
+
+    elog("save refused, %d of %d rows are ours: %.200s", got, want, text);
+    return TRX_REFUSED;
+}
+
+// did the commit whose answer was lost come through? 1 yes, 0 no, -1 can't tell yet
+static int was_committed(const char *last) {
+    MYSQL_RES *result;
+    char query[128];
+    int cnt;
+
+    snprintf(query, sizeof(query), "select nr from last_save where area=%d and mirror=%d and nr=%s", areaID, areaM, last);
+    if (mysql_query(&mysql, query) || !(result = mysql_store_result_cnt(&mysql))) return -1;
+    cnt = mysql_num_rows(result);
+    mysql_free_result_cnt(result);
+    return cnt > 0;
+}
+
+static int trx_run(const char *text) {
+    const char *p;
+    int ret;
+
+    if ((ret = trx_query("start transaction")) != TRX_OK) return ret;
+    for (p = text; *p; p += strlen(p) + 1) {
+        if (*p == BATCH_GUARD) ret = trx_guard(p + 1);
+        else if (*p == BATCH_QUERY) ret = trx_query(p + 1);
+        if (ret != TRX_OK) return ret;
+    }
+    return TRX_OK;
+}
+
+// called from the database thread
+static void run_batch(const char *text) {
+    unsigned long long start = timel(), diff;
+    const char *p, *last = NULL;
+    char nr[24] = "";
+    int ret;
+
+    for (p = text; *p; p += strlen(p) + 1)
+        if (*p == BATCH_QUERY) last = p;
+    if (last && (last = strrchr(last, ','))) snprintf(nr, sizeof(nr), "%.*s", (int)strcspn(last + 1, ")"), last + 1);
+
+    while (1) {
+        ret = trx_run(text);
+        if (ret == TRX_OK) {
+            if (!mysql_query(&mysql, "commit")) break;
+            if (lost_connection()) {
+                int done;
+
+                do {
+                    reconnect();
+                    done = was_committed(nr);
+                } while (done < 0);
+                if (done) break;
+                continue;
+            }
+            ret = TRX_AGAIN;
+        }
+        if (lost_connection()) {
+            reconnect(); // which rolls back
+            continue;
+        }
+        mysql_query(&mysql, "rollback");
+        if (ret == TRX_AGAIN) continue;
+
+        refused_cnt++;
+        for (p = text; *p; p += strlen(p) + 1)
+            if (*p == BATCH_REFUSED) mysql_query_con(&mysql, p + 1);
+        break;
+    }
+
+    diff = timel() - start;
+    query_time += diff;
+    if (diff > 10000000) {
+        query_long++;
+        query_long_time += diff;
+        if (diff > query_long_max) query_long_max = diff;
+    }
+}
+
+static void reload_depot(int sID, struct depot_ppd *depot) {
+    char query[80];
+    MYSQL_RES *result;
+    MYSQL_ROW row;
+
+    snprintf(query, sizeof(query), "select data from depot where ID=%d", sID);
+    if (mysql_query_con(&mysql, query) || !(result = mysql_store_result_cnt(&mysql))) return;
+    if ((row = mysql_fetch_row(result)) && row[0] && uncompress_string((unsigned char *)depot, row[0], sizeof(struct depot_ppd))) depot->loaded = 1;
+    mysql_free_result_cnt(result);
+}
+
+// Move items the grave keeper kept for character cID into the depot, as
+// far as there is room, and save it with them. Called from the database
+// thread at login, after load_depot. Returns the number of items moved.
+static int deliver_graves(int sID, int cID, struct depot_ppd *depot) {
+    static struct depot_ppd tmp_depot;
+    static char buf[sizeof(struct depot_ppd) * 4 + 512];
+    char query[256];
+    MYSQL_RES *result;
+    MYSQL_ROW row;
+    unsigned long *len;
+    struct item tmp;
+    int slot = 0, cnt = 0, ret, off;
+
+    snprintf(query, sizeof(query), "select ID,item,save_version from graves where cID=%d and area=0 order by ID for update", cID);
+    if (trx_query("start transaction") != TRX_OK || trx_query(query) != TRX_OK) goto failed;
+    if (!(result = mysql_store_result_cnt(&mysql))) {
+        db_store--;
+        goto failed;
+    }
+
+    tmp_depot = *depot;
+    while ((row = mysql_fetch_row(result))) {
+        len = mysql_fetch_lengths(result);
+        if (!row[0] || !row[1] || !row[2] || atoi(row[2]) < SAVE_ITEM_VERSION || atoi(row[2]) > SAVE_VERSION || len[1] != sizeof(struct item)) {
+            elog("deliver_graves: cannot read grave item %s for cID %d (version %s), kept", row[0] ? row[0] : "?", cID, row[2] ? row[2] : "?");
+            continue;
+        }
+        memcpy(&tmp, row[1], sizeof(tmp));
+
+        if (!(tmp.flags & IF_MONEY)) {
+            while (slot < MAXDEPOT && tmp_depot.itm[slot].flags) slot++;
+            if (slot >= MAXDEPOT) break; // depot full, the rest waits for the next login
+        }
+
+        snprintf(query, sizeof(query), "delete from graves where ID=%d", atoi(row[0]));
+        if (trx_query(query) != TRX_OK) {
+            mysql_free_result_cnt(result);
+            goto failed;
+        }
+
+        if (tmp.flags & IF_MONEY) tmp_depot.gold += tmp.value;
+        else tmp_depot.itm[slot] = tmp;
+        cnt++;
+    }
+    mysql_free_result_cnt(result);
+
+    if (cnt) {
+        tmp_depot.grave_items += cnt;
+        tmp_depot.changes++;
+        off = sprintf(buf, "update depot set data='");
+        off += compress_escape_string(&mysql, (unsigned char *)buf + off, (unsigned char *)&tmp_depot, sizeof(tmp_depot), NULL);
+        sprintf(buf + off, "' where ID=%d and area=%d and mirror=%d and cID=%d", sID, areaID, areaM, cID);
+        if (trx_query(buf) != TRX_OK) goto failed;
+    }
+    if (mysql_query(&mysql, "commit")) goto failed;
+    if (cnt) {
+        *depot = tmp_depot;
+        depot->lastsave = depot->changes;
+    }
+    return cnt;
+
+failed:
+    ret = mysql_errno(&mysql);
+    elog("deliver_graves: Error: %s (%d)", mysql_error(&mysql), ret);
+    if (lost_connection()) reconnect();
+    else mysql_query(&mysql, "rollback");
+    // if only the answer to the commit was lost, the depot has them: it is what the database says
+    reload_depot(sID, depot);
+    return 0;
+}
+
+// save character cn to database, with everybody he shared something with
+// will mark cn as logged out if area is not zero
+int save_char(int cn, int area) { return exchange_save(cn, area, 0); }
 
 // mark char cn as not-online without saving any other data
 int release_char(int cn) {
@@ -1007,7 +1304,8 @@ static struct query
     *wquery = NULL, // top of used queries
         *equery = NULL; // end of used queries
 
-static int add_query(int type, char *opt1, char *opt2, int nolock) {
+// own: opt1 comes from xmalloc() and belongs to the queue now, it is not copied
+static int queue_query(int type, char *opt1, char *opt2, int nolock, int own) {
     struct query *q;
 
     if (!nolock) pthread_mutex_lock(&data_mutex);
@@ -1022,7 +1320,7 @@ static int add_query(int type, char *opt1, char *opt2, int nolock) {
     } // memory low!!! handle me !!!
 
     q->type = type;
-    if (opt1) q->opt1 = xstrdup(opt1, IM_QUERY);
+    if (opt1) q->opt1 = own ? opt1 : xstrdup(opt1, IM_QUERY);
     else q->opt1 = NULL;
     if (opt2) q->opt2 = xstrdup(opt2, IM_QUERY);
     else q->opt2 = NULL;
@@ -1046,6 +1344,9 @@ static int add_query(int type, char *opt1, char *opt2, int nolock) {
 
     return 1;
 }
+
+static int add_query(int type, char *opt1, char *opt2, int nolock) { return queue_query(type, opt1, opt2, nolock, 0); }
+static int add_batch(char *text) { return queue_query(DT_SAVE, text, NULL, 0, 1); }
 
 static int remove_top_query(void) {
     struct query *q;
@@ -1124,6 +1425,9 @@ static void db_thread_sub(void) {
                     spec_log(opt1);
                 }
             }
+            break;
+        case DT_SAVE:
+            run_batch(opt1);
             break;
         case DT_LOAD:
             load_char(opt1, opt2);
@@ -2385,7 +2689,7 @@ static void load_char(char *name, char *password) {
     if (login.current || !load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
     else {
         login.depot.loaded = 1;
-        deliver_graves(ID, &login.depot);
+        deliver_graves(login.sID, ID, &login.depot);
     }
 
     // mark character as online in database
@@ -3237,13 +3541,7 @@ void db_read_clubs(void) {
     club_update_done = 1;
 }
 
-void db_update_club(int cnr) {
-    char buf[512];
-
-    char ename[2 * sizeof(club[0].name) + 1];
-    snprintf(buf, sizeof(buf), "update clubs set name='%s', paid=%d, money=%d, serial=%d where ID=%d", sql_esc(ename, sizeof(ename), club[cnr].name), club[cnr].paid, club[cnr].money, club[cnr].serial, cnr);
-    add_query(DT_QUERY, buf, "update club", 0);
-}
+void db_update_club(int cnr) { exchange_save_club(cnr); }
 
 void schedule_clubs(void) {
     add_query(DT_CLUBS, NULL, "read club", 0);
@@ -3330,16 +3628,7 @@ void db_read_clan_membercount(int cnr) {
     mysql_free_result_cnt(result);
 }
 
-void db_update_clan(int cnr) {
-    char dbuf[65536];
-    char qbuf[65536 + 256];
-
-    if (cnr < 1 || cnr >= MAXCLAN) return;
-
-    mysql_real_escape_string(&mysql, dbuf, (unsigned char *)&clan[cnr], sizeof(struct clan));
-    snprintf(qbuf, sizeof(qbuf), "update clans set data='%s' where ID=%d", dbuf, cnr);
-    add_query(DT_QUERY, qbuf, "update clan", 0);
-}
+void db_update_clan(int cnr) { exchange_save_clan(cnr); }
 
 void schedule_clans(void) {
     add_query(DT_CLANS, NULL, "read clans", 0);
@@ -3925,7 +4214,7 @@ void release_depot(int sID, int cID) {
 
             if ((in = ch[co].con_in) && (it[in].flags & IF_DEPOT)) ch[co].con_in = 0;
 
-            save_depot(ch[co].sID, depot_ppd, ch[co].ID, 1);
+            exchange_save(co, 0, 1); // with his backpack: something may just have gone from one into the other
             bzero(depot_ppd, sizeof(struct depot_ppd));
             xlog("Released depot from %s (sID=%d)", ch[co].name, sID);
         }

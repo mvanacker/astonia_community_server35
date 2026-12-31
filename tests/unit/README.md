@@ -45,6 +45,10 @@ Needs a finished `make`; `run.sh` skips it otherwise (and fails in CI).
 
 Places where gold or items were once doubled or lost (docs/economy.md), in the real server with the real drivers, like `regen_test.c`. The database is a list of the queries that were sent and a few canned answers (`--wrap` on the MySQL functions), so a test can say what must be written at a shutdown, at a login or at a death. One function per problem: add yours when you fix one. Needs a finished `make`.
 
+## exchange_test.c
+
+Exchanges and crashes (docs/saves.md, "Exchanges"), in the real server like `economy_test.c`, but with a small database that keeps its rows and knows transactions. Every exchange in the list `scenario[]` is played again and again, each time in a process of its own that is killed one point later, with somebody else saved in between and with a database thread that lags behind. Afterwards every item and every coin in the database is counted. The same with a lost connection and a deadlock at every query of a save. Takes about a minute. A new way to hand something over needs one entry: a function that sets it up, one that plays it with `step()` between any two steps.
+
 ## combat_py_test
 
 Checks the formulas of the build calculator, `tools/builds/combat.py`, against the game: `combat_py_test.c` runs the real source files (act.c, balance.c, combat.c, create.c, death.c, do.c, effect.c, escape.c, see.c, tool.c and others) in a small world with a player and a few monsters and prints what they do, about 130,000 results; `combat_py_check.py` asks the Python functions the same questions. When you change a combat rule, change the function in `combat.py` that names it.

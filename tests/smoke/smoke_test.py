@@ -1112,6 +1112,88 @@ def preconnect():
     logout(g)
 
 
+def crash():
+    """Exchanges and a crash (src/exchange.c, docs/saves.md): the god gives
+    Fighttest gold and a sword and logs out, then the area server is killed
+    on the spot. Nothing may be there twice or be gone after it is back."""
+    names = ("Godtest", "Fighttest")
+
+    def enter(name, wait=30):
+        end = time.time() + wait
+        while True:  # the server may still be starting
+            c = ac.Client(HOST, name, PASSWORD, log=log)
+            try:
+                c.connect(timeout=15)
+                c.pump(1.5)
+                return c
+            except (ac.LoginRefused, ac.ProtocolError, TimeoutError, OSError):
+                c.close()
+                if time.time() > end:
+                    raise
+                time.sleep(2)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in both:
+                c.pump(0.05)
+        return bool(cond())
+
+    def hold(c):
+        """Empties the cursor into the backpack."""
+        if c.citem:
+            c.swap(next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items))
+            until(lambda: c.citem is None)
+
+    def things(c):
+        return sorted(i[0] for s, i in c.items.items() if s < 12 or s >= BACKPACK_FIRST_SLOT) + ([c.citem[0]] if c.citem else [])
+
+    both = god, a = [enter(n) for n in names]
+    area = db_value("select current_area from chars where name='Fighttest'")
+    god.say("/goto %d %d %s" % (a.x + 1, a.y, area))
+    until(lambda: god.find_character("Fighttest") and a.find_character("Godtest"), 15)
+    for c in both:
+        hold(c)
+    god.say("/ggold 50")
+    god.say("/create sword1q3")
+    until(lambda: god.citem is not None)
+    sword = god.citem[0]
+    hold(god)
+    until(lambda: False, 1.5)
+    items, gold = sorted(things(god) + things(a)), god.gold + a.gold
+    his = a.gold
+
+    god.say("/gold 20")
+    until(lambda: god.citem is not None)
+    cn = god.find_character("Fighttest")["cn"]
+    god.give(cn)
+    require(until(lambda: a.citem is not None), "the god hands over 20 gold")
+    hold(a)
+    check(until(lambda: a.gold == his + 2000), "it goes into the other purse (%s -> %s)" % (his, a.gold))
+    god.swap(next(s for s, i in god.items.items() if s >= BACKPACK_FIRST_SLOT and i[0] == sword))
+    until(lambda: god.citem is not None)
+    god.give(cn)
+    require(until(lambda: a.citem is not None and god.citem is None), "and a sword")
+    logout(god)
+
+    server = os.environ["SMOKE_SERVER_CMD"].split()
+    started = ["server35", "-a", area, "-e"]
+    subprocess.run(server + ["pkill", "-KILL", "-f", " ".join(started)], check=True)
+    a.wait_for(lambda: not a.connected, 10)
+    a.close()
+    subprocess.run(server + ["sh", "-c", "nohup ./%s >/proc/1/fd/1 2>&1 &" % " ".join(started)], check=True)
+    time.sleep(5)
+
+    both = god, a = [enter(n, 90) for n in names]
+    until(lambda: False, 1)
+    after = sorted(things(god) + things(a))
+    check(after == items, "after a crash of area %s every item is there once (%d, were %d)" % (area, len(after), len(items)))
+    check(god.gold + a.gold == gold, "and all the gold (%s, was %s)" % (god.gold + a.gold, gold))
+    check(a.gold == his + 2000 and a.citem is not None and a.citem[0] == sword, "Fighttest has what he was given, although only the god had logged out")
+    for c in both:
+        logout(c)
+
+
 def main():
     print("Astonia smoke test against %s as %s" % (HOST, NAME))
 
@@ -1416,6 +1498,8 @@ def main():
     border()
     open_borders()
     daylight(0)
+    if os.environ.get("SMOKE_SERVER_CMD"):
+        crash()  # last: it takes an area server down
 
     print()
     if failures:

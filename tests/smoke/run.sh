@@ -53,7 +53,7 @@ else
     exit 1
 fi
 
-SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
+SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" SMOKE_SERVER_CMD="$COMPOSE exec -T server" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
 
 echo "Checking that no area server crashed..."
 running=$($COMPOSE exec -T server pgrep -c server35)

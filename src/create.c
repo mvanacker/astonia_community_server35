@@ -34,6 +34,7 @@
 #include "item_id.h"
 #include "spell.h"
 #include "los.h"
+#include "exchange.h"
 
 #define safecpy(a, b)                 \
     {                                 \
@@ -1276,6 +1277,8 @@ void free_char(int cn) {
         return;
     }
 
+    exchange_forget_char(cn);
+
     // remove character from used list
     prev = ch[cn].prev;
     next = ch[cn].next;
@@ -1401,6 +1404,7 @@ void free_item(int in) {
         return;
     }
 
+    exchange_forget_item(in);
     it[in].flags = 0;
 
     it[in].next = fitem;

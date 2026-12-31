@@ -4,7 +4,14 @@
 
 int init_database(void);
 int save_char(int cn, int area);
-void grave_store(int body);
+// what a transaction is made of, for exchange.c
+void batch_begin(void);
+void batch_char(int cn, int area, int depot_leaves);
+void batch_clan(int cnr);
+void batch_club(int cnr);
+int batch_things(int keep, int cID, const int *item, int cnt, int stored);
+void batch_bury(int keep);
+int batch_end(void);
 int release_char(int cn);
 void exit_database(void);
 void sweep_database(void);
@@ -57,6 +64,5 @@ int showalts(int masterID, int victimID);
 int summary(char *key, int sID);
 void log_dc(int cn);
 struct depot_ppd;
-void save_depot(int sID, struct depot_ppd *dat, int cID, int leaving);
 int load_depot_for_char(int cID, int sID);
 void release_depot(int sID, int cID);

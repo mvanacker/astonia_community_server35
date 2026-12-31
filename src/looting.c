@@ -27,6 +27,7 @@
 #include "looting.h"
 #include "recovery.h"
 #include "econ.h"
+#include "exchange.h"
 
 #define MAXBODIES 24 // in one window; the reach is 9 x 9 tiles
 #define AUTO_TICKS 6 // each player looks around four times a second
@@ -174,6 +175,7 @@ static int take(int cn, int body, int in) {
     if (it[in].flags & IF_MONEY) {
         picked_log(cn, in, body);
         remove_item_container(in);
+        exchange_got(cn, in);
         if (!(it[body].flags & IF_PLAYERBODY)) econ_gold(cn, ECON_LOOT, it[in].value);
         ch[cn].gold += destroy_money_item(in);
         ch[cn].flags |= CF_ITEMS;
@@ -186,6 +188,7 @@ static int take(int cn, int body, int in) {
     remove_item_container(in);
     ch[cn].item[n] = in;
     it[in].carried = cn;
+    exchange_got(cn, in);
     if (!(it[body].flags & IF_PLAYERBODY)) econ_item(cn, ECON_LOOT, in, 1);
     ch[cn].flags |= CF_ITEMS;
     return 1;
@@ -319,6 +322,7 @@ static void take_one(int cn, struct loot_state *s, int body, int slot, int to_ha
         remove_item_container(in);
         ch[cn].citem = in;
         it[in].carried = cn;
+        exchange_got(cn, in);
         ch[cn].flags |= CF_ITEMS;
     }
 }

@@ -69,7 +69,7 @@ Each has its own commit and a test in `tests/unit/economy_test.c` that fails wit
 
 | Problem | Effect |
 |---|---|
-| A player who carried nothing at all took the area server down at his next save (`database.c`, at most 85 seconds later) | crash at will, which opened the doublings below |
+| A player who carried nothing at all took the area server down at his next save (`database.c`) | crash at will, which opened the doublings below |
 | Clan treasury written up to 20 seconds late and not at all at a shutdown | gold withdrawn just before was doubled, gold deposited was lost |
 | Bodies on the ground at a shutdown | backpack and gold in them lost |
 | Clubmaster handed an item | the gift was lost and an item of somebody else was linked to him as well |
@@ -80,20 +80,11 @@ Each has its own commit and a test in `tests/unit/economy_test.c` that fails wit
 | A login the player didn't wait for | the same |
 | Failed sale in a shop; nomad's remembered dice | a leak; a sure win at small stakes |
 
-## Known, not fixed: what a crash can double or lose
+## What a crash could double or lose (fixed)
 
-Proven by reading the code; not tried, and only possible when an area server crashes (or is killed) at the right moment. A normal shutdown is safe.
+A character is saved when he leaves an area and otherwise in turn: `backup_players()` saves one player every 85 seconds, so with 20 players in an area each has his turn about every half hour. Each was saved on his own, so whatever two places knew at different times was doubled or lost when the area crashed in between: an item given to somebody who then left, clan and club money against the purse, the depot against the backpack, the grave keeper's delivery, bodies on the ground, and what the trader held.
 
-A character is saved when he leaves an area and otherwise every 85 seconds (`server.c`, `save_char(n, 0)`), each on his own. Whatever two places know at different times is doubled or lost when the area crashes in between:
-
-1. A gives B an item, B leaves the area (saved at once), the area crashes: A comes back with his save from before, both have it. The same by way of the ground, and the other way round it is lost.
-2. Clan money: 85 seconds of difference between the treasury and the purse, in both directions. Clubs write the club at once and the character later: a deposit is doubled, a withdrawal lost.
-3. The depot is written on its own, before the character (`save_char()` queues two updates): a crash of the database connection between the two.
-4. The grave keeper: `deliver_graves()` deletes the graves before the depot with the items in it is saved. Lost.
-5. Bodies on the ground at a crash. Lost.
-6. The trader NPC (`base.c`, `trader_driver()`) holds what was handed to him in memory. Lost at a restart, also a normal one, and when a partner has left.
-
-Proposed as one piece of work, about the size of the recovery feature: mark both characters whenever something changes hands between them or goes into something saved elsewhere, and before anything of that is written, write all marked characters, depots and treasuries in one database transaction. Periodic backups go through the same call. For 5, write the grave when the body is made and delete it when it is emptied.
+Now everybody who shared something since the last save is saved together, in one transaction: docs/saves.md, "Exchanges", which also says what can still be lost.
 
 Small losses, left alone: a few NPCs and chests drop a reward when the backpack is full (in `caligar.c`, `brannington.c` and `sewers.c`), becoming a Seyan'Du with a full backpack.
 

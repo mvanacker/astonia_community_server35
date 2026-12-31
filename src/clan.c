@@ -14,6 +14,7 @@
 #include "database.h"
 #include "player.h"
 #include "club.h"
+#include "exchange.h"
 
 #define CLANHALLRENT 100
 
@@ -320,6 +321,7 @@ int found_clan(char *name, int cn, int cnr) {
 
 int add_jewel(int nr, int cn, int cnt) {
     clan[nr].treasure.jewels += cnt;
+    exchange_clan(cn, nr);
     this_clan_changed[nr] = 1;
 
     add_clanlog(nr, clan_serial(nr), ch[cn].ID, 25, "%s added a jewel worth %d points", ch[cn].name, cnt);
@@ -333,6 +335,7 @@ int del_jewel(int nr, int cn, int cnt) {
     v = min(cnt, clan[nr].treasure.jewels);
     if (v > 0) {
         clan[nr].treasure.jewels -= v;
+        exchange_clan(cn, nr);
         this_clan_changed[nr] = 1;
 
         add_clanlog(nr, clan_serial(nr), ch[cn].ID, 25, "%s stole a jewel worth %d points", ch[cn].name, v);
@@ -729,6 +732,7 @@ void clan_money_change(int cnr, int diff, int cn) {
     }
 
     clan[cnr].depot.money += diff;
+    exchange_clan(cn, cnr);
     this_clan_changed[cnr] = 1;
 }
 

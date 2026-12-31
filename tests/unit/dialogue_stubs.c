@@ -48,3 +48,5 @@ NOT_CALLED(set_char)
 
 void *con, *map;
 int minute;
+
+void exchange_left(void) {} // nobody is saved here

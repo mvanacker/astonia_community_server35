@@ -1099,6 +1099,7 @@ char *strcasestr(const char *haystack, const char *needle) {
 
 #include "special_item.c"
 #include "econ.h"
+#include "exchange.h"
 
 void set_item_requirements_sub(int in) {
     int lvl, sum, high, n;
@@ -1777,6 +1778,7 @@ int give_char_item(int cn, int in) {
         }
         if (n == INVENTORYSIZE) return 0;
     }
+    exchange_got(cn, in);
     it[in].carried = cn;
     ch[cn].flags |= CF_ITEMS;
     return 1;

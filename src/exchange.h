@@ -1,0 +1,70 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Exchanges (Astonia 4): whoever shared something since the last save is
+ * saved together, in one database transaction, so a crash can neither double
+ * nor lose what changed hands. See docs/saves.md, "Exchanges".
+ *
+ * New ways to hand something over: call exchange(cn, co) when it happened,
+ * or exchange_left() and exchange_got() if an item lies about in between.
+ * Nothing else is needed, saving takes care of the rest.
+ */
+
+#ifndef EXCHANGE_H
+#define EXCHANGE_H
+
+// who had something last, and in which of his saves he still has it
+struct exchange_tag {
+    int node, save;
+};
+
+// Players cn and co gave each other something (item, gold, anything saved).
+// Does nothing if one of them is no player, or both are the same.
+void exchange(int cn, int co);
+
+// Item in leaves cn's hands and doesn't go to another player right now.
+void exchange_left(int cn, int in);
+
+// cn has item in now: joins him with whoever left it. give_char_item() and
+// act_take() do this already. Call it before the item is merged or destroyed.
+void exchange_got(int cn, int in);
+
+// The same without an item number, for copies of an item (a merchant's stock)
+struct exchange_tag exchange_tag(int cn);
+void exchange_with(int cn, struct exchange_tag tag);
+
+// cn changed the gold or jewels of a clan or club, or what lies in his or
+// somebody's body (ct: its container). Not a player's body: does nothing.
+void exchange_clan(int cn, int cnr);
+void exchange_club(int cn, int cnr);
+void exchange_body(int cn, int ct);
+void exchange_left_body(int ct, int in);
+
+// Things an NPC holds for player cn (the trader). They are saved as his, and
+// the grave keeper brings them to him if the server goes down. deal: 0 for a
+// new one. Returns its number, 0: no room. item[] is copied.
+int exchange_hold(int deal, int cn, const int *item, int cnt);
+// cn got something out of it, the rest is item[]
+void exchange_take(int deal, int cn, const int *item, int cnt);
+// The end of both sides of a deal (0: none): what is still in them goes to
+// the grave keeper, for these characters, together with what was handed out
+void exchange_end(int deal1, int cID1, int deal2, int cID2);
+
+// Save cn and everybody he shared something with. area: as in save_char(),
+// for cn only. depot: 1 the account's depot leaves cn, he stays.
+int exchange_save(int cn, int area, int depot);
+void exchange_save_clan(int cnr);
+void exchange_save_club(int cnr);
+
+// A player's body is about to vanish: what is in it goes to the grave keeper.
+// destroy_item_container() does this.
+void exchange_bury(int ct);
+
+// The number is free for somebody else now
+void exchange_forget_char(int cn);
+void exchange_forget_body(int ct);
+void exchange_forget_item(int in);
+
+void exchange_shutdown(void);
+
+#endif
