@@ -700,6 +700,9 @@ def group_loot():
     def heard(c, text):
         return any(text in t for t in c.text)
 
+    def silver(c):
+        return c.gold or 0  # the server says nothing until there is some
+
     def beside(c, x, y, area=1):
         c.say("/goto %d %d %d" % (x, y, area))
         return until(lambda: c.login_done and c.x is not None and max(abs(c.x - x), abs(c.y - y)) <= 3, 30)
@@ -716,6 +719,9 @@ def group_loot():
                 break
         if not check(guard, "beside a Thief Guard (at %s)" % ((a.x, a.y),)):
             return None
+        for c in fighters:  # more than 10 levels above the guard means no exp and no share, and the next exp gives back the level his skills are worth
+            c.say("/setlevel 12")
+        until(lambda: False, 0.3)
         at, end, tick = (guard["x"], guard["y"]), time.time() + 60, 0
         while time.time() < end:
             now = next((c for c in a.characters() if c["cn"] == guard["cn"]), None)
@@ -746,7 +752,6 @@ def group_loot():
         until(lambda: heard(c, "Immortal is o"))
         if heard(c, "Immortal is off"):
             c.say("/immortal")
-        c.say("/setlevel 12")  # more than 10 levels above the guard would mean no exp and no share
         c.loot(0, bytes([ac.LOOT_AREA]))
     b.say("/invite Fighttest")
     until(lambda: a.party_invites())
@@ -755,15 +760,15 @@ def group_loot():
 
     # Healtest has auto looting on: he gets his share and only that
     b.loot(0, bytes([ac.LOOT_AUTO]))
-    gold = b.gold
+    gold = silver(b)
     at = slay(a, b)
     if at:
         beside(b, *at)
-        check(until(lambda: b.gold == gold + 6), "auto looting takes Healtest's share (%d -> %d silver)" % (gold, b.gold))
-        gold = a.gold
+        check(until(lambda: silver(b) == gold + 6), "auto looting takes Healtest's share (%d -> %d silver)" % (gold, silver(b)))
+        gold = silver(a)
         check(until(lambda: a.loot_shares().get(at) == 1, 3) and opens(a, at) >= 4, "and leaves Fighttest's (%r)" % a.loot_shares())
         a.loot(3)
-        check(until(lambda: a.gold == gold + 6), "who takes it himself (%d -> %d)" % (gold, a.gold))
+        check(until(lambda: silver(a) == gold + 6), "who takes it himself (%d -> %d)" % (gold, silver(a)))
     b.loot(0, bytes([ac.LOOT_AREA]))
 
     at = slay(a, b)
@@ -774,9 +779,9 @@ def group_loot():
         n, m = opens(a, at), opens(b, at)
         check(n >= 4 and m >= 4 and a.container, "both open the body, each finds sword, armor, helmet and money (%d and %d things)" % (n, m))
         check(opens(god, at) == 0 and heard(god, "Permission denied"), "a stranger may not open it")
-        gold, bag, theirs = b.gold, len(b.items), dict(a.container)
+        gold, bag, theirs = silver(b), len(b.items), dict(a.container)
         b.loot(3)
-        check(until(lambda: b.gold == gold + 6 and len(b.items) >= bag + 3), "Healtest takes everything: 6 silver, 90%% of 7, and the gear (%d -> %d silver, %d -> %d things)" % (gold, b.gold, bag, len(b.items)))
+        check(until(lambda: silver(b) == gold + 6 and len(b.items) >= bag + 3), "Healtest takes everything: 6 silver, 90%% of 7, and the gear (%d -> %d silver, %d -> %d things)" % (gold, silver(b), bag, len(b.items)))
         check(until(lambda: not b.con_cnt) and until(lambda: b.loot_shares().get(at) == 0), "the window closes, nothing is left for Healtest (%r)" % b.loot_shares())
         check(a.container == theirs, "Fighttest's window still shows all of his share")
         check(opens(b, at) == 0 and heard(b, "nothing for you"), "Healtest can't open it a second time (%r)" % b.text[-2:])
@@ -785,10 +790,10 @@ def group_loot():
         until(lambda: a.party() == {})
         beside(b, 132, 172, 3)
         until(lambda: False, 5.0)  # an empty body would vanish in this time
-        gold, bag = a.gold, len(a.items)
+        gold, bag = silver(a), len(a.items)
         check(a.loot_shares().get(at) == 1 and opens(a, at) == n, "the party is over, Healtest in Aston: Fighttest's share still lies there")
         a.loot(3)
-        check(until(lambda: a.gold == gold + 6 and len(a.items) >= bag + 3), "and he takes it (%d -> %d silver)" % (gold, a.gold))
+        check(until(lambda: silver(a) == gold + 6 and len(a.items) >= bag + 3), "and he takes it (%d -> %d silver)" % (gold, silver(a)))
         check(until(lambda: at not in a.loot_shares(), 8), "then the body goes (%r)" % a.loot_shares())
 
     # on his own everything is as it always was
@@ -797,9 +802,9 @@ def group_loot():
         beside(b, *at)
         check(not a.loot_shares() and not b.loot_shares(), "a kill without a party has no shares")
         check(opens(b, at) == 0 and heard(b, "Permission denied"), "only the killer may open the body")
-        n, gold = opens(a, at), a.gold
+        n, gold = opens(a, at), silver(a)
         a.loot(3)
-        check(n >= 4 and until(lambda: a.gold == gold + 7), "and finds the whole 7 silver (%d things, %d -> %d)" % (n, gold, a.gold))
+        check(n >= 4 and until(lambda: silver(a) == gold + 7), "and finds the whole 7 silver (%d things, %d -> %d)" % (n, gold, silver(a)))
 
     for c in (b, a):
         c.say("/immortal")
