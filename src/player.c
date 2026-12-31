@@ -56,6 +56,8 @@
 #include "config.h"
 #include "telemetry.h"
 #include "ext.h"
+#include "classpick.h"
+#include "classfight.h"
 #include "looting.h"
 #include "recovery.h"
 #include "recoveryrule.h"
@@ -400,6 +402,7 @@ static void read_login(int nr) {
          player[nr]->client_version);
     tel_login(cn);
     grave_note(cn);
+    classchoice_enter(cn);
 
     log_items(cn);
 
@@ -1569,6 +1572,7 @@ static int fill_ceffect(int fn, union ceffect *cef) {
         cef->strike.y = ef[fn].y;
         return sizeof(struct cef_strike);
     case EF_FIREBALL:
+    case EF_FROSTBOLT:
         cef->fireball.nr = fn;
         cef->fireball.type = 4;
         cef->fireball.start = ef[fn].start;
@@ -1844,7 +1848,7 @@ static void player_map(int nr) {
                     *(unsigned short *)(buf10 + p10) = cmap[c].cn = co;
                     p10 += 2;
                 }
-                action = act_shown(ch[co].action);
+                action = classfight_action(act_shown(ch[co].action));
                 if (cmap[c].action != action || cmap[c].duration != ch[co].duration) {
                     buf10[3] |= 2;
                     *(unsigned char *)(buf10 + p10) = cmap[c].action = action;

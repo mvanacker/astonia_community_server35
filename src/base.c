@@ -44,6 +44,7 @@
 #include "preconnect.h"
 #include "essence.h"
 #include "bond.h"
+#include "classfight.h"
 #include "econ.h"
 
 // library helper functions needed for init
@@ -3973,6 +3974,9 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
     case CDR_JANITOR:
         janitor_driver(cn, ret, lastact);
         return 1;
+    case CDR_BANNER:
+        classfight_banner_driver(cn);
+        return 1;
 
     default:
         return 0;
@@ -4098,6 +4102,7 @@ int ch_died_driver(int nr, int cn, int co) {
     case CDR_TRADER:
         return 1;
     case CDR_JANITOR:
+    case CDR_BANNER:
         return 1;
 
     default:
@@ -4109,6 +4114,7 @@ int ch_respawn_driver(int nr, int cn) {
     case CDR_MACRO:
         return 1;
     case CDR_JANITOR:
+    case CDR_BANNER:
         return 1;
     case CDR_TRADER:
         return 1;

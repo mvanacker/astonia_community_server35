@@ -83,3 +83,14 @@ NOT_CALLED(swap_move_driver)
 
 void *con, *map, *ef;
 int minute, dlight;
+
+// the class picks are off (src/classchoice.c)
+int classpick_on(void) {
+    return 0;
+}
+void *classpick_of(int cn) {
+    return NULL;
+}
+int classchoice_trainer(int cn, const char *line, char *reply, int size) {
+    return 0;
+}
