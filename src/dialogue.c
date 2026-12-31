@@ -210,7 +210,7 @@ static void send_page(int nr) {
     put(&w, s->npc, 2);
     put_text(&w, s->text, 2);
 
-    q = dlg_current(s->cn, ch[s->npc].driver);
+    q = dlg_current(s->cn, dlg_id(s->npc));
     if (q && questlog_isopen(s->cn, q->qnr) && *dlg_state(s->cn, q->driver) > q->from) {
         put(&w, 1, 1);
         send_quest(&w, s->cn, q);
@@ -250,6 +250,7 @@ static int add_words(struct dlg_session *s) {
         ptr += 3;
         if (!(end = strstr(ptr, "\260c0"))) break;
         if (end - ptr < 1 || end - ptr >= LABEL_MAX) continue;
+        while (*ptr == ' ' && ptr < end - 1) ptr++;
         memcpy(word, ptr, end - ptr);
         word[end - ptr] = 0;
 
@@ -272,7 +273,7 @@ static int add_words(struct dlg_session *s) {
 static const struct dlg_quest *old_quest(struct dlg_session *s, int *row) {
     const struct dlg_quest *q;
 
-    while ((q = dlg_quest_row(ch[s->npc].driver, (*row)++))) {
+    while ((q = dlg_quest_row(dlg_id(s->npc), (*row)++))) {
         if (questlog_can_reopen(s->cn, q->qnr)) return q;
     }
     return NULL;
@@ -310,14 +311,16 @@ static void add_unlearn(struct dlg_session *s) {
 
 static void make_choices(struct dlg_session *s) {
     const struct dlg_quest *q, *old;
-    int driver = ch[s->npc].driver, state, row = 0, n, repeat;
-    char buf[LABEL_MAX];
+    int driver = dlg_id(s->npc), state, row = 0, n, item, repeat;
+    char buf[LABEL_MAX], *label, *word;
+    struct dlg_choice *c;
 
     s->choices = 0;
     q = dlg_current(s->cn, driver);
     state = q ? *dlg_state(s->cn, driver) : 0;
 
-    if (q && dlg_takes(q, state) && has_item(s->cn, q->item)) add_choice(s, DLG_CHOICE_GIVE, q->item, q->give);
+    if (q && dlg_takes(q, state) && dlg_carries(s->cn, q->item)) add_choice(s, DLG_CHOICE_GIVE, q->item, q->give);
+    for (n = 0; s->choices < 2 && (item = dlg_handin(s->cn, driver, n, &label)); n++) add_choice(s, DLG_CHOICE_GIVE, item, label);
 
     if (driver == CDR_RESKIN && (n = find_ingredient(s)) >= 0) {
         n = n ? ch[s->cn].item[n] : ch[s->cn].citem;
@@ -328,12 +331,13 @@ static void make_choices(struct dlg_session *s) {
 
     repeat = add_words(s);
     if (driver == CDR_RESPEC) add_unlearn(s);
+    if ((label = dlg_request(s->cn, driver, &word)) && (c = add_choice(s, DLG_CHOICE_WORD, 0, label))) snprintf(c->word, sizeof(c->word), "%s", word);
     if (dlg_opener(driver)) { // their words lead on
         add_choice(s, DLG_CHOICE_BYE, 0, "Farewell.");
         return;
     }
 
-    if (q && !s->briefed && (repeat || state >= q->wait) && questlog_isopen(s->cn, q->qnr)) add_choice(s, DLG_CHOICE_AGAIN, 0, "Tell me again.");
+    if (q && !s->briefed && !dlg_blocked(s->cn, q) && (repeat || state >= q->wait) && questlog_isopen(s->cn, q->qnr)) add_choice(s, DLG_CHOICE_AGAIN, 0, "Tell me again.");
 
     if ((!q || !questlog_isopen(s->cn, q->qnr)) && (old = old_quest(s, &row))) {
         if (old_quest(s, &row)) add_choice(s, DLG_CHOICE_OLDWORK, 0, "Is there old work I could do again?");
@@ -374,14 +378,14 @@ static void start_playing(struct dlg_session *s, int msg) {
 // The NPC tells the quest again from its first line. The lines the player knows
 // stay in the window, new ones are said aloud.
 static void replay_from(struct dlg_session *s, int from) {
-    int *state = dlg_state(s->cn, ch[s->npc].driver);
+    int *state = dlg_state(s->cn, dlg_id(s->npc));
 
     s->heard = *state;
     *state = from;
 }
 
 static void start_opening(struct dlg_session *s) {
-    int driver = ch[s->npc].driver, *statep, *timer, line;
+    int driver = dlg_id(s->npc), *statep, *timer, line;
     const struct dlg_quest *q;
 
     start_playing(s, NT_CHAR);
@@ -396,7 +400,7 @@ static void start_opening(struct dlg_session *s) {
     q = dlg_current(s->cn, driver);
     statep = dlg_state(s->cn, driver);
 
-    if ((line = dlg_last_line(driver, *statep)) >= 0) { // an answer is due, or a last line worth hearing again
+    if ((line = dlg_last_line(driver, *statep)) >= 0 && (!q || dlg_blocked(s->cn, q) || dlg_question(driver, *statep))) { // an answer is due, or a last line worth hearing again
         replay_from(s, line);
     } else if (q && *statep > q->open && *statep < q->wait) { // heard a part of it
         s->briefed = 1;
@@ -406,24 +410,25 @@ static void start_opening(struct dlg_session *s) {
     } else {
         // nothing new: the NPC's greeting for someone who was away, unless they have something to say
         if (!q || !dlg_ready(s->cn, q)) {
-            s->fallback = 1;
             if ((timer = dlg_seen_timer(s->cn, driver))) *timer = 0;
+            if (timer || dlg_stories(driver, *statep)) s->fallback = 1;
         }
     }
 }
 
 // Take the item out of the player's hands or backpack and into the NPC's.
 static int hand_over(struct dlg_session *s) {
-    int cn = s->cn, npc = s->npc, in = 0, n;
+    int cn = s->cn, npc = s->npc, in = 0, n, wanted;
 
     if (ch[npc].citem || (ch[npc].flags & CF_NOGIVE)) return 0;
+    wanted = dlg_carries(cn, s->item);
 
     if (s->item == IID_ALCHEMY_INGREDIENT) {
         if ((n = find_ingredient(s)) < 0) return 0;
     } else {
         for (n = 29; n < INVENTORYSIZE; n++) {
             in = n == 29 ? ch[cn].citem : ch[cn].item[n];
-            if (in && it[in].ID == s->item) break;
+            if (in && in == wanted) break;
         }
         if (n == INVENTORYSIZE) return 0;
         if (n == 29) n = 0;
@@ -510,7 +515,7 @@ static void say_word(struct dlg_session *s, const char *word) {
 
 static void play(int nr) {
     struct dlg_session *s = sessions + nr;
-    int driver = ch[s->npc].driver, *statep, before, len, tell, msg, restored = 0;
+    int driver = dlg_id(s->npc), *statep, before, len, tell, msg, restored = 0;
 
     while (s->steps < MAX_STEPS) {
         if (npc_busy(s->npc)) {
@@ -537,6 +542,7 @@ static void play(int nr) {
             return;
         }
         s->tell = tell;
+        if (s->heard >= 0 && msg == NT_CHAR && statep && *statep < before) s->heard = -1; // the NPC starts over: a tool is lost
 
         if (s->len != len || msg != NT_CHAR || (statep && *statep != before)) {
             s->quiet = 0;
@@ -566,12 +572,19 @@ static void play(int nr) {
     // a condition may hold the NPC back half way through a repetition: nobody forgets what they knew
     if (s->heard >= 0 && (statep = dlg_state(s->cn, driver)) && *statep < s->heard) {
         *statep = s->heard;
-        restored = 1;
+        restored = !dlg_question(driver, s->heard);
     }
     if (restored) { // the question isn't open any more
         char *ptr;
 
         for (ptr = s->text; (ptr = strstr(ptr, "\260c4")); ptr += 3) ptr[2] = '0';
+    }
+
+    if (!s->len) {
+        char buf[80];
+
+        snprintf(buf, sizeof(buf), "%s has nothing new to say.", ch[s->npc].name);
+        add_line(s, buf);
     }
 
     s->playing = 0;
@@ -595,7 +608,7 @@ static void open_window(int nr, int npc) {
     if (npc < 1 || npc >= MAXCHARS || !ch[npc].flags || (ch[npc].flags & CF_PLAYER)) reason = DLG_CLOSE_NOTHING;
     else if ((ch[npc].flags | ch[cn].flags) & CF_DEAD) reason = DLG_CLOSE_GONE;
     else if (!char_see_char(cn, npc) || !char_see_char(npc, cn)) reason = DLG_CLOSE_SIGHT;
-    else if (!ch[npc].store && !dlg_state(cn, ch[npc].driver) && !dlg_opener(ch[npc].driver)) reason = DLG_CLOSE_NOTHING;
+    else if (!ch[npc].store && !dlg_state(cn, dlg_id(npc)) && !dlg_opener(ch[npc].driver)) reason = DLG_CLOSE_NOTHING;
     else if (char_dist(cn, npc) > OPEN_DIST) reason = DLG_CLOSE_AWAY;
 
     if (reason) {
@@ -636,7 +649,7 @@ static void choose(int nr, int n) {
     case DLG_CHOICE_AGAIN:
         start_playing(s, NT_CHAR);
         s->briefed = 1;
-        if ((q = dlg_current(s->cn, ch[s->npc].driver))) replay_from(s, q->open);
+        if ((q = dlg_current(s->cn, dlg_id(s->npc)))) replay_from(s, dlg_replay_start(q, *dlg_state(s->cn, q->driver)));
         return;
     case DLG_CHOICE_GIVE:
         start_playing(s, NT_GIVE);
@@ -683,7 +696,8 @@ static int check_session(struct dlg_session *s) {
 
     if (!ch[npc].flags || ch[npc].serial != s->npc_serial || ((ch[npc].flags | ch[cn].flags) & CF_DEAD)) return DLG_CLOSE_GONE;
     if (char_dist(cn, npc) > CLOSE_DIST) return DLG_CLOSE_AWAY;
-    if (!char_see_char(cn, npc)) return DLG_CLOSE_SIGHT;
+    // the imp and the freed student vanish after their last word: it stays to be read
+    if (!(ch[npc].flags & CF_INVISIBLE) && !char_see_char(cn, npc)) return DLG_CLOSE_SIGHT;
     if (ch[cn].hp < s->hp) return DLG_CLOSE_FIGHT;
     s->hp = ch[cn].hp;
 
@@ -693,7 +707,7 @@ static int check_session(struct dlg_session *s) {
 static void abandon(struct dlg_session *s) { // in the middle of a repetition
     int *statep;
 
-    if (s->playing && s->heard >= 0 && (statep = dlg_state(s->cn, ch[s->npc].driver)) && *statep < s->heard) *statep = s->heard;
+    if (s->playing && s->heard >= 0 && (statep = dlg_state(s->cn, dlg_id(s->npc))) && *statep < s->heard) *statep = s->heard;
 }
 
 void dialogue_tick(int nr) {

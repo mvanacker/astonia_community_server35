@@ -14,3 +14,16 @@ struct nomad_ppd {
     int open_roll1, open_roll2, open_roll3, open_bet;
     int tribe_member;
 };
+
+// what a nomad (CDR_NOMAD) keeps itself, DRD_NOMADDRIVER; nr says which one it is
+struct nomad_data {
+    int nr;
+    int dice_skill, min_bet, max_bet;
+    int lasttalk;
+
+    int play_with;
+    int play_timer;
+    int bet;
+    int my_throw;
+    int max_loss;
+};
