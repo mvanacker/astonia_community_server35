@@ -27,6 +27,7 @@
 #define EF_PULSEBACK 22
 #define EF_FIRERING 23
 #define EF_BUBBLE 24
+#define EF_FROSTBOLT 25 // clients see a fireball (player.c)
 
 extern int used_effects;
 
@@ -52,6 +53,9 @@ int create_earthrain_for(int cn, int x, int y, int strength, int ticks);
 int create_earthmud_for(int cn, int x, int y, int strength, int ticks);
 int create_mist(int x, int y);
 int edemonball_map_block(int m);
+int fire_map_block(int m);
+int set_effect_map(int fn, int x, int y);
+int remove_effect_map(int fn, int m);
 int create_edemonball(int cn, int frx, int fry, int tox, int toy, int str, int base);
 int remove_effect_char(int fn);
 void create_pulse(int x, int y, int str);

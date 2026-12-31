@@ -46,6 +46,8 @@ $COMPOSE exec -T server /entrypoint.sh create_character 1 Healtest FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Oldtest MW
 $COMPOSE exec -T server /entrypoint.sh create_account other@test.invalid smokepass1 # another player
 $COMPOSE exec -T server /entrypoint.sh create_character 2 Othertest MW
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Picktest MWG # chooses class skills: never logs in before
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Bolttest FMG
 
 mirrors=$($COMPOSE exec -T db mariadb -uroot -pastonia merc35 -N -e "select distinct mirror from chars")
 if [ "$mirrors" = "1" ]; then

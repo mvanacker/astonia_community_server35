@@ -25,6 +25,7 @@
 #include "lab.h"
 #include "chat.h"
 #include "database.h"
+#include "classpick.h"
 #include "econ.h"
 
 // library helper functions needed for init
@@ -625,6 +626,7 @@ void turn_seyan(int cn) {
 
     // set flags
     ch[cn].flags |= CF_MAGE | CF_WARRIOR | CF_ITEMS;
+    classchoice_seyan(cn);
 
     // update powers
     ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
