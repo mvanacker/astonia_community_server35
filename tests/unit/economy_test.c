@@ -317,6 +317,30 @@ static void clubmaster(void) {
     check(it[theirs].carried == other, "and leaves the things of others alone");
 }
 
+static void clan_vault(void) {
+    int cn, co, theirs, other;
+
+    begin("a jewel for a full backpack");
+    cn = npc_at(5, 5, CDR_CLANVAULT);
+    co = player_at(31, 30);
+    other = player_at(33, 33);
+    found_clan("Raided", 0, 1);
+    found_clan("Raiders", 0, 2);
+    clan[1].treasure.jewels = clan[2].treasure.jewels = 500;
+    ch[co].clan = 2;
+    ch[co].clan_serial = clan_serial(2);
+    fill(co);
+
+    it[co] = it[theirs = create_item("torch")];
+    free_item(theirs);
+    ch[other].item[40] = co;
+    it[co].carried = other;
+
+    char_driver(CDR_CLANVAULT, CDT_DEAD, cn, co, 0);
+    check(clan[1].treasure.jewels < 500, "the vault was robbed");
+    check(it[co].flags != 0, "the things of others stay in the world");
+}
+
 // A character without a single item: packing nothing wrote over the stack and took the area server down.
 static void naked(void) {
     int cn, n;
@@ -354,6 +378,7 @@ int main(void) {
     clan_bank();
     body_at_shutdown();
     clubmaster();
+    clan_vault();
     naked();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);

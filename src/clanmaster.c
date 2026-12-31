@@ -1222,7 +1222,7 @@ void clanvault_dead(int cn, int co) {
             in = create_item("clan_jewel");
             it[in].drdata[4] = v;
             snprintf(it[in].description, sizeof(it[in].description), "The jewel is worth %d points.", v);
-            if (!give_char_item(co, in)) destroy_item(co);
+            if (!give_char_item(co, in)) destroy_item(in);
             snprintf(buf, sizeof(buf), "0000000000\260c15The clanvault of %s is was destroyed by %s of %s. A jewel worth %d points was stolen.",
                      get_clan_name(cnr),
                      ch[co].name,
