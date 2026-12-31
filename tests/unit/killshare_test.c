@@ -66,6 +66,14 @@ void update_char(int cn) {
 void set_sector(int x, int y) {
 }
 
+int create_item(char *name) {
+    return 0;
+}
+
+int create_special_item_any(int tier, int maxchance) {
+    return 0;
+}
+
 void player_reset_map_cache(int nr) {
 }
 
