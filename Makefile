@@ -97,6 +97,7 @@ OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
 OBJS+=.obj/mission.o
 OBJS+=.obj/essence.o
+OBJS+=.obj/bond.o .obj/bondrule.o
 
 -include $(wildcard .obj/*.d)
 -include $(wildcard .dllobj/*.d)

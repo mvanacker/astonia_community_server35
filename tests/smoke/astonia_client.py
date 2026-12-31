@@ -94,6 +94,7 @@ CL_DROP = 5
 CL_TEXT = 8
 CL_RAISE = 15
 CL_USE = 9
+CL_USE_INV = 16
 CL_WARCRY = 19
 CL_TICKER = 33
 CL_CONTAINER_FAST = 34
@@ -756,6 +757,10 @@ class Client:
     def look_inv(self, slot: int):
         """Ask for the description of inventory slot `slot`; it arrives as text."""
         self.send(bytes([CL_LOOK_INV, slot]))
+
+    def use_inv(self, slot: int):
+        """Use the item in inventory slot `slot` (on the one on the cursor, if there is one)."""
+        self.send(bytes([CL_USE_INV, slot]))
 
     def recovery_list(self):
         """Ask what can be taken back (EXT_CL_RECOVERY 0, docs/recovery.md)."""

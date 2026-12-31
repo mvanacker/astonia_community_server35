@@ -43,6 +43,7 @@
 #include "note.h"
 #include "preconnect.h"
 #include "essence.h"
+#include "bond.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -2312,6 +2313,8 @@ void enchant_item(int in, int cn) {
                  it[in2].name, it[in].quality, cost);
         return;
     }
+    if (!bond_confirm(cn, in2, "Use the orb")) return;
+
     fraction = (double)cost / it[in].quality;
     cost2 = fraction * it[in].complexity;
     it[in].quality -= cost;
@@ -2348,6 +2351,8 @@ void enchant_item(int in, int cn) {
 
     set_item_requirements(in2);
     set_item_name(in2);
+    bond_to(cn, in2);
+    dlog(cn, in2, "enhanced with an orb, strength %d", cost);
     look_item(cn, it + in2, -1);
 }
 

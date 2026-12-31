@@ -20,7 +20,7 @@ int loot_trash(const struct item *in) {
     int n, stats = 0, kind = 0;
 
     if (!(in->flags & IF_TAKE)) return 0;
-    if (in->flags & (IF_QUEST | IF_NOJUNK | IF_NODROP | IF_NODEPOT | IF_MONEY | IF_BONDTAKE | IF_BONDWEAR | IF_LABITEM | IF_NOENHANCE)) return 0;
+    if (in->flags & (IF_QUEST | IF_NOJUNK | IF_NODROP | IF_NODEPOT | IF_MONEY | IF_BONDTAKE | IF_BONDWEAR | IF_BONDACCOUNT | IF_LABITEM | IF_NOENHANCE)) return 0;
     if (in->ID || in->content || in->value > LOOT_MAXVALUE) return 0;
 
     for (n = 0; n < MAXMOD; n++) {

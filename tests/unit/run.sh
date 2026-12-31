@@ -16,12 +16,19 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
 fi
 echo "PASS save format checks"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/bond_test" tests/unit/bond_test.c src/bondrule.c src/lootrule.c src/recoveryrule.c
+if ! "$out/bond_test"; then
+    echo "FAIL bound items"
+    exit 1
+fi
+echo "PASS bound items"
 
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mirror_test" tests/unit/mirror_test.c src/mirror.c
 if ! "$out/mirror_test"; then

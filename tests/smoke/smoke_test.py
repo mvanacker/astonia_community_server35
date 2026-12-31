@@ -436,6 +436,139 @@ def looting(g):
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     next_body(g, fight, switches)
     g.say("/immortal")
+def free_slot(c):
+    return next(s for s in range(BACKPACK_FIRST_SLOT, 70) if s not in c.items)
+
+
+def binding():
+    """Gear bound to an account (src/bond.c, docs/binding.md): a ring goes
+    from hand to hand until Fighttest enhances it. From then on another
+    player can't be given it, can't pick it up and can't wear it, while
+    another character of the same account can."""
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(0.5)
+        return c
+
+    god, a, alt, other = everybody = [enter(n) for n in ("Godtest", "Fighttest", "Healtest", "Othertest")]
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in everybody:
+                if c.connected:
+                    c.pump(0.03)
+            if cond():
+                return True
+        return bool(cond())
+
+    def said(c, words, since=0):
+        return until(lambda: any(words in t for t in c.text[since:]), 5)
+
+    def give(giver, taker, name, works=True):
+        until(lambda: giver.find_character(name), 5)
+        who = giver.find_character(name)
+        if not who:
+            return False
+        giver.give(who["cn"])
+        if not works:
+            until(lambda: False, 3)
+            return giver.citem is not None and taker.citem is None
+        return until(lambda: giver.citem is None and taker.citem is not None)
+
+    def blue(c, x, y):  # where one can log out; walks only from standing still
+        until(lambda: False, 1.0)
+        c.move(x, y)
+        return until(lambda: (c.x, c.y) == (x, y))
+
+    def leave(c):
+        c.say("/logout")
+        until(lambda: not c.connected or c.exit_reason is not None)
+        c.close()
+        time.sleep(1.0)
+
+    # all in one place, whatever they did before
+    for n, c in enumerate(everybody):
+        god.say("/summon %s" % ("Fighttest", "Healtest", "Othertest")[n - 1] if n else "/goto 126 182 1")
+        until(lambda: False, 1.0)
+    for c in everybody:
+        if c.citem:
+            c.swap(free_slot(c))
+    until(lambda: all(c.citem is None for c in everybody))
+
+    god.say("/create plain_gold_ring")
+    until(lambda: god.citem is not None)
+    n = len(god.text)
+    god.say("/itemmod 0 Strength 2")
+    said(god, "Base Value", n)
+    check(give(god, a, "Fighttest"), "an unbound ring can be given away")
+    check(give(a, other, "Othertest") and give(other, a, "Fighttest"), "to another player and back")
+
+    # the orb: the first use only tells what will happen
+    ring = free_slot(a)
+    a.swap(ring)
+    until(lambda: a.citem is None)
+    god.say("/create orb100000")
+    until(lambda: god.citem is not None)
+    check(give(god, a, "Fighttest"), "gets an orb")
+    orb = free_slot(a)
+    a.swap(orb)
+    until(lambda: a.citem is None)
+    a.swap(ring)
+    until(lambda: a.citem is not None)
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "will bind the", n) and not any("Strength +3" in t for t in a.text[n:]), "the orb asks before it binds (%r)" % a.text[n:])
+    check(give(a, other, "Othertest") and give(other, a, "Fighttest"), "having been asked binds nothing")
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "Strength +3", n) and said(a, "Bound to your account", n), "used again it enhances and binds (%r)" % a.text[n:])
+    n = len(a.text)
+    a.use_inv(orb)
+    check(said(a, "Strength +4", n) and not any("will bind" in t for t in a.text[n:]), "the next time it doesn't ask")
+
+    n = len(a.text)
+    check(give(a, other, "Othertest", works=False) and said(a, "is bound to your account", n), "it can't be given to another player any more (%r)" % a.text[n:])
+    check(give(a, alt, "Healtest") and give(alt, a, "Fighttest"), "but to one's own character and back")
+
+    # on the ground, between them
+    x, y = 126, 183
+    a.drop(x, y)
+    check(until(lambda: a.citem is None), "it can be dropped")
+    until(lambda: False, 1.0)
+    n = len(other.text)
+    other.take(x, y)
+    check(said(other, "is bound to another account", n) and other.citem is None, "another player can't pick it up (%r)" % other.text[n:])
+    alt.take(x, y)
+    check(until(lambda: alt.citem is not None), "one's own character can")
+    slot = free_slot(alt)
+    alt.swap(slot)
+    until(lambda: alt.citem is None)
+    blue(alt, 125, 178)
+    leave(alt)
+    alt = everybody[2] = enter("Healtest")
+    n = len(alt.text)
+    alt.look_inv(slot)
+    check(said(alt, "Strength +4", n) and said(alt, "Bound to your account", n), "after a new login it is still bound (%r)" % alt.text[n:])
+
+    # staff can put things right
+    alt.swap(slot)
+    until(lambda: alt.citem is not None)
+    check(give(alt, god, "Godtest") and give(god, other, "Othertest"), "a god can hand it to another account")
+    slot = free_slot(other)
+    other.swap(slot)
+    until(lambda: other.citem is None)
+    n = len(other.text)
+    other.look_inv(slot)
+    check(said(other, "Bound to your account", n), "which it is bound to then (%r)" % other.text[n:])
+
+    for c, x, y in ((god, 127, 180), (a, 127, 178), (alt, 125, 178), (other, 125, 180)):
+        blue(c, x, y)
+    for c in everybody:
+        leave(c)
+
+
 def parties():
     """Parties (src/party.c, docs/groups.md): invite, decline, accept, share
     a kill with a member who does nothing but stand there, talk, change area,
@@ -1408,6 +1541,7 @@ def main():
     worn_items()
     dialogue()
     recovery()
+    binding()
     parties()
     party_missions()
     daylight(255)
