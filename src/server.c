@@ -44,6 +44,7 @@
 #include "club.h"
 #include "version.h"
 #include "config.h"
+#include "econ.h"
 
 unsigned long long rdtsc(void);
 
@@ -150,6 +151,7 @@ void shutdown_save(void) {
         if (ch[n].flags & CF_PLAYER) exit_char(n);
     }
     clan_flush();
+    econ_flush();
 }
 
 int main(int argc, char *args[]) {

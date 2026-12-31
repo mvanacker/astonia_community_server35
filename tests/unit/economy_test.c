@@ -6,6 +6,7 @@
  */
 
 #include <dlfcn.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,8 +25,10 @@
 #include "death.h"
 #include "depot.h"
 #include "direction.h"
+#include "do.h"
 #include "drdata.h"
 #include "drvlib.h"
+#include "econ.h"
 #include "effect.h"
 #include "item_id.h"
 #include "libload.h"
@@ -179,6 +182,44 @@ void __wrap_tel_leave(int cn) {
     left_items = carries(cn);
 }
 
+// ----- what the telemetry and the players are told -----
+
+static char told[32][300];
+static int told_cnt;
+
+static void tell(const char *start, const char *format, va_list args) {
+    int len;
+
+    if (told_cnt == ARRAYSIZE(told)) return;
+    len = snprintf(told[told_cnt], sizeof(told[0]), "%s ", start);
+    vsnprintf(told[told_cnt++] + len, sizeof(told[0]) - len, format, args);
+}
+
+void __wrap_tel(const char *event, const char *format, ...) {
+    va_list args;
+
+    va_start(args, format);
+    tell(event, format, args);
+    va_end(args);
+}
+
+int __wrap_log_char(int cn, int type, int dat, const char *format, ...) {
+    va_list args;
+
+    va_start(args, format);
+    tell("log", format, args);
+    va_end(args);
+    return 1;
+}
+
+static int was_told(const char *text) {
+    int n;
+
+    for (n = 0; n < told_cnt; n++)
+        if (strstr(told[n], text)) return 1;
+    return 0;
+}
+
 // ----- the world -----
 
 static int player_at(int x, int y) {
@@ -257,7 +298,7 @@ static void begin(const char *name) {
     }
     for (n = 0; n < MAXMAP * MAXMAP; n++) map[n].flags = 0;
     db_run();
-    sent_cnt = left_cnt = 0;
+    sent_cnt = left_cnt = told_cnt = 0;
     ticker += 100;
 }
 
@@ -489,6 +530,70 @@ static void dice(void) {
     check(!wrong, "the throw is the one the player walked away from");
 }
 
+static void econ(void) {
+    int cn, body, in, money;
+
+    begin("economy telemetry");
+    econ_flush(); // what the other tests moved
+    told_cnt = 0;
+
+    cn = player_at(30, 30);
+    ch[cn].level = 25;
+    ch[cn].gold = 0;
+    give_money(cn, 5000, "a quest");
+    give_money(cn, 700, "a quest");
+    take_money(cn, 1700);
+    check(!told_cnt || !was_told("gold "), "nothing is written while it happens");
+    econ_flush();
+    check(was_told("gold src=quest lvl=20 n=2 in=5700 out=0"), "rewards by level");
+    check(was_told("gold src=fee lvl=20 n=1 in=0 out=1700"), "fees");
+    told_cnt = 0;
+    econ_flush();
+    check(!told_cnt, "a quiet time writes nothing");
+
+    give_money(cn, ECON_BIG, "a quest");
+    check(was_told("biggold id=") && was_told("src=quest amount=100000"), "a big sum has its own line");
+    econ_flush();
+    told_cnt = 0;
+
+    // out of a monster's body, back into it, and out again
+    in = create_item("torch");
+    it[in].value = ECON_ITEM;
+    money = create_money_item(300);
+    body = create_item("dead_body");
+    check(set_item_map(body, 31, 30) && create_item_container(body), "a body");
+    add_item_container(it[body].content, money, 0);
+    add_item_container(it[body].content, in, 1);
+    ch[cn].con_in = body;
+    ch[cn].dir = DX_RIGHT;
+    container(cn, 0, 1, 0);
+    container(cn, 0, 1, 0);
+    container(cn, 0, 1, 0);
+    econ_flush();
+    check(was_told("gold src=loot lvl=20 n=3 in=600 out=300"), "loot, and what is put back");
+    ch[cn].citem = 0;
+    destroy_item(money);
+    told_cnt = 0;
+    container(cn, 1, 1, 0);
+    check(was_told("src=loot act=new value=10000"), "a valuable item");
+
+    it[money = create_money_item(300)].flags |= IF_USED;
+    ch[cn].citem = 0;
+    told_cnt = 0;
+    it[body].flags |= IF_PLAYERBODY;
+    add_item_container(it[body].content, money, 0);
+    container(cn, 0, 1, 0);
+    econ_flush();
+    check(!was_told("gold "), "a player's own things in his grave are nothing new");
+
+    ch[cn].flags &= ~CF_PLAYER;
+    give_money(cn, 5000, "an NPC");
+    ch[cn].flags |= CF_PLAYER | CF_GOD;
+    give_money(cn, 5000, "a god");
+    econ_flush();
+    check(!was_told("src=quest") && was_told("src=god lvl=20 n=1 in=5000"), "NPCs don't count, staff apart");
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -518,6 +623,7 @@ int main(void) {
     reconnect();
     login_nobody_waits_for();
     dice();
+    econ();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

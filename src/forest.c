@@ -23,6 +23,7 @@
 #include "sector.h"
 #include "questlog.h"
 #include "statistics.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -492,6 +493,7 @@ void william_driver(int cn, int ret, int lastact) {
                     destroy_item_byID(co, IID_AREA16_MANTIS);
                     if (tmp == 1) {
                         ch[co].gold += 2000;
+                        econ_gold(co, ECON_QUEST, 2000);
                         stats_update(co, 0, 2000);
                         ch[co].flags |= CF_ITEMS;
                     }
@@ -729,7 +731,7 @@ void chest(int in, int cn) {
         }
 
         ppd = set_data(cn, DRD_AREA3_PPD, sizeof(struct area3_ppd));
-        if (!ppd || (ppd->imp_flags & 1) || !(in2 = create_money_item(9733))) {
+        if (!ppd || (ppd->imp_flags & 1) || !(in2 = create_reward_item(cn, 9733, ECON_QUEST))) {
             log_char(cn, LOG_SYSTEM, 0, "The chest is empty.");
             return;
         }
@@ -741,7 +743,7 @@ void chest(int in, int cn) {
         }
 
         ppd = set_data(cn, DRD_AREA3_PPD, sizeof(struct area3_ppd));
-        if (!ppd || (ppd->imp_flags & 2) || !(in2 = create_money_item(17587))) {
+        if (!ppd || (ppd->imp_flags & 2) || !(in2 = create_reward_item(cn, 17587, ECON_QUEST))) {
             log_char(cn, LOG_SYSTEM, 0, "The chest is empty.");
             return;
         }

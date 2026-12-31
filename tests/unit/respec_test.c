@@ -10,11 +10,13 @@
 
 #include "server.h"
 #include "skill.h"
+#include "econ.h"
 #include "respec.h"
 
 #undef calloc
 
 // ----- stubs for the parts of the server respec.c and skill.c use -----
+void econ_gold(int cn, enum econ_source src, int amount) {}
 
 struct character *ch;
 int stats_gold;

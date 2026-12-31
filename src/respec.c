@@ -15,6 +15,7 @@
 #include "database.h"
 #include "statistics.h"
 #include "respec.h"
+#include "econ.h"
 
 // Fee in silver for one step of unlearning.
 int respec_fee(int level) {
@@ -99,6 +100,7 @@ int respec_unlearn(int cn, const char *line, char *reply, size_t size) {
     }
 
     ch[cn].gold -= fee;
+    econ_gold(cn, ECON_FEE, -fee);
     ch[cn].flags |= CF_ITEMS;
     stats_update(cn, 0, -fee);
     dlog(cn, 0, "unlearned %s for %d silver, %d exp freed", skill[v].name, fee, before - ch[cn].exp_used);

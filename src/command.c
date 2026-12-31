@@ -44,6 +44,7 @@
 #include "version.h"
 #include "item_id.h"
 #include "player_driver.h"
+#include "econ.h"
 
 struct gotolist {
     char *name;
@@ -1438,6 +1439,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         gold = atoi(ptr);
 
         ch[cn].gold += gold * 100;
+        econ_gold(cn, ECON_GOD, gold * 100);
         ch[cn].flags |= CF_ITEMS;
 
         return 1;
