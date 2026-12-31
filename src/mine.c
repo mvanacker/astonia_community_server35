@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "server.h"
+#include "lootshare.h"
 #include "log.h"
 #include "notify.h"
 #include "direction.h"
@@ -199,6 +200,7 @@ void minewall(int in, int cn) {
                                 snprintf(it[in2].description, sizeof(it[in2].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in2].drdata + 1)), it[in2].name);
                                 ch[co].item[30] = in2;
                                 it[in2].carried = co;
+                                loot_mark(in2, co, LOOT_FIXED, 0);
                             }
                         }
                     } else {

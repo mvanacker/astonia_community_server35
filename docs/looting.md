@@ -1,6 +1,6 @@
 # Looting: areas, auto looting and trash
 
-Who may open a body has not changed: its owner or killer, for as long as the body lies there. `src/looting.c` only spares the clicking. `src/lootrule.c` holds the rules without world state (unit test `tests/unit/lootrule_test.c`).
+Who may open a body is decided in one place, `container_for()` in `src/container.c`: its owner or killer, for as long as the body lies there, and in a party's kill everybody who has a share, each his own (see "Group loot"). `src/looting.c` only spares the clicking. `src/lootrule.c` holds the rules without world state (unit test `tests/unit/lootrule_test.c`).
 
 ## What a player can switch on
 
@@ -54,6 +54,62 @@ Four times a second the server looks for the nearest body in reach with somethin
 | 2 | count (1), then for each: x (2), y (2), items (1), then slot (1) and sprite (4) each | what is in the other open bodies, sent when it changes; count 0 closes them. The body that was clicked comes with `SV_CONTAINER` as ever |
 | 3 | x (2), y (2), 1, body x (2), y (2) | auto looting from x, y took something from this body |
 
-## Later: loot for a group
+## Group loot
 
-`body_open()` decides who may take from a body and `take_all()` what a player gets from it. A share for each member of a group belongs in those two; the messages can stay.
+When a member of a party (docs/groups.md) kills a monster, every member who gets exp for the kill finds loot of his own in the body. Each opens the body himself, sees only his own share and takes it when he likes. Code: `src/lootshare.c`, overview in `src/lootshare.h`.
+
+Who shares: the killer, and the members of his party who get exp for the kill (`killshare_looters()`, the same answer the exp split uses: near, alive, connected, not idle, within the 10 levels). If a stranger lands the last hit the body is his, as before. Without a party, or with nobody else near, nothing at all has changed.
+
+### What is in a share
+
+| Kind | Rule |
+|---|---|
+| Rolled things: `ritem` (the stones of the pents), `special_prob` | a separate roll for each member, at the percentage below of the usual chance |
+| What every monster of the kind carries (`item`): the gear it wears, swamp beast heads, potions | for each member, the killer too, his own copy of each thing with the percentage below as its chance. Nearly all gold in the game comes from selling such things (docs/economy.md), so a party must not get more of them than of money |
+| What a member needs to go on, or was promised: keys and other quest items, things of the labyrinth, palace bomb and cap, alchemy stones a monster always has | one for each member, always (`lootshare_whole()`) |
+| Ore of golems | one for each, with the percentage below of the units |
+| Quest items that are rolled (skulls, parchments, contraband) | rolled once at the usual chance, and then everybody gets one |
+| Money | rolled once, each gets the percentage below of it |
+| The demon lord of a mission | the body is the hunted's and his party's, whoever lands the last hit: all the stones for each, the essence for the hunted alone |
+| Dense pents (docs/pentagram_quest.md) | the first demon of a group carries what one demon would, so the others roll for it alone; the other demons give nobody anything. Magic items of any slot and demon armor at their own odds, times the percentage below |
+| Anything the monster came by some other way | exists once, and is the killer's |
+
+| Members who share | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| chance and money for each, percent | 100 | 90 | 82 | 75 | 69 | 64 |
+| for all together, percent | 100 | 180 | 246 | 300 | 345 | 384 |
+
+These numbers are `LOOTSHARE_PERCENT` in `src/lootshare.h`, the only place.
+
+- A quest item is something with an item ID that is no alchemy stone, or with `IF_QUEST` and without stats (the Ring of Light has the flag only so that it can't be sold, so it is rolled for each). The server can't tell who still has a quest open, so "needs it" means: could take it. Of the things one may carry only once (palace bomb and cap, clan jewel), who has one gets no second.
+- Monsters that leave no body but drop one thing on the ground (elementals, palace guards, golems) leave a bag in a party's kill (sprite 16174, "Left behind by ..."), a body like any other with a share for each. Killed alone they drop the thing itself, for everybody, as before.
+- A body goes when all shares are empty, or after the usual 5 minutes (15 in area 32) with what is left in it.
+- Players' bodies are never shared. Owner, killer and the grave keeper work as before.
+- When three quarters of the item slots of an area are in use, no shares are made and the kill counts as one without a party (`LOOTSHARE_ITEMS`; the log says so).
+
+### Why nothing can be there twice
+
+A share is a container of its own, linked to the body (`next_share`). Things for the others are made new when the monster dies (own serial number); they are never the same item seen by two. So an item lies in one container, and taking it is the same code as ever. Leaving the party, logging out, dying or changing area doesn't touch the shares: they belong to the character ID, and are still there if he comes back in time. When the body goes, all its containers go with it.
+
+`loot_mark()` remembers where each of a monster's things came from. Drivers that hand a monster loot in code (mine.c, random.c) must call it, or the thing counts as existing once. A driver that takes away or changes what the template gives says so with `loot_source()`.
+
+### Telemetry
+
+`grouploot`, see docs/telemetry.md: what each kill made beyond what one player would have found.
+
+### What a client must show
+
+`EXT_SV_LOOTSHARE` (12): the bodies in view in which the player has or had a share. First byte 0, then count (1), then for each: x (2), y (2), state (1). Always the whole list, sent when it changes (looked at every 6 ticks), so a body that is no longer in it is gone or out of view. Only for kills of the player's party; other bodies are never in it. A client that reads more kinds later should skip a first byte it doesn't know.
+
+| State | Meaning | Show |
+|---|---|---|
+| 0 | nothing for the player, or he took it | dim the body, no outline, no "open" cursor. It may lie there for minutes because others haven't taken theirs |
+| 1 | something for him | a mark on the body that is seen from a distance (a glint in the loot color, say) until he took it |
+| 2 | only what he calls trash | like 0, but it can be opened |
+
+- Opening, taking and looking use the messages above, unchanged. `SV_CONTAINER`, `EXT_SV_LOOT` 1 and 2 only ever hold the player's own share, so circles on the ground and the combined window are right without a change.
+- The window closes, or goes on to the next body, as soon as his share is empty, though the body stays.
+- Clicking a body with state 0 gives the line "There is nothing for you here."; with area looting on, the next body in reach opens instead. A body of others gives "Permission denied." as before.
+- Nothing tells a player what the others found, and a client must not hint at it: "others still have things here" is all that can be known.
+- Sprite 16174 as a usable item is the bag of a monster without a body and needs a model.
+- Older clients work: they click the body and see their share, only without the marks.
