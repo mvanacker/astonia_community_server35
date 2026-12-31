@@ -50,6 +50,31 @@ def first(cls, picks, level, rng, field, rule):
     return max(out, key=lambda x: x[:2])[2]
 
 
+def repick(b, cls, picks, rng):
+    """The same build with other class skills, for a Seyan'Du also from a warrior: their exp and items go to the new ones."""
+    start = bld.start_of(cls, b.arch, picks)
+    old, new = [V[s] for s in b.picks if s not in picks], [V[s] for s in picks if s not in b.picks]
+    swap = {}
+    for pool in bld.POOL.values():  # like for like: a warrior's skill for a warrior's
+        ids = [V[s] for s in pool]
+        swap.update(zip([s for s in old if s in ids], [s for s in new if s in ids]))
+    r = {s: max(x, b.r.get({v: k for k, v in swap.items()}.get(s, s), 0)) for s, x in start.items()}
+    stats = bld.useful(cls, b.weapon, b.arch, picks)
+    types = bld.combos_for(stats, b.arch, b.level)
+    items = [tuple(sorted(swap.get(s, s) for s in i)) for i in b.items]
+    items = [i if i in types else max(types, key=lambda t: (len(set(t) & set(i)), rng.random())) for i in items]
+    while (left := b.exp - sum(bld.raised_cost(s, x) for s, x in r.items())) < 0:
+        s = max((s for s in r if r[s] > start[s]), key=lambda s: bld.raised_cost(s, r[s]) * rng.uniform(0.5, 1))
+        r[s] -= 1
+    bld.spend(r, left, stats, b.arch)
+    n = bld.Build(cls, b.level, r, items, b.weapon, b.armor, b.exp, b.arch, 'repick', picks)
+    if cls == b.cls: n.policies = list(b.policies)
+    return n
+
+
+def quick(b, field, rule): return sum(meta.judge(b, (b.policies or [bld.usual(b)])[-1], o, (o.policies or [bld.usual(o)])[-1], 60, 7, rule) for o in field)
+
+
 def some(field, rng):
     """Two warriors and two mages of the field, others every time: all twelve take too long."""
     return [(0.25, b) for cls in ('warrior', 'mage') for b in rng.sample([o for o in field if o.cls == cls], 2)]
@@ -79,17 +104,21 @@ def run(level, minutes, sd, rule, log=print):
     field = [first(c, p, level, rng, None, rule) for c in ('warrior', 'mage') for p in pairs(c)]
     field = [first(b.cls, b.picks, level, rng, field, rule) for b in field]
     turn = 0
-    while time.time() - begin < minutes * 40 or turn % len(field):  # two thirds of the time
+    while time.time() - begin < minutes * 30 or turn % len(field):  # half of the time
         i = turn % len(field)
+        mates = [repick(o, o.cls, field[i].picks, rng) for o in field if o.cls == field[i].cls and o is not field[i]] if turn >= len(field) else []
+        field[i] = max([field[i]] + mates, key=lambda b: quick(b, field, rule))  # what works for a neighbour may work here
         field[i], x = meta.climb(field[i], some([o for o in field if o is not field[i]], rng), rng, rule, 4, 40)
         turn += 1
         if turn % len(field) == 0: log(f'{level}: {time.time() - begin:.0f} s, {turn // len(field)} rounds')
     seyan = []
-    for p in pairs('seyan'): seyan.append(first('seyan', p, level, rng, field, rule))
+    for p in pairs('seyan'): seyan.append(max([first('seyan', p, level, rng, field, rule)] + [repick(b, 'seyan', p, rng) for b in field if b.picks == p[:2]] + [repick(b, 'seyan', p, rng) for b in seyan[-6:]], key=lambda b: quick(b, field, rule)))
     left = minutes * 60 - (time.time() - begin)
     began, turn = time.time(), 0
     while time.time() - began < left or turn % len(seyan):
         i = turn % len(seyan)
+        mates = [repick(o, 'seyan', seyan[i].picks, rng) for o in seyan if len(set(o.picks) & set(seyan[i].picks)) == 3] if turn >= len(seyan) else []
+        seyan[i] = max([seyan[i]] + mates, key=lambda b: quick(b, field, rule))
         seyan[i], x = meta.climb(seyan[i], some(field, rng), rng, rule, 3, 30)
         turn += 1
     log(f'{level}: {time.time() - begin:.0f} s, Seyan\'Du {turn // len(seyan)} rounds')
@@ -169,5 +198,5 @@ if __name__ == '__main__':
     d = run(a.level, a.minutes, a.seed, e.rules(**{'class_skills': 1, **{k: int(v) for k, v in (x.split('=') for x in a.set)}}), lambda s: print(s, flush=True))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
     os.makedirs(out, exist_ok=True)
-    json.dump(d, open(os.path.join(out, f'picks_{a.level}_{a.seed}.json'), 'w'))
+    json.dump(d, open(os.path.join(out, f'picks_{a.level}_{a.seed}' + ''.join('_' + x.replace('=', '') for x in a.set) + '.json'), 'w'))
     show(d)
