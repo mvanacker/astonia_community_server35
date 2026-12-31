@@ -39,9 +39,13 @@
 
 #define AC_FIRERING 27
 
+#define AC_SMASH 28 // heavy blow at a tile, clients see AC_ATTACK3 (act_shown)
+
 #define AC_DIE 50
 
 void tick_char(void);
+int act_shown(int action); // the action clients are told
+int smash_damage(int cn, int roll); // of a heavy blow, before armor
 int bless_someone(int co, int strength, int duration);
 void check_container_item(int cn);
 void check_merchant(int cn);

@@ -30,6 +30,7 @@
 #include "map.h"
 #include "notify.h"
 #include "tool.h"
+#include "weaponrule.h"
 #include "shrine.h"
 #include "military.h"
 #include "prof.h"
@@ -1322,61 +1323,13 @@ int set_item_name(int in) {
     return 1;
 }
 
-// potionprob: 1 (0%), 2(50%), 10(90%), ...
-// maxchance: 10000 (normal), 1000 (no junk), 250 (better), 50 (good), 10 (real good), 1 (absolutely cool)
-int create_special_item(int strength, int potionprob, int maxchance) {
-    int in, n, tot, cnt, m, nr;
+// Make a magic item out of the plain item called base.
+static int enchant_new(char *base, int maxchance) {
+    int in, n, tot, cnt, m, nr, len, strength;
     char buf[256];
-    int type, len;
     char *str_desc;
 
-    if (RANDOM(potionprob)) {
-        strength += RANDOM(4);
-        if (strength < 6) n = 1;
-        else if (strength < 9) n = 2;
-        else n = 3;
-
-        switch (RANDOM(3)) {
-        case 0:
-            snprintf(buf, sizeof(buf), "healing_potion%d", n);
-            break;
-        case 1:
-            snprintf(buf, sizeof(buf), "mana_potion%d", n);
-            break;
-        case 2:
-            snprintf(buf, sizeof(buf), "combo_potion%d", n);
-            break;
-        }
-        in = create_item(buf);
-        return in;
-    }
-
-    type = RANDOM(6);
-
-    switch (type) {
-    case 0:
-        snprintf(buf, sizeof(buf), "plain_gold_ring");
-        break;
-    case 1:
-        snprintf(buf, sizeof(buf), "plain_gold_ring");
-        break;
-    case 2:
-        snprintf(buf, sizeof(buf), "blue_cape");
-        break;
-    case 3:
-        snprintf(buf, sizeof(buf), "belt");
-        break;
-    case 4:
-        snprintf(buf, sizeof(buf), "amulet");
-        break;
-    case 5:
-        snprintf(buf, sizeof(buf), "boots");
-        break;
-    default:
-        return 0;
-    }
-
-    in = create_item(buf);
+    in = create_item(base);
     if (!in) return 0;
 
     // strength
@@ -1436,6 +1389,75 @@ int create_special_item(int strength, int potionprob, int maxchance) {
     it[in].ID = IID_GENERIC_SPECIAL;
 
     return in;
+}
+
+// potionprob: 1 (0%), 2(50%), 10(90%), ...
+// maxchance: 10000 (normal), 1000 (no junk), 250 (better), 50 (good), 10 (real good), 1 (absolutely cool)
+int create_special_item(int strength, int potionprob, int maxchance) {
+    int in, n;
+    char buf[256];
+    int type;
+
+    if (RANDOM(potionprob)) {
+        strength += RANDOM(4);
+        if (strength < 6) n = 1;
+        else if (strength < 9) n = 2;
+        else n = 3;
+
+        switch (RANDOM(3)) {
+        case 0:
+            snprintf(buf, sizeof(buf), "healing_potion%d", n);
+            break;
+        case 1:
+            snprintf(buf, sizeof(buf), "mana_potion%d", n);
+            break;
+        case 2:
+            snprintf(buf, sizeof(buf), "combo_potion%d", n);
+            break;
+        }
+        in = create_item(buf);
+        return in;
+    }
+
+    type = RANDOM(6);
+
+    switch (type) {
+    case 0:
+        snprintf(buf, sizeof(buf), "plain_gold_ring");
+        break;
+    case 1:
+        snprintf(buf, sizeof(buf), "plain_gold_ring");
+        break;
+    case 2:
+        snprintf(buf, sizeof(buf), "blue_cape");
+        break;
+    case 3:
+        snprintf(buf, sizeof(buf), "belt");
+        break;
+    case 4:
+        snprintf(buf, sizeof(buf), "amulet");
+        break;
+    case 5:
+        snprintf(buf, sizeof(buf), "boots");
+        break;
+    default:
+        return 0;
+    }
+
+    return enchant_new(buf, maxchance);
+}
+
+// A magic item of any slot, armor and weapons of this tier (1 to 10)
+// included: the choice of Astonia 3. Strength as above.
+int create_special_item_any(int tier, int maxchance) {
+    static char *base[] = {"armor%dq3", "helmet%dq3", "sleeves%dq3", "leggings%dq3", "sword%dq3", "twohanded%dq3", "dagger%dq3", "staff%dq3",
+                           "plain_gold_ring", "plain_gold_ring", "green_hat", "brown_hat", "blue_cape", "brown_cape", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves"};
+    char name[80];
+    int type = RANDOM(ARRAYSIZE(base));
+
+    if (type < 8) snprintf(name, sizeof(name), base[type], tier);
+    else snprintf(name, sizeof(name), "%s", base[type]);
+    return enchant_new(name, maxchance);
 }
 
 // gives non-gauss random values from 1 to val (inclusive)
@@ -1981,11 +2003,26 @@ void player_use_recall(int cn) {
     }
 }
 
+// Would a worn weapon be fine if it needed no weapon skill? Such a weapon is
+// left in the hand: weapons got skill requirements while players had them on.
+static int lacks_only_weapon_skill(int cn, int in) {
+    int place, value, ok;
+
+    if (!weaponrule_need(it + in, &place)) return 0;
+    value = it[in].mod_value[place];
+    it[in].mod_value[place] = 0;
+    ok = can_wear(cn, in, WN_RHAND);
+    it[in].mod_value[place] = value;
+    return ok;
+}
+
 int check_can_wear_item(int cn) {
     int in, n;
 
     for (n = 0; n < 12; n++) {
-        if ((in = ch[cn].item[n]) && !can_wear(cn, in, n) && give_char_item(cn, in)) {
+        if ((in = ch[cn].item[n]) && !can_wear(cn, in, n)) {
+            if (n == WN_RHAND && lacks_only_weapon_skill(cn, in)) continue;
+            if (!give_char_item(cn, in)) continue;
             dlog(cn, in, "non-wearable item removed");
             ch[cn].item[n] = 0;
         }

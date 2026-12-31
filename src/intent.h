@@ -26,6 +26,7 @@
 #define INTENT_WARCRY 7 // AC_WARCRY, stuns everyone around the caster
 #define INTENT_EARTHRAIN 8 // AC_EARTHRAIN, area at a tile
 #define INTENT_EARTHMUD 9 // AC_EARTHMUD, area at a tile
+#define INTENT_SMASH 10 // AC_SMASH, heavy blow, area at a tile
 
 // danger levels, sent as one byte
 #define INTENT_DANGER_LOW 0
@@ -78,7 +79,8 @@ int intent_worth_showing(int ticks);
 int intent_danger(int kind, int est_damage, int target_hp);
 
 // Is an attack of this kind and danger level telegraphed? Never for melee,
-// spells from INTENT_MIN_DANGER up.
+// always for a heavy blow, which is made to be stepped out of, spells from
+// INTENT_MIN_DANGER up.
 int intent_telegraphed(int kind, int danger);
 
 // Write the EXT_SV_INTENT payload (little-endian, INTENT_PAYLOAD_LEN bytes).

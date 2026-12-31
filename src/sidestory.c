@@ -13,6 +13,7 @@
 #include "see.h"
 #include "talk.h"
 #include "tool.h"
+#include "weaponrule.h"
 #include "date.h"
 #include "create.h"
 #include "drvlib.h"
@@ -390,28 +391,28 @@ int ruby_create_item(struct ruby_aston_npc *me) {
     switch (me->skl) {
     case V_TWOHAND:
         sprite = 10373;
-        dam = 12;
+        dam = 3;
         flags = IF_TWOHAND | IF_WNTWOHANDED;
         name = "Two-Handed Sword";
         desc = "two-handed sword";
         break;
     case V_SWORD:
         sprite = 10384;
-        dam = 6;
+        dam = 0;
         flags = IF_SWORD;
         name = "Sword";
         desc = "sword";
         break;
     case V_DAGGER:
         sprite = 10395;
-        dam = 0;
+        dam = -3;
         flags = IF_DAGGER;
         name = "Dagger";
         desc = "dagger";
         break;
     case V_STAFF:
         sprite = 10406;
-        dam = 4;
+        dam = -2;
         flags = IF_STAFF | IF_WNTWOHANDED;
         name = "Staff";
         desc = "staff";
@@ -432,11 +433,13 @@ int ruby_create_item(struct ruby_aston_npc *me) {
 
     it[in].sprite = sprite;
 
-    it[in].mod_index[0] = V_WEAPON;
-    it[in].mod_value[0] = dam + 20 + 400 + 4;
+    if (me->skl != V_HAND) { // gloves have no weapon value, the hands in them do
+        it[in].mod_index[0] = V_WEAPON;
+        it[in].mod_value[0] = (10 + (me->level / 10) * 10 + 4 + dam) * WEAPON_POINT;
 
-    it[in].mod_index[1] = V_DEFENSE;
-    it[in].mod_value[1] = -4 - 1;
+        it[in].mod_index[1] = -me->skl;
+        it[in].mod_value[1] = me->level;
+    }
 
     it[in].flags |= flags | IF_WNRHAND | IF_NOENHANCE;
 
