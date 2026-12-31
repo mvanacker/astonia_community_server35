@@ -9,6 +9,10 @@
 #ifndef CLASSFIGHT_H
 #define CLASSFIGHT_H
 
+// EXT_SV_CLASS 3: the numbers beside the skills' own (docs/protocol.md)
+#define CLASS_SEES_RESIST 1 // no stun or freeze takes hold of him
+#define CLASS_SEES_CHILL 2 // slowed by frostbolts
+
 // orders of a player, from player_driver.c: start the action or set error
 int do_whirlwind(int cn);
 int do_charge(int cn, int co, int serial);

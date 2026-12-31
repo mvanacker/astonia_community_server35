@@ -22,5 +22,6 @@ void bond_item(struct item *in, unsigned int account) {
 void bond_clear(struct item *in) {
     in->flags &= ~IF_BONDACCOUNT;
     in->bond_account = 0;
+    in->armory = in->loan = 0;
     memset(in->dummy, 0, sizeof(in->dummy));
 }

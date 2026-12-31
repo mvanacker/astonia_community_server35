@@ -63,6 +63,8 @@ enum {
 };
 const char *gear_text(int code); // tells the player why not
 
+int gear_normal(const struct item *in, unsigned int account); // GEAR_OK if it is gear like any other and the account may have it
+
 // Can stat go from donor to keep, both held by an account?
 int weld_check(const struct item *keep, const struct item *donor, int stat, int any_slot, int account);
 void weld_apply(struct item *keep, const struct item *donor, int stat); // binding, name and level come after
