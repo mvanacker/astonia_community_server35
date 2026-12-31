@@ -16,6 +16,12 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
+# grep -q ends at the first match: what still writes to it fails then, and with it the pipe (pipefail)
+if grep -nE '\| *grep -[A-Za-z]*q' tests/smoke/run.sh; then
+    echo "FAIL tests/smoke/run.sh pipes into grep -q, use <<<"
+    exit 1
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
