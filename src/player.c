@@ -2870,6 +2870,7 @@ void tick_player(void) {
                 break;
             case ST_VIEWER:
                 if (player[n]->cn) player_map(n);
+                if (player[n]) worn_send(n); // or he sees players beyond the border undressed, and their torches dark
                 break;
             default:
                 elog("tick_player(): Unknown player state %d for player %d.", player[n]->state, n);

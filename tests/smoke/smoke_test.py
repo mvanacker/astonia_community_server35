@@ -726,6 +726,8 @@ def preconnect():
     check(g.area_changes == 1 and me.get("dir") == DX_LEFT, "in Aston the character still faces west and stays (dir %r, %d area changes)" % (me.get("dir"), g.area_changes))
     g.wait_for(lambda: "map_full" in (g.area_timing or {}), 5)
     v.stop()
+    there = v.find_character("Godtest")
+    check(ok and there and v.worn(there["cn"]) is not None, "the view shows Godtest arrive, with what they wear (%r)" % (there and v.worn(there["cn"]),))
     t = g.area_timing or {}
     if ok:
         same = total = 0
