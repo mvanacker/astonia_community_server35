@@ -477,16 +477,16 @@ static void find_the_way(void) {
     check(t > 0, text);
 
     begin("three small ones, through the door he shut behind him");
-    in = pentagram(27, 100, 5);
+    in = pentagram(25, 100, 5);
     for (n = 1; n < MAXMAP - 1; n++)
         if (n != 100) block(35, n, MF_MOVEBLOCK | MF_SIGHTBLOCK);
     door = create_item("grave_large_door_ds");
     check(door && set_item_map(door, 35, 100), "there is a door");
     map[35 + 100 * MAXMAP].flags |= MF_DOOR;
     reset_los(35, 100);
-    cn = spawn("Player", 33, 100, CF_PLAYER | CF_WARRIOR);
+    cn = spawn("Player", 34, 100, CF_PLAYER | CF_WARRIOR);
     call_kinds(in, 15, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL);
-    way[0][0] = 37, way[0][1] = 100;
+    way[0][0] = 36, way[0][1] = 100;
     ways = 1;
     walk_way(cn, 10 * TICKS);
     check(it[door].drdata[0], "he opened it");
