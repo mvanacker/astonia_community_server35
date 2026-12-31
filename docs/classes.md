@@ -46,7 +46,41 @@ Resistance: from the moment a Freeze, a Warcry or a Charge stuns somebody until 
 - Whirlwind, the standard and the bolt need a line of sight. The standard helps its owner, his party and, in a clan area, his clan; two standards don't add up, the stronger one counts. It raises Parry, Immunity and Magic Shield, for those who have them, outside the limit of 50% from gear. Whoever may attack the owner may attack the standard; it gives no exp and leaves nothing.
 - For the client a Whirlwind and a Charge look like blows, a Frostbolt like a fireball, and the standard is a statue, until Astonia 4 has graphics of its own.
 
-@NUMBERS@
+## How the picks do in the simulator
+
+`tools/meta/picks.py` breeds one build for each combination and lets them all fight (`--minutes 15 --seed 5`, one search per level, December 2026). Wins in duels against the other eleven combinations of warriors and mages, in percent:
+
+| Pick | 10 | 25 | 50 | 75 | 100 | Four against four at 10 / 25 / 50 / 75 / 100 |
+|---|---|---|---|---|---|---|
+| Warcry + Whirlwind | 21 | 15 | 37 | 47 | 41 | 56 / 23 / 34 / 37 / 47 |
+| Warcry + Charge | 44 | 28 | 45 | 19 | 75 | 59 / 60 / 45 / 9 / 47 |
+| Warcry + Battle Standard | 30 | 23 | 54 | 39 | 66 | 60 / 66 / 62 / 70 / 76 |
+| Whirlwind + Charge | 51 | 41 | 49 | 60 | 71 | 43 / 55 / 34 / 25 / 25 |
+| Whirlwind + Battle Standard | 17 | 34 | 58 | 58 | 68 | 38 / 37 / 83 / 92 / 70 |
+| Charge + Battle Standard | 43 | 48 | 68 | 42 | 59 | 46 / 65 / 28 / 65 / 31 |
+| Lightning + Fire | 84 | 96 | 55 | 74 | 53 | 67 / 61 / 58 / 63 / 73 |
+| Lightning + Freeze | 91 | 95 | 88 | 73 | 48 | 61 / 63 / 70 / 32 / 74 |
+| Lightning + Heal | 93 | 81 | 99 | 94 | 60 | 72 / 69 / 76 / 69 / 70 |
+| Fire + Freeze | 47 | 51 | 18 | 49 | 23 | 33 / 33 / 42 / 68 / 27 |
+| Fire + Heal | 45 | 55 | 25 | 29 | 20 | 34 / 32 / 49 / 60 / 30 |
+| Freeze + Heal | 36 | 33 | 5 | 16 | 16 | 35 / 40 / 5 / 5 / 26 |
+| Seyan'Du, average of all 36 | 76 | 46 | 52 | 33 | 40 | |
+
+In the groups two of the pick fight beside two of the other class, and are compared only with the picks of their own class.
+
+Points a second on somebody who only stands there:
+
+| Pick | 10 | 25 | 50 | 75 | 100 |
+|---|---|---|---|---|---|
+| Fire + Heal | 0.55 | 1.58 | 3.49 | 6.43 | 6.42 |
+| Lightning + Heal | 1.70 | 2.47 | 2.95 | 4.19 | 4.48 |
+| Freeze + Heal | 0.52 | 0.55 | 1.86 | 3.14 | 3.58 |
+
+- **Lightning is too strong in duels up to 75**, and Lightning with Heal the best mage at 10, 50, 75 and 100. It was the best mage in 3.5 too (`tools/meta/README.md`). Double its mana or a fifth less damage did not change that at 25 and 50 (tried with an earlier Frostbolt and Heal). Its numbers are still 3.5's: a decision for later.
+- **Freeze + Heal is weak**: below Fire and Lightning in damage, as wanted, but it wins only 5 to 36% of its duels, and few group fights. Healing somebody else is not simulated, so its real worth in a group is unknown.
+- Among the warriors no pick is best or worst at every level. Warcry and Whirlwind, the weakest pair in duels, are both meant for groups.
+- Heal on oneself costs 2 mana a point because at 1 the Seyan'Du with Heal beat nearly everybody (79% on average at 50, the best 89%). At 10 every kind of Seyan'Du is still ahead, as in 3.5.
+- **How far to trust it:** one search per level. A second one (seed 4, with a stronger Frostbolt) moved single picks by up to 47 points. Read 90 against 20 as a finding, 60 against 40 as noise. An open field without walls, simple players, no potions.
 
 ## Code
 
