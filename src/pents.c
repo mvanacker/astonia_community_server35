@@ -593,6 +593,7 @@ void pent_driver(int in, int cn) {
     }
 
     pent_call(in, level, chosen);
+    if (chosen) log_char(cn, LOG_SYSTEM, 0, "The pentagram calls the group you chose.");
 }
 
 void pentboss_door_driver(int in, int cn) {
