@@ -263,7 +263,7 @@ static void call_groups(int in, int level, int groups) {
 
     memset(&got, 0, sizeof(got));
     while (groups-- > 0) {
-        pent_call(in, level);
+        pent_call(in, level, NULL);
         for (n = 0; n < DEMONKIND_GROUP; n++) {
             if (!(co = pent_demon(in, n))) continue;
             got.demons++;
