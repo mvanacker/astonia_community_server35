@@ -501,21 +501,25 @@ def parties():
     old.say("/party")
     check(until(lambda: heard(old, "Fighttest, level")), "/party lists the members (%r)" % old.text[-4:])
 
-    # a kill: Fighttest fights, Healtest stands beside, Oldtest is far away
-    god.say("/goto Wolf")
-    until(lambda: any(c["name"] == "Wolf" for c in god.characters()), 5)
-    god.pump(0.5)
+    # a kill: Fighttest fights, Healtest stands beside, Oldtest is far away.
+    # By day (at night one sees too little), and again if the Wolf walked off
+    god.say("/dlight 255")  # daylight(0) in main() ends it
     for skill, value in (("Attack", 25), ("Sword", 25), ("Parry", 25)):
         god.say("/setskill Fighttest %s %d" % (skill, value))
         until(lambda: False, 0.3)
-    god.say("/summon Healtest")
-    until(lambda: False, 0.5)
-    god.say("/summon Fighttest")
-    until(lambda: False, 1.0)
-    god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
-    until(lambda: (god.x, god.y) == (126, 179))
-    exp = {c: c.exp for c in everybody}
-    wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
+    for attempt in range(4):
+        god.say("/goto Wolf")
+        until(lambda: any(c["name"] == "Wolf" for c in god.characters()), 5)
+        god.say("/summon Healtest")
+        until(lambda: False, 0.5)
+        god.say("/summon Fighttest")
+        until(lambda: False, 1.0)
+        god.say("/goto 126 179 1")  # or he hits back and counts as one more fighter
+        until(lambda: (god.x, god.y) == (126, 179))
+        exp = {c: c.exp for c in everybody}
+        wolf = next((c for c in a.characters() if c["name"] == "Wolf"), None)
+        if wolf:
+            break
     check(wolf is not None, "Fighttest is beside the Wolf (at %s)" % ((a.x, a.y),))
     if wolf:
         a.attack(wolf["cn"])
