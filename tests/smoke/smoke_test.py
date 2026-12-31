@@ -2255,17 +2255,24 @@ def come_back(gone):
     if not gone:
         return
     dropped, at = gone
-    time.sleep(max(0, dropped + 185 - time.time()))  # his turn is after 2 minutes, and the line comes once a minute
-    server = subprocess.run(os.environ["SMOKE_LOG_CMD"].split(), check=True, capture_output=True, text=True, errors="replace").stdout
-    lines = [dict(kv.split("=", 1) for kv in line.split("TEL ")[1].split()) for line in server.splitlines() if " ev=saves " in line]
-    waits = [int(kv["oldest_s"]) for kv in lines if kv["a"] == "1" and int(kv["t"]) >= dropped]
-    # nobody else is there that long, so the longest wait is his: about 120 seconds, not none
-    check(waits and 100 <= max(waits) <= 125, "and then in turn, although nobody is connected (longest waits in seconds, by minute: %r)" % waits)
+    time.sleep(max(0, dropped + 185 - time.time()))  # well over the 2 minutes in which he must have had his turn
     c = ac.Client(HOST, "Othertest", PASSWORD, log=log)
     c.connect(timeout=30)
     c.pump(1.0)
-    if time.time() - dropped < 280:  # LAGOUT_TIME
+    back = time.time()
+    if back - dropped < 280:  # LAGOUT_TIME
         check(abs(c.x - at[0]) + abs(c.y - at[1]) <= 6, "he comes back to where he was (%s, was %s)" % ((c.x, c.y), at))
+
+    def waits(since):
+        """The longest wait for a save in area 1, by minute."""
+        server = subprocess.run(os.environ["SMOKE_LOG_CMD"].split(), check=True, capture_output=True, text=True, errors="replace").stdout
+        lines = [dict(kv.split("=", 1) for kv in line.split("TEL ")[1].split()) for line in server.splitlines() if " ev=saves " in line]
+        return [int(kv["oldest_s"]) for kv in lines if kv["a"] == "1" and int(kv["t"]) > since]
+
+    # if he had been left out while nobody was connected, the first line after his return would have it
+    while not waits(back) and time.time() < back + 70:
+        c.pump(3.0)
+    check(waits(back) and max(waits(dropped)) <= 125, "and was saved in turn while he was gone for %d s (longest waits in seconds, by minute: %r, since he is back: %r)" % (back - dropped, waits(dropped), waits(back)))
     c.say("/goto 126 179 1")
     c.wait_for(lambda: abs(c.x - 126) + abs(c.y - 179) <= 2, 10)
     logout(c)

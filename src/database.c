@@ -698,7 +698,7 @@ void tel_saves(int oldest) {
     static unsigned int told;
     unsigned int now = save_usec;
 
-    if (saves.groups) tel("saves", "groups=%d chars=%d kb=%d db_ms=%.1f oldest_s=%d", saves.groups, saves.chars, saves.bytes / 1024, (now - told) / 1000.0, oldest);
+    if (saves.groups || oldest) tel("saves", "groups=%d chars=%d kb=%d db_ms=%.1f oldest_s=%d", saves.groups, saves.chars, saves.bytes / 1024, (now - told) / 1000.0, oldest);
     bzero(&saves, sizeof(saves));
     told = now;
 }
