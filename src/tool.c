@@ -893,7 +893,10 @@ int look_char(int cn, int co) {
         len = 0;
         len = sapp(buf, ASIZE(buf), len, "#2%s ", ch[co].description);
         if (ch[co].flags & CF_PLAYER) {
-            len = sapp(buf, ASIZE(buf), len, "%s has %d saves, was saved %d times and died %d times. ", Hename(co), ch[co].saves, ch[co].got_saved, ch[co].deaths);
+            // how often somebody died is his own business (Astonia 4), and what he was saved from tells it as well
+            if (cn == co || (ch[cn].flags & (CF_STAFF | CF_GOD))) {
+                len = sapp(buf, ASIZE(buf), len, "%s has %d saves, was saved %d times and died %d times. ", Hename(co), ch[co].saves, ch[co].got_saved, ch[co].deaths);
+            }
             if ((cnt = count_solved_labs(co))) len = sapp(buf, ASIZE(buf), len, "%s solved %d parts of the labyrinth. ", ch[co].name, cnt);
 
             if (check_first_kill(co, 403)) len = sapp(buf, ASIZE(buf), len, "%s has mastered Hell. ", Hename(co));
@@ -1064,9 +1067,6 @@ int create_money_item(int amount) {
 }
 
 // destroy money item and return the amount of silver coins it represented
-int destroy_money_item(int in) {
-    int value;
-
 // money that comes into the game with cn, to be put into his hand or pack
 int create_reward_item(int cn, int amount, enum econ_source src) {
     int in = create_money_item(amount);
@@ -1074,6 +1074,9 @@ int create_reward_item(int cn, int amount, enum econ_source src) {
     if (in) econ_gold(cn, src, amount);
     return in;
 }
+
+int destroy_money_item(int in) {
+    int value;
 
     value = it[in].value;
 
@@ -1095,10 +1098,10 @@ char *strcasestr(const char *haystack, const char *needle) {
 }
 
 #include "special_item.c"
+#include "econ.h"
 
 void set_item_requirements_sub(int in) {
     int lvl, sum, high, n;
-#include "econ.h"
 
     for (n = sum = high = 0; n < MAXMOD; n++) {
         switch (it[in].mod_index[n]) {
@@ -1794,15 +1797,15 @@ int create_orb2(int what) {
 int take_money_for(int cn, int val, enum econ_source src) {
     if (ch[cn].gold < val) return 0;
     ch[cn].gold -= val;
+    econ_gold(cn, src, -val);
     ch[cn].flags |= CF_ITEMS;
     return 1;
 }
-    econ_gold(cn, src, -val);
+
+int take_money(int cn, int val) { return take_money_for(cn, val, ECON_FEE); }
 
 void tabunga(int cn, int co, char *ptr) {
     int n;
-
-int take_money(int cn, int val) { return take_money_for(cn, val, ECON_FEE); }
 
     if ((ch[co].flags & CF_GOD) && strcasestr(ptr, "tabunga") && char_dist(cn, co) < 3) {
         say(cn, "%s (%d):", ch[cn].name, ch[cn].level);

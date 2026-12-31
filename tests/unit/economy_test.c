@@ -594,6 +594,25 @@ static void econ(void) {
     check(!was_told("src=quest") && was_told("src=god lvl=20 n=1 in=5000"), "NPCs don't count, staff apart");
 }
 
+static void deaths_are_private(void) {
+    int cn, co;
+
+    begin("who sees how often somebody died");
+    cn = player_at(30, 30);
+    co = player_at(31, 30);
+    ch[co].deaths = 17;
+
+    look_char(cn, co);
+    check(was_told("Player (20)") && !was_told("17"), "not another player");
+    check(!was_told("saves") && !was_told("was saved"), "nor how often he was saved");
+    look_char(co, co);
+    check(was_told("died 17 times"), "he himself");
+    told_cnt = 0;
+    ch[cn].flags |= CF_STAFF;
+    look_char(cn, co);
+    check(was_told("died 17 times"), "staff");
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -624,6 +643,7 @@ int main(void) {
     login_nobody_waits_for();
     dice();
     econ();
+    deaths_are_private();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;
