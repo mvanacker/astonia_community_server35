@@ -628,6 +628,8 @@ def force_weld():
         return g.wait_for(lambda: g.citem is None, 5)
 
     def ring(slot, stat, plus):
+        if g.citem:  # Carlos nearby hands out a key
+            stow(free_slot(g))
         create("plain_gold_ring")
         g.say("/itemmod 0 %s %d" % (stat, plus))
         g.pump(0.5)
