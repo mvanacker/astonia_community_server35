@@ -20,6 +20,7 @@
 #include "clan.h"
 #include "prof.h"
 #include "bond.h"
+#include "econ.h"
 
 struct store **store;
 
@@ -149,6 +150,7 @@ int sell(int cn, int co, int nr) {
     it[in] = store[s]->ware[nr].item;
 
     if (!can_carry(co, in, 0)) {
+        free_item(in);
         error = ERR_NOT_TAKEABLE;
         return 0;
     }
@@ -156,6 +158,8 @@ int sell(int cn, int co, int nr) {
     dlog(co, in, "bought %s for %.2fG", it[in].name, price / 100.0);
 
     ch[co].gold -= price;
+    econ_gold(co, ECON_SHOP, -price);
+    econ_item(co, ECON_SHOP, in, 1);
 
     ch[co].citem = in;
     ch[co].flags |= CF_ITEMS;
@@ -247,6 +251,8 @@ int buy(int cn, int co) {
 
     price = buyprice(co, in);
     ch[co].gold += price;
+    econ_gold(co, ECON_SHOP, price);
+    econ_item(co, ECON_SHOP, in, 0);
     stats_update(co, 0, price);
 
     dlog(co, in, "sold %s for %.2fG", it[in].name, price / 100.0);

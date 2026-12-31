@@ -51,6 +51,7 @@ V_MEDITATE=1
 V_IMMUNITY=90
 
 WN_RHAND=gloves
+spell=weapon_spell_low
 
 item=caligar_city_beer
 
@@ -111,6 +112,7 @@ V_MEDITATE=1
 V_IMMUNITY=90
 
 WN_RHAND=gloves
+spell=weapon_spell_low
 
 item=dagger3q3
 item=dagger4q3
@@ -205,6 +207,7 @@ V_MEDITATE=1
 V_IMMUNITY=90
 
 WN_RHAND=gloves
+spell=weapon_spell_low
 WN_HEAD=helmet4q1
 WN_BODY=armor4q1
 WN_LEGS=leggings4q1
@@ -303,6 +306,7 @@ V_MEDITATE=1
 V_IMMUNITY=90
 
 WN_RHAND=gloves
+spell=weapon_spell_low
 
 arg="dir=7;"
 

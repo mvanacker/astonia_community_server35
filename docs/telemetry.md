@@ -21,7 +21,18 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
 | `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |
-| `online` | once a minute | `players` |
+| `gold` | every 5 minutes and at a shutdown, one line per source and band of levels that moved gold for good | `src`, `lvl` (first level of the band: 20 is 20 to 29), `n` (how often), `in out` (silver that came into purses and left them) |
+| `biggold` | a single sum of 1,000G or more, at once (it is in the sums too) | `id lvl src amount` (silver, negative: paid) |
+| `item` | an item worth 100G or more comes into the game or leaves it | `id lvl src`, `act` (new or gone), `value` (silver), `item` (its ID), `name` |
+| `online` | once a minute | `players`, `chars` (characters in use, monsters included), `tick_us tick_max_us` (average and longest work of one tick in microseconds; 41,666 is all the time there is), `slow` (ticks over that) |
+| `pents` | once a minute in a pentagram area where demons died by players, and when `/pents` is used | `dense` (0/1, `docs/pentagram_quest.md`), `players`, `kills` (demons), `groups` (groups finished), `swings` (blows of players at demons, without Surround Hit), `hits` (those that did damage, Surround Hit included), `demon` (average level), `exp` (kill exp before sharing) |
+| `pentitem` | a demon of dense pents comes with a magic item or demon armor | `demon` (level), `gear` (1: demon armor), `item` (name) |
+
+Sources of `gold` and `item` (`src/econ.h`): `loot` (monsters' bodies; what is put back counts as out), `chest`, `quest`, `heads` (the swamp beast heads bought in Aston), `shop`, `mission`, `shrine`, `junk` (trash bin and recovery), `fee` (professors, unlearning, gatekeeper, fines), `clan` (into and out of clan and club money: moved, not made), `decay` (left on the ground; level 0), `god` (staff, whatever they did). Gold that only changes hands (players, bank, graves, the cursor) is not counted. Not covered for items: rewards NPCs hand over, orbs and materials used up, chests; the item log (`ilog`) has every movement of every item. Adding up costs a few instructions per event and nothing per tick; a new faucet needs one `econ_gold()` line. The gold in the world grows by all `in` minus all `out` without `clan`; more than that is a leak or a dupe:
+
+```
+docker compose logs server | grep ' ev=gold ' | grep -v 'src=clan\|src=god' | sed 's/.*in=\([0-9]*\) out=\([0-9]*\).*/\1 \2/' | awk '{i += $1; o += $2} END {print (i - o) / 100 "G"}'
+```
 
 A session spanning several areas is the sequence of `login`/`leave` pairs with the same `id`. Very small `isd_ms` with many `cmds` (machine-regular input) is a bot signal for the anti-macro work in Phase 1.
 
