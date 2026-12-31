@@ -9,6 +9,8 @@ Usage: python smoke_test.py [host] [character] [password]
 """
 
 import os
+import re
+from pathlib import Path
 import subprocess
 import sys
 import zlib
@@ -269,6 +271,13 @@ def demons_at(c, x, y, size=3, level=None, sprite=None):
     """The living demons this near to a pentagram, by character number."""
     return {d["cn"]: d for d in c.characters() if d["name"] == "Demon" and d["health"] and max(abs(d["x"] - x), abs(d["y"] - y)) <= size
             and level in (None, d["level"]) and sprite in (None, d["sprite"])}
+
+
+def pentagram_at(area, name, x, y):
+    """The pentagram nearest to a tile, from the area's map file."""
+    fields = (Path(__file__).parent / ("../../zones/%d/%s" % (area, name))).read_text(encoding="latin-1").split('field="')[1:]
+    found = [tuple(map(int, re.match(r"(\d+),(\d+)", f).groups())) for f in fields if re.search(r"it=pentlvl\d", f)]
+    return min(found, key=lambda at: max(abs(at[0] - x), abs(at[1] - y)))
 
 
 def call_group(c, x, y, group, level, size, wait=None):
@@ -1410,7 +1419,7 @@ def demon_kinds():
         g.say("/heal")
         g.send_ext(ac.EXT_CL_KINDS, b"\x01")  # again: whoever died has logged in anew
         g.pump(0.3)
-        g.use(*spots[(n - 1) % len(spots)])
+        g.use(*pentagram_at(4, "pents.map", *spots[(n - 1) % len(spots)]))
         came, stay, cast = time.time(), 2, 0
         while time.time() < min(came + stay, end):
             hp, before = g.hp, len(g.intents())
