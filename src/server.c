@@ -139,6 +139,16 @@ void show(char *ptr, int size) {
     }
 }
 
+// The server goes down: everything that belongs to a player goes to the database with him.
+void shutdown_save(void) {
+    int n;
+
+    for (n = 1; n < MAXCHARS; n++) {
+        if (ch[n].flags & CF_PLAYER) exit_char(n);
+    }
+    clan_flush();
+}
+
 int main(int argc, char *args[]) {
     int n, c;
     unsigned long long prof, start, end;
@@ -478,11 +488,7 @@ int main(int argc, char *args[]) {
     xlog("Left game loop");
     respawn_check();
 
-    for (n = 1; n < MAXCHARS; n++) {
-        if (ch[n].flags & CF_PLAYER) {
-            exit_char(n);
-        }
-    }
+    shutdown_save();
     area_alive(1);
 
     show_prof();

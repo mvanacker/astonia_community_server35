@@ -263,6 +263,21 @@ static void begin(const char *name) {
 
 // ----- the tests -----
 
+// Gold out of the clan bank and into a purse, and the server goes down right after.
+static void clan_bank(void) {
+    begin("clan bank at a shutdown");
+    areaID = 13;
+    found_clan("Testers", 0, 3);
+    this_clan_changed[3] = 0;
+    clan[3].depot.money = 1000;
+
+    clan_money_change(3, -400, 0);
+    shutdown_save();
+    db_run();
+    check(asked("update clans set") == 1, "the clan is saved too");
+    areaID = 40;
+}
+
 // A character without a single item: packing nothing wrote over the stack and took the area server down.
 static void naked(void) {
     int cn, n;
@@ -297,6 +312,7 @@ int main(void) {
 
     player = xcalloc(sizeof(struct player *) * MAXPLAYER, IM_BASE); // nobody is connected
 
+    clan_bank();
     naked();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
