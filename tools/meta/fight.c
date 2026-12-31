@@ -8,23 +8,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../src/classskill.h" // the class picks play by the server's own numbers
+
 #define TICKS 24
 #define MAXC 16 // fighters in one fight
 #define MAXP 64 // fireballs and lightning balls in the air
+#define STRIKE 3 // tiles lightning reaches
 #define ROWS 13 // finals with 0..12 points off WIS INT AGI STR (Warcry)
 
 // finals of a fighter, one row each; the order is engine.STATS
 enum { HP, END, MANA, ARMOR, WEAPON, OFFENSE, DEFENSE, SPEED, IMMUNITY, SHIELD, FLASH, FIRE, FREEZE, WARCRY, HEAL,
-       DURATION, MEDITATE, REGEN, STEALTH, PERCEPT, RAGE, SURROUND, NSTAT };
+       DURATION, MEDITATE, REGEN, STEALTH, PERCEPT, RAGE, WHIRL, CHARGE, BANNER, FIGHT, SURROUND, NSTAT };
 // how a fighter plays; the order is engine.POLICY
-enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_DIST, P_RESERVE, P_FAST, P_SWING, P_HOLD, NPOL };
+enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_DIST, P_RESERVE, P_FAST, P_SWING, P_HOLD, P_FROST, P_WHIRL, P_CHARGE, P_BANNER, NPOL };
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, R_REGENWAIT, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
-enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, DEAD };
+enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, FROST1, FROST2, WHIRLC, CHARGEC, BANNERC, DEAD };
 
 typedef struct {
     const Fighter *f;
@@ -35,10 +38,12 @@ typedef struct {
     int hstr, mstr, estr, hleft, hnext;  // the one heal or potion slot
     int hstr2, mstr2, estr2, hleft2, hnext2; // potions, if heals have a slot of their own
     int flash_end, flash_near, fire_block, ball_block, regen_from, fought, escape, engaged, idled, potions;
+    // with the class picks: Frostbolt's slow, no new stun or freeze before resist, when Charge and Battle Standard are ready again
+    int fstack, frslow, frend, resist, charge_at, plant_at, spins, bonus, bend, bx, by;
     unsigned char bag[10];
     int next;
 } Char;
-typedef struct { int on, ball, owner, x, y, dx, dy, stop, str, near; } Shot;
+typedef struct { int on, ball, owner, x, y, dx, dy, stop, str, near, frost; } Shot;
 typedef struct {
     Char c[MAXC];
     Shot s[MAXP];
@@ -49,7 +54,7 @@ typedef struct {
     double *stat;
 } Fight;
 
-enum { S_HP, S_SHIELD, S_SWING, S_HIT, S_FIRE, S_FLASH, S_BALL, S_RING, S_FREEZE, S_WARCRY, S_SHIELDS, S_HEAL, S_POTION, S_STEP, NS };
+enum { S_HP, S_SHIELD, S_SWING, S_HIT, S_FIRE, S_FLASH, S_BALL, S_RING, S_FREEZE, S_WARCRY, S_SHIELDS, S_HEAL, S_POTION, S_STEP, S_FROST, S_SPIN, S_CHARGE, S_BANNER, NS };
 
 static int rnd(Fight *g, int n) {
     g->rng ^= g->rng << 13;
@@ -68,6 +73,8 @@ int percent(int d) {
     if (d > 0) return imin(90, 58 + (d + 1) / 2);
     return imax(10, 42 - (-d + 1) / 2);
 }
+
+int skilldiff2percent(int d) { return percent(d); } // for classskill.c
 
 // combat.c speed
 int ticks_of(int speed, int fast, int base) {
@@ -105,8 +112,11 @@ static int d100(Fight *g, Char *c) {
 
 // create.c update_char: the finals under Warcry; only the stronger slow counts
 static const int32_t *row(const Char *c) { return (*c->f)[c->watt]; }
-static int speed_of(const Char *c) { return row(c)[SPEED] + imin(c->fslow, c->wslow); }
-static int immunity(const Char *c) { return row(c)[IMMUNITY] + c->rage / 1000 / 4; }
+static int speed_of(const Char *c) { return row(c)[SPEED] + imin(imin(c->fslow, c->wslow), c->frslow); }
+static int immunity(const Char *c) { return row(c)[IMMUNITY] + c->bonus + c->rage / 1000 / 4; }
+static int parry_of(const Char *c) { return row(c)[DEFENSE] + 2 * c->bonus; } // from Parry, or Magic Shield without it
+static int shield_max(const Char *c) { return row(c)[SHIELD] ? (row(c)[SHIELD] + c->bonus) * 500 : 0; }
+static int power_of(const Char *c, int v) { return classskill_power(row(c)[v], row(c)[FIGHT]); }
 static double *stats(Fight *g, int i) { return g->stat + g->c[i].team * NS; }
 
 // death.c hurt
@@ -132,24 +142,24 @@ static int facing(const Char *a, const Char *b) { return a->x + a->dx == b->x &&
 static int back(const Char *a, const Char *b) { return a->x - a->dx == b->x && a->y - a->dy == b->y; }
 
 // act.c sub_attack
-static void swing(Fight *g, int i, int j, int offense, int position) {
+static void swing(Fight *g, int i, int j, int offense, int position, int part) { // part: percent of the damage; offense -1: always hits
     Char *a = &g->c[i], *b = &g->c[j];
-    int diff = offense + a->rage / 4 / 1000 - (row(b)[DEFENSE] + b->rage / 4 / 1000 - position), dam = 0;
-    if (d100(g, a) < percent(diff / 3)) {
-        dam = row(a)[WEAPON] * 1000 / 20 + (rnd(g, 6) + rnd(g, 6) + rnd(g, 6) + 3) * 1000;
+    int diff = offense + a->rage / 4 / 1000 - (parry_of(b) + b->rage / 4 / 1000 - position), dam = 0;
+    if (offense < 0 || d100(g, a) < percent(diff / 3)) {
+        dam = (row(a)[WEAPON] * 1000 / 20 + (rnd(g, 6) + rnd(g, 6) + rnd(g, 6) + 3) * 1000) * part / 100;
         stats(g, i)[S_HIT]++;
     }
     stats(g, i)[S_SWING]++;
     hurt(g, j, imax(0, dam) / 10, i, 10, 75, 90);
 }
 
-// effect.c check_strike_near + add_strike: 5 tiles one way, 4 the other
+// effect.c check_strike_near + add_strike: it looks 5 tiles far, but los.c los_can_see(.., 5) only says yes up to 3
 static void strikes(Fight *g, int owner, int x, int y, int str, int *near) {
     int cnt = 0, m = imin(280, imax(1, *near)), multi = m == 1 ? 100 : m == 2 ? 90 : m == 3 ? 80 : m == 4 ? 70 : 280 / m;
     if (g->c[owner].act == WALK) multi = multi * 75 / 100;
     for (int j = 0; j < g->n; j++) {
         Char *c = &g->c[j];
-        if (!enemy(g, owner, j) || c->x < x - 5 || c->x >= x + 5 || c->y < y - 5 || c->y >= y + 5) continue;
+        if (!enemy(g, owner, j) || iabs(c->x - x) > STRIKE || iabs(c->y - y) > STRIKE) continue;
         if (!(g->tick & 3))
             hurt(g, j, spell_raw(str, immunity(c), g->r[R_FLASHDMG]) * multi / (25 * TICKS), owner, 8, 60, 85);
         cnt++;
@@ -179,6 +189,18 @@ static void shots(Fight *g) {
             s->on = 0;
             if (s->ball) break;
             Char *o = &g->c[s->owner];
+            if (s->frost) { // classfight.c frost_hit: one target, the slow of the hits before counts
+                for (int j = 0; j < g->n; j++) {
+                    Char *c = &g->c[j];
+                    if (!enemy(g, s->owner, j) || !((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y))) continue;
+                    int imm = immunity(c), dam = frost_damage(s->str, imm, imin(imin(c->fslow, c->wslow), c->frslow)), slow;
+                    if ((slow = frost_slow(s->str, imm, imin(FROST_STACKS, c->fstack + 1))) < 0)
+                        c->fstack = imin(FROST_STACKS, c->fstack + 1), c->frslow = imin(slow, c->frslow), c->frend = g->tick + FROST_TIME;
+                    hurt(g, j, dam, s->owner, 10, 60, 85);
+                    break;
+                }
+                break;
+            }
             if (iabs(o->x - x) < 2 && iabs(o->y - y) < 2) break; // effect.c: vanishes next to the caster
             for (int j = 0; j < g->n; j++) {
                 Char *c = &g->c[j];
@@ -191,14 +213,15 @@ static void shots(Fight *g) {
     }
 }
 
-static void shoot(Fight *g, int i, int ball) {
+static void shoot(Fight *g, int i, int ball, int frost) {
     Char *c = &g->c[i];
     int dx = c->ax - c->x, dy = c->ay - c->y, u = ball ? 128 : 512, m = imax(iabs(dx), iabs(dy));
     if (!m) return;
     for (int k = 0; k < MAXP; k++) {
         if (g->s[k].on) continue;
         g->s[k] = (Shot){1, ball, i, c->x * 1024 + 512, c->y * 1024 + 512, dx * u / m, dy * u / m,
-                         g->tick + (ball ? 5 * TICKS : TICKS), row(c)[ball ? FLASH : FIRE], 0};
+                         g->tick + (ball ? 5 * TICKS : TICKS), row(c)[ball ? FLASH : frost ? FREEZE : FIRE], 0, frost};
+        if (frost) g->s[k].stop = g->tick + FROST_RANGE + 1;
         g->flying = 1;
         return;
     }
@@ -216,7 +239,7 @@ static int can_flee(Fight *g, int i) {
     if (!any) return 1;
     if (c->escape >= g->tick) return 0;
     int ste = row(c)[STEALTH];
-    if (c->wslow || c->fslow) ste /= 2;
+    if (c->wslow || c->fslow) ste /= 2; // Frostbolt: no
     if (rnd(g, 20) <= imin(18, imax(0, ste * 10 / imax(1, per)))) {
         c->engaged = 0;
         return 1;
@@ -289,6 +312,33 @@ static int walk(Fight *g, int i, const Char *t, int away) { // away 2: to the sp
     return 1;
 }
 
+// classfight.c charge_tile: a free tile beside him with a free, straight run to it
+static int charge_tile(const Fight *g, int i, const Char *e, int *px, int *py) {
+    static const int ox[4] = {1, -1, 0, 0}, oy[4] = {0, 0, 1, -1};
+    const Char *c = &g->c[i];
+    int best = 0;
+    for (int k = 0; k < 4; k++) {
+        int x = e->x + ox[k], y = e->y + oy[k], d = iabs(x - c->x) + iabs(y - c->y) + 1, steps = imax(iabs(x - c->x), iabs(y - c->y)) * 2, ok = 1;
+        if ((best && d >= best) || (d > 1 && !free_tile(g, i, x, y))) continue;
+        for (int n = 1; n < steps && ok; n++) {
+            int tx = (c->x * 1024 + 512 + (x - c->x) * 1024 * n / steps) / 1024, ty = (c->y * 1024 + 512 + (y - c->y) * 1024 * n / steps) / 1024;
+            if (tx != c->x || ty != c->y) ok = free_tile(g, i, tx, ty);
+        }
+        if (ok) best = d, *px = x, *py = y;
+    }
+    return best;
+}
+
+static int resists(const Fight *g, const Char *c, int in) { return g->r[R_CLASS] && classskill_resists(g->tick + in, c->resist); }
+
+// 1: the stun or freeze takes hold, and the next one won't for a while
+static int stunned(Fight *g, Char *c, int duration) {
+    if (!g->r[R_CLASS]) return 1;
+    if (classskill_resists(g->tick, c->resist)) return 0;
+    c->resist = classskill_resist_until(g->tick, duration);
+    return 1;
+}
+
 // what he does next
 static void decide(Fight *g, int i) {
     Char *c = &g->c[i];
@@ -303,18 +353,18 @@ static void decide(Fight *g, int i) {
     Char *e = &g->c[t];
     d = cheb(c, e);
     int beside = iabs(c->x - e->x) + iabs(c->y - e->y) == 1, now = g->tick;
-    int full = f[SHIELD] * 1000 / 2, spare = c->mana - full / 100 * p[P_RESERVE];
+    int full = shield_max(c), two = r[R_HEALSLOT] || r[R_CLASS], spare = c->mana - full / 100 * p[P_RESERVE];
     c->target = t;
 
     if (p[P_DIST] < 0) goto idle; // a dummy for the tests
 
     // a potion costs no time. base.c potion_driver, act.c heal_someone
     if (c->potions > 0) {
-        int busy = r[R_HEALSLOT] ? c->hleft2 : c->hleft, max = (*c->f)[0][HP] * 1000;
+        int busy = two ? c->hleft2 : c->hleft, max = (*c->f)[0][HP] * 1000;
         if (!busy && (c->hp + r[R_POTHP] * 600 < max || c->mana + r[R_POTMANA] * 800 < f[MANA] * 1000)) {
             c->potions--;
             stats(g, i)[S_POTION]++;
-            if (r[R_HEALSLOT]) c->hstr2 = r[R_POTHP] * 1000, c->mstr2 = r[R_POTMANA] * 1000, c->estr2 = r[R_POTEND] * 1000, c->hleft2 = 31, c->hnext2 = now + 6;
+            if (two) c->hstr2 = r[R_POTHP] * 1000, c->mstr2 = r[R_POTMANA] * 1000, c->estr2 = r[R_POTEND] * 1000, c->hleft2 = 31, c->hnext2 = now + 6;
             else c->hstr = r[R_POTHP] * 1000, c->mstr = r[R_POTMANA] * 1000, c->estr = r[R_POTEND] * 1000, c->hleft = 31, c->hnext = now + 6;
         }
     }
@@ -327,25 +377,46 @@ static void decide(Fight *g, int i) {
     }
     if (f[HEAL] && p[P_HEAL] && c->mana >= 1000 && !c->hleft && c->hp < f[HP] * 10 * p[P_HEAL]) {
         begin(g, c, HEALC, 12, 250, 1);
-        c->aim = imin(f[HEAL] * 1000, c->mana);
-        c->mana -= c->aim;
-        c->aim = c->aim / 100 * r[R_HEALPART];
+        c->aim = r[R_CLASS] ? classheal_points(f[HEAL], c->mana, 1) : imin(f[HEAL] * 1000, c->mana);
+        c->mana -= r[R_CLASS] ? classheal_mana(c->aim, 1) : c->aim;
+        if (!r[R_CLASS]) c->aim = c->aim / 100 * r[R_HEALPART];
         stats(g, i)[S_HEAL]++;
         return;
     }
-    if (f[FREEZE] && p[P_FREEZE] && d <= 3 && spare >= r[R_FREEZECOST] && e->fend < now + 12 && f[FREEZE] - immunity(e) >= -50) {
+    if (f[FREEZE] && p[P_FREEZE] && d <= 3 && spare >= r[R_FREEZECOST] && e->fend < now + 12 && !resists(g, e, 12) && f[FREEZE] - immunity(e) >= -50) {
         begin(g, c, FREEZEC, 12, 250, 1);
         c->mana -= r[R_FREEZECOST];
         stats(g, i)[S_FREEZE]++;
         return;
     }
-    if (f[WARCRY] && p[P_WARCRY] && d <= 8 && c->endu >= r[R_WARCRYCOST] && !e->wslow && f[WARCRY] - immunity(e) >= -50) {
+    if (f[WARCRY] && p[P_WARCRY] && d <= 8 && c->endu >= r[R_WARCRYCOST] && !e->wslow && !resists(g, e, 12) && f[WARCRY] - immunity(e) >= -50) {
         begin(g, c, WARCRYC, 12, 250, 1);
         c->endu -= r[R_WARCRYCOST];
         stats(g, i)[S_WARCRY]++;
         return;
     }
-    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= 5 && spare >= r[R_FLASHCOST]) {
+    if (f[BANNER] && p[P_BANNER] && d <= 3 && c->plant_at <= now && c->endu >= BANNER_COST * 1000) {
+        begin(g, c, BANNERC, 12, 500, 0);
+        stats(g, i)[S_BANNER]++;
+        return;
+    }
+    int cx, cy;
+    if (f[CHARGE] && p[P_CHARGE] && d <= CHARGE_RANGE && (d > 1 || p[P_CHARGE] > 1) && c->charge_at <= now && c->endu >= CHARGE_COST * 1000 && charge_tile(g, i, e, &cx, &cy)) {
+        begin(g, c, CHARGEC, 12, 500, 0);
+        c->endu -= CHARGE_COST * 1000, c->charge_at = now + CHARGE_WAIT;
+        stats(g, i)[S_CHARGE]++;
+        return;
+    }
+    if (f[WHIRL] && p[P_WHIRL] && c->endu >= WHIRL_COST * 1000) {
+        int near = 0;
+        for (int j = 0; j < g->n; j++) near += enemy(g, i, j) && cheb(c, &g->c[j]) <= WHIRL_RANGE;
+        if (near >= p[P_WHIRL]) {
+            begin(g, c, WHIRLC, 12, 500, 0);
+            c->endu -= WHIRL_COST * 1000, c->spins = whirl_spins(power_of(c, WHIRL));
+            return;
+        }
+    }
+    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= STRIKE && spare >= r[R_FLASHCOST]) {
         begin(g, c, FLASHC, 12, 250, 1);
         c->mana -= r[R_FLASHCOST];
         stats(g, i)[S_FLASH]++;
@@ -365,6 +436,14 @@ static void decide(Fight *g, int i) {
             stats(g, i)[S_RING]++;
             return;
         }
+    }
+    if (f[FREEZE] && p[P_FROST] && r[R_CLASS] && c->fire_block <= now && spare >= FROST_COST * 1000 && d <= FROST_RANGE) {
+        begin(g, c, FROST1, 6, 250, 1);
+        c->mana -= FROST_COST * 1000;
+        c->ax = e->act == WALK ? e->tox : e->x, c->ay = e->act == WALK ? e->toy : e->y;
+        if (c->ax == c->x && c->ay == c->y) c->ax = e->x, c->ay = e->y;
+        stats(g, i)[S_FROST]++;
+        return;
     }
     if (f[FLASH] && p[P_BALL] && !beside && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
         begin(g, c, BALL1, 6, 250, 1);
@@ -392,7 +471,8 @@ idle:
 
 static void heal_slot(Fight *g, Char *c, int *left, int *next, int h, int m, int e) { // tool.c heal_tick
     if (!*left || g->tick < *next) return;
-    c->hp = imin((*c->f)[0][HP] * 1000, c->hp + h / 32);
+    if (g->r[R_CLASS] && left == &c->hleft) classheal_give(h / CLASSHEAL_STEPS, &c->hp, row(c)[HP] * 1000, &c->shield, shield_max(c));
+    else c->hp = imin((*c->f)[0][HP] * 1000, c->hp + h / 32);
     c->mana = imin((*c->f)[0][MANA] * 1000, c->mana + m / 32);
     c->endu = imin((*c->f)[0][END] * 1000, c->endu + e / 32);
     (*left)--;
@@ -431,17 +511,44 @@ static void finish(Fight *g, int i) {
     case ATTACK: { // act.c act_attack: hits him anywhere in the 3x3 around the tile in front
         Char *e = &g->c[c->target];
         if (e->act == DEAD || iabs(e->x - c->x - c->dx) > 1 || iabs(e->y - c->y - c->dy) > 1) break;
-        swing(g, i, c->target, f[OFFENSE], (facing(e, c) ? 0 : 4) + (back(e, c) ? 4 : 0));
+        swing(g, i, c->target, f[OFFENSE], (facing(e, c) ? 0 : 4) + (back(e, c) ? 4 : 0), 100);
         if (f[SURROUND])
             for (int j = 0; j < g->n; j++)
                 if (j != c->target && enemy(g, i, j) && iabs(g->c[j].x - c->x) + iabs(g->c[j].y - c->y) == 1)
-                    swing(g, i, j, f[SURROUND], 0);
+                    swing(g, i, j, f[SURROUND], 0, 100);
         c->rage += (f[RAGE] * 1000 - c->rage) / 20;
         break;
     }
+    case WHIRLC: // classfight.c act_whirlwind
+        stats(g, i)[S_SPIN]++;
+        for (int j = 0; j < g->n; j++)
+            if (enemy(g, i, j) && cheb(c, &g->c[j]) <= WHIRL_RANGE) swing(g, i, j, f[FIGHT] + 2 * f[WHIRL], 0, whirl_percent(power_of(c, WHIRL)));
+        if (--c->spins <= 0) break;
+        begin(g, c, WHIRLC, 12, 500, 0);
+        return;
+    case CHARGEC: { // act_charge
+        Char *e = &g->c[c->target];
+        int x, y, imm = immunity(e), s;
+        if (e->act == DEAD || cheb(c, e) > CHARGE_RANGE + 1 || !charge_tile(g, i, e, &x, &y)) break;
+        c->x = x, c->y = y, c->dx = e->x - x, c->dy = e->y - y;
+        e->engaged |= 1 << i;
+        if ((s = charge_stun(power_of(c, CHARGE), imm)) < 0 && stunned(g, e, CHARGE_STUN) && e->wslow >= s * 4 / 3)
+            e->wslow = -(int)(-s * 1.3334 + 0.5), e->watt = imin(ROWS - 1, (int)(-s / 10.0 + 0.5)), e->wend = now + CHARGE_STUN;
+        swing(g, i, c->target, -1, 0, charge_percent(power_of(c, CHARGE)));
+        break;
+    }
+    case BANNERC: // act_banner; nobody knocks it down here
+        if (c->endu < BANNER_COST * 1000) break;
+        c->endu -= BANNER_COST * 1000, c->plant_at = now + BANNER_WAIT, c->bend = now + BANNER_TIME, c->bx = c->x, c->by = c->y;
+        break;
+    case FROST1:
+        shoot(g, i, 0, 1);
+        c->fire_block = now + TICKS;
+        begin(g, c, FROST2, 6, 0, 0);
+        return;
     case FIRE1:
     case BALL1:
-        shoot(g, i, c->act == BALL1);
+        shoot(g, i, c->act == BALL1, 0);
         if (c->act == FIRE1) c->fire_block = now + TICKS;
         else c->ball_block = now + TICKS;
         begin(g, c, c->act == FIRE1 ? FIRE2 : BALL2, 6, 0, 0);
@@ -461,7 +568,7 @@ static void finish(Fight *g, int i) {
         for (int j = 0; j < g->n; j++) {
             Char *e = &g->c[j];
             int d = f[FREEZE] - immunity(e), s = -2 * percent(d);
-            if (!enemy(g, i, j) || cheb(c, e) > 3 || d < -50 || e->fslow < s) continue;
+            if (!enemy(g, i, j) || cheb(c, e) > 3 || d < -50 || (!r[R_CLASS] && e->fslow < s) || !stunned(g, e, r[R_FREEZETIME])) continue;
             e->fslow = s, e->fend = now + r[R_FREEZETIME];
         }
         break;
@@ -470,15 +577,15 @@ static void finish(Fight *g, int i) {
             Char *e = &g->c[j];
             int d = f[WARCRY] - immunity(e), q = percent(d), s = -(q * (400 + q) / 400);
             if (!enemy(g, i, j) || cheb(c, e) > 10 || d < -50) continue;
-            if (e->wslow >= s) {
+            if (stunned(g, e, r[R_WARCRYTIME]) && e->wslow >= s) {
                 e->wslow = -(int)(-s * 1.3334 + 0.5), e->watt = imin(ROWS - 1, (int)(-s / 10.0 + 0.5)), e->wend = now + r[R_WARCRYTIME];
-                e->shield = imin(e->shield, row(e)[SHIELD] * 500);
+                e->shield = imin(e->shield, shield_max(e));
             }
             hurt(g, j, q * 10, i, 1, 0, 0);
         }
         break;
     case SHIELDC:
-        c->shield = imin(f[SHIELD] * 500, c->shield + c->aim);
+        c->shield = imin(shield_max(c), c->shield + c->aim);
         break;
     case HEALC:
         if (c->hleft && c->aim < c->hstr) break;
@@ -503,6 +610,7 @@ static int next_event(const Fight *g) {
         if (c->hleft2) n = imin(n, c->hnext2);
         if (c->fslow) n = imin(n, c->fend);
         if (c->wslow) n = imin(n, c->wend);
+        if (c->frslow) n = imin(n, c->frend);
         if (c->flash_end > g->tick) n = imin(n, g->n > 2 ? t : (g->tick / 4 + 1) * 4); // it strikes every 4th tick
     }
     return imax(n, t);
@@ -520,7 +628,7 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
         g.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g, 2);
         int gap = r[R_NEAR] + rnd(&g, r[R_FAR] - r[R_NEAR] + 1), size = r[R_SIZE], first = rnd(&g, g.n);
-        int shift = rnd(&g, 5) - 2, turn = rnd(&g, 2), flip = rnd(&g, 2); // lightning reaches further to one side
+        int shift = rnd(&g, 5) - 2, turn = rnd(&g, 2), flip = rnd(&g, 2);
         g.tick = 1000 + rnd(&g, 8);
         for (int i = 0; i < g.n; i++) {
             Char *c = &g.c[i];
@@ -545,6 +653,15 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
                 if (c->act == DEAD) continue;
                 if (c->fslow && g.tick >= c->fend) c->fslow = 0;
                 if (c->wslow && g.tick >= c->wend) c->wslow = c->watt = 0;
+                if (c->frslow && g.tick >= c->frend) c->frslow = c->fstack = 0;
+                if (r[R_CLASS]) { // the strongest standard of his team within 3 tiles
+                    c->bonus = 0;
+                    for (int j = 0; j < g.n; j++) {
+                        const Char *o = &g.c[j];
+                        if (o->team == c->team && o->act != DEAD && g.tick < o->bend && iabs(c->x - o->bx) <= BANNER_RANGE && iabs(c->y - o->by) <= BANNER_RANGE)
+                            c->bonus = imax(c->bonus, banner_bonus(power_of(o, BANNER)));
+                    }
+                }
                 heal_slot(&g, c, &c->hleft, &c->hnext, c->hstr, c->mstr, c->estr);
                 heal_slot(&g, c, &c->hleft2, &c->hnext2, c->hstr2, c->mstr2, c->estr2);
                 if (g.tick >= c->end) {
@@ -585,3 +702,5 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
         out[2] += (g.tick - begun) / (double)TICKS;
     }
 }
+
+#include "../../src/classskill.c"

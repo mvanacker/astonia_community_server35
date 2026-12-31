@@ -14,6 +14,7 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 | Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3`; the files `claims` writes work too |
 | How well does each known style (pure fire, attack/parry, ...) do against the mix? | `python tools/meta/meta.py claims out/46_1.json` |
 | Warriors against Seyan'Du, both at their best | `python tools/meta/meta.py classes --level 46 --pair warrior,seyan` |
+| Does every class pick win something (`docs/classes.md`)? | `python tools/meta/picks.py --level 50 --minutes 15 --seed 1` breeds a build for each of the 48 combinations, `--show` prints the file again, `--groups` lets the same builds fight four against four |
 | Another rule | `--set flash_cost=9000 heal_slot=1 potions=5` on `run` or `classes`; the names are `RULES` in `engine.py` |
 
 ## How it works
@@ -28,6 +29,8 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - Players are simple: they follow a fixed order of priorities, always target the nearest enemy, know the cooldowns, and need 0 to 4 ticks extra per spell. Nobody dodges fireballs on purpose or baits.
 - Regeneration follows `src/regen.h`: hp and mana 10 seconds after the last hostile act, walking too. `--set regen_wait=0` is 3.5 (4 seconds, only standing), which the files in `mixes/` were found with. Over those mixes the change moves a matchup by 0 to 2 points on average, 30 at most. In the pairs that changed, 3.5's rule never paid anything; the largest changes (level 64) are all in fights that run out of time.
 - Movement picks the best next tile; no path finding.
+- `class_skills=1` (`picks.py` sets it) adds the class skills of `src/classskill.c`: Whirlwind, Charge, Battle Standard, Frostbolt, the new Heal and the resistance after a stun.
+- Lightning strikes from 3 tiles, as on the server: `los_can_see()` with 5 says yes up to 3. The results below and the files in `mixes/` were found with 5.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
 - Weapons of the best quality the raised skill allows, metal armor of the best at every level, arch from 25. No poison, demons, pulses or profession bonuses.
 - The search is local. A mix is "no better answer found", not a proof.
