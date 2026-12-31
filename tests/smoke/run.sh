@@ -163,6 +163,29 @@ else
     exit 1
 fi
 
+# last, so what these players do is in none of the checks above; not with sanitizers, which cost several times as much
+if [ "${SANITIZE:-0}" != "1" ]; then
+    echo "Checking many players at once..."
+    crowd="Crowda Crowdb Crowdc Crowdd Crowde Crowdf Crowdg Crowdh Crowdi Crowdj Crowdk Crowdl Crowdm Crowdn Crowdo Crowdp"
+    for name in $crowd; do
+        $COMPOSE exec -T server /entrypoint.sh create_character 1 "$name" MWG >/dev/null
+    done
+    "$PYTHON" crowd.py 127.0.0.1 smokepass1 150 $crowd
+    # the minutes at whose end all of them were there, but the first, which had their arrival in it
+    minutes=$($COMPOSE logs server | grep " TEL .* a=4 .*ev=online players=16 " | sed 's/.*ev=online //' | tail -n +2)
+    echo "$minutes" | sed 's/^/    area 4: /'
+    if ! echo "$minutes" | awk '{ for (n = 1; n <= NF; n++) { split($n, a, "="); v[a[1]] = a[2] } if (v["tick_us"] > 20000) bad = 1; k += v["players"] == 16 } END { exit bad || !k }'; then
+        echo "FAIL 16 players in the earth pentagrams take half of the time there is, or were never there for a whole minute"
+        exit 1
+    fi
+    running=$($COMPOSE exec -T server pgrep -c server35)
+    if [ "$running" -lt 30 ]; then
+        echo "FAIL only $running of 30 area servers still running"
+        exit 1
+    fi
+    echo "PASS the earth pentagrams keep 24 ticks a second with 16 players"
+fi
+
 if [ -n "${KEEP:-}" ]; then
     echo "Stack left running. Stop it with: docker compose -p $PROJECT -f tests/smoke/docker-compose.yml down -v"
 fi

@@ -30,7 +30,7 @@ Whoever enhances an item binds it to his account. All characters of the account 
 
 Brundar in Aston frees an item again for essence and a part of its strength (docs/forceweld.md).
 
-There is no mail and no clan store for items in 3.5; the clan armory gets its own rules.
+There is no mail and no clan store for items in 3.5. What a clan lends to its members has its own rules: docs/armory.md.
 
 If a character is moved to another account in the database, bound items it carries stay with the old account: staff can hand them over in the game (last row).
 

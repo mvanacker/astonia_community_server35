@@ -801,7 +801,8 @@ int look_item(int cn, struct item *in, int slot) {
     if (in->flags & IF_BONDTAKE) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can take it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
     if (in->flags & IF_BONDWEAR) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can wear it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
 
-    if (in->flags & IF_BONDACCOUNT) {
+    if (in->armory) log_char(cn, LOG_SYSTEM, 0, "Borrowed from your clan's armory (#%u).", in->armory);
+    else if (in->flags & IF_BONDACCOUNT) {
         if (bond_allows(in, ch[cn].sID)) log_char(cn, LOG_SYSTEM, 0, "Bound to your account: only your own characters can use it.");
         else log_char(cn, LOG_SYSTEM, 0, "Bound to another account.");
     }

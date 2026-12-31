@@ -52,6 +52,13 @@ if ! "$out/pulse_test"; then
 fi
 echo "PASS Pulse rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c
+if ! "$out/armoryrule_test"; then
+    echo "FAIL clan armory rules"
+    exit 1
+fi
+echo "PASS clan armory rules"
+
 GEAR="src/gearrule.c src/special_item.c src/bondrule.c"
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearrule_test" tests/unit/gearrule_test.c $GEAR
 if ! "$out/gearrule_test"; then
@@ -174,6 +181,19 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 else
     echo "SKIP regeneration out of combat: no finished build here, run make first"
+fi
+
+if make -q server35 runtime/generic/simple_baddy.dll runtime/generic/base.dll runtime/generic/pents.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/pents_test.sh; then
+        echo "FAIL dense pents: drops or finding the way"
+        exit 1
+    fi
+    echo "PASS dense pents: drops and finding the way"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL dense pents: run make first"
+    exit 1
+else
+    echo "SKIP dense pents: no finished build here, run make first"
 fi
 
 if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then

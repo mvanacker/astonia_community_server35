@@ -213,7 +213,9 @@ struct item {
     int sprite;
 
     unsigned int bond_account; // whose it is, with IF_BONDACCOUNT
-    int dummy[3]; // reserve for future extensions
+    unsigned int armory; // borrowed from a clan armory: which item there (armory.h)
+    unsigned int loan; // and which loan of it
+    int dummy[1]; // reserve for future extensions
 
     // server management of free list
     struct item *next;

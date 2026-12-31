@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import random
+import re
 from functools import lru_cache
 
 import character as c
@@ -817,6 +818,30 @@ def compare_kinds(levels, style, gear):
     table('level|class|demon|group|seconds|hp lost|of|exp|exp/s'.split('|'), fights)
 
 
+def stone_chance():
+    """What the demons of the three areas carry, from their templates: {demon level: (stone, chance)}, create.c create_char()"""
+    out = {}
+    for path, stone in (('4/pents', 'earth'), ('7/fire_pents', 'fire'), ('9/ice_pents', 'ice')):
+        for part in re.split(r'^penter(?=\d+:)', open(f'{HERE}/../../zones/{path}.chr', encoding='latin-1').read(), flags=re.M)[1:]:
+            out[int(re.match(r'\d+', part)[0]) + 5] = stone, int(re.search(r'^rprob=(\d+)\s*\nritem=alc_stone', part, re.M)[1]) / 10000
+    return out
+
+
+def stones(data, style, gear):
+    """Stones per hour with 3.5's pentagrams and with dense ones, each where the exp is best, and the chance per group that would keep 3.5's number."""
+    chance, rows, needed = stone_chance(), [], {}
+    for r in data:
+        if r['style'] != style or r['gear'] != gear or not r['r'] or not r['r'].get('dense'): continue
+        old, new = r['r']['linear'], r['r']['dense']
+        (s1, c1), (s2, c2) = chance[old['demon']], chance[new['demon']]
+        keep = old['kills'] * c1 / new['kills']
+        needed.setdefault(s2, []).append(keep)
+        rows.append([r['level'], r['cls'], old['demon'], f"{old['kills']:.0f}", f"{old['kills'] * c1:.1f} {s1}", new['demon'], f"{new['kills']:.0f}", f"{new['kills'] * c2:.1f} {s2}",
+                     f"{(new['kills'] * c2 / old['kills'] / c1 - 1) * 100:+.0f}%", f'{c2 * 100:.0f}%', f'{keep * 100:.1f}%'])
+    table("level|class|demon|kills/h|stones/h|demon|groups/h|stones/h|change|chance now|chance that keeps 3.5's".split('|'), rows)
+    for s, v in needed.items(): print(f"{s}: {sum(v) / len(v) * 100:.1f}% on average ({min(v) * 100:.1f} to {max(v) * 100:.1f}), {len(v)} rows")
+
+
 def one(a):
     r = best(a.cls, a.level, a.style, a.gear, a.missions, assume=dict((x.split('=')[0], float(x.split('=')[1])) for x in a.set), cap=a.cap, moving=a.regen != 'standing' and a.regen)
     print(json.dumps(r, indent=1))
@@ -836,7 +861,7 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'pulse'))
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'pulse', 'stones'))
     ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
     ap.add_argument('--level', type=int, choices=(8,) + LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
@@ -853,6 +878,7 @@ def main():
     elif a.cmd == 'regen': compare([a.level] if a.level else (10, 25, 50, 70, 90), a.style, a.gear)
     elif a.cmd == 'pulse': compare_pulse([a.level] if a.level else (8,) + LEVELS[:-2], a.style, a.gear)
     elif a.cmd == 'kinds': compare_kinds([a.level] if a.level else LEVELS[:-3], a.style, a.gear)
+    elif a.cmd == 'stones': stones(json.load(open(a.file)), a.style, a.gear)
     elif not a.level: ap.error('--level is needed')
     else: (one if a.cmd == 'one' else sweep)(a)
 
