@@ -171,7 +171,7 @@ if [ "${SANITIZE:-0}" != "1" ]; then
     done
     "$PYTHON" crowd.py 127.0.0.1 smokepass1 150 $crowd
     # the minutes at whose end all of them were there, but the first, which had their arrival in it
-    minutes=$($COMPOSE logs server | grep " TEL .* a=4 .*ev=online players=16 " | sed 's/.*ev=online //' | tail -n +2)
+    minutes=$($COMPOSE logs server | grep " TEL .* a=4 .*ev=online players=16 " | sed 's/.*ev=online //' | tail -n +2 || true)
     echo "$minutes" | sed 's/^/    area 4: /'
     if ! echo "$minutes" | awk '{ for (n = 1; n <= NF; n++) { split($n, a, "="); v[a[1]] = a[2] } if (v["tick_us"] > 20000) bad = 1; k += v["players"] == 16 } END { exit bad || !k }'; then
         echo "FAIL 16 players in the earth pentagrams take half of the time there is, or were never there for a whole minute"
