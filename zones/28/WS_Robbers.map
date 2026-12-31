@@ -3692,6 +3692,9 @@ gsprite=30037
 
 field="65,2"
 gsprite=30036
+fsprite=16011
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="66,2"
 gsprite=30033
@@ -4853,6 +4856,9 @@ gsprite=30035
 
 field="65,3"
 gsprite=30038
+fsprite=16014
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="66,3"
 gsprite=30035
@@ -6435,6 +6441,9 @@ gsprite=30036
 
 field="65,4"
 gsprite=30030
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="66,4"
 gsprite=30032
@@ -9184,9 +9193,15 @@ flag=MF_MOVEBLOCK
 
 field="2,6"
 gsprite=30032
+fsprite=16011
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="3,6"
 gsprite=30037
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="4,6"
 gsprite=793793262
@@ -9202,36 +9217,69 @@ gsprite=793662190
 
 field="8,6"
 gsprite=30033
+fsprite=16014
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="9,6"
 gsprite=30037
+fsprite=16009
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="10,6"
 gsprite=30035
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="11,6"
 gsprite=30032
+fsprite=16014
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="12,6"
 gsprite=30032
+fsprite=16011
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="13,6"
 gsprite=30036
+fsprite=16014
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="14,6"
 gsprite=30030
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="15,6"
 gsprite=30032
+fsprite=16009
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="16,6"
 gsprite=30036
+fsprite=16009
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="17,6"
 gsprite=30033
+fsprite=16011
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="18,6"
 gsprite=30038
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="19,6"
 gsprite=30031
@@ -9250,6 +9298,9 @@ flag=MF_MOVEBLOCK
 
 field="22,6"
 gsprite=30033
+fsprite=16013
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="23,6"
 gsprite=30031
@@ -9258,6 +9309,9 @@ flag=MF_MOVEBLOCK
 
 field="24,6"
 gsprite=30036
+fsprite=16012
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="25,6"
 gsprite=30036
@@ -9266,6 +9320,9 @@ flag=MF_MOVEBLOCK
 
 field="26,6"
 gsprite=30035
+fsprite=16008
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="27,6"
 gsprite=30038
@@ -9274,6 +9331,9 @@ flag=MF_MOVEBLOCK
 
 field="28,6"
 gsprite=30030
+fsprite=16014
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="29,6"
 gsprite=30033
@@ -9282,9 +9342,15 @@ flag=MF_MOVEBLOCK
 
 field="30,6"
 gsprite=30035
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="31,6"
 gsprite=30037
+fsprite=16013
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="32,6"
 gsprite=30031
@@ -9293,12 +9359,21 @@ flag=MF_MOVEBLOCK
 
 field="33,6"
 gsprite=30033
+fsprite=16008
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="34,6"
 gsprite=30035
+fsprite=16011
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="35,6"
 gsprite=30031
+fsprite=16014
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="36,6"
 gsprite=30037
@@ -9307,6 +9382,9 @@ flag=MF_MOVEBLOCK
 
 field="37,6"
 gsprite=30035
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="38,6"
 gsprite=30034
@@ -9315,54 +9393,105 @@ flag=MF_MOVEBLOCK
 
 field="39,6"
 gsprite=30034
+fsprite=16012
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="40,6"
 gsprite=30038
+fsprite=16013
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="41,6"
 gsprite=30030
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="42,6"
 gsprite=30035
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="43,6"
 gsprite=30031
+fsprite=16013
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="44,6"
 gsprite=30036
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="45,6"
 gsprite=30031
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="46,6"
 gsprite=30030
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="47,6"
 gsprite=30035
+fsprite=16014
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="48,6"
 gsprite=30034
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="49,6"
 gsprite=30035
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="50,6"
 gsprite=30033
+fsprite=16013
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="51,6"
 gsprite=30038
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="52,6"
 gsprite=30031
+fsprite=16008
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="53,6"
 gsprite=30033
+fsprite=16010
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="54,6"
 gsprite=30031
+fsprite=16009
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="55,6"
 gsprite=30030
+fsprite=16008
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="56,6"
 gsprite=30031
@@ -9371,15 +9500,27 @@ flag=MF_MOVEBLOCK
 
 field="57,6"
 gsprite=30031
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="58,6"
 gsprite=30033
+fsprite=16013
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="59,6"
 gsprite=30032
+fsprite=16011
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="60,6"
 gsprite=30035
+fsprite=16011
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="61,6"
 gsprite=30037
@@ -9403,6 +9544,9 @@ flag=MF_MOVEBLOCK
 
 field="65,6"
 gsprite=30032
+fsprite=16015
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="66,6"
 gsprite=30035
@@ -10623,6 +10767,9 @@ gsprite=30037
 
 field="3,7"
 gsprite=30038
+fsprite=21418
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="4,7"
 gsprite=793793265
@@ -10638,6 +10785,9 @@ gsprite=793662193
 
 field="8,7"
 gsprite=30035
+fsprite=21412
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="9,7"
 gsprite=30033
@@ -300114,18 +300264,33 @@ gsprite=30037
 
 field="60,253"
 gsprite=30035
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="61,253"
 gsprite=30033
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="62,253"
 gsprite=30031
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="63,253"
 gsprite=30030
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="64,253"
 gsprite=30032
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="65,253"
 gsprite=30034
@@ -300201,84 +300366,165 @@ flag=MF_SHOUTBLOCK
 
 field="73,253"
 gsprite=30037
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="74,253"
 gsprite=30030
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="75,253"
 gsprite=30030
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="76,253"
 gsprite=30030
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="77,253"
 gsprite=30031
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="78,253"
 gsprite=30030
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="79,253"
 gsprite=30035
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="80,253"
 gsprite=30034
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="81,253"
 gsprite=30034
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="82,253"
 gsprite=30035
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="83,253"
 gsprite=30038
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="84,253"
 gsprite=30030
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="85,253"
 gsprite=30036
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="86,253"
 gsprite=30031
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="87,253"
 gsprite=30038
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="88,253"
 gsprite=30035
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="89,253"
 gsprite=30034
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="90,253"
 gsprite=30034
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="91,253"
 gsprite=30038
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="92,253"
 gsprite=30032
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="93,253"
 gsprite=30036
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="94,253"
 gsprite=30038
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="95,253"
 gsprite=30037
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="96,253"
 gsprite=30037
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="97,253"
 gsprite=30030
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="98,253"
 gsprite=30037
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="99,253"
 gsprite=30033
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="100,253"
 gsprite=30036
@@ -300294,9 +300540,15 @@ flag=MF_MOVEBLOCK
 
 field="102,253"
 gsprite=30030
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="103,253"
 gsprite=30038
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="104,253"
 gsprite=30033
@@ -300312,18 +300564,33 @@ flag=MF_MOVEBLOCK
 
 field="106,253"
 gsprite=30032
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="107,253"
 gsprite=30036
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="108,253"
 gsprite=30032
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="109,253"
 gsprite=30033
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="110,253"
 gsprite=30038
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="111,253"
 gsprite=30030
@@ -300333,18 +300600,33 @@ flag=MF_MOVEBLOCK
 
 field="112,253"
 gsprite=30031
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="113,253"
 gsprite=30030
+fsprite=21197
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="114,253"
 gsprite=30033
+fsprite=21199
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="115,253"
 gsprite=30036
+fsprite=21201
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="116,253"
 gsprite=30038
+fsprite=21195
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="117,253"
 gsprite=30035
@@ -300413,7 +300695,9 @@ flag=MF_MOVEBLOCK
 
 field="128,253"
 gsprite=12095
-it=to_exkordon
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="129,253"
 gsprite=12093
@@ -300421,7 +300705,9 @@ it=to_exkordon
 
 field="130,253"
 gsprite=12094
-it=to_exkordon
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="131,253"
 gsprite=30031
@@ -300430,12 +300716,21 @@ flag=MF_MOVEBLOCK
 
 field="132,253"
 gsprite=30036
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="133,253"
 gsprite=30034
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="134,253"
 gsprite=30032
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="135,253"
 gsprite=30036
@@ -300451,6 +300746,9 @@ flag=MF_MOVEBLOCK
 
 field="137,253"
 gsprite=30031
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="138,253"
 gsprite=30038
@@ -300490,201 +300788,399 @@ flag=MF_MOVEBLOCK
 
 field="144,253"
 gsprite=30033
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="145,253"
 gsprite=30034
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="146,253"
 gsprite=30035
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="147,253"
 gsprite=30033
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="148,253"
 gsprite=30030
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="149,253"
 gsprite=30031
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="150,253"
 gsprite=30036
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="151,253"
 gsprite=30034
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="152,253"
 gsprite=30037
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="153,253"
 gsprite=30031
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="154,253"
 gsprite=30038
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="155,253"
 gsprite=30033
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="156,253"
 gsprite=30037
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="157,253"
 gsprite=30035
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="158,253"
 gsprite=30033
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="159,253"
 gsprite=30035
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="160,253"
 gsprite=30033
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="161,253"
 gsprite=30035
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="162,253"
 gsprite=30033
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="163,253"
 gsprite=30032
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="164,253"
 gsprite=30036
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="165,253"
 gsprite=30036
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="166,253"
 gsprite=30034
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="167,253"
 gsprite=30031
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="168,253"
 gsprite=30038
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="169,253"
 gsprite=30033
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="170,253"
 gsprite=30032
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="171,253"
 gsprite=30030
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="172,253"
 gsprite=30038
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="173,253"
 gsprite=30031
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="174,253"
 gsprite=30032
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="175,253"
 gsprite=30031
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="176,253"
 gsprite=30032
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="177,253"
 gsprite=30035
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="178,253"
 gsprite=30036
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="179,253"
 gsprite=30036
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="180,253"
 gsprite=30034
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="181,253"
 gsprite=30036
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="182,253"
 gsprite=30031
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="183,253"
 gsprite=30033
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="184,253"
 gsprite=30030
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="185,253"
 gsprite=30032
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="186,253"
 gsprite=30037
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="187,253"
 gsprite=30032
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="188,253"
 gsprite=30033
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="189,253"
 gsprite=30034
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="190,253"
 gsprite=30037
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="191,253"
 gsprite=30035
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="192,253"
 gsprite=30035
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="193,253"
 gsprite=30032
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="194,253"
 gsprite=30030
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="195,253"
 gsprite=30038
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="196,253"
 gsprite=30035
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="197,253"
 gsprite=30036
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="198,253"
 gsprite=30032
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="199,253"
 gsprite=30032
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="200,253"
 gsprite=30037
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="201,253"
 gsprite=30036
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="202,253"
 gsprite=30036
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="203,253"
 gsprite=30036
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="204,253"
 gsprite=30036
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="205,253"
 gsprite=30037
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="206,253"
 gsprite=30037
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="207,253"
 gsprite=30035
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="208,253"
 gsprite=30032
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="209,253"
 gsprite=30034
+fsprite=59172
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="210,253"
 gsprite=30030
@@ -300701,6 +301197,9 @@ flag=MF_MOVEBLOCK
 field="212,253"
 gsprite=1334211924
 flag=MF_INDOORS
+fsprite=59171
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="213,253"
 gsprite=30020
@@ -300714,10 +301213,16 @@ flag=MF_SHOUTBLOCK
 field="214,253"
 gsprite=30021
 flag=MF_INDOORS
+fsprite=59173
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="215,253"
 gsprite=30022
 flag=MF_INDOORS
+fsprite=59174
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="216,253"
 gsprite=30025
@@ -300728,18 +301233,30 @@ flag=MF_INDOORS
 field="217,253"
 gsprite=30027
 flag=MF_INDOORS
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="218,253"
 gsprite=30021
 flag=MF_INDOORS
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="219,253"
 gsprite=30027
 flag=MF_INDOORS
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="220,253"
 gsprite=30023
 flag=MF_INDOORS
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="221,253"
 gsprite=30028
@@ -300832,57 +301349,111 @@ flag=MF_SHOUTBLOCK
 
 field="236,253"
 gsprite=-381091840
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="237,253"
 gsprite=-381091840
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="238,253"
 gsprite=-381157376
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="239,253"
 gsprite=-381091840
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="240,253"
 gsprite=-381222912
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="241,253"
 gsprite=-381157376
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="242,253"
 gsprite=-381157376
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="243,253"
 gsprite=-381157376
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="244,253"
 gsprite=-381222912
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="245,253"
 gsprite=-381091840
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="246,253"
 gsprite=-381288448
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="247,253"
 gsprite=-381157376
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="248,253"
 gsprite=-381222912
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="249,253"
 gsprite=-381222912
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="250,253"
 gsprite=-381157376
+fsprite=14032
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="251,253"
 gsprite=-381222912
+fsprite=14033
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="252,253"
 gsprite=-381288448
+fsprite=14030
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="253,253"
 gsprite=-381288448
+fsprite=14031
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="254,253"
 gsprite=-381288448
@@ -301258,79 +301829,66 @@ flag=MF_MOVEBLOCK
 
 field="61,254"
 gsprite=30030
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="62,254"
 gsprite=30035
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="63,254"
 gsprite=30035
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="64,254"
 gsprite=30038
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="65,254"
 gsprite=30035
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="66,254"
 gsprite=30030
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="67,254"
 gsprite=30031
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="68,254"
 gsprite=30035
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="69,254"
 gsprite=30034
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="70,254"
 gsprite=30036
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="71,254"
 gsprite=30031
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="72,254"
 gsprite=30035
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="73,254"
 gsprite=30031
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301342,43 +301900,36 @@ flag=MF_MOVEBLOCK
 
 field="75,254"
 gsprite=30035
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="76,254"
 gsprite=30030
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="77,254"
 gsprite=30033
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="78,254"
 gsprite=30035
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="79,254"
 gsprite=30033
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="80,254"
 gsprite=30038
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="81,254"
 gsprite=30037
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301390,19 +301941,16 @@ flag=MF_MOVEBLOCK
 
 field="83,254"
 gsprite=30038
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="84,254"
 gsprite=30038
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="85,254"
 gsprite=30031
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301414,19 +301962,16 @@ flag=MF_MOVEBLOCK
 
 field="87,254"
 gsprite=30037
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="88,254"
 gsprite=30036
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="89,254"
 gsprite=30037
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301438,13 +301983,11 @@ flag=MF_MOVEBLOCK
 
 field="91,254"
 gsprite=30030
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="92,254"
 gsprite=30037
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301468,7 +302011,6 @@ flag=MF_MOVEBLOCK
 
 field="96,254"
 gsprite=30036
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301492,7 +302034,6 @@ flag=MF_MOVEBLOCK
 
 field="100,254"
 gsprite=30037
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301510,7 +302051,6 @@ flag=MF_MOVEBLOCK
 
 field="103,254"
 gsprite=30038
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301522,43 +302062,36 @@ flag=MF_MOVEBLOCK
 
 field="105,254"
 gsprite=30032
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="106,254"
 gsprite=30037
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="107,254"
 gsprite=30034
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="108,254"
 gsprite=30030
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="109,254"
 gsprite=30034
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="110,254"
 gsprite=30030
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="111,254"
 gsprite=30036
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301570,19 +302103,16 @@ flag=MF_MOVEBLOCK
 
 field="113,254"
 gsprite=30035
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="114,254"
 gsprite=30037
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="115,254"
 gsprite=30037
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301594,7 +302124,6 @@ flag=MF_MOVEBLOCK
 
 field="117,254"
 gsprite=30036
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301606,7 +302135,6 @@ flag=MF_MOVEBLOCK
 
 field="119,254"
 gsprite=30035
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301768,37 +302296,31 @@ flag=MF_SHOUTBLOCK
 
 field="141,254"
 gsprite=30031
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="142,254"
 gsprite=30032
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="143,254"
 gsprite=30038
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="144,254"
 gsprite=30037
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="145,254"
 gsprite=30032
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="146,254"
 gsprite=30032
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301810,19 +302332,16 @@ flag=MF_MOVEBLOCK
 
 field="148,254"
 gsprite=30032
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="149,254"
 gsprite=30038
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="150,254"
 gsprite=30036
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301834,19 +302353,16 @@ flag=MF_MOVEBLOCK
 
 field="152,254"
 gsprite=30034
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="153,254"
 gsprite=30035
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="154,254"
 gsprite=30038
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301858,43 +302374,36 @@ flag=MF_MOVEBLOCK
 
 field="156,254"
 gsprite=30038
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="157,254"
 gsprite=30032
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="158,254"
 gsprite=30034
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="159,254"
 gsprite=30037
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="160,254"
 gsprite=30035
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="161,254"
 gsprite=30033
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="162,254"
 gsprite=30032
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301906,31 +302415,26 @@ flag=MF_MOVEBLOCK
 
 field="164,254"
 gsprite=30037
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="165,254"
 gsprite=30035
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="166,254"
 gsprite=30038
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="167,254"
 gsprite=30035
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="168,254"
 gsprite=30037
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -301942,55 +302446,46 @@ flag=MF_MOVEBLOCK
 
 field="170,254"
 gsprite=30038
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="171,254"
 gsprite=30035
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="172,254"
 gsprite=30030
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="173,254"
 gsprite=30030
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="174,254"
 gsprite=30038
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="175,254"
 gsprite=30036
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="176,254"
 gsprite=30032
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="177,254"
 gsprite=30038
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="178,254"
 gsprite=30031
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302002,19 +302497,16 @@ flag=MF_MOVEBLOCK
 
 field="180,254"
 gsprite=30037
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="181,254"
 gsprite=30031
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="182,254"
 gsprite=30035
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302026,25 +302518,21 @@ flag=MF_MOVEBLOCK
 
 field="184,254"
 gsprite=30033
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="185,254"
 gsprite=30035
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="186,254"
 gsprite=30033
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="187,254"
 gsprite=30038
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302056,13 +302544,11 @@ flag=MF_MOVEBLOCK
 
 field="189,254"
 gsprite=30035
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="190,254"
 gsprite=30034
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302074,25 +302560,21 @@ flag=MF_MOVEBLOCK
 
 field="192,254"
 gsprite=30034
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="193,254"
 gsprite=30030
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="194,254"
 gsprite=30033
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="195,254"
 gsprite=30032
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302104,73 +302586,61 @@ flag=MF_MOVEBLOCK
 
 field="197,254"
 gsprite=30036
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="198,254"
 gsprite=30030
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="199,254"
 gsprite=30036
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="200,254"
 gsprite=30031
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="201,254"
 gsprite=30032
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="202,254"
 gsprite=30031
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="203,254"
 gsprite=30035
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="204,254"
 gsprite=30032
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="205,254"
 gsprite=30036
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="206,254"
 gsprite=30036
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="207,254"
 gsprite=30031
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="208,254"
 gsprite=30035
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302182,13 +302652,11 @@ flag=MF_MOVEBLOCK
 
 field="210,254"
 gsprite=30037
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="211,254"
 gsprite=30038
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302903,13 +303371,11 @@ flag=MF_MOVEBLOCK
 
 field="77,255"
 gsprite=30038
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="78,255"
 gsprite=30033
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302921,37 +303387,31 @@ flag=MF_MOVEBLOCK
 
 field="80,255"
 gsprite=30033
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="81,255"
 gsprite=30034
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="82,255"
 gsprite=30036
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="83,255"
 gsprite=30035
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="84,255"
 gsprite=30038
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="85,255"
 gsprite=30031
-fsprite=21412
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302963,19 +303423,16 @@ flag=MF_MOVEBLOCK
 
 field="87,255"
 gsprite=30030
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="88,255"
 gsprite=30032
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="89,255"
 gsprite=30030
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -302987,37 +303444,31 @@ flag=MF_MOVEBLOCK
 
 field="91,255"
 gsprite=30037
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="92,255"
 gsprite=30032
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="93,255"
 gsprite=30030
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="94,255"
 gsprite=30032
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="95,255"
 gsprite=30032
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="96,255"
 gsprite=30031
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303041,25 +303492,21 @@ flag=MF_MOVEBLOCK
 
 field="100,255"
 gsprite=30034
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="101,255"
 gsprite=30033
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="102,255"
 gsprite=30030
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="103,255"
 gsprite=30037
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303071,13 +303518,11 @@ flag=MF_MOVEBLOCK
 
 field="105,255"
 gsprite=30030
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="106,255"
 gsprite=30036
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303089,7 +303534,6 @@ flag=MF_MOVEBLOCK
 
 field="108,255"
 gsprite=30033
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303101,13 +303545,11 @@ flag=MF_MOVEBLOCK
 
 field="110,255"
 gsprite=30036
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="111,255"
 gsprite=30030
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303119,19 +303561,16 @@ flag=MF_MOVEBLOCK
 
 field="113,255"
 gsprite=30031
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="114,255"
 gsprite=30036
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="115,255"
 gsprite=30036
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303143,7 +303582,6 @@ flag=MF_MOVEBLOCK
 
 field="117,255"
 gsprite=30032
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303155,7 +303593,6 @@ flag=MF_MOVEBLOCK
 
 field="119,255"
 gsprite=30030
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303317,61 +303754,51 @@ flag=MF_SHOUTBLOCK
 
 field="141,255"
 gsprite=30038
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="142,255"
 gsprite=30030
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="143,255"
 gsprite=30036
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="144,255"
 gsprite=30036
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="145,255"
 gsprite=30034
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="146,255"
 gsprite=30038
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="147,255"
 gsprite=30031
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="148,255"
 gsprite=30038
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="149,255"
 gsprite=30038
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="150,255"
 gsprite=30032
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303383,103 +303810,86 @@ flag=MF_MOVEBLOCK
 
 field="152,255"
 gsprite=30037
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="153,255"
 gsprite=30033
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="154,255"
 gsprite=30036
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="155,255"
 gsprite=30037
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="156,255"
 gsprite=30031
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="157,255"
 gsprite=30035
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="158,255"
 gsprite=30031
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="159,255"
 gsprite=30033
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="160,255"
 gsprite=30031
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="161,255"
 gsprite=30031
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="162,255"
 gsprite=30030
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="163,255"
 gsprite=30032
-fsprite=21425
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="164,255"
 gsprite=30037
-fsprite=21426
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="165,255"
 gsprite=30031
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="166,255"
 gsprite=30030
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="167,255"
 gsprite=30035
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="168,255"
 gsprite=30030
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303491,25 +303901,21 @@ flag=MF_MOVEBLOCK
 
 field="170,255"
 gsprite=30034
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="171,255"
 gsprite=30038
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="172,255"
 gsprite=30035
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="173,255"
 gsprite=30038
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303521,25 +303927,21 @@ flag=MF_MOVEBLOCK
 
 field="175,255"
 gsprite=30035
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="176,255"
 gsprite=30035
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="177,255"
 gsprite=30030
-fsprite=21420
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="178,255"
 gsprite=30031
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303551,19 +303953,16 @@ flag=MF_MOVEBLOCK
 
 field="180,255"
 gsprite=30038
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="181,255"
 gsprite=30036
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="182,255"
 gsprite=30032
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303575,7 +303974,6 @@ flag=MF_MOVEBLOCK
 
 field="184,255"
 gsprite=30034
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303587,13 +303985,11 @@ flag=MF_MOVEBLOCK
 
 field="186,255"
 gsprite=30038
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="187,255"
 gsprite=30038
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303605,13 +304001,11 @@ flag=MF_MOVEBLOCK
 
 field="189,255"
 gsprite=30032
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="190,255"
 gsprite=30032
-fsprite=21423
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
@@ -303629,115 +304023,96 @@ flag=MF_MOVEBLOCK
 
 field="193,255"
 gsprite=30035
-fsprite=21424
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="194,255"
 gsprite=30037
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="195,255"
 gsprite=30030
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="196,255"
 gsprite=30037
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="197,255"
 gsprite=30036
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="198,255"
 gsprite=30032
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="199,255"
 gsprite=30030
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="200,255"
 gsprite=30033
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="201,255"
 gsprite=30038
-fsprite=21418
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="202,255"
 gsprite=30032
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="203,255"
 gsprite=30037
-fsprite=21421
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="204,255"
 gsprite=30030
-fsprite=21411
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="205,255"
 gsprite=30034
-fsprite=21410
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="206,255"
 gsprite=30031
-fsprite=21415
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="207,255"
 gsprite=30038
-fsprite=21417
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="208,255"
 gsprite=30030
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="209,255"
 gsprite=30036
-fsprite=21422
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="210,255"
 gsprite=30031
-fsprite=21414
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
 field="211,255"
 gsprite=30030
-fsprite=21427
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 
