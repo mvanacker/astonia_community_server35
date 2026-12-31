@@ -29,6 +29,10 @@ int give_char_item(int cn, int in) {
     put_away = in;
     return 1;
 }
+int bond_mine(int cn, int in) { // whose it is has its own test
+    return 1;
+}
+
 #include "weaponrule_cut.inc" // made by run.sh
 
 static int failures = 0, checks = 0;
