@@ -22,6 +22,7 @@
 #include "spell.h"
 #include "effect.h"
 #include "drvlib.h"
+#include "gearcap.h"
 #include "create.h"
 #include "weaponrule.h"
 
@@ -64,6 +65,9 @@ int classfight_bonus(int cn) { // no battle standard near
 void set_sector(int x, int y) {
 }
 void player_reset_map_cache(int nr) {
+}
+int gearcap(int cn) { // builds are for outside the dungeons
+    return 0;
 }
 
 #include "builds_cut.inc" // made by builds_test.sh

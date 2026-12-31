@@ -32,7 +32,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 | 1 | the 3.5 layout |
 | 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain or the silver found so far |
 | 3 | weapons get the values and skill requirements of Astonia 3 (`weaponrule_convert()` in `src/weaponrule.c`): the inventory, the character's depot and the list of destroyed items |
-| 4 | items can be bound to an account (`bond_account`, one of the four spare numbers of `struct item`, and `IF_BONDACCOUNT`; docs/binding.md). Everything saved before comes out unbound: the inventory, the character's depot and the list of destroyed items |
+| 4 | items can be bound to an account (`bond_account`, `armory` and `loan`, three of the four spare numbers of `struct item`, and `IF_BONDACCOUNT`; docs/binding.md, docs/armory.md). Everything saved before comes out unbound: the inventory, the character's depot and the list of destroyed items |
 
 The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
 
@@ -59,6 +59,7 @@ Characters (with their depot), clans, clubs, bodies and what the trader holds ar
 | `exchange(cn, co)` | from player to player: items, gold, anything in the save |
 | `exchange_left(cn, in)`, `exchange_got(cn, in)` | the item lies somewhere in between, or an NPC passes it on. `give_char_item()` and taking from the ground or a body already call the second one |
 | `exchange_clan(cn, cnr)`, `exchange_club(cn, cnr)` | gold or jewels into or out of the treasury. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
+| `exchange_save_gift(cn, gift)` | something goes from him into a table of its own: he is saved with it at once. Only the clan armory (`src/armory.c`) does this |
 | `exchange_hold()`, `exchange_take()`, `exchange_end()` | an NPC keeps things for a player for a while, see `trader_driver()` |
 
 Change both sides first, in the same tick, then nothing can come between. An item in a new place needs a look at how that place is saved: if a loot roll holds items back from everybody, leave them in the monster's body until they are given.

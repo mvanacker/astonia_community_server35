@@ -67,6 +67,7 @@
 #include "worn.h"
 #include "demonkind.h"
 #include "dialogue.h"
+#include "gearcap.h"
 #include "regen.h"
 #include "preconnect.h"
 #include "econ.h"
@@ -2843,6 +2844,7 @@ void tick_player(void) {
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) dialogue_tick(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
+                if (player[n]) gearcap_tick(player[n]->cn);
                 if (player[n]) check_lag(n);
                 if (player[n]) check_ingame_idle(n);
                 break;

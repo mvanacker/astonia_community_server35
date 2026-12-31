@@ -174,12 +174,13 @@ static void save_node(int a, int area, int depot) {
 }
 
 // Everybody in the ring of a. area and depot are for a itself.
-static int save_ring(int a, int area, int depot) {
+static int save_ring(int a, int area, int depot, const char *gift) {
     int n, next;
 
     if (!ready()) return 0;
 
     batch_begin();
+    if (gift) batch_gift(gift);
     save_node(a, area, depot);
     for (n = node[a].next; n && n != a; n = next) {
         next = node[n].next;
@@ -194,7 +195,7 @@ static int save_ring(int a, int area, int depot) {
 
 int exchange_save(int cn, int area, int depot) {
     if (cn < 1 || cn >= MAXCHARS) return 0;
-    return save_ring(cn, area, depot);
+    return save_ring(cn, area, depot, NULL);
 }
 
 int exchange_saved(int cn, int *group) {
@@ -216,12 +217,14 @@ int exchange_saved(int cn, int *group) {
     return first;
 }
 
+int exchange_save_gift(int cn, const char *gift) { return save_ring(cn, 0, 0, gift); }
+
 void exchange_save_clan(int cnr) {
-    if (cnr > 0 && cnr < MAXCLAN) save_ring(NODE_CLAN + cnr, 0, 0);
+    if (cnr > 0 && cnr < MAXCLAN) save_ring(NODE_CLAN + cnr, 0, 0, NULL);
 }
 
 void exchange_save_club(int cnr) {
-    if (cnr > 0 && cnr < MAXCLUB) save_ring(NODE_CLUB + cnr, 0, 0);
+    if (cnr > 0 && cnr < MAXCLUB) save_ring(NODE_CLUB + cnr, 0, 0, NULL);
 }
 
 // ----- bodies and deals -----
@@ -234,7 +237,7 @@ void exchange_bury(int ct) {
     if (!node[a].stored && !container_itemcnt(con[ct].in)) leave_ring(a);
     else {
         node[a].bury = 1;
-        save_ring(a, 0, 0);
+        save_ring(a, 0, 0, NULL);
     }
 }
 
@@ -251,7 +254,7 @@ int exchange_hold(int nr, int cn, const int *item, int cnt) {
     d->cnt = cnt;
     memcpy(d->item, item, sizeof(int) * cnt);
     join(cn, NODE_DEAL + nr);
-    save_ring(cn, 0, 0); // at once: he may have been saved without the item already
+    save_ring(cn, 0, 0, NULL); // at once: he may have been saved without the item already
     return nr;
 }
 
@@ -275,7 +278,7 @@ void exchange_end(int nr1, int cID1, int nr2, int cID2) {
     if (nr1 && nr2) join(NODE_DEAL + nr1, NODE_DEAL + nr2);
     if (!nr1) nr1 = nr2;
     if (!nr1) return;
-    save_ring(NODE_DEAL + nr1, 0, 0);
+    save_ring(NODE_DEAL + nr1, 0, 0, NULL);
     memset(deal + nr1, 0, sizeof(struct deal));
     memset(deal + nr2, 0, sizeof(struct deal));
 }

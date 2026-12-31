@@ -798,7 +798,8 @@ int look_item(int cn, struct item *in, int slot) {
     if (in->flags & IF_BONDTAKE) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can take it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
     if (in->flags & IF_BONDWEAR) log_char(cn, LOG_SYSTEM, 0, "This item is bonded to %s. Only %s can wear it.", in->ownerID == ch[cn].ID ? "you" : "somebody else", in->ownerID == ch[cn].ID ? "you" : "he");
 
-    if (in->flags & IF_BONDACCOUNT) {
+    if (in->armory) log_char(cn, LOG_SYSTEM, 0, "Borrowed from your clan's armory (#%u).", in->armory);
+    else if (in->flags & IF_BONDACCOUNT) {
         if (bond_allows(in, ch[cn].sID)) log_char(cn, LOG_SYSTEM, 0, "Bound to your account: only your own characters can use it.");
         else log_char(cn, LOG_SYSTEM, 0, "Bound to another account.");
     }
@@ -1195,32 +1196,6 @@ void item_requirements(struct item *in) {
 
 void set_item_requirements_sub(int in) {
     item_requirements(it + in);
-}
-
-int level2maxitem(int level) {
-
-    if (level < 2) return 0;
-    if (level < 3) return 1;
-    if (level < 5) return 2;
-    if (level < 10) return 3;
-    if (level < 15) return 4;
-    if (level < 17) return 5;
-    if (level < 20) return 6;
-    if (level < 23) return 7;
-    if (level < 26) return 8;
-    if (level < 30) return 9;
-    if (level < 33) return 10;
-    if (level < 36) return 11;
-    if (level < 40) return 12;
-    if (level < 43) return 13;
-    if (level < 46) return 14;
-    if (level < 50) return 15;
-    if (level < 53) return 16;
-    if (level < 56) return 17;
-    if (level < 60) return 18;
-    if (level < 63) return 19;
-
-    return 20;
 }
 
 void set_item_requirements(int in) {

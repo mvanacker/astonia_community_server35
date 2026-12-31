@@ -56,6 +56,8 @@ int exchange_save(int cn, int area, int depot);
 // The tick of the last save of cn, or of whoever in his group has waited longer.
 // A login counts as a save. group: the same number for everybody in it
 int exchange_saved(int cn, int *group);
+// The same, and gift goes to his clan's armory with it (armory.c)
+int exchange_save_gift(int cn, const char *gift);
 void exchange_save_clan(int cnr);
 void exchange_save_club(int cnr);
 

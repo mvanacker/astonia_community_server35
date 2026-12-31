@@ -130,7 +130,7 @@ static int slots(const struct item *in) {
 }
 
 // Normal gear, or why not. Shrines of welding always had the same rule for ID and driver.
-static int normal_gear(const struct item *in, int account) {
+int gear_normal(const struct item *in, unsigned int account) {
     if (!(in->flags & IF_USED) || !(in->flags & IF_WEAR) || in->driver) return GEAR_SPECIAL;
     if (in->ID && in->ID != IID_GENERIC_SPECIAL && in->ID != IID_HARDKILL) return GEAR_SPECIAL;
     if (in->flags & (IF_NOENHANCE | IF_QUEST | IF_LABITEM | IF_BONDTAKE | IF_BONDWEAR | IF_MONEY | IF_VOID)) return GEAR_SPECIAL;
@@ -169,7 +169,7 @@ int weld_check(const struct item *keep, const struct item *donor, int stat, int 
     int kept[MAXMOD + 1], given[MAXMOD], cnt, n, code;
 
     if (!keep || !donor || keep == donor) return GEAR_NO_ITEMS;
-    if ((code = normal_gear(keep, account)) || (code = normal_gear(donor, account))) return code;
+    if ((code = gear_normal(keep, account)) || (code = gear_normal(donor, account))) return code;
     if (!any_slot && slots(keep) != slots(donor)) return GEAR_SLOT;
     if (!gear_plus(donor)) return GEAR_NO_STATS;
     if (!gear_plus(keep) && !(any_slot && WELD_SHRINE_ONTO_PLAIN)) return GEAR_NO_STATS;
@@ -206,7 +206,7 @@ int unbind_check(const struct item *in, int account) {
     int code;
 
     if (!in) return GEAR_NO_ITEMS;
-    if ((code = normal_gear(in, account))) return code;
+    if ((code = gear_normal(in, account))) return code;
     if (!(in->flags & IF_BONDACCOUNT)) return GEAR_NOT_BOUND;
     if (gear_highest(in) < 2) return GEAR_TOO_WEAK;
     return GEAR_OK;
@@ -238,4 +238,42 @@ void unbind_apply(struct item *in) {
     }
     if (gear_highest(in) < 10) in->needs_class &= ~8; // arches only from +10 on, see item_requirements()
     bond_clear(in);
+}
+
+// ---- gear caps ----
+
+// The highest + a single-stat item can have for this level, the other way
+// round of item_requirements() in tool.c.
+int level2maxitem(int level) {
+
+    if (level < 2) return 0;
+    if (level < 3) return 1;
+    if (level < 5) return 2;
+    if (level < 10) return 3;
+    if (level < 15) return 4;
+    if (level < 17) return 5;
+    if (level < 20) return 6;
+    if (level < 23) return 7;
+    if (level < 26) return 8;
+    if (level < 30) return 9;
+    if (level < 33) return 10;
+    if (level < 36) return 11;
+    if (level < 40) return 12;
+    if (level < 43) return 13;
+    if (level < 46) return 14;
+    if (level < 50) return 15;
+    if (level < 53) return 16;
+    if (level < 56) return 17;
+    if (level < 60) return 18;
+    if (level < 63) return 19;
+
+    return 20;
+}
+
+int cap_in_dungeon(int depth) {
+    return max(1, level2maxitem(depth + CAP_DUNGEON_LEVELS));
+}
+
+int cap_in_lab(int level) {
+    return max(1, level2maxitem(level + CAP_LAB_LEVELS));
 }

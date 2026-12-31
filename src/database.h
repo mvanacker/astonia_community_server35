@@ -11,9 +11,15 @@ void batch_clan(int cnr);
 void batch_club(int cnr);
 int batch_things(int keep, int cID, const int *item, int cnt, int stored);
 void batch_bury(int keep);
+void batch_gift(const char *gift);
 int batch_end(void);
 int database_waits(void); // queries that the database thread hasn't begun
 void tel_saves(int oldest); // the minute's telemetry line. oldest: seconds the most patient player waited
+// One query of such a transaction, database thread only. Anything but TRX_OK: give up and return it.
+enum { TRX_OK,
+       TRX_AGAIN, // connection lost or deadlock, the whole transaction runs again
+       TRX_REFUSED }; // nothing of it is written
+int trx_query(const char *query);
 int release_char(int cn);
 void exit_database(void);
 void sweep_database(void);
@@ -23,6 +29,7 @@ int change_area(int cn, int area, int x, int y);
 int db_preconnect(char *opt1, char *opt2); // queue a pass write or check for the database thread (preconnect.c)
 void db_check_password(char *name, char *password, unsigned int ip); // database thread: a password checked before its login, which then is quick
 int db_party(char *opt1, char *opt2); // queue party work for the database thread (party.c)
+int db_armory(char *opt1, char *opt2); // for armory.c
 int dlog(int cn, int in, char *format, ...) __attribute__((format(printf, 3, 4)));
 unsigned long long get_mail(int to, int from, char *buf, unsigned long long start);
 int send_mail(int to, int from, char *text);

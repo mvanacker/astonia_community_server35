@@ -36,6 +36,7 @@
 #include "talk.h"
 #include "sleep.h"
 #include "clan.h"
+#include "armory.h"
 #include "io.h"
 #include "player.h"
 #include "btrace.h"
@@ -55,6 +56,7 @@
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
+#define ARMORY_TABLE "create table if not exists clan_armory (ID int not null auto_increment, clan int not null, clan_serial int not null, donor int not null, donated int not null, borrower int not null default 0, loan int not null default 0, lent int not null default 0, save_version int not null, item blob not null, primary key (ID), key clan (clan,clan_serial), key borrower (borrower)) engine=InnoDB"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, side int not null default 0, primary key (area,x,y), key to_area (to_area))"
 #define AREA_EXITS_COLUMNS "alter table area_exits add column if not exists side int not null default 0"
 #define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, light int not null default 0, x0 int not null default 0, y0 int not null default 0, x1 int not null default 0, y1 int not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
@@ -89,6 +91,7 @@
 #define DT_PRECONNECT 27 // Astonia 4: area pre-connect passes (preconnect.c)
 #define DT_PARTY 28 // Astonia 4: parties (party.c)
 #define DT_SAVE 29 // Astonia 4: a batch, everything in one transaction (exchange.c)
+#define DT_ARMORY 30 // Astonia 4: clan armories (armory.c)
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -241,7 +244,7 @@ static void wait_db_thread(void) {
 
 // saves are transactions, which only InnoDB tables have (MariaDB's default)
 static int need_transactions(void) {
-    static const char *const table[] = {"chars", "depot", "graves", "clans", "clubs", "last_save"};
+    static const char *const table[] = {"chars", "depot", "graves", "clans", "clubs", "clan_armory", "last_save"};
     char query[256];
     MYSQL_RES *result;
     int n, cnt;
@@ -354,6 +357,11 @@ int init_database(void) {
         elog("Could not create the party tables: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
+    // items that clans lend to their members (armory.c)
+    if (mysql_query(&mysql, ARMORY_TABLE)) {
+        elog("Could not create table clan_armory: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
 
     // we need an up to date arealist before starting
     update_arealist();
@@ -455,6 +463,8 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout) {
 #define BATCH_GUARD 'g' // "<n> <query>": the query must count n rows, or nothing is written
 #define BATCH_QUERY 'q'
 #define BATCH_REFUSED 'r' // only when a guard failed
+#define BATCH_CHAR 'c' // "<ID>": this character is saved, armory.c may owe him something
+#define BATCH_GIFT 'a' // to the clan's armory, written and read by armory.c
 
 struct text {
     char *buf;
@@ -605,6 +615,9 @@ void batch_char(int cn, int area, int depot_leaves) {
              areaM);
     text_end(&batch);
 
+    text_add(&batch, "%c%d", BATCH_CHAR, ch[cn].ID);
+    text_end(&batch);
+
     if (area) {
         // he can't stay online in an area he left; he comes back as he was last saved
         text_add(&batch, "%cupdate chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", BATCH_REFUSED, ch[cn].ID, areaID, areaM);
@@ -626,7 +639,7 @@ int batch_things(int keep, int cID, const int *item, int cnt, int stored) {
     }
     for (n = 0; n < cnt; n++) {
         tmp = it[item[n]];
-        if (IDR_DONTSAVE(tmp.driver) || (tmp.flags & IF_LABITEM)) continue; // never kept, as at login
+        if (IDR_DONTSAVE(tmp.driver) || (tmp.flags & IF_LABITEM) || tmp.armory) continue; // never kept, as at login; the clan has its item anyway
 
         tmp.x = tmp.y = tmp.carried = tmp.contained = 0;
         tmp.flags &= ~IF_VOID;
@@ -661,6 +674,13 @@ void batch_club(int cnr) {
 
     text_add(&batch, "%cupdate clubs set name='%s', paid=%d, money=%d, serial=%d where ID=%d", BATCH_QUERY, sql_esc(ename, sizeof(ename), club[cnr].name), club[cnr].paid, club[cnr].money, club[cnr].serial, cnr);
     text_end(&batch);
+}
+
+void batch_gift(const char *gift) {
+    text_need(&batch, strlen(gift) + 2);
+    batch.buf[batch.len++] = BATCH_GIFT;
+    memcpy(batch.buf + batch.len, gift, strlen(gift) + 1);
+    batch.len += strlen(gift) + 1;
 }
 
 static int add_batch(char *text);
@@ -731,12 +751,8 @@ static void reconnect(void) {
     mysql_real_connect(&mysql, config_data.dbhost, config_data.dbuser, config_data.dbpass, config_data.dbname, 0, NULL, 0);
 }
 
-enum { TRX_OK,
-       TRX_AGAIN,
-       TRX_REFUSED };
-
 // One step of a transaction. After a lost connection the whole of it must be repeated, not the last query.
-static int trx_query(const char *query) {
+int trx_query(const char *query) {
     int err;
 
     query_cnt++;
@@ -787,6 +803,8 @@ static int trx_run(const char *text) {
     for (p = text; *p; p += strlen(p) + 1) {
         if (*p == BATCH_GUARD) ret = trx_guard(p + 1);
         else if (*p == BATCH_QUERY) ret = trx_query(p + 1);
+        else if (*p == BATCH_CHAR) ret = armory_trx_saved(atoi(p + 1));
+        else if (*p == BATCH_GIFT) ret = armory_trx_gift(p + 1);
         if (ret != TRX_OK) return ret;
     }
     return TRX_OK;
@@ -797,7 +815,7 @@ static void run_batch(const char *text) {
     unsigned long long start = timel(), diff;
     const char *p, *last = NULL;
     char nr[24] = "";
-    int ret;
+    int ret, written = 1;
 
     for (p = text; *p; p += strlen(p) + 1)
         if (*p == BATCH_QUERY) last = p;
@@ -827,9 +845,14 @@ static void run_batch(const char *text) {
         if (ret == TRX_AGAIN) continue;
 
         refused_cnt++;
+        written = 0;
         for (p = text; *p; p += strlen(p) + 1)
             if (*p == BATCH_REFUSED) mysql_query_con(&mysql, p + 1);
         break;
+    }
+    for (p = text; *p; p += strlen(p) + 1) {
+        if (*p == BATCH_CHAR && written) armory_saved(atoi(p + 1));
+        if (*p == BATCH_GIFT) armory_gift_done(p + 1, written);
     }
 
     diff = timel() - start;
@@ -1055,6 +1078,10 @@ int db_preconnect(char *opt1, char *opt2) {
 
 int db_party(char *opt1, char *opt2) {
     return add_query(DT_PARTY, opt1, opt2, 0);
+}
+
+int db_armory(char *opt1, char *opt2) {
+    return add_query(DT_ARMORY, opt1, opt2, 0);
 }
 
 int change_area(int cn, int area, int x, int y) {
@@ -1536,6 +1563,9 @@ static void db_thread_sub(void) {
             break;
         case DT_PARTY:
             party_db(opt1, opt2);
+            break;
+        case DT_ARMORY:
+            armory_db(opt1, opt2);
             break;
         }
 
@@ -2714,6 +2744,8 @@ static void load_char(char *name, char *password) {
         login.ppd = b.ppd;
         login.ppd_len = b.ppd_len;
     }
+
+    if (!login.current) armory_saved(ID); // his row still has what the armory did not take
 
     // somebody who is still in the game keeps what he has: the depot (and what the grave keeper brings) would be taken
     // for a character that never gets it
