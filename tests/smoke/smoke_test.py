@@ -177,7 +177,7 @@ def missions():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies.
         A pentagram that is touched calls a group at once, unless its last one still lives."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
-        met = set()  # at the pentagrams before
+        met, tries = set(), 0  # at the pentagrams before
         # all pentagrams that call level 19 and 20, those with no other close by first; 20 in 100 touches bring such a group
         spots = [(143, 64), (159, 64), (137, 68), (154, 69), (175, 69), (164, 75), (143, 76), (132, 77), (152, 78), (189, 80), (164, 81), (183, 81), (171, 82), (184, 89), (179, 91), (155, 92), (139, 96), (173, 96), (188, 96), (165, 102), (158, 107), (185, 107), (132, 113), (166, 115), (151, 119), (159, 120), (172, 121), (186, 121), (188, 64), (189, 64), (143, 83), (140, 86), (148, 96), (146, 99), (148, 109), (176, 109), (144, 112), (173, 112), (140, 114)]
         for x, y in spots:
@@ -186,17 +186,16 @@ def missions():
             g.send_ext(ac.EXT_CL_KINDS, b"\x01")
             g.pump(0.3)
             near = lambda size=3: {c["cn"] for c in demons() if max(abs(c["x"] - x), abs(c["y"] - y)) <= size}
-            small = lambda: {c["cn"] for c in demons() if c["sprite"] == 700 and c["level"] == 20} & near()
-            group = small() - met  # called by the clock before he came
-            if len(group) != 3:
-                before = {c["cn"] for c in demons()}
-                g.use(x, y)
-                g.wait_for(lambda: near() - before, 4)
-                g.pump(0.1)
-                group = small() - before
-            log("pentagram at %d,%d: %d small level 20 demons" % (x, y, len(group)))
-            met |= near(4)
-            if len(group) != 3:
+            small = lambda: {c["cn"] for c in demons() if c["sprite"] == 700 and c["level"] == 20}
+            before = {c["cn"] for c in demons()} | met
+            g.use(x, y)
+            g.wait_for(lambda: near() - before, 4)
+            g.pump(0.4)  # their names come one after the other
+            came = near(7) - before
+            group = small() & came
+            log("pentagram at %d,%d: %d demons, %d small ones of level 20" % (x, y, len(came), len(group)))
+            met |= near(7)
+            if len(group) != 3 or came != group:
                 continue
             place = {c["cn"]: (c["x"], c["y"]) for c in demons() if c["cn"] in group}
 
@@ -212,8 +211,10 @@ def missions():
                 return sorted(set(place) & {c["cn"] for c in demons()})
 
             end = time.time() + 90
-            while not counted() and time.time() < end:  # and no longer: others come, and count as well
+            gone = 0
+            while not counted() and time.time() < end and gone < 15:  # and no longer: others come, and count as well
                 cn = (alive() or [0])[0]
+                gone = 0 if cn else gone + 1
                 if cn:
                     g.attack(cn)
                     g.wait_for(lambda: counted() or cn not in alive(), 15)
@@ -221,6 +222,10 @@ def missions():
                     g.pump(0.2)  # none in view
             g.wait_for(lambda: not alive(), 3)  # the last one takes a moment to fall
             left = alive()
+            if not counted() and not left and tries < 2:  # one of five that stood in the dark, and two others live
+                tries += 1
+                log("three are gone, but there was a fourth")
+                continue
             check(counted() and not left and not any("48 to go" in t for t in g.text), "three small demons of one pentagram count as one, with the last of them (still alive then: %r)" % left)
             return
         check(False, "one of %d pentagrams calls three small level 20 demons (all but 1 time in 5000)" % len(spots))
@@ -1019,6 +1024,9 @@ def dense_pents():
     for skill, value in (("Hitpoints", 60), ("Strength", 60), ("Agility", 60), ("Intuition", 60), ("Sword", 90), ("Attack", 90), ("Tactics", 50)):
         g.say("/setskill Godtest %s %d" % (skill, value))
         g.pump(0.1)
+    if g.citem is not None:  # what he dug out of the Mine
+        g.swap(next(n for n in range(BACKPACK_FIRST_SLOT, 110) if n not in g.items))
+        g.wait_for(lambda: g.citem is None, 5)
     g.say("/create sword10q3")
     g.wait_for(lambda: g.citem is not None, 5)
     sword = g.citem and g.citem[0]
@@ -1069,7 +1077,7 @@ def dense_pents():
         g.close()
         return
     exp = g.exp
-    most = hunt(75)
+    most = hunt(60)
     check(g.exp > exp and most >= 3, "slays groups at the fire pentagrams (%d exp, up to %d demons in view)" % (g.exp - exp, most))
 
     # those that come when he touches the pentagram
@@ -1079,10 +1087,10 @@ def dense_pents():
         g.pump(0.3)
         before = {c["cn"] for c in demons(x, y, 40)}
         g.use(x, y)
-        if not g.wait_for(lambda: [c for c in demons(x, y, 4) if c["cn"] not in before], 3):
+        if not g.wait_for(lambda: [c for c in demons(x, y, 4) if c["cn"] not in before], 2):
             continue
-        g.pump(0.05)
-        new = [c for c in demons(x, y, 5) if c["cn"] not in before]
+        g.pump(0.4)  # their names come one after the other
+        new = [c for c in demons(x, y, 7) if c["cn"] not in before]
         sizes.append(len(new))
         wrong += [(c["x"], c["y"]) for c in new if (c["x"], c["y"]) == (g.x, g.y)]
     check(sizes and max(sizes) >= 2 and not wrong, "touched pentagrams call groups, nobody on top of him (sizes %r, wrong %r)" % (sizes, wrong))
@@ -1091,7 +1099,7 @@ def dense_pents():
         g.pump(8.0)
         g.send_ext(ac.EXT_CL_KINDS, b"\x01")
         exp = g.exp
-        hunt(75)
+        hunt(45)
         check(g.exp > exp, "slays 3.5's demons after the switch (%d exp)" % (g.exp - exp))
         seen = []
         for x, y in spots[:8]:
