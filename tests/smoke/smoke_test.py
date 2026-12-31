@@ -337,21 +337,35 @@ def pentagram_at(area, name, x, y):
     return min(found, key=lambda at: max(abs(at[0] - x), abs(at[1] - y)))
 
 
+def invisible(c, on):
+    """A god is seen by nobody, or by everybody again; the command itself only turns it over."""
+    for _ in range(2):
+        told = len(c.text)
+        c.say("/invisible")
+        c.wait_for(lambda: any("Invisible is" in t for t in c.text[told:]), 5)
+        if any("Invisible is " + ("on" if on else "off") in t for t in c.text[told:]):
+            return True
+    return False
+
+
 def call_group(c, x, y, group, level, size, wait=None):
     """A god beside the pentagram at (x, y) touches it, and it calls this group of the table in src/demonkind.c, so many demons of
     this level (0: as rolled), in place of the one that is there ("/pents group"). He had better be invisible: a demon that hits him
-    on the way makes him hit back instead. wait: how to wait for a condition, for more than one client."""
+    on the way makes him hit back instead. wait: how to wait for a condition, for more than one client. Only those the server names
+    are returned, by character number: others may stand there or come by."""
+    came = lambda: [t for t in c.text[told:] if "The pentagram calls the group" in t]
     wait = wait or c.wait_for
     c.say("/pents group %d %d" % (group, level))
     for _ in range(3):
         told = len(c.text)
         c.use(x, y)
-        if wait(lambda: any("The pentagram calls the group" in t for t in c.text[told:]), 6):
+        if wait(came, 6):
             break
-    wait(lambda: False, 0.6)  # their names come one after the other
-    wait(lambda: len(demons_at(c, x, y, level=level or None)) >= size, 5)
+    numbers = {int(n) for n in re.findall(r"\d+", came()[-1].split(":")[-1])} if came() else set()
+    group = lambda: {cn: d for cn, d in demons_at(c, x, y, 40, level or None).items() if cn in numbers}
+    wait(lambda: len(group()) >= size, 5)  # their names come one after the other
     c.say("/pents group 0")
-    return demons_at(c, x, y, level=level or None)
+    return group()
 
 
 def missions():
@@ -1491,13 +1505,23 @@ def party_missions():
             if len(group) == 3:
                 break
         check(len(group) == 3, "three level %d demons come (%r)" % (level, sorted(group.values(), key=lambda c: c["cn"])))
+
+        def together():
+            """Who is more than 8 tiles from where the last of a group dies gets no share (KILLSHARE_RANGE), and demons walk about."""
+            if max(abs(a.x - b.x), abs(a.y - b.y)) > 2:
+                b.say("/goto %d %d" % (a.x, a.y))
+                until(lambda: max(abs(a.x - b.x), abs(a.y - b.y)) <= 2, 1)
+
         end = time.time() + 90
         while time.time() < end and not kills()[of]:
             left = lambda: sorted(set(group) & set(demons_at(a, a.x, a.y, 40, level)))  # nobody else: he would count as well
             cn = (left() or [0])[0]
             if cn:
                 a.attack(cn)
-            until(lambda: kills()[of] or (cn and cn not in left()), 5)
+            for _ in range(10):
+                together()
+                if until(lambda: kills()[of] or (cn and cn not in left()), 0.5):
+                    break
         check(until(lambda: kills()[of], 2), "a group of level %d demons counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
     until(lambda: False, 0.5)
     check(kills() == (1, 1) and not counted(a, 6) and not counted(b, 6), "two groups, one for each (%r)" % (kills(),))
@@ -1987,31 +2011,69 @@ def demon_kinds():
     g.send_ext(ac.EXT_CL_KINDS, b"\x01")
     g.pump(1.0)
     seen, blow, ball, end, n = {}, None, None, time.time() + 240, 0
-    while time.time() < end and not (blow and ball and len(seen) == 3):
+    while time.time() < end and not (blow and len(seen) == 3):
         visit(spots[n % len(spots)])
-        g.say("/pents group %d" % (2 if blow else 3 if ball else 2 + n % 2))  # 2: two small ones and a caster, 3: a big and a small one
+        g.say("/pents group %d" % (2 if blow else 2 + n % 2))  # 2: two small ones and a caster, 3: a big and a small one
         n += 1
         g.say("/heal")
         g.send_ext(ac.EXT_CL_KINDS, b"\x01")  # again: whoever died has logged in anew
         g.pump(0.3)
         g.use(*pentagram_at(4, "pents.map", *spots[(n - 1) % len(spots)]))
-        came, stay, cast = time.time(), 2, 0
+        came, stay = time.time(), 2
         while time.time() < min(came + stay, end):
-            hp, before = g.hp, len(g.intents())
+            before = len(g.intents())
             g.pump(0.1)
             here = demons()
             for c in here:
                 seen.setdefault(c["sprite"], c["level"])
-                if c["sprite"] == caster and c["action"] in (10, 11) and dist(c) > 1: cast = time.time()
-            if any(dist(c) < 10 and c["sprite"] in ([] if blow else [big]) + ([] if ball else [caster]) for c in here): stay = 12  # to see him at work
+            if not blow and any(dist(c) < 10 and c["sprite"] == big for c in here): stay = 12  # to see him at work
             blow = blow or next((i for i in g.intents()[before:] if i["kind"] == "heavy blow"), None)
-            if g.hp < hp and time.time() - cast < 2 and not any(dist(c) < 2 for c in here): ball = ball or hp - g.hp
+
+    # Whoever stands beside him hits him too, and nobody could say whose hit it was. So he slays all but the casters
+    # around him first, unseen; then they see him, and what he loses while nobody is beside him came from a distance.
+    # Quickly, for others keep coming: strong. A kill gives him the level his skills are worth, and demons don't fight
+    # who is more than 13 levels above them, so he is level 22 again before they see him.
+    for skill in ("Sword", "Attack"):
+        g.say("/setskill Godtest %s 100" % skill)
+    end = time.time() + 240
+    while time.time() < end and not ball:
+        spot = spots[n % len(spots)]
+        n += 1
+        invisible(g, True)
+        visit(spot)
+        g.send_ext(ac.EXT_CL_KINDS, b"\x01")
+        call_group(g, *pentagram_at(4, "pents.map", *spot), 2, 0, 3)
+        others = lambda far: sorted((c for c in demons() if c["health"] and c["sprite"] != caster and dist(c) <= far), key=dist)
+        stay = min(end, time.time() + 40)
+        while time.time() < stay and not ball:
+            invisible(g, True)
+            while others(8) and time.time() < stay:
+                cn = others(8)[0]["cn"]
+                g.attack(cn)
+                g.wait_for(lambda: cn not in [c["cn"] for c in others(12)], 5)
+            g.say("/heal")
+            g.pump(0.3)
+            if not [c for c in demons() if c["sprite"] == caster and c["health"]]: break
+            g.say("/setlevel 22")
+            invisible(g, False)
+            cast, since, seen_until = 0, time.time(), min(stay, time.time() + 10)
+            while time.time() < seen_until and not ball and not others(2):
+                hp, area = g.hp, g.area_changes
+                g.pump(0.1)
+                if any(c["sprite"] == caster and c["action"] in (10, 11) and dist(c) > 1 for c in demons()): cast = time.time()
+                if g.hp < hp and g.area_changes == area and time.time() - cast < 2 and not any(dist(c) < 2 for c in demons()): ball = hp - g.hp
+            log("seen for %.1f seconds, last throw %.1f seconds ago, %d hp, lost %r; demons (kind, distance, action): %r" % (
+                time.time() - since, min(99, time.time() - cast), g.hp, ball, [(c["sprite"], dist(c), c["action"]) for c in demons() if dist(c) < 12]))
+    invisible(g, False)
     g.say("/pents group 0")
     me = g.find_character("Godtest")
     log("kinds seen (sprite: level): %r after %d pentagrams, we are level %s with %s hp" % (seen, n, me and me["level"], g.hp))
     check(set(seen) == {small, big, caster}, "a client that knows the kinds meets small, big and casting demons (%r)" % seen)
     check(blow and blow["ticks"] >= 36 and blow["radius"] == 1 and blow["x"] and blow["y"], "a big one announces its heavy blow at a tile in time (%r)" % blow)
     check(ball, "a caster's fireball hurts from a distance (%r hp)" % ball)
+    for skill in ("Sword", "Attack"):
+        g.say("/setskill Godtest %s 1" % skill)
+    g.say("/setlevel 12")  # as he was for the next test
     g.say("/goto 128 179 1")
     g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)
     logout(g)
@@ -2151,7 +2213,8 @@ def pulse():
     m = enter()
     check(m.values.get(V_PULSE) == 1, "gets it at the next login (%r)" % m.values.get(V_PULSE))
 
-    for skill, value in (("Hitpoints", 90), ("Mana", 100), ("Wisdom", 90), ("Intuition", 90), ("Lightning", 45), ("Pulse", 110)):
+    # his first exp gives him the level these are worth, and the level 39 demons run from whoever is more than 13 levels above them
+    for skill, value in (("Mana", 100), ("Wisdom", 60), ("Intuition", 60), ("Lightning", 45), ("Pulse", 90)):
         m.say("/setskill Pulsetest %s %d" % (skill, value))
         m.pump(0.1)
     m.say("/heal")
@@ -2175,7 +2238,6 @@ def pulse():
     demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
     casts = gains = 0
     seen = set()
-    m.say("/pents group 1")  # three small ones at each pentagram he touches
     exp, end, n = m.exp, time.time() + 150, 0
     while time.time() < end and gains < 3:
         x, y = spots[n % len(spots)]
@@ -2183,6 +2245,7 @@ def pulse():
         m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
             break
+        m.say("/pents group 1")  # three small ones at each pentagram he touches in this area
         m.pump(0.3)
         m.use(x, y)
         m.pump(1.0)
@@ -2211,6 +2274,8 @@ def pulse():
                 m.attack(near[0]["cn"])
             m.pump(0.2)
     m.say("/pents group 0")
+    me = m.find_character("Pulsetest")
+    log("he is level %s after %d pentagrams" % (me and me["level"], n))
     check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
     check(m.exp > exp, "and brings their exp (%d)" % (m.exp - exp))
 
@@ -2374,10 +2439,11 @@ def border():
         v.player_at(says[0] + 247, says[1] + 218)
         check(v.wait_for(lambda: (v.x, v.y) == at, 5), "the view's eye stands %s (at %s)" % (what, (v.x, v.y)))
     v.player_at(8 + 247, 22 + 218)
+    require(invisible(g, True), "nobody can see him")  # a wolf or bear that found him would keep him in combat
     g.say("/goto 8 22 1")
     g.wait_for(lambda: (g.x, g.y) == (8, 22), 10)
     require(v.wait_for(lambda: (v.x, v.y) == (251, 240), 5), "and back at his row")
-    g.wait_for(lambda: g.combat() == 0, 15)
+    check(g.wait_for(lambda: g.combat() == 0, 15), "he is out of combat before he leaves (state %r)" % g.combat())
     g.announce(hint["port"])
     g.pump(1.0)
     check(db_value("select current_area from chars where name='Godtest'") == "1" if os.environ.get("SMOKE_DB_CMD") else True, "a login announced ahead changes nothing yet")
@@ -2391,6 +2457,7 @@ def border():
     back = g.area_hint() or {}
     check(back.get("area") == 1 and back.get("flags") == 3 and back.get("side") == 2, "and is hinted the way back at once (got %r)" % ({k: back.get(k) for k in ("area", "flags", "side")},))
     v.close()
+    invisible(g, False)
     logout(g)
 
 
