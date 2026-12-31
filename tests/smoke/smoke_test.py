@@ -161,6 +161,10 @@ def class_picks():
         p = got[-1]
         return p[1], {p[6 + 6 * n]: p[9 + 6 * n] if p[8 + 6 * n] else None for n in range(p[5])}
 
+    def seen(c, what):
+        """[(character, value, ticks, number)] of the EXT_SV_CLASS 3 about this"""
+        return [struct.unpack_from("<HBHI", p, 2) for sub, p in c.ext if sub == ac.EXT_SV_CLASS and p[0] == 3 and p[1] == what]
+
     def hears(c, what, timeout=5):
         return c.wait_for(lambda: any(what in t for t in c.text), timeout)
 
@@ -220,11 +224,15 @@ def class_picks():
         p.ext.clear()
         hurts(p, "/charge", cn, "Charge hits it")
         check([1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and struct.unpack_from("<H", d, 2)[0] > 0], "and has to wait before the next one")
+        me = p.find_character("Picktest")["cn"]
+        check([1 for s in seen(p, V_CHARGE) if s[0] == me and s[2] > 0 and s[3] == cn], "clients are told of the charge (%r)" % seen(p, V_CHARGE))
+        check([1 for s in seen(p, 1) if s[0] == cn and s[2] > 0], "and that the bear can't be stunned again yet (%r)" % seen(p, 1))
     if bear(p):
         me = lambda: p.find_character("Picktest")
         p.say("/whirlwind")
         spins = p.wait_for(lambda: me() and me()["action"] == 6, 3)
         check(spins, "Whirlwind spins (action %s)" % (me() and me()["action"]))
+        check(p.wait_for(lambda: len(seen(p, V_WHIRLWIND)) >= 2, 5) and [s[1] for s in seen(p, V_WHIRLWIND)[:2]] == [2, 1], "clients are told of both turns (%r)" % seen(p, V_WHIRLWIND))
 
     p.say("/goto 132 172 3")
     p.wait_for(lambda: p.login_done and (p.x, p.y) == (132, 172), 30)
@@ -243,6 +251,8 @@ def class_picks():
         p.say("/standard")
         check(p.wait_for(lambda: p.find_character("Battle Standard"), 5), "plants a standard (%r)" % p.text[-3:])
         check(p.wait_for(lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and d[1] > 0], 3), "and is stronger beside it")
+        it = p.find_character("Battle Standard")
+        check(it and [1 for s in seen(p, V_BANNER) if s[0] == it["cn"] and s[1] == 3 and s[3] == 1], "clients are told how far it reaches and that it helps him (%r)" % seen(p, V_BANNER)[-2:])
     leave(p)
     p = enter("Picktest")
     check(state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: 1, V_CHARGE: None, V_BANNER: exp}), "the choice survives a new login (%r)" % (state(p),))
@@ -254,7 +264,11 @@ def class_picks():
     m.say("/setskill Bolttest Freeze 60")
     m.say("/immortal")
     cn = bear(m)
-    if check(cn, "goes to a Baby Bear"): hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
+    if check(cn, "goes to a Baby Bear"):
+        m.ext.clear()
+        hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
+        check(len(seen(m, V_FREEZE)) == 1 and seen(m, V_FREEZE)[0][3] > 0, "clients are told which effect is a Frostbolt (%r)" % seen(m, V_FREEZE))
+        check([1 for s in seen(m, 2) if s[0] == cn and s[1] == 1] or m.find_character("Baby Bear") is None, "and that it slows (%r)" % seen(m, 2))
     leave(m)
 
     p = enter("Picktest")
