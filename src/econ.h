@@ -14,7 +14,7 @@ enum econ_source {
     ECON_LOOT, // from the bodies of monsters
     ECON_CHEST, // chests, junk piles
     ECON_QUEST, // rewards
-    ECON_HEADS, // things NPCs buy again and again (lizard heads)
+    ECON_HEADS, // things NPCs buy again and again (swamp beast heads)
     ECON_SHOP, // sold to and bought from merchants
     ECON_MISSION, // the governor's pay for mercenaries
     ECON_SHRINE, // braveness gives, bribes take
