@@ -455,18 +455,20 @@ static int pent_demon(int in, int n) {
     return co && ch[co].flags && (unsigned short)ch[co].serial == (unsigned short)ser ? co : 0;
 }
 
-// Call one demon, or one group (demonkind.c) in dense pents.
-static void pent_call(int in, int level) {
+// Call one demon, or one group (demonkind.c) in dense pents: the chosen one,
+// NULL is a roll.
+static void pent_call(int in, int level, const struct demonkind_group *chosen) {
     const struct demonkind_group *group = NULL;
     int came[DEMONKIND_GROUP], n, nr, co, cnt = 0;
 
     if (pents_dense_here()) {
         if (used_chars + DEMONKIND_GROUP + DENSE_RESERVE > MAXCHARS) return; // tries again
-        group = demonkind_pick(RANDOM(100));
+        group = chosen ? chosen : demonkind_pick(RANDOM(100));
     }
 
     it[in].drdata[PENT_DENSE] = group != NULL;
-    nr = level * 2 + RANDOM(2);
+    nr = chosen ? demonkind_chosen_template(level) : -1;
+    if (nr == -1) nr = level * 2 + RANDOM(2);
     for (n = 0; n < (group ? DEMONKIND_GROUP : 1); n++) {
         if (group && group->kind[n] == DEMONKIND_NONE) continue;
         if (!(co = pent_spawn(in, nr, group ? group->kind[n] : DEMONKIND_NONE, cnt))) break;
@@ -490,12 +492,13 @@ static int pent_switch(int in, int level) {
         cnt++;
     }
     if (!cnt) return 0;
-    pent_call(in, level);
+    pent_call(in, level, NULL);
     return 1;
 }
 
 void pent_driver(int in, int cn) {
-    int level, n, status, color, cnt = 0, areastatus;
+    const struct demonkind_group *chosen = NULL;
+    int level, n, co, status, color, cnt = 0, areastatus;
 
     if (!init_done) {
         pent_init();
@@ -508,7 +511,8 @@ void pent_driver(int in, int cn) {
     areastatus = *(unsigned char *)(it[in].drdata + 4);
 
     if (cn) { // player activated pent
-        if (ch[cn].level > level * 2 + 6 + 12) {
+        if ((ch[cn].flags & CF_GOD) && pents_dense_here()) chosen = demonkind_chosen(); // "/pents group"
+        if (!chosen && ch[cn].level > level * 2 + 6 + 12) {
             log_char(cn, LOG_SYSTEM, 0, "You cannot use this pentagram. You are too strong (max level %d).", level * 2 + 6 + 12);
             return;
         }
@@ -545,7 +549,8 @@ void pent_driver(int in, int cn) {
             } else add_pent(cn, in, 0);
 
             cnt = 1; // spawn on activate
-        } else return;
+        } else if (chosen) cnt = 1;
+        else return;
     } else { // if (!cn) ...
         call_item(it[in].driver, in, 0, ticker + RANDOM(TICKS * 5) + TICKS * 2);
         if (pent_switch(in, level)) return;
@@ -576,10 +581,14 @@ void pent_driver(int in, int cn) {
     if (!cnt) return; // sanity check
 
     // one group at a time: the next one comes when all of the last are gone
-    for (n = 0; n < DEMONKIND_GROUP; n++)
-        if (pent_demon(in, n)) return;
+    for (n = 0; n < DEMONKIND_GROUP; n++) {
+        if (!(co = pent_demon(in, n))) continue;
+        if (!chosen) return;
+        remove_destroy_char(co);
+    }
 
-    pent_call(in, level);
+    pent_call(in, level, chosen);
+    if (chosen) log_char(cn, LOG_SYSTEM, 0, "The pentagram calls the group you chose.");
 }
 
 void pentboss_door_driver(int in, int cn) {
