@@ -176,7 +176,8 @@ def missions():
 
     def group_of_three():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies.
-        A pentagram that is touched calls a group at once, unless its last one still lives."""
+        A pentagram that is touched calls a group at once, unless its last one still lives. Most have one by now (an empty
+        one calls the next by itself, after two minutes on average): three small ones and nobody else around it are a group too."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
         met, tries = set(), 0  # at the pentagrams before
         # all pentagrams that call level 19 and 20, those with no other close by first; 20 in 100 touches bring such a group
@@ -189,10 +190,13 @@ def missions():
             near = lambda size=3: {c["cn"] for c in demons() if max(abs(c["x"] - x), abs(c["y"] - y)) <= size}
             small = lambda: {c["cn"] for c in demons() if c["sprite"] == 700 and c["level"] == 20}
             before = {c["cn"] for c in demons()} | met
+            stood = near(7)
             g.use(x, y)
             g.wait_for(lambda: near() - before, 4)
             g.pump(0.4)  # their names come one after the other
             came = near(7) - before
+            if not came and len(stood) == 3 and near(3) == near(7) == stood:
+                came = stood
             group = small() & came
             log("pentagram at %d,%d: %d demons, %d small ones of level 20" % (x, y, len(came), len(group)))
             met |= near(7)
@@ -229,7 +233,7 @@ def missions():
                 continue
             check(counted() and not left and not any("48 to go" in t for t in g.text), "three small demons of one pentagram count as one, with the last of them (still alive then: %r)" % left)
             return
-        check(False, "one of %d pentagrams calls three small level 20 demons (all but 1 time in 5000)" % len(spots))
+        check(False, "one of %d pentagrams calls three small level 20 demons or had one (nearly certain)" % len(spots))
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
