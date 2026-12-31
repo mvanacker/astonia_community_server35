@@ -149,6 +149,89 @@ static void test_missions(void) {
     expect("version 1, data cut off", save_load_check(1, &b), "cut off");
 }
 
+// ----- version 2: weapons as the 3.5 server made them -----
+
+static struct item sword_35(int value, int defense) {
+    struct item in;
+
+    memset(&in, 0, sizeof(in));
+    in.flags = IF_USED | IF_WNRHAND | IF_SWORD;
+    strcpy(in.name, "Sword");
+    in.mod_index[0] = V_WEAPON, in.mod_value[0] = value;
+    in.mod_index[1] = V_DEFENSE, in.mod_value[1] = defense;
+    return in;
+}
+
+static void is_sword(const char *what, const struct item *in, int points, int need) {
+    number(what, in->mod_value[0], points * 20);
+    number(what, in->mod_index[1], -V_SWORD);
+    number(what, in->mod_value[1], need);
+}
+
+static void test_weapons(int version) {
+    static struct character c;
+    static struct item itm[4];
+    static unsigned char ppd[12 + 8 + sizeof(struct depot_ppd) + 8 + sizeof(struct recovery_ppd) + 12];
+    static struct depot_ppd depot;
+    static struct recovery_ppd recovery;
+    struct save_blobs b;
+    unsigned char *p = ppd;
+    int head[3];
+
+    memset(&c, 0, sizeof(c));
+    c.flags = CF_USED | CF_PLAYER | CF_WARRIOR;
+    c.item[6] = 1, c.item[30] = 2, c.item[31] = 3, c.citem = 4;
+
+    itm[0] = sword_35(420, -3); // plain, mithril, tier 2
+    itm[1] = sword_35(450, -9); // enhanced, mithril, tier 5
+    itm[1].mod_index[2] = V_ATTACK, itm[1].mod_value[2] = 12;
+    itm[1].quality = 900, itm[1].complexity = 800;
+    strcpy(itm[1].name, "Sword of the Lion");
+    itm[2] = sword_35(84, 0); // the hardsword, already with its requirement
+    itm[2].mod_index[1] = -V_SWORD, itm[2].mod_value[1] = 70;
+    memset(itm + 3, 0, sizeof(itm[3])); // no weapon
+    itm[3].flags = IF_USED | IF_WNBODY;
+    itm[3].mod_index[0] = V_ARMOR, itm[3].mod_value[0] = 200;
+
+    memset(&depot, 0, sizeof(depot));
+    depot.gold = 1234;
+    depot.itm[MAXDEPOT - 1] = sword_35(496, -19); // steel, tier 10
+    memset(&recovery, 0, sizeof(recovery));
+    recovery.slot[RECOVERY_MAX - 1].id = 7;
+    recovery.slot[RECOVERY_MAX - 1].item = sword_35(404, -1);
+
+    head[0] = DRD_RANK_PPD, head[1] = 4, head[2] = 11; // 12 bytes, and the records after it
+    memcpy(p, head, 12), p += 12;
+    head[0] = DRD_CHARDEPOT_PPD, head[1] = sizeof(depot);
+    memcpy(p, head, 8), memcpy(p + 8, &depot, sizeof(depot)), p += 8 + sizeof(depot);
+    head[0] = DRD_RECOVERY_PPD, head[1] = sizeof(recovery);
+    memcpy(p, head, 8), memcpy(p + 8, &recovery, sizeof(recovery)), p += 8 + sizeof(recovery);
+    head[0] = DRD_FIRSTKILL_PPD, head[1] = 4, head[2] = 456;
+    memcpy(p, head, 12), p += 12;
+
+    b = (struct save_blobs){(unsigned char *)&c, sizeof(c), (unsigned char *)itm, sizeof(itm), ppd, p - ppd};
+    expect("weapons of an old save", save_load_check(version, &b), NULL);
+
+    is_sword("plain sword", itm, 24, 10);
+    is_sword("enhanced sword", itm + 1, 54, 40);
+    number("enhanced sword keeps its mod", itm[1].mod_index[2] == V_ATTACK && itm[1].mod_value[2] == 12, 1);
+    number("enhanced sword keeps its quality", itm[1].quality == 900 && itm[1].complexity == 800, 1);
+    number("enhanced sword keeps its name", strcmp(itm[1].name, "Sword of the Lion"), 0);
+    is_sword("hardsword", itm + 2, 84, 70);
+    number("armor is untouched", itm[3].mod_value[0], 200);
+
+    memcpy(&depot, ppd + 20, sizeof(depot));
+    memcpy(&recovery, ppd + 20 + sizeof(depot) + 8, sizeof(recovery));
+    is_sword("sword in the depot", depot.itm + MAXDEPOT - 1, 100, 90);
+    number("gold in the depot", depot.gold, 1234);
+    is_sword("destroyed sword", &recovery.slot[RECOVERY_MAX - 1].item, 8, 1);
+    memcpy(head, p - 12, 12);
+    number("the record after is untouched", head[0] == DRD_FIRSTKILL_PPD && head[2] == 456, 1);
+
+    b.ppd_len -= 4;
+    expect("weapons, data cut off", save_load_check(2, &b), "cut off");
+}
+
 // ----- before version 4 nothing was bound, however much it was enhanced -----
 
 static struct item old_ring(int strength) {
@@ -263,6 +346,8 @@ int main(void) {
     expect("no item data", save_load_check(SAVE_VERSION, &b), "shorter");
 
     test_missions();
+    test_weapons(1);
+    test_weapons(2);
     for (int version = 1; version <= 3; version++) test_binding(version);
 
     // the newer-version check also applies to new characters

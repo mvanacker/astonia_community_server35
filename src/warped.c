@@ -25,6 +25,7 @@
 #include "skill.h"
 #include "item_id.h"
 #include "libload.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -327,6 +328,7 @@ void warpbonus_driver(int in, int cn) {
                 break;
             case 4:
                 ch[cn].gold += level * level * 10;
+                econ_gold(cn, ECON_QUEST, level * level * 10);
                 ch[cn].flags |= CF_ITEMS;
                 log_char(cn, LOG_SYSTEM, 0, "You received %d gold.", level * level / 10);
                 break;

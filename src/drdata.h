@@ -197,6 +197,7 @@
 #define DRD_GEARSMITHDRIVER MAKE_DRD(DEV_ID_A4, 10) // the smith in Aston
 #define DRD_RESPECDRIVER MAKE_DRD(DEV_ID_A4, 2) // Maren, the respec NPC in Aston
 #define DRD_LOOT_PPD MAKE_DRD(DEV_ID_A4, 3 | PERSISTENT_PLAYER_DATA) // looting switches (looting.c)
+#define DRD_DEMONKIND MAKE_DRD(DEV_ID_A4, 5) // on pentagram demons: their kind and group (demonkind.h)
 #define DRD_RECOVERY_PPD MAKE_DRD(DEV_ID_A4, 4 | PERSISTENT_PLAYER_DATA) // destroyed items (recovery.c)
 #define DRD_SEAM_PPD MAKE_DRD(DEV_ID_A4, 6 | PERSISTENT_PLAYER_DATA) // combat and regeneration on the way over a paired border (regen_hook.c); 5 is taken by DRD_DEMONKIND
 
