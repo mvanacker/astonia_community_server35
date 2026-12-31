@@ -133,6 +133,12 @@ if ! "$out/mission_test"; then
     exit 1
 fi
 echo "PASS governor missions"
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/lordattack_test" tests/unit/lordattack_test.c src/lordattack.c -lm
+if ! "$out/lordattack_test"; then
+    echo "FAIL attacks of demon lords"
+    exit 1
+fi
+echo "PASS attacks of demon lords"
 
 # with the real NPC drivers, see tests/unit/dialogue_test.c
 for area in cameron aston; do

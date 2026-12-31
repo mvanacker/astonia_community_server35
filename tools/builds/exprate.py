@@ -5,6 +5,7 @@
     python exprate.py show                # the tables from exprate.json
     python exprate.py one --class warrior --level 50 --style normal [--gear max] [--set walk=2 ...]
     python exprate.py sweep --level 50    # which assumption moves the result most
+    python exprate.py lords               # the demon lord after a mission: how long he takes and what he pays
     python exprate.py regen               # 3.5's regeneration, standing, against Astonia 4's, out of combat
 
 Everything here is a model. The rules are the server's (each function names its source), how a player behaves is
@@ -183,8 +184,8 @@ def spells_on(imm, armor, fire, flash):
 def hit(weapon, roll, armor): return k.melee_hit_raw(weapon, roll, armor) / 1000
 
 
-def fight(p, foes, rng):
-    """Seconds until all are dead; p.hp below 0.5: he died. Demons do what drvlib.c fight_driver_attack_enemy ranks
+def fight(p, foes, rng, limit=1e9):
+    """Seconds until all are dead or limit is over; p.hp below 0.5: he died. Demons do what drvlib.c fight_driver_attack_enemy ranks
     highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows."""
     s, now, pnext, pact, pblock, last, flash, sip = p.s, 0, 0, None, 0, 0, 0, 0
     armor = s['armor']
@@ -193,6 +194,7 @@ def fight(p, foes, rng):
     aim = None
     while foes:
         now = min([pnext] + [d.next for d in foes])
+        if now >= limit * TICKS: return limit
         slow, att = p.slow(now)
         rage = int(p.rage / 4)  # balance.h RAGEMOD: on offense, defense and Immunity
         skill, imm = int(att * 1.8) + rage, s.get('immunity', 0) + rage  # a point off every attribute is 0.6 off each skill
@@ -277,6 +279,48 @@ def fight(p, foes, rng):
             aim = aim if aim in close else close[0]
         pnext = now + (ticks(speed, p.fast(0.5 if pact == 'hit' else 0.25), base) if pact else 3)
     return now / TICKS
+
+
+# ----- the demon lord at the end of a mission: mission.h, lordattack.c, missionlord.c -----
+LORD_HEALTH = 3  # health of so many demons per 100 of the mission
+LORD_SHARE, LORD_SHARE_100, LORD_SHARE_LEVEL = 50, 25, 15  # permille of the mission's pay: base, per 100 demons, per level he is above you
+LORD_PAUSE, LORD_WINDUP = 7.0, 2.0  # seconds between two marked attacks, and from the marks to the hit
+LORD_POWER = 1.5  # his attacks are cast with so many times a demon's skill
+LORD_BREATH_HP, LORD_BREATH_MANA = 15, 60  # percent back for every attack that misses
+LORD_DODGE = {'prudent': 0.9, 'normal': 0.85, 'daring': 0.75}  # share of his attacks the player steps out of: a guess
+
+
+def lord_share(count, demon, level):
+    """What he pays, as a share of what the mission paid. mission.c mission_lord_share"""
+    return (LORD_SHARE + LORD_SHARE_100 * count // 100 + LORD_SHARE_LEVEL * max(0, demon - level)) / 1000
+
+
+def lord_hit(p, demon):
+    """Life one marked attack costs when it hits (missionlord.c): a fireball's or, from the earth lord, 2 s in his rain."""
+    s, d = p.s, dm.of_level(demon)
+    if d['level'] <= 38:  # zones/4: rain, effect.c ef_earthrain: 1 tick in 10
+        power = 4 + demon // 4
+        return 2 * 2.4 * k.hurt_raw(power * 150, s['armor'], 0, 'fireball')[0] / 1000
+    return k.fireball_hit(int((d.get('fire') or d['lightning']) * LORD_POWER), s.get('immunity', 0) + s.get('rage', 0) // 4, s['armor'])
+
+
+def lord_fight(p, count, demon, rng, dodge):
+    """Seconds, and whether the player won. The lord has a demon's skills without the spells; every LORD_PAUSE he stands
+    still for LORD_WINDUP and marks the ground, the player steps out and back and neither hits the other meanwhile."""
+    s = {n: v for n, v in dm.of_level(demon).items() if n not in ('fire', 'freeze', 'warcry', 'heal', 'lightning')}
+    lord = Demon(dict(s, hp=s['hp'] * LORD_HEALTH * count / 100, lightning=0), 12, demon)
+    sec = 0.0
+    while sec < 3600:
+        sec += LORD_WINDUP + 0.5
+        if rng.random() < dodge:
+            p.hp = min(p.maxhp, p.hp + p.maxhp * LORD_BREATH_HP / 100)
+            p.mana = min(p.maxmana, p.mana + p.maxmana * LORD_BREATH_MANA / 100)
+        else: p.hurt(lord_hit(p, demon), 85)
+        if p.hp >= 0.5: sec += fight(p, [lord], rng, LORD_PAUSE)
+        if p.hp < 0.5: return sec, False
+        if lord.hp < 0.5: return sec, True
+        lord.next, lord.near, lord.act = 0, 6, None
+    return sec, False
 
 
 # ----- a stretch of penting -----
@@ -611,6 +655,29 @@ def compare(levels, style, gear):
     table('level|class|demon|standing|demon|moving|gain|resting|then'.split('|'), rows)
 
 
+def lords(data, style, gear, runs=8):
+    """Warrior and mage at each level against the lord of every mission length: seconds, fights won, what he pays and
+    that per hour of fighting him, as a multiple of the exp per hour of penting with missions."""
+    rows = []
+    for x in data:
+        if x['gear'] != gear or x['style'] != style or not x['r'] or not x['r']['linear']['exp']: continue
+        r, own = x['r']['linear'], x['level']
+        for demon in sorted({max(MISSION_MIN, min(MISSION_MAX, own + d)) for d in (-10, 0, 5, 10)}):
+            row = [own, x['cls'], demon]
+            for count in (50, 100, 200, 400):
+                sec = won = 0
+                for seed in range(runs):
+                    rng = random.Random(seed)
+                    p = Player(x['cls'], dict({'offense': 0, 'speed': 0}, **x['r']['build']), rng)
+                    p.potion = ASSUME['potion'][0]
+                    t, w = lord_fight(p, count, demon, rng, LORD_DODGE[style])
+                    sec, won = sec + t, won + w
+                pay = kill_exp(own, demon) + count * demon * lord_share(count, demon, own)
+                row.append(f"{sec / runs:.0f} s, {pay:,.0f}, x{pay * won / (sec / 3600) / r['exp']:.1f}" + (f' ({won}/{runs} won)' if won < runs else ''))
+            rows.append(row)
+    table(['level', 'class', 'demons', '50', '100', '200', '400'], rows)
+
+
 def one(a):
     r = best(a.cls, a.level, a.style, a.gear, a.missions, assume=dict((x.split('=')[0], float(x.split('=')[1])) for x in a.set), cap=a.cap, moving=a.regen != 'standing' and a.regen)
     print(json.dumps(r, indent=1))
@@ -630,7 +697,7 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen'))
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'lords'))
     ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
     ap.add_argument('--level', type=int, choices=LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
@@ -643,6 +710,7 @@ def main():
     a = ap.parse_args()
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
+    elif a.cmd == 'lords': lords(json.load(open(a.file)), a.style, a.gear)
     elif a.cmd == 'regen': compare([a.level] if a.level else (10, 25, 50, 70, 90), a.style, a.gear)
     elif not a.level: ap.error('--level is needed')
     else: (one if a.cmd == 'one' else sweep)(a)

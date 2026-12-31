@@ -21,7 +21,13 @@ LINES = {
                 'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'maxspawn = 1;', '"penter%d", level * 2 + RANDOM(2)'],
     'mission.h': ['#define MISSION_LENGTHS {50, 100, 200, 400}', f'#define MISSION_BELOW {e.MISSION_BELOW} ', f'#define MISSION_ABOVE {e.MISSION_ABOVE} ',
                   f'#define MISSION_MIN_LEVEL {e.MISSION_MIN} ', f'#define MISSION_MAX_LEVEL {e.MISSION_MAX} ', '#define MISSION_EXP_PERCENT 100 ',
-                  f'#define MISSION_POINTS {round(e.MISSION_POINTS * 100)} ', f'#define ARMY_RANKS {e.RANKS} '],
+                  f'#define MISSION_POINTS {round(e.MISSION_POINTS * 100)} ', f'#define ARMY_RANKS {e.RANKS} ',
+                  f'#define LORD_HEALTH {e.LORD_HEALTH} ', f'#define LORD_SHARE {e.LORD_SHARE} ', f'#define LORD_SHARE_100 {e.LORD_SHARE_100} ',
+                  f'#define LORD_SHARE_LEVEL {e.LORD_SHARE_LEVEL} ', f'#define LORD_POWER {round(e.LORD_POWER * 100)} ',
+                  f'#define LORD_BREATH_HP {e.LORD_BREATH_HP} ', f'#define LORD_BREATH_MANA {e.LORD_BREATH_MANA} ',
+                  '#define LORD_RAIN_BASE 4 ', '#define LORD_RAIN_LEVEL 4 '],
+    'lordattack.h': [f'#define LORD_WINDUP {round(e.LORD_WINDUP * e.TICKS)} '],
+    'missionlord.c': [f'#define LORD_PAUSE (TICKS * {round(e.LORD_PAUSE)}) '],
     'mission.c': ['m->done < m->count && demon == m->level;', '(rank + 1) * (rank + 1) * (rank + 1) <= points'],
     'death.c': ['if (cclev && cclev <= cnlev + 10) return cnlev;', 'if (!mission_kill(&ppd->mis, ch[co].level)) return;'],
     'mine.c': [f'if (!RANDOM({minerate.SILVER_ONE_IN})) {{', f'if (!RANDOM({minerate.MINER_ONE_IN})) {{', 'amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];',
@@ -74,6 +80,11 @@ check(e.simulate('mage', stats, 50, 10, 'normal', 1.0, 'linear')['exp_mission'] 
 check(a['kills'] < e.ceiling(50, 18)['kills'], 'no more kills than the area allows')
 check(abs(a['exp'] - sum(v for n, v in a.items() if n.startswith('exp_'))) < 1e-6, 'the sources add up')
 check(not e.simulate('mage', stats, 120, 48, 'normal', 1.0, None)['exp'], 'nothing but missions at 120')
+share = [e.lord_share(n, 50, 50) for n in (50, 100, 200, 400)]
+check(share == sorted(set(share)) and e.lord_share(50, 55, 50) > share[0] and e.lord_share(50, 45, 50) == share[0], 'longer and harder missions have the better paying lord')
+rng = random.Random(1)
+fights = [e.lord_fight(e.Player('mage', dict({'offense': 0, 'speed': 0}, **stats), rng), n, 50, rng, 0.85) for n in (50, 400)]
+check(fights[0][1] and fights[0][0] < fights[1][0], 'a mage beats the lord of a short mission, that of a long one takes longer')
 for depth, walls, golems, deaths, silver, points, exp in minerate.rows():
     got = silver / minerate.mission_silver()[depth] * e.MISSION_POINTS
     check(0.75 < got / points < 1.25 and not deaths, f'an hour in the level {depth} Mine earns the points of an hour of demon missions: {got:.1f}, {points:.1f}')

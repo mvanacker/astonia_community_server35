@@ -243,6 +243,89 @@ static void test_ranks(void) {
     expect("negative points", army_rank_for(-1), 0);
 }
 
+// Every rank has a name of its own that fits the line of a look.
+static void test_rank_names(void) {
+    int n, m;
+
+    for (n = 0; n <= ARMY_RANKS; n++) {
+        expect("a name", army_rank_name(n) && army_rank_name(n)[0], 1);
+        expect("that fits", strlen(army_rank_name(n)) < 40, 1);
+        for (m = 0; m < n; m++) expect(army_rank_name(n), !strcmp(army_rank_name(n), army_rank_name(m)), 0);
+    }
+    expect("above the last", army_rank_name(ARMY_RANKS + 5) == army_rank_name(ARMY_RANKS), 1);
+    expect("below the first", army_rank_name(-1) == army_rank_name(0), 1);
+}
+
+static void lords(int times, int count, int demon, int level, struct mission_reward *sum) {
+    struct mission_rest rest = {0, 0, 0};
+    struct mission_reward r;
+
+    memset(sum, 0, sizeof(*sum));
+    while (times--) {
+        mission_lord_pay(count, demon, MISSION_POINTS, level, 30, &rest, &r);
+        sum->exp += r.exp;
+        sum->points += r.points;
+        sum->pay += r.pay;
+    }
+}
+
+static void test_lord(void) {
+    struct mission_reward a, b;
+    int n, level, demon, hp;
+
+    for (level = 10; level <= 120; level += 5) {
+        for (demon = mission_low(level); demon <= mission_high(level); demon++) {
+            for (n = 1; n < MISSION_LENGTH_CNT; n++) {
+                // the same demons in shorter missions
+                lords(mission_length[n] / mission_length[n - 1], mission_length[n - 1], demon, level, &a);
+                lords(1, mission_length[n], demon, level, &b);
+                expect("one long mission's lord pays more exp than several short ones", b.exp > a.exp, 1);
+                expect("and no fewer points", b.points >= a.points, 1);
+                expect("nor less money", b.pay >= a.pay, 1);
+            }
+            lords(10, 50, demon, level, &a);
+            lords(1, 500, demon, level, &b);
+            expect("ten missions of 50 pay less than one of 500", a.exp < b.exp, 1);
+            if (demon > mission_low(level)) {
+                lords(1, 200, demon - 1, level, &a);
+                lords(1, 200, demon, level, &b);
+                expect("stronger demons, better lord", b.exp > a.exp, 1);
+                // per level of the demons, which is what he is worth
+                expect("never less for what he is", (long long)b.exp * (demon - 1) >= (long long)a.exp * demon - 2 * demon, 1);
+            }
+        }
+    }
+    // nothing is rounded away: a lord of 50 pays 62 permille of 50 * 33 = 102.3 exp and 0.248 points
+    lords(1000, 50, 33, 40, &a);
+    expect("exp of 1000 lords", a.exp, 102300);
+    expect("points of 1000 lords", a.points, 248);
+
+    expect("share", mission_lord_share(400, 45, 40), 50 + 100 + 75);
+    expect("none less for weaker demons", mission_lord_share(400, 30, 40), 150);
+
+    for (hp = 0, n = 50; n <= 500; n += 50) {
+        expect("health grows with the mission", mission_lord_health(100, n) > hp, 1);
+        hp = mission_lord_health(100, n);
+    }
+    expect("the health of 12 demons after 400", mission_lord_health(100, 400), 1200);
+    expect("never weaker than a demon", mission_lord_health(100, 10), 100);
+    expect("fits a character", mission_lord_health(5000, 400), 30000);
+
+    expect("attacks after 50", mission_lord_attacks(50), 1);
+    expect("attacks after 100", mission_lord_attacks(100), 2);
+    expect("attacks after 199", mission_lord_attacks(199), 2);
+    expect("attacks after 200", mission_lord_attacks(200), 3);
+    expect("attacks after 400", mission_lord_attacks(400), 4);
+    expect("attacks of an old, odd length", mission_lord_attacks(33), 1);
+
+    expect("essence after 50", mission_lord_essence(50), 100);
+    expect("essence after 500", mission_lord_essence(500), 1000);
+    expect("never more than sure", mission_lord_essence(5000), 1000);
+    expect("always a stone", mission_lord_stones(5), 1);
+    expect("stones after 50", mission_lord_stones(50), 1);
+    expect("stones after 400", mission_lord_stones(400), 8);
+}
+
 int main(void) {
     test_linear();
     test_silver();
@@ -250,6 +333,8 @@ int main(void) {
     test_levels();
     test_words();
     test_ranks();
+    test_rank_names();
+    test_lord();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

@@ -31,6 +31,7 @@
 #include "death.h"
 #include "drvlib.h"
 #include "military.h"
+#include "missionlord.h"
 #include "item_id.h"
 #include "respawn.h"
 #include "poison.h"
@@ -186,11 +187,14 @@ void check_military_solve(int cn, int co) {
     if (!((ch[co].class >= 52 && ch[co].class <= 84) || (ch[co].class >= 107 && ch[co].class <= 170) || (ch[co].class >= 388 && ch[co].class <= 403))) return; // not a pent demon
 
     if (!(ppd = set_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
+    missionlord_again(cn, ch[co].level);
     if (!mission_kill(&ppd->mis, ch[co].level)) return;
 
     left = ppd->mis.count - ppd->mis.done;
-    if (!left) log_char(cn, LOG_SYSTEM, 0, "You solved your mission. Talk to the governor to claim your reward.");
-    else if (ppd->mis.done == 1 || left < 10 || (left < 100 && left % 5 == 0) || left % 10 == 0) log_char(cn, LOG_SYSTEM, 0, "\260c1Mission kill, %d to go.", left);
+    if (!left) {
+        log_char(cn, LOG_SYSTEM, 0, "You solved your mission. Talk to the governor to claim your reward.");
+        missionlord_owe(cn, &ppd->mis);
+    } else if (ppd->mis.done == 1 || left < 10 || (left < 100 && left % 5 == 0) || left % 10 == 0) log_char(cn, LOG_SYSTEM, 0, "\260c1Mission kill, %d to go.", left);
 }
 
 // kill char cn. if co is set, he gets the fame (blame?) for the kill.
@@ -210,7 +214,7 @@ int kill_char(int cn, int co) {
     if (co && ch[cn].flags) {
         killshare_award(cn, co);
         give_first_kill(co, cn);
-        check_military_solve(killshare_mission(cn, co, military_wants), cn);
+        if (ch[cn].driver != CDR_MISSIONLORD) check_military_solve(killshare_mission(cn, co, military_wants), cn);
         register_kill_in_section(co, cn);
     }
 
@@ -219,7 +223,7 @@ int kill_char(int cn, int co) {
     }
 
     ch[cn].action = AC_DIE;
-    ch[cn].act1 = co; // remember killer
+    ch[cn].act1 = missionlord_looter(cn, co); // remember killer
 
     if (ch[co].flags & CF_PLAYER) ch[cn].act2 = 1; // remember if PK death (to avoid races due to log-outs)
     else ch[cn].act2 = 0;
@@ -639,6 +643,7 @@ int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
                 if (ch[cn].flags & (CF_PLAYER | CF_PLAYERLIKE) && (map[ch[cn].x + ch[cn].y * MAXMAP].flags & MF_ARENA)) { // arena death, no loss
                     arena_save_char(cn);
                 } else { // normal death, check for saves
+                    missionlord_won(cn);
                     if (cc && (ch[cn].flags & CF_PLAYER) && (ch[cc].flags & CF_PLAYER)) { // PK death, no saves
                         kill_char(cn, cc);
                     } else if ((ch[cn].flags & CF_PLAYER) && ch[cn].saves > 0) god_save_char(cn);

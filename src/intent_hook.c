@@ -16,6 +16,7 @@
 #include "ext.h"
 #include "intent.h"
 #include "intent_hook.h"
+#include "lordattack.h"
 
 #define MELEE_AVG_ROLL 10 // average of 3d6, rounded down
 
@@ -136,4 +137,21 @@ void intent_check(int cn) {
 
     len = intent_pack(buf, &m);
     send_to_viewers(cn, buf, len);
+}
+
+// The first 12 bytes tell an older client to leave the tile the hunted stands
+// on, the marks behind them say the rest.
+void intent_send_marks(int cn, int co, int x, int y, const struct lord_mark *m, int cnt) {
+    struct intent_msg im = {.attacker = cn, .danger = INTENT_DANGER_HIGH, .radius = 1, .x = x, .y = y};
+    unsigned char buf[INTENT_PAYLOAD_LEN + 1 + LORD_MARKS * LORD_MARK_LEN];
+    int len;
+
+    if (cnt < 1) return;
+    im.kind = m[0].kind;
+    im.ticks = m[0].ticks;
+    len = intent_pack(buf, &im);
+    len += lord_pack(buf + len, m, cnt, x, y);
+
+    send_to_viewers(cn, buf, len);
+    if (ch[co].player && !char_see_char(co, cn)) ext_send(ch[co].player, EXT_SV_INTENT, buf, len);
 }

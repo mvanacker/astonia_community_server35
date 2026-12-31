@@ -117,15 +117,55 @@ static int whole(long long sum, int div, int *rest) {
     return sum / div;
 }
 
+static void pay(long long parts, int level, int points, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
+    r->exp = whole(parts * level * MISSION_EXP_PERCENT, 100 * MISSION_PARTS, &rest->exp);
+    r->points = whole(parts * points, 100 * MISSION_PARTS, &rest->points);
+    r->pay = mercenary > 0 ? whole(parts * (level + MISSION_PAY_BASE) * mercenary, MISSION_PAY_DIV * MISSION_PARTS, &rest->pay) : 0;
+}
+
 // Pay for what was done so far. Every demon or its silver is
 // MISSION_PARTS parts, and what is left of the division is carried over in
 // *rest, so it does not matter how the work is split over missions.
 void mission_pay(const struct mission *m, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
-    long long parts = (long long)m->done * MISSION_PARTS / (m->per > 0 ? m->per : 1);
+    pay((long long)m->done * MISSION_PARTS / (m->per > 0 ? m->per : 1), m->level, m->points, mercenary, rest, r);
+}
 
-    r->exp = whole(parts * m->level * MISSION_EXP_PERCENT, 100 * MISSION_PARTS, &rest->exp);
-    r->points = whole(parts * m->points, 100 * MISSION_PARTS, &rest->points);
-    r->pay = mercenary > 0 ? whole(parts * (m->level + MISSION_PAY_BASE) * mercenary, MISSION_PAY_DIV * MISSION_PARTS, &rest->pay) : 0;
+int mission_lord_health(int demon_hp, int count) {
+    int hp = demon_hp * count * LORD_HEALTH / 100;
+
+    return hp < demon_hp ? demon_hp : (hp > 30000 ? 30000 : hp); // character values are shorts
+}
+
+int mission_lord_share(int count, int demon, int level) {
+    int above = demon > level ? demon - level : 0;
+
+    return LORD_SHARE + LORD_SHARE_100 * count / 100 + LORD_SHARE_LEVEL * above;
+}
+
+int mission_lord_attacks(int count) {
+    static const int from[] = LORD_ATTACKS;
+    int n, cnt = 1;
+
+    for (n = 1; n < (int)(sizeof(from) / sizeof(from[0])); n++)
+        if (count >= from[n]) cnt = n + 1;
+
+    return cnt;
+}
+
+int mission_lord_essence(int count) {
+    return count * LORD_ESSENCE > 1000 ? 1000 : count * LORD_ESSENCE;
+}
+
+int mission_lord_stones(int count) {
+    return count < LORD_STONES ? 1 : count / LORD_STONES;
+}
+
+int mission_lord_rain(int demon) {
+    return LORD_RAIN_BASE + demon / LORD_RAIN_LEVEL;
+}
+
+void mission_lord_pay(int count, int demon, int points, int level, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
+    pay((long long)count * mission_lord_share(count, demon, level) * MISSION_PARTS / 1000, demon, points, mercenary, rest, r);
 }
 
 // Understand "200", "200 demons", "level 45", "200 level 45", "200 45",
@@ -176,4 +216,62 @@ int army_rank_for(int points) {
     while (rank < ARMY_RANKS && (rank + 1) * (rank + 1) * (rank + 1) <= points) rank++;
 
     return rank;
+}
+
+// Names of the army ranks, the only place that has them.
+static const char *rankname[] = {
+    "nobody", //0
+    "Private", //1
+    "Private First Class", //2
+    "Lance Corporal", //3
+    "Corporal", //4
+    "Sergeant", //5	lvl 30
+    "Staff Sergeant", //6
+    "Master Sergeant", //7
+    "First Sergeant", //8	lvl 45
+    "Sergeant Major", //9
+    "Second Lieutenant", //10	lvl 55
+    "First Lieutenant", //11
+    "Captain", //12
+    "Major", //13
+    "Lieutenant Colonel", //14
+    "Colonel", //15
+    "Brigadier General", //16
+    "Major General", //17
+    "Lieutenant General", //18
+    "General", //19
+    "Field Marshal", //20 	lvl 105
+    "Knight of Astonia", //21
+    "Baron of Astonia", //22
+    "Earl of Astonia", //23
+    "Warlord of Astonia", //24	lvl 125
+    // Astonia 4: titles only, no rule counts them (ARMY_RANK_RULES)
+    "High Warlord of Astonia", //25	15,625 points
+    "Demon Hunter", //26
+    "Demon Slayer", //27
+    "Demon Bane", //28
+    "Scourge of Demons", //29
+    "Terror of Demons", //30	27,000
+    "Warden of the Earth Pentagrams", //31
+    "Warden of the Fire Pentagrams", //32
+    "Warden of the Ice Pentagrams", //33
+    "Master of the Pentagrams", //34
+    "Shield of Cameron", //35	42,875
+    "Shield of Aston", //36
+    "Shield of Brannington", //37
+    "Shield of Arkhata", //38
+    "Shield of Astonia", //39
+    "Sword of Astonia", //40	64,000
+    "Guardian of the Realm", //41
+    "Champion of the Realm", //42
+    "Hero of the Realm", //43
+    "Legend of the Realm", //44
+    "Champion of Ishtar", //45	91,125
+    "Hand of Ishtar" //46	97,336
+};
+_Static_assert(sizeof(rankname) / sizeof(rankname[0]) == ARMY_RANKS + 1, "every army rank needs a name (mission.h)");
+
+const char *army_rank_name(int rank) {
+    if (rank < 0) rank = 0;
+    return rankname[rank > ARMY_RANKS ? ARMY_RANKS : rank];
 }

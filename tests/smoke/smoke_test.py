@@ -599,6 +599,70 @@ def parties():
         c.close()
 
 
+def mission_lord():
+    """The last demon of a mission brings the demon lord (src/missionlord.c): he
+    comes to the player, marks the ground he stands on, and pays when slain."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    old_mission("Godtest", points=1000, level=20, total=50, left=1)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    g.say("/immortal")
+
+    def goto(x, y, area):
+        g.say("/goto %d %d %d" % (x, y, area))
+        g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
+        g.pump(1.0)
+
+    heard = lambda what: any(what in t for t in g.text)
+    alive = lambda cn: [c for c in g.characters() if c["cn"] == cn and c["health"]]
+    lord = lambda: next((c for c in g.characters() if c["name"] == "Earth Demon Lord"), None)
+
+    end = time.time() + 240
+    while not heard("You solved your mission") and time.time() < end:
+        for x, y in ((153, 70), (174, 70), (142, 77), (131, 78), (188, 81), (163, 82), (170, 83), (183, 90)):
+            goto(x, y, 4)
+            near = [c for c in g.characters() if c["name"] == "Demon" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 8]
+            near.sort(key=lambda c: c["level"] != 20)
+            if near:
+                cn = near[0]["cn"]
+                g.attack(cn)
+                g.wait_for(lambda: heard("You solved your mission") or not alive(cn), 40)
+                g.pump(0.5)
+            if heard("You solved your mission") or time.time() > end:
+                break
+    require(heard("You solved your mission"), "the last demon of the mission is slain (got %r)" % g.text[-5:])
+    check(g.wait_for(lambda: heard("A lord of the demons has come for you"), 15), "his lord comes (got %r)" % g.text[-5:])
+    require(g.wait_for(lambda: lord() is not None, 10), "and is seen: %r" % g.characters())
+    cn = lord()["cn"]
+    check(lord()["level"] == 20, "a lord of the mission's level (%s)" % lord()["level"])
+
+    marked = lambda: [i for i in g.intents() if i["attacker"] == cn and i["marks"]]
+    require(g.wait_for(marked, 30), "he marks the ground")
+    i = marked()[0]
+    check(i["kind"] == "earth rain" and i["ticks"] == 48 and i["danger"] == 2, "the first bytes say it to old clients too: %r" % i)
+    check(i["marks"][0] == {"x1": i["x"], "y1": i["y"], "x2": i["x"], "y2": i["y"], "radius": 1, "ticks": 48, "stay": 96, "kind": "earth rain"}, "acid rain where the player stands: %r" % i["marks"])
+
+    exp = g.exp
+    end = time.time() + 180
+    while not heard("You have slain the demon lord") and time.time() < end:
+        if lord():
+            g.attack(lord()["cn"])
+        g.wait_for(lambda: heard("You have slain the demon lord"), 3)
+    require(heard("You have slain the demon lord"), "the lord is slain (got %r)" % g.text[-5:])
+    paid = next(t for t in g.text if "You have slain the demon lord" in t)
+    check("That is 62 experience" in paid or "That is 63 experience" in paid, "6.2%% of what the mission pays: %r" % paid)
+    check(g.wait_for(lambda: g.exp >= exp + 62, 5), "and it is paid (exp %s -> %s)" % (exp, g.exp))
+
+    g.say("/immortal")
+    goto(169, 174, 3)
+    g.text.clear()
+    g.say("end")
+    check(g.wait_for(lambda: heard("1000 experience"), 10), "the governor pays the mission as before (got %r)" % g.text[-3:])
+    g.close()
+
+
 def party_missions():
     """A governor's mission in a party: Fighttest slays two demons, one counts
     for Healtest's mission and one for his own. No two demons of the same
@@ -1405,6 +1469,7 @@ def main():
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
     missions()
+    mission_lord()
     worn_items()
     dialogue()
     recovery()
