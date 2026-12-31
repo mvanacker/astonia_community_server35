@@ -39,7 +39,7 @@ static void expect(const char *what, int got, int want) {
 #define CN 1
 
 static const int warrior_has[] = {V_SWORD, V_ATTACK, V_PARRY, V_WARCRY, V_TACTICS, V_IMMUNITY, 0};
-static const int mage_has[] = {V_DAGGER, V_BLESS, V_HEAL, V_FREEZE, V_MAGICSHIELD, V_FLASH, V_FIRE, V_IMMUNITY, 0};
+static const int mage_has[] = {V_DAGGER, V_BLESS, V_HEAL, V_FREEZE, V_MAGICSHIELD, V_FLASH, V_FIRE, V_IMMUNITY, V_PULSE, 0};
 
 // a character as the 3.5 templates make him
 static void make(unsigned long long flags, int level) {
@@ -165,11 +165,25 @@ int main(void) {
     expect("mage: Fire", classpick_choose(&p, CN, V_FIRE), PICK_OK);
     expect("mage: Freeze", classpick_choose(&p, CN, V_FREEZE), PICK_OK);
     expect("mage: Bless and Magic Shield stay", ch[CN].value[1][V_BLESS] && ch[CN].value[1][V_MAGICSHIELD], 1);
+    expect("mage: so does Pulse, a basic skill beside his two picks", ch[CN].value[1][V_PULSE], 1);
+    expect("mage: Pulse is no pick", classpick_choose(&p, CN, V_PULSE), PICK_NOT_A_PICK);
+    expect("mage: and can be raised", raise_value(CN, V_PULSE), 1);
+    expect("mage: a change can't take it", classpick_change(&p, CN, V_PULSE, V_HEAL), PICK_NOT_CHOSEN);
+    expect("mage: Freeze for Heal", classpick_change(&p, CN, V_FREEZE, V_HEAL), PICK_OK);
+    expect("mage: Pulse is as it was", ch[CN].value[1][V_PULSE], 2);
+    config_data.class_picks = 0;
+    classpick_fit(&p, CN);
+    expect("mage: with the switch off as well", ch[CN].value[1][V_PULSE], 2);
+    config_data.class_picks = 1;
+    classpick_fit(&p, CN);
+    expect("mage: and on again", ch[CN].value[1][V_PULSE], 2);
+    classpick_change(&p, CN, V_HEAL, V_FREEZE);
     make(CF_MAGE | CF_WARRIOR, 1);
     ch[CN].value[1][V_WARCRY] = 1;
     classpick_seyan(&p, CN);
     expect("Seyan: Fire", ch[CN].value[1][V_FIRE], 1);
     expect("Seyan: Freeze", ch[CN].value[1][V_FREEZE], 1);
+    expect("Seyan: Pulse", ch[CN].value[1][V_PULSE], 1);
     expect("Seyan: no Heal", ch[CN].value[1][V_HEAL], 0);
     expect("Seyan: no Warcry yet", ch[CN].value[1][V_WARCRY], 0);
     expect("Seyan: one warrior pick", classpick_open(&p, CN, POOL_WARRIOR), 1);

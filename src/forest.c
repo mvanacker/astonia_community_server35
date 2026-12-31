@@ -16,6 +16,7 @@
 #include "tool.h"
 #include "date.h"
 #include "drvlib.h"
+#include "killshare.h"
 #include "libload.h"
 #include "item_id.h"
 #include "database.h"
@@ -690,12 +691,8 @@ void hermit_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
-void monster_dead(int cn, int co) {
+static void monster_credit(int cn, int co) {
     struct area3_ppd *ppd;
-    int bit = 0, in;
-
-    if (!co) return;
-    if (!(ch[co].flags & CF_PLAYER)) return;
 
     if ((ch[cn].sprite == 306) && (ppd = set_data(co, DRD_AREA3_PPD, sizeof(struct area3_ppd))) && ppd->imp_state == 2) {
         ppd->imp_kills++;
@@ -706,6 +703,16 @@ void monster_dead(int cn, int co) {
         ppd->hermit_state = 5;
         log_char(co, LOG_SYSTEM, 0, "Thou hast slain the spider queen.");
     }
+}
+
+void monster_dead(int cn, int co) {
+    int bit = 0, in;
+
+    killshare_credit(cn, co, monster_credit);
+
+    // his weapon turns into a quest item for good, so only the killer's
+    if (!co) return;
+    if (!(ch[co].flags & CF_PLAYER)) return;
 
     if (ch[co].x >= 182 && ch[co].y >= 185 && ch[co].x <= 192 && ch[co].y <= 192) bit = 8;
 

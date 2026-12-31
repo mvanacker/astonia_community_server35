@@ -2,7 +2,7 @@
 
 One end-to-end test of the whole server: it builds the Docker image, starts all 30 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
 
-It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). It finishes by checking that no area server crashed.
+It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). At the end one player gives another gold and a sword and logs out, the area server is killed and started again, and both must have exactly what they had (`crash()`). It finishes by checking that all area servers are running.
 
 Run it from anywhere (needs Docker and Python 3):
 
@@ -28,12 +28,18 @@ Pentagrams in the tests: what a pentagram calls is a roll, and most have a group
 
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
+Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it again at the next login, is refused it in Cameron and with `/pents old`, and in the fire pentagrams wears demons down with weak lightning until Pulse slays them, with both effects shown.
+
 The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages. Then Godtest talks to Sanwyn (three papers, one by one), William and Kalanur, to see the windows work in the other area servers.
 
 Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
 
+A death that costs experience (`death()`): Godtest, without a save and with few hitpoints, dies in the fire pentagrams. His loss must be the one in the `deathloss` line of the telemetry. `run.sh` checks the `saves` lines: nobody online went longer than 2 minutes without a save.
+
 Parties (docs/groups.md): Fighttest, Healtest and Oldtest (a protocol 3 client) invite, decline, ignore and accept, share the exp of a Wolf, talk across areas, lose the connection and come back, duel and team up in the arena in Aston, kick and leave. Then Fighttest slays two demons in the earth pentagrams, and one of them counts for the governor's mission of Healtest, who only stands by.
 
 Area pre-connect (docs/protocol.md): Godtest stands next to the step trap from Cameron to Aston, gets the exit hint, opens a view of Aston with its pass (`Viewer` in `astonia_client.py`), checks the view and that no character appeared there, that reused, forged and malformed passes are refused, then steps through and prints how long the view stood in for the real map. `run.sh` checks from the server log that the view was not counted as a player online. `border()` then checks what makes the border invisible: the hint 44 tiles away, the view's eye following the player along the passage and never leaving it, an announced login that lands without a detour, and a player who left out of combat arriving out of combat.
+
+Many players at once (`crowd.py`, last, not with `SANITIZE=1`): 16 god characters go round the earth pentagrams for two and a half minutes, each touching pentagrams and slaying the groups that come. `run.sh` prints the tick times of those minutes from the telemetry (`ev=online`) and fails when the average is over 20,000 of the 41,666 us a tick has.
 
 The area change to Aston is timed (`Client.area_timing`: ms after `SV_SERVER` until the old socket closed, the new one connected, the new area sent `SV_LOGINDONE`, and the map was complete); the smoke test prints it and fails only above 5 seconds. With a server running (`KEEP=1`), `python measure_area.py 127.0.0.1 Godtest smokepass1 12` bounces between Cameron and Aston and prints the times per change and the medians (the first step does nothing if the character already stands in Aston).

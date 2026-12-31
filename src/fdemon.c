@@ -23,6 +23,7 @@
 #include "map.h"
 #include "create.h"
 #include "drvlib.h"
+#include "killshare.h"
 #include "tool.h"
 #include "light.h"
 #include "date.h"
@@ -2469,8 +2470,18 @@ void fdemon_demon(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
-void fdemon_demon_dead(int cn, int co) {
+static void fdemon_demon_credit(int cn, int cc) {
     struct farmy_ppd *ppd;
+
+    if (!(ppd = set_data(cc, DRD_FARMY_PPD, sizeof(struct farmy_ppd)))) return;
+
+    if (ppd->boss_stage >= 16 && ppd->boss_stage <= 17) {
+        log_char(cc, LOG_SYSTEM, 0, "Well done. Now go back to the Commander.");
+        ppd->boss_stage = 18;
+    }
+}
+
+void fdemon_demon_dead(int cn, int co) {
     struct farmy_data *dat;
     int cc;
 
@@ -2480,14 +2491,7 @@ void fdemon_demon_dead(int cn, int co) {
         cc = dat->platoon[MAXSOLDIER];
     } else cc = co;
 
-    if (!(ch[cc].flags & CF_PLAYER)) return;
-
-    if (!(ppd = set_data(cc, DRD_FARMY_PPD, sizeof(struct farmy_ppd)))) return;
-
-    if (ppd->boss_stage >= 16 && ppd->boss_stage <= 17) {
-        log_char(cc, LOG_SYSTEM, 0, "Well done. Now go back to the Commander.");
-        ppd->boss_stage = 18;
-    }
+    killshare_credit(cn, cc, fdemon_demon_credit);
 }
 
 void fdemon_blood(int in, int cn) {

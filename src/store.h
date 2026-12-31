@@ -2,6 +2,8 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
+#include "exchange.h"
+
 #define MAXSTORE 64
 #define STORESIZE 40
 
@@ -9,6 +11,7 @@ struct ware {
     int cnt;
     int always;
     struct item item;
+    struct exchange_tag from; // who sold the last one
 };
 
 struct store {

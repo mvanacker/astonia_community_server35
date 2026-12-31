@@ -58,7 +58,7 @@ Four times a second the server looks for the nearest body in reach with somethin
 
 When a member of a party (docs/groups.md) kills a monster, every member who gets exp for the kill finds loot of his own in the body. Each opens the body himself, sees only his own share and takes it when he likes. Code: `src/lootshare.c`, overview in `src/lootshare.h`.
 
-Who shares: the killer, and the members of his party who get exp for the kill (`killshare_looters()`, the same answer the exp split uses: near, alive, connected, not idle, within the 10 levels). If a stranger lands the last hit the body is his, as before. Without a party, or with nobody else near, nothing at all has changed.
+Who shares: the killer, and the members of his party who get exp for the kill (`killshare_looters()`, the same answer the exp split uses: near, alive, connected, helping, within the 10 levels). If a stranger lands the last hit the body is his, as before. Without a party, or with nobody else near, nothing at all has changed.
 
 ### What is in a share
 

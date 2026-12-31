@@ -38,6 +38,7 @@
 #include "item_id.h"
 #include "spell.h"
 #include "los.h"
+#include "exchange.h"
 #include "gearcap.h"
 
 #define safecpy(a, b)                 \
@@ -257,7 +258,7 @@ static char *V_tab[V_MAX] = {
     "empty",
     "empty",
     "empty",
-    "empty",
+    "V_PULSE",
     "empty",
     "empty",
     "empty",
@@ -1313,6 +1314,8 @@ void free_char(int cn) {
         return;
     }
 
+    exchange_forget_char(cn);
+
     // remove character from used list
     prev = ch[cn].prev;
     next = ch[cn].next;
@@ -1438,6 +1441,7 @@ void free_item(int in) {
         return;
     }
 
+    exchange_forget_item(in);
     it[in].flags = 0;
 
     it[in].next = fitem;
@@ -1677,6 +1681,7 @@ void update_char(int cn) {
         for (n = V_DAGGER; n < V_DEMON; n++) {
             if (n != V_TACTICS && n != V_BLESS && n != V_MAGICSHIELD && ch[cn].value[1][n]) ch[cn].value[0][n] += skill_bonus;
         }
+        if (ch[cn].value[1][V_PULSE]) ch[cn].value[0][V_PULSE] += skill_bonus;
     }
 
     // class skills of Astonia 4: nobody has these values, or stands near a standard, while the switch is off

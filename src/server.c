@@ -47,6 +47,7 @@
 #include "config.h"
 #include "demonkind.h"
 #include "econ.h"
+#include "exchange.h"
 
 unsigned long long rdtsc(void);
 
@@ -146,9 +147,7 @@ void show(char *ptr, int size) {
 void shutdown_save(void) {
     int n;
 
-    for (n = 1; n < MAXITEM; n++) {
-        if (it[n].flags & IF_PLAYERBODY) grave_store(n); // the body goes with the server, its items wait for their owner
-    }
+    exchange_shutdown(); // bodies go with the server, their items wait for their owner
     for (n = 1; n < MAXCHARS; n++) {
         if (ch[n].flags & CF_PLAYER) exit_char(n);
     }
@@ -456,6 +455,10 @@ int main(int argc, char *args[]) {
         prof_update();
         prof_stop(8, prof);
 
+        prof = prof_start(28);
+        backup_players();
+        prof_stop(28, prof);
+
         end = rdtsc();
         cycles = end - start;
 
@@ -463,9 +466,6 @@ int main(int argc, char *args[]) {
             prof = prof_start(27);
             area_alive(0);
             prof_stop(27, prof);
-            prof = prof_start(28);
-            backup_players();
-            prof_stop(28, prof);
             call_stat_update();
             read_motd();
             reinit_log();

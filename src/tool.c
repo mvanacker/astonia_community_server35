@@ -13,6 +13,9 @@
 #include "classfight.h"
 #include "party.h"
 #include "combat.h"
+#include "demonkind.h"
+#include "pulse.h"
+#include "see.h"
 #include "log.h"
 #include "telemetry.h"
 #include "talk.h"
@@ -1070,6 +1073,7 @@ char *strcasestr(const char *haystack, const char *needle) {
 }
 
 #include "econ.h"
+#include "exchange.h"
 
 void item_requirements(struct item *in) {
     int lvl, sum, high, n;
@@ -1757,6 +1761,7 @@ int give_char_item(int cn, int in) {
         }
         if (n == INVENTORYSIZE) return 0;
     }
+    exchange_got(cn, in);
     it[in].carried = cn;
     ch[cn].flags |= CF_ITEMS;
     return 1;
@@ -1808,6 +1813,7 @@ void tabunga(int cn, int co, char *ptr) {
         say(cn, "Flash:     %3d/%3d", ch[cn].value[1][V_FLASH], ch[cn].value[0][V_FLASH]);
         say(cn, "Freeze:    %3d/%3d", ch[cn].value[1][V_FREEZE], ch[cn].value[0][V_FREEZE]);
         say(cn, "F-Ball:    %3d/%3d", ch[cn].value[1][V_FIRE], ch[cn].value[0][V_FIRE]);
+        say(cn, "Pulse:     %3d/%3d", ch[cn].value[1][V_PULSE], ch[cn].value[0][V_PULSE]);
         say(cn, "Percept:   %3d/%3d", ch[cn].value[1][V_PERCEPT], ch[cn].value[0][V_PERCEPT]);
         say(cn, "Stealth:   %3d/%3d", ch[cn].value[1][V_STEALTH], ch[cn].value[0][V_STEALTH]);
         say(cn, "Warcry:    %3d/%3d", ch[cn].value[1][V_WARCRY], ch[cn].value[0][V_WARCRY]);
@@ -1830,6 +1836,17 @@ void tabunga(int cn, int co, char *ptr) {
 int get_lifeshield_max(int cn) {
     if (ch[cn].value[0][V_MAGICSHIELD]) return ch[cn].value[0][V_MAGICSHIELD] / MAGICSHIELDMOD;
     return 0;
+}
+
+// May cn's Pulse touch co at all? Rules in pulse.h
+int pulse_target(int cn, int co) {
+    if (!pulse_works_on(demonkind_of(co), (ch[co].flags & CF_PLAYER) != 0)) return 0;
+    return can_attack(cn, co) && char_see_char(cn, co);
+}
+
+// What a Pulse of this strength (pulse_strength) takes from co
+int pulse_damage(int cn, int co, int strength) {
+    return pulse_power(ch[cn].value[0][V_PULSE], strength, ch[co].value[0][V_IMMUNITY]);
 }
 
 void bondtake_item(int in, int cn) {
