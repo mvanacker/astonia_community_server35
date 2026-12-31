@@ -106,6 +106,8 @@ void exit_char_player(int cn) {
     if ((nr = ch[cn].player) && player[nr]) player_client_exit(nr, "internal server error #32");
 }
 
+static int *dropped; // by character number: ID of who just lost his connection, for backup_players()
+
 void kick_player(int nr, char *reason) {
     int cn;
 
@@ -120,6 +122,9 @@ void kick_player(int nr, char *reason) {
 
             // reset lostcon driver values (bad style?)
             char_driver(ch[cn].driver, CDT_DEAD, cn, 0, 0);
+
+            if (!dropped) dropped = xcalloc(sizeof(int) * MAXCHARS, IM_BASE);
+            if (dropped) dropped[cn] = ch[cn].ID;
 
             dlog(cn, 0, "Player left server");
 
@@ -2901,21 +2906,29 @@ void player_idle(int nr) {
 }
 
 // Called every tick: saves the player who waits longest, with everybody he
-// shared something with, when it is time (savepace.h)
+// shared something with, when it is time (savepace.h). Whoever lost his
+// connection stays in the line, and has a turn at once when he loses it.
 void backup_players(void) {
-    static int last, oldest, *seen;
-    int left[MAXPLAYER], n, m, cn, mine, group, first = 0, cnt = 0, age;
+    static int last, oldest, *seen, *left;
+    const int *list;
+    int n, m, cn, mine, group, first = 0, gone = 0, cnt = 0, age, all;
 
     if (!seen && !(seen = xcalloc(sizeof(int) * MAXCHARS, IM_BASE))) return;
+    if (!left && !(left = xcalloc(sizeof(int) * MAXCHARS, IM_BASE))) return;
 
     if (ticker % (TICKS * 60) == 0) {
         tel_saves(oldest / TICKS);
         oldest = 0;
     }
 
-    for (n = 1; n < MAXPLAYER; n++) {
-        if (!player[n] || player[n]->state != ST_NORMAL || !(cn = player[n]->cn)) continue;
+    all = exchange_players(&list);
+    for (n = 0; n < all; n++) {
+        cn = list[n];
         mine = exchange_saved(cn, &group) + SAVE_INTERVAL - ticker;
+        if (dropped && dropped[cn]) {
+            if (dropped[cn] != ch[cn].ID || ch[cn].player || mine > SAVE_INTERVAL - SAVE_FRESH) dropped[cn] = 0; // somebody else, he is back, or saved just now
+            else gone = cn;
+        }
         if (seen[group] == ticker) continue; // one save for all of them
         seen[group] = ticker;
         if (!cnt || mine < left[0]) first = cn;
@@ -2927,8 +2940,9 @@ void backup_players(void) {
     age = SAVE_INTERVAL - left[0];
     oldest = max(oldest, age);
     if (database_waits()) return; // it has enough to do. Nothing is lost, he is only late
-    // nobody waits longer than he does, so there was nothing to save before
-    if (!save_due(left, cnt, min(ticker - last, age))) return;
+    // Late ones go first. Nobody waits longer than the first does, so there was nothing to save before
+    if (gone && left[0] > 0) first = gone;
+    else if (!save_due(left, cnt, min(ticker - last, age))) return;
 
     last = ticker;
     save_char(first, 0);

@@ -2224,6 +2224,53 @@ def pulse():
     logout(m)
 
 
+def lose_connection():
+    """Somebody whose connection drops away from a blue square stays in the
+    game for 5 minutes. He is saved at once, and then in turn like everybody
+    (backup_players(), docs/saves.md). Returns what come_back() needs, which
+    looks at the rest a few minutes and tests later."""
+    if not (os.environ.get("SMOKE_LOG_CMD") and os.environ.get("SMOKE_DB_CMD")):
+        return None
+    saved = lambda: db_value("select md5(concat(chr,item,ppd)) from chars where name='Othertest'")
+    c = ac.Client(HOST, "Othertest", PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)
+    c.say("/goto 104 129 1")
+    c.wait_for(lambda: c.login_done and abs(c.x - 104) + abs(c.y - 129) <= 3, 30)
+    n = len(c.text)
+    c.say("/logout")  # harmless here, and tells whether it is
+    require(c.wait_for(lambda: any("not on a blue square" in t for t in c.text[n:]), 5), "Othertest is away from a blue square, at %s (%r)" % ((c.x, c.y), c.text[n:]))
+    c.pump(7.0)  # a login counts as a save, and after a new one there is no other for 5 seconds
+    before, at = saved(), (c.x, c.y)
+    c.close()
+    dropped = time.time()
+    while saved() == before and time.time() < dropped + 15:
+        time.sleep(0.5)
+    check(saved() != before, "whoever loses his connection is saved at once (%.1f s)" % (time.time() - dropped))
+    check(db_value("select current_area from chars where name='Othertest'") == "1", "and is still in the game")
+    return dropped, at
+
+
+def come_back(gone):
+    if not gone:
+        return
+    dropped, at = gone
+    time.sleep(max(0, dropped + 185 - time.time()))  # his turn is after 2 minutes, and the line comes once a minute
+    server = subprocess.run(os.environ["SMOKE_LOG_CMD"].split(), check=True, capture_output=True, text=True, errors="replace").stdout
+    lines = [dict(kv.split("=", 1) for kv in line.split("TEL ")[1].split()) for line in server.splitlines() if " ev=saves " in line]
+    waits = [int(kv["oldest_s"]) for kv in lines if kv["a"] == "1" and int(kv["t"]) >= dropped]
+    # nobody else is there that long, so the longest wait is his: about 120 seconds, not none
+    check(waits and 100 <= max(waits) <= 125, "and then in turn, although nobody is connected (longest waits in seconds, by minute: %r)" % waits)
+    c = ac.Client(HOST, "Othertest", PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)
+    if time.time() - dropped < 280:  # LAGOUT_TIME
+        check(abs(c.x - at[0]) + abs(c.y - at[1]) <= 6, "he comes back to where he was (%s, was %s)" % ((c.x, c.y), at))
+    c.say("/goto 126 179 1")
+    c.wait_for(lambda: abs(c.x - 126) + abs(c.y - 179) <= 2, 10)
+    logout(c)
+
+
 def death():
     """A death that costs experience (death_loss() in src/combat.c): Godtest
     without a save, mortal and weak, among the demons of the fire pentagrams.
@@ -2918,12 +2965,14 @@ def main():
     group_loot()
     daylight(255)
     regeneration()
+    gone = lose_connection()
     demon_kinds()
     preconnect()
     border()
     open_borders()
     class_picks()
     daylight(0)
+    come_back(gone)
     pulse()
     dense_pents()  # late: Godtest is of a high level afterwards
     death()

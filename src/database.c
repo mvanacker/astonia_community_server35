@@ -475,6 +475,7 @@ static struct text batch, batch_chars, batch_depots;
 static int batch_char_cnt, batch_depot_cnt, batch_leaves;
 static unsigned long long batch_nr;
 static volatile int refused_cnt; // batches that were not written
+static char refused_why[24]; // the last one
 
 static void text_need(struct text *t, int len) {
     if (t->len + len <= t->size) return;
@@ -761,8 +762,25 @@ int trx_query(const char *query) {
     err = mysql_errno(&mysql);
     if (err == ER_LOCK_DEADLOCK || err == ER_LOCK_WAIT_TIMEOUT) return TRX_AGAIN;
 
+    snprintf(refused_why, sizeof(refused_why), "error%d", err);
     elog("save: %.60s: Error: %s (%d)", query, mysql_error(&mysql), err);
     return TRX_REFUSED;
+}
+
+// nothing of a save was written: somebody has to look at this
+static void tel_refused(const char *text) {
+    char ids[200] = "";
+    const char *p;
+    int len = 0, chars = 0, leaving = 0, gifts = 0;
+
+    for (p = text; *p; p += strlen(p) + 1) {
+        if (*p == BATCH_CHAR) {
+            if (len < (int)sizeof(ids) - 12) len += sprintf(ids + len, "%s%s", chars ? "," : "", p + 1);
+            chars++;
+        } else if (*p == BATCH_GIFT) gifts++;
+        else if (*p == BATCH_REFUSED && !strncmp(p + 1, "update chars", 12)) leaving++;
+    }
+    tel("saverefused", "why=%s chars=%d ids=%s leaving=%d gifts=%d", refused_why, chars, chars ? ids : "-", leaving, gifts);
 }
 
 static int trx_guard(const char *text) {
@@ -778,6 +796,7 @@ static int trx_guard(const char *text) {
     mysql_free_result_cnt(result);
     if (got == want) return TRX_OK;
 
+    snprintf(refused_why, sizeof(refused_why), "%s", strstr(text, "from depot") ? "depot" : "chars");
     elog("save refused, %d of %d rows are ours: %.200s", got, want, text);
     return TRX_REFUSED;
 }
@@ -817,6 +836,8 @@ static void run_batch(const char *text) {
     char nr[24] = "";
     int ret, written = 1;
 
+    strcpy(refused_why, "other");
+
     for (p = text; *p; p += strlen(p) + 1)
         if (*p == BATCH_QUERY) last = p;
     if (last && (last = strrchr(last, ','))) snprintf(nr, sizeof(nr), "%.*s", (int)strcspn(last + 1, ")"), last + 1);
@@ -846,6 +867,7 @@ static void run_batch(const char *text) {
 
         refused_cnt++;
         written = 0;
+        tel_refused(text);
         for (p = text; *p; p += strlen(p) + 1)
             if (*p == BATCH_REFUSED) mysql_query_con(&mysql, p + 1);
         break;
@@ -2247,6 +2269,7 @@ void tick_login(void) {
         xlog("drop failed for %s at %d,%d, used the rest point", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy);
     }
 
+    exchange_enter(cn);
     login_ok(cn, 0);
 }
 

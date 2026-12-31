@@ -145,11 +145,20 @@ fi
 # somebody is online most of the time, so there are saves in turn (src/savepace.h); none may come late
 saves=$(echo "$tel" | grep "ev=saves " | sed 's/.* a=\([0-9]*\) .*ev=saves /    area \1: /' || true)
 if [ -n "$saves" ] && ! echo "$saves" | sed 's/.*oldest_s=//' | awk '$1 > 125 { late = 1 } END { exit !late }'; then
-    echo "PASS everybody online is saved within 2 minutes ($(echo "$saves" | wc -l) lines, the largest:)"
+    echo "PASS everybody in the game is saved within 2 minutes ($(echo "$saves" | wc -l) lines, the largest:)"
     echo "$saves" | sort -t= -k4 -n -r | head -3
 else
     echo "FAIL saves missing or late"
     echo "$saves" | tail -5
+    exit 1
+fi
+
+refused=$(echo "$tel" | grep "ev=saverefused " || true)
+if [ -z "$refused" ]; then
+    echo "PASS no save was refused"
+else
+    echo "FAIL saves were refused, items may be doubled (docs/saves.md)"
+    echo "$refused" | head -5
     exit 1
 fi
 

@@ -747,6 +747,12 @@ static void comes_back(void) {
     needs(n < 4, "she is back");
     A = cn;
     ch[A].duration = 1000;
+    {
+        const int *list;
+
+        for (n = exchange_players(&list) - 1; n >= 0 && list[n] != A; n--);
+        needs(n >= 0, "and has her turn to be saved");
+    }
 }
 static void deliver_play(void) {
     leaves(&A);
@@ -1171,6 +1177,8 @@ static void online_as(int nr, int cn) {
     player[nr] = xcalloc(sizeof(struct player), IM_BASE);
     player[nr]->state = ST_NORMAL;
     player[nr]->cn = cn;
+    ch[cn].player = nr;
+    exchange_enter(cn);
 }
 
 static int saved_at(int cn) {
@@ -1225,6 +1233,79 @@ static void turns(void) {
     if (!status) return;
     failures++;
     printf("FAIL everybody's turn: %d\n", WEXITSTATUS(status));
+}
+
+// Whoever loses his connection is saved at once and stays in the line
+static void lagged_play(void) {
+    extern int used_queries;
+    const int *list;
+    int n, was, saves = 0, longest = 0, start, busy;
+
+    next_tag = 0;
+    three_players();
+    online_as(1, A), online_as(2, B), online_as(3, C);
+    for (n = 0; n < SAVE_INTERVAL * 2 || ticker - saved_at(A) < TICKS * 20; n++, ticker++) backup_players(), tick_login();
+
+    kick_player(1, NULL);
+    if (player[1] || ch[A].player) _exit(1);
+    // that she left is a query too, and somebody whose 2 minutes are over goes first
+    was = ticker;
+    for (n = 0; n < 3; n++, ticker++) tick_login(), backup_players();
+    if (saved_at(A) < was) _exit(2);
+    tick_login();
+
+    // she stays: her turn comes as everybody's
+    start = ticker;
+    for (; ticker < start + SAVE_INTERVAL * 10; ticker++) {
+        longest = max(longest, ticker - min(min(saved_at(A), saved_at(B)), saved_at(C)));
+        backup_players();
+        if (used_queries > 1) _exit(3);
+        saves += used_queries;
+        tick_login();
+    }
+    if (longest > SAVE_INTERVAL) _exit(4);
+    if (saves < 28 || saves > 32) _exit(5);
+
+    // just saved: not again
+    for (; ticker - saved_at(B) != TICKS; ticker++) backup_players(), tick_login();
+    was = saved_at(B);
+    kick_player(2, NULL);
+    for (n = 0; n < TICKS * 10; n++, ticker++) backup_players(), tick_login();
+    if (saved_at(B) != was) _exit(6);
+
+    // the database is busy: he waits until it is done
+    for (; ticker - saved_at(C) < TICKS * 10; ticker++) backup_players(), tick_login();
+    save_char(A, 0);
+    was = saved_at(C);
+    kick_player(3, NULL);
+    busy = used_queries;
+    for (n = 0; n < TICKS * 5; n++, ticker++) backup_players();
+    if (saved_at(C) != was || used_queries != busy) _exit(7);
+    was = ticker;
+    for (n = 0; n < 4; n++, ticker++) tick_login(), backup_players();
+    if (saved_at(C) < was) _exit(8);
+    while (used_queries) tick_login();
+
+    // who has left the game is out of the line
+    kick_char(A);
+    for (n = exchange_players(&list) - 1; n >= 0; n--)
+        if (list[n] != B && list[n] != C) _exit(9);
+    if (exchange_players(&list) != 2) _exit(10);
+    kick_char(C);
+    if (exchange_players(&list) != 1 || list[0] != B) _exit(11);
+    _exit(0);
+}
+
+static void lagged(void) {
+    int status;
+
+    fflush(stdout);
+    if (!fork()) lagged_play();
+    wait(&status);
+    checks++;
+    if (!status) return;
+    failures++;
+    printf("FAIL lost connection: %d (signal %d)\n", WEXITSTATUS(status), WTERMSIG(status));
 }
 
 static long long cpu(void) {
@@ -1323,6 +1404,7 @@ int main(int argc, char *argv[]) {
     for (n = 0; n < ARRAYSIZE(scenario); n++) all_faults(scenario + n);
     refused();
     turns();
+    lagged();
 
     printf("exchange: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;
