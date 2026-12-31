@@ -370,9 +370,12 @@ def looting(g):
 
     def bear():
         """Kills one, returns where its body lies."""
-        g.say("/goto Baby Bear")
-        g.pump(1.0)
-        found = near(("Baby Bear",), 4)
+        for attempt in range(4):  # it may have walked off meanwhile
+            g.say("/goto Baby Bear")
+            g.pump(1.0)
+            found = near(("Baby Bear",), 4)
+            if found:
+                break
         if not found:
             check(False, "goes to a Baby Bear (at %s)" % ((g.x, g.y),))
             return None
