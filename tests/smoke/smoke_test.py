@@ -952,6 +952,145 @@ def party_missions():
         c.close()
 
 
+def group_loot():
+    """Group loot (src/lootshare.c, docs/looting.md): Fighttest kills a Thief
+    Guard, who always has a sword, armor, a helmet and 7 silver, with Healtest
+    beside him in his party, and later on his own. The rules and the odds are
+    in tests/unit/lootshare_test.c."""
+    god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
+    for c in clients:
+        c.connect(timeout=30)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in clients:
+                c.pump(0.03)
+        return bool(cond())
+
+    def heard(c, text):
+        return any(text in t for t in c.text)
+
+    def silver(c):
+        return c.gold or 0  # the server says nothing until there is some
+
+    def beside(c, x, y, area=1):
+        c.say("/goto %d %d %d" % (x, y, area))
+        return until(lambda: c.login_done and c.x is not None and max(abs(c.x - x), abs(c.y - y)) <= 3, 30)
+
+    def slay(*fighters):
+        """A guard's death; returns where his body lies."""
+        guard = None
+        for attempt in range(4):
+            for c in fighters:
+                c.say("/goto Thief Guard")
+            until(lambda: False, 1.0)
+            guard = next((c for c in a.characters() if c["name"] == "Thief Guard" and max(abs(c["x"] - a.x), abs(c["y"] - a.y)) <= 4), None)
+            if guard:
+                break
+        if not check(guard, "beside a Thief Guard (at %s)" % ((a.x, a.y),)):
+            return None
+        for c in fighters:  # more than 10 levels above the guard means no exp and no share, and the next exp gives back the level his skills are worth
+            c.say("/setlevel 12")
+        until(lambda: False, 0.3)
+        at, end, tick = (guard["x"], guard["y"]), time.time() + 60, 0
+        while time.time() < end:
+            now = next((c for c in a.characters() if c["cn"] == guard["cn"]), None)
+            if not now:
+                break
+            at = (now["x"], now["y"])
+            if tick % 20 == 0:
+                a.attack(guard["cn"])
+            tick += 1
+            until(lambda: False, 0.1)
+        until(lambda: False, 1.0)  # whoever was hit has stopped fighting
+        return at if check(time.time() < end, "the guard (level %d) dies at %s" % (guard["level"], at)) else None
+
+    def opens(c, at):
+        """How many things c finds in the body there, 0 if he can't open it."""
+        c.text.clear()
+        c.use(*at)
+        until(lambda: not c.con_cnt, 3)  # a click closes the window that is open
+        until(lambda: c.container or heard(c, "denied") or heard(c, "nothing for you"), 8)
+        until(lambda: False, 0.3)
+        return len(c.container)
+
+    for name in ("Fighttest", "Healtest"):
+        god.say("/god " + name)
+        check(until(lambda: heard(god, "Set %s god to on" % name) or heard(god, "Set flag on %s to on" % name), 20), "%s may use god commands" % name)
+    until(lambda: False, 0.5)
+    for c in (a, b):
+        c.say("/immortal")
+        until(lambda: heard(c, "Immortal is o"))
+        if heard(c, "Immortal is off"):
+            c.say("/immortal")
+        c.loot(0, bytes([ac.LOOT_AREA]))
+    b.say("/invite Fighttest")
+    until(lambda: a.party_invites())
+    a.say("/accept")
+    check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party")
+
+    # Healtest has auto looting on: he gets his share and only that
+    b.loot(0, bytes([ac.LOOT_AUTO]))
+    gold = silver(b)
+    at = slay(a, b)
+    if at:
+        beside(b, *at)
+        check(until(lambda: silver(b) == gold + 6), "auto looting takes Healtest's share (%d -> %d silver)" % (gold, silver(b)))
+        gold = silver(a)
+        check(until(lambda: a.loot_shares().get(at) == 1, 3) and opens(a, at) >= 1, "and leaves Fighttest's (%r)" % a.loot_shares())
+        a.loot(3)
+        check(until(lambda: silver(a) == gold + 6), "who takes it himself (%d -> %d)" % (gold, silver(a)))
+    b.loot(0, bytes([ac.LOOT_AREA]))
+
+    at = slay(a, b)
+    if at:
+        beside(god, *at)
+        check(until(lambda: a.loot_shares().get(at) == b.loot_shares().get(at) == 1, 3), "both are told that there is something for them at %s (%r, %r)" % (at, a.loot_shares(), b.loot_shares()))
+        check(not god.loot_shares(), "a stranger isn't (%r)" % god.loot_shares())
+        n, m = opens(a, at), opens(b, at)
+        check(1 <= n <= 4 and 1 <= m <= 4 and a.container, "both open the body, each finds money and what his dice gave him of sword, armor and helmet (%d and %d things)" % (n, m))
+        check(opens(god, at) == 0 and heard(god, "Permission denied"), "a stranger may not open it")
+        gold, bag, theirs = silver(b), len(b.items), dict(a.container)
+        b.loot(3)
+        check(until(lambda: silver(b) == gold + 6 and len(b.items) == bag + m - 1), "Healtest takes everything: 6 silver, 90%% of 7, and his gear (%d -> %d silver, %d -> %d things)" % (gold, silver(b), bag, len(b.items)))
+        check(until(lambda: not b.con_cnt) and until(lambda: b.loot_shares().get(at) == 0), "the window closes, nothing is left for Healtest (%r)" % b.loot_shares())
+        check(a.container == theirs, "Fighttest's window still shows all of his share")
+        check(opens(b, at) == 0 and heard(b, "nothing for you"), "Healtest can't open it a second time (%r)" % b.text[-2:])
+        # what is his stays his: without the party, and with the other one gone to another area
+        b.say("/party leave")
+        until(lambda: a.party() == {})
+        beside(b, 132, 172, 3)
+        until(lambda: False, 5.0)  # an empty body would vanish in this time
+        gold, bag = silver(a), len(a.items)
+        check(a.loot_shares().get(at) == 1 and opens(a, at) == n, "the party is over, Healtest in Aston: Fighttest's share still lies there")
+        a.loot(3)
+        check(until(lambda: silver(a) == gold + 6 and len(a.items) == bag + n - 1), "and he takes it (%d -> %d silver)" % (gold, silver(a)))
+        check(until(lambda: at not in a.loot_shares(), 8), "then the body goes (%r)" % a.loot_shares())
+
+    # on his own everything is as it always was
+    at = slay(a)
+    if at:
+        beside(b, *at)
+        check(not a.loot_shares() and not b.loot_shares(), "a kill without a party has no shares")
+        check(opens(b, at) == 0 and heard(b, "Permission denied"), "only the killer may open the body")
+        n, gold = opens(a, at), silver(a)
+        a.loot(3)
+        check(n >= 4 and until(lambda: silver(a) == gold + 7), "and finds the whole 7 silver (%d things, %d -> %d)" % (n, gold, silver(a)))
+
+    for c in (b, a):
+        c.say("/immortal")
+        beside(c, 126, 179)  # a blue square
+        c.say("/god " + c.name.decode())
+    beside(god, 126, 179)
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.say("/logout")
+    until(lambda: False, 1.0)
+    for c in clients:
+        c.close()
+
+
 def next_body(g, fight, switches):
     """With area looting the window stays open while a body in reach has
     something in it, also after the emptied body it was opened on is gone
@@ -1938,6 +2077,7 @@ def main():
     recovery()
     parties()
     party_missions()
+    group_loot()
     daylight(255)
     regeneration()
     demon_kinds()

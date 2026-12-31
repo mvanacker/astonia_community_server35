@@ -37,7 +37,7 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 | Ice: lightning balls along lanes through you | one lane 3 wide | that and a narrow one across | both diagonals, then both straight | a lane, then the two beside it |
 
 - **Reward**, at once: a share of what the mission pays (exp, military points, Mercenary money): 5%, 2.5% more per 100 demons, 1.5% more per level the demons are above the player. In dense pents he pays 2.5 times the exp of that (`LORD_EXP_DENSE`), as an hour there pays so much more; points and money stay. So a lord after 400 pays 15%, one after 50 6.2%, and ten short missions never beat a long one. Then the kill exp, the pay for a normal demon and its loot, one stone per 50 demons (at least one), and rare essence with a chance of 0.2% per demon: 10% after 50, 80% after 400, 100% after 500. Kills of normal demons stay strictly linear.
-- **In a party** the hunted is paid, if the kill is his as a mission's demon would be: he, or somebody in his party, did most of the damage and he is near, not idle and within the 10 levels. The others get their usual share of the kill exp. One mission brings one lord, so a party gets no more of them than its kills are worth.
+- **In a party** the hunted is paid, if the kill is his as a mission's demon would be: he, or somebody in his party, did most of the damage and he is near, not idle and within the 10 levels. The others get their usual share of the kill exp. The body is his and theirs (`docs/looting.md`, group loot): each finds all the stones in his share, the essence is only in the share of the hunted. One mission brings one lord, so a party gets no more of them than its kills are worth.
 - **Losing**: if the hunted dies or is saved while the lord is out, by whatever, the lord has what he wanted and is gone. If the player leaves the area or the game, or nobody has hit the lord for 3 minutes, he goes too, but stays owed (saved as `DRD_LORD_PPD`) and comes back, unhurt, after the next demon of that level. One lord is owed at a time, the greatest (demons x level).
 
 Rare essence is made in `src/essence.c` (`essence_drop()`), which comes with the bound gear. A server without it drops none.
@@ -82,4 +82,4 @@ Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They
 | Demon armor | 1 group in 2,000 carries a piece of Astonia 3's demon armor: `zones/generic/demonskin.itm`, three sets (earth, fire, ice). The metal pieces protect like tier 5, 8 and 10, the cloth ones like cloth, none can be enhanced |
 
 ### Clients
-A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons. Fire and ice demons keep their one sprite until there are bodies for them.
+A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons, 703 to 705 for fire and 706 to 708 for ice demons, in the order small, big, caster. Others get 3.5's one demon of the element.

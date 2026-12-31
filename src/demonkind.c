@@ -97,16 +97,26 @@ int demonkind_gear(int level) {
     return 1 + (level > 38) + (level > 70);
 }
 
-int demonkind_is_sprite(int sprite) {
+// 3.5's demons, in the order of the kinds' sprites: three for earth, three for fire, three for ice
+static const int classic[] = {DEMON_SPRITE, FIRE_DEMON_SPRITE, ICE_DEMON_SPRITE};
+
+int demonkind_sprite(int sprite, int kind) {
     int n;
 
-    for (n = 0; n < DEMONKINDS; n++)
-        if (sprite && demonkind_rule[n].sprite == sprite) return 1;
-    return 0;
+    if (kind == DEMONKIND_ICE) kind = DEMONKIND_CASTER;
+    if (kind < DEMONKIND_SMALL || kind > DEMONKIND_CASTER) return sprite;
+    for (n = 0; n < 3; n++)
+        if (sprite == classic[n]) return DEMONKIND_SPRITE + n * 3 + kind - DEMONKIND_SMALL;
+    return sprite;
+}
+
+int demonkind_is_sprite(int sprite) {
+    return sprite == DEMON_SPRITE || (sprite >= DEMONKIND_SPRITE && sprite < DEMONKIND_SPRITE + 9);
 }
 
 int demonkind_look(int sprite, int knows) {
-    return !knows && demonkind_is_sprite(sprite) ? DEMON_SPRITE : sprite;
+    if (knows || sprite < DEMONKIND_SPRITE || sprite >= DEMONKIND_SPRITE + 9) return sprite;
+    return classic[(sprite - DEMONKIND_SPRITE) / 3];
 }
 
 // bodies are 100000 + sprite * 1000 + frame, die_char() in death.c
