@@ -61,4 +61,4 @@ Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They
 | Demon armor | 1 group in 2,000 carries a piece of Astonia 3's demon armor: `zones/generic/demonskin.itm`, three sets (earth, fire, ice). The metal pieces protect like tier 5, 8 and 10, the cloth ones like cloth, none can be enhanced |
 
 ### Clients
-A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons. Fire and ice demons keep their one sprite until there are bodies for them.
+A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons, 703 to 705 for fire and 706 to 708 for ice demons, in the order small, big, caster. Others get 3.5's one demon of the element.
