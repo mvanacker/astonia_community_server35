@@ -22,6 +22,9 @@ static int kills;
 
 void loot_on_ground(int cn) {
 }
+void killshare_credit(int victim, int killer, void (*credit)(int victim, int cn)) {
+    if (ch[killer].flags & CF_PLAYER) credit(victim, killer);
+}
 char *nextnv(char *ptr, char *name, char *value) {
     return NULL;
 }
