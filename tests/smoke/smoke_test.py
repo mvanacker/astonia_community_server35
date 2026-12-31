@@ -952,11 +952,16 @@ def open_borders():
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
-    for _ in range(2):  # it toggles
-        g.say("/immortal")
-        g.pump(0.6)
-        if any("Immortal is on" in str(t) for t in g.text[-3:]):
-            break
+
+    def switch(what, to):
+        for _ in range(2):  # it toggles
+            g.say("/" + what)
+            g.pump(0.6)
+            if any("%s is %s" % (what.capitalize(), to) in str(t) for t in g.text[-3:]):
+                return
+        check(False, "%s goes %s (%s)" % (what, to, g.text[-3:]))
+
+    switch("immortal", "on")
 
     def hinted(area, box, side):
         def right():
@@ -972,6 +977,8 @@ def open_borders():
             (15, (184, 9), (184, 4, 185, 4), 3, (184, 4), 16, (247, 254, 248, 254), 4, (63, 250)),
             (17, (5, 124), (1, 123, 1, 125), 1, (1, 124), 19, (253, 251, 253, 253), 2, (252, 128)),
             (10, (222, 70), (218, 63, 218, 69), 1, (218, 66), 11, (240, 236, 240, 242), 2, (22, 173))):
+        if here == 10:  # an ice demon that attacks him holds him: without Stealth he gets away once in 20 tries (escape.c)
+            switch("invisible", "on")
         g.say("/goto %d %d %d" % (start + (here,)))
         if not g.wait_for(lambda: (g.x, g.y) == start and g.login_done, 30):
             check(False, "goes to %s in area %d (at %s)" % (start, here, (g.x, g.y)))
@@ -980,7 +987,7 @@ def open_borders():
             continue
         at = (trap[0] + off[0], trap[1] + off[1])
         changes = g.area_changes
-        for _ in range(10):  # an ice demon's freeze ends a walk: click again, but only on this side
+        for _ in range(10):  # someone in the way ends a walk: click again, but only on this side
             if g.area_changes == changes:
                 g.move(*trap)
             ok = g.wait_for(lambda: g.login_done and (g.x, g.y) == at, 3)
@@ -993,8 +1000,8 @@ def open_borders():
     g.wait_for(lambda: (g.x, g.y) == (192, 50) and g.login_done, 30)
     g.pump(3.0)
     check((g.area_hint() or {}).get("area") != 15, "in the field behind Aston's swamp road there is no swamp (hint %r)" % (g.area_hint(),))
-    g.say("/immortal")
-    g.pump(0.5)
+    switch("invisible", "off")
+    switch("immortal", "off")
     logout(g)
 
 
