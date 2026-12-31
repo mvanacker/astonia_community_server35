@@ -99,7 +99,7 @@ echo "PASS the pentagram areas are full and keep 24 ticks a second"
 echo "Checking terrain..."
 # read the log first: grep -q would end the pipe early and fail it under pipefail
 terrain=$($COMPOSE logs server | grep "terrain:" || true)
-if echo "$terrain" | grep -E "terrain: area 15 has [1-9][0-9]* shallow swamp, [1-9][0-9]* swamp, [1-9][0-9]* deep swamp, [1-9][0-9]* mud" >/dev/null; then
+if grep -qE "terrain: area 15 has [1-9][0-9]* shallow swamp, [1-9][0-9]* swamp, [1-9][0-9]* deep swamp, [1-9][0-9]* mud" <<<"$terrain"; then
     echo "PASS area 15 loaded its swamp and mud tiles"
 else
     echo "FAIL area 15 terrain missing from the server log"
@@ -114,7 +114,7 @@ waits=$($COMPOSE logs server | awk '
     /: goto [0-9]+ [0-9]+/ { if (!/: goto 126 179 /) printf "%s", part; part = "" }
     /ev=move_wait/ { sub(/.*ticks=/, ""); part = part $0 + 0 "\n" }
     END { printf "%s", part }')
-if [ -n "$waits" ] && ! echo "$waits" | grep -qv '^1$'; then
+if [ -n "$waits" ] && ! grep -qv '^1$' <<<"$waits"; then
     echo "PASS every walk started 1 tick after its move order ($(echo "$waits" | wc -l) walks)"
 else
     echo "FAIL a walk waited more than 1 tick for its move order: $(echo $waits)"
@@ -123,7 +123,7 @@ fi
 
 echo "Checking telemetry..."
 tel=$($COMPOSE logs server | grep " TEL " || true)
-if echo "$tel" | grep "ev=login id=" >/dev/null && echo "$tel" | grep -E "ev=leave id=.* cmds=[1-9]" >/dev/null; then
+if grep -q "ev=login id=" <<<"$tel" && grep -qE "ev=leave id=.* cmds=[1-9]" <<<"$tel"; then
     echo "PASS telemetry logged login and leave with input counts"
     echo "$tel" | sed 's/.*TEL /    TEL /' | tail -4
 else
@@ -133,7 +133,7 @@ else
 fi
 
 # Fighttest and Healtest at a guard with 7 silver: 6 for each are 5 more than there were
-if echo "$tel" | grep -Eq "ev=grouploot id=[0-9]+ .*members=2 items=[0-3] worth=[0-9]* gold=5"; then
+if grep -qE "ev=grouploot id=[0-9]+ .*members=2 items=[0-3] worth=[0-9]* gold=5" <<<"$tel"; then
     echo "PASS telemetry logged what group loot made"
 else
     echo "FAIL grouploot line missing"
@@ -144,7 +144,7 @@ fi
 echo "Checking area pre-connect..."
 # the viewer is not a player online: Aston (empty at that point) logs 0 online
 viewer=$($COMPOSE logs server | grep "preconnect: viewer for Godtest" || true)
-if echo "$viewer" | grep -Eq "preconnect: viewer for Godtest at 251,2(2[1-9]|3[0-9]|4[0-4]) \(1 viewers, 0 online\)"; then
+if grep -qE "preconnect: viewer for Godtest at 251,2(2[1-9]|3[0-9]|4[0-4]) \(1 viewers, 0 online\)" <<<"$viewer"; then
     echo "PASS the view of Aston opened without counting as a player online"
 else
     echo "FAIL pre-connect viewer log line missing or counted online"
@@ -154,12 +154,35 @@ fi
 
 # the Aston/Cameron passage is paired from both sides with one seam (docs/protocol.md "Paired edge exits")
 paired=$($COMPOSE logs server | grep "preconnect: paired exit" || true)
-if echo "$paired" | grep "to area 1, seam offset -247,-218" >/dev/null && echo "$paired" | grep "to area 3, seam offset 247,218" >/dev/null; then
+if grep -q "to area 1, seam offset -247,-218" <<<"$paired" && grep -q "to area 3, seam offset 247,218" <<<"$paired"; then
     echo "PASS Aston and Cameron pair their edge exits with one seam offset ($(echo "$paired" | grep -o 'paired exit at.*' | sort -u | wc -l) paired passages in all)"
 else
     echo "FAIL Aston/Cameron edge exits not paired symmetrically"
     echo "$paired" | tail -5
     exit 1
+fi
+
+# last, so what these players do is in none of the checks above; not with sanitizers, which cost several times as much
+if [ "${SANITIZE:-0}" != "1" ]; then
+    echo "Checking many players at once..."
+    crowd="Crowda Crowdb Crowdc Crowdd Crowde Crowdf Crowdg Crowdh Crowdi Crowdj Crowdk Crowdl Crowdm Crowdn Crowdo Crowdp"
+    for name in $crowd; do
+        $COMPOSE exec -T server /entrypoint.sh create_character 1 "$name" MWG >/dev/null
+    done
+    "$PYTHON" crowd.py 127.0.0.1 smokepass1 150 $crowd
+    # the minutes at whose end all of them were there, but the first, which had their arrival in it
+    minutes=$($COMPOSE logs server | grep " TEL .* a=4 .*ev=online players=16 " | sed 's/.*ev=online //' | tail -n +2 || true)
+    echo "$minutes" | sed 's/^/    area 4: /'
+    if ! echo "$minutes" | awk '{ for (n = 1; n <= NF; n++) { split($n, a, "="); v[a[1]] = a[2] } if (v["tick_us"] > 20000) bad = 1; k += v["players"] == 16 } END { exit bad || !k }'; then
+        echo "FAIL 16 players in the earth pentagrams take half of the time there is, or were never there for a whole minute"
+        exit 1
+    fi
+    running=$($COMPOSE exec -T server pgrep -c server35)
+    if [ "$running" -lt 30 ]; then
+        echo "FAIL only $running of 30 area servers still running"
+        exit 1
+    fi
+    echo "PASS the earth pentagrams keep 24 ticks a second with 16 players"
 fi
 
 if [ -n "${KEEP:-}" ]; then

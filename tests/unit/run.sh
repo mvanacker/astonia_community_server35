@@ -16,6 +16,12 @@ if ! "$out/combat_test" > "$out/combat.txt"; then
     exit 1
 fi
 
+# grep -q ends at the first match: what still writes to it fails then, and with it the pipe (pipefail)
+if grep -nE '\| *grep -[A-Za-z]*q' tests/smoke/run.sh; then
+    echo "FAIL tests/smoke/run.sh pipes into grep -q, use <<<"
+    exit 1
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
@@ -168,6 +174,19 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 else
     echo "SKIP regeneration out of combat: no finished build here, run make first"
+fi
+
+if make -q server35 runtime/generic/simple_baddy.dll runtime/generic/base.dll runtime/generic/pents.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/pents_test.sh; then
+        echo "FAIL dense pents: drops or finding the way"
+        exit 1
+    fi
+    echo "PASS dense pents: drops and finding the way"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL dense pents: run make first"
+    exit 1
+else
+    echo "SKIP dense pents: no finished build here, run make first"
 fi
 
 if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then
