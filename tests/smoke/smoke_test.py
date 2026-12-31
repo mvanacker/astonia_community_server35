@@ -978,9 +978,14 @@ def open_borders():
             continue
         if not hinted(there, box, side):
             continue
-        g.move(*trap)
         at = (trap[0] + off[0], trap[1] + off[1])
-        ok = g.wait_for(lambda: g.login_done and (g.x, g.y) == at, 30)
+        changes = g.area_changes
+        for _ in range(10):  # an ice demon's freeze ends a walk: click again, but only on this side
+            if g.area_changes == changes:
+                g.move(*trap)
+            ok = g.wait_for(lambda: g.login_done and (g.x, g.y) == at, 3)
+            if ok:
+                break
         check(ok, "from area %d he walks straight on into area %d (at %s, not %s)" % (here, there, (g.x, g.y), at))
         if ok:
             hinted(here, back, back_side)
