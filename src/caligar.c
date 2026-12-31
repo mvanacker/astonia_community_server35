@@ -28,6 +28,7 @@
 #include "arkhata.h"
 #include "caligar_ppd.h"
 #include "dialogue.h"
+#include "econ.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -940,6 +941,7 @@ void smith_driver(int cn, int ret, int lastact) {
                     destroy_item_byID(co, IID_CALIGARKEYP2);
                     destroy_item_byID(co, IID_CALIGARKEYP3);
                     ch[co].gold -= 5000 * 100;
+                    econ_gold(co, ECON_FEE, -5000 * 100);
                     ch[co].flags |= CF_ITEMS;
                     log_char(co, LOG_SYSTEM, 0, "You pay 5000 gold and receive a key.");
                 } else quiet_say(cn, "You do not appear to have all the neccessary parts.");
@@ -966,6 +968,7 @@ void smith_driver(int cn, int ret, int lastact) {
                     break;
                 }
                 ch[co].gold -= 10000 * 100;
+                econ_gold(co, ECON_FEE, -10000 * 100);
                 ch[co].flags |= CF_ITEMS;
                 log_char(co, LOG_SYSTEM, 0, "You pay 10000 gold and receive a dictionary.");
                 break;

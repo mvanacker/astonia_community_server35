@@ -269,6 +269,21 @@ void tick_clan(void) {
     }
 }
 
+// The server is going down: write every change tick_clan() has not come to yet. The players are saved now too, so
+// gold taken out of a clan (or put in) would else be in both places (or in none) after the restart.
+void clan_flush(void) {
+    int n;
+
+    if (areaID != 13) return; // only area 13 updates clan info
+
+    for (n = 1; n < MAXCLAN; n++) {
+        if (!this_clan_changed[n]) continue;
+        this_clan_changed[n] = 0;
+        clan[n].hall.tricky++;
+        db_update_clan(n);
+    }
+}
+
 void zero_relation(int nr) {
     int n;
 

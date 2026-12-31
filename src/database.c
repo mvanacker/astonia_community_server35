@@ -323,7 +323,7 @@ int init_database(void) {
 int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, int ilen, int *xlen) {
     struct z_stream_s zs;
     int ret, olen, rlen;
-    unsigned char buf[ilen * 2];
+    unsigned char buf[ilen * 2 + 64]; // room for the header and an empty block: a character may carry nothing at all
     void *my_zlib_malloc(void *dummy, unsigned int cnt, unsigned int size);
     void my_zlib_free(void *dummy, void *ptr);
 
@@ -336,7 +336,7 @@ int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, in
     zs.avail_in = ilen;
 
     zs.next_out = buf + 12;
-    zs.avail_out = ilen * 2 - 12;
+    zs.avail_out = sizeof(buf) - 12;
 
     ret = deflate(&zs, Z_SYNC_FLUSH);
     deflateEnd(&zs);
@@ -351,7 +351,7 @@ int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, in
         return 0;
     }
 
-    olen = (ilen * 2 - 12) - zs.avail_out;
+    olen = (sizeof(buf) - 12) - zs.avail_out;
     *(unsigned int *)(buf + 0) = COMPRESS_MAGIC;
     *(unsigned int *)(buf + 4) = ilen;
     *(unsigned int *)(buf + 8) = olen;
@@ -615,20 +615,6 @@ int release_char(int cn) {
 
     snprintf(buf, sizeof(buf), "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
     if (!add_query(DT_QUERY, buf, "release_char", 0)) {
-        elog("Failed to release char %s (ID=%d) on logout", ch[cn].name, ch[cn].ID);
-        return 0;
-    }
-
-    return 1;
-}
-
-int release_char_nolock(int cn) {
-    char buf[256];
-
-    xlog("release char %s (%d, ID=%d)", ch[cn].name, cn, ch[cn].ID);
-
-    snprintf(buf, sizeof(buf), "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
-    if (!add_query(DT_QUERY, buf, "release_char", 1)) {
         elog("Failed to release char %s (ID=%d) on logout", ch[cn].name, ch[cn].ID);
         return 0;
     }
@@ -1336,8 +1322,13 @@ int find_login(char *name, char *password, int *area_ptr, int *cn_ptr, int *mirr
     if (login.status > LS_CREATE && ticker > login.age + 2) {
         if (login.status == LS_OK) { // character has been created but client did not pick it up - we must destroy it.
             if (!login.didusurp) {
-                release_char_nolock(login.cn);
+                // save him, don't just release him: the depot is his since load_char() and may hold what the grave
+                // keeper brought. save_char() needs the lock; nobody else touches login before it says LS_READ
+                login.status = LS_EMPTY;
+                pthread_mutex_unlock(&data_mutex);
+                save_char(login.cn, areaID);
                 remove_destroy_char(login.cn);
+                pthread_mutex_lock(&data_mutex);
             } else {
                 ch[login.cn].driver = CDR_LOSTCON;
             }
@@ -1884,7 +1875,7 @@ void tick_login(void) {
                 ch[cn].tmpy = ch[cn].resty;
                 xlog("sending %s back to the rest point %d,%d in area %d", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy, ch[cn].tmpa);
                 save_char(cn, ch[cn].tmpa);
-            } else release_char(cn);
+            } else save_char(cn, areaID); // not just released: his depot would stay taken and what the grave keeper brought be lost
             destroy_char(cn);
             login_failed();
             return;
@@ -2389,7 +2380,9 @@ static void load_char(char *name, char *password) {
         login.ppd_len = b.ppd_len;
     }
 
-    if (!load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
+    // somebody who is still in the game keeps what he has: the depot (and what the grave keeper brings) would be taken
+    // for a character that never gets it
+    if (login.current || !load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
     else {
         login.depot.loaded = 1;
         deliver_graves(ID, &login.depot);
