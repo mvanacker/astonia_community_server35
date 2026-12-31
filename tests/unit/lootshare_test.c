@@ -54,7 +54,7 @@ struct item *it;
 struct map *map;
 int ticker = 1000, maxchars = CHARS, maxitem = ITEMS, maxeffect = 1, areaID = 1, error, used_items, sercn = 100, serin = 1, mem_usage;
 
-enum { T_SWORD = 1, T_KEY, T_STONE, T_SKULL, T_RING, T_MONEY, T_BODY, T_CAP, T_ORE, T_POOL, T_SPECIAL, T_COUNT };
+enum { T_SWORD = 1, T_KEY, T_STONE, T_SKULL, T_RING, T_MONEY, T_BODY, T_CAP, T_ORE, T_POOL, T_SPECIAL, T_HEAD, T_LAB, T_COUNT };
 static struct item template[T_COUNT];
 static struct loot_table table;
 
@@ -342,6 +342,8 @@ static void setup(void) {
     template[T_ORE].value = 1000;
     template[T_ORE].drdata[1] = 100;
     template[T_POOL].flags = IF_USE;
+    template[T_HEAD].ID = IID_AREA15_HEAD;
+    template[T_LAB].flags |= IF_LABITEM;
 }
 
 // The rule as it was: owner or killer, whoever that is, in one container.
@@ -418,7 +420,7 @@ static void alone(void) {
 }
 
 static void party_of(int size) {
-    int m, sizes = lootshare_percent(size);
+    int m, sizes = lootshare_percent(size), swords = 0, things[7];
 
     scene(6, 0);
     for (m = 1; m <= size; m++) party[m] = 7;
@@ -435,13 +437,16 @@ static void party_of(int size) {
     ch[2].ID = 1002;
 
     for (m = 1; m <= size; m++) {
-        expect("everybody's own gear", finds(m, T_SWORD), 1);
+        swords += finds(m, T_SWORD);
+        expect("gear: one or none", finds(m, T_SWORD) == 0 || finds(m, T_SWORD) == 1, 1);
         expect("everybody's own key", finds(m, T_KEY), 1);
         expect("everybody's own quest item", finds(m, T_SKULL), 1);
         expect("money", finds_gold(m), 10 * sizes);
         expect("what exists once is the killer's", finds(m, T_SPECIAL), m == 2);
     }
+    expect("no more than one each", swords <= size, 1);
     for (; m <= 6; m++) expect("nothing for others", finds(m, 0), -1);
+    for (m = 1; m <= 6; m++) things[m] = finds(m, 0);
     accounted("shares");
 
     // the party breaks up, one logs out, his character number goes to another
@@ -450,14 +455,14 @@ static void party_of(int size) {
     expect("a stranger with his number", empty(1), -1);
     ch[1].ID = 1001;
 
-    expect("somebody takes his share", empty(2), 5);
+    expect("somebody takes his share", empty(2), things[2]);
     expect("and his window closes", ch[2].con_in, 0);
     expect("he can't open it again", empty(2), -1);
     decay();
     expect("the body stays for the others", body() != 0, 1);
     accounted("one share taken");
     for (m = 1; m <= size; m++)
-        if (m != 2) expect("each takes his own", empty(m), 4);
+        if (m != 2) expect("each takes his own", empty(m), things[m]);
     for (m = 1; m <= size; m++) expect("nobody has two", ch[m].gold, 10 * sizes);
     accounted("all taken");
     decay();
@@ -469,7 +474,7 @@ static void decays(void) {
     int n, turns = NPC_BODY_DECAY_TIME / (TICKS * 5) + 1;
 
     scene(3, 1);
-    carry(8, T_SWORD, LOOT_FIXED);
+    carry(8, T_KEY, LOOT_FIXED);
     slay(1);
     ch[1].con_in = body();
     for (n = 0; n < turns && body(); n++) {
@@ -624,6 +629,46 @@ static void chances(void) {
     }
 }
 
+// Silver a party finds in a monster that wears what it wants to sell, against
+// what one player finds: the table, nothing else. Nearly all gold in the game
+// comes from such gear (docs/economy.md).
+static void income(void) {
+    static const int worn[] = {8, 1, 3, 30, 31}; // sword, armor, helmet, and two things it carries
+    int size, k, m, n, in, ct, kills = 20000, whole;
+    double silver, alone = 0, one[PARTY_MAX + 1], most, least;
+
+    for (size = 1; size <= PARTY_MAX; size++) {
+        memset(one, 0, sizeof(one));
+        whole = 0;
+        for (k = 0; k < kills; k++) {
+            scene(size, 1);
+            for (n = 0; n < 5; n++) carry(worn[n], n == 4 ? T_HEAD : T_SWORD, LOOT_FIXED);
+            carry(32, T_KEY, LOOT_FIXED);
+            carry(33, T_STONE, LOOT_FIXED); // what a demon lord always drops
+            carry(34, T_LAB, LOOT_FIXED);
+            carry(35, T_CAP, LOOT_FIXED);
+            ch[M].gold = 200;
+            slay(1);
+            for (m = 1; m <= size; m++) {
+                whole += finds(m, T_KEY) + finds(m, T_STONE) + finds(m, T_LAB) + finds(m, T_CAP);
+                ct = container_for(m, body());
+                for (n = 0; n < CONTAINERSIZE; n++)
+                    if ((in = con[ct].item[n]) && (it[in].dummy[0] == T_SWORD || it[in].dummy[0] == T_HEAD || (it[in].flags & IF_MONEY))) one[m] += it[in].value;
+            }
+        }
+        for (m = 1, silver = most = 0, least = 1e9; m <= size; m++) {
+            silver += one[m];
+            most = max(most, one[m]);
+            least = min(least, one[m]);
+        }
+        if (size == 1) alone = silver;
+        expect("alone: gear and purse", (int)(alone / kills), 700);
+        near_to("silver of a party, by the table", silver / alone, size * lootshare_percent(size) / 100.0, 0.03);
+        near_to("as much for the killer as for the others", most / least, 1, 0.03);
+        expect("keys, stones and the like for each, always", whole, 4 * size * kills);
+    }
+}
+
 int main(void) {
     int size;
 
@@ -636,6 +681,7 @@ int main(void) {
     wishes();
     bags();
     chances();
+    income();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

@@ -65,7 +65,9 @@ Who shares: the killer, and the members of his party who get exp for the kill (`
 | Kind | Rule |
 |---|---|
 | Rolled things: `ritem` (the stones of the pents), `special_prob` | a separate roll for each member, at the percentage below of the usual chance |
-| What every monster of the kind carries: `item`, worn gear, the ore of golems, the key of a dungeon | one for each member. Ore is reduced like money |
+| What every monster of the kind carries (`item`): the gear it wears, swamp beast heads, potions | for each member, the killer too, his own copy of each thing with the percentage below as its chance. Nearly all gold in the game comes from selling such things (docs/economy.md), so a party must not get more of them than of money |
+| What a member needs to go on, or was promised: keys and other quest items, things of the labyrinth, palace bomb and cap, alchemy stones a monster always has | one for each member, always (`lootshare_whole()`) |
+| Ore of golems | one for each, with the percentage below of the units |
 | Quest items that are rolled (skulls, parchments, contraband) | rolled once at the usual chance, and then everybody gets one |
 | Money | rolled once, each gets the percentage below of it |
 | Anything the monster came by some other way | exists once, and is the killer's |

@@ -36,7 +36,7 @@ struct loot_table {
 
 enum {
     LOOT_NONE, // came to the monster some other way: exists once
-    LOOT_FIXED, // every monster of this kind carries it
+    LOOT_FIXED, // every monster of this kind carries it: its gear, a key
     LOOT_ROLLED, // "ritem"
     LOOT_SPECIAL // "special_prob"
 };
@@ -50,6 +50,7 @@ void loot_on_ground(int cn);
 
 int lootshare_percent(int members);
 int lootshare_quest(const struct item *in); // a quest item: rolled once, and then for everybody
+int lootshare_whole(const struct item *in); // LOOT_FIXED for every member, not at his percentage: needed to go on, or a stone
 
 // death.c. Monster cn dies by co: remember who shares the kill.
 void lootshare_kill(int cn, int co);

@@ -98,6 +98,13 @@ int lootshare_quest(const struct item *in) {
     return 1;
 }
 
+int lootshare_whole(const struct item *in) {
+    if (in->ID == IID_AREA15_HEAD) return 0; // swamp beast heads: Kelly pays gold for any number
+    if (in->flags & IF_LABITEM) return 1;
+    if (IDR_ONECARRY(in->driver)) return 1; // palace bomb and cap, clan jewel
+    return in->ID == IID_ALCHEMY_INGREDIENT || lootshare_quest(in);
+}
+
 void lootshare_kill(int cn, int co) {
     int who[PARTY_MAX], n;
     struct kill *k;
@@ -123,11 +130,13 @@ static void give(int m, int in) {
     else free_item(in);
 }
 
+static int is_ore(int in) { return it[in].driver == IDR_ENHANCE && *(unsigned int *)(it[in].drdata + 1); }
+
 // Silver and gold ore is as good as money
 static void less_ore(int in, int percent) {
     unsigned int *amount = (unsigned int *)(it[in].drdata + 1), old = *amount;
 
-    if (it[in].driver != IDR_ENHANCE || !old) return;
+    if (!is_ore(in)) return;
 
     *amount = max(1, old * percent / 100);
     it[in].value = it[in].value / old * *amount;
@@ -158,7 +167,7 @@ static void roll(int m, const struct loot_table *t, int percent, int ground) {
 int lootshare_die(int cn) {
     struct kill *k;
     struct loot_table t;
-    int n, m, in, kind, cnt, percent, ground, part, any;
+    int n, m, in, kind, cnt, percent, ground, part, any, all;
 
     if (!kills || (k = kills + cn)->cnt < 2 || k->serial != ch[cn].serial) return 0;
 
@@ -192,16 +201,20 @@ int lootshare_die(int cn) {
         ch[cn].gold = 0;
     }
 
-    // what it carries: the killer's share, copied for the others if everybody gets it
+    // what it carries: the killer's share. What everybody needs is copied for the others, what every
+    // monster of the kind carries (its gear above all) is rolled for each, or a party would sell it all
     for (n = 0; n < INVENTORYSIZE; n++) {
         if ((n > 11 && n < 30) || !(in = ch[cn].item[n])) continue;
 
         kind = kind_of(in, cn);
-        if (kind == LOOT_FIXED || (kind == LOOT_ROLLED && lootshare_quest(it + in))) {
-            less_ore(in, percent);
-            for (m = 1; m < cnt; m++)
-                if (wants(k, m, in)) give(m, marks[in].tmp && it[in].driver != IDR_ENHANCE ? create_item_nr(marks[in].tmp) : copy_item(in));
-        } else if (kind != LOOT_NONE && RANDOM(100) >= percent) {
+        all = (kind == LOOT_FIXED && (is_ore(in) || lootshare_whole(it + in))) || (kind == LOOT_ROLLED && lootshare_quest(it + in));
+        if (all) less_ore(in, percent);
+        for (m = 1; m < cnt && (all || kind == LOOT_FIXED); m++) {
+            if (!all && RANDOM(100) >= percent) continue;
+            if (wants(k, m, in)) give(m, marks[in].tmp && !is_ore(in) ? create_item_nr(marks[in].tmp) : copy_item(in));
+        }
+        if (all) continue;
+        if (kind != LOOT_NONE && RANDOM(100) >= percent) {
             free_item(in);
             ch[cn].item[n] = 0;
         }
