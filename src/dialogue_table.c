@@ -891,6 +891,7 @@ char *dlg_opener(int driver) {
     if (driver == CDR_MILITARY_MASTER) return "repeat";
     if (driver == CDR_PROFESSOR) return "teach";
     if (driver == CDR_RESPEC) return "unlearn";
+    if (driver == CDR_GEARSMITH) return "repeat";
     return NULL;
 }
 
@@ -936,6 +937,7 @@ static int useful(int cn, int npc) {
     switch (ch[npc].driver) {
     case CDR_JAMES: // advice
     case CDR_RESPEC:
+    case CDR_GEARSMITH:
     case CDR_RUBY:
     case CDR_MILITARY_MASTER:
     case CDR_MILITARY_ADVISOR:

@@ -365,6 +365,7 @@ class Client:
         self.tiles = [_empty_tile() for _ in range((2 * self.dist + 1) ** 2)]
         self.names = {}  # cn -> (name, level) from SV_NAME
         self.values = {}  # value number -> bought value (SV_SETVAL1)
+        self.totals = {}  # with gear, spells and attributes (SV_SETVAL0)
         self.ext = []  # SV_EXT messages as (sub-code, payload), oldest first
 
     # ----- connection -----
@@ -585,6 +586,8 @@ class Client:
             if dist != self.dist:
                 self.dist = dist
                 self.tiles = [_empty_tile() for _ in range((2 * dist + 1) ** 2)]
+        elif c == SV_SETVAL0:
+            self.totals[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_SETVAL1:
             self.values[buf[p + 1]] = struct.unpack_from("<h", buf, p + 2)[0]
         elif c == SV_GOLD:

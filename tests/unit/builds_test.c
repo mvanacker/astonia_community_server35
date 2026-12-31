@@ -22,6 +22,7 @@
 #include "spell.h"
 #include "effect.h"
 #include "drvlib.h"
+#include "gearcap.h"
 #include "create.h"
 #include "weaponrule.h"
 
@@ -65,9 +66,12 @@ void set_sector(int x, int y) {
 }
 void player_reset_map_cache(int nr) {
 }
+int gearcap(int cn) { // builds are for outside the dungeons
+    return 0;
+}
 
 #include "builds_cut.inc" // made by builds_test.sh
-#include "../../src/special_item.c"
+#include "special_item.h"
 
 // ----- the characters -----
 
@@ -97,7 +101,7 @@ int main(void) {
         if (skill[n].cost)
             for (m = skill[n].start; m <= 100; m++) printf("X %d %d %d\n", n, m, raise_cost(n, m));
     }
-    for (n = 0; n < (int)ARRAYSIZE(special_item); n++) printf("C %d %d %d\n", special_item[n].mod_index[0], special_item[n].mod_index[1], special_item[n].mod_index[2]);
+    for (n = 0; n < special_items; n++) printf("C %d %d %d\n", special_item[n].mod_index[0], special_item[n].mod_index[1], special_item[n].mod_index[2]);
     for (n = 0; n < 3000; n++) {
         bzero(it + 1, sizeof(struct item));
         for (m = 0; m < 1 + R(3); m++) {
