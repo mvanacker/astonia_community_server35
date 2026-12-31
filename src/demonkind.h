@@ -39,9 +39,12 @@
 
 // 3.5's demon, and what clients see that didn't say they know the kinds
 #define DEMON_SPRITE 27
+#define FIRE_DEMON_SPRITE 157 // area 8's fire demons and area 37's rock demons have it too
+#define ICE_DEMON_SPRITE 39
+#define DEMONKIND_SPRITE 700 // small, big, caster of earth, then of fire (703), then of ice (706)
 
 struct demonkind_rule {
-    int sprite; // for earth demons, 0: the template's. 703-705 are kept for fire demons, 706-708 for ice demons, which keep the template's until then
+    int sprite; // for earth demons, 0: none of its own; see demonkind_sprite()
     int hp; // percent of the template's
     int mana; // percent of the template's, 0: no fireballs
     int armor; // added to the armor value, 20 are one point
@@ -85,6 +88,9 @@ int demonkind_tier(int level);
 // Demon armor comes in three strengths, 1 to 3.
 int demonkind_gear(int level);
 
+// The sprite of a kind made from a demon with this sprite, unchanged if it is no demon of the pentagrams.
+int demonkind_sprite(int sprite, int kind);
+
 // The sprite a client gets for a character or a body lying on the ground.
 int demonkind_look(int sprite, int knows);
 int demonkind_look_body(int sprite, int knows);
@@ -122,6 +128,8 @@ void demonkind_make(int cn, int kind); // cn is on the map, with the template's 
 void demonkind_mates(const int *cn, int cnt); // these came together
 int demonkind_of(int cn);
 int demonkind_score(int cn, int score, int killer); // kill exp of a character for a killer of that level, 0 nobody; score: what 3.5 pays
+int demonkind_special(int level); // instead of a magic item the template gives: one of any slot now and then, else 0
+int demonkind_armor(int level); // now and then a piece of demon armor, else 0
 int demonkind_counts(int cn); // does this death count for a mission? One group counts once, with its last demon
 void demonkind_knows(int nr, const unsigned char *data, int len); // EXT_CL_KINDS
 
