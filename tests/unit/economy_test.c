@@ -620,6 +620,31 @@ static void deaths_are_private(void) {
     check(was_told("died 17 times"), "staff");
 }
 
+static void old_key_parts(void) {
+    static const struct {
+        int saved, driver, now;
+        char *name;
+    } old[] = {
+        {IID_CALIGARHOMDENRING, IDR_CALIGAR, IID_CALIGARPALACEKEYPART, "a part of the palace chest's key"},
+        {IID_CALIGARHOMDENRING, 0, IID_CALIGARHOMDENRING, "Homden's ring"},
+        {IID_ARKHATA_DICTIONARY, IDR_ARKHATA, IID_ARKHATA_AKEY1, "a part of the golems' key"},
+        {IID_ARKHATA_DICTIONARY, 0, IID_ARKHATA_DICTIONARY, "the dictionary"},
+        {IID_ARKHATA_AKEY2, IDR_ARKHATA, IID_ARKHATA_AKEY2, "another part of the golems' key"},
+    };
+    int n, k, in;
+
+    begin("quest items from old saves");
+    in = create_item("torch");
+    for (n = 0; n < (int)(sizeof(old) / sizeof(old[0])); n++) {
+        it[in].ID = old[n].saved;
+        it[in].driver = old[n].driver;
+        for (k = 0; k < 2; k++) {
+            update_fix_item(in, 0);
+            check(it[in].ID == old[n].now, old[n].name);
+        }
+    }
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -651,6 +676,7 @@ int main(void) {
     dice();
     econ();
     deaths_are_private();
+    old_key_parts();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

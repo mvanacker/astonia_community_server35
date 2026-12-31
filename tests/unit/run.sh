@@ -74,6 +74,20 @@ if ! "$out/respec_test"; then
 fi
 echo "PASS respec"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classpick_test" tests/unit/classpick_test.c src/classpick.c src/skill.c
+if ! "$out/classpick_test"; then
+    echo "FAIL class picks"
+    exit 1
+fi
+echo "PASS class picks"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classskill_test" tests/unit/classskill_test.c src/classskill.c src/combat.c -lm
+if ! "$out/classskill_test"; then
+    echo "FAIL class skills"
+    exit 1
+fi
+echo "PASS class skills"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/botcheck_test" tests/unit/botcheck_test.c src/botcheck.c -lm
 if ! "$out/botcheck_test"; then
     echo "FAIL bot detection"
@@ -205,6 +219,18 @@ for area in exkordon swamp forest bran_forest brannington nomad below_aston2 cal
     fi
 done
 echo "PASS dialogue windows of the other areas"
+
+# every kind of quest item has its own number
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/item_ids_test.py; then
+        echo "FAIL item IDs"
+        exit 1
+    fi
+    echo "PASS item IDs"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL item IDs: python3 is missing"
+    exit 1
+fi
 
 # docs/story-texts.md against the source
 if command -v python3 > /dev/null; then

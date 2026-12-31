@@ -65,6 +65,7 @@ static int swap_depot(int cn, int nr, int is_account_depot) {
             return 0;
         }
         it[in] = ppd->itm[nr];
+        update_fix_item(in, cn); // graves are delivered here, with quest items in them
         dlog(cn, in, "Took %s from %s depot slot %d", it[in].name, is_account_depot ? "account" : "char", nr);
     } else in = 0;
 

@@ -134,6 +134,137 @@ def old_mission(name, points, level, total, left):
     db_value("update chars set save_version=1, ppd=X'%s' where name='%s'" % (blob.hex(), name))
 
 
+def class_picks():
+    """The class picks (src/classpick.c, docs/classes.md), which are off
+    unless switched on: a new warrior chooses, fights with Charge and
+    Whirlwind, changes one at the trainer, plants a standard; a new mage casts
+    Frostbolt; an old character keeps everything; and with the switch off
+    again nothing is lost."""
+    V_WARCRY, V_WHIRLWIND, V_CHARGE, V_BANNER, V_FREEZE, V_FIRE = 20, 41, 42, 43, 29, 32
+
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    def leave(c):
+        """From a blue square, for elsewhere he stays in the world for a while and the next login finds him as he was."""
+        c.say("/goto 126 179 1")
+        c.pump(1.0)
+        check("blue square" not in str(logout(c)) and not any("not on a blue square" in x for x in c.text[-3:]), "leaves from a blue square")
+
+    def state(c):
+        """(flags, {skill: raised if chosen else None}) from the latest EXT_SV_CLASS 1"""
+        got = [p for sub, p in c.ext if sub == ac.EXT_SV_CLASS and p[0] == 1]
+        if not got: return None
+        p = got[-1]
+        return p[1], {p[6 + 6 * n]: p[9 + 6 * n] if p[8 + 6 * n] else None for n in range(p[5])}
+
+    def hears(c, what, timeout=5):
+        return c.wait_for(lambda: any(what in t for t in c.text), timeout)
+
+    def ask(c, words, answer, what):
+        c.text.clear()
+        c.say(words)
+        return check(hears(c, answer), "%s (%r)" % (what, c.text[-3:]))
+
+    def bear(c):
+        """Next to a Baby Bear that isn't hurt yet; its number."""
+        for _ in range(6):
+            c.say("/goto Baby Bear")
+            c.pump(1.0)
+            found = [x for x in c.characters() if x["name"] == "Baby Bear" and x["health"] == 100 and max(abs(x["x"] - c.x), abs(x["y"] - c.y)) <= 5]
+            if found: return found[0]["cn"]
+        return None
+
+    def hurts(c, words, cn, what, health=100):
+        """Does it hurt character cn before our own blows do? He is gone if killed."""
+        c.say(words)
+        def left(): return next((x["health"] for x in c.characters() if x["cn"] == cn), 0)
+        return check(c.wait_for(lambda: left() < health, 5), "%s (health %s)" % (what, left()))
+
+    g = enter("Godtest")
+    check(state(g) is None, "no word about class picks while they are off")
+    g.say("/goto 132 172 3")
+    g.wait_for(lambda: g.login_done and (g.x, g.y) == (132, 172), 30)
+    g.pump(1.0)
+    ask(g, "/classpicks on", "Class picks are on in area 3", "a god switches the class picks on in Aston")  # each area has its own switch; AS35_CLASS_PICKS sets them all
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and (g.x, g.y) == (126, 179), 30)
+    g.pump(1.0)
+    ask(g, "/classpicks on", "Class picks are on in area 1", "and in Cameron")
+    before = dict(g.values)
+    logout(g)
+    g = enter("Godtest")
+    check(state(g) and state(g)[0] == 3 and None not in state(g)[1].values(), "an old character keeps every skill of the class (%r)" % (state(g),))
+    check(all(g.values.get(v) == before.get(v) for v in range(41)), "with the same values")
+    logout(g)
+
+    p = enter("Picktest")
+    check(hears(p, "Thou mayest choose a warrior skill: Warcry, Whirlwind, Charge, Battle Standard"), "a new warrior is asked to choose (%r)" % p.text[-3:])
+    check(state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: None, V_CHARGE: None, V_BANNER: None}) and not p.values.get(V_WARCRY), "and knows none of the four (%r)" % (state(p),))
+    ask(p, "/class pick charge", "Thou hast learned Charge", "picks Charge")
+    p.send_ext(ac.EXT_CL_CLASS, bytes([2, V_WHIRLWIND]))
+    check(hears(p, "The second choice comes at level 10"), "not a second one yet (%r)" % p.text[-3:])
+    p.say("/exp 30000")
+    check(hears(p, "Thou mayest choose a warrior skill: Warcry, Whirlwind, Battle Standard"), "level 10 brings the second choice (%r)" % p.text[-3:])
+    ask(p, "/class pick whirlwind", "Thou hast learned Whirlwind", "picks Whirlwind")
+    ask(p, "/class raise charge 9", "Charge is 10 now", "raises Charge")
+    p.send(struct.pack("<BH", ac.CL_RAISE, V_WARCRY))
+    p.pump(1.0)
+    check(p.values.get(V_CHARGE) == 10 and not p.values.get(V_WARCRY), "a skill not chosen can't be raised")
+
+    cn = bear(p)
+    if check(cn, "goes to a Baby Bear"):
+        p.ext.clear()
+        hurts(p, "/charge", cn, "Charge hits it")
+        check([1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and struct.unpack_from("<H", d, 2)[0] > 0], "and has to wait before the next one")
+    if bear(p):
+        me = lambda: p.find_character("Picktest")
+        p.say("/whirlwind")
+        spins = p.wait_for(lambda: me() and me()["action"] == 6, 3)
+        check(spins, "Whirlwind spins (action %s)" % (me() and me()["action"]))
+
+    p.say("/goto 132 172 3")
+    p.wait_for(lambda: p.login_done and (p.x, p.y) == (132, 172), 30)
+    p.pump(1.0)
+    p.wait_for(lambda: p.combat() == 0, 15)  # Maren wants him calm
+    ask(p, "change charge to fireball", "not a skill thy class can choose", "Maren refuses a mage's skill")
+    exp = p.values.get(V_CHARGE)
+    ask(p, "change charge to battle standard", "forgotten Charge and learned Battle Standard", "Maren changes Charge")
+    check(p.wait_for(lambda: p.values.get(V_CHARGE) == 0 and p.values.get(V_BANNER) == exp, 5), "the experience goes along (Standard %s)" % p.values.get(V_BANNER))
+    p.say("/classpicks off")
+    p.say("/goto 126 179 1")
+    p.wait_for(lambda: p.login_done and (p.x, p.y) == (126, 179), 30)
+    p.pump(1.0)
+    if bear(p):
+        p.ext.clear()
+        p.say("/standard")
+        check(p.wait_for(lambda: p.find_character("Battle Standard"), 5), "plants a standard (%r)" % p.text[-3:])
+        check(p.wait_for(lambda: [1 for sub, d in p.ext if sub == ac.EXT_SV_CLASS and d[0] == 2 and d[1] > 0], 3), "and is stronger beside it")
+    leave(p)
+    p = enter("Picktest")
+    check(state(p) == (1, {V_WARCRY: None, V_WHIRLWIND: 1, V_CHARGE: None, V_BANNER: exp}), "the choice survives a new login (%r)" % (state(p),))
+    leave(p)
+
+    m = enter("Bolttest")
+    check(hears(m, "Thou mayest choose a mage skill: Lightning, Fire, Freeze, Heal"), "a new mage is asked to choose (%r)" % m.text[-3:])
+    ask(m, "/class pick freeze", "Thou hast learned Freeze", "picks Freeze")
+    m.say("/setskill Bolttest Freeze 60")
+    m.say("/immortal")
+    cn = bear(m)
+    if check(cn, "goes to a Baby Bear"): hurts(m, "/frostbolt", cn, "a Frostbolt hits it")
+    leave(m)
+
+    p = enter("Picktest")
+    ask(p, "/classpicks off", "Class picks are off in area 1", "switched off again")
+    leave(p)
+    p = enter("Picktest")
+    check(state(p) is None and p.values.get(V_WARCRY) == 1 and not p.values.get(V_WHIRLWIND) and not p.values.get(V_BANNER), "with the switch off the warrior is one of 3.5: Warcry %s, Whirlwind %s, Standard %s" % tuple(p.values.get(v) for v in (V_WARCRY, V_WHIRLWIND, V_BANNER)))
+    leave(p)
+
+
 def missions():
     """The governor's missions (src/military.c, src/mission.c): one from a 3.5
     save goes on and is ended early for its share, then a new one is taken by
@@ -1874,6 +2005,7 @@ def main():
     preconnect()
     border()
     open_borders()
+    class_picks()
     daylight(0)
     dense_pents()  # late: Godtest is of a high level afterwards
     if os.environ.get("SMOKE_SERVER_CMD"):

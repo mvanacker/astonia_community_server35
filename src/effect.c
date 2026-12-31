@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "server.h"
+#include "classfight.h"
 #include "log.h"
 #include "death.h"
 #include "light.h"
@@ -1243,6 +1244,9 @@ void tick_effect(void) {
             break;
         case EF_FIREBALL:
             ef_fireball(n);
+            break;
+        case EF_FROSTBOLT:
+            ef_frostbolt(n);
             break;
         case EF_MAGICSHIELD:
             ef_show(n);
