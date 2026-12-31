@@ -204,7 +204,7 @@ int main(void) {
     ch[7].value[1][V_FREEZE] = 20;
     demonkind_make(7, DEMONKIND_CASTER);
     expect("ice caster", demonkind_of(7), DEMONKIND_ICE);
-    expect("keeps his sprite, clients have no other yet", ch[7].sprite, 39);
+    expect("looks like it", ch[7].sprite, 708);
     expect("keeps his spells", ch[7].value[1][V_FREEZE], 20);
 
     // the switch
@@ -216,13 +216,21 @@ int main(void) {
     expect("off", pents_dense_here(), 0);
 
     // what clients are shown
-    for (k = 1; k < DEMONKIND_ICE; k++) {
-        n = demonkind_rule[k].sprite;
-        expect("a client that can't draw it gets the demon", demonkind_look(n, 0), DEMON_SPRITE);
+    for (k = 0; k < 9; k++) {
+        static const int classic[] = {27, 157, 39};
+        int old = classic[k / 3];
+
+        n = demonkind_sprite(old, k % 3 + 1);
+        expect("sprite of the kind", n, 700 + k);
+        if (k < 3) expect("as in the table", demonkind_rule[k + 1].sprite, n);
+        expect("a client that can't draw it gets the demon", demonkind_look(n, 0), old);
         expect("one that can gets the kind", demonkind_look(n, 1), n);
-        expect("body", demonkind_look_body(100000 + n * 1000 + 351, 0), 127351);
+        expect("body", demonkind_look_body(100000 + n * 1000 + 351, 0), 100000 + old * 1000 + 351);
         expect("body of the kind", demonkind_look_body(100000 + n * 1000 + 351, 1), 100000 + n * 1000 + 351);
     }
+    expect("3.5's demon keeps its sprite", demonkind_sprite(157, DEMONKIND_NONE), 157);
+    expect("others have no kinds", demonkind_sprite(121, DEMONKIND_BIG), 121);
+    expect("nor has the next number", demonkind_look(709, 0), 709);
     expect("others keep their sprite", demonkind_look(121, 0), 121);
     expect("items keep theirs", demonkind_look_body(13700, 0), 13700);
     expect("other bodies keep theirs", demonkind_look_body(100000 + 121 * 1000 + 343, 0), 221343);
