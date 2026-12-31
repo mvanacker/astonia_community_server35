@@ -1432,16 +1432,16 @@ def party_missions():
         check(until(lambda: heard(c, "Invisible is on")), "is invisible")
     kills = lambda: (heard(a, "Mission kill, 7 to go"), heard(b, "Mission kill, 7 to go"))
     for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):
+        # by way of Cameron: whoever arrives in an area counts as helping for 2 minutes; Healtest can't heal somebody invisible, and visible they draw other demons
+        for c in (a, b):
+            c.say("/goto 126 179 1")
+        until(lambda: all(c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 6 for c in (a, b)), 30)
+        until(lambda: False, 0.5)
         for x, y in ((166, 5), (175, 59), (171, 20), (188, 26)):  # far from the demons that stand about on their own; one from next door may still come by
             for c in (a, b):
                 c.say("/goto %d %d 4" % (x, y))
             until(lambda: all(c.login_done and abs(c.x - x) + abs(c.y - y) <= 6 for c in (a, b)), 30)
-            a.say("/invisible")  # nobody can heal whom he doesn't see
             until(lambda: False, 0.5)
-            helps(b, "Fighttest")
-            until(lambda: False, 1.0)
-            a.say("/invisible")
-            until(lambda: False, 0.3)
             group = call_group(a, x, y, 1, level, 3, until)
             if len(group) == 3:
                 break
