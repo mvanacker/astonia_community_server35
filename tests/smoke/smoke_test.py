@@ -174,8 +174,8 @@ def missions():
     ask("mission", "You already have a mission")
 
     def group_of_three():
-        """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies."""
-        small = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["sprite"] == 700]
+        """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies.
+        A pentagram that is touched calls a group at once, unless its last one still lives."""
         # level 19 and 20 pentagrams with no other within 5 tiles, two in ten hold such a group
         for x, y in ((143, 64), (159, 64), (137, 68), (154, 69), (175, 69), (164, 75), (143, 76), (132, 77), (152, 78), (189, 80), (164, 81), (183, 81), (171, 82), (184, 89), (179, 91),
                      (155, 92), (139, 96), (173, 96), (188, 96), (165, 102), (158, 107), (185, 107), (132, 113), (166, 115), (151, 119), (159, 120), (172, 121), (186, 121)):
@@ -183,19 +183,33 @@ def missions():
             g.wait_for(lambda: abs(g.x - x) + abs(g.y - y) <= 4 and g.login_done, 30)
             g.send_ext(ac.EXT_CL_KINDS, b"\x01")
             g.pump(0.4)
-            here = [c for c in g.characters() if c["name"] == "Demon" and max(abs(c["x"] - x), abs(c["y"] - y)) <= 3]
-            if len(here) != 3 or any(c["sprite"] != 700 or c["level"] != 20 for c in here):
+            demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
+            near = lambda: [c for c in demons() if max(abs(c["x"] - x), abs(c["y"] - y)) <= 3]
+            three = lambda cs: len(cs) == 3 and all(c["sprite"] == 700 and c["level"] == 20 for c in cs)
+            here = near()
+            if not three(here):
+                before = {c["cn"] for c in here}
+                g.use(x, y)
+                g.wait_for(lambda: {c["cn"] for c in near()} - before, 2)
+                g.pump(0.2)
+                here = [c for c in near() if c["cn"] not in before]
+            if not three(here):
                 continue
-            after = []
-            for cn in [c["cn"] for c in here]:
+            group, early, end = {c["cn"] for c in here}, [], time.time() + 90
+            alive = lambda: [c["cn"] for c in demons() if c["cn"] in group]
+            while alive() and time.time() < end:
+                cn = alive()[0]
                 g.attack(cn)
-                if not g.wait_for(lambda: not [c for c in small() if c["cn"] == cn and c["health"]], 30):
-                    break
+                g.wait_for(lambda: cn not in alive(), 15)
                 g.pump(0.3)
-                after.append(counted())
-            check(after == [False, False, True], "three small demons of one pentagram count as one, with the last of them (counted after each: %r)" % after)
+                if alive():
+                    early.append(counted())
+            g.wait_for(counted, 3)
+            g.pump(0.5)  # a second one would count now
+            check(not alive() and counted() and not any(early) and not any("48 to go" in t for t in g.text),
+                  "three small demons of one pentagram count as one, with the last of them (counted before that: %r, alive: %r)" % (early, alive()))
             return
-        log("no pentagram held three small level 20 demons")
+        check(False, "one of 28 pentagrams calls three small level 20 demons (all but 1 time in 500)")
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
