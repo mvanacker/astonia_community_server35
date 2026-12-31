@@ -244,6 +244,12 @@ static void test_convert(void) {
     in.mod_index[0] = V_WEAPON, in.mod_value[0] = 446;
     expect("weapon spell", "stays", weaponrule_convert(&in), 0);
 
+    // outside the dense pentagrams, in the units of 3.5: 396 and a bit for a sword
+    expect("a sword of 104 points", "elsewhere", weaponrule_elsewhere(2080, 0), 500);
+    expect("no weapon", "elsewhere", weaponrule_elsewhere(0, 0), 0);
+    expect("untrained fists", "elsewhere", weaponrule_elsewhere(80, 1), 80);
+    expect("trained fists", "elsewhere", weaponrule_elsewhere(1800, 1), 486);
+
     expect("fists", "untrained", weaponrule_fists(0), 0);
     expect("fists", "Hand to Hand 81", weaponrule_fists(81), 40 * 20);
     expect("fists", "at most 90", weaponrule_fists(250), 90 * 20);

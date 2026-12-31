@@ -178,7 +178,7 @@ def missions():
         A pentagram that is touched calls a group at once, unless its last one still lives."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
         met = set()  # at the pentagrams before
-        # all pentagrams that call level 19 and 20, those with no other close by first; 15 in 100 touches bring such a group
+        # all pentagrams that call level 19 and 20, those with no other close by first; 20 in 100 touches bring such a group
         spots = [(143, 64), (159, 64), (137, 68), (154, 69), (175, 69), (164, 75), (143, 76), (132, 77), (152, 78), (189, 80), (164, 81), (183, 81), (171, 82), (184, 89), (179, 91), (155, 92), (139, 96), (173, 96), (188, 96), (165, 102), (158, 107), (185, 107), (132, 113), (166, 115), (151, 119), (159, 120), (172, 121), (186, 121), (188, 64), (189, 64), (143, 83), (140, 86), (148, 96), (146, 99), (148, 109), (176, 109), (144, 112), (173, 112), (140, 114)]
         for x, y in spots:
             g.say("/goto %d %d 4" % (x, y))
@@ -223,7 +223,7 @@ def missions():
             left = alive()
             check(counted() and not left and not any("48 to go" in t for t in g.text), "three small demons of one pentagram count as one, with the last of them (still alive then: %r)" % left)
             return
-        check(False, "one of %d pentagrams calls three small level 20 demons (all but 1 time in 500)" % len(spots))
+        check(False, "one of %d pentagrams calls three small level 20 demons (all but 1 time in 5000)" % len(spots))
 
     # one level 20 demon (the level fits a character of 10 to 30) in Earth Pents; whatever else comes along is slain too
     g.say("/immortal")
@@ -1006,6 +1006,107 @@ def demon_kinds():
     logout(g)
 
 
+def dense_pents():
+    """Groups at the pentagrams (src/demonkind.h, src/pents.c): they come on
+    free tiles near the pentagram, never where the player stands, /pents
+    changes to 3.5's one demon and back without a restart, and a crowd is
+    pulled together. The swings per demon with either rule and the tick times
+    are in the telemetry, which run.sh reads."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    # a warrior for the level 39 and 40 demons, with a sword of 104 points
+    for skill, value in (("Hitpoints", 60), ("Strength", 60), ("Agility", 60), ("Intuition", 60), ("Sword", 90), ("Attack", 90), ("Tactics", 50)):
+        g.say("/setskill Godtest %s %d" % (skill, value))
+        g.pump(0.1)
+    g.say("/create sword10q3")
+    g.wait_for(lambda: g.citem is not None, 5)
+    sword = g.citem and g.citem[0]
+    g.swap(6)
+    check(g.wait_for(lambda: g.items.get(6) and g.items[6][0] == sword, 5), "wields a sword of the tenth tier (%r)" % (g.items.get(6),))
+    g.say("/heal")
+    g.text.clear()
+    g.say("/immortal")
+    g.wait_for(lambda: any("Immortal is" in t for t in g.text), 5)
+    if any("Immortal is off" in t for t in g.text):
+        g.say("/immortal")
+
+    spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41), (11, 46), (44, 47), (14, 52), (46, 55), (30, 58)]
+    far = lambda c, x, y: max(abs(c["x"] - x), abs(c["y"] - y))
+    demons = lambda x, y, size: [c for c in g.characters() if c["name"] == "Demon" and c["health"] and far(c, x, y) <= size]
+
+    def visit(x, y):
+        g.say("/goto %d %d 7" % (x, y))
+        return g.wait_for(lambda: far({"x": x, "y": y}, g.x, g.y) <= 4 and g.login_done, 30)
+
+    def rules(name):
+        g.text.clear()
+        g.say("/pents " + name)
+        return g.wait_for(lambda: any("Pentagrams here are %s" % name in t for t in g.text), 5)
+
+    def hunt(seconds):
+        """Goes from pentagram to pentagram, uses it and slays whoever is near. The most demons in view at once."""
+        end, n, most = time.time() + seconds, 0, 0
+        while time.time() < end:
+            x, y = spots[n % len(spots)]
+            n += 1
+            visit(x, y)
+            g.pump(0.2)
+            g.use(x, y)
+            g.pump(1.0)
+            stay = min(end, time.time() + 25)
+            while time.time() < stay:
+                near = sorted(demons(g.x, g.y, 7), key=lambda c: far(c, g.x, g.y))
+                most = max(most, len(demons(g.x, g.y, 40)))
+                if not near:
+                    break
+                cn = near[0]["cn"]
+                g.attack(cn)
+                g.wait_for(lambda: not [c for c in g.characters() if c["cn"] == cn and c["health"]], 6)
+        return most
+
+    if not check(visit(*spots[0]), "goes to the fire pentagrams (at %s)" % ((g.x, g.y),)):
+        g.close()
+        return
+    exp = g.exp
+    most = hunt(75)
+    check(g.exp > exp and most >= 3, "slays groups at the fire pentagrams (%d exp, up to %d demons in view)" % (g.exp - exp, most))
+
+    # those that come when he touches the pentagram
+    sizes, wrong = [], []
+    for x, y in spots:
+        visit(x, y)
+        g.pump(0.3)
+        before = {c["cn"] for c in demons(x, y, 40)}
+        g.use(x, y)
+        if not g.wait_for(lambda: [c for c in demons(x, y, 4) if c["cn"] not in before], 3):
+            continue
+        g.pump(0.05)
+        new = [c for c in demons(x, y, 5) if c["cn"] not in before]
+        sizes.append(len(new))
+        wrong += [(c["x"], c["y"]) for c in new if (c["x"], c["y"]) == (g.x, g.y)]
+    check(sizes and max(sizes) >= 2 and not wrong, "touched pentagrams call groups, nobody on top of him (sizes %r, wrong %r)" % (sizes, wrong))
+
+    if check(rules("old"), "/pents old (%r)" % g.text[-2:]):
+        g.pump(8.0)
+        g.send_ext(ac.EXT_CL_KINDS, b"\x01")
+        exp = g.exp
+        hunt(75)
+        check(g.exp > exp, "slays 3.5's demons after the switch (%d exp)" % (g.exp - exp))
+        seen = []
+        for x, y in spots[:8]:
+            visit(x, y)
+            g.pump(0.3)
+            seen.append(len(demons(x, y, 2)))
+        check(max(seen) <= 2, "one demon to a pentagram (at the pentagrams: %r)" % seen)
+        check(rules("dense"), "/pents dense")
+    g.say("/immortal")
+    g.pump(0.3)
+    g.say("/goto 128 179 1")
+    g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)
+    logout(g)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -1539,6 +1640,7 @@ def main():
     border()
     open_borders()
     daylight(0)
+    dense_pents()  # last: Godtest is of a high level afterwards
 
     print()
     if failures:

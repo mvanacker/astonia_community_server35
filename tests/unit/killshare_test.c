@@ -14,6 +14,7 @@
 #include "killshare.h"
 #include "demonkind.h"
 #include "btrace.h"
+#include "drvlib.h"
 
 // server.h hides calloc/free behind its own allocator; the test may use them
 #undef calloc
@@ -54,6 +55,10 @@ void *get_data(int cn, int ID, int size) {
 
 // what demonkind_hook.c needs besides, for nothing used here
 struct player **player;
+int areaID = 4, online;
+
+void tel(const char *event, const char *format, ...) {
+}
 
 void update_char(int cn) {
 }
@@ -388,7 +393,7 @@ static void mission_turns(void) {
 // Small demons in a party, the rule of kill_char(): a group counts as one, with
 // its last, and only that one uses up a turn, whoever slays which of them.
 static void groups_and_turns(void) {
-    static const int demon[DEMONKIND_GROUP] = {20, 21, 22};
+    static const int demon[DEMONKIND_GROUP] = {20, 21, 22, 23, 24};
     int g, n, k, who, counted = 0;
 
     six();
@@ -398,6 +403,7 @@ static void groups_and_turns(void) {
             free(block[demon[n]]);
             block[demon[n]] = NULL;
             make(demon[n], 0, 40, 10);
+            ch[demon[n]].driver = CDR_PENTER;
             ch[demon[n]].serial = 5000 + g * 10 + n;
         }
         memset(kind, 0, sizeof(kind));

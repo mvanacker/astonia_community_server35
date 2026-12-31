@@ -7,9 +7,14 @@
  * kind, so level, class (missions, first kills) and loot stay those of the
  * template.
  *
- * One pentagram calls one group. All rules and numbers are in demonkind.c
- * (pure, tests/unit/demonkind_test.c), read by tools/builds/demons.py too.
- * The game's side is demonkind_hook.c, the behaviour is in pents.c.
+ * One pentagram calls one group, more demons with less life than 3.5's, that
+ * pay as in Astonia 3 ("dense pents"). The switch is pents_dense: config
+ * dense_pents, env AS35_DENSE_PENTS, /pents for one area. Off: 3.5's one
+ * demon per pentagram with 3.5's rules.
+ *
+ * All rules and numbers are here and in demonkind.c (pure,
+ * tests/unit/demonkind_test.c), read by tools/builds/demons.py too. The
+ * game's side is demonkind_hook.c, the behaviour is in pents.c.
  */
 
 #ifndef DEMONKIND_H
@@ -19,21 +24,30 @@
 #define DEMONKIND_SMALL 1
 #define DEMONKIND_BIG 2
 #define DEMONKIND_CASTER 3
-#define DEMONKINDS 4
+#define DEMONKIND_ICE 4 // the ice pentagrams' caster: 3.5's ice demon with Freeze, Lightning and Warcry
+#define DEMONKINDS 5
 
-#define DEMONKIND_GROUP 3 // most demons one pentagram calls
+#define DEMONKIND_GROUP 5 // most demons one pentagram calls
+
+// ----- dense pents, the numbers that are not in the tables -----
+#define DENSE_REFILL 25 // an empty pentagram calls the next group with one timer call in so many, one every 2 to 7 s
+#define CLASSIC_REFILL 35 // 3.5
+#define DENSE_ANYSLOT 4 // one magic item in so many is of any slot, armor and weapons included (3.5: jewellery, cape, belt, boots)
+#define DENSE_GEAR 2000 // one group in so many carries a piece of demon armor
+#define DENSE_RESERVE 64 // characters kept free for players and their company: no groups are called beyond that
 
 // 3.5's demon, and what clients see that didn't say they know the kinds
 #define DEMON_SPRITE 27
 
 struct demonkind_rule {
-    int sprite; // 703-705 are kept for fire demons, 706-708 for ice demons
+    int sprite; // for earth demons, 0: the template's. 703-705 are kept for fire demons, 706-708 for ice demons, which keep the template's until then
     int hp; // percent of the template's
     int mana; // percent of the template's, 0: no fireballs
+    int armor; // added to the armor value, 20 are one point
     int weapon; // added to the weapon value, 20 are one point
     int speed; // added to the Speed from attributes, instead of the speed skill
     int attack; // percent of the template's, 0: hits like a mage
-    int worth; // kill exp in percent of the demon's level
+    int worth; // kill exp in percent of Astonia 3's for the level
 };
 
 struct demonkind_group {
@@ -51,8 +65,14 @@ const struct demonkind_group *demonkind_pick(int roll);
 // Change raised values (ch.value[1]) of a template demon to those of a kind.
 void demonkind_values(int kind, short *value);
 
-// Kill exp of a demon of this kind that would pay score as 3.5's demon.
-int demonkind_worth(int kind, int score);
+// Kill exp of a demon of this kind and level for a killer of that level.
+int demonkind_exp(int kind, int level, int killer);
+
+// Which of the ten kinds of armor and weapons (armor1q3 ... armor10q3) a demon of this level may carry, as in Astonia 3.
+int demonkind_tier(int level);
+
+// Demon armor comes in three strengths, 1 to 3.
+int demonkind_gear(int level);
 
 // The sprite a client gets for a character or a body lying on the ground.
 int demonkind_look(int sprite, int knows);
@@ -77,6 +97,9 @@ int demonkind_smash(int blow, int level);
 int demonkind_may_backoff(int *from, int now);
 
 // ----- the game's side, demonkind_hook.c -----
+extern int pents_dense; // the switch
+int pents_dense_here(void); // on, and this is a pentagram area
+
 struct demonkind_data { // DRD_DEMONKIND, on the demon
     int kind;
     int smashed; // tick of the last heavy blow
@@ -87,8 +110,14 @@ struct demonkind_data { // DRD_DEMONKIND, on the demon
 void demonkind_make(int cn, int kind); // cn is on the map, with the template's values
 void demonkind_mates(const int *cn, int cnt); // these came together
 int demonkind_of(int cn);
-int demonkind_score(int cn, int score); // demonkind_worth() for a character
+int demonkind_score(int cn, int score, int killer); // kill exp of a character for a killer of that level, 0 nobody; score: what 3.5 pays
 int demonkind_counts(int cn); // does this death count for a mission? One group counts once, with its last demon
 void demonkind_knows(int nr, const unsigned char *data, int len); // EXT_CL_KINDS
+
+// Telemetry, one line a minute in the pentagram areas while demons die: docs/telemetry.md "pents"
+void pentstat_swing(int cn, int co, int dam, int direct); // cn swung at co
+void pentstat_kill(int cn, int killer); // before the exp is given out
+void pentstat_flush(void); // write it now
+void pentstat_tick(void);
 
 #endif

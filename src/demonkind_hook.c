@@ -4,6 +4,7 @@
  * Kinds of pentagram demons: the game's side, see demonkind.h.
  */
 
+#include <string.h>
 #include <zlib.h>
 
 #include "server.h"
@@ -13,13 +14,23 @@
 #undef NEED_PLAYER_STRUCT
 #include "create.h"
 #include "drdata.h"
+#include "drvlib.h"
 #include "sector.h"
+#include "telemetry.h"
+#include "death.h"
 #include "demonkind.h"
+
+int pents_dense = 1; // server.c sets it from the config
+
+int pents_dense_here(void) {
+    return pents_dense && (areaID == 4 || areaID == 7 || areaID == 9);
+}
 
 void demonkind_make(int cn, int kind) {
     struct demonkind_data *dat;
 
     if (kind < DEMONKIND_NONE || kind >= DEMONKINDS) return;
+    if (kind == DEMONKIND_CASTER && !ch[cn].value[1][V_FIRE]) kind = DEMONKIND_ICE;
     if (!(dat = set_data(cn, DRD_DEMONKIND, sizeof(struct demonkind_data)))) return;
     if (dat->kind) return; // the values are changed once
 
@@ -28,7 +39,7 @@ void demonkind_make(int cn, int kind) {
     update_char(cn);
     ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
     ch[cn].mana = ch[cn].value[0][V_MANA] * POWERSCALE;
-    ch[cn].sprite = demonkind_rule[kind].sprite;
+    if (ch[cn].sprite == DEMON_SPRITE && demonkind_rule[kind].sprite) ch[cn].sprite = demonkind_rule[kind].sprite;
     set_sector(ch[cn].x, ch[cn].y);
 }
 
@@ -47,7 +58,7 @@ void demonkind_mates(const int *cn, int cnt) {
 }
 
 static struct demonkind_data *data_of(int cn) {
-    if (ch[cn].flags & CF_PLAYER) return NULL;
+    if (ch[cn].driver != CDR_PENTER) return NULL;
     return get_data(cn, DRD_DEMONKIND, sizeof(struct demonkind_data));
 }
 
@@ -57,8 +68,10 @@ int demonkind_of(int cn) {
     return dat ? dat->kind : DEMONKIND_NONE;
 }
 
-int demonkind_score(int cn, int score) {
-    return demonkind_worth(demonkind_of(cn), score);
+int demonkind_score(int cn, int score, int killer) {
+    int kind = demonkind_of(cn);
+
+    return kind ? demonkind_exp(kind, ch[cn].level, killer) : score;
 }
 
 int demonkind_counts(int cn) {
@@ -79,4 +92,32 @@ void demonkind_knows(int nr, const unsigned char *data, int len) {
 
     player[nr]->knows_kinds = data[0] != 0;
     player_reset_map_cache(nr); // send what is in view again
+}
+
+static struct pentstat {
+    int swings, hits, kills, groups, levels, exp;
+} pents;
+
+void pentstat_swing(int cn, int co, int dam, int direct) {
+    if (ch[co].driver != CDR_PENTER || !(ch[cn].flags & CF_PLAYER)) return;
+    if (direct) pents.swings++;
+    if (dam) pents.hits++;
+}
+
+void pentstat_kill(int cn, int killer) {
+    if (ch[cn].driver != CDR_PENTER || !(ch[killer].flags & CF_PLAYER)) return;
+    pents.kills++;
+    pents.levels += ch[cn].level;
+    pents.exp += kill_score(cn, killer);
+    if (demonkind_counts(cn)) pents.groups++;
+}
+
+void pentstat_flush(void) {
+    if (!pents.kills) return;
+    tel("pents", "dense=%d players=%d kills=%d groups=%d swings=%d hits=%d demon=%d exp=%d", pents_dense, online, pents.kills, pents.groups, pents.swings, pents.hits, pents.levels / pents.kills, pents.exp);
+    memset(&pents, 0, sizeof(pents));
+}
+
+void pentstat_tick(void) {
+    if (ticker % (TICKS * 60) == 0) pentstat_flush();
 }

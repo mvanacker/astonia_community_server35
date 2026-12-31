@@ -10,18 +10,19 @@
 
 // tools/builds/demons.py reads this table and the next: one line per entry
 const struct demonkind_rule demonkind_rule[DEMONKINDS] = {
-    // sprite, hp, mana, weapon, speed, attack, worth
-    {DEMON_SPRITE, 100, 100, 0, 0, 100, 100}, // NONE
-    {700, 33, 0, -200, 170, 100, 28}, // SMALL
-    {701, 147, 0, 0, -100, 100, 195}, // BIG
-    {702, 50, 160, 0, -50, 0, 95}, // CASTER
+    // sprite, hp, mana, armor, weapon, speed, attack, worth; armor -440: none, they all have armor_spell_med
+    {DEMON_SPRITE, 100, 100, 0, 0, 0, 100, 100}, // NONE
+    {700, 40, 0, -440, -200, 170, 100, 100}, // SMALL
+    {701, 147, 0, -440, 0, -100, 100, 300}, // BIG
+    {702, 40, 160, -440, 0, -50, 0, 100}, // CASTER
+    {0, 40, 100, -440, 0, 0, 100, 100}, // ICE
 };
 
 const struct demonkind_group demonkind_group[] = {
-    {40, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL}},
-    {35, {DEMONKIND_BIG, DEMONKIND_NONE, DEMONKIND_NONE}},
-    {15, {DEMONKIND_CASTER, DEMONKIND_NONE, DEMONKIND_NONE}},
-    {10, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_CASTER}},
+    {40, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_NONE, DEMONKIND_NONE}},
+    {25, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_CASTER, DEMONKIND_NONE, DEMONKIND_NONE}},
+    {25, {DEMONKIND_BIG, DEMONKIND_SMALL, DEMONKIND_NONE, DEMONKIND_NONE, DEMONKIND_NONE}},
+    {10, {DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL, DEMONKIND_SMALL}},
 };
 const int demonkind_groups = sizeof(demonkind_group) / sizeof(demonkind_group[0]);
 
@@ -49,21 +50,37 @@ void demonkind_values(int kind, short *value) {
     value[V_MANA] = percent(value[V_MANA], r->mana);
     if (!r->mana) value[V_FIRE] = 0;
     value[V_ATTACK] = percent(value[V_ATTACK], r->attack);
+    value[V_ARMOR] += r->armor;
     value[V_WEAPON] += r->weapon;
     value[V_SPEED] += r->speed;
-    value[V_SPEEDSKILL] = 0;
+    if (kind != DEMONKIND_ICE) value[V_SPEEDSKILL] = 0;
 }
 
-int demonkind_worth(int kind, int score) {
-    if (kind <= DEMONKIND_NONE || kind >= DEMONKINDS || score < 1) return score;
-    return max(1, percent(score, demonkind_rule[kind].worth));
+// percent of the level for a killer 4 levels below the demon to 5 above him, from death.c of Astonia 3
+static const int exp_percent[] = {95, 90, 85, 80, 75, 70, 65, 60, 40, 20};
+
+int demonkind_exp(int kind, int level, int killer) {
+    int diff = killer - level, per;
+
+    if (level < 1 || killer < 1 || diff > 5) return 0;
+    per = diff < -4 ? 100 : exp_percent[diff + 4];
+    if (kind <= DEMONKIND_NONE || kind >= DEMONKINDS) kind = DEMONKIND_NONE;
+    return max(1, percent((level * per + 99) / 100, demonkind_rule[kind].worth));
+}
+
+int demonkind_tier(int level) {
+    return level < 10 ? 1 : min(10, (level - 10) / 7 + 2);
+}
+
+int demonkind_gear(int level) {
+    return 1 + (level > 38) + (level > 70);
 }
 
 int demonkind_is_sprite(int sprite) {
     int n;
 
     for (n = 0; n < DEMONKINDS; n++)
-        if (demonkind_rule[n].sprite == sprite) return 1;
+        if (sprite && demonkind_rule[n].sprite == sprite) return 1;
     return 0;
 }
 

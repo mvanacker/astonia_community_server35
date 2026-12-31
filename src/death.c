@@ -209,6 +209,7 @@ int kill_char(int cn, int co) {
     ch[cn].flags |= CF_DEAD;
 
     if (co && ch[cn].flags) {
+        pentstat_kill(cn, co);
         killshare_award(cn, co);
         give_first_kill(co, cn);
         // a group of small ones counts with its last; only then does somebody in the party use up a turn
@@ -677,7 +678,7 @@ int kill_score(int cn, int cc) {
     // no experience for killing players
     if (ch[cn].flags & CF_PLAYER) return 0;
 
-    return demonkind_score(cn, kill_score_level(ch[cn].level, cc ? ch[cc].level : 0));
+    return demonkind_score(cn, kill_score_level(ch[cn].level, cc ? ch[cc].level : 0), cc ? ch[cc].level : 0);
 }
 
 void delayed_hurt_callback(int cn, int serial, int dam, int armorper, int shieldper) {

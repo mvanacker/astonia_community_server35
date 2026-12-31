@@ -25,6 +25,7 @@
 #include "tool.h"
 #include "log.h"
 #include "ext.h"
+#include "demonkind.h"
 #include "impact.h"
 #include "itemimpact.h"
 
@@ -48,13 +49,17 @@ static void trial_end(void) {
 }
 
 // The numbers the combat code reads, from the values update_char() made.
-static void trial_read(int cn, int has_fists, struct impact_fighter *f) {
+// full: the weapon counts in full, as against the demons of dense pentagrams
+static void trial_read(int cn, int has_fists, int full, struct impact_fighter *f) {
+    int fists;
+
     update_char(cn);
+    fists = has_fists ? fist_weapon_value(cn) : 0; // update_char() leaves it out without CF_PLAYER
 
     f->offense = ch[cn].value[0][V_OFFENSE];
     f->defense = ch[cn].value[0][V_DEFENSE];
     f->surround = get_surround_attack_skill(cn);
-    f->weapon = ch[cn].value[0][V_WEAPON] + (has_fists ? fist_weapon_value(cn) : 0); // update_char() leaves it out without CF_PLAYER
+    f->weapon = ch[cn].value[0][V_WEAPON] + fists - (full ? 0 : weapon_cut(cn, fists));
     f->armor = ch[cn].value[0][V_ARMOR];
     f->speed = ch[cn].value[0][V_SPEED];
     // rage grows by a twentieth of what's missing with every swing, so in
@@ -64,9 +69,9 @@ static void trial_read(int cn, int has_fists, struct impact_fighter *f) {
 }
 
 // The player as they are now.
-static void fighter_now(int cn, struct impact_fighter *f) {
+static void fighter_now(int cn, int full, struct impact_fighter *f) {
     trial_begin(cn);
-    trial_read(cn, 1, f);
+    trial_read(cn, 1, full, f);
     trial_end();
 }
 
@@ -100,7 +105,7 @@ static int wear_position(int cn, int in) {
 
 // The player with in put on at pos (what's there and anything blocking it
 // taken off), or with pos emptied if in is 0.
-static void fighter_with(int cn, int pos, int in, struct impact_fighter *f) {
+static void fighter_with(int cn, int pos, int in, int full, struct impact_fighter *f) {
     int inr;
 
     trial_begin(cn);
@@ -109,7 +114,7 @@ static void fighter_with(int cn, int pos, int in, struct impact_fighter *f) {
     if (in && pos == WN_RHAND && (it[in].flags & IF_WNTWOHANDED)) ch[cn].item[WN_LHAND] = 0; // two hands, no shield
     if (in && pos == WN_LHAND && (inr = ch[cn].item[WN_RHAND]) && (it[inr].flags & IF_WNTWOHANDED)) ch[cn].item[WN_RHAND] = 0; // a shield needs the two-hander gone
 
-    trial_read(cn, 1, f);
+    trial_read(cn, 1, full, f);
     trial_end();
 }
 
@@ -208,7 +213,7 @@ static int monster_model(int cn, int level, struct impact_fighter *f) {
     i2 = scratch_item(cn, 13, equip2_index, equip_value, 4);
     i3 = scratch_item(cn, 14, gear_index, gear_value, 3);
 
-    if (i1 && i2 && i3) trial_read(cn, 0, f);
+    if (i1 && i2 && i3) trial_read(cn, 0, 0, f);
 
     trial_end();
     if (i1) free_item(i1);
@@ -294,7 +299,7 @@ void itemimpact_request(int nr, const unsigned char *data, int len) {
     struct impact_fighter now, new, monster, rival;
     struct impact_result rn, rw;
     unsigned char rows[3 * 18], *p = rows;
-    int cn, slot, tag, in, pos, status = ITEMIMPACT_OK;
+    int cn, slot, tag, in, pos, dense, status = ITEMIMPACT_OK;
 
     if (len < 2 || nr < 1 || nr >= MAXPLAYER || !player[nr]) return;
     cn = player[nr]->cn;
@@ -331,10 +336,11 @@ void itemimpact_request(int nr, const unsigned char *data, int len) {
     }
     if (in && !check_requirements(cn, in)) status = ITEMIMPACT_NOREQ;
 
-    fighter_now(cn, &now);
-    fighter_with(cn, pos, in, &new);
+    dense = pents_dense_here(); // in dense pents the monster is a demon there, without armor
+    fighter_now(cn, dense, &now);
+    fighter_with(cn, pos, in, dense, &new);
     if (!monster_of_level(cn, ch[cn].level, &monster)) return;
-    pvp_model(&now, &rival);
+    if (dense) monster.armor = 0;
 
     impact_duel(&now, &monster, &rn);
     impact_duel(&new, &monster, &rw);
@@ -344,6 +350,11 @@ void itemimpact_request(int nr, const unsigned char *data, int len) {
     impact_pack(&new, &monster, ITEMIMPACT_PACKSIZE, &rw);
     p = put_situation(p, ITEMIMPACT_PACK, ITEMIMPACT_PACKSIZE, &rn, &rw);
 
+    if (dense) {
+        fighter_now(cn, 0, &now);
+        fighter_with(cn, pos, in, 0, &new);
+    }
+    pvp_model(&now, &rival);
     impact_duel(&now, &rival, &rn);
     impact_duel(&new, &rival, &rw);
     p = put_situation(p, ITEMIMPACT_PVP, 1, &rn, &rw);

@@ -102,7 +102,7 @@ def hits_rule(spec, s, notes):
         if m[3][0] == '=': wv, label = int(m[3][1:]), f'weapon value {int(m[3][1:]) / 20:.1f}'
         else:
             st, _ = best_of('str', int(m[3][1:]), None, s.gear_name if s.gear_name in GEAR else 'max')
-            wv = c.held_weapon('twohand', min(100 if int(m[3][1:]) >= ARCH_FROM else 50, 2 * int(m[3][1:]))) + st * 20 // 8
+            wv = combat.weapon_elsewhere(c.held_weapon('twohand', min(100 if int(m[3][1:]) >= ARCH_FROM else 50, 2 * int(m[3][1:])))) + st * 20 // 8
             label = f'two-handed hits, weapon value {wv / 20:.1f} (all-in Strength of level {m[3][1:]}, skill twice the level)'
         hit, per, kindname = (lambda imm: combat.melee_hit_avg(wv, av)), combat.HURT['melee'][2], 'average melee hits'
     else:
@@ -135,7 +135,7 @@ def fighter(b, s):
     d = {n: f.get(V[n], 0) for n in ('hp', 'endurance', 'mana', 'armor', 'weapon', 'offense', 'defense', 'speed', 'rage',
                                      'immunity', 'magicshield', 'fire', 'freeze', 'warcry', 'heal', 'duration',
                                      'meditate', 'regenerate', 'stealth', 'perception')}
-    d.update(level=s.level, flash=f.get(V['lightning'], 0))
+    d.update(level=s.level, held=c.held_weapon(s.weapon, b.r.get(V[s.weapon], 0), f.get(V[s.weapon], 0)), fists=s.weapon == 'hand', flash=f.get(V['lightning'], 0))
     if not b.r.get(V['rage']): d['rage'] = 0
     return d
 

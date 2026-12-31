@@ -41,6 +41,17 @@ int weaponrule_fists(int hand) {
     return max(0, min(90, hand / 2)) * WEAPON_POINT;
 }
 
+// 3.5 had 396 plus the points of Astonia 3, 390 to 402 less the offsets below
+// for the other kinds: a sixth of a point more or less, left out here.
+int weaponrule_elsewhere(int held, int fists) {
+    int old;
+
+    if (held <= 0) return held;
+    old = 396 + held / WEAPON_POINT;
+    if (fists) old = min(held, old);
+    return old + (held - old) * WEAPON_ELSEWHERE / 100;
+}
+
 static int find_mod(const struct item *in, int index) {
     int n;
 

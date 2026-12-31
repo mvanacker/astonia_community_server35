@@ -24,7 +24,7 @@ The search is branch and bound with proof: "proven best" means no other spread o
 ## Assumptions, all editable
 - **Gear** (`--gear`): `max`, the default, fills eleven slots with the highest mods the level may wear, gold enhanced (works at 120%). `typical` (70% of that, quality as found) and `drops` (only the six slots whose items drop with mods) are guesses. Finer: `--slots`, `--strength`, `--eff`, `--item-max`.
 - Items only carry the stat combinations of `special_item.c` (`--any-combo` lifts that). All mods on one item are equal, because orbs raise them together. No potions: they count inside the same 50% cap, so they add nothing on top of maxed gear.
-- Weapons are mithril, of the highest tier the raised weapon skill allows (tier 1 at 1, tier 2 at 10, tier 10 at 90); `hand` fights with bare hands. The search itself doesn't see the steps: to train for the next weapon, demand it, or raise it with `next`.
+- Weapons are mithril, of the highest tier the raised weapon skill allows (tier 1 at 1, tier 2 at 10, tier 10 at 90); `hand` fights with bare hands. A weapon counts in full against dense pents only (`combat.weapon_against`), elsewhere as in 3.5. The search itself doesn't see the steps: to train for the next weapon, demand it, or raise it with `next`.
 - Metal armor is the heaviest of the best quality; `--armor light` trades 4.5 armor for 89 speed points.
 - A character is arch from level 25 on (`--no-arch`), and has the exp of the start of the level (`--exp end`, or a number).
 - `--survive` counts hits that land, without Rage.
@@ -36,21 +36,21 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | Question | Command |
 |---|---|
 | The tables, with the loss at death that costs 15, 45, 60 or 120 minutes | `python exprate.py show` (reads `exprate.json`) |
-| Simulate everything again after a rule change | `python exprate.py run` (about 8 minutes on one core) |
+| Simulate everything again after a rule change | `python exprate.py run` (about 20 minutes on one core) |
 | One case | `python exprate.py one --class warrior --level 50 --style normal --gear max --missions linear` |
 | Another guess | add `--set walk=1.4 --set loot=2` (names in `ASSUME`) |
 | Which guess moves the result most | `python exprate.py sweep --level 50` |
 | 3.5's regeneration (standing) against Astonia 4's (out of combat, walking too, `src/regen.h`) | `python exprate.py regen` (`run`, `show` and `sweep` use 3.5's; `one --regen short` the new one) |
 | Kill exp capped at your own level + 5 | add `--cap 5` |
-| Earth pentagrams with 3.5's one demon against the kinds, and one fight with each group | `python exprate.py kinds --level 25` (about 5 minutes a level) |
+| 3.5's pentagrams against dense ones, with the swings per demon, and one fight with each group | `python exprate.py kinds --level 25` (1 to 5 minutes a level) |
 | New builds | `python exprate_builds.py` (about 30 minutes, writes `pent_builds.json`) |
 
 - **Fight**: ticks as on the server. Demons spend their mana as `fight_driver_attack_enemy()` ranks it (Freeze and Warcry, Heal below half, fire or lightning), then hit. The player swings with Surround Hit, or uses Fire Ring, Fireball or Lightning, Magic Shield, and rests in between. Nobody kites, flees or freezes, so mages fall short above level 70: the averages take only the warrior from 80 on. From 100 on nobody alone survives the demons that still pay, and what is left is missions against lower ones. No clan bonus, professions, or help from others.
 - **Pentagrams**: the real positions and walking distances from the zone files, one demon each, one more when touched, resets and the slow respawn by the timers of `pents.c`, 20 to 33 pentagrams per solve when alone.
 - **Missions**: `linear` is what the server does now (`src/mission.h`): no limit, 400 demons at a time, a demon level within 10 of the character's. `day` is 3.5 (one per game day, which is 2 real hours, at any demon level), `free` the same missions without that limit. Only demons of the exact level count, half of those in an area. `show` also prints the hours to each army rank.
-- **Silver missions** (`minerate.py`, prints its table in seconds): the same builds digging a tunnel in the part of the Mine of their own level. 8 uses per wall, 1.5 steps to the next one, the endurance, silver in 1 wall of 15 (twice the wall's base amount on average), a golem behind 1 of 10 that is fought as above, the same trips to the governor. `MISSION_SILVER` in `src/mission.h` comes from its last column.
+- **Silver missions** (`minerate.py`, prints its table in seconds): the same builds digging a tunnel in the part of the Mine of their own level. 8 uses per wall, 1.5 steps to the next one, the endurance, silver in 1 wall of 15 (twice the wall's base amount on average), a golem behind 1 of 10 that is fought as above, the same trips to the governor. The demon side is dense pents, `--old` 3.5's. `MISSION_SILVER` in `src/mission.h` comes from the last column of `--old`.
 - **Styles**: `prudent` only goes where his Immunity stops the spells, never under half his hp. `normal` takes what pays most without dying, at most 15 potions an hour. `daring` takes the highest demons he survives, 60 potions an hour.
-- **Kinds of earth demons** (docs/pentagram_quest.md): the tables are read from `src/demonkind.c`. Guesses, both in `ASSUME`: a player steps out of 7 in 10 heavy blows (`dodge`), and a caster behind others has a clear line 4 in 10 times (`clear`).
+- **Dense pents** (docs/pentagram_quest.md): `kinds` and the `dense` entries of `exprate.json` play with them, everything else (`one`, `sweep`, `regen`, the tables of `show`) with 3.5's one demon. The tables are read from `src/demonkind.c`. Guesses, both in `ASSUME`: a player steps out of 7 in 10 heavy blows (`dodge`), and a caster behind others has a clear line 4 in 10 times (`clear`).
 - **Builds**: `typical` and `max` gear as above, offense and defense level (warrior) or attack spell and Magic Shield level (mage), with floors for hp, Immunity, mana, Surround Hit and Rage, see `exprate_builds.py`.
 
 ## Files

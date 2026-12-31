@@ -40,7 +40,7 @@ def find(cls, level, gear, kind, seconds, bold=None):
     skill = c.V[s.weapon]
     if b and cls == 'warrior' and b.r[skill] < 90:
         foe = min(demons.demons().values(), key=lambda d: abs(d['level'] - level))
-        pain = lambda x: combat.melee_dps({n: x.f[c.V[n]] for n in ('offense', 'weapon', 'speed')}, foe)
+        pain = lambda x: combat.melee_dps({n: x.f[c.V[n]] for n in ('offense', 'weapon', 'speed')}, foe)  # in full, as in dense pents
         x = builds.solve(s, s.goals(goal), floors, seconds=seconds, raised={skill: (b.r[skill] // 10 + 1) * 10})
         if x and pain(x) > pain(b): b = x
     return b and dict({n: b.f[c.V[n]] for n in KEEP}, fight=b.f[skill], held=c.held_weapon(s.weapon, b.r[skill], b.f[skill]))

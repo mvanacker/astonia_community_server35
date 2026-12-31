@@ -13,6 +13,7 @@
 #include "combat.h"
 #include "balance.h"
 #include "act.h"
+#include "create.h"
 #include "ext.h"
 #include "intent.h"
 #include "intent_hook.h"
@@ -44,7 +45,7 @@ static int estimate_damage(int cn, int co, int kind) {
 
     switch (kind) {
     case INTENT_MELEE:
-        dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], MELEE_AVG_ROLL) / ATTACK_DIV;
+        dam = combat_hit_damage(weapon_against(cn, co), MELEE_AVG_ROLL) / ATTACK_DIV;
         dam = combat_after_armor(dam, ch[co].value[0][V_ARMOR], ATTACK_DIV, 75);
         break;
     case INTENT_SMASH:

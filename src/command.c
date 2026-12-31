@@ -9,6 +9,7 @@
 
 #include "server.h"
 #include "botcheck.h"
+#include "demonkind.h"
 #include "recovery.h"
 #include "talk.h"
 #include "log.h"
@@ -2248,6 +2249,18 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
 
     if ((len = cmdcmp(ptr, "suspects", 8)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
         botcheck_list(cn);
+        return 1;
+    }
+
+    // the switch for dense pentagrams, for this area until the server restarts
+    if ((len = cmdcmp(ptr, "pents", 5)) && (ch[cn].flags & CF_GOD)) {
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+
+        pentstat_flush(); // the telemetry of the two doesn't mix
+        if (!strncasecmp(ptr, "dense", 5)) pents_dense = 1;
+        else if (!strncasecmp(ptr, "old", 3)) pents_dense = 0;
+        log_char(cn, LOG_SYSTEM, 0, "Pentagrams here are %s. Change with /pents dense or /pents old, the demons follow within 7 seconds.", pents_dense ? "dense" : "old");
         return 1;
     }
 

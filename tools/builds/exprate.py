@@ -6,7 +6,7 @@
     python exprate.py one --class warrior --level 50 --style normal [--gear max] [--set walk=2 ...]
     python exprate.py sweep --level 50    # which assumption moves the result most
     python exprate.py regen               # 3.5's regeneration, standing, against Astonia 4's, out of combat
-    python exprate.py kinds               # earth pentagrams: 3.5's demon against the kinds of src/demonkind.c
+    python exprate.py kinds               # 3.5's pentagrams against dense ones, the groups of src/demonkind.c
 
 Everything here is a model. The rules are the server's (each function names its source), how a player behaves is
 a guess, listed in ASSUME."""
@@ -116,6 +116,7 @@ class Player:
         self.surround = k.surround_skill(stats['fight'], stats.get('surround', 0))
         self.fslow = self.wslow = (0, 0, 0)  # until, speed, attributes
         self.potion, self.drunk = 0, 0
+        self.acts = 0
         self.calm = 99.0  # seconds since the last fight
         self.rage, self.bolt = 0.0, stats.get('lightning', 0) > stats.get('fire', 0)
 
@@ -194,7 +195,7 @@ def hit(weapon, roll, armor): return k.melee_hit_raw(weapon, roll, armor) / 1000
 def call(rng, pent, kinds=True):
     """The demons one pentagram calls. pents.c pent_driver"""
     nr, group = pent * 2 + rng.randrange(2), [0]
-    if kinds and pm.area_of(pent) == 4: group = rng.choices([g for _, g in dm.kinds()[1]], [w for w, _ in dm.kinds()[1]])[0]
+    if kinds: group = rng.choices([g for _, g in dm.kinds()[1]], [w for w, _ in dm.kinds()[1]])[0]
     return [dm.demons(kind)[nr] for kind in group]
 
 
@@ -280,7 +281,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4):
             for n, d in enumerate([aim] + [x for x in close if x is not aim][:3]):
                 off = (s['offense'] if not n else p.surround) + skill
                 if n and not s.get('surround'): break
-                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(s['weapon'], roll(), d.s['armor'])
+                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
         elif pact == 'ring':
             for d in close: d.hp -= k.fireball_hit(s['fire'], d.s['immunity'], d.s['armor'], True)
             pblock = now + TICKS
@@ -307,11 +308,12 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4):
                 pact, base = ('ring' if close else 'ball'), 12
                 p.mana -= 6
                 aim = foes[0]
-        if not pact and foes and not close and all(d.near == FAR for d in foes) and not (p.cls == 'mage' and not p.bolt and p.mana >= 6):
+        if not pact and foes and not close and all(d.near >= FAR for d in foes) and not (p.cls == 'mage' and not p.bolt and p.mana >= 6):
             foes[0].near = now + 7 * walk + dm.kinds()[2]['CASTER_BACKOFF'] * 2 // 3  # nobody else left: runs the caster down
         if not pact and close:
             pact, base = 'hit', 12
             aim = aim if aim in close else close[0]
+        p.acts += pact is not None
         pnext = now + (ticks(speed, p.fast(0.5 if pact == 'hit' else 0.25), base) if pact else 3)
     return now / TICKS
 
@@ -322,19 +324,20 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
     limit, he picks the length and a demon level near his own) or None. moving: hp and mana also
     come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5.
-    kinds: the earth pentagrams call the groups of demonkind.c, False: one demon each as in 3.5. Returns totals and the exp per hour of each source."""
+    kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
     stats = {'speed': 0, 'offense': 0, **stats}
     a.update(assume or {})
     st, rng = STYLES[style], random.Random(seed * 1000 + level)
     p, dist = Player(cls, stats, rng), pm.distances(pent)
     p.potion = a['potion'] if st['potions'] else 0
+    refill = 1 - 1 / dm.kinds()[2]['DENSE_REFILL' if kinds else 'CLASSIC_REFILL']
     n, total = len(dist), sum(len(x) for x in pm.area(pm.area_of(pent))[1].values())
     touch = may_touch(level, pent)
     guard, state, color = [call(rng, pent, kinds) for _ in range(n)], [0] * n, [rng.randint(1, 3) for _ in range(n)]  # state 1 active, 2 waits for reset
     purse, want, active, done = Purse(rng), solve_count(rng, a['online'], total), 0, 0
     t, solved_at, area_at, at, end = 0.0, -999, -999, 0, hours * 3600
-    r = dict(kills=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
+    r = dict(kills=0, demons=0, acts=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
              walk=0.0, wait=0.0, trip=0.0, uncapped=0)
     low, mission, day_solved, trip_due = [], None, -1, True
     if missions == 'linear' and not mission_level:
@@ -352,7 +355,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
                 if t - solved_at > 60 or t - area_at > 60 > t - solved_at or rng.random() > 0.9 ** calls:
                     state[i] = 0
                     guard[i] = guard[i] or call(rng, pent, kinds)
-            elif not state[i] and not guard[i] and rng.random() > (34 / 35) ** calls: guard[i] = call(rng, pent, kinds)
+            elif not state[i] and not guard[i] and rng.random() > refill ** calls: guard[i] = call(rng, pent, kinds)
 
     def breathe():
         sec = p.rest(st['rest'], moving)
@@ -366,6 +369,8 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         foes.sort(key=lambda d: d.near)
         sec = fight(p, foes, rng, a['dodge'], a['clear']) + a['loot'] * (len(groups) + 0.3 * (len(foes) - len(groups)))
         r['fight'] += sec
+        r['acts'] += p.acts  # swings, spells and shields
+        p.acts = 0
         p.calm = -1e9  # nothing during the fight
         advance(sec)
         p.calm = a['loot']  # the last one is looted in peace
@@ -374,9 +379,10 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             r['deaths'] += 1
             p.hp = 0
             return
-        for d in foes: r['exp_kill'] += dm.worth(d.kind, kill_exp(d.level, level, cap))
+        for d in foes: r['exp_kill'] += dm.kill_exp(d.kind, d.level, level) if d.kind else kill_exp(d.level, level, cap)
         for g, _ in groups:
             r['kills'] += 1  # a group counts as one
+            r['demons'] += len(g)
             if mission and g[0]['level'] == mission[1]:  # death.c check_military_solve: that exact level, whatever your own is
                 mission[0] -= 1
 
@@ -494,7 +500,7 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
 def ceiling(level, pent, missions='linear'):
     """Kills and exp per hour of somebody who kills everything with one blow and never needs rest: what walking,
     touching and respawns allow."""
-    s = dict(hp=9999, mana=0, endurance=9999, offense=9999, defense=9999, weapon=99999, armor=9999, speed=200, surround=9999, fight=9999, immunity=9999)
+    s = dict(hp=9999, mana=0, endurance=9999, offense=9999, defense=9999, weapon=99999, held=0, armor=9999, speed=200, surround=9999, fight=9999, immunity=9999)
     return simulate('warrior', s, level, pent, 'normal', 8.0, missions, 1, dict(loot=0.3, active=1.0))
 
 
@@ -517,6 +523,7 @@ def run(levels, out):
                         r['linear'] = best(cls, level, style, gear, 'linear') or r['linear']
                     r['cap5'] = more(missions='day', cap=5)['exp']
                     r['build'] = stats
+                    r['dense'] = best(cls, level, style, gear, 'linear', moving='short', kinds=True)  # the server as it is now
                 data.append(dict(cls=cls, level=level, style=style, gear=gear, r=r))
                 print(cls, level, style, gear, r and (r['demon'], round(r['exp']), round(r['free']['exp']), round(r['linear']['exp'])), flush=True)
         json.dump(data, open(out, 'w'))
@@ -650,7 +657,7 @@ def compare(levels, style, gear):
 
 
 def compare_kinds(levels, style, gear):
-    """Exp per hour in the earth pentagrams with 3.5's demon and with the kinds, both with Astonia 4's regeneration and missions. Both may use every place best() finds under
+    """Exp per hour with 3.5's one demon per pentagram and with dense pents, both with Astonia 4's regeneration and missions. Both may use every place best() finds under
     either rule; the average of 24 stretches of 8 hours decides, so chance doesn't look like a change. Then one group each."""
     n = lambda v: f'{v:,.0f}'
     rows, fights = [], []
@@ -662,22 +669,26 @@ def compare_kinds(levels, style, gear):
                 runs = []
                 for kind, pent in places:
                     v = [simulate(cls, BUILDS[f'{cls} {level} {gear} {kind}'], level, pent, style, missions='linear', seed=x, moving='short', kinds=m) for x in range(1, 25)]
-                    runs.append(dict({x: sum(r[x] for r in v) / len(v) for x in ('exp', 'demon', 'deaths', 'kills')}, build=kind))
+                    runs.append(dict({x: sum(r[x] for r in v) / len(v) for x in ('exp', 'demon', 'deaths', 'kills', 'demons', 'acts', 'points')}, build=kind))
                 return max(runs, key=lambda r: r['exp'])
-            old, new = top(False), top(True)
+            old, new = (top(m) if places else None for m in (False, True))
+            if not places:
+                rows.append([level, cls] + ['-'] * 13)
+                continue
             rows.append([level, cls, round(old['demon']), n(old['exp']), round(new['demon']), n(new['exp']), f"{(new['exp'] / old['exp'] - 1) * 100:+.0f}%",
-                         f"{old['kills']:.0f}", f"{new['kills']:.0f}", f"{old['deaths']:.2f}", f"{new['deaths']:.2f}"])
-            stats, nr = {'speed': 0, 'offense': 0, **BUILDS[f'{cls} {level} {gear} {old["build"]}']}, min(level, 38) - 5
+                         f"{old['kills']:.0f}", f"{new['kills']:.0f}", f"{new['demons']:.0f}", f"{old['acts'] / old['demons']:.1f}", f"{new['acts'] / new['demons']:.1f}",
+                         f"{old['points']:.0f}", f"{new['points']:.0f}", f"{old['deaths']:.2f}", f"{new['deaths']:.2f}"])
+            stats, nr = {'speed': 0, 'offense': 0, **BUILDS[f'{cls} {level} {gear} {old["build"]}']}, min(level, 102) - 5
             for g in [[0]] + [x for _, x in dm.kinds()[1]]:
-                sec, lost, exp = [], [], sum(dm.worth(x, nr + 5) for x in g)
+                sec, lost, exp = [], [], sum(dm.kill_exp(x, nr + 5, level) if x else nr + 5 for x in g)
                 for seed in range(400):
                     rng = random.Random(seed)
                     p, foes = Player(cls, stats, rng), [dm.demons(x)[nr] for x in g]
                     sec.append(fight(p, sorted((Demon(x, approach(x, 6), nr + 5) for x in foes), key=lambda d: d.near), rng))
                     lost.append(p.maxhp - p.hp + p.maxshield - p.shield)
                 t = sum(sec) / len(sec)
-                fights.append([level, cls, nr + 5, '+'.join(('old', 'small', 'big', 'caster')[x] for x in g), f'{t:.1f}', f'{sum(lost) / len(lost):.1f}', f'{p.maxhp + p.maxshield:.0f}', exp, f'{exp / t:.2f}'])
-    table('level|class|demon|3.5|demon|kinds|change|groups/h|then|deaths/h|then'.split('|'), rows)
+                fights.append([level, cls, nr + 5, '+'.join(('old', 'small', 'big', 'caster', 'caster')[x] for x in g), f'{t:.1f}', f'{sum(lost) / len(lost):.1f}', f'{p.maxhp + p.maxshield:.0f}', exp, f'{exp / t:.2f}'])
+    table('level|class|demon|3.5|demon|dense|change|kills/h|groups/h|demons/h|acts per demon|then|points/h|then|deaths/h|then'.split('|'), rows)
     print('One group, from 6 steps away, full hp and mana, nobody else near')
     table('level|class|demon|group|seconds|hp lost|of|exp|exp/s'.split('|'), fights)
 
@@ -715,7 +726,7 @@ def main():
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
     elif a.cmd == 'regen': compare([a.level] if a.level else (10, 25, 50, 70, 90), a.style, a.gear)
-    elif a.cmd == 'kinds': compare_kinds([a.level] if a.level else (10, 25, 40), a.style, a.gear)
+    elif a.cmd == 'kinds': compare_kinds([a.level] if a.level else LEVELS[:-3], a.style, a.gear)
     elif not a.level: ap.error('--level is needed')
     else: (one if a.cmd == 'one' else sweep)(a)
 

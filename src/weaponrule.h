@@ -26,6 +26,16 @@ int weaponrule_need(const struct item *in, int *place);
 // V_WEAPON of a player without a weapon, from the total of Hand to Hand
 int weaponrule_fists(int hand);
 
+// Outside the dense pentagrams (demonkind.h) monsters and players have the
+// life and armor of 3.5, made for weapons of 20 to 25 points. So there a
+// weapon counts as much as in 3.5, plus this share of the difference, in
+// percent. 0: fights there are 3.5's, 100: Astonia 3's weapons in full.
+#define WEAPON_ELSEWHERE 0
+
+// What held (V_WEAPON units of the weapon in the hand) counts there. fists:
+// it is what bare hands do, which in 3.5 was nothing.
+int weaponrule_elsewhere(int held, int fists);
+
 // Give a weapon made under the 3.5 rules its Astonia 3 value and requirement.
 // Only the weapon value and the Defense penalty change. Calling it again
 // does nothing. Returns 1 if the item was changed.

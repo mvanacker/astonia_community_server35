@@ -22,6 +22,8 @@
 #include "skill.h"
 #include "do.h"
 #include "demonkind.h"
+#include "item_id.h"
+#include "telemetry.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -313,6 +315,95 @@ void pentenhance_char(int cn) {
     }
 }
 
+#define SPAWN_RADIUS 3 // tiles around the pentagram
+
+static int player_next_to(int x, int y) {
+    int dx, dy, co;
+
+    for (dy = -1; dy <= 1; dy++) {
+        for (dx = -1; dx <= 1; dx++) {
+            if (x + dx < 1 || x + dx >= MAXMAP || y + dy < 1 || y + dy >= MAXMAP) continue;
+            if ((co = map[x + dx + (y + dy) * MAXMAP].ch) && (ch[co].flags & CF_PLAYER)) return 1;
+        }
+    }
+    return 0;
+}
+
+// Put a demon of a group on the free tile closest to the pentagram that can be
+// reached from it on foot, so nobody comes behind a wall or a closed door, and
+// not beside a player if there is another. Never on an occupied tile.
+static int pent_place(int in, int co) {
+    static const int step[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+    int queue[(SPAWN_RADIUS * 2 + 1) * (SPAWN_RADIUS * 2 + 1)];
+    unsigned char seen[SPAWN_RADIUS * 2 + 1][SPAWN_RADIUS * 2 + 1];
+    int cnt = 0, n, d, x, y, dx, dy, m, beside;
+
+    memset(seen, 0, sizeof(seen));
+    seen[SPAWN_RADIUS][SPAWN_RADIUS] = 1;
+    queue[cnt++] = it[in].x + it[in].y * MAXMAP;
+
+    for (n = 0; n < cnt; n++) {
+        for (d = 0; d < 4; d++) {
+            if (!n && d > 1 && (it[in].flags & IF_FRONTWALL)) continue; // what is behind it is behind the wall
+            x = queue[n] % MAXMAP + step[d][0];
+            y = queue[n] / MAXMAP + step[d][1];
+            dx = x - it[in].x + SPAWN_RADIUS;
+            dy = y - it[in].y + SPAWN_RADIUS;
+            if (dx < 0 || dx > SPAWN_RADIUS * 2 || dy < 0 || dy > SPAWN_RADIUS * 2 || seen[dy][dx]) continue;
+            if (x < 1 || x >= MAXMAP || y < 1 || y >= MAXMAP) continue;
+            seen[dy][dx] = 1;
+
+            m = x + y * MAXMAP;
+            if (map[m].flags & MF_MOVEBLOCK) continue;
+            if ((map[m].flags & MF_TMOVEBLOCK) && !map[m].ch) continue; // a door, or somebody about to step there
+            queue[cnt++] = m;
+        }
+    }
+
+    for (beside = 0; beside < 2; beside++) {
+        for (n = 0; n < cnt; n++) {
+            x = queue[n] % MAXMAP;
+            y = queue[n] / MAXMAP;
+            if (player_next_to(x, y) != beside) continue;
+            if (set_char(co, x, y, 0)) return 1;
+        }
+    }
+    return 0;
+}
+
+// Demon armor of Astonia 3, looks more than protection (zones/generic/demonskin.itm).
+static int pent_gear(int level) {
+    static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "cape", "cape", "boots", "boots"};
+    char name[80];
+
+    snprintf(name, sizeof(name), "demon_%s%d", piece[RANDOM(ARRAYSIZE(piece))], demonkind_gear(level));
+    return create_item(name);
+}
+
+// The demon that carries what the template drops: one magic item in
+// DENSE_ANYSLOT is of any slot, and now and then there is demon armor.
+static void pent_loot(int co) {
+    int n, in, new;
+
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (!(in = ch[co].item[n]) || it[in].ID != IID_GENERIC_SPECIAL) continue;
+        if (!RANDOM(DENSE_ANYSLOT) && (new = create_special_item_any(demonkind_tier(ch[co].level), 10000))) {
+            remove_item_char(in);
+            destroy_item(in);
+            ch[co].item[n] = in = new;
+            it[in].carried = co;
+        }
+        tel("pentitem", "demon=%d gear=0 item=\"%s\"", ch[co].level, it[in].name);
+    }
+
+    if (RANDOM(DENSE_GEAR)) return;
+    for (n = 30; n < INVENTORYSIZE && ch[co].item[n]; n++);
+    if (n == INVENTORYSIZE || !(in = pent_gear(ch[co].level))) return;
+    ch[co].item[n] = in;
+    it[in].carried = co;
+    tel("pentitem", "demon=%d gear=1 item=\"%s\"", ch[co].level, it[in].name);
+}
+
 // Call demon penter<nr> to a pentagram. Only the first of a group carries what
 // the template drops, so a group drops as much as one demon. Returns 0 if
 // there is no room.
@@ -325,7 +416,7 @@ static int pent_spawn(int in, int nr, int kind, int others) {
     if (!co) return 0;
     ch[co].flags &= ~CF_RESPAWN;
 
-    if (!item_drop_char(in, co)) {
+    if (!(kind ? pent_place(in, co) : item_drop_char(in, co))) {
         destroy_char(co);
         return 0;
     }
@@ -339,7 +430,7 @@ static int pent_spawn(int in, int nr, int kind, int others) {
             remove_item_char(it_nr);
             destroy_item(it_nr);
         }
-    }
+    } else if (kind) pent_loot(co);
 
     update_char(co);
 
@@ -358,10 +449,57 @@ static int pent_spawn(int in, int nr, int kind, int others) {
     return co;
 }
 
+#define PENT_DENSE 26 // drdata: these demons came by the rules of dense pents
+
+// The demon in place n of a pentagram's last group, 0 if he is gone.
+static int pent_demon(int in, int n) {
+    int co = *(unsigned short *)(it[in].drdata + 6 + n * 4);
+    int ser = *(unsigned short *)(it[in].drdata + 8 + n * 4);
+
+    return co && ch[co].flags && (unsigned short)ch[co].serial == (unsigned short)ser ? co : 0;
+}
+
+// Call one demon, or one group (demonkind.c) in dense pents.
+static void pent_call(int in, int level) {
+    const struct demonkind_group *group = NULL;
+    int came[DEMONKIND_GROUP], n, nr, co, cnt = 0;
+
+    if (pents_dense_here()) {
+        if (used_chars + DEMONKIND_GROUP + DENSE_RESERVE > MAXCHARS) return; // tries again
+        group = demonkind_pick(RANDOM(100));
+    }
+
+    it[in].drdata[PENT_DENSE] = group != NULL;
+    nr = level * 2 + RANDOM(2);
+    for (n = 0; n < (group ? DEMONKIND_GROUP : 1); n++) {
+        if (group && group->kind[n] == DEMONKIND_NONE) continue;
+        if (!(co = pent_spawn(in, nr, group ? group->kind[n] : DEMONKIND_NONE, cnt))) break;
+
+        *(unsigned short *)(it[in].drdata + 6 + cnt * 4) = co;
+        *(unsigned short *)(it[in].drdata + 8 + cnt * 4) = ch[co].serial;
+        came[cnt++] = co;
+    }
+    if (group) demonkind_mates(came, cnt);
+}
+
+// After the switch was turned the demons of the other rules leave, and new
+// ones come in their place. Returns 1 if that happened.
+static int pent_switch(int in, int level) {
+    int n, co, cnt = 0;
+
+    if (it[in].drdata[PENT_DENSE] == pents_dense_here()) return 0;
+    for (n = 0; n < DEMONKIND_GROUP; n++) {
+        if (!(co = pent_demon(in, n))) continue;
+        remove_destroy_char(co);
+        cnt++;
+    }
+    if (!cnt) return 0;
+    pent_call(in, level);
+    return 1;
+}
+
 void pent_driver(int in, int cn) {
-    int co, ser, level, n, status, color, cnt = 0, nr, areastatus;
-    int came[DEMONKIND_GROUP];
-    const struct demonkind_group *group;
+    int level, n, status, color, cnt = 0, areastatus;
 
     if (!init_done) {
         pent_init();
@@ -414,6 +552,7 @@ void pent_driver(int in, int cn) {
         } else return;
     } else { // if (!cn) ...
         call_item(it[in].driver, in, 0, ticker + RANDOM(TICKS * 5) + TICKS * 2);
+        if (pent_switch(in, level)) return;
         if (status && status != solve_ser) { // pent is active, but quest has been solved
             if (ticker - lastsolve > TICKS * 60 || !RANDOM(10)) {
                 status = *(unsigned char *)(it[in].drdata + 1) = *(unsigned char *)(it[in].drdata + 4) = 0; // mark pent non-active
@@ -433,7 +572,7 @@ void pent_driver(int in, int cn) {
                 cnt = 1; // spawn on reset
             } else return;
         } else if (!status) { // pent is not active, but quest has not been solved
-            if (!RANDOM(35)) cnt = 1; // spawn on normal timer call
+            if (!RANDOM(pents_dense_here() ? DENSE_REFILL : CLASSIC_REFILL)) cnt = 1; // spawn on normal timer call
             else return;
         } else return;
     }
@@ -441,24 +580,10 @@ void pent_driver(int in, int cn) {
     if (!cnt) return; // sanity check
 
     // one group at a time: the next one comes when all of the last are gone
-    for (n = 0; n < DEMONKIND_GROUP; n++) {
-        co = *(unsigned short *)(it[in].drdata + 6 + n * 4);
-        ser = *(unsigned short *)(it[in].drdata + 8 + n * 4);
-        if (co && ch[co].flags && (unsigned short)ch[co].serial == (unsigned short)ser) return;
-    }
+    for (n = 0; n < DEMONKIND_GROUP; n++)
+        if (pent_demon(in, n)) return;
 
-    // earth pentagrams call the kinds of demonkind.c, the others one demon as in 3.5
-    group = areaID == 4 ? demonkind_pick(RANDOM(100)) : NULL;
-    nr = level * 2 + RANDOM(2);
-    for (n = cnt = 0; n < (group ? DEMONKIND_GROUP : 1); n++) {
-        if (group && group->kind[n] == DEMONKIND_NONE) continue;
-        if (!(co = pent_spawn(in, nr, group ? group->kind[n] : DEMONKIND_NONE, cnt))) break;
-
-        *(unsigned short *)(it[in].drdata + 6 + cnt * 4) = co;
-        *(unsigned short *)(it[in].drdata + 8 + cnt * 4) = ch[co].serial;
-        came[cnt++] = co;
-    }
-    if (group) demonkind_mates(came, cnt);
+    pent_call(in, level);
 }
 
 void pentboss_door_driver(int in, int cn) {
@@ -556,7 +681,7 @@ static int penter_kind(int cn) {
 
     if (!(dat = get_data(cn, DRD_DEMONKIND, sizeof(struct demonkind_data)))) {
         // those the map places, one of each level
-        if (areaID == 4) demonkind_make(cn, RANDOM(2) ? DEMONKIND_BIG : DEMONKIND_CASTER);
+        if (pents_dense_here()) demonkind_make(cn, RANDOM(2) ? DEMONKIND_BIG : DEMONKIND_CASTER);
         return 0;
     }
     if (dat->kind != DEMONKIND_BIG && dat->kind != DEMONKIND_CASTER) return 0;

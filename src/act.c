@@ -396,7 +396,7 @@ static int sub_attack(int cn, int co, int offense, int defense, int position, in
     // (and hits) can't run long while the odds per swing stay the same
     if (!hit_luck) hit_luck = xcalloc(sizeof(struct luck_bag) * MAXCHARS, IM_BASE);
     if ((tmp = luck_d100(&hit_luck[cn], luck_rand)) < chance) {
-        dam = combat_hit_damage(ch[cn].value[0][V_WEAPON], die(3, 6));
+        dam = combat_hit_damage(weapon_against(cn, co), die(3, 6));
         if (direct) sound_area(ch[cn].x, ch[cn].y, 7);
     } else {
         dam = 0;
@@ -415,6 +415,7 @@ static int sub_attack(int cn, int co, int offense, int defense, int position, in
                         chance,
                         dam / 1000.0);
 
+    pentstat_swing(cn, co, dam, direct);
     hurt(co, dam / ATTACK_DIV, cn, ATTACK_DIV, 75, 90);
 
     return dam;
