@@ -299,6 +299,14 @@ static int empty_pack(int co) {
     return cnt;
 }
 
+// a piece, without waiting for the 1 in DENSE_GEAR
+static int pent_gear(int level) {
+    int in;
+
+    while (!(in = demonkind_armor(level)));
+    return in;
+}
+
 static void drops(void) {
     static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "cape", "boots"};
     static const char *const weapon[] = {"sword", "twohanded", "dagger", "staff"}, *const metal[] = {"sleeves", "leggings", "helmet", "armor"};
