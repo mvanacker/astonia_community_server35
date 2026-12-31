@@ -1847,7 +1847,14 @@ def death():
     What he has less must be what the deathloss line of the telemetry says."""
     if not os.environ.get("SMOKE_LOG_CMD"):
         return
-    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    lines = []  # he wakes up in another area, and the client forgets its text and exp on the way
+
+    def note(line):
+        lines.append(line)
+        log(line)
+
+    died = lambda: any("Thou died" in line for line in lines)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=note)
     g.connect(timeout=30)
     g.pump(1.0)
     heard = lambda what: any(what in t for t in g.text)
@@ -1860,24 +1867,24 @@ def death():
         g.say("/setskill Godtest %s 10" % skill)
         g.pump(0.1)
 
-    spots, end, n, had = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30)], time.time() + 180, 0, g.exp
-    g.text.clear()
-    while not heard("Thou died") and time.time() < end:
+    spots, end, n, had = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30)], time.time() + 180, 0, 0
+    lines.clear()
+    while not died() and time.time() < end:
         x, y = spots[n % len(spots)]
         n += 1
         g.say("/goto %d %d 7" % (x, y))
-        g.wait_for(lambda: heard("Thou died") or (abs(g.x - x) + abs(g.y - y) <= 8 and g.login_done), 30)
+        g.wait_for(lambda: died() or (abs(g.x - x) + abs(g.y - y) <= 8 and g.login_done), 30)
         g.say("/saves 0")  # a new level brings one
         g.use(x, y)
         stay = time.time() + 15
-        while not heard("Thou died") and time.time() < stay:
-            had = g.exp  # he may slay somebody first
+        while not died() and time.time() < stay:
+            had = max(had, g.exp)  # he may slay somebody first
             g.pump(0.1)
-    if check(heard("Thou died and lost some experience points"), "dies in the pentagrams and loses experience (%r)" % g.text[-3:]):
-        g.wait_for(lambda: g.exp < had, 10)
+    if check(any("Thou died and lost some experience points" in line for line in lines), "dies in the pentagrams and loses experience (%r)" % lines[-3:]):
+        g.wait_for(lambda: g.login_done and 0 < g.exp < had, 30)
         g.pump(1.0)
-        lines = subprocess.run(os.environ["SMOKE_LOG_CMD"].split(), check=True, capture_output=True, text=True, errors="replace").stdout
-        told = [dict(kv.split("=", 1) for kv in line.split(" ev=deathloss ")[1].split()) for line in lines.splitlines() if " ev=deathloss " in line]
+        server = subprocess.run(os.environ["SMOKE_LOG_CMD"].split(), check=True, capture_output=True, text=True, errors="replace").stdout
+        told = [dict(kv.split("=", 1) for kv in line.split(" ev=deathloss ")[1].split()) for line in server.splitlines() if " ev=deathloss " in line]
         print("    the telemetry of his death: %r" % told)
         check(told and int(told[-1]["loss"]) == had - g.exp > 0, "as much as the telemetry says (%d -> %d)" % (had, g.exp))
         check(told and float(told[-1]["mins"]) > 0 and int(told[-1]["lvl"]) >= 10, "with his level and the minutes it costs him")
