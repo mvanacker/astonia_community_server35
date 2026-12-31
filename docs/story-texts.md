@@ -1,0 +1,201 @@
+# Story texts
+
+Every line of text we wrote ourselves, with place and speaker, so it can be read and changed in one go. The original game's text is not in here. To change a line: change it here and in the file named with it; `tests/unit/story_texts_test.py` fails while the two differ. `%s` is the player's name.
+
+## Clues between the regions
+
+Three threads run through the regions: who wakes the dead (**skulls**), who may rule (**seal**) and where the demons come from (**gates**). A region answers one question and raises one. Each clue is one line, said when that person's own story is over; players who finished it long ago hear it on their next visit. Nobody explains the whole. Three things stay open and no line may answer them: who broke the seal, whether Ishtar still appears, and how it ends.
+
+### The skulls
+
+**Cameron: Gwendylon**, after the fourth skull, before "I do not have any more work" (src/cameron.c)
+
+> One thing troubles me, %s. There is a number chalked inside the last skull, in a merchant's hand: two hundred and eleven. One does not number four skulls.
+
+- Answers: Where did Moakin get his skulls? They were delivered.
+- Raises: Who delivers skulls by the hundred?
+- Checked against: `BOOK_LOISAN1` in src/book.c (Moakin made his skulls from ones Loisan showed him), Gwendylon's own lines in src/cameron.c
+
+**Below Aston: Imperial Commander**, after the smugglers' leader is dead (src/below_aston2.c)
+
+> One more thing, %s. The last page of that book is a delivery list: skulls, numbered, by the crate. The last crate went to Brannington. It doesn't say who paid.
+
+- Answers: Who moves the skulls? The smugglers.
+- Raises: Who paid, and what does Brannington want with them?
+- Checked against: the commander's lines about the contraband book in src/below_aston2.c
+
+**Brannington: Spirit in the crypt**, after the relic is back (src/brannington.c)
+
+> I watched the Necromancer from down here. He read one letter again and again, and it was short: 'Do as Moakin did. The skulls are paid for.' There was no name on it.
+
+- Answers: Who got the skulls, and who taught him?
+- Raises: Who writes the letters? (Not answered on purpose.)
+- Checked against: the spirit's lines in src/brannington.c (he watches "from below here"), Moakin in src/book.c
+
+### The seal
+
+**Exkordon: two library books, 4 and 11 below**, the bookcases of the library (src/exkordon.c)
+
+- Answers: What is the emperor's plaque? Every emperor signs it before he is crowned.
+- Raises: What does he sign?
+- Checked against: Kelly on the plaque in src/aston.c, plaque in zones/36/Caligar_Palace.itm
+
+**Nomad plains: Kir Laas, in the monastery**, after Sarkilar's letter (src/nomad.c)
+
+> She promises him land that only an emperor could give, as if she knew that there is none. I wonder who carries the news to her.
+
+- Answers: What was Sarkilar promised, and by whom?
+- Raises: How does Islena know that the throne is empty?
+- Checked against: `BOOK_EVILKIR` in src/book.c (the letter, signed Islena)
+
+**Caligar: Homden**, after his story about his brothers (src/caligar.c)
+
+> You wonder what they need the plaque for? Grendom always says that a dead man forgets his name, but not his signature. I never found out what he meant by it.
+
+- Answers: Why do the Carmin need the plaque to raise the emperor? Because of his signature.
+- Raises: What does a signature bind a dead man to?
+- Checked against: Homden's and Glori's lines in src/caligar.c, Grendom Carmin in src/aston.c
+
+**Aston: Kelly**, after the plaque is back (src/aston.c)
+
+> I always took this plaque for a list of names, %s. But there is writing above the first one, in letters I cannot read. This is no list. They all signed something.
+
+- Answers: What did the emperors put their names to? A text, not a list.
+- Raises: What does it say, and who can read it?
+- Checked against: Kelly's lines in src/aston.c; letters nobody can read: `SIGN_EDEMON1` in src/book.c
+
+### The gates
+
+**Swamp: Clara**, after the swamp beast is dead (src/swamp.c)
+
+> One thing is still on my mind, %s. When the first beasts came out of the swamp, they were not hunting. They were running. I would like to know from what.
+
+- Answers: Why did the beasts leave the swamp? They fled.
+- Raises: From what?
+- Checked against: Clara's lines in src/swamp.c, `BOOK_SWAMP` in src/book.c
+
+**Forest: Hermit**, after the spider queen is dead, right after "I know not why these demons have come" (src/forest.c)
+
+> All I can tell thee is that their tracks begin in the middle of a clearing, as if somebody had opened a door there. I found no door.
+
+- Answers: Where did the demons come from? Out of nothing, in a clearing.
+- Raises: Who opened a door there?
+- Checked against: the hermit's lines in src/forest.c
+
+**Arkhata: Jada**, when she has the Darkness Blade (src/arkhata.c)
+
+> Strange. Thou hast carried it all the way up here and not cut thyself once. This was made to open something, %s, not to cut. And there is a name on the hilt: Cerasa.
+
+- Answers: What is the source of the evil? Something made to open, by the Cerasa.
+- Raises: What does it open?
+- Checked against: Jada and Ramin in src/arkhata.c, the blade in zones/37/test_chest.itm, `BOOK_EDEMON4` in src/book.c (the Cerasa opened a demon gate before they left)
+
+The order in which players meet the clues follows the levels, not the threads: Cameron, swamp, forest and Exkordon come early, Kelly has the last word on the plaque.
+
+No clue yet: the fire and ice caves (their diaries already carry the gates and the seal), the towers, the Labyrinth, and Grimroot, which has no driver in this repository.
+
+## The library of Exkordon
+
+The bookcases show a random book at each look (src/exkordon.c, `bookcase()`). The titles are the original ones. Book 3 (alchemy) and the books that belong to the riddle of the coloured tiles are unchanged. Books 4, 5, 8 and 11 belong to the story, the others are only jokes on their titles.
+
+**0. Tales of Two Towns by Karl Dicker**
+
+> 'It was the best of towns, it was Exkordon.' The other town is Aston, and it comes off badly.
+
+**1. The Art of Warfare by Hun Yu**
+
+> Chapter one: know thine enemy. Chapter two: know thyself. Chapter three: if neither helped, know the way out.
+
+**2. Chris Maas visits Carol by Karl Dicker**
+
+> A miser is visited by three ghosts in one night and gives all his gold away. In Exkordon he would have hired a guard for the door.
+
+**4. The rise and fall of the Seyan Empire by Takitus**
+
+> The rise takes nine volumes. Every emperor, Takitus writes, signs the plaque before he is crowned. 'I asked what it is that he signs. Nobody could tell me.' The volume on the fall is empty.
+
+**5. History of Ancient Astonia by Chiasmaphora**
+
+> The ancients left us towers, tunnels and diaries. The diaries agree on one thing: the other side started it. Chiasmaphora has found none that was written after the year 103.
+
+**6. Treatise on the Mastery of Mana by Mage Niuma**
+
+> 'Never cast thy last spell. Thou wilt need it to get home.' The other four hundred pages say the same, with drawings.
+
+**7. The Song of the Warrior by Sir Regis Le Voleir**
+
+> Eighty verses about a sword and one about his wife. The one is better.
+
+**8. The Book of Ishtar, Anonymous**
+
+> He taught us to read, to build and to fight, and he answered all our questions. Only when we asked what he had done before he came to us, he said that it was late.
+
+**9. Concessions to Fear by Kentindher**
+
+> 'On the stairs to the crypt I remembered an errand in town.' An honest book.
+
+**10. Poems of War and Homecoming by Melthold of Anten**
+
+> There are forty poems of war. The page for the homecoming is blank.
+
+**11. Memoires of a Lady-in-Waiting by Dame Sakanor**
+
+> 'His Majesty went in to sign the plaque, came out as white as his collar and asked for wine. I waited.' She does a lot of waiting.
+
+**12. Comprehension and Expression by Master Getsades**
+
+> The author fears that few will understand him. He is right.
+
+**13. Great Astonian Thinkers by Master Riotan**
+
+> It is a very thin book.
+
+**14. A Portrait of the Seyan'Du as A Young Mage by Esjamocey**
+
+> The first sentence goes on for eleven pages. By then the young mage has nearly found his hat.
+
+**15. Critique of Pure Courage by Imanel Dique**
+
+> 'Courage without reason is blind. Reason without courage is still at home.'
+
+**16. Collected Essays by Lindmar the Elder**
+
+> On salt. On bridges. On the rudeness of merchants. On the rudeness of merchants, continued.
+
+**17. The Reforming of Curves by Master Elyosod**
+
+> Geometry, and quite dry. Someone who expected another sort of book has left disappointed notes in the margin.
+
+**18. Advanced Agility in Forty-two Steps by Seyan'Du Bartoshi**
+
+> 'Step one: put down this book.' Nobody seems to have read step two.
+
+**19. The Oath by Sheney**
+
+> The heroes swear an oath in the first chapter and spend nine hundred pages regretting it.
+
+**20. The Strife for Light by Father Ignato**
+
+> Father Ignato writes against torches, which make the faithful lazy. The later pages are hard to read. They seem to have been written in the dark.
+
+**21. The Aston Years by Lord Ironborn**
+
+> Lord Ironborn did not care for Aston. He stayed for thirty years and wrote down the price of every meal.
+
+**22. Luctim - Superstition or Reality? by Mintu the Enlightened**
+
+> Superstition, says the first half. The second half was written after a journey, and says nothing at all.
+
+**23. I Have, Alas by Goytila**
+
+> 'I have, alas, studied magic, law and alchemy, and am no wiser than before.' The bill from the academy is still in the book.
+
+**24. A Midwinter Day's Wake by Pearshaks**
+
+> Three couples lose their way in a snowed-in forest. In the end all of them are married, some of them to the right person.
+
+**25. Fama Fraternitatis by Valentin Andreae**
+
+> The pamphlet of a brotherhood so secret that it had to be printed twice.
+
+Checked for the story books: no diary in src/book.c has a later date than day 177 of the year 103; "Ishtar was here to teach us" (Kelly, src/aston.c); the plaque has the signatures of all emperors (Kelly).
