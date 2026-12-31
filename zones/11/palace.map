@@ -273925,6 +273925,7 @@ flag=MF_INDOORS
 field="240,236"
 gsprite=21374
 flag=MF_INDOORS
+it=link_to_idemon
 
 field="241,236"
 gsprite=1405026304
@@ -274989,6 +274990,7 @@ flag=MF_INDOORS
 field="240,237"
 gsprite=21377
 flag=MF_INDOORS
+it=link_to_idemon
 
 field="241,237"
 gsprite=1405091840
@@ -276053,10 +276055,10 @@ flag=MF_INDOORS
 field="240,238"
 gsprite=21371
 flag=MF_INDOORS
+it=link_to_idemon
 
 field="241,238"
 gsprite=21374
-it=link_to_idemon
 flag=MF_INDOORS
 
 field="242,238"
@@ -277117,12 +277119,11 @@ flag=MF_INDOORS
 
 field="240,239"
 gsprite=21376
-it=link_to_idemon
 flag=MF_INDOORS
+it=link_to_idemon
 
 field="241,239"
 gsprite=21377
-it=link_to_idemon
 flag=MF_INDOORS
 
 field="242,239"
@@ -278179,13 +278180,12 @@ flag=MF_INDOORS
 
 field="239,240"
 gsprite=21372
-it=link_to_idemon
 flag=MF_INDOORS
 
 field="240,240"
 gsprite=21370
-it=link_to_idemon
 flag=MF_INDOORS
+it=link_to_idemon
 
 field="241,240"
 gsprite=21371
@@ -279245,12 +279245,12 @@ flag=MF_SHOUTBLOCK
 
 field="239,241"
 gsprite=21375
-it=link_to_idemon
 flag=MF_INDOORS
 
 field="240,241"
 gsprite=21373
 flag=MF_INDOORS
+it=link_to_idemon
 
 field="241,241"
 gsprite=21374
@@ -280310,6 +280310,7 @@ flag=MF_SHOUTBLOCK
 field="240,242"
 gsprite=21376
 flag=MF_INDOORS
+it=link_to_idemon
 
 field="241,242"
 gsprite=21377

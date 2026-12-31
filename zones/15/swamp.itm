@@ -3,7 +3,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="C6005700030001"   # x=198, y=87, a=3, quiet=1
+arg="C600570003000100000000000004"   # x=198, y=87, a=3, quiet=1, in the corner of the map: the passage lies in the south
 ;
 
 link_to_forest:
@@ -11,7 +11,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="F700F000100001"   # x=247, y=240, a=16, quiet=1
+arg="F700FA00100001"   # x=247, y=250, a=16, quiet=1
 ;
 
 link_tunnel:

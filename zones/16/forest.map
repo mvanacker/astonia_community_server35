@@ -209524,11 +209524,9 @@ flag=MF_MOVEBLOCK
 
 field="247,242"
 gsprite=1369854269
-it=link_to_swamp
 
 field="248,242"
 gsprite=1369919805
-it=link_to_swamp
 
 field="249,242"
 gsprite=12016
@@ -221529,9 +221527,11 @@ flag=MF_MOVEBLOCK
 
 field="247,254"
 gsprite=1369854269
+it=link_to_swamp
 
 field="248,254"
 gsprite=1369919805
+it=link_to_swamp
 
 field="249,254"
 gsprite=20821

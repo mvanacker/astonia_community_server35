@@ -11,7 +11,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="EF00EE000B0001"   # x=239, y=238, a=11, quiet=1
+arg="EF00EE000B000100000000000001"   # x=239, y=238, a=11, quiet=1, the passage lies in the west of its land
 ;
 
 demonshrine2a:

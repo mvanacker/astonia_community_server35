@@ -3,7 +3,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="DC0044000A0001"   # x=220, y=68, a=10, quiet=1
+arg="DC0044000A000100000000000002"   # x=220, y=68, a=10, quiet=1, the passage lies in the east of its land
 ;
 
 demonshrine2a:

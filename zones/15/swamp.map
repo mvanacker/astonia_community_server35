@@ -2149,6 +2149,9 @@ flag=MF_SLOWDEATH
 field="24,2"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="25,2"
 gsprite=20822
@@ -2189,6 +2192,8 @@ flag=MF_SLOWDEATH
 field="34,2"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=21411
+flag=MF_MOVEBLOCK
 
 field="35,2"
 gsprite=20823
@@ -2201,6 +2206,8 @@ flag=MF_SLOWDEATH
 field="37,2"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=21420
+flag=MF_MOVEBLOCK
 
 field="38,2"
 gsprite=20823
@@ -2213,6 +2220,8 @@ flag=MF_SLOWDEATH
 field="40,2"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=21424
+flag=MF_MOVEBLOCK
 
 field="41,2"
 gsprite=20823
@@ -2313,14 +2322,20 @@ flag=MF_SLOWDEATH
 field="65,2"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=21427
+flag=MF_MOVEBLOCK
 
 field="66,2"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=21412
+flag=MF_MOVEBLOCK
 
 field="67,2"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=21418
+flag=MF_MOVEBLOCK
 
 field="68,2"
 gsprite=20823
@@ -2365,10 +2380,14 @@ flag=MF_SLOWDEATH
 field="78,2"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=21412
+flag=MF_MOVEBLOCK
 
 field="79,2"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=21414
+flag=MF_MOVEBLOCK
 
 field="80,2"
 gsprite=20823
@@ -2393,6 +2412,8 @@ flag=MF_SLOWDEATH
 field="85,2"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=21421
+flag=MF_MOVEBLOCK
 
 field="86,2"
 gsprite=20823
@@ -2497,6 +2518,8 @@ flag=MF_SLOWDEATH
 field="111,2"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=21427
+flag=MF_MOVEBLOCK
 
 field="112,2"
 gsprite=20822
@@ -2561,10 +2584,16 @@ flag=MF_SLOWDEATH
 field="127,2"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="128,2"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="129,2"
 gsprite=20821
@@ -2605,6 +2634,8 @@ flag=MF_SLOWDEATH
 field="138,2"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=21427
+flag=MF_MOVEBLOCK
 
 field="139,2"
 gsprite=20822
@@ -2665,6 +2696,8 @@ flag=MF_SLOWDEATH
 field="153,2"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=21423
+flag=MF_MOVEBLOCK
 
 field="154,2"
 gsprite=20822
@@ -2701,6 +2734,9 @@ flag=MF_SLOWDEATH
 field="162,2"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="163,2"
 gsprite=20822
@@ -3355,6 +3391,9 @@ flag=MF_SLOWDEATH
 field="24,3"
 gsprite=20815
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="25,3"
 gsprite=20816
@@ -3543,6 +3582,8 @@ flag=MF_SLOWDEATH
 field="71,3"
 gsprite=20817
 flag=MF_SLOWDEATH
+fsprite=21423
+flag=MF_MOVEBLOCK
 
 field="72,3"
 gsprite=20815
@@ -3563,6 +3604,8 @@ flag=MF_SLOWDEATH
 field="76,3"
 gsprite=20816
 flag=MF_SLOWDEATH
+fsprite=21418
+flag=MF_MOVEBLOCK
 
 field="77,3"
 gsprite=20817
@@ -3599,6 +3642,8 @@ flag=MF_SLOWDEATH
 field="85,3"
 gsprite=20816
 flag=MF_SLOWDEATH
+fsprite=21425
+flag=MF_MOVEBLOCK
 
 field="86,3"
 gsprite=20817
@@ -3771,6 +3816,9 @@ flag=MF_SLOWDEATH
 field="128,3"
 gsprite=20817
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="129,3"
 gsprite=20815
@@ -3827,6 +3875,8 @@ flag=MF_SLOWDEATH
 field="142,3"
 gsprite=20816
 flag=MF_SLOWDEATH
+fsprite=21424
+flag=MF_MOVEBLOCK
 
 field="143,3"
 gsprite=20817
@@ -3855,10 +3905,14 @@ flag=MF_SLOWDEATH
 field="149,3"
 gsprite=20817
 flag=MF_SLOWDEATH
+fsprite=21414
+flag=MF_MOVEBLOCK
 
 field="150,3"
 gsprite=20815
 flag=MF_SLOWDEATH
+fsprite=21421
+flag=MF_MOVEBLOCK
 
 field="151,3"
 gsprite=20816
@@ -3871,6 +3925,8 @@ flag=MF_SLOWDEATH
 field="153,3"
 gsprite=20815
 flag=MF_SLOWDEATH
+fsprite=21411
+flag=MF_MOVEBLOCK
 
 field="154,3"
 gsprite=20816
@@ -3907,6 +3963,9 @@ flag=MF_SLOWDEATH
 field="162,3"
 gsprite=20815
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="163,3"
 gsprite=20816
@@ -4470,14 +4529,20 @@ flag=MF_MOVEBLOCK
 field="2,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_MOVEBLOCK
 
 field="3,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="4,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="5,4"
 gsprite=20820
@@ -4488,694 +4553,1190 @@ flag=MF_SLOWDEATH
 field="6,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="7,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="8,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_MOVEBLOCK
 
 field="9,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="10,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="11,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_MOVEBLOCK
 
 field="12,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="13,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="14,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_MOVEBLOCK
 
 field="15,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="16,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="17,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_MOVEBLOCK
 
 field="18,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="19,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="20,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_MOVEBLOCK
 
 field="21,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="22,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="23,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_MOVEBLOCK
 
 field="24,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_MOVEBLOCK
 
 field="25,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_MOVEBLOCK
 
 field="26,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="27,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="28,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="29,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="30,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="31,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="32,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="33,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="34,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="35,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="36,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="37,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="38,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="39,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="40,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="41,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="42,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="43,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="44,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="45,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="46,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="47,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="48,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="49,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="50,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="51,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="52,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="53,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="54,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="55,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="56,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="57,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="58,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="59,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="60,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="61,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="62,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="63,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="64,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="65,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="66,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="67,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="68,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="69,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="70,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="71,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="72,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="73,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="74,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="75,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="76,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="77,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=21423
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="78,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="79,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="80,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="81,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="82,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="83,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="84,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="85,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="86,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="87,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="88,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="89,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="90,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="91,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="92,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="93,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="94,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="95,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="96,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="97,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="98,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="99,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="100,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="101,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="102,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="103,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="104,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="105,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="106,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="107,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="108,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="109,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="110,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="111,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="112,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="113,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="114,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="115,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="116,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="117,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="118,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="119,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="120,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="121,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="122,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="123,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="124,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="125,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="126,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="127,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="128,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="129,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="130,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="131,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="132,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="133,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="134,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="135,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="136,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="137,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="138,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="139,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="140,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="141,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="142,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="143,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="144,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="145,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="146,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="147,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="148,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="149,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="150,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="151,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="152,4"
 gsprite=1365528916
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="153,4"
 gsprite=1365659986
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="154,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="155,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="156,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="157,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="158,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="159,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="160,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="161,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="162,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="163,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="164,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="165,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="166,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="167,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="168,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="169,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="170,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="171,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="172,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="173,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="174,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="175,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="176,4"
 gsprite=20820
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="177,4"
 gsprite=20818
 flag=MF_SLOWDEATH
+fsprite=20906
+flag=MF_MOVEBLOCK
 
 field="178,4"
 gsprite=20819
 flag=MF_SLOWDEATH
+flag=MF_MOVEBLOCK
 
 field="179,4"
 gsprite=20820
@@ -5635,434 +6196,758 @@ flag=MF_SLOWDEATH
 field="24,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="25,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="26,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="27,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="28,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="29,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="30,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="31,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="32,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="33,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="34,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="35,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="36,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="37,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="38,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="39,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="40,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="41,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="42,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="43,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="44,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="45,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="46,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="47,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="48,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="49,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="50,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="51,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="52,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="53,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="54,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="55,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="56,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="57,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="58,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="59,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="60,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="61,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="62,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="63,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="64,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="65,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="66,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="67,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="68,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="69,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="70,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="71,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="72,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="73,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="74,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="75,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="76,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="77,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="78,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="79,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="80,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="81,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="82,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="83,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="84,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="85,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="86,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="87,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="88,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="89,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="90,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="91,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="92,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="93,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="94,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="95,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="96,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="97,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="98,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="99,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="100,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="101,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="102,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="103,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="104,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="105,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="106,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="107,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="108,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="109,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="110,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="111,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="112,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="113,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="114,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="115,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="116,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="117,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="118,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="119,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="120,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="121,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="122,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="123,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="124,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="125,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="126,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="127,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="128,5"
 gsprite=1365725527
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="129,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="130,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="131,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="132,5"
 gsprite=20821
@@ -6073,179 +6958,310 @@ flag=MF_SLOWDEATH
 field="133,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="134,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="135,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="136,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="137,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="138,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="139,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="140,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="141,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="142,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="143,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="144,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="145,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="146,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="147,5"
 gsprite=20821
-it=spawn3
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="148,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="149,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="150,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="151,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="152,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="153,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="154,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="155,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="156,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="157,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="158,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="159,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="160,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="161,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="162,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="163,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="164,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="165,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="166,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="167,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="168,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="169,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="170,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="171,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="172,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="173,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="174,5"
 gsprite=20821
 flag=MF_SLOWDEATH
+fsprite=16024
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="175,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=16025
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="176,5"
 gsprite=20823
 flag=MF_SLOWDEATH
+fsprite=16023
+flag=MF_SIGHTBLOCK
+flag=MF_MOVEBLOCK
 
 field="177,5"
 gsprite=20821
@@ -6254,6 +7270,8 @@ flag=MF_SLOWDEATH
 field="178,5"
 gsprite=20822
 flag=MF_SLOWDEATH
+fsprite=20831
+flag=MF_MOVEBLOCK
 
 field="179,5"
 gsprite=20823
@@ -9305,6 +10323,7 @@ flag=MF_SLOWDEATH
 field="147,8"
 gsprite=20821
 flag=MF_SLOWDEATH
+it=spawn3
 
 field="148,8"
 gsprite=20822
@@ -243121,7 +244140,6 @@ gsprite=12010
 
 field="253,252"
 gsprite=12011
-it=link_to_aston
 
 field="254,252"
 gsprite=12002
@@ -244134,6 +245152,7 @@ it=link_to_aston
 
 field="254,253"
 gsprite=12015
+it=link_to_aston
 
 field="255,253"
 gsprite=12003
@@ -245116,27 +246135,22 @@ gsprite=12006
 
 field="247,254"
 gsprite=12007
-fsprite=16020
 flag=MF_MOVEBLOCK
 
 field="248,254"
 gsprite=12008
-fsprite=16020
 flag=MF_MOVEBLOCK
 
 field="249,254"
 gsprite=12006
-fsprite=16020
 flag=MF_MOVEBLOCK
 
 field="250,254"
 gsprite=12007
-fsprite=16021
 flag=MF_MOVEBLOCK
 
 field="251,254"
 gsprite=12008
-fsprite=16022
 flag=MF_MOVEBLOCK
 
 field="252,254"
@@ -246126,12 +247140,10 @@ gsprite=12001
 
 field="248,255"
 gsprite=12002
-fsprite=16021
 flag=MF_MOVEBLOCK
 
 field="249,255"
 gsprite=12000
-fsprite=16021
 flag=MF_MOVEBLOCK
 
 field="250,255"
@@ -246139,12 +247151,10 @@ gsprite=12001
 
 field="251,255"
 gsprite=12002
-fsprite=16021
 flag=MF_MOVEBLOCK
 
 field="252,255"
 gsprite=12000
-fsprite=16020
 flag=MF_MOVEBLOCK
 
 field="253,255"
