@@ -39,7 +39,7 @@ void demonkind_make(int cn, int kind) {
     update_char(cn);
     ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
     ch[cn].mana = ch[cn].value[0][V_MANA] * POWERSCALE;
-    if (ch[cn].sprite == DEMON_SPRITE && demonkind_rule[kind].sprite) ch[cn].sprite = demonkind_rule[kind].sprite;
+    ch[cn].sprite = demonkind_sprite(ch[cn].sprite, kind);
     set_sector(ch[cn].x, ch[cn].y);
 }
 
