@@ -43,10 +43,20 @@ What an hour in the pentagrams with missions brings at each level. **Other conte
 | 80 | 34 | 290,000 | 93,000 |
 | 90 | 34 | 312,000 | 84,000 |
 | 100 | 34 | 289,000 | 43,000 |
-| 110 | 36 | 397,000 | 44,000 |
-| 118 | 40 | 505,000 | 45,000 |
+| 110 | 34 | 289,000 | 43,000 |
+| 118 | 34 | 289,000 | 43,000 |
 
-Smoothed between 80 and 100, where the model has 32 to 34. Above 90 the model is weak: its player at 100 hunts demons too low for kill exp, and above 100 it only goes on as at 100 with higher demons.
+Smoothed between 80 and 100, where the model has 32 to 34.
+
+**Why it stands still from 80 on.** Kills an hour stop growing, and so do the demons. By level 90 everything a character can raise is at its cap: the model's warrior has 737 offense and defense at 90, 739 at 100 and 729 at 110. In typical gear he still kills demons of level 90 to 94 safely, loses lives at 98 and dies every few minutes at 102. So at 100 he hunts the same level 90 demons as at 90. They are 10 levels below him then and give no kill exp (42,000 an hour less), and they pay a mission by rank 17 at most, so his rank 19 doesn't help him.
+
+**How sure it is.**
+
+- To 80: as good as the rest of the model, whose guesses are about how somebody plays. Nothing is measured.
+- 80 to 100: give or take 30%. It rests on a warrior alone, the model's mage in typical gear doesn't survive there. In the best gear it is 334,000 at 90 and 327,000 at 100. 30% less or more there makes level 100 take 536 or 408 hours instead of 453.
+- Above 100: not modelled. Nobody alone survives demons within 10 levels from about 105 on, and missions against weaker ones don't exist. The table goes on with the numbers of 100, which needs a party. The demons above level 102 of the Hell pentagrams are not in it.
+
+The formula does not depend on this stretch: its shape is Astonia 3's, only the one number `MISSION_EXP_WORTH` was chosen for the hours to 100.
 
 ## Rank against level
 
@@ -60,8 +70,10 @@ The normal rank of Astonia 3 is (level - 5) / 5. Hours are from level 10 and cou
 | 70 | 13 | 13.2 | 16.4 | 11.3 | 192 | 345 |
 | 90 | 17 | 16.8 | 21.0 | 14.6 | 340 | 810 |
 | 100 | 19 | 18.8 | 23.5 | 16.2 | 453 | 1,364 |
-| 110 | 21 | 20.8 | 26.1 | 17.8 | 592 | 2,438 |
-| 125 | 24 | 23.5 | 29.5 | 20.1 | 799 | 4,626 |
+| 110 | 21 | 21.0 | 26.3 | 17.8 | 613 | 2,454 |
+| 125 | 24 | 24.6 | 30.9 | 20.4 | 951 | 4,749 |
+
+Above 100 both are only what the numbers of 100 would give.
 
 ## What else pays military points
 
