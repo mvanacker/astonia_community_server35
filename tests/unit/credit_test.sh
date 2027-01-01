@@ -18,5 +18,5 @@ for area in brannington bran_forest arkhata exkordon fdemon forest swamp; do
     "$dir/credit_test"
 done
 $CC $FLAGS -w -DPARTY_REAL -c -o "$dir/test.o" tests/unit/credit_test.c
-$CC $LINK -o "$dir/credit_test" "$dir/test.o"
+$CC $LINK -o "$dir/credit_test" "$dir/test.o" "$dir/killshare.o" "$dir/combat.o" -lm
 "$dir/credit_test"

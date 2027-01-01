@@ -61,7 +61,11 @@ void elog(char *format, ...) {
     failures++;
 }
 void btrace(char *msg) {}
-int char_dist(int cn, int co) { return abs(ch[cn].x - ch[co].x) + abs(ch[cn].y - ch[co].y); }
+int char_dist(int cn, int co) { // as in drvlib.c
+    int dx = abs(ch[cn].x - ch[co].x), dy = abs(ch[cn].y - ch[co].y);
+
+    return 2 * max(dx, dy) + min(dx, dy);
+}
 int kill_score(int cn, int cc) { return ch[cc].level <= ch[cn].level + 10 ? ch[cn].level : 0; }
 int questlog_done(int cn, int qnr) { return ++quests[cn]; }
 int teleport_char_driver(int cn, int x, int y) {
@@ -116,7 +120,7 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     int cn, cnt = 0;
 
     for (cn = A; cn <= D; cn++)
-        if (char_dist(cn, co) <= KILLSHARE_RANGE) who[cnt++] = cn;
+        if (killshare_party_near(co, cn)) who[cnt++] = cn;
     return cnt;
 }
 unsigned int party_last_turn(int cn) { return 0; }
@@ -281,6 +285,8 @@ int main(void) {
 #else // who helps his party, party.c
 
 int db_party(char *opt1, char *opt2) { return 1; }
+static int sight = 1;
+int los_can_see(int cn, int xc, int yc, int tx, int ty, int maxdist) { return sight; }
 int getfirst_char(void) { return A; }
 int getnext_char(int cn) { return cn < S ? cn + 1 : 0; }
 
@@ -328,6 +334,22 @@ int main(void) {
     ticker += MINUTES(2) + 1;
     expect("it wears off", near_bits(), 0);
     expect("and he hears it again", told[B], 2);
+
+    // 20 tiles away in sight the same rule goes for him, 21 away or behind a wall he is not meant at all
+    ch[B].x = ch[M].x + 20;
+    expect("no help, far off but in sight", near_bits(), 0);
+    party_help(B, M);
+    expect("help from far off", near_bits(), 1 << B);
+    sight = 0;
+    expect("behind a wall", near_bits(), 0);
+    sight = 1;
+    ch[B].x++;
+    expect("too far", near_bits(), 0);
+    cn = told[B];
+    ticker += MINUTES(2) + 1;
+    near_bits();
+    expect("and nobody tells him that he didn't help", told[B], cn);
+    ch[B].x = 10;
 
     // without a party a heal for somebody else is no help for anyone
     pc[S].helped = 5;
