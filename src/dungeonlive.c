@@ -98,7 +98,7 @@ struct dungeon {
     int members;
     struct member m[PARTY_MAX];
     unsigned long long known[DUN_SIZE]; // explored
-    int open, seal; // the boss's door is open; the item that closes it
+    int open, seal[DUN_DOOR_MAX]; // the boss's door is open; the items that close it
     unsigned short dead[DUN_PACKS]; // a bit for each monster
     int cn[DUN_PACKS][DUN_PACK_SIZE], serial[DUN_PACKS][DUN_PACK_SIZE];
     int near[DUN_PACKS]; // ticker when a player was last near them
@@ -357,16 +357,16 @@ static void build(struct dungeon *d) {
         if (what == DUNM_EXIT) put_item(d, n, "dungeon_exit", 0);
         else if (is_shrine(what)) put_item(d, n, "dungeon_shrine", what == DUNM_OLD ? d->old->sprite : look[what].sprite);
     }
-    x = x0 + d->l.seal_x;
-    y = y0 + d->l.seal_y;
-    if (!(in = create_item("dungeon_seal")) || !set_item_map(in, x, y)) {
-        elog("dungeon %u: the boss's door stands open", d->number); // he is not there before it should be
-        if (in) destroy_item(in);
-    } else {
+    for (n = 0; n < d->l.seals; n++) {
+        d->l.tile[d->l.seal_y[n]][d->l.seal_x[n]] = DUN_DOOR;
+        if (!(in = create_item("dungeon_seal")) || !set_item_map(in, x0 + d->l.seal_x[n], y0 + d->l.seal_y[n])) {
+            elog("dungeon %u: the boss's door stands open", d->number); // he is not there before it should be
+            if (in) destroy_item(in);
+            continue;
+        }
         it[in].drdata[2] = NO_MARK;
-        d->seal = in;
+        d->seal[n] = in;
     }
-    d->l.tile[d->l.seal_y][d->l.seal_x] = DUN_DOOR;
     for (n = 0; n < d->l.decos; n++) {
         x = x0 + d->l.deco[n].x;
         y = y0 + d->l.deco[n].y;
@@ -461,22 +461,24 @@ static void sleep_again(struct dungeon *d) {
 // ---- the boss's door ----
 
 static void open_door(struct dungeon *d) {
-    int n, x = d->l.seal_x, y = d->l.seal_y;
+    int n, k, x, y;
     char text[120];
 
     if (d->open) return;
     d->open = 1;
-    if (d->seal) {
-        remove_item_map(d->seal);
-        destroy_item(d->seal);
-        d->seal = 0;
+    for (n = 0; n < d->l.seals; n++) {
+        x = d->l.seal_x[n];
+        y = d->l.seal_y[n];
+        if (d->seal[n]) {
+            remove_item_map(d->seal[n]);
+            destroy_item(d->seal[n]);
+            d->seal[n] = 0;
+        }
+        d->l.tile[y][x] = DUN_FLOOR;
+        for (k = 0; k < d->members; k++) d->m[k].sent[y] &= ~(1ull << x); // who has seen it closed hears that it is open
+        reset_los(edge_x(d->slot) + x, edge_y(d->slot) + y);
     }
-    d->l.tile[y][x] = DUN_FLOOR;
-    for (n = 0; n < d->members; n++) d->m[n].sent[y] &= ~(1ull << x); // who has seen it closed hears that it is open
-    x += edge_x(d->slot);
-    y += edge_y(d->slot);
-    reset_los(x, y);
-    sound_area(x, y, 3);
+    sound_area(edge_x(d->slot) + d->l.seal_x[0], edge_y(d->slot) + d->l.seal_y[0], 3);
     snprintf(text, sizeof(text), "The seal breaks! The door to the %s is open.", dun_type[d->l.type].boss_name);
     tell_all(d, text);
     tel("dungeon", "what=door nr=%u secs=%d slain=%d of=%d", d->number, (ticker - d->opened) / TICKS, d->slain, total(d));

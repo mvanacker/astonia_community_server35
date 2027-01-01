@@ -426,8 +426,8 @@ static void before_door(struct dungeon *d, int cn) { // on the side where one co
     for (k = 0; !d->l.room[k].boss; k++);
     b = d->l.room + k;
     for (n = 0; n < 4; n++) {
-        x = d->l.seal_x + dx[n];
-        y = d->l.seal_y + dy[n];
+        x = d->l.seal_x[0] + dx[n];
+        y = d->l.seal_y[0] + dy[n];
         if (d->l.tile[y][x] == DUN_FLOOR && (x < b->x1 || x > b->x2 || y < b->y1 || y > b->y2)) break;
     }
     CHECK(n < 4 && teleport_char_driver_extended(cn, edge_x(d->slot) + x, edge_y(d->slot) + y, 3), "no place before the door");
@@ -447,8 +447,8 @@ static void sealed(void) {
     sents = 0;
     wanted = DUNM_MILITARY;
     d = open_it(a, 30);
-    x = edge_x(d->slot) + d->l.seal_x;
-    y = edge_y(d->slot) + d->l.seal_y;
+    x = edge_x(d->slot) + d->l.seal_x[0];
+    y = edge_y(d->slot) + d->l.seal_y[0];
     tick(TICKS * 2);
     CHECK(bar(a) == 0 && last(a, 4)[11] == 0, "the bar starts at %d", bar(a));
     CHECK((map[x + y * MAXMAP].flags & MF_TMOVEBLOCK) && (map[x + y * MAXMAP].flags & MF_TSIGHTBLOCK), "the door is open");
@@ -457,7 +457,7 @@ static void sealed(void) {
     before_door(d, a);
     tick(TICKS * 2);
     CHECK(!lives(d->boss, d->boss_serial) && !shows(a, DUNM_BOSS), "the boss is there, or on the map");
-    dungeon_item(d->seal, a); // says what to do
+    dungeon_item(d->seal[0], a); // says what to do
     teleport_char_driver_extended(a, edge_x(d->slot) + d->l.mark[1].x, edge_y(d->slot) + d->l.mark[1].y, 3);
     look_around(d, d->m);
     tick(1);
@@ -500,17 +500,17 @@ static void sealed(void) {
     // the last but one, and the last
     slay(d, a, to_go(d) - 1);
     tick(TICKS * 2);
-    CHECK(!d->open && d->seal && bar(a) > 200 && bar(a) < 255, "open too early, bar %d", bar(a));
+    CHECK(!d->open && d->seal[0] && bar(a) > 200 && bar(a) < 255, "open too early, bar %d", bar(a));
     before_door(d, a);
     tick(TICKS * 2);
-    CHECK(known(d, d->l.seal_x, d->l.seal_y) && d->l.tile[d->l.seal_y][d->l.seal_x] == DUN_DOOR, "he has not seen the door");
+    CHECK(known(d, d->l.seal_x[0], d->l.seal_y[0]) && d->l.tile[d->l.seal_y[0]][d->l.seal_x[0]] == DUN_DOOR, "he has not seen the door");
     before = sents;
     slay(d, a, 1);
     tick(TICKS * 2);
-    CHECK(d->open && !d->seal && bar(a) == 255 && last(a, 4)[11] == 1 && shows(a, DUNM_BOSS) == 1, "still closed, bar %d", bar(a));
-    row[d->l.seal_y] = 1ull << d->l.seal_x;
-    for (n = d->l.seal_y + 1; n < DUN_SIZE; n++) row[n] = 0;
-    for (n = 0; n < d->l.seal_y; n++) row[n] = 0;
+    CHECK(d->open && !d->seal[0] && bar(a) == 255 && last(a, 4)[11] == 1 && shows(a, DUNM_BOSS) == 1, "still closed, bar %d", bar(a));
+    row[d->l.seal_y[0]] = 1ull << d->l.seal_x[0];
+    for (n = d->l.seal_y[0] + 1; n < DUN_SIZE; n++) row[n] = 0;
+    for (n = 0; n < d->l.seal_y[0]; n++) row[n] = 0;
     CHECK(dun_msg_tiles(b, &d->l, row) == 6 && b[5] == 1, "the door is still on the map");
     for (n = before, k = 0; n < sents; n++) k += sent[n].kind == 2;
     CHECK(k, "nobody is told that the door is open");
@@ -915,8 +915,9 @@ static void gate(void) {
         open_door(d);
         x0 = d->l.mark[m].x;
         y0 = d->l.mark[m].y;
+        teleport_char_driver_extended(a, edge_x(d->slot) + d->l.mark[1].x + 1, edge_y(d->slot) + d->l.mark[1].y, 3);
+        look_around(d, d->m); // the boss comes
         teleport_char_driver_extended(a, edge_x(d->slot) + x0 + 2, edge_y(d->slot) + y0, 3);
-        look_around(d, d->m);
         if (n == 1) CHECK(teleport_char_driver(a, edge_x(d->slot) + x0, edge_y(d->slot) + y0), "can't stand there");
         if (n == 2) // no room at all
             for (y = max(0, y0 - GATE_BESIDE); y <= min(DUN_SIZE - 1, y0 + GATE_BESIDE); y++)

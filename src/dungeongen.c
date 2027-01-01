@@ -29,7 +29,7 @@ const struct dun_type dun_type[] = {
 };
 const int dun_types = LENGTH(dun_type);
 
-const char *const dun_check_name[DUNC_CNT] = {"good", "number of rooms", "no room for the boss", "something can't be reached", "boss too near", "dead end", "number of monsters", "empty room", "few monsters on the way", "monster at the entrance", "shrine too near", "boss room too tight"};
+const char *const dun_check_name[DUNC_CNT] = {"good", "number of rooms", "no room for the boss", "something can't be reached", "boss too near", "dead end", "number of monsters", "empty room", "monsters on the way to the boss", "monster at the entrance", "shrine too near", "boss room too tight", "too narrow"};
 
 // ---- dice of our own: the layout must not depend on anybody else's ----
 
@@ -46,7 +46,7 @@ static int roll(int n) {
 
 struct link {
     int a, b; // rooms
-    int x, y; // the door
+    int x, y, wide, down; // the door: its first tile, how many, 1: one below the other
     int used;
 };
 
@@ -89,9 +89,19 @@ static void split(struct work *w, int x1, int y1, int x2, int y2) {
     }
 }
 
+// A door in a wall that two rooms share from .. to. 0: too short for one
+static int place_door(int from, int to, int *wide) {
+    int len = to - from + 1;
+
+    if (len < DUN_DOOR_MIN) return 0;
+    *wide = len >= DUN_DOOR_MAX + 2 && !roll(3) ? DUN_DOOR_MAX : DUN_DOOR_MIN;
+    if (len >= *wide + 2) from++, to--; // not in a corner
+    return from + roll(to - from + 2 - *wide);
+}
+
 static void find_links(struct work *w) {
     struct dun_layout *l = w->l;
-    int a, b, from, to;
+    int a, b;
     struct link *k;
 
     for (a = 0; a < l->rooms; a++) {
@@ -104,31 +114,25 @@ static void find_links(struct work *w) {
             k->b = b;
             k->used = 0;
             if (q->x1 == p->x2 + 2) {
-                from = p->y1 > q->y1 ? p->y1 : q->y1;
-                to = p->y2 < q->y2 ? p->y2 : q->y2;
-                if (to < from) continue;
-                if (to - from > 1) from++, to--; // not in a corner
+                k->down = 1;
                 k->x = p->x2 + 1;
-                k->y = from + roll(to - from + 1);
-                w->links++;
+                if ((k->y = place_door(p->y1 > q->y1 ? p->y1 : q->y1, p->y2 < q->y2 ? p->y2 : q->y2, &k->wide))) w->links++;
             } else if (q->y1 == p->y2 + 2) {
-                from = p->x1 > q->x1 ? p->x1 : q->x1;
-                to = p->x2 < q->x2 ? p->x2 : q->x2;
-                if (to < from) continue;
-                if (to - from > 1) from++, to--;
-                k->x = from + roll(to - from + 1);
+                k->down = 0;
                 k->y = p->y2 + 1;
-                w->links++;
+                if ((k->x = place_door(p->x1 > q->x1 ? p->x1 : q->x1, p->x2 < q->x2 ? p->x2 : q->x2, &k->wide))) w->links++;
             }
         }
     }
 }
 
-static void use_link(struct work *w, struct link *k) {
-    k->used = 1;
-    w->l->tile[k->y][k->x] = DUN_FLOOR;
-    w->l->room[k->a].doors++;
-    w->l->room[k->b].doors++;
+static void use_link(struct work *w, struct link *k, int open) { // 0: closes it again
+    int n;
+
+    k->used = open;
+    for (n = 0; n < k->wide; n++) w->l->tile[k->y + (k->down ? n : 0)][k->x + (k->down ? 0 : n)] = open ? DUN_FLOOR : DUN_WALL;
+    w->l->room[k->a].doors += open ? 1 : -1;
+    w->l->room[k->b].doors += open ? 1 : -1;
 }
 
 // every room one way: mostly on from the newest, for long ways instead of a star
@@ -138,7 +142,7 @@ static void tree(struct work *w, int start) {
     in[0] = start;
     done[start] = 1;
     while (cnt) {
-        at = roll(100) < 75 ? cnt - 1 : roll(cnt);
+        at = roll(100) < 88 ? cnt - 1 : roll(cnt);
         for (n = opens = 0; n < w->links; n++) {
             struct link *k = w->link + n;
 
@@ -153,7 +157,7 @@ static void tree(struct work *w, int start) {
         }
         n = open[roll(opens)];
         other = done[w->link[n].a] ? w->link[n].b : w->link[n].a;
-        use_link(w, w->link + n);
+        use_link(w, w->link + n, 1);
         done[other] = 1;
         in[cnt++] = other;
     }
@@ -213,72 +217,104 @@ static int near_door(const struct dun_layout *l, const struct dun_room *r, int x
     return 0;
 }
 
+// Is every way in a room wide enough? Each tile lies in a free square of 3 x
+// 3, and such a square can go from any door to any other. What stands there
+// (a shrine) may leave narrow spots beside it, but not on a way.
+static int roomy(const struct dun_layout *l, const struct dun_room *r) {
+    unsigned char fits[DUN_SIZE][DUN_SIZE] = {{0}}, block[DUN_SIZE][DUN_SIZE] = {{0}}, in[DUN_SIZE][DUN_SIZE] = {{0}};
+    int x, y, n, m, k, first = 1, again, ok;
+
+    for (n = 0; n < l->marks; n++)
+        if (l->mark[n].what != DUNM_BOSS) block[l->mark[n].y][l->mark[n].x] = 1;
+    for (k = 0; k < 2; k++) { // without what stands there, and with it
+        memset(fits, 0, sizeof(fits));
+        for (y = r->y1 + 1; y < r->y2; y++) // the middles of the squares
+            for (x = r->x1 + 1; x < r->x2; x++) {
+                for (n = 0; n < 9 && l->tile[y + n / 3 - 1][x + n % 3 - 1] == DUN_FLOOR && !(k && block[y + n / 3 - 1][x + n % 3 - 1]); n++);
+                fits[y][x] = n == 9;
+            }
+        for (y = r->y1; y <= r->y2 && !k; y++)
+            for (x = r->x1; x <= r->x2; x++) {
+                if (l->tile[y][x] != DUN_FLOOR) continue;
+                for (n = ok = 0; n < 9; n++) ok |= fits[y + n / 3 - 1][x + n % 3 - 1];
+                if (!ok) return 0;
+            }
+    }
+    for (y = r->y1; y <= r->y2; y++) // one connected area of them
+        for (x = r->x1; x <= r->x2; x++)
+            if (fits[y][x] && first) in[y][x] = 1, first = 0;
+    for (again = 1; again;) {
+        again = 0;
+        for (y = r->y1; y <= r->y2; y++)
+            for (x = r->x1; x <= r->x2; x++)
+                if (fits[y][x] && !in[y][x] && (in[y - 1][x] || in[y + 1][x] || in[y][x - 1] || in[y][x + 1])) in[y][x] = again = 1;
+    }
+    for (y = r->y1; y <= r->y2; y++)
+        for (x = r->x1; x <= r->x2; x++)
+            if (fits[y][x] && !in[y][x]) return 0;
+    for (n = r->x1; n <= r->x2; n++) { // and at every tile of a door it can stand
+        for (m = 0; m < 2; m++) {
+            y = m ? r->y2 - 1 : r->y1 + 1;
+            if (l->tile[m ? r->y2 + 1 : r->y1 - 1][n] == DUN_FLOOR && !in[y][n - 1] && !in[y][n] && !in[y][n + 1]) return 0;
+        }
+    }
+    for (n = r->y1; n <= r->y2; n++) {
+        for (m = 0; m < 2; m++) {
+            x = m ? r->x2 - 1 : r->x1 + 1;
+            if (l->tile[n][m ? r->x2 + 1 : r->x1 - 1] == DUN_FLOOR && !in[n - 1][x] && !in[n][x] && !in[n + 1][x]) return 0;
+        }
+    }
+    return !first;
+}
+
 // ---- what a room looks like inside ----
 
 enum { PLAIN,
-       PILLARS,
-       COLONNADE,
        CORNERS,
-       BLOCK,
-       STUBS,
-       RUBBLE,
-       HALL,
+       PILLAR,
+       STUB,
+       NOTCH,
+       NOTCHES,
        SHAPES };
 
-static void stone(struct dun_layout *l, const struct dun_room *r, int x, int y) {
-    if (x < r->x1 || x > r->x2 || y < r->y1 || y > r->y2 || near_door(l, r, x, y, 1)) return;
-    l->tile[y][x] = DUN_WALL;
+static void stones(struct dun_layout *l, int x, int y, int wd, int hg) {
+    int n;
+
+    for (n = 0; n < wd * hg; n++) l->tile[y + n / wd][x + n % wd] = DUN_WALL;
 }
 
 static void shape(struct dun_layout *l, struct dun_room *r) {
-    int wd = width(r), hg = height(r), n, x, y, shape = roll(SHAPES);
+    unsigned char before[DUN_SIZE][DUN_SIZE];
+    int wd = width(r), hg = height(r), tries, x, y, a, b;
 
-    if (r->entrance) shape = PLAIN;
-    if (r->boss) shape = roll(2) ? PLAIN : CORNERS;
-    if ((shape == PILLARS || shape == BLOCK || shape == STUBS) && (wd < 7 || hg < 7)) shape = roll(2) ? RUBBLE : PLAIN;
-    if ((shape == COLONNADE || shape == HALL) && wd < 7 && hg < 7) shape = CORNERS;
-    r->shape = shape;
-
-    switch (shape) {
-    case PILLARS:
-        stone(l, r, r->x1 + 2, r->y1 + 2);
-        stone(l, r, r->x2 - 2, r->y1 + 2);
-        stone(l, r, r->x1 + 2, r->y2 - 2);
-        stone(l, r, r->x2 - 2, r->y2 - 2);
-        break;
-    case COLONNADE: // two rows along the longer side
-        for (n = 1; n < (wd > hg ? wd : hg) - 1; n += 2) {
-            if (wd > hg) stone(l, r, r->x1 + n, r->y1 + 1), stone(l, r, r->x1 + n, r->y2 - 1);
-            else stone(l, r, r->x1 + 1, r->y1 + n), stone(l, r, r->x2 - 1, r->y1 + n);
+    memcpy(before, l->tile, sizeof(before));
+    for (tries = 0; tries < 8 && !r->entrance; tries++) {
+        r->shape = r->boss ? roll(2) : roll(SHAPES);
+        if (r->shape == PLAIN) return;
+        a = roll(2);
+        b = roll(2);
+        switch (r->shape) {
+        case CORNERS:
+            for (x = 0; x < 4; x++) stones(l, x & 1 ? r->x2 : r->x1, x & 2 ? r->y2 : r->y1, 1, 1);
+            break;
+        case PILLAR: // three tiles around it, one stone or a block
+            if (wd < 7 || hg < 7) continue;
+            stones(l, r->x1 + 3, r->y1 + 3, wd - 6, hg - 6);
+            break;
+        case STUB: // a short wall that makes two bays
+            if (wd >= 7 && a) y = 1 + roll(hg - 3), stones(l, r->x1 + 3 + roll(wd - 6), b ? r->y1 : r->y2 - y + 1, 1, y);
+            else if (hg >= 7) x = 1 + roll(wd - 3), stones(l, b ? r->x1 : r->x2 - x + 1, r->y1 + 3 + roll(hg - 6), x, 1);
+            break;
+        default: // one corner cut off, or two opposite ones
+            x = 1 + roll(wd / 2 - 1);
+            y = 1 + roll(hg / 2 - 1);
+            stones(l, a ? r->x1 : r->x2 - x + 1, b ? r->y1 : r->y2 - y + 1, x, y);
+            if (r->shape == NOTCHES) stones(l, a ? r->x2 - x + 1 : r->x1, b ? r->y2 - y + 1 : r->y1, x, y);
         }
-        break;
-    case CORNERS:
-        stone(l, r, r->x1, r->y1);
-        stone(l, r, r->x2, r->y1);
-        stone(l, r, r->x1, r->y2);
-        stone(l, r, r->x2, r->y2);
-        break;
-    case BLOCK: // a way around it
-        for (y = r->y1 + 3; y <= r->y2 - 3; y++)
-            for (x = r->x1 + 3; x <= r->x2 - 3; x++) stone(l, r, x, y);
-        break;
-    case STUBS: // short walls that make bays
-        for (n = 0; n < 2; n++) {
-            stone(l, r, r->x1 + wd / 2, n ? r->y1 : r->y2);
-            stone(l, r, r->x1 + wd / 2, n ? r->y1 + 1 : r->y2 - 1);
-            stone(l, r, n ? r->x1 : r->x2, r->y1 + hg / 2);
-        }
-        break;
-    case RUBBLE:
-        for (n = area(r) / 10; n > 0; n--) stone(l, r, r->x1 + roll(wd), r->y1 + roll(hg));
-        break;
-    case HALL: // one row in the middle
-        for (n = 1; n < (wd > hg ? wd : hg) - 1; n += 2) {
-            if (wd > hg) stone(l, r, r->x1 + n, r->y1 + hg / 2);
-            else stone(l, r, r->x1 + wd / 2, r->y1 + n);
-        }
-        break;
+        if (roomy(l, r)) return;
+        memcpy(l->tile, before, sizeof(before));
     }
+    r->shape = PLAIN;
 }
 
 // Fill up what stones have cut off.
@@ -320,16 +356,20 @@ static int floor_around(const struct dun_layout *l, int x, int y) {
     return cnt;
 }
 
-// A place for a shrine: near the middle of the room, away from the doors.
+// A place for a shrine: at a wall of the room, away from the doors and from the ways between them.
 static int shrine_in(struct dun_layout *l, int nr, int what) {
     const struct dun_room *r = l->room + nr;
-    int x, y, v, best = -1, bx = 0, by = 0;
+    int x, y, v, best = -1, bx = 0, by = 0, ok;
 
     for (y = r->y1; y <= r->y2; y++) {
         for (x = r->x1; x <= r->x2; x++) {
-            if (l->tile[y][x] != DUN_FLOOR || near_door(l, r, x, y, 1) || occupied(l, x, y)) continue;
-            v = floor_around(l, x, y) * 4 + (x > r->x1 && x < r->x2) + (y > r->y1 && y < r->y2) + roll(4);
-            if (v > best) best = v, bx = x, by = y;
+            if (l->tile[y][x] != DUN_FLOOR || near_door(l, r, x, y, 2) || occupied(l, x, y)) continue;
+            v = roll(4) + (floor_around(l, x, y) < 9 ? 10 : 0) + (floor_around(l, x, y) >= 6 ? 4 : 0);
+            if (v <= best || l->marks == DUN_MARKS) continue;
+            add_mark(l, x, y, what);
+            ok = roomy(l, r);
+            l->marks--;
+            if (ok) best = v, bx = x, by = y;
         }
     }
     if (best < 0) return 0;
@@ -517,7 +557,10 @@ int dun_make(struct dun_layout *l, int type, unsigned int seed, int size, int ex
 
         if (i->used || i->a == boss || i->b == boss) continue;
         n = l->room[i->a].doors == 1 || l->room[i->b].doors == 1;
-        if (roll(100) < (n ? 45 : 8)) use_link(&w, i);
+        if (roll(100) >= (n ? 45 : 8)) continue;
+        use_link(&w, i, 1);
+        dun_steps(l, l->start_x, l->start_y, from_boss);
+        if (middle_distance(l->room + boss, from_boss) < best * 9 / 10) use_link(&w, i, 0); // no short cut to him
     }
 
     for (n = 0; n < l->rooms; n++) shape(l, l->room + n);
@@ -538,7 +581,11 @@ int dun_make(struct dun_layout *l, int type, unsigned int seed, int size, int ex
     r = l->room + boss;
     add_mark(l, (r->x1 + r->x2) / 2, (r->y1 + r->y2) / 2, DUNM_BOSS);
     for (k = 0; k < w.links; k++)
-        if (w.link[k].used && (w.link[k].a == boss || w.link[k].b == boss)) l->seal_x = w.link[k].x, l->seal_y = w.link[k].y;
+        if (w.link[k].used && (w.link[k].a == boss || w.link[k].b == boss))
+            for (n = 0; n < w.link[k].wide; n++) {
+                l->seal_x[l->seals] = w.link[k].x + (w.link[k].down ? 0 : n);
+                l->seal_y[l->seals++] = w.link[k].y + (w.link[k].down ? n : 0);
+            }
 
     if ((extra & 15) && !place_shrine(l, extra & 15)) return DUNC_SHRINE;
     if (extra & DUNX_GATE && !shrine_in(l, boss, DUNM_GATE)) return DUNC_BOSS;
@@ -578,7 +625,7 @@ int dun_check(const struct dun_layout *l) {
     short dist[DUN_SIZE][DUN_SIZE];
     unsigned char taken[DUN_SIZE][DUN_SIZE] = {{0}};
     int has[DUN_ROOMS] = {0}, on_way[DUN_ROOMS] = {0}, mark_in[DUN_ROOMS] = {0}, doors[DUN_ROOMS] = {0}, next[DUN_ROOMS] = {0};
-    int n, m, k, x, y, room, free_tiles = 0, cnt, way = 0, many, boss_room, steps, bx, by, shrines = 0;
+    int n, m, k, x, y, room, free_tiles = 0, cnt, way = 0, pos, many, boss_room, steps, bx, by, shrines = 0, sealed = 0;
 
     if (l->rooms < DUNG_ROOMS_MIN || l->rooms > DUNG_ROOMS_MAX) return DUNC_ROOMS;
     if (l->marks < 2 || l->mark[0].what != DUNM_EXIT || l->mark[1].what != DUNM_BOSS) return DUNC_BOSS;
@@ -624,13 +671,13 @@ int dun_check(const struct dun_layout *l) {
 
     // back from the boss on a shortest way: how many rooms with monsters does it cross?
     for (x = bx, y = by; dist[y][x];) {
-        if ((room = room_at(l, x, y)) >= 0 && has[room] >= 2 && !on_way[room]) on_way[room] = 1, way++;
+        if ((room = room_at(l, x, y)) >= 0 && !on_way[room]) on_way[room] = 1, way += has[room];
         for (k = 0; k < 4; k++)
             if (dist[y + dy[k]][x + dx[k]] == dist[y][x] - 1) break;
         x += dx[k];
         y += dy[k];
     }
-    if (way < DUNG_WAY_PACKS) return DUNC_WAY;
+    if (way * 100 < cnt * DUNG_WAY_LEAST || way * 100 > cnt * DUNG_WAY_MOST) return DUNC_WAY;
 
     for (n = 0; n < l->marks; n++) {
         if ((room = room_at(l, l->mark[n].x, l->mark[n].y)) >= 0) mark_in[room] = 1;
@@ -638,23 +685,39 @@ int dun_check(const struct dun_layout *l) {
         if (shrines++ || beside(dist, l->mark[n].x, l->mark[n].y) < DUNG_SHRINE_STEPS) return DUNC_SHRINE;
     }
 
-    // a room with one door and nothing in it but monsters
-    for (y = 1; y < DUN_SIZE - 1; y++) { // doors are the floor tiles that belong to no room
-        for (x = 1; x < DUN_SIZE - 1; x++) {
-            if (l->tile[y][x] != DUN_FLOOR || room_at(l, x, y) >= 0) continue;
-            for (k = 0; k < 4; k++) {
-                if ((room = room_at(l, x + dx[k], y + dy[k])) < 0 || dist[y + dy[k]][x + dx[k]] < 0) continue;
-                doors[room]++;
-                next[room] += room_at(l, x - dx[k], y - dy[k]); // the one behind it, if there is only one
-            }
+    // doors are the floor tiles that belong to no room, each wide enough
+    for (k = 0; k < 2; k++) { // k: in a wall from left to right, or from top to bottom
+        for (pos = 0, steps = 0; pos < DUN_SIZE * DUN_SIZE; pos++) {
+            x = k ? pos / DUN_SIZE : pos % DUN_SIZE;
+            y = k ? pos % DUN_SIZE : pos / DUN_SIZE;
+            n = x && y && x < DUN_SIZE - 1 && y < DUN_SIZE - 1 && l->tile[y][x] == DUN_FLOOR && room_at(l, x, y) < 0 && room_at(l, x - k, y - !k) >= 0 && room_at(l, x + k, y + !k) >= 0;
+            if (n && (dist[y - !k][x - k] < 0 || dist[y + !k][x + k] < 0)) return DUNC_NARROW; // something stands before it
+            steps += n;
+            if (n || !steps) continue;
+            if (steps < DUN_DOOR_MIN) return DUNC_NARROW;
+            m = room_at(l, x - !k - k, y - k - !k); // the two beside the last tile of it
+            room = room_at(l, x - !k + k, y - k + !k);
+            doors[m]++;
+            doors[room]++;
+            next[m] += room;
+            next[room] += m;
+            if (m == boss_room || room == boss_room) sealed += steps;
+            steps = 0;
         }
     }
-    // nobody gets to the boss but by the door that is sealed
-    if (doors[boss_room] != 1 || l->tile[l->seal_y][l->seal_x] != DUN_FLOOR || room_at(l, l->seal_x, l->seal_y) >= 0) return DUNC_BOSS;
-    for (k = 0; k < 4; k++)
-        if (room_at(l, l->seal_x + dx[k], l->seal_y + dy[k]) == boss_room) break;
-    if (k == 4) return DUNC_BOSS;
+    for (n = 0; n < l->rooms; n++)
+        if (!roomy(l, l->room + n)) return DUNC_NARROW;
 
+    // nobody gets to the boss but by the door that is sealed
+    if (doors[boss_room] != 1 || l->seals != sealed) return DUNC_BOSS;
+    for (n = 0; n < l->seals; n++) {
+        if (l->tile[l->seal_y[n]][l->seal_x[n]] != DUN_FLOOR || room_at(l, l->seal_x[n], l->seal_y[n]) >= 0) return DUNC_BOSS;
+        for (k = 0; k < 4; k++)
+            if (room_at(l, l->seal_x[n] + dx[k], l->seal_y[n] + dy[k]) == boss_room) break;
+        if (k == 4) return DUNC_BOSS;
+    }
+
+    // a room with one door and nothing in it but monsters
     for (n = 0; n < l->rooms; n++) {
         const struct dun_room *r = l->room + n;
 

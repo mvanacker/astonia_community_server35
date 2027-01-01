@@ -66,6 +66,8 @@ extern int new_dungeons; // server.c, from the config: 0 leaves area 14 to rando
 #define DUN_PACK_SIZE 14
 #define DUN_MARKS 8
 #define DUN_DECOS 64
+#define DUN_DOOR_MIN 2 // tiles a door is wide
+#define DUN_DOOR_MAX 3
 
 enum { DUN_WALL,
        DUN_FLOOR,
@@ -126,7 +128,8 @@ struct dun_layout {
     } deco[DUN_DECOS];
     int monsters; // without the boss
     int start_x, start_y; // where players arrive
-    int seal_x, seal_y; // the only door of the boss's room
+    int seals; // tiles of the only door of the boss's room
+    unsigned char seal_x[DUN_DOOR_MAX], seal_y[DUN_DOOR_MAX];
 };
 
 // What a type of dungeon is: everything a new one needs, apart from art.
@@ -164,10 +167,11 @@ enum {
     DUNC_DEADEND, // a long way for nothing
     DUNC_MONSTERS, // too few or too many
     DUNC_EMPTY, // a room without monsters
-    DUNC_WAY, // too few of them on the way to the boss
+    DUNC_WAY, // too few or too many of them on the way to the boss
     DUNC_START, // one of them too near to the entrance
     DUNC_SHRINE, // too near to the entrance, or more than one
     DUNC_TIGHT, // too little room to fight the boss
+    DUNC_NARROW, // a way of less than 3 tiles, a door of less than 2
     DUNC_CNT
 };
 extern const char *const dun_check_name[DUNC_CNT];
@@ -179,7 +183,8 @@ extern const char *const dun_check_name[DUNC_CNT];
 #define DUNG_DEADEND 10 // steps into a dead end without a shrine at most, and it is one room
 #define DUNG_MONSTERS_MIN 60 // for one player
 #define DUNG_MONSTERS_MAX 90
-#define DUNG_WAY_PACKS 4 // rooms with monsters on the shortest way to the boss
+#define DUNG_WAY_LEAST 48 // percent of the monsters in the rooms on the shortest way to the boss: about DUN_SEAL,
+#define DUNG_WAY_MOST 80 // since some come along from beside it and some are passed
 #define DUNG_START_STEPS 8 // nobody waits closer to the entrance
 #define DUNG_SHRINE_STEPS 12 // from the entrance to the shrine
 #define DUNG_BOSS_TILES 42 // free tiles in his room
