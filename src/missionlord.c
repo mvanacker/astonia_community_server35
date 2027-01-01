@@ -244,6 +244,7 @@ int missionlord_looter(int cn, int co) {
 
 static int wall(int x, int y) {
     if (x < 1 || x > MAXMAP - 2 || y < 1 || y > MAXMAP - 2) return 1;
+    if ((map[x + y * MAXMAP].flags & (MF_FIRETHRU | MF_TMOVEBLOCK)) == MF_FIRETHRU) return 0; // lava: spells fly over it (effect.c fire_map_block)
     return (map[x + y * MAXMAP].flags & MF_MOVEBLOCK) || ((map[x + y * MAXMAP].flags & MF_TMOVEBLOCK) && !map[x + y * MAXMAP].ch);
 }
 
