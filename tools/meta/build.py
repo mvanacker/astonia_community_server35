@@ -208,7 +208,7 @@ def choices(b):
     if has('charge'): out.append(('charge', (0, 1, 2)))
     if has('banner'): out.append(('banner', (0, 1)))
     if has('freeze') and b.picks is not None: out.append(('frost', (0, 1)))
-    if has('lightning'): out += [('flash', (0, 1)), ('ball', (0, 1, 2, 3))]
+    if has('lightning'): out += [('flash', (0, 1)), ('ball', (0, 1, 2))]
     if has('fire'): out += [('fire', (0, 1)), ('ring', (0, 1, 2))]
     if has('magicshield') and f['mana'] > 5: out.append(('reserve', (0, 50, 100)))
     return [x for x in out if x[0] not in b.without]

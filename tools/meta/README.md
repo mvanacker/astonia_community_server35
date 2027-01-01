@@ -34,6 +34,8 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - Regeneration follows `src/regen.h`: hp and mana 10 seconds after the last hostile act, walking too. `--set regen_wait=0` is 3.5 (4 seconds, only standing), which the files in `mixes/` were found with. Over those mixes the change moves a matchup by 0 to 2 points on average, 30 at most. In the pairs that changed, 3.5's rule never paid anything; the largest changes (level 64) are all in fights that run out of time.
 - Movement picks the best next tile; no path finding.
 - `class_skills=1` (`picks.py` sets it) adds the class skills of `src/classskill.c`: Whirlwind, Charge, Battle Standard, Frostbolt, the new Heal and the resistance after a stun.
+- `SKILL_LIMIT=none python ...` (or a number) changes the highest raised value of an arch character from 100, in all these tools.
+- Lightning Balls can be thrown past somebody (policy `ball` 2), also from right beside him (rule `ball_beside`, 0 for 3.5's ban). Balls and Frostbolts fly as `shot_tile()` and `shot_ends()` in `src/effect.c` say: two walls that meet at a corner stop them, any fighter does too, except with the rule `pierce` (monsters). `ball_test.py` runs them next to the server's own functions. Results from before that, all in `mixes/`, underrate them.
 - Lightning strikes from 3 tiles, as on the server: `los_can_see()` with 5 says yes up to 3. The results below and the files in `mixes/` were found with 5.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
 - Weapons of the best quality the raised skill allows, metal armor of the best at every level, arch from 25. No poison, demons, pulses or profession bonuses.

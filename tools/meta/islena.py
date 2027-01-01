@@ -66,13 +66,16 @@ def her():
 LEVEL, HER = her()
 
 
-def rules(potions=10, **change): return e.rules(size=7, limit=20 * 60 * 24, hold=0, regen_wait=96, potions=potions, **dict(POTIONS, **change))
+def rules(potions=10, **change): return e.rules(pierce=1, size=7, limit=20 * 60 * 24, hold=0, regen_wait=96, potions=potions, **dict(POTIONS, **change))
+
+
+SPOT = [0]  # the tile he fights from, 75 for 7,5; 0: where he comes in
 
 
 def fight(tab, pol, n, seed, rule, full=False, she=None, instant=0):
     k = len(e.DONE)
     out = (ctypes.c_double * (len(OUT) + 2 * k))()
-    LIB.islena(tab, e.ints(pol), HER if she is None else she, rule, LEVEL // 2 + 5, instant, int(n), ctypes.c_uint64(seed), out)
+    LIB.islena(tab, e.ints(pol), HER if she is None else she, rule, LEVEL // 2 + 5, instant, SPOT[0], int(n), ctypes.c_uint64(seed), out)
     v = [x / n for x in out]
     d = dict(zip(OUT, v))
     return dict(d, he=dict(zip(e.DONE, v[6:6 + k])), she=dict(zip(e.DONE, v[6 + k:]))) if full else d
@@ -120,7 +123,10 @@ def worth(b, p, n, seed, rule, flask=True):
 BALL = e.POLICY.index('ball')
 
 
-def choices(b): return [(n, v) for n, v in bld.choices(b) if n != 'hold']
+FIXED = {}  # orders the search may not touch
+
+
+def choices(b): return [(n, (0,) + v if n == 'dist' else v) for n, v in bld.choices(b) if n != 'hold' and n not in FIXED]  # dist 0: he doesn't move
 
 
 def tune(b, p, rule, rng, rounds=3, flask=True):
@@ -150,37 +156,50 @@ def everyday(cls, level, rule, rng, on):
     return found[len(found) // 2][2:]
 
 
-def breed(cls, level, rule, rng, seconds, on):
-    """The best build found for her: many sketches, then small changes of builds and orders."""
+def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0, seeds=()):
+    """The best build found for her: many sketches, then small changes of builds and orders.
+    mains: only these skills to start from; freeze: the least it must end at, and then it casts it."""
+    at = e.STATS.index('freeze')
+    def good(b, p, n, seed):  # far too low counts as worse than any fight, but tells the search where to go
+        cold = hero(b, True)[at]
+        return worth(b, p, n, seed, rule) if cold >= freeze else cold / 1000 - 1
     import itertools
     import time
     until, pool = time.time() + seconds, []
     def start(b):  # the usual orders, and with Lightning also those of a mage who throws balls past her
         p = bld.usual(b)
-        ways = [p] + ([p[:BALL] + (3,) + p[BALL + 1:]] if b.f['lightning'] else [])
-        ways += [tuple(1 if n in ('flash', 'swing') else 2 if n == 'dist' else v for n, v in zip(e.POLICY, w)) for w in ways[1:]]
-        return max(((worth(b, w, 40, 3, rule), -i, w) for i, w in enumerate(ways)))
+        p = tuple(FIXED.get(n, v) for n, v in zip(e.POLICY, p))
+        ways = [p] + ([p[:BALL] + (2,) + p[BALL + 1:]] if b.f['lightning'] else [])
+        ways += [tuple(1 if n in ('flash', 'swing') else 0 if n == 'dist' else v for n, v in zip(e.POLICY, w)) for w in ways[1:]]
+        return max(((good(b, w, 40, 3), -i, w) for i, w in enumerate(ways)))
     extra = dict(warrior='immunity attack parry tactics warcry rage', mage='fire lightning lightning mana meditate freeze heal immunity magicshield', seyan='immunity attack parry tactics freeze lightning lightning mana meditate fire heal warcry')[cls].split()
+    for b in seeds:  # builds to go on from
+        b.without = without
+        w, _, p = start(b)
+        pool.append((w + 1, len(pool), b, p))
     while len(pool) < 24 and time.time() < until - seconds * 0.6:
-        main, picks = rng.sample(extra, rng.choice((2, 3))), None
+        main, picks = mains[len(pool) % len(mains)].split() if mains else rng.sample(extra, rng.choice((2, 3))), None
         if on:
             picks = ()
             for side in ('warrior', 'mage') if cls == 'seyan' else (cls,): picks += tuple(rng.sample(bld.POOL[side], 2))
         b = bld.sketch(cls, level, main + list((picks or ())[:1]), rng, picks=picks)
+        b.without = without
         w, _, p = start(b)
         pool.append((w, len(pool), b, p))
     top = [[x[0], x[2], tune(x[2], x[3], rule, rng, 1)] for x in sorted(pool, key=lambda x: (-x[0], x[1]))[:3]]
     for x, k in zip(itertools.cycle(top), itertools.count()):
         if time.time() > until: break
         s = k * 17
-        now = worth(x[1], x[2], 80, s, rule)
+        now = good(x[1], x[2], 80, s)
         if rng.random() < 0.35:
             n, v = rng.choice(choices(x[1]))
             i, b = e.POLICY.index(n), x[1]
             p = x[2][:i] + (rng.choice(v),) + x[2][i + 1:]
-        else: b, p = bld.nudges(x[1], rng, 1)[0], x[2]
-        if worth(b, p, 80, s, rule) > now: x[1], x[2] = b, p
-    return max(((worth(b, p, 400, 11, rule), i, b, p) for i, (_, b, p) in enumerate(top)), key=lambda x: x[:2])[2:]
+        else:
+            b, p = bld.nudges(x[1], rng, 1)[0], x[2]
+            b.without = without
+        if good(b, p, 80, s) > now: x[1], x[2] = b, p
+    return max(((good(b, p, 400, 11), i, b, p) for i, (_, b, p) in enumerate(top)), key=lambda x: x[:2])[2:]
 
 
 LEVELS = (100, 75, 90, 80, 85, 70, 65)
@@ -220,6 +239,7 @@ def run(levels, classes, seconds, seed, out):
             for who, pack, on in (('bred', PACK, False), ('bred', PACK3, False), ('everyday', PACK, False), ('bred', PACK, True), ('everyday', PACK, True)):
                 rng, rule = random.Random(f'{seed} {level} {cls} {who} {pack} {on}'), rules(pack, class_skills=int(on))
                 wear(level, 'max' if who == 'bred' else 'typical')
+                SPOT[0] = 75 if cls == 'mage' else 0
                 b, p = everyday(cls, level, rule, rng, on) if who == 'everyday' else breed(cls, level, rule, rng, seconds, on)
                 x = weigh(b, p, on, who == 'bred')
                 data[f'{cls} {level} {who} {pack} {"on" if on else "off"}'] = dict(result=x, levers=levers(b, p, on, who == 'bred'), build=b.show(), orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed)
@@ -227,9 +247,38 @@ def run(levels, classes, seconds, seed, out):
                 json.dump(data, open(out, 'w'), indent=0)
 
 
+def freezers(levels, seconds, seed, out):
+    """Mages who live off Freeze against mages who never cast it, in the corner 7,5 where she can only stand on two
+    sides and a ball flies free on both, with Lightning Balls allowed beside her and not: how many potions each needs."""
+    plain = ('lightning magicshield', 'lightning magicshield immunity', 'lightning immunity', 'lightning mana meditate')
+    hold = 258 if c.SKILL_LIMIT <= 100 else 290  # her Immunity is 303: below 253 it never takes hold, and she is slowed more the higher it is
+    ways = {'lightning+freeze': (('lightning freeze', 'lightning freeze immunity', 'lightning freeze magicshield'), (), hold), 'freeze+shield': (('freeze magicshield', 'freeze magicshield immunity'), (), hold), 'no freeze': (plain, ('freeze',), 0)}
+    data = json.load(open(out)) if os.path.exists(out) else {}
+    for level in levels:
+        wear(level, 'max')
+        for beside in (1, 0) if level == 90 else (1,):
+            for name, (mains, without, least) in ways.items():
+                SPOT[0] = 75
+                FIXED.clear()
+                if least: FIXED['freeze'] = 1
+                b, p = breed('mage', level, rules(PACK3, ball_beside=beside), random.Random(f'{seed} {level} {name}'), seconds, False, mains, without, least)
+                def go(k, p=p, full=False, n=200): return fight(hero(b, True), p, n, 99, rules(k, ball_beside=beside), full)
+                x = {k: go(k, full=True) for k in (PACK, PACK3, 400)}
+                never, balls = go(400, tuple(0 if n == 'freeze' else v for n, v in zip(e.POLICY, p))), go(400, tuple(0 if n == 'ball' else v for n, v in zip(e.POLICY, p)))
+                SPOT[0] = 0
+                door = go(400)
+                cold = hero(b, True)[e.STATS.index('freeze')]
+                data[f'{level} {name} beside {beside}'] = dict(result=x, never=never, no_balls=balls, door=door, build=b.show(), freeze=cold, orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed, limit=c.SKILL_LIMIT)
+                def say(v): return f'{100 * v["win"]:.0f}% {v["potions"]:.0f} drunk'
+                print(level, name, 'balls beside her' if beside else 'no balls beside her', 'limit', c.SKILL_LIMIT, '|', *(f'{k}: {say(v)} left {100 * v["left"]:.0f}% {v["seconds"]:.0f}s |' for k, v in x.items()),
+                      f'same without Freeze {say(never)}, without balls {say(balls)}, at the door {say(door)} | Freeze', cold, 'casts', round(x[400]['he']['freezes']), 'balls', round(x[400]['he']['balls']), 'orders', {n: p[e.POLICY.index(n)] for n in ('freeze', 'ball', 'dist', 'heal', 'reserve')}, flush=True)
+                json.dump(data, open(out, 'w'), indent=0)
+    FIXED.clear()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('her', 'run'))
+    ap.add_argument('what', choices=('her', 'run', 'freeze'))
     ap.add_argument('--level', type=int, nargs='*', default=LEVELS)
     ap.add_argument('--class', dest='classes', nargs='*', default=('warrior', 'mage', 'seyan'))
     ap.add_argument('--seconds', type=float, default=120, help='per build bred')
@@ -237,6 +286,7 @@ def main():
     ap.add_argument('--out', default=os.path.join(e.HERE, 'out', 'islena.json'))
     a = ap.parse_args()
     if a.what == 'her': print('level', LEVEL, ', '.join(f'{n} {v}' for n, v in zip(e.STATS, HER) if v))
+    elif a.what == 'freeze': freezers(a.level, a.seconds, a.seed, a.out)
     else: run(a.level, a.classes, a.seconds, a.seed, a.out)
 
 

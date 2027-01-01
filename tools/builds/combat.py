@@ -62,7 +62,7 @@ SPELLS
   strike_pulse_raw(flash, immunity, targets=1, walking=False) -> int one of 6/s
   lightning_dps(flash, immunity, armor, targets=1, walking=False) -> float
   flash_seconds(duration=0) / flash_damage(flash, immunity, armor, duration=0, targets=1)
-  ball_seconds_in_range(distance) -> float
+  ball_seconds_in_range(distance, stops) -> float
   freeze_slow(freeze, immunity) -> int speed points (0 or negative)
   warcry_slow(warcry, immunity) -> (speed, attributes) both 0 or negative
   warcry_damage(warcry, immunity) -> float points
@@ -493,11 +493,15 @@ def flash_damage(flash, immunity, armor, duration=0, targets=1):
     return lightning_dps(flash, immunity, armor, targets) * flash_seconds(duration)
 
 
-def ball_seconds_in_range(distance):
-    """effect.c ef_ball: 3 tiles a second, strikes within 3 tiles, ends at the
-    target. Aimed past the target it can strike up to about 2.3 s. do.c do_ball
-    refuses the cast while an enemy stands next to the caster (not diagonal)."""
-    return max(0.0, min(distance - 0.5, 3.0)) / 3.0
+def ball_seconds_in_range(distance, stops=False):
+    """effect.c ef_ball, thrown straight at a target: 3 tiles a second for 15
+    tiles, strikes within 3. A player's goes through monsters. stops: it ends at
+    the target, as at an opponent or when a monster throws it; aimed past him it
+    strikes as long as at a monster. do.c do_ball allows it with enemies right
+    beside the caster, as Astonia 3 did."""
+    if stops:
+        return max(0.0, min(distance - 0.5, 3.0)) / 3.0
+    return max(0.0, min(distance + 3.5, 15.0) - max(distance - 3.5, 0.0)) / 3.0
 
 
 def freeze_slow(freeze, immunity):
