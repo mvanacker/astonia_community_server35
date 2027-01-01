@@ -4,6 +4,7 @@
     python gearcost.py                  # 3.5's magic stones, and those of src/nolimit.c
     python gearcost.py --share 0.7      # gear at 70% of the best +, the "typical" of builds.py
     python gearcost.py --essence 2      # demon lords with twice the essences
+    python gearcost.py --orb            # an orb of one skill on gear above +1 (docs/skillorbs.md)
     python gearcost.py --kind hell      # every level with the stones of Hell, as if handed down
 
 The cheapest way is always the same: orbs on items with one stat, two force welds (src/gearrule.c) at some +, and orbs on
@@ -61,6 +62,23 @@ def cheapest(level, new, essence=1.0, share=1.0, kind=None, slots=11):
     return min((max(slots * s / a, slots * n / b), plus, w, slots * s, slots * n) for w in range(1, plus + 1) for s, n in [item(plus, w)])
 
 
+def orb_price(plus, stats):
+    """gearrule.c orb_price(): strength for one more stat on an item with stats equal ones"""
+    return c.item_complexity([plus] * (stats + 1)) - c.item_complexity([plus] * stats) if plus > 1 else 0
+
+
+def orb_table():
+    rows = []
+    for plus in (3, 5, 10, 15, 20, 30):
+        for stats in (1, 2):
+            level = c.item_min_level([plus] * (stats + 1))
+            place = max([p for p in PLACE if p <= level] or [min(PLACE)])  # where he hunts, or the nearest the model has
+            kind, demon = PLACE[place][:2]
+            price, a = orb_price(plus, stats), stone(kind, demon, True) * ENHANCER
+            rows.append([f'+{plus}', stats + 1, level, f'{price:,}', f'{price / NEW[kind][0]:,.0f} {kind}', f'{price / a:,.0f}', f'{price / income(place, True)[1]:.1f}', f'{c.item_complexity([plus]) / income(place, True)[1]:.1f} and {essences(plus)}'])
+    e.table('all at|stat number|item level|strength|fresh stones, no Enhancer|stones as in the model|hours|a weld instead: hours and essences'.split('|'), rows)
+
+
 def mine(strength, new=True):
     """Hours for the metal: a weld adds the strength of each item (weld_apply), so all of it stays in the item"""
     return (strength * 0.05 / SILVER + strength * 0.15 / GOLD) / (METAL if new else 1)
@@ -76,7 +94,9 @@ def main():
     ap.add_argument('--share', type=float, default=1.0)
     ap.add_argument('--essence', type=float, default=1.0)
     ap.add_argument('--kind', choices=list(NEW))
+    ap.add_argument('--orb', action='store_true')
     a = ap.parse_args()
+    if a.orb: return orb_table()
     for name, new in (("3.5's stones", 0), ('stones of src/nolimit.c', 1)):
         rows = []
         for level in PLACE:

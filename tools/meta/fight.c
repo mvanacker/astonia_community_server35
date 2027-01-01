@@ -243,8 +243,8 @@ static void shots(Fight *g) {
             s->on = 0;
             if (s->ball) break;
             Char *o = &g->c[s->owner];
-            if (s->frost) { // one target, the slow of the hits before counts
-                for (int j = 0; j < g->n; j++) {
+            if (s->frost) { // one target, nobody behind two walls that meet; the slow of the hits before counts
+                for (int j = 0; j < g->n && !walled(g, ox, oy, x, y); j++) {
                     Char *c = &g->c[j];
                     if (!enemy(g, s->owner, j) || !((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y))) continue;
                     if (!(s->done >> j & 1)) s->done |= (uint64_t)1 << j, frost_hit(g, s, j, 100);

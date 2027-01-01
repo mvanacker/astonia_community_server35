@@ -220,20 +220,51 @@ int orb_check(const struct item *in, int stat, int account) {
     if (!code) code = one_more(in, stat);
     // All stats first, then enhancing: raised one after the other, three would
     // cost a quarter of what they cost together.
-    if (!code && gear_highest(in) > 1) code = GEAR_TOO_STRONG;
+    // Without the limits he pays just that difference, see orb_price().
+    if (!code && gear_highest(in) > 1 && !nolimit_on) code = GEAR_TOO_STRONG;
     return code;
+}
+
+int orb_plus(const struct item *in) {
+    int n, low = 0;
+
+    for (n = 0; n < MAXMOD; n++) {
+        if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n]) && (!low || in->mod_value[n] < low)) low = in->mod_value[n];
+    }
+    return max(1, low);
+}
+
+// All orbs of enhancement an item like this takes, the same as
+// get_complexity_cost() in tool.c.
+static int orbs_cost(const struct item *in) {
+    int stat[MAXMOD], n, cost = 0, cnt = gear_stats(in, stat);
+
+    for (n = 0; n < MAXMOD; n++) {
+        if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n])) cost += in->mod_value[n] * (in->mod_value[n] + 1) * 125;
+    }
+    return cost * (cnt >= 3 ? 4 : cnt == 2 ? 2 : 1);
+}
+
+int orb_price(const struct item *in, int stat) {
+    struct item with = *in;
+    int n = free_mod(in);
+
+    if (n < 0 || gear_highest(in) < 2) return 0;
+    with.mod_index[n] = stat;
+    with.mod_value[n] = orb_plus(in);
+    return orbs_cost(&with) - orbs_cost(in);
 }
 
 // Like a weld: worth and repair costs are those of a +1 alone, in the quality
 // things are found with, not what an orb would have wanted beside other stats.
 void orb_apply(struct item *in, int stat) {
-    int n = free_mod(in);
+    int n = free_mod(in), price = orb_price(in, stat), plus = orb_plus(in);
 
     if (n < 0) return;
     in->mod_index[n] = stat;
-    in->mod_value[n] = 1;
-    in->quality += 275;
-    in->complexity += 250;
+    in->mod_value[n] = plus;
+    in->quality += price ? price : 275;
+    in->complexity += price ? price : 250;
     in->value = gear_value(in->quality);
 }
 

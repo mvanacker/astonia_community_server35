@@ -10,6 +10,7 @@
 #include "bondrule.h"
 #include "gearrule.h"
 #include "item_id.h"
+#include "nolimit.h"
 #include "special_item.h"
 
 #define ME 7
@@ -128,6 +129,14 @@ static void test_orb(void) {
     expect("the others stay", in.mod_value[0] == 1 && in.mod_value[1] == 1 && in.mod_value[2] == 1, 1);
     expect("no fourth", orb_check(&in, V_TACTICS, ME), GEAR_FULL);
     expect("no second time", orb_check(&in, V_PARRY, ME), GEAR_HAS_IT);
+
+    nolimit_on = 1;
+    in = gear(RING, 10, V_ATTACK, V_PARRY, -1);
+    expect("without the limits above +1, for a price", orb_check(&in, V_IMMUNITY, ME), GEAR_OK);
+    expect("eight times a single +10", orb_price(&in, V_IMMUNITY), 110000);
+    orb_apply(&in, V_IMMUNITY);
+    expect("three at +10", gear_plus(&in) == 10 && gear_stats(&in, (int[MAXMOD]){0}) == 3, 1);
+    nolimit_on = 0;
 }
 
 static void test_unbind(void) {

@@ -106,6 +106,9 @@ char *bignumber(int val) {
     return buf;
 }
 
+int get_support_prof(int cn, int p) { return 0; }
+int clan_enhance_bonus(int cn) { return 0; }
+
 int log_char(int cn, int type, int dat1, char *format, ...) {
     va_list args;
 
