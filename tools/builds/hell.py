@@ -53,7 +53,7 @@ def find(cls, level, gear, hp, immunity, pulse=0, seconds=6):
 
 
 def solve(classes):
-    if c.raise_cap(V['attack'], True) <= 100: sys.exit('This needs the calculator without the limit of 100 on raised skills (branch no-skill-limit).')
+    if c.raise_cap(V['attack'], True) <= 100: sys.exit('This needs the calculator without the limit of 100 on raised skills (branch no-skill-limit): SKILL_LIMIT=none python hell.py solve.')
     out = own_builds() if os.path.exists(FILE) else {}
     for cls in classes:
         for gear in GEARS:

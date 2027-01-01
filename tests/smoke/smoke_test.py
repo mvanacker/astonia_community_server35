@@ -3152,6 +3152,19 @@ def hell():
     brings, a pentagram lit, and a boss behind the door that opens for 30 seconds after a solve."""
     if not os.environ.get("SMOKE_DB_CMD"):
         return
+    gone = lambda: db_value("select current_area from chars where name='Godtest'") == "0"
+    if not gone():  # death() leaves him off the blue squares, so he is still in the game and his save would overwrite the mission
+        g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        g.connect(timeout=30)
+        g.pump(1.0)
+        g.say("/goto 126 179 1")
+        g.wait_for(lambda: (g.x, g.y) == (126, 179) and g.login_done, 30)
+        g.pump(0.5)
+        logout(g)
+        end = time.time() + 20
+        while not gone() and time.time() < end:
+            time.sleep(0.5)
+    require(gone(), "Godtest has left the game")
     old_mission("Godtest", points=1000, level=104, total=50, left=1)
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
@@ -3185,6 +3198,7 @@ def hell():
     if heard("Immortal is off"):
         g.say("/immortal")
 
+    g.say("/infrared")  # Hell is dark: others would be seen from the next tile only
     door = (223, 173)  # zones/29/wrforesttown.map
     goto(door[0], door[1] + 1, 29)
     check(through(door, 53, 3), "the door in Brannington leads to Hell (at %s)" % ((g.x, g.y),))
@@ -3204,13 +3218,15 @@ def hell():
         seen = lambda: {c["sprite"] for c in g.characters() if c["cn"] in group and c["health"]}
         check(g.wait_for(lambda: seen() == {sprite}, 5), "a client that says %r sees them as %d (%r)" % (says, sprite, seen()))
     strong(250)  # or this takes minutes
-    end = time.time() + 180
-    while not heard("You solved your mission") and time.time() < end:
-        foes = [cn for cn in demons_at(g, g.x, g.y, 12, 104)]
-        if foes:
-            cn = min(foes)
+    end, left = time.time() + 180, list(group)
+    while not heard("You solved your mission") and time.time() < end and left:
+        cn = left.pop(0)
+        if alive(cn):
             g.attack(cn)
-            g.wait_for(lambda: heard("You solved your mission") or not alive(cn), 20)
+            if not g.wait_for(lambda: heard("You solved your mission") or not alive(cn), 20):
+                left.append(cn)  # another one stands in the way
+        elif time.time() < end - 150:
+            left.append(cn)  # out of sight for now
         g.pump(0.3)
     invisible(g, False)  # his lord has to see him
     require(heard("You solved your mission"), "a level 104 demon counts for the mission (got %r)" % g.text[-5:])
@@ -3247,9 +3263,7 @@ def hell():
         g.use(*bossdoor)
         check(g.wait_for(lambda: (g.x, g.y) == room, 5), "then the door lets him in (at %s)" % ((g.x, g.y),))
         boss = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon" and c["level"] == 104 and max(abs(c["x"] - 26), abs(c["y"] - 51)) <= 3), None)
-        g.say("/infrared")  # it is dark in there: he would be seen from the next tile only
         check(g.wait_for(lambda: boss() and boss()["sprite"] == 713, 10), "where a big one waits (%r)" % boss())
-        g.say("/infrared")
         g.use(*bossdoor)
         check(g.wait_for(lambda: (g.x, g.y) == (26, 55), 5), "and out again (at %s)" % ((g.x, g.y),))
 
@@ -3261,6 +3275,7 @@ def hell():
     check(g.wait_for(lambda: heard("slay 50 level 118 demons"), 10), "the governor sends a level 110 against demons of level 118 (got %r)" % g.text[-3:])
     g.say("end")
     g.pump(1.0)
+    g.say("/infrared")
     g.say("/immortal")
     for skill in ("Hitpoints", "Intuition", "Agility", "Strength", "Sword", "Attack", "Tactics", "Parry"):
         g.say("/setskill Godtest %s 10" % skill)
