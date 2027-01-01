@@ -158,6 +158,14 @@ int mission_lord_essence(int count) {
     return count * LORD_ESSENCE > 1000 ? 1000 : count * LORD_ESSENCE;
 }
 
+int mission_lord_orb(int count, int demon, int level) {
+    int below = demon < level ? level - demon : 0;
+    long long chance = (long long)count * (LORD_ORB_BASE + LORD_ORB_LEVEL * demon);
+
+    chance = chance * (below * LORD_ORB_BELOW > 100 ? 0 : 100 - below * LORD_ORB_BELOW) / 100;
+
+    return chance > LORD_ORB_PARTS ? LORD_ORB_PARTS : chance;
+}
 int mission_lord_stones(int count) {
     return count < LORD_STONES ? 1 : count / LORD_STONES;
 }

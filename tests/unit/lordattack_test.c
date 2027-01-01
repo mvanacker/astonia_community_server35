@@ -150,11 +150,52 @@ static void test_pack(void) {
     expect(lord_pack(buf, &m, 1, 13, 12) == sizeof(want) && !memcmp(buf, want, sizeof(want)), "the bytes sent", -1, 0, 0, 0);
 }
 
+// Whoever never moves is hit once by each wave that marks him, and by two at most.
+static void test_standing_still(void) {
+    struct lord_mark m[LORD_MARKS];
+    struct lord_once once;
+    int element, nr, dx, dy, n, cnt, hits, marks, most = 0;
+
+    for (element = LORD_FIRE; element <= LORD_ICE; element++) {
+        for (nr = 0; nr < LORD_PATTERNS; nr++) {
+            for (dy = -LORD_REACH; dy <= LORD_REACH; dy++) {
+                for (dx = -LORD_REACH; dx <= LORD_REACH; dx++) {
+                    if (!dx && !dy) continue;
+                    memset(&once, 0, sizeof(once));
+                    cnt = lord_pattern(element, nr, MID, MID, MID + dx, MID + dy, open_ground, m);
+                    for (n = hits = marks = 0; n < cnt; n++) {
+                        if (!lord_mark_hits(m + n, MID + dx, MID + dy)) continue;
+                        marks++;
+                        hits += lord_first_hit(&once, 1000 + m[n].ticks, 1);
+                    }
+                    if (marks > most) most = marks;
+                    // beside a fire lord every ball of the circle is near, one in each wave
+                    expect(hits >= 1 && hits <= (abs(dx) < 2 && abs(dy) < 2 ? 3 : 2), "hits on somebody who stays", element, nr, dx, dy);
+                }
+            }
+        }
+    }
+    expect(most >= 4, "marks do cross each other", -1, 0, 0, 0);
+}
+
+static void test_first_hit(void) {
+    struct lord_once once = {0};
+    int n;
+
+    expect(lord_first_hit(&once, 50, 7), "the first mark hits", -1, 0, 0, 0);
+    expect(!lord_first_hit(&once, 50, 7), "another of the same wave doesn't", -1, 0, 0, 0);
+    expect(lord_first_hit(&once, 50, 8), "but somebody else", -1, 0, 0, 0);
+    expect(lord_first_hit(&once, 68, 7), "and the next wave", -1, 0, 0, 0);
+    for (n = 0; n < LORD_ONCE * 2; n++) expect(lord_first_hit(&once, 80, n + 1), "a crowd is hit", -1, 0, 0, 0);
+}
+
 int main(void) {
     test_patterns();
     test_walls();
     test_circle();
     test_pack();
+    test_standing_still();
+    test_first_hit();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

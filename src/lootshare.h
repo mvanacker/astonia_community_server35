@@ -10,8 +10,10 @@
  * container.c. A share is a container of its own, so an item lies in exactly
  * one of them, and what happens to the party later changes nothing.
  *
- * A kill without a party, or with nobody else near, never gets past the first
- * line of lootshare_die(): the body holds what the monster carried.
+ * In a kill without a party, or with nobody else near, the body holds what the
+ * monster carried, except for rare things: whoever slays it rolls for those
+ * with his own luck (rareluck.h), as every member of a party does. What the
+ * monster was made with counts only if no player killed it.
  */
 
 #ifndef LOOTSHARE_H
@@ -26,6 +28,8 @@
 #define LOOTSHARE_ITEMS 75 // percent of the area's items in use: above, nothing is made for the others any more
 #define LOOTSHARE_BAG 16174 // sprite of what lies on the ground when a monster leaves no body: a bag
 
+#define LOOT_GEAR 5 // one thing in so many of "special_prob" is gear with a stat, the others are potions
+
 #define MAXLOOTRAND 10 // "ritem" lines in a monster's template
 
 // what a monster's template says about chance
@@ -38,7 +42,8 @@ enum {
     LOOT_NONE, // came to the monster some other way: exists once
     LOOT_FIXED, // every monster of this kind carries it: its gear, a key
     LOOT_ROLLED, // "ritem"
-    LOOT_SPECIAL // "special_prob"
+    LOOT_SPECIAL, // "special_prob": a potion
+    LOOT_RARE // gear with a stat from there, or demon armor: a player's own luck decides
 };
 
 // Monster cn was made with item in. tmp: the item's template, 0: copy it as it is.

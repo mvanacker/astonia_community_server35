@@ -43,6 +43,7 @@
 #include "note.h"
 #include "preconnect.h"
 #include "essence.h"
+#include "skillorb.h"
 #include "bond.h"
 #include "classfight.h"
 #include "econ.h"
@@ -815,18 +816,6 @@ void torch_driver(int in, int cn) {
         }
     } else {
         if (it[in].x) return;
-
-        for (n = 0; n < MAXMOD; n++) { // remove any non-light modifiers and turn them into orbs
-            int in2;
-
-            if (it[in].mod_index[n] != V_LIGHT && it[in].mod_value[n] > 0 && it[in].mod_index[n] >= 0 && (in2 = create_orb2(it[in].mod_index[n]))) {
-                if (give_char_item(cn, in2)) {
-                    it[in].mod_value[n]--;
-                    if (cn) dlog(cn, in, "created %s from torch", it[in2].name);
-                } else destroy_item(in2);
-                return;
-            }
-        }
 
         if (it[in].drdata[0]) { // torch burning?
             it[in].drdata[0] = 0;
@@ -4112,6 +4101,9 @@ int it_driver(int nr, int in, int cn) {
         return 1;
     case IDR_ESSENCE:
         essence_driver(in, cn);
+        return 1;
+    case IDR_SKILLORB:
+        skillorb_driver(in, cn);
         return 1;
 
     default:

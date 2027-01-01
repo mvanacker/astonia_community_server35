@@ -14,6 +14,7 @@
 #define KILLSHARE_MIN_PERCENT 10 // share of the players' damage needed to count
 #define KILLSHARE_BONUS 25 // percent added to the pool per extra player
 #define KILLSHARE_RANGE 16 // char_dist() from the kill, where a straight tile is 2: 8 tiles
+#define KILLSHARE_PARTY_RANGE 40 // for members of a party: 20 tiles, beyond the 8 only in sight of it (docs/groups.md says why)
 #define KILLSHARE_MEMORY (60 * TICKS) // a hit counts this long
 #define KILLSHARE_LIFT 10 // a supporter gets exp as if the monster were at most this many levels above him
 
@@ -27,6 +28,7 @@ void killshare_award(int victim, int killer);
 int killshare_looters(int victim, int killer, int who[]); // who finds loot in the body, the killer first; at most PARTY_MAX
 // Credit for a quest: calls credit() for everybody killshare_looters() names, players only. For CDT_DEAD drivers.
 void killshare_credit(int victim, int killer, void (*credit)(int victim, int cn));
+int killshare_party_near(int victim, int cn); // is party member cn near enough to have a part in the kill?
 int killshare_most(int victim, int killer);
 int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)); // whose mission the kill counts for
 

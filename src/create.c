@@ -1017,13 +1017,13 @@ int create_char_nr(int ctmp, int tmpa) {
     }
 
     if (ch_temp[ctmp].special_prob && RANDOM(ch_temp[ctmp].special_prob) == 0) {
-        in = create_special_item(ch_temp[ctmp].special_str, 5, 10000);
+        in = create_special_item(ch_temp[ctmp].special_str, LOOT_GEAR, 10000);
         if (in) {
             for (f = 30; f < INVENTORYSIZE && ch[n].item[f]; f++);
             if (f < INVENTORYSIZE) {
                 ch[n].item[f] = in;
                 it[in].carried = n;
-                loot_mark(in, n, LOOT_SPECIAL, 0);
+                loot_mark(in, n, it[in].ID == IID_GENERIC_SPECIAL ? LOOT_RARE : LOOT_SPECIAL, 0);
             } else {
                 elog("carrying capacity exceeded");
                 free_item(in);

@@ -1,0 +1,12 @@
+# an orb of one skill (src/skillorb.c, docs/skillorbs.md); the game sets skill, name and description
+skillorb:
+name="Orb of Parry"
+description="Adds +1 Parry to an item without it."
+sprite=51086
+value=100
+flag=IF_TAKE
+flag=IF_USE
+driver=161
+arg="13"                # the skill, V_PARRY
+ID=14000002             # Astonia 4, ID 2
+;

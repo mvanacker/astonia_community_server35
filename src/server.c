@@ -46,6 +46,7 @@
 #include "version.h"
 #include "config.h"
 #include "demonkind.h"
+#include "missionlord.h"
 #include "econ.h"
 #include "exchange.h"
 
@@ -222,6 +223,7 @@ int main(int argc, char *args[]) {
     if (!areaM) areaM = 1;
     if (!serverID) serverID = 1;
     pents_dense = config_data.dense_pents != 0;
+    lord_attacks = config_data.lord_attacks != 0;
 
     // set character number limit depending on area
     switch (areaID) {

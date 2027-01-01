@@ -68,11 +68,11 @@ def reach(a):
 
 
 def fireball(a, got):
-    fire, imm, dist = a
+    fire, imm, dist, pent = a
     if dist < c.FIREBALL_MIN_DISTANCE:
         return got[0] == 0
     # one tile a tick, from the middle of one tile to the edge of the other
-    return got[:2] == [1, c.fireball_raw(fire, imm)] and tuple(got[2:5]) == c.HURT['fireball'] and abs(got[5] - dist) <= 1
+    return got[:2] == [1, c.fireball_raw(fire, imm, pent)] and tuple(got[2:5]) == c.HURT['fireball'] and abs(got[5] - dist) <= 1
 
 
 def firering(a):
@@ -144,6 +144,7 @@ def escape(a, got):
 
 SPELL = {'resist_raw': c.resist_raw, 'fireball_raw': c.fireball_raw, 'strike_raw': c.strike_raw}
 WANT = {
+    'pentfire_raw': lambda a: [c.fireball_raw(*a)],
     'weapon_against': weapon_against, 'melee_values': melee_values, 'melee_diff': melee_diff, 'melee_dps': dps, 'death': death, 'warcry': warcry,
     'freeze': freeze, 'pulse': pulse, 'reach': reach, 'firering': firering, 'heal': heal, 'magicshield': magicshield, 'action': action,
     'step': step, 'rest': rest, 'sees': sees,

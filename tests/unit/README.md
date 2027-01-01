@@ -25,7 +25,7 @@ Every marked attack of the demon lords (`src/lordattack.c`) against a player on 
 
 ## party_test.c and killshare_test.c
 
-The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is.
+The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is. Who is near enough: 20 tiles in sight for a member, 8 behind a wall and for strangers, the same for exp, loot and missions.
 
 ## credit_test.c
 
@@ -37,11 +37,15 @@ Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the r
 
 ## luck_test.c
 
-Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.
+Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit. For rare drops (`luck_track()`): each of the first 60 kills of 200,000 new players has exactly its chance, the number of drops is never further than one (and a roll) from what the chances add up to, also for somebody who picks his monsters by how long ago his last drop was, and the longest dry streak stays under two times the average. That the game rolls this way, alone, in parties, in dense pents and for things on the ground, is in lootshare_test.c.
 
 ## pulse_test.c
 
 The rules of the Pulse spell (`src/pulse.c`) against Astonia 3's formulas: whom it works on, strength, cost, power and the 75%. The cast itself, with real characters, the mana it brings and who is left alone, is part of `combat_py_test.c`.
+
+## pentfire_test.c
+
+The extra fire damage against pentagram demons (`src/pentfire.c`): Astonia 3's formula over every skill and Immunity, nothing up to demon level 75, half of the difference from 95 on, evenly between, never less than without. Real fireballs and fire rings on a pentagram demon and on somebody else are part of `combat_py_test.c`.
 
 ## weaponrule_test.c
 

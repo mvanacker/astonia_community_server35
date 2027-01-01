@@ -1015,6 +1015,32 @@ def force_weld():
     said = look(KEEP)
     check("Attack +2" in said and "Bound to" not in said, "weaker and free again (%r)" % said)
 
+    # an orb of one skill (docs/skillorbs.md): refuses what has it, shows the result, then does it
+    def use_orb(wait=1.5):
+        g.pump(wait)
+        n = len(g.text)
+        g.use_inv(pile)
+        g.wait_for(lambda: len(g.text) > n, 3)
+        g.pump(0.3)
+        return " ".join(g.text[n:])
+
+    create("skillorb")
+    stow(pile)
+    check("Adds +1 Parry to an item without it" in look(pile), "an Orb of Parry (%r)" % g.text[-3:])
+    g.swap(KEEP)
+    g.wait_for(lambda: g.citem is not None, 5)
+    said = use_orb()
+    check("has Parry already" in said and pile in g.items, "not where there is Parry (%r)" % said)
+    stow(free_slot(g))
+    create("plain_gold_ring")
+    g.say("/itemmod 0 Attack 3")
+    said = use_orb()
+    check("Attack +3, Parry +1" in said and "bound to your account" in said and pile in g.items, "the orb shows the ring first (%r)" % said)
+    said = use_orb()
+    check("Attack +3" in said and "Parry +1" in said and g.wait_for(lambda: pile not in g.items, 5), "then it is used up for it (%r)" % said)
+    stow(KEEP)
+    check("Parry +1" in look(KEEP) and "Bound to your account" in look(KEEP), "a new stat on the ring, bound (%r)" % g.text[-5:])
+
     g.say("/goto 126 179 1")
     g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 2, 30)
     logout(g)
@@ -1502,6 +1528,14 @@ def mission_lord():
     i = marked()[0]
     check(i["kind"] == "earth rain" and i["ticks"] == 48 and i["danger"] == 2, "the first bytes say it to old clients too: %r" % i)
     check(i["marks"][0] == {"x1": i["x"], "y1": i["y"], "x2": i["x"], "y2": i["y"], "radius": 1, "ticks": 48, "stay": 96, "kind": "earth rain"}, "acid rain where the player stands: %r" % i["marks"])
+
+    g.say("/lords plain")
+    check(g.wait_for(lambda: heard("Demon lords here only strike"), 5), "a god can turn his big attacks off")
+    before = len(marked())
+    g.pump(10)  # he marks every 7 seconds (LORD_PAUSE)
+    check(len(marked()) == before, "then he marks nothing (%d -> %d)" % (before, len(marked())))
+    g.say("/lords mark")
+    check(g.wait_for(lambda: heard("Demon lords here mark the ground"), 5), "and on again")
 
     exp = g.exp
     end = time.time() + 180
