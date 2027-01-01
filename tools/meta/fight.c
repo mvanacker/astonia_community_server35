@@ -28,7 +28,7 @@ enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, R_BALLBESIDE, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
 enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, FROST1, FROST2, WHIRLC, CHARGEC, BANNERC, DEAD };
@@ -402,27 +402,6 @@ static int walk(Fight *g, int i, const Char *t, int away) { // away 2: to the sp
     return 1;
 }
 
-/* A step off the four tiles beside him, where do.c do_ball refuses a ball,
- * to the corner from where the ball strikes him longest */
-static int sidestep(Fight *g, int i, const Char *e) {
-    Char *c = &g->c[i];
-    int best = 0, bx = 0, by = 0, ax, ay;
-    for (int dx = -1; dx <= 1; dx++) {
-        for (int dy = -1; dy <= 1; dy++) {
-            int x = c->x + dx, y = c->y + dy;
-            if ((!dx && !dy) || iabs(x - e->x) + iabs(y - e->y) < 2 || !free_tile(g, i, x, y)) continue;
-            if (dx && dy && (!free_tile(g, i, x, c->y) || !free_tile(g, i, c->x, y))) continue;
-            int n = ball_past(g, i, x, y, e->x, e->y, &ax, &ay) * 4 - (dx && dy ? 16 : 0) + rnd(g, 4);
-            if (n > best) best = n, bx = dx, by = dy;
-        }
-    }
-    if (!best || !can_flee(g, i)) return 0;
-    begin(g, c, WALK, bx && by ? 12 : 8, 250, 0);
-    c->tox = c->x + bx, c->toy = c->y + by, c->dx = bx, c->dy = by;
-    stats(g, i)[S_STEP]++;
-    return 1;
-}
-
 // classfight.c charge_tile: a free tile beside him with a free, straight run to it
 static int charge_tile(const Fight *g, int i, const Char *e, int *px, int *py) {
     static const int ox[4] = {1, -1, 0, 0}, oy[4] = {0, 0, 1, -1};
@@ -556,9 +535,8 @@ static void decide(Fight *g, int i) {
         stats(g, i)[S_FROST]++;
         return;
     }
-    // ball 1: at him. 2: past him. 3: past him, and a step aside for it. do.c do_ball: not with an enemy beside one
-    // 4: past him, and beside him too, as in Astonia 3; only to compare
-    if (f[FLASH] && p[P_BALL] && (!beside || p[P_BALL] > 3) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+    // ball 1: at him, which bursts on him. 2: past him, where it strikes longest
+    if (f[FLASH] && p[P_BALL] && (!beside || r[R_BALLBESIDE]) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
         int ex = e->act == WALK ? e->tox : e->x, ey = e->act == WALK ? e->toy : e->y;
         begin(g, c, BALL1, 6, 250, 1);
         c->mana -= r[R_FLASHCOST];
@@ -567,14 +545,10 @@ static void decide(Fight *g, int i) {
         stats(g, i)[S_BALL]++;
         return;
     }
-    if (f[FLASH] && p[P_BALL] == 3 && spare >= r[R_FLASHCOST]) {
-        if (beside && c->ball_block <= now + 12 && sidestep(g, i, e)) return;
-        if (!beside && d <= 2) goto idle; // wait for the next ball here
-    }
     if (p[P_DIST] > 1) {
         if (d < p[P_DIST] && walk(g, i, e, 1)) return;
         if (d > p[P_DIST] && walk(g, i, e, 0)) return;
-    } else if (!beside && !(e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1) && walk(g, i, e, 0)) return;
+    } else if (p[P_DIST] && !beside && !(e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1) && walk(g, i, e, 0)) return;
     if (p[P_SWING] && (beside || (e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1))) {
         begin(g, c, ATTACK, 12, 500, 0);
         c->dx = beside ? e->x - c->x : e->tox - c->x, c->dy = beside ? e->y - c->y : e->toy - c->y;

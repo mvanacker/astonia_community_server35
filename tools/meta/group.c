@@ -241,13 +241,6 @@ static int from_all(const Group *g, int i, int t, int arg) { // away from every 
     return s;
 }
 
-static int off_line(const Group *g, int i, int t, int j) { // off the four tiles beside any enemy, near the target: do.c do_ball
-    int s = 3 * imax(0, imax(iabs(t % GW - g->f.c[j].x), iabs(t / GW - g->f.c[j].y)) - 2);
-    for (int k = 0; k < g->f.n; k++)
-        if (enemy(&g->f, i, k) && iabs(t % GW - g->f.c[k].x) + iabs(t / GW - g->f.c[k].y) == 1) s += 50;
-    return s;
-}
-
 // ----- shots -----
 /* Where a shot from tile a at tile b ends: the tile, or -1 when it flies out
  * its range. last: the tile before. effect.c ef_fireball; 24 tiles */
@@ -715,7 +708,7 @@ static void choose(Group *g, int i) {
         stats(&g->f, i)[S_FROST]++;
         return;
     }
-    if (f[FLASH] && p[P_BALL] && !touched && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+    if (f[FLASH] && p[P_BALL] && (!touched || r[R_BALLBESIDE]) && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
         int last, passed, best = -1;
         if (sight_t && d <= 8) best = t;
         for (int j = 0; best < 0 && j < g->f.n; j++)
@@ -739,8 +732,6 @@ static void choose(Group *g, int i) {
             }
         }
     }
-
-    if (f[FLASH] && p[P_BALL] > 2 && touched && c->ball_block <= now + 12 && spare >= r[R_FLASHCOST] && step(g, i, off_line, t, 0)) return;
 
     // the feet
     if (mine && carry(g, i, at_spot)) return;

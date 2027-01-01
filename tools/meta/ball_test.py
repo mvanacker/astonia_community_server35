@@ -15,7 +15,6 @@ sys.path.insert(0, os.path.join(e.HERE, '..', 'builds'))
 import combat as k
 
 SRC = open(os.path.join(e.HERE, '..', '..', 'src', 'effect.c'), encoding='latin-1').read().replace('\r\n', '\n')
-DO = open(os.path.join(e.HERE, '..', '..', 'src', 'do.c'), encoding='latin-1').read().replace('\r\n', '\n')
 
 
 def cut(name): return re.search(rf'^(?:static )?\w+ {name}\([^\n]*\) \{{\n.*?^\}}\n', SRC, re.M | re.S)[0]
@@ -101,6 +100,13 @@ int compare(const int32_t *r, const Fighter *a, const Fighter *b, int n, int *mo
     }
     return worst;
 }
+int past(const int32_t *r, int dx, int dy) {
+    static Fight g;
+    int ax, ay;
+    g.r = r, g.strike = r[R_STRIKE], g.n = 2;
+    g.c[0].x = g.c[0].y = 11, g.c[1].x = 11 + dx, g.c[1].y = 11 + dy;
+    return ball_past(&g, 0, 11, 11, 11 + dx, 11 + dy, &ax, &ay);
+}
 '''
 bad = 0
 
@@ -131,7 +137,6 @@ for size in (7, 21):
     worst = LIB.compare(e.rules(size=size), mage, still, 3000, ctypes.byref(most))
     check(f'balls and Flash in a field of {size}: damage as in effect.c', worst == 0 and most.value > 0, f'(most {most.value / 1000:.1f} hp, largest difference {worst / 1000})')
 
-check('do.c do_ball refuses a ball with an enemy on the four tiles beside the caster', all(f'map[m {s}].ch) && can_attack' in DO for s in ('+ 1', '- 1', '+ MAXMAP', '- MAXMAP')))
 DUMMY = e.policy(dist=-1)
 rule = dict(size=21, near=4, far=4, limit=20 * 24, react=0)
 
@@ -144,6 +149,8 @@ def deal(ball, **change):
 one = k.strike_raw(100, 100) * 100 / (25 * 24) / 1000  # hp each 4 ticks, no armor
 check('a ball at somebody 4 tiles away', abs(deal(1) / one - 6) < 1, round(deal(1), 2))
 check('past him it strikes for 6.5 to 7 tiles, 8 ticks each', 11 < deal(2) / one < 15, (round(deal(2), 2), 'hits', round(deal(2) / one, 1)))
-x = [e.fight(mage, e.policy(ball=b, dist=1, swing=0, hold=0), flat(hp=900, immunity=100, endurance=10, speed=0), e.policy(dist=1, swing=0, hold=0), 200, 1, e.rules(**dict(rule, near=1, far=1)), True)['a']['balls'] for b in (2, 3)]
-check('with somebody beside him a mage throws only if he steps aside', x[1] > x[0] + 2, x)
+reach = [LIB.past(e.rules(), x, y) / 4 for x, y in ((1, 0), (1, 1), (4, 0))]  # strikes of the best throw in the open, and of one along a map diagonal from beside him
+check('a ball thrown past somebody: 7 strikes from straight beside, more from further off', 6.5 <= reach[0] <= 7.5 and reach[0] < reach[1] < reach[2], reach)
+x = [e.fight(mage, e.policy(ball=2, dist=0, swing=0, hold=0), flat(hp=900, immunity=100, endurance=10), DUMMY, 200, 1, e.rules(**dict(rule, near=1, far=1, ball_beside=r)), True)['a'] for r in (0, 1)]
+check('from beside him he throws without the old rule, and takes no step', x[0]['balls'] < x[1]['balls'] - 2 and x[1]['steps'] == 0, (x[0]['balls'], x[1]['balls']))
 sys.exit(bad > 0)

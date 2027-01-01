@@ -35,7 +35,7 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - Movement picks the best next tile; no path finding.
 - `class_skills=1` (`picks.py` sets it) adds the class skills of `src/classskill.c`: Whirlwind, Charge, Battle Standard, Frostbolt, the new Heal and the resistance after a stun.
 - `SKILL_LIMIT=none python ...` (or a number) changes the highest raised value of an arch character from 100, in all these tools.
-- Lightning Balls can be thrown past somebody (policy `ball` 2, with a step aside 3): the ball strikes him for longer. `ball_test.py` compares them with `src/effect.c`. Results from before that, all in `mixes/`, underrate them.
+- Lightning Balls can be thrown past somebody (policy `ball` 2), also from right beside him (rule `ball_beside`, 0 for 3.5's ban): the ball strikes him for longer. `ball_test.py` compares them with `src/effect.c`. Results from before that, all in `mixes/`, underrate them.
 - Lightning strikes from 3 tiles, as on the server: `los_can_see()` with 5 says yes up to 3. The results below and the files in `mixes/` were found with 5.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
 - Weapons of the best quality the raised skill allows, metal armor of the best at every level, arch from 25. No poison, demons, pulses or profession bonuses.

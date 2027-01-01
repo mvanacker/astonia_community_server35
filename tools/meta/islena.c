@@ -63,8 +63,9 @@ static int her_turn(Fight *g, int silly) {
 
 /* n fights of the player (f, p) against her. out: see O_*, summed. silly: her
  * level / 2 + 5, drvlib.c sillyness. instant: potions work at once and for
- * that many points, as in Astonia 3 */
-void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_t *r, int silly, int instant, int n, uint64_t seed, double *out) {
+ * that many points, as in Astonia 3. spot: 75 is the tile 7,5, where he goes
+ * before he strikes; she only talks until then. 0: where he comes in */
+void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_t *r, int silly, int instant, int spot, int n, uint64_t seed, double *out) {
     static const int32_t orders[NPOL] = {0}; // she never runs (speed_mode normal)
     memset(out, 0, sizeof(double) * (O_STATS + 2 * NS));
     for (int k = 0; k < n; k++) {
@@ -79,6 +80,7 @@ void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_
             const int32_t *v = i ? (*her)[0] : (*f)[0];
             c->f = i ? her : f, c->p = i ? orders : p, c->team = i;
             c->x = 5, c->y = i ? 2 : 4, c->dy = i ? 1 : -1; // islena_door puts him at 143,55, she waits at 143,53
+            if (!i && spot) c->x = spot / 10, c->y = spot % 10;
             c->act = IDLE, c->end = c->start = g.tick, c->next = 10;
             c->hp = v[HP] * 1000, c->mana = v[MANA] * 1000, c->endu = v[END] * 1000, c->shield = v[SHIELD] * 500;
             c->regen_from = c->fought = g.tick;
