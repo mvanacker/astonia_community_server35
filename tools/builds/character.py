@@ -45,12 +45,12 @@ SKILL[V['cold']] = (None, 0, 1)
 SKILL[V['profession']] = (None, 3, 1)
 
 FIRST_SKILL = V['dagger']
-WEAPON_SKILLS = ('dagger', 'hand', 'staff', 'sword', 'twohand')
+WEAPON_SKILLS = ('dagger', 'staff', 'sword', 'twohand')
 
 # ----- classes (zones/generic/player.chr; arch: gatekeeper.c gate_fight_dead) -----
-_WARRIOR = ('dagger hand sword twohand attack parry warcry tactics surround speedskill '
+_WARRIOR = ('dagger sword twohand attack parry warcry tactics surround speedskill '
             'barter perception stealth regenerate immunity').split()
-_MAGE = ('dagger hand staff barter perception stealth bless heal freeze magicshield '
+_MAGE = ('dagger staff barter perception stealth bless heal freeze magicshield '
          'lightning fire meditate immunity pulse').split()
 _SEYAN = _WARRIOR + 'heal freeze lightning fire meditate pulse'.split()
 CLASSES = {'warrior': _WARRIOR, 'mage': _MAGE, 'seyan': _SEYAN}
@@ -138,7 +138,7 @@ def best_mod(level, count, arch, vmax=20):
 
 
 # special_item.c: the mod combinations an item can be created with
-COMBOS = """wis int agi str hp mana endurance dagger hand staff sword twohand
+COMBOS = """wis int agi str hp mana endurance dagger staff sword twohand
 attack parry warcry tactics surround speedskill barter perception stealth bless heal freeze magicshield
 lightning fire regenerate meditate immunity duration rage pulse""".split()
 COMBOS += """stealth+endurance perception+int heal+regenerate mana+duration attack+parry lightning+magicshield
@@ -225,6 +225,10 @@ def finals(cls, r, gear=None, bless=0, level=1, weapon=None, fixed=None):
     if r.get(V['speedskill']): f[V['speed']] += int(f[V['speedskill']] / 2)
     # balance.c
     fight = f.get(V[weapon] if weapon else V['hand'], 0)
+    if cls in CLASSES and weapon in (None, 'hand'):  # unarmed_skill(): players have no skill for it, only monsters
+        fight = 1 + min(15, int((f[_A] + 2 * f[_S]) / 5)) + (tactics_bonus(f[V['tactics']]) if r.get(V['tactics']) else 0)
+        f[V['weapon']] += held_weapon('hand', 0, fight)
+        best = False
     avg = sum(f.get(V[s], 0) for s in ('bless', 'heal', 'freeze', 'magicshield', 'lightning', 'fire')) / 6.0
     if r.get(V['attack']): off = fight + 2 * f[V['attack']]
     else: off = max(0, int(fight + avg * 2 - level * 3 - 20))

@@ -23,7 +23,7 @@ int weaponrule_skill(const struct item *in);
 // The weapon skill it needs, 0: none. place gets the modifier slot.
 int weaponrule_need(const struct item *in, int *place);
 
-// V_WEAPON of a player without a weapon, from the total of Hand to Hand
+// V_WEAPON of a player without a weapon, from his unarmed_skill()
 int weaponrule_fists(int hand);
 
 // Outside the dense pentagrams (demonkind.h) monsters and players have the
@@ -40,5 +40,12 @@ int weaponrule_elsewhere(int held, int fists);
 // Only the weapon value and the Defense penalty change. Calling it again
 // does nothing. Returns 1 if the item was changed.
 int weaponrule_convert(struct item *in);
+
+// Hand to Hand is no skill of players any more (docs/no-hand-to-hand.md).
+// Gloves for the weapon hand become a steel dagger of the best tier whose
+// skill isn't above the level they ask for, with their stats. Hand to Hand on
+// anything worn becomes its own weapon skill on a weapon, else Attack.
+// Calling it again does nothing. Returns 1 if the item was changed.
+int weaponrule_handless(struct item *in);
 
 #endif

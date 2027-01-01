@@ -49,7 +49,9 @@ A character saved by a newer version cannot log in on an older server, so going 
 
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
-The account depot (`depot` table) has no version, so `load_depot()` converts its weapons and capes every time; converting a converted item does nothing. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
+The account depot (`depot` table) has no version, so `load_depot()` converts its weapons, capes and gloves every time; converting a converted item does nothing. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
+
+Hand to Hand went without a new version as well (docs/no-hand-to-hand.md): `forget_hands()` gives back the experience at every login that finds some, `weaponrule_handless()` turns the gloves into daggers in `update_fix_item()`, and both find nothing the second time.
 
 Item IDs are the same kind of change. Two key parts once had the ID of another quest's item (Homden's ring and the palace chest's key parts, the dictionary and the first part of the golems' key), so one NPC could take the other's item. The key parts have IDs of their own now. `update_fix_item()` (`src/tool.c`) tells the old ones by their driver and gives them the new ID: when a character loads, and when something is taken out of a depot. It can run as often as it likes. An ID must never be used twice; `tests/unit/item_ids_test.py` checks `src/item_id.h`.
 

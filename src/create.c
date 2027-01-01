@@ -1803,11 +1803,10 @@ void update_char(int cn) {
 // What the bare hands of a player add to V_WEAPON, 0 with a weapon in them.
 // Monsters without a weapon have a weapon spell instead.
 int fist_weapon_value(int cn) {
-    int in = ch[cn].item[WN_RHAND], need;
+    int in = ch[cn].item[WN_RHAND];
 
-    if (in && (need = weaponrule_skill(it + in)) && need != V_HAND) return 0;
-    if (!ch[cn].value[1][V_HAND]) return 0;
-    return weaponrule_fists(ch[cn].value[0][V_HAND]);
+    if (in && weaponrule_skill(it + in)) return 0;
+    return weaponrule_fists(unarmed_skill(cn));
 }
 
 // How much less than in full the weapon or the fists of cn count outside the
