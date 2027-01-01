@@ -149,9 +149,9 @@ FIRE_BLOCK_TICKS = TICKS  # act.c act_fireball, act_firering: no second one for 
 BALL_BLOCK_TICKS = TICKS  # act.c act_ball
 FIREBALL_MIN_DISTANCE = 2  # effect.c ef_fireball: vanishes when it meets something next to the caster, use the ring
 
-# area in tiles around the centre. Lightning loops run to < +5, so it reaches
-# 5 tiles towards lower x and y but only 4 towards higher (effect.c check_strike_near).
-RANGE = {'warcry': 10, 'freeze': 3, 'firering': 1, 'fireball_splash': 1, 'lightning': 5, 'fireball_flight': 24}
+# area in tiles around the centre. Lightning: effect.h STRIKE_RANGE. It always was 3: the loop went
+# further, but los_can_see() with 5 says yes up to 3.
+RANGE = {'warcry': 10, 'freeze': 3, 'firering': 1, 'fireball_splash': 1, 'lightning': 3, 'fireball_flight': 24}
 
 # (armordiv, armorper, shieldper) of each hurt() call: armor takes off
 # armor/20/armordiv points, at most armorper percent; Magic Shield takes at
@@ -479,10 +479,10 @@ def flash_damage(flash, immunity, armor, duration=0, targets=1):
 
 
 def ball_seconds_in_range(distance):
-    """effect.c ef_ball: 3 tiles a second, strikes within 5 tiles, ends at the
-    target. Aimed past the target it can strike up to about 3.3 s. do.c do_ball
+    """effect.c ef_ball: 3 tiles a second, strikes within 3 tiles, ends at the
+    target. Aimed past the target it can strike up to about 2.3 s. do.c do_ball
     refuses the cast while an enemy stands next to the caster (not diagonal)."""
-    return max(0.0, min(distance - 0.5, 5.0)) / 3.0
+    return max(0.0, min(distance - 0.5, 3.0)) / 3.0
 
 
 def freeze_slow(freeze, immunity):
