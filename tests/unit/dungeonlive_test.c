@@ -745,6 +745,90 @@ static void elites(void) {
     gone(b);
 }
 
+// Who is paid for an elite does not hang on the party, nor on a level far above the dungeon.
+static void elites_shared(void) {
+    int p[3], other, n, k, cn, was[4], level, x, y;
+    struct dungeon *d;
+    struct dun_pack *pack;
+
+    where = "elites shared";
+    for (level = 40; level <= 60; level += 20) {
+        p[0] = player_new("Quin", level);
+        p[1] = player_new("Rita", level);
+        p[2] = player_new("Sven", level);
+        other = player_new("Theo", level);
+        shrines(p[0])->continuity = 40;
+        group_cnt = 3;
+        for (n = 0; n < 3; n++) group[n] = ch[p[n]].ID;
+        d = open_it(p[0], 40);
+        say_to(p[1], "enter");
+        say_to(p[2], "enter");
+        tick(1);
+        CHECK(in_it(p[1], d) && in_it(p[2], d), "they enter");
+        if (level == 40) group_cnt = 0; // the group breaks up
+        for (n = k = 0; n < d->l.packs; n++) { // the elite farthest from the entrance, where Sven waits
+            if (!dun_is_elite(d->l.pack[n].m[0].kind)) continue;
+            x = abs(d->l.pack[n].m[0].x - d->l.start_x) + abs(d->l.pack[n].m[0].y - d->l.start_y);
+            y = abs(d->l.pack[k].m[0].x - d->l.start_x) + abs(d->l.pack[k].m[0].y - d->l.start_y);
+            if (!dun_is_elite(d->l.pack[k].m[0].kind) || x > y) k = n;
+        }
+        pack = d->l.pack + k;
+        for (n = 0; n < 2; n++) teleport_char_driver_extended(p[n], edge_x(d->slot) + pack->m[0].x, edge_y(d->slot) + pack->m[0].y, 4);
+        look_around(d, d->m);
+        mend_packs(d);
+        cn = d->cn[k][0];
+        CHECK(lives(cn, d->serial[k][0]), "no elite");
+        CHECK(!killshare_party_near(cn, p[2]), "Sven stands near him"); // no test otherwise
+        teleport_char_driver_extended(other, ch[cn].x, ch[cn].y, 5); // no member: whatever he does, nothing for him
+        killshare_record(cn, p[0], 1000);
+        killshare_record(cn, p[1], 1000);
+        killshare_record(cn, other, 1000);
+        for (n = 0; n < 3; n++) was[n] = ch[p[n]].exp;
+        was[3] = ch[other].exp;
+        kill_char(cn, p[0]);
+        x = dun_elite_exp(pot_of(d, level), 1);
+        CHECK(ch[p[0]].exp - was[0] >= x && ch[p[1]].exp - was[1] >= x, "level %d: %d and %d, not %d", level, ch[p[0]].exp - was[0], ch[p[1]].exp - was[1], x);
+        CHECK(ch[p[2]].exp == was[2] && !d->m[2].elites, "who waits at the entrance has %d", ch[p[2]].exp - was[2]);
+        CHECK(ch[other].exp - was[3] < x / 2 && d->m[0].elites == 1 && d->m[1].elites == 1, "who is no member has %d", ch[other].exp - was[3]);
+        close_dungeon(d, "test");
+        group_cnt = 0;
+        tick(1);
+        for (n = 0; n < 3; n++) gone(p[n]);
+        gone(other);
+    }
+}
+
+// The few minutes for a rare shrine, or to fetch an orb, hold outside too.
+static void comes_back(void) {
+    static const int what[] = {DUNM_ORB, DUNM_WELD, DUNM_OLD};
+    int a, n;
+    struct dungeon *d;
+
+    where = "comes back";
+    a = player_new("Uwe", 50);
+    shrines(a)->continuity = 50;
+    empty(a);
+    for (n = 0; n < 3; n++) {
+        wanted = what[n];
+        d = open_it(a, 50);
+        slay(d, a, to_go(d));
+        slay_boss(d, a);
+        if (n == 0) touch(d, a, DUNM_ORB);
+        tick(TICKS * 3);
+        teleport_char_driver_extended(a, 249, 249, 6);
+        tick(TICKS * 200);
+        CHECK(d->number && any_of(ch[a].ID) == d, "shrine %d is gone while he fetches something", what[n]);
+        say_to(a, "enter");
+        tick(TICKS * 2);
+        CHECK(in_it(a, d) && waits_for(d, d->m, 1) == 1, "shrine %d doesn't wait for him", what[n]);
+        teleport_char_driver_extended(a, 249, 249, 6);
+        tick(TICKS * 400);
+        CHECK(!d->number, "shrine %d: open for ever", what[n]);
+    }
+    wanted = -1;
+    gone(a);
+}
+
 static int carries(int cn, const char *name) { // NULL: anything
     int n, cnt = 0;
 
@@ -1370,6 +1454,8 @@ int main(void) {
     rewards();
     together();
     elites();
+    elites_shared();
+    comes_back();
     rare();
     boss_fight();
     hunted();

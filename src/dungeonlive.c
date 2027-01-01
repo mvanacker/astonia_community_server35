@@ -567,16 +567,24 @@ static void give_orb(struct dungeon *d, int cn, int orb) {
     give_thing(d, cn, orb);
 }
 
-// Everybody who helped to slay an elite gets his part of the run's reward at once, whoever had the last blow.
+// Every member who helped to slay an elite, or stood near while another one
+// did, gets his part of the run's reward at once. Not killshare_looters():
+// the group may have broken up since the opening, and a level far above the
+// dungeon's only costs the exp of the kill itself.
 static void pay_elite(struct dungeon *d, int victim, int killer, int kind) {
-    int who[PARTY_MAX], cnt, n, cn, level, exp, rare, gear, orb;
+    int helped[PARTY_MAX] = {0}, any = 0, n, cn, level, exp, rare, gear, orb;
     struct member *m;
 
-    if (!killer) return;
-    cnt = killshare_looters(victim, killer, who);
-    for (n = 0; n < cnt; n++) {
-        cn = who[n];
-        if (!(ch[cn].flags & CF_PLAYER) || !(m = member_of(d, ch[cn].ID)) || m->cn != cn) continue;
+    for (n = 0; n < d->members; n++) {
+        if (!(cn = d->m[n].cn) || !lives(cn, d->m[n].serial)) continue;
+        if (killshare_helped(victim, killer, cn)) helped[n] = any = 1;
+    }
+    if (!any) return;
+    for (n = 0; n < d->members; n++) {
+        m = d->m + n;
+        cn = m->cn;
+        if (!cn || !lives(cn, m->serial) || slot_at(ch[cn].x, ch[cn].y) != d->slot) continue;
+        if (!helped[n] && !killshare_party_near(victim, cn)) continue;
         level = ch[cn].level;
         m->elites++;
         exp = dun_elite_exp(pot_of(d, level), m->elites);
@@ -901,7 +909,10 @@ static void watch(struct dungeon *d) {
             in++;
             wait += waits_for(d, m, 0);
             rare += waits_for(d, m, 1);
-        } else if (m->ever && (!m->credited || waits_for(d, m, 0)) && ticker - m->left < DUN_WAIT_TIME * TICKS) wait++;
+        } else if (m->ever && ticker - m->left < DUN_WAIT_TIME * TICKS) { // he may be back in a moment, with an orb too
+            if (!m->credited || waits_for(d, m, 0)) wait++;
+            rare += waits_for(d, m, 1);
+        }
     }
     c->now = ticker;
     c->tps = TICKS;
