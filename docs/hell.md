@@ -51,19 +51,19 @@ From the model (`tools/builds/hell.py`): dense pentagrams, missions running, 4 h
 
 | class | demons | alone | one of 2 | one of 3 | one of 5 |
 |---|---|---|---|---|---|
-| warrior | ice 102 | 107,108 (4) | 96,578 (5) | 92,841 (5) | 92,972 (3) |
-| warrior | Hell 104 | 97,708 (6) | 100,475 (6) | 105,608 (6) | 104,189 (4) |
-| warrior | Hell 110 | 84,548 (8) | 84,539 (8) | 85,199 (8) | 83,981 (6) |
+| warrior | ice 102 | 418,999 (4) | 309,815 (5) | 250,663 (5) | 205,130 (3) |
+| warrior | Hell 104 | 374,004 (6) | 318,292 (6) | 273,322 (6) | 224,222 (4) |
+| warrior | Hell 110 | 292,077 (8) | 240,459 (8) | 213,172 (8) | 172,600 (6) |
 | warrior | Hell 114 | dies 0.5 | 60,682 (14) | 71,888 (12) | 73,132 (8) |
 | warrior | Hell 118 | dies 7.4 | dies 1.0 | 55,224 (19) | 61,815 (14) |
-| mage | ice 102 | 133,342 (2) | 108,898 (3) | 112,576 (3) | 105,646 (2) |
-| mage | Hell 104 | 135,011 (3) | 131,257 (4) | 136,193 (4) | 140,643 (2) |
-| mage | Hell 110 | dies 4.2 | 112,587 (5) | 108,638 (5) | 113,039 (4) |
+| mage | ice 102 | 548,641 (2) | 356,039 (3) | 302,138 (3) | 238,349 (2) |
+| mage | Hell 104 | 529,920 (3) | 405,788 (4) | 343,331 (4) | 305,143 (2) |
+| mage | Hell 110 | dies 4.2 | 322,655 (5) | 273,577 (5) | 228,410 (4) |
 | mage | Hell 114 | dies 3.9 | 90,893 (7) | 102,108 (6) | 110,555 (4) |
 | mage | Hell 118 | dies 6.2 | 61,792 (14) | 87,004 (9) | 105,853 (5) |
-| Seyan'Du | ice 102 | 102,849 (5) | 99,429 (5) | 95,674 (5) | 90,143 (3) |
-| Seyan'Du | Hell 104 | dies 0.5 | 95,822 (7) | 102,313 (6) | 100,107 (4) |
-| Seyan'Du | Hell 110 | dies 7.9 | 73,420 (11) | 73,917 (11) | 77,415 (7) |
+| Seyan'Du | ice 102 | 422,421 (5) | 322,819 (5) | 250,721 (5) | 202,274 (3) |
+| Seyan'Du | Hell 104 | dies 0.5 | 298,936 (7) | 272,041 (6) | 222,910 (4) |
+| Seyan'Du | Hell 110 | dies 7.9 | 215,241 (11) | 186,495 (11) | 158,484 (7) |
 | Seyan'Du | Hell 114 | dies 5.7 | 39,799 (26) | 66,048 (16) | 61,125 (12) |
 | Seyan'Du | Hell 118 | dies 9.3 | dies 5.2 | dies 1.0 | dies 0.5 |
 
@@ -71,19 +71,19 @@ From the model (`tools/builds/hell.py`): dense pentagrams, missions running, 4 h
 
 | class | demons | alone | one of 2 | one of 3 | one of 5 |
 |---|---|---|---|---|---|
-| warrior | ice 102 | 100,525 (5) | 97,991 (5) | 101,308 (5) | 91,511 (3) |
-| warrior | Hell 104 | 67,370 (9) | 82,223 (7) | 92,063 (7) | 94,926 (4) |
-| warrior | Hell 110 | dies 9.0 | 54,896 (18) | 65,167 (14) | 63,773 (9) |
+| warrior | ice 102 | 390,738 (5) | 316,650 (5) | 267,866 (5) | 201,602 (3) |
+| warrior | Hell 104 | 255,289 (9) | 249,263 (7) | 236,962 (7) | 205,176 (4) |
+| warrior | Hell 110 | dies 9.0 | 154,205 (18) | 154,676 (14) | 129,455 (9) |
 | warrior | Hell 114 | dies 2.7 | dies 0.5 | 53,136 (19) | 52,324 (14) |
 | warrior | Hell 118 | dies 9.1 | dies 4.0 | dies 2.0 | 31,893 (36) |
-| mage | ice 102 | 131,387 (2) | 114,407 (3) | 107,380 (3) | 109,859 (2) |
-| mage | Hell 104 | dies 1.0 | 131,083 (4) | 127,470 (4) | 139,152 (2) |
-| mage | Hell 110 | dies 4.2 | 83,027 (8) | 97,587 (6) | 106,013 (4) |
+| mage | ice 102 | 525,005 (2) | 362,935 (3) | 288,404 (3) | 241,081 (2) |
+| mage | Hell 104 | dies 1.0 | 397,322 (4) | 331,759 (4) | 295,889 (2) |
+| mage | Hell 110 | dies 4.2 | 247,345 (8) | 242,237 (6) | 223,661 (4) |
 | mage | Hell 114 | dies 4.2 | 86,194 (7) | 94,558 (7) | 108,248 (5) |
 | mage | Hell 118 | dies 8.4 | dies 4.2 | dies 2.7 | 87,061 (7) |
-| Seyan'Du | ice 102 | 100,425 (5) | 93,122 (5) | 95,463 (5) | 91,930 (3) |
-| Seyan'Du | Hell 104 | dies 3.9 | 72,241 (8) | 64,226 (12) | 88,036 (5) |
-| Seyan'Du | Hell 110 | dies 8.7 | dies 1.2 | 47,753 (22) | 50,224 (15) |
+| Seyan'Du | ice 102 | 406,943 (5) | 296,844 (5) | 256,474 (5) | 203,087 (3) |
+| Seyan'Du | Hell 104 | dies 3.9 | 229,243 (8) | 175,059 (12) | 190,147 (5) |
+| Seyan'Du | Hell 110 | dies 8.7 | dies 1.2 | 116,670 (22) | 108,131 (15) |
 | Seyan'Du | Hell 114 | dies 8.2 | dies 1.2 | 30,994 (37) | 32,315 (29) |
 | Seyan'Du | Hell 118 | dies 9.3 | dies 5.2 | dies 5.7 | dies 1.5 |
 
@@ -91,57 +91,38 @@ From the model (`tools/builds/hell.py`): dense pentagrams, missions running, 4 h
 
 | class | demons | alone | one of 2 | one of 3 | one of 5 |
 |---|---|---|---|---|---|
-| warrior | ice 102 | 50,758 (4) | 60,166 (5) | 64,308 (5) | 72,385 (3) |
-| warrior | Hell 104 | 46,160 (5) | 61,041 (5) | 77,934 (5) | 80,324 (3) |
-| warrior | Hell 110 | 86,465 (6) | 88,095 (6) | 92,402 (6) | 98,892 (3) |
-| warrior | Hell 114 | 97,239 (6) | 94,311 (7) | 97,375 (6) | 94,939 (5) |
-| warrior | Hell 118 | dies 1.0 | 92,623 (8) | 95,307 (8) | 89,130 (6) |
-| mage | ice 102 | 68,545 (2) | 85,713 (2) | 80,042 (2) | 87,260 (1) |
-| mage | Hell 104 | 73,059 (2) | 79,764 (3) | 86,416 (4) | 109,882 (1) |
-| mage | Hell 110 | 141,399 (2) | 123,455 (3) | 119,002 (3) | 117,326 (2) |
-| mage | Hell 114 | 140,269 (3) | 128,164 (4) | 131,845 (4) | 134,522 (2) |
-| mage | Hell 118 | dies 0.5 | 130,433 (4) | 127,815 (4) | 119,986 (3) |
-| Seyan'Du | ice 102 | 47,016 (4) | 54,362 (5) | 60,506 (5) | 71,289 (3) |
-| Seyan'Du | Hell 104 | 46,397 (5) | 57,577 (6) | 71,129 (5) | 87,195 (3) |
-| Seyan'Du | Hell 110 | 79,000 (7) | 81,998 (6) | 90,862 (6) | 90,550 (3) |
-| Seyan'Du | Hell 114 | dies 2.0 | 92,327 (7) | 97,242 (7) | 91,368 (5) |
-| Seyan'Du | Hell 118 | dies 4.9 | 69,978 (11) | 74,670 (9) | 75,651 (7) |
+| warrior | ice 102 | 400,986 (4) | 296,115 (5) | 249,416 (5) | 199,743 (3) |
+| warrior | Hell 104 | 388,085 (5) | 333,119 (5) | 289,179 (5) | 238,690 (3) |
+| warrior | Hell 110 | 444,355 (6) | 363,955 (6) | 318,566 (6) | 252,279 (3) |
+| warrior | Hell 114 | 438,919 (6) | 349,655 (7) | 305,194 (6) | 238,048 (5) |
+| warrior | Hell 118 | dies 1.0 | 322,719 (8) | 274,080 (8) | 216,982 (6) |
+| mage | ice 102 | 597,740 (2) | 408,547 (2) | 317,639 (2) | 233,489 (1) |
+| mage | Hell 104 | 644,134 (2) | 436,712 (3) | 354,866 (3) | 307,497 (1) |
+| mage | Hell 110 | 733,549 (2) | 502,783 (3) | 401,771 (3) | 319,026 (2) |
+| mage | Hell 114 | 637,263 (3) | 463,911 (4) | 398,447 (4) | 334,015 (2) |
+| mage | Hell 118 | dies 0.5 | 451,220 (4) | 385,940 (4) | 294,839 (3) |
+| Seyan'Du | ice 102 | 394,007 (4) | 297,844 (5) | 238,149 (5) | 198,385 (3) |
+| Seyan'Du | Hell 104 | 400,308 (5) | 311,420 (5) | 287,814 (5) | 236,613 (3) |
+| Seyan'Du | Hell 110 | 400,773 (7) | 343,944 (6) | 308,587 (6) | 249,508 (3) |
+| Seyan'Du | Hell 114 | dies 2.0 | 330,804 (7) | 310,872 (7) | 228,581 (5) |
+| Seyan'Du | Hell 118 | dies 4.9 | 244,996 (11) | 229,228 (9) | 192,780 (7) |
 
 **Level 118, ordinary gear**
 
-| class | demons | alone | one of 2 | one of 3 | one of 5 |
-|---|---|---|---|---|---|
-| warrior | Hell 110 | 38,304 (5) | 55,848 (7) | 64,802 (6) | 75,376 (4) |
-| warrior | Hell 114 | 56,825 (6) | 64,111 (7) | 75,133 (7) | 82,384 (5) |
-| warrior | Hell 118 | dies 0.5 | 70,582 (9) | 79,595 (8) | 77,552 (6) |
-| mage | Hell 110 | 57,303 (3) | 69,425 (4) | 82,339 (3) | 98,084 (2) |
-| mage | Hell 114 | 88,778 (3) | 93,583 (4) | 99,583 (4) | 112,221 (2) |
-| mage | Hell 118 | 131,188 (3) | 123,142 (4) | 126,439 (4) | 117,461 (3) |
-| Seyan'Du | Hell 110 | 40,621 (6) | 53,755 (6) | 63,481 (7) | 68,272 (4) |
-| Seyan'Du | Hell 114 | 45,723 (7) | 55,819 (7) | 74,262 (7) | 76,997 (5) |
-| Seyan'Du | Hell 118 | dies 8.7 | dies 0.5 | 67,269 (9) | 74,664 (6) |
+
 
 **Level 118, best gear**
 
-| class | demons | alone | one of 2 | one of 3 | one of 5 |
-|---|---|---|---|---|---|
-| warrior | Hell 110 | 45,115 (5) | 60,657 (5) | 70,181 (5) | 87,197 (3) |
-| warrior | Hell 114 | 71,579 (5) | 77,128 (5) | 83,281 (5) | 86,399 (4) |
-| warrior | Hell 118 | 90,254 (6) | 92,335 (6) | 103,798 (6) | 97,119 (5) |
-| mage | Hell 110 | 66,185 (2) | 82,443 (3) | 84,733 (3) | 100,845 (2) |
-| mage | Hell 114 | 104,641 (2) | 105,218 (3) | 102,343 (4) | 112,016 (2) |
-| mage | Hell 118 | 131,930 (3) | 121,947 (4) | 125,615 (4) | 132,645 (2) |
-| Seyan'Du | Hell 110 | 39,197 (5) | 60,017 (5) | 67,405 (5) | 83,647 (3) |
-| Seyan'Du | Hell 114 | 61,148 (6) | 77,527 (6) | 85,468 (6) | 86,596 (4) |
-| Seyan'Du | Hell 118 | 82,935 (6) | 85,995 (7) | 95,084 (6) | 94,093 (5) |
+
 
 - **Alone from about 100**: with the best gear a warrior holds the first four sections, a mage the first. A Seyan'Du needs a partner or a few levels more. In ordinary gear the warrior holds the first section, the others don't.
 - **Alone at 110**: the best gear holds seven sections as warrior or mage, five as Seyan'Du.
 - **The last section alone** is for the best gear of level 118, and for a mage in ordinary gear. Two warriors of 118 in ordinary gear do it, or two of any class of 110 in the best.
 - **Groups**: two in ordinary gear hold the first section at level 100 in every class, three of them as warriors or mages six sections.
-- **Exp**: about what the last ice section pays at level 100 and up to twice as much at 110, since the ice pays less to somebody above it. One of a group earns about as much as one alone in a section both can hold.
+- **Exp**: most of it comes from missions, which pay by army rank (docs/missions.md; here everybody has the rank that goes with his level). The first section pays at level 100 what the last of the ice pays, the best section at 110 a tenth (warrior) to a fifth (mage) more. Who is drawn here comes for the Hell Stones, the bosses and the lord as well.
+- **In a group each earns less**, as a demon counts for one member's mission only (docs/groups.md). That holds in all pentagrams. Demons more than 10 levels above somebody are no mission, so from there on a section pays a fraction.
 - **Blows**: 5 to 9 swings a demon for a warrior or Seyan'Du who holds out alone, 4 to 5 at the end of the ice. The two blows of the lower pentagrams end before Hell, as decided.
-- **Mages earn a third to a half more than warriors**, in the ice as well as here. Without the limit their Fire grows faster than the demons' Immunity everywhere, which is a question for the whole game, not for Hell.
+- **Mages earn about a half more than warriors**, in the ice as well as here. Without the limit their Fire grows faster than the demons' Immunity everywhere, which is a question for the whole game, not for Hell.
 
 ## What Astonia 3's players had
 Hell was played in Astonia 3, by characters ours with the limit of 100 can't match (`tools/builds/hell.py v3`, by its own formulas, all exp spent, gear at its limit).
