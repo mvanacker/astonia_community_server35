@@ -211,6 +211,7 @@ void player_client_exit(int nr, char *reason) {
     if (!player[nr]) return;
 
     player[nr]->state = ST_EXIT;
+    player[nr]->lastcmd = ticker; // or check_idle() cuts off who sat still, before he gets the reason
 }
 
 void decrypt(char *name, char *password) {
