@@ -74,7 +74,7 @@ int gearcap(int cn) { // builds are for outside the dungeons
 }
 
 #include "nolimit.h"
-static int item_full(const struct item *in) { return in->complexity; }
+int item_full(const struct item *in) { return in->complexity; } // the test states the effectivity; economy_test.c has the real one
 
 #include "builds_cut.inc" // made by builds_test.sh
 #include "special_item.h"
