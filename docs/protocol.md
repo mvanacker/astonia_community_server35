@@ -51,6 +51,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 16 | `EXT_SV_QUESTS`: the quest log: steps, places, the way there (see docs/questlog.md) | |
 | 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
+| 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
+| 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -152,6 +154,48 @@ Which class skills a character chose and may choose (`docs/classes.md`). Nothing
 | 4 use | skill u8 (Whirlwind, Charge, Battle Standard, or Freeze for a Frostbolt), character number u16 as in the map, 0: whoever he fights or is nearest |
 
 The answers in words come as normal text. All of it can also be typed (`/class`, `/whirlwind`, ...), so older clients can play. Such a client sees the actions it knows: Whirlwind and Charge as blows, planting as using, a Frostbolt as a fireball.
+
+### Options (`EXT_SV_OPTIONS` 20, `EXT_CL_OPTIONS` 15)
+
+What a player can switch, for the client's settings window. One pair of messages for all of it: a later option only needs a new id in the table below. Values are little-endian.
+
+`EXT_CL_OPTIONS` (client to server), by the first byte:
+
+| Kind | Payload after the kind |
+|---|---|
+| 1 ask | none. Send it once after every login (`SV_LOGINDONE`), area changes included. Before that the server sends nothing |
+| 2 set | id u8, value i16 |
+
+`EXT_SV_OPTIONS` (server to client): count u8, then that many records of 8 bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | id |
+| 1 | 1 | type: 0 switch, 1 number |
+| 2 | 2 | value i16. Of a switch: 0 off, 1 on |
+| 4 | 2 | lowest value i16 (switch: 0) |
+| 6 | 2 | highest value i16 (switch: 1) |
+
+It is always the whole list and replaces the one before. An option that isn't in it does not apply to the character, say for a skill he hasn't got: don't show it. The records come in the order they are best shown in. The list comes after an ask, after every set, and within half a second after something in it changed in another way, by a typed command or a new skill. After a set the server sends what is true now: an id it doesn't know or a value out of bounds changes nothing, and the answer shows the old value, so draw the switch from the answer. Skip ids and types you don't know. Nothing is written into the chat for a set.
+
+Switches are in the positive sense, 1 means it happens. The typed commands stay as they were, where "no" ones mean the opposite. Ids never change their meaning and are not used again:
+
+| Id | Option | Type | Typed | Only for | At first |
+|---|---|---|---|---|---|
+| 1 | Gifts of Ishtar: gear at certain levels (docs/starter-gear.md) | switch | `/gifts` | | on |
+| 2 | Hints | switch | `/hints` | | on |
+| 3 | Seconds without an answer from the client until the server fights on for him | number, 3 to 20 | `/maxlag` | | 10 |
+| 4 | While the connection is lost: use healing potions | switch | `/nolife` | | on |
+| 5 | ... mana potions | switch | `/nomana` | | on |
+| 6 | ... combo potions | switch | `/nocombo` | | on |
+| 7 | ... a recall scroll | switch | `/norecall` | | on |
+| 8 | ... Warcry | switch | `/nowarcry` | Warcry | on |
+| 9 | ... Magic Shield | switch | `/noshield` | Magic Shield | on |
+| 10 | ... Pulse | switch | `/nopulse` | Pulse | on |
+| 11 | Cast Bless again by itself when it ran out | switch | `/autobless` | Bless | off |
+| 12 | Cast Pulse by itself in pentagrams | switch | `/autopulse` | Pulse | off |
+| 13 | Turn to another attacker by itself when he is surrounded | switch | `/autoturn` | | off |
+| 14 | Walk after the enemy when fighting back | switch | `/nomove` | | on |
 
 ### `EXT_SV_INTENT` (2): enemy intent
 
