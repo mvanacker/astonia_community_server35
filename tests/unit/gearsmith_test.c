@@ -281,7 +281,7 @@ static void test_shrine(void) {
     struct item *stone = it + 20;
 
     start();
-    put(1, 30, IF_WNCLOAK, 10, V_ATTACK, 0);
+    put(1, 30, IF_WNEARRINGS, 10, V_ATTACK, 0);
     stone->flags = IF_USED, stone->serial = ++serials, stone->x = stone->y = 101;
 
     check(has(command(" parry"), "Touch a shrine"), "not without a shrine");

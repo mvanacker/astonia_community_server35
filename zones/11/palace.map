@@ -197729,7 +197729,7 @@ flag=MF_INDOORS
 field="192,167"
 gsprite=1419727745
 fsprite=21662
-it=ice_cape3_spawn
+it=ice_earrings3_spawn
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 

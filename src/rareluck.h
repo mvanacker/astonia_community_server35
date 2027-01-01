@@ -15,7 +15,7 @@
 // come from, and never one for drops that are not: else luck saved up on weak
 // monsters would pay out on strong ones. Saved with the character: add new
 // ones at the end, never move or reuse one.
-#define RARE_GEAR 0 // 3.5's ring, cape, belt, amulet or boots with a stat
+#define RARE_GEAR 0 // 3.5's ring, earrings, belt, amulet or boots with a stat
 #define RARE_ROLLED 1 // gear with a stat from a monster's "ritem" lines: the Ring of Light
 #define RARE_ARMOR 2 // demon armor of strength 1 to 3
 #define RARE_ARMORS 3

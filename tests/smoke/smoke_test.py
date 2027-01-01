@@ -115,6 +115,57 @@ def worn_items():
     logout(watcher)
 
 
+def earrings():
+    """Earrings took the place of capes (src/earrings.c, docs/earrings.md): a
+    worn cape in a save of before is a pair of earrings at the next login."""
+    EARRINGS, SPRITE, V_ARMOR = 2, 10335, 7  # server.h, earrings.h
+    armor = lambda: g.totals.get(V_ARMOR, 0)  # with gear; values has only what was bought
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    if g.citem:  # worn_items() leaves its breastplate on the cursor
+        g.swap(free_slot(g))
+        g.pump(0.5)
+    bare = armor()
+    g.say("/create copper_earrings")
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.swap(EARRINGS)
+    check(g.wait_for(lambda: g.items.get(EARRINGS, (0,))[0] == SPRITE and armor() > bare, 5), "earrings go where the cloak was (%r, armor %r to %r)" % (g.items.get(EARRINGS), bare, armor()))
+    worn = armor()
+    logout(g)
+
+    if os.environ.get("SMOKE_DB_CMD"):
+        end = time.time() + 20
+        while db_value("select current_area from chars where name='Godtest'") != "0" and time.time() < end:
+            time.sleep(0.5)
+        data = bytes.fromhex(db_value("select hex(item) from chars where name='Godtest'"))
+        if data[:4] == struct.pack("<I", 0x84736251):  # compressed by the server
+            data = zlib.decompressobj().decompress(data[12:])
+        size, new, old = 252, (b"Earrings", b"A pair of copper earrings."), (b"Cape", b"A blue cape.")  # SAVE_ITEM_SIZE
+        item = next((data[n:n + size] for n in range(0, len(data), size) if data[n + 8:n + 17] == new[0] + b"\0"), b"")
+        sprites = [struct.pack("<i", n) for n in (SPRITE, 50125)]
+        check(item.count(sprites[0]) == 1 and item[48:].startswith(new[1] + b"\0"), "the save has the earrings")
+        if item:
+            cape = item[:8] + old[0].ljust(40, b"\0") + old[1].ljust(80, b"\0") + item[128:].replace(*sprites)
+            data = data.replace(item, cape)
+            z = zlib.compressobj(1)
+            packed = z.compress(data) + z.flush(zlib.Z_SYNC_FLUSH)
+            blob = struct.pack("<III", 0x84736251, len(data), len(packed)) + packed
+            db_value("update chars set save_version=4, item=X'%s' where name='Godtest'" % blob.hex())
+
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    check(g.items.get(EARRINGS, (0,))[0] == SPRITE and armor() == worn, "the cape of an old save is a worn pair of earrings, with its armor (%r, armor %r)" % (g.items.get(EARRINGS), armor()))
+    n = len(g.text)
+    g.look_inv(EARRINGS)
+    check(g.wait_for(lambda: any("A pair of copper earrings." in t for t in g.text[n:]), 5), "and is called that (%r)" % g.text[n:])
+    g.swap(EARRINGS)
+    g.wait_for(lambda: g.citem is not None, 5)
+    check(EARRINGS not in g.items and drop_beside(g), "they come off again")  # not the bin: recovery() counts what is in it
+    logout(g)
+
+
 def old_mission(name, points, level, total, left):
     """Give a logged-out character the save of a 3.5 server: a Second Lieutenant's
     military record with a running mission (save version 1, src/save.c)."""
@@ -2342,10 +2393,10 @@ def dense_pents():
         g.say("/pents " + name)
         return g.wait_for(lambda: any("Pentagrams here are %s" % name in t for t in g.text), 5)
 
-    def hunt(seconds):
+    def hunt(seconds, enough=lambda: False):
         """Goes from pentagram to pentagram, uses it and slays whoever is near. The most demons in view at once."""
         end, n, most = time.time() + seconds, 0, 0
-        while time.time() < end:
+        while time.time() < end and not enough():
             x, y = spots[n % len(spots)]
             n += 1
             visit(x, y)
@@ -2391,6 +2442,8 @@ def dense_pents():
         g.send_ext(ac.EXT_CL_KINDS, b"\x01")
         exp = g.exp
         hunt(45)
+        if g.exp == exp:  # a 3.5 demon takes about 20 seconds: usually two in this time, now and then none
+            hunt(180, lambda: g.exp > exp)
         check(g.exp > exp, "slays 3.5's demons after the switch (%d exp)" % (g.exp - exp))
         # demons follow him for 20 tiles, from a dozen pentagrams: count away from where the hunt ended, and not next door each time
         quiet, seen, groups = [(g.x, g.y)], [], set()
@@ -3362,7 +3415,7 @@ def by_the_clock():
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, worn_items, dialogue, quest_log, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
+    "play": (basics, fight_and_loot, missions, mission_lord, worn_items, earrings, dialogue, quest_log, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down

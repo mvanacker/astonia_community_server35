@@ -38,6 +38,7 @@
 #include "notify.h"
 #include "tool.h"
 #include "weaponrule.h"
+#include "earrings.h"
 #include "shrine.h"
 #include "military.h"
 #include "prof.h"
@@ -360,8 +361,8 @@ int can_wear(int cn, int in, int pos) {
     case WN_FEET:
         if (!(it[in].flags & IF_WNFEET)) return 0;
         break;
-    case WN_CLOAK:
-        if (!(it[in].flags & IF_WNCLOAK)) return 0;
+    case WN_EARRINGS:
+        if (!(it[in].flags & IF_WNEARRINGS)) return 0;
         break;
     case WN_LRING:
         if (!(it[in].flags & IF_WNLRING)) return 0;
@@ -1210,7 +1211,7 @@ void set_item_requirements(int in) {
 }
 
 void set_legacy_item_lvl(int in, int cn) {
-    if (it[in].flags & (IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNCLOAK | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED))
+    if (it[in].flags & (IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED))
         set_item_requirements_sub(in);
 }
 
@@ -1259,7 +1260,7 @@ int set_item_name(int in) {
     int idx;
 
     if (it[in].min_level == 0) {
-        snprintf(it[in].description, sizeof(it[0].description) - 1, "A plain %s.", it[in].name);
+        snprintf(it[in].description, sizeof(it[0].description) - 1, "%slain %s.", (it[in].flags & IF_WNEARRINGS) ? "P" : "A p", it[in].name);
         it[in].description[sizeof(it[0].description) - 1] = 0;
         return 1;
     }
@@ -1380,7 +1381,7 @@ int create_special_item(int strength, int potionprob, int maxchance) {
         snprintf(buf, sizeof(buf), "plain_gold_ring");
         break;
     case 2:
-        snprintf(buf, sizeof(buf), "blue_cape");
+        snprintf(buf, sizeof(buf), "copper_earrings");
         break;
     case 3:
         snprintf(buf, sizeof(buf), "belt");
@@ -1402,7 +1403,7 @@ int create_special_item(int strength, int potionprob, int maxchance) {
 // included: the choice of Astonia 3. Strength as above.
 int create_special_item_any(int tier, int maxchance) {
     static char *base[] = {"armor%dq3", "helmet%dq3", "sleeves%dq3", "leggings%dq3", "sword%dq3", "twohanded%dq3", "dagger%dq3", "staff%dq3",
-                           "plain_gold_ring", "plain_gold_ring", "green_hat", "brown_hat", "blue_cape", "brown_cape", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves"};
+                           "plain_gold_ring", "plain_gold_ring", "green_hat", "brown_hat", "copper_earrings", "brass_earrings", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves"};
     char name[80];
     int type = RANDOM(ARRAYSIZE(base));
 
@@ -2071,6 +2072,8 @@ int calculate_complexity(int in) {
 // Items from old saves that are not made this way any more. Doing it twice
 // changes nothing.
 void update_fix_item(int in, int cn) {
+    earrings_convert(it + in);
+
     // two kinds of key parts had the ID of another quest's item
     if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;
     if (it[in].ID == IID_ARKHATA_DICTIONARY && it[in].driver == IDR_ARKHATA) it[in].ID = IID_ARKHATA_AKEY1;

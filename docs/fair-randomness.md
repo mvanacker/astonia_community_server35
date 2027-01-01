@@ -18,7 +18,7 @@ Each player has a track for each kind of rare drop. A kill with a chance of 1 in
 
 | Drop | Where | Chance | Average | At most |
 |---|---|---|---|---|
-| Gear with a stat (3.5's ring, cape, belt, amulet, boots) | most monsters | 1 in 500 | 500 kills | 1,000 |
+| Gear with a stat (3.5's ring, earrings (its cape), belt, amulet, boots) | most monsters | 1 in 500 | 500 kills | 1,000 |
 | The same | dense pents: earth, fire, ice | 1 in 333, 267, 220 | 333, 267, 220 groups | 667, 534, 440 |
 | Magic item of any slot, of the tier of the demon's level | dense pents: earth, fire, ice | 1 in 1,000, 800, 660 | as many groups | 2,000, 1,600, 1,320 |
 | Demon armor | dense pents | 1 in 2,000 | 2,000 groups | 4,000 |

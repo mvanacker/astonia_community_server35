@@ -12,6 +12,7 @@
 #include "military.h"
 #include "depot.h"
 #include "recoveryrule.h"
+#include "earrings.h"
 
 static int failures = 0, checks = 0;
 
@@ -311,6 +312,91 @@ static void test_binding(int version) {
     number("stays bound", (itm[0].flags & IF_BONDACCOUNT) && itm[0].bond_account == 42, 1);
 }
 
+// ----- before version 5 earrings were capes -----
+
+static struct item old_cape(const char *description, int strength) {
+    struct item in;
+
+    memset(&in, 0, sizeof(in));
+    in.flags = IF_USED | IF_TAKE | IF_WNEARRINGS;
+    strcpy(in.name, "Cape");
+    strcpy(in.description, description);
+    in.sprite = 50125;
+    in.mod_index[0] = V_ARMOR, in.mod_value[0] = 30;
+    in.mod_index[1] = V_ATTACK, in.mod_value[1] = strength;
+    in.quality = 9000, in.complexity = 8000;
+    in.min_level = 30;
+    return in;
+}
+
+static void are_earrings(const char *what, const struct item *got, const char *description, int strength) {
+    struct item want = old_cape("", strength);
+
+    memset(want.name, 0, sizeof(want.name));
+    strcpy(want.name, "Earrings");
+    strcpy(want.description, description);
+    want.sprite = EARRINGS_SPRITE;
+    number(what, !strcmp(got->name, want.name) && !strcmp(got->description, want.description) && got->sprite == want.sprite, 1);
+    memcpy(want.name, got->name, sizeof(want.name)); // what follows the text in its place doesn't matter
+    memcpy(want.description, got->description, sizeof(want.description));
+    number(what, memcmp(got, &want, sizeof(want)), 0);
+}
+
+static void test_earrings(int version) {
+    static struct character c;
+    static struct item itm[3];
+    static unsigned char ppd[8 + sizeof(struct depot_ppd) + 8 + sizeof(struct recovery_ppd) + 12];
+    static struct depot_ppd depot;
+    static struct recovery_ppd recovery;
+    struct character was;
+    struct save_blobs b;
+    unsigned char *p = ppd;
+    int head[3];
+
+    memset(&c, 0, sizeof(c));
+    c.flags = CF_USED | CF_PLAYER | CF_WARRIOR;
+    c.item[WN_EARRINGS] = 1, c.item[30] = 2, c.citem = 3;
+    was = c;
+    itm[0] = old_cape("Strong Cape of Attack.", 12); // worn
+    itm[1] = old_cape("A Cape of Extremely Weak Attack.", 1);
+    itm[2] = old_cape("A blue cape.", 0);
+    memset(&depot, 0, sizeof(depot));
+    depot.gold = 1234;
+    depot.itm[0] = old_cape("Cape of Attack.", 3), depot.itm[MAXDEPOT - 1] = old_cape("Cape of Attack.", 20);
+    memset(&recovery, 0, sizeof(recovery));
+    recovery.slot[0].item = old_cape("Cape of Attack.", 8);
+    recovery.slot[RECOVERY_MAX - 1].id = 7;
+    recovery.slot[RECOVERY_MAX - 1].item = old_cape("Cape of Attack.", 9);
+
+    head[0] = DRD_CHARDEPOT_PPD, head[1] = sizeof(depot);
+    memcpy(p, head, 8), memcpy(p + 8, &depot, sizeof(depot)), p += 8 + sizeof(depot);
+    head[0] = DRD_RECOVERY_PPD, head[1] = sizeof(recovery);
+    memcpy(p, head, 8), memcpy(p + 8, &recovery, sizeof(recovery)), p += 8 + sizeof(recovery);
+    head[0] = DRD_FIRSTKILL_PPD, head[1] = 4, head[2] = 456;
+    memcpy(p, head, 12), p += 12;
+
+    b = (struct save_blobs){(unsigned char *)&c, sizeof(c), (unsigned char *)itm, sizeof(itm), ppd, p - ppd};
+    expect("capes of an old save", save_load_check(version, &b), NULL);
+    number("no data is lost", b.itm_len == sizeof(itm) && b.ppd_len == p - ppd && !memcmp(&c, &was, sizeof(c)), 1);
+    are_earrings("the worn cape", itm, "Strong Earrings of Attack.", 12);
+    are_earrings("in the backpack", itm + 1, "Earrings of Extremely Weak Attack.", 1);
+    are_earrings("on the cursor", itm + 2, "A pair of copper earrings.", 0);
+    memcpy(&depot, ppd + 8, sizeof(depot));
+    memcpy(&recovery, ppd + 8 + sizeof(depot) + 8, sizeof(recovery));
+    are_earrings("the first in the depot", depot.itm, "Earrings of Attack.", 3);
+    are_earrings("the last in the depot", depot.itm + MAXDEPOT - 1, "Earrings of Attack.", 20);
+    number("an empty place in the depot", depot.itm[1].flags || depot.itm[1].name[0], 0);
+    number("gold in the depot", depot.gold, 1234);
+    are_earrings("the first destroyed item", &recovery.slot[0].item, "Earrings of Attack.", 8);
+    are_earrings("the last destroyed item", &recovery.slot[RECOVERY_MAX - 1].item, "Earrings of Attack.", 9);
+    number("its number", recovery.slot[RECOVERY_MAX - 1].id, 7);
+    memcpy(head, p - 12, 12);
+    number("the record after is untouched", head[0] == DRD_FIRSTKILL_PPD && head[2] == 456, 1);
+
+    b.ppd_len -= 4;
+    expect("capes, cut off", save_load_check(version, &b), "cut off");
+}
+
 int main(void) {
     static struct character c;
     static unsigned char itm[SAVE_ITEM_SIZE * (INVENTORYSIZE + 1)];
@@ -350,6 +436,7 @@ int main(void) {
     test_weapons(1);
     test_weapons(2);
     for (int version = 1; version <= 3; version++) test_binding(version);
+    for (int version = 1; version <= 4; version++) test_earrings(version);
 
     // the newer-version check also applies to new characters
     b = (struct save_blobs){(unsigned char *)&newflags, sizeof(newflags), itm, 8, itm, 24};

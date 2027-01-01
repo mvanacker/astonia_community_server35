@@ -119,15 +119,15 @@ flag=IF_NOENHANCE
 ID=010000A8
 ;
 
-demon_cape1:
-name="Cape"
-description="A cape made of demon wings."
+demon_earrings1:
+name="Earrings"
+description="Earrings made of demon claws."
 value=4000
-sprite=53002
+sprite=10335
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 flag=IF_NOENHANCE
 ID=010000A8
 ;
@@ -261,15 +261,15 @@ flag=IF_NOENHANCE
 ID=010000A9
 ;
 
-demon_cape2:
-name="Cape"
-description="A cape made of a demon's tail."
+demon_earrings2:
+name="Earrings"
+description="Earrings made of a red demon's teeth."
 value=4000
-sprite=53031
+sprite=10335
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 flag=IF_NOENHANCE
 ID=010000A9
 ;
@@ -403,15 +403,15 @@ flag=IF_NOENHANCE
 ID=010000AA
 ;
 
-demon_cape3:
-name="Cape"
-description="A cape made of a demon's tail."
+demon_earrings3:
+name="Earrings"
+description="Earrings made of a blue demon's teeth."
 value=4000
-sprite=53030
+sprite=10335
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 flag=IF_NOENHANCE
 ID=010000AA
 ;
