@@ -15,7 +15,6 @@
 #define MAXC 16 // fighters in one fight
 #endif
 #define MAXP 64 // fireballs and lightning balls in the air
-#define STRIKE 3 // tiles lightning reaches
 #ifndef WALL // islena.c has a room
 #define WALL(x, y) 0
 #endif
@@ -29,7 +28,7 @@ enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
 enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, FROST1, FROST2, WHIRLC, CHARGEC, BANNERC, DEAD };
@@ -48,13 +47,14 @@ typedef struct {
     unsigned char bag[10];
     int next;
 } Char;
-typedef struct { int on, ball, owner, x, y, dx, dy, stop, str, near, frost; } Shot;
+typedef struct { int on, ball, owner, x, y, dx, dy, stop, str, near, frost; uint64_t met, done; } Shot; // met: a Frostbolt's aura was near him, done: he has had it
 typedef struct {
     Char c[MAXC];
     Shot s[MAXP];
     int n, tick, flying;
     int claim, held[2]; // the spawner in the middle: whose it is, and for how long it was each team's
     const int32_t *r;
+    int strike;
     uint64_t rng;
     double *stat;
 } Fight;
@@ -167,12 +167,35 @@ static void strikes(Fight *g, int owner, int x, int y, int str, int *near) {
     if (g->c[owner].act == WALK) multi = multi * 75 / 100;
     for (int j = 0; j < g->n; j++) {
         Char *c = &g->c[j];
-        if (!enemy(g, owner, j) || iabs(c->x - x) > STRIKE || iabs(c->y - y) > STRIKE) continue;
+        if (!enemy(g, owner, j) || iabs(c->x - x) > g->strike || iabs(c->y - y) > g->strike) continue;
         if (!(g->tick & 3))
             hurt(g, j, spell_raw(str, immunity(c), g->r[R_FLASHDMG]) * multi / (25 * TICKS), owner, 8, 60, 85);
         cnt++;
     }
     *near = cnt;
+}
+
+// classfight.c frost_hit
+static void frost_hit(Fight *g, Shot *s, int j, int percent) {
+    Char *c = &g->c[j];
+    int imm = immunity(c), dam = frost_damage(s->str, imm, imin(imin(c->fslow, c->wslow), c->frslow)) * percent / 100, slow;
+    if ((slow = frost_slow(s->str, imm, imin(FROST_STACKS, c->fstack + 1))) < 0)
+        c->fstack = imin(FROST_STACKS, c->fstack + 1), c->frslow = imin(slow, c->frslow), c->frend = g->tick + FROST_TIME;
+    hurt(g, j, dam, s->owner, 10, 60, 85);
+}
+
+// classfight.c aura_passes, aura_chills: whom the bolt has left, at its end everybody
+static void frost_aura(Fight *g, Shot *s, int x, int y, int end) {
+    if (!g->r[R_FROSTAURA]) return;
+    for (int j = 0; j < g->n; j++) {
+        Char *c = &g->c[j];
+        uint64_t bit = (uint64_t)1 << j;
+        int near = iabs(c->x - x) <= FROST_AURA_RANGE && iabs(c->y - y) <= FROST_AURA_RANGE;
+        if (!end && near && enemy(g, s->owner, j)) s->met |= bit;
+        if (!(s->met & ~s->done & bit) || (near && !end)) continue;
+        s->done |= bit;
+        if (enemy(g, s->owner, j)) frost_hit(g, s, j, g->r[R_FROSTAURA]);
+    }
 }
 
 static void shots(Fight *g) {
@@ -182,6 +205,7 @@ static void shots(Fight *g) {
         Shot *s = &g->s[k];
         if (!s->on) continue;
         if (g->tick >= s->stop || g->c[s->owner].act == DEAD) {
+            if (s->frost && g->c[s->owner].act != DEAD) frost_aura(g, s, 0, 0, 1);
             s->on = 0;
             continue;
         }
@@ -193,20 +217,21 @@ static void shots(Fight *g) {
                 if (j == s->owner || c->act == DEAD) continue;
                 if ((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y)) hit = 1;
             }
-            if (!hit) continue;
+            if (!hit) {
+                if (s->frost && (x != (s->x - s->dx) >> 10 || y != (s->y - s->dy) >> 10)) frost_aura(g, s, x, y, 0);
+                continue;
+            }
             s->on = 0;
             if (s->ball) break;
             Char *o = &g->c[s->owner];
-            if (s->frost) { // classfight.c frost_hit: one target, the slow of the hits before counts
+            if (s->frost) { // one target, the slow of the hits before counts
                 for (int j = 0; j < g->n; j++) {
                     Char *c = &g->c[j];
                     if (!enemy(g, s->owner, j) || !((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y))) continue;
-                    int imm = immunity(c), dam = frost_damage(s->str, imm, imin(imin(c->fslow, c->wslow), c->frslow)), slow;
-                    if ((slow = frost_slow(s->str, imm, imin(FROST_STACKS, c->fstack + 1))) < 0)
-                        c->fstack = imin(FROST_STACKS, c->fstack + 1), c->frslow = imin(slow, c->frslow), c->frend = g->tick + FROST_TIME;
-                    hurt(g, j, dam, s->owner, 10, 60, 85);
+                    if (!(s->done >> j & 1)) s->done |= (uint64_t)1 << j, frost_hit(g, s, j, 100);
                     break;
                 }
+                frost_aura(g, s, x, y, 1);
                 break;
             }
             if (iabs(o->x - x) < 2 && iabs(o->y - y) < 2) break; // effect.c: vanishes next to the caster
@@ -424,7 +449,7 @@ static void decide(Fight *g, int i) {
             return;
         }
     }
-    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= STRIKE && spare >= r[R_FLASHCOST]) {
+    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= g->strike && spare >= r[R_FLASHCOST]) {
         begin(g, c, FLASHC, 12, 250, 1);
         c->mana -= r[R_FLASHCOST];
         stats(g, i)[S_FLASH]++;
@@ -638,7 +663,7 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
     for (int k = 0; k < n; k++) {
         Fight g;
         memset(&g, 0, sizeof(g));
-        g.r = r, g.n = na + nb, g.stat = out + 4;
+        g.r = r, g.strike = r[R_STRIKE], g.n = na + nb, g.stat = out + 4;
         g.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g, 2);
         int gap = r[R_NEAR] + rnd(&g, r[R_FAR] - r[R_NEAR] + 1), size = r[R_SIZE], first = rnd(&g, g.n);

@@ -223483,14 +223483,14 @@ gsprite=12180
 field="252,229"
 gsprite=12181
 fsprite=16024
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,229"
 gsprite=12184
 fsprite=16025
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,229"
 gsprite=12188
@@ -224364,14 +224364,14 @@ gsprite=12185
 field="252,230"
 gsprite=12186
 fsprite=16024
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,230"
 gsprite=12187
 fsprite=16023
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,230"
 gsprite=12183
@@ -225239,14 +225239,14 @@ gsprite=12181
 field="252,231"
 gsprite=12180
 fsprite=16023
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,231"
 gsprite=12180
 fsprite=16023
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,231"
 gsprite=12181
@@ -226112,14 +226112,14 @@ gsprite=12181
 field="252,232"
 gsprite=12188
 fsprite=16025
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,232"
 gsprite=12188
 fsprite=16023
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,232"
 gsprite=12183
@@ -226999,14 +226999,14 @@ gsprite=12187
 field="252,233"
 gsprite=12188
 fsprite=16024
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,233"
 gsprite=12181
 fsprite=16025
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,233"
 gsprite=12186
@@ -227892,14 +227892,14 @@ gsprite=12187
 field="252,234"
 gsprite=12186
 fsprite=16025
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,234"
 gsprite=12180
 fsprite=16025
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,234"
 gsprite=12188
@@ -228782,14 +228782,14 @@ flag=MF_MOVEBLOCK
 field="252,235"
 gsprite=12180
 fsprite=16023
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,235"
 gsprite=12184
 fsprite=16025
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,235"
 gsprite=12181
@@ -229675,14 +229675,14 @@ gsprite=12185
 field="252,236"
 gsprite=12188
 fsprite=16025
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,236"
 gsprite=12184
 fsprite=16024
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,236"
 gsprite=12185
@@ -230555,8 +230555,8 @@ gsprite=12185
 field="253,237"
 gsprite=12183
 fsprite=16023
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="254,237"
 gsprite=12186
@@ -240610,8 +240610,8 @@ gsprite=12185
 field="252,249"
 gsprite=12185
 fsprite=16023
-flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
+
 
 field="253,249"
 gsprite=12183

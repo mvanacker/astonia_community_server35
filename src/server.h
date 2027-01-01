@@ -136,7 +136,7 @@ extern struct map *map;
 #define IF_WNFEET (1ull << 11)
 #define IF_WNLHAND (1ull << 12)
 #define IF_WNRHAND (1ull << 13)
-#define IF_WNCLOAK (1ull << 14)
+#define IF_WNEARRINGS (1ull << 14)
 #define IF_WNLRING (1ull << 15)
 #define IF_WNRRING (1ull << 16)
 #define IF_WNTWOHANDED (1ull << 17) // two-handed weapon, fills both WNLHAND & WNRHAND
@@ -168,7 +168,7 @@ extern struct map *map;
 #define IF_BONDACCOUNT (1ull << 43) // only characters of the account in bond_account can have and wear it (bond.h)
 
 #define IF_WEAPON (IF_AXE | IF_DAGGER | IF_HAND | IF_STAFF | IF_SWORD | IF_TWOHAND)
-#define IF_WEAR (IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNCLOAK | IF_WNLRING | IF_WNRRING)
+#define IF_WEAR (IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING)
 
 #define MAXMOD 5
 
@@ -274,6 +274,7 @@ extern struct item *it;
 #define CF_WON (1ull << 45) // character won the game (ie killed islena)
 #define CF_NOMOVE (1ull << 46) // fightback doesn't move the player
 #define CF_TUTOR (1ull << 47) // member of the tutor group
+#define CF_HARDCORE (1ull << 53) // Astonia 4: hardcore character (hardcore.h), the bit it had in Astonia 3
 #define CF_SEAMCROSS (1ull << 48) // Astonia 4: this area change crosses a paired edge (preconnect.c): keep facing, arrive on the mirrored spot
 
 // VALUES
@@ -337,7 +338,7 @@ extern struct item *it;
 
 #define WN_NECK 0
 #define WN_HEAD 1
-#define WN_CLOAK 2
+#define WN_EARRINGS 2 // one slot for a pair, 3.5's cloak slot
 #define WN_ARMS 3
 #define WN_BODY 4
 #define WN_BELT 5

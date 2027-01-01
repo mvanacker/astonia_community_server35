@@ -22,7 +22,21 @@ if grep -nE '\| *grep -[A-Za-z]*q' tests/smoke/run.sh; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
+# a check in none of the smoke test's groups would never run
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/smoke_groups_test.py; then
+        echo "FAIL smoke test groups"
+        exit 1
+    fi
+    echo "PASS smoke test groups"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL smoke test groups: python3 is missing"
+    exit 1
+else
+    echo "SKIP smoke test groups: no python3 here, run tests/unit/smoke_groups_test.py"
+fi
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c src/earrings.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
@@ -59,6 +73,29 @@ if ! "$out/pulse_test"; then
 fi
 echo "PASS Pulse rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lordbody_test" tests/unit/lordbody_test.c src/lordbody.c src/effect.c src/los.c
+if ! "$out/lordbody_test"; then
+    echo "FAIL demon lords as targets of spells"
+    exit 1
+fi
+echo "PASS demon lords as targets of spells"
+
+sed -n '/^static int sees_tile(/,/^}/p; /^static int frost_may(/,/^void ef_frostbolt(/p' src/classfight.c | sed '$d' > "$out/frost_cut.inc"
+sed -n '/^void ef_frostbolt(/,/^}/p' src/classfight.c | grep . >> "$out/frost_cut.inc" || { echo "FAIL no ef_frostbolt() in src/classfight.c" >&2; exit 1; }
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/frostbolt_test" tests/unit/frostbolt_test.c src/lordbody.c src/effect.c src/los.c src/classskill.c src/combat.c -lm
+if ! "$out/frostbolt_test"; then
+    echo "FAIL Frostbolt and its aura"
+    exit 1
+fi
+echo "PASS Frostbolt and its aura"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pentfire_test" tests/unit/pentfire_test.c src/pentfire.c
+if ! "$out/pentfire_test"; then
+    echo "FAIL extra fire damage against pentagram demons"
+    exit 1
+fi
+echo "PASS extra fire damage against pentagram demons"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c
 if ! "$out/armoryrule_test"; then
     echo "FAIL clan armory rules"
@@ -86,12 +123,19 @@ if ! "$out/mirror_test"; then
 fi
 echo "PASS mirror choice"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/combat.c src/demonkind.c src/demonkind_hook.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/hardcore.c src/combat.c src/demonkind.c src/demonkind_hook.c -lm
 if ! "$out/killshare_test"; then
     echo "FAIL shared kill exp"
     exit 1
 fi
 echo "PASS shared kill exp"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hardcore_test" tests/unit/hardcore_test.c src/hardcore.c src/combat.c -lm
+if ! "$out/hardcore_test"; then
+    echo "FAIL hardcore rules"
+    exit 1
+fi
+echo "PASS hardcore rules"
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lootrule_test" tests/unit/lootrule_test.c src/lootrule.c
 if ! "$out/lootrule_test"; then
@@ -209,6 +253,19 @@ else
     echo "SKIP dense pents: no finished build here, run make first"
 fi
 
+if make -q server35 runtime/generic/base.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/earrings_test.sh; then
+        echo "FAIL earrings instead of capes"
+        exit 1
+    fi
+    echo "PASS earrings instead of capes"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL earrings instead of capes: run make first"
+    exit 1
+else
+    echo "SKIP earrings instead of capes: no finished build here, run make first"
+fi
+
 if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then
     if ! CC=$CC tests/unit/economy_test.sh; then
         echo "FAIL gold and items: something is doubled or lost"
@@ -262,10 +319,19 @@ if ! "$out/mission_test"; then
     exit 1
 fi
 echo "PASS governor missions"
-# what a demon lord leaves, with the real missionlord.c and essence.c. What
+
+$CC -m32 -no-pie -O2 -Wall -Werror -Wno-pointer-sign -Isrc -ffunction-sections -fdata-sections -Wl,--gc-sections \
+    -o "$out/skillorb_test" tests/unit/skillorb_test.c src/skillorb.c src/skill.c src/lootrule.c src/recoveryrule.c $GEAR
+if ! "$out/skillorb_test"; then
+    echo "FAIL orbs of one skill"
+    exit 1
+fi
+echo "PASS orbs of one skill"
+
+# what a demon lord leaves, with the real missionlord.c, essence.c and skillorb.c. What
 # the test doesn't reach stays unresolved on purpose; calling it crashes.
 $CC -m32 -no-pie -O2 -Wall -Werror -Wno-pointer-sign -Isrc -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all \
-    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/essence.c src/mission.c -lm
+    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/lordbody.c src/essence.c src/skillorb.c src/gearrule.c src/special_item.c src/bondrule.c src/rareluck.c src/luck.c src/skill.c src/mission.c -lm
 if ! "$out/lorddrop_test"; then
     echo "FAIL what a demon lord leaves"
     exit 1
@@ -301,6 +367,28 @@ for area in exkordon swamp forest bran_forest brannington nomad below_aston2 cal
     fi
 done
 echo "PASS dialogue windows of the other areas"
+
+# the quest log: every quest in every state, and what is sent
+$CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc -o "$out/queststep_test" tests/unit/queststep_test.c \
+    src/queststep.c src/questtrack.c src/questway.c src/questway_data.c src/dialogue_table.c src/questlog.c src/drdata.c
+if ! "$out/queststep_test"; then
+    echo "FAIL quest log steps and messages"
+    exit 1
+fi
+echo "PASS quest log steps and messages"
+
+# and its places and ways on the real maps
+if command -v python3 > /dev/null; then
+    $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/questway_test" tests/unit/questway_test.c src/questway.c src/questway_data.c
+    if ! python3 tests/unit/questway_maps.py "$out/maps.bin" || ! "$out/questway_test" "$out/maps.bin"; then
+        echo "FAIL ways to the quests' places"
+        exit 1
+    fi
+    echo "PASS ways to the quests' places"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL ways to the quests' places: python3 is missing"
+    exit 1
+fi
 
 # every kind of quest item has its own number
 if command -v python3 > /dev/null; then

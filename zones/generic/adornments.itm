@@ -88,37 +88,37 @@ flag=IF_TAKE
 flag=IF_WNNECK
 ;
 
-ad_cape1:
-name="Cape"
-description="A black cape"
-sprite=10432
+ad_earrings1:
+name="Earrings"
+description="Gold earrings with black pearls"
+sprite=10335
 value=2500
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 ;
 
-ad_cape2:
-name="Cape"
-description="A cape"
-sprite=10456
+ad_earrings2:
+name="Earrings"
+description="Gold earrings, beautiful to look at"
+sprite=10335
 value=2500
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 ;
 
-ad_cape3:
-name="Cape"
-description="A cape"
-sprite=10454
+ad_earrings3:
+name="Earrings"
+description="Gold earrings with small ivory drops"
+sprite=10335
 value=2500
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 ;
 
 ad_boots1:

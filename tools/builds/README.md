@@ -36,17 +36,20 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | Question | Command |
 |---|---|
 | The tables, with the loss at death that costs 15, 45, 60 or 120 minutes | `python exprate.py show` (reads `exprate.json`) |
+| What a death costs in hours, normal and hardcore (docs/hardcore.md) | `python exprate.py hardcore` (reads `exprate.json`) |
 | Simulate everything again after a rule change | `python exprate.py run` (about 20 minutes on one core) |
 | One case | `python exprate.py one --class warrior --level 50 --style normal --gear max --missions linear` |
 | Another guess | add `--set walk=1.4 --set loot=2` (names in `ASSUME`) |
 | Which guess moves the result most | `python exprate.py sweep --level 50` |
 | 3.5's regeneration (standing) against Astonia 4's (out of combat, walking too, `src/regen.h`) | `python exprate.py regen` (`run`, `show` and `sweep` use 3.5's; `one --regen short` the new one) |
 | How long the demon lord after a mission takes and what he pays, by level and length | `python exprate.py lords` (2 to 3 minutes) |
+| Hours of penting for an orb of one skill (docs/skillorbs.md), by level, class and style | `python exprate.py orbs` (about 8 minutes, reads `exprate.json`) |
 | Kill exp capped at your own level + 5 | add `--cap 5` |
 | 3.5's pentagrams against dense ones, with the swings per demon, and one fight with each group | `python exprate.py kinds --level 25` (1 to 5 minutes a level) |
 | Warriors against mages without and with Pulse in dense pents, and the lord after 100 demons | `python exprate.py pulse --level 50` (1 to 3 minutes a level) |
 | Stones per hour with either, and the chance per group that keeps 3.5's number | `python exprate.py stones` (reads `exprate.json`) |
-| New builds | `python exprate_builds.py` (about 30 minutes, writes `pent_builds.json`) |
+| Mages against warriors from level 75 on, played by /autopulse and played well | `python ../meta/pentwatch.py` (2 to 5 minutes a level) |
+| New builds | `python exprate_builds.py` (about 45 minutes, writes `pent_builds.json`; `missing` only adds what is not in it) |
 
 - **Fight**: ticks as on the server. Demons spend their mana as `fight_driver_attack_enemy()` ranks it (Freeze and Warcry, Heal below half, fire or lightning), then hit. The player swings with Surround Hit, or uses Fire Ring, Fireball or Lightning, Magic Shield, and rests in between. Nobody kites, flees or freezes, so mages fall short above level 70: the averages take only the warrior from 80 on. From 100 on nobody alone survives the demons that still pay, and what is left is missions against lower ones. No clan bonus, professions, or help from others.
 - **Pentagrams**: the real positions and walking distances from the zone files, one demon each, one more when touched, resets and the slow respawn by the timers of `pents.c`, 20 to 33 pentagrams per solve when alone.

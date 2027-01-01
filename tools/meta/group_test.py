@@ -103,6 +103,8 @@ x = g.battle(field, off, foe, 30, 1, g.rules(near=5, far=5, glimit=20 * 24), Tru
 check('no Frostbolt without the class picks', x['a']['hp'], 0)
 x = g.battle(field, off, foe, 30, 1, g.rules(near=5, far=5, glimit=20 * 24, **picks), True)
 check('Frostbolt: share of a fireball', x['a']['hp'] / x['a']['frostbolts'] / k.fireball_hit(100, 100, 0), 0.57, 0.05)
+x = [g.battle(field, off, foe * 2, 200, 1, g.rules(near=5, far=5, glimit=20 * 24, frost_aura=q, **picks), True)['a']['hp'] for q in (0, 50)]
+check('the aura of a Frostbolt hurts those it passes as well', 1.15 < x[1] / x[0] < 1.55, 1)
 runner = flat(hp=900, immunity=100, offense=1, weapon=0, endurance=0)
 slow = [g.battle(field, [(flat(hp=900, freeze=100, mana=600), orders(frost=b, freeze=f, swing=0, dist=1))], [(runner, orders())], 60, 1, g.rules(near=2, far=2, glimit=40 * 24, class_skills=int(b or not f)), True)['b']['swings'] for b, f in ((0, 0), (1, 0), (0, 1))]
 check('blows left: bolts between nothing and a Freeze that never ends', slow[0] > slow[1] > slow[2], 1)

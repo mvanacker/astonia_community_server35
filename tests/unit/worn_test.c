@@ -42,9 +42,9 @@ int main(void) {
     expect("power of an enchanted vest", worn_power(index, value, 5), 9);
     expect("power of a plain vest", worn_power(index, plain, 5), 0);
 
-    // necklace and rings are nobody's business
+    // necklace, earrings and rings are nobody's business
     sig = worn_signature(s, p);
-    s[0] = s[9] = s[11] = 999;
+    s[0] = s[2] = s[9] = s[11] = 999;
     expect("hidden slots are not sent", worn_encode(buf, 0x0234, s, p), 14);
     expect("hidden slots do not count as a change", worn_signature(s, p) == sig, 1);
 
@@ -77,7 +77,7 @@ int main(void) {
 
     // all slots filled fit the buffer
     for (n = 0; n < WORN_SLOTS; n++) s[n] = 0xffffffff;
-    expect("all slots", worn_encode(buf, 1, s, p), 4 + 9 * 5);
+    expect("all slots", worn_encode(buf, 1, s, p), 4 + 8 * 5);
 
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;

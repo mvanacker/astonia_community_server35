@@ -23,7 +23,7 @@ At most `RECOVERY_MAX` (40) items per character: when it is full, the least valu
 
 ## What counts as valuable
 
-`recovery_worth()`, in silver: the item's price, plus for gear twice what its enhancements cost in orb strength (the arithmetic of `_get_complexity_cost()`, 10 silver a point) and 1 gold per level needed. One +5 comes to 750 gold, three of them to 9000, while the smith's plain gear is priced at 33 at most and the dearest plain sword at 320. It only orders the list and decides who makes way.
+`recovery_worth()`, in silver: the item's price, plus for gear twice what its enhancements cost in orb strength (the arithmetic of `_get_complexity_cost()`, 10 silver a point) and 1 gold per level needed. One +5 comes to 750 gold, three of them to 9000, while the smith's plain gear is priced at 33 at most and the dearest plain sword at 320. An orb of one skill (docs/skillorbs.md) counts as 10,000 gold, whatever its low price says. It only orders the list and decides who makes way.
 
 ## Where it is stored, and why not in a table
 

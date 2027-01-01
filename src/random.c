@@ -38,6 +38,7 @@
 #include "gearrule.h"
 #include "gearsmith.h"
 #include "econ.h"
+#include "hardcore.h"
 
 int warrior_tab[] = {
     0,
@@ -1570,7 +1571,7 @@ void shrine_welding(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
 void shrine_edge(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
     int bonus;
 
-    if (!ch[cn].saves) {
+    if (!ch[cn].saves || is_hardcore(cn)) {
         log_char(cn, LOG_SYSTEM, 0, "A booming voice declares: 'Thou art living on the edge already!'");
         return;
     }
@@ -1703,6 +1704,7 @@ void shrine_braveness(int in, int cn, int nr, int level, struct shrine_ppd *ppd)
 }
 
 void shrine_security(int in, int cn, int nr, int level, struct shrine_ppd *ppd) {
+    if (hardcore_no_save(cn)) return;
     if (ch[cn].saves > 2) {
         log_char(cn, LOG_SYSTEM, 0, "A scared voice whispers: 'Thou art secure already.'");
         return;

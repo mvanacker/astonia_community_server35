@@ -33,6 +33,8 @@ LINES = {
     'mine.c': [f'if (!RANDOM({minerate.SILVER_ONE_IN})) {{', f'if (!RANDOM({minerate.MINER_ONE_IN})) {{', 'amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];',
                f'if (it[in].drdata[3] == {minerate.DIGS}) {{', 'ch[cn].endurance -= POWERSCALE / 4'],
     'demonkind.c': ['return blow * (250 + level * 2) / 100;', 'return max(1, percent((level * per + 99) / 100, demonkind_rule[kind].worth));', '{95, 90, 85, 80, 75, 70, 65, 60, 40, 20}', 'value[V_HP] = max(3, percent(value[V_HP], r->hp));'],
+    'hardcore.h': [f'#define HARDCORE_DEATH {e.HARDCORE_DEATH} ', f'#define HARDCORE_KILL_EXP {e.HARDCORE_KILL_EXP} ', f'#define HARDCORE_LEVEL {e.HARDCORE_LEVEL} '],
+    'hardcore.c': ['death_loss(level, INT_MAX, 0) * HARDCORE_DEATH', 'return min(loss, exp - 1);'],
     'date.c': ['#define DAYLEN (60 * 60 * 2)'],
     'combat.c': ['loss = DEATH_FACTOR * min(level, 70) * min(level, 60);'],
     'tool.c': ['return pow(level + 1, 4) - pow(level, 4);'],
@@ -72,6 +74,14 @@ for lv, pent, lo, hi in ((10, 3, 1, 2.5), (25, 11, 1, 2.8), (40, 18, 1, 3.2), (6
     a, b = (e.simulate('warrior', s, lv, pent, 'normal', 4.0, None, moving='short', kinds=k) for k in (False, True))
     check(lo < b['acts'] / b['demons'] < hi and a['acts'] / a['demons'] > 7, f"swings per demon at {lv}: {b['acts'] / b['demons']:.1f}, 3.5's {a['acts'] / a['demons']:.1f}")
     check(1.5 < b['exp'] / a['exp'] < 4, f"exp per hour at {lv} against 3.5's pents: {b['exp'] / a['exp']:.1f}")
+
+# the extra fire damage (src/pentfire.h): only on the kinds of dense pents, growing in with their level
+text = open(f'{ROOT}/src/pentfire.h').read()
+for name in ('PENTFIRE_PERCENT', 'PENTFIRE_FROM', 'PENTFIRE_FULL'): check(f'#define {name} {getattr(e.k, name)} ' in text, f'src/pentfire.h and tools/builds/combat.py disagree on {name}')
+for lv, kind, more in ((75, 1, 1), (95, 0, 1), (80, 1, 1.15), (95, 1, 1.8), (95, 5, 1.8)):
+    foe = e.Demon(dm.of_level(lv, kind), 0, lv)
+    got = e.burn(foe.s['immunity'], foe) / e.k.fireball_hit(foe.s['immunity'], foe.s['immunity'], foe.s['armor'])
+    check(got == 1 if more == 1 else got > more, f'extra fire damage on kind {kind} at {lv}: x{got:.2f}')
 
 check([e.kill_exp(50, x) for x in (30, 60, 61)] == [50, 50, 0], 'kill exp stops more than 10 levels above')
 check(e.kill_exp(50, 30, cap=5) == 35, 'the +5 cap that 3.5 does not have')

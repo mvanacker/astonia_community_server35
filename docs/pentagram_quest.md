@@ -28,7 +28,13 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 
 - **He** has the level and skills of the mission's demons and more health by the length of the mission. In dense pents (below) he has no armor like the demons there, weapons count in full against him, and he has the health of 8 of 3.5's demons per 100 (`LORD_HEALTH_DENSE`): 4 after 50, 32 after 400. With `/pents old` he keeps his armor and has 3 per 100 (`LORD_HEALTH`): 1.5 after 50, 12 after 400. By the model that is a fight of 15 to 50 seconds after 50 demons and of 2 to 8 minutes after 400 at the player's own level, longer against stronger demons. He casts nothing but his marked attacks. Silver missions and missions ended early bring no lord.
 - **Whom he hunts**: the player whose mission it was. He strikes back at whoever strikes him, others may help, and the demons around stay out of it. If he can't reach or see the hunted for 8 seconds he appears near him again.
-- **Marked attacks**, one every 7 seconds: he stands still and marks the ground, 2 seconds later whoever stands on a mark is hit as by the spell of a demon 1.5 times as skilled. The hunted always stands on a mark at first and can always walk out. Every attack that misses him gives him 15% of his hp and 60% of his mana back, since nothing regenerates in a fight. A longer mission's lord knows more attacks (`LORD_ATTACKS`: 1, 2, 3 and 4 after 50, 100, 200 and 400 demons):
+- **How big he is for spells** (`src/lordbody.h`): he walks, blocks, strikes and is struck on one tile, but is drawn 3 x 3 tiles big, and spells go by what one sees.
+  - His 3 x 3 body (`LORD_BODY`) stops fireballs, lightning balls and Frostbolts like anybody's, also those aimed past his centre. A fireball's blast hits him when it touches the body.
+  - Lightning (from a ball or a Flash, 3 tiles), Fire Ring (1), Freeze (3), Pulse (2), Warcry (10) and Whirlwind (2) reach him when they reach any tile of his 5 x 5 hitbox (`LORD_HITBOX`). Always once, however many tiles.
+  - Never through walls: a tile counts only if he has sight of it from his own, and the spell too.
+  - His body never stops what starts inside of it, nor anything in the first tile beside its caster, or those who stand close would lose their fireballs. Then his own tile counts, as for everybody.
+  - The fight driver (lag, `/autopulse`, monsters) knows all this. Other monsters are one tile big as ever.
+- **Marked attacks**, one every 7 seconds: he stands still and marks the ground, 2 seconds later whoever stands on a mark is hit as by the spell of a demon 1.5 times as skilled. The hunted always stands on a mark at first and can always walk out. The lines end at walls and go on over lava, as fireballs do. Every attack that misses him gives him 15% of his hp and 60% of his mana back, since nothing regenerates in a fight. A longer mission's lord knows more attacks (`LORD_ATTACKS`: 1, 2, 3 and 4 after 50, 100, 200 and 400 demons):
 
 | Lord | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
@@ -36,11 +42,22 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 | Fire: a circle of fireballs from himself | 8 | 8, then 8 between them | three times 8 | 12, then 12 between them |
 | Ice: lightning balls along lanes through you | one lane 3 wide | that and a narrow one across | both diagonals, then both straight | a lane, then the two beside it |
 
+- **What they cost** (`python tools/builds/exprate.py lordhits`, dense pents, builds in typical gear, lord of your level to 5 above): one hit takes 7 to 15% of a warrior's life and 3 to 6% of a mage's (life counts hp and Magic Shield), staying in for 4 seconds of rain or two waves 14 to 30% and 6 to 13%. Right beside a fire lord three waves can hit. That is as much as 2 to 35 seconds of his blows for a warrior and 1 to 6 for a mage. Marks that cross hit once in each wave. Against a lord without marked attacks the fight is 1.2 to 1.7 times as long, as he can't be struck while you step out; after 100 demons 27 to 101 seconds for a warrior and 37 to 260 for a mage. In the model, which steps out of 85% of the attacks, both win all of these fights.
+
+| Level, lord of the same level | His blows a second | One hit | Staying in | After 100 demons, without and with the attacks |
+|---|---|---|---|---|
+| 20 warrior / mage | 0.5 / 1.0 | 3 (9%) / 3 (4%) | 5 (17%) / 5 (7%) | 23 and 33 s / 50 and 66 s |
+| 40 | 0.4 / 1.4 | 7 (14%) / 8 (6%) | 14 (28%) / 17 (12%) | 26 and 37 s / 50 and 83 s |
+| 60 | 0.2 / 2.3 | 9 (12%) / 10 (5%) | 17 (25%) / 20 (10%) | 21 and 31 s / 57 and 76 s |
+| 80 | 0.4 / 3.9 | 10 (11%) / 11 (5%) | 20 (22%) / 22 (10%) | 33 and 48 s / 86 and 125 s |
+| 100 | 1.9 / 5.1 | 11 (11%) / 13 (5%) | 23 (23%) / 25 (11%) | 68 and 95 s / 164 and 234 s |
+
+- **The switch**: `lord_attacks=0` in a config file or `AS35_LORD_ATTACKS=0` for the whole server, or a god says `/lords plain` and `/lords mark` for one area until it restarts (`/lords` alone tells which it is). Without the attacks he only strikes, and the hunted gets the 15% and 60% back every 9 seconds, or a mage would run dry. Pay and loot stay.
 - **Reward**, at once: a share of what the mission pays (exp, military points, Mercenary money): 5%, 2.5% more per 100 demons, 1.5% more per level the demons are above the player. In dense pents he pays 2.5 times the exp of that (`LORD_EXP_DENSE`), as an hour there pays so much more; points and money stay. So a lord after 400 pays 15%, one after 50 6.2%, and ten short missions never beat a long one. Then the kill exp, the pay for a normal demon and its loot, one stone per 50 demons (at least one), and rare essence with a chance of 0.2% per demon: 10% after 50, 80% after 400, 100% after 500. Kills of normal demons stay strictly linear.
-- **In a party** the hunted is paid, if the kill is his as a mission's demon would be: he, or somebody in his party, did most of the damage and he is near, helping (`docs/groups.md`) and within the 10 levels. The others get their usual share of the kill exp. The body is his and theirs (`docs/looting.md`, group loot): each finds all the stones in his share, the essence is only in the share of the hunted. One mission brings one lord, so a party gets no more of them than its kills are worth.
+- **In a party** the hunted is paid, if the kill is his as a mission's demon would be: he, or somebody in his party, did most of the damage and he is near, helping (`docs/groups.md`) and within the 10 levels. The others get their usual share of the kill exp. The body is his and theirs (`docs/looting.md`, group loot): each finds all the stones in his share, the essence and an orb are only in the share of the hunted. One mission brings one lord, so a party gets no more of them than its kills are worth.
 - **Losing**: if the hunted dies or is saved while the lord is out, by whatever, the lord has what he wanted and is gone. If the player leaves the area or the game, or nobody has hit the lord for 3 minutes, he goes too, but stays owed (saved as `DRD_LORD_PPD`) and comes back, unhurt, after the next demon of that level. One lord is owed at a time, the greatest (demons x level).
 
-Rare essence (the Demon Essence, docs/forceweld.md) is made in `src/essence.c` (`essence_drop()`) and lies in his body.
+Rare essence (the Demon Essence, docs/forceweld.md) is made in `src/essence.c` (`essence_drop()`) and lies in his body. So does, much more rarely, an orb of one skill (docs/skillorbs.md).
 
 How long he takes and what he pays by level and length: `python tools/builds/exprate.py lords`.
 
@@ -99,18 +116,43 @@ Mages and Seyan'Du have Astonia 3's Pulse again, with its numbers (`src/pulse.h`
 | 50 | 66,200 | 106% | 125% (185) | 37 s | 89 s |
 | 60 | 76,500 | 95% | 114% (213) | 35 s | 89 s |
 | 70 | 96,200 | 86% | 99% (250) | 39 s | 106 s |
-| 80 | 99,300 | 50% | 84% (219) | 50 s | 151 s |
-| 90 | 85,100 | 0% | 51% (248) | 76 s | 266 s |
-| 100 | 39,700 | 0% | 0% (248) | 164 s | 437 s |
+| 80 | 99,300 | 77% | 90% (219) | 50 s | 125 s |
+| 90 | 85,100 | 0% | 56% (248) | 76 s | 175 s |
+| 100 | 39,700 | 0% | 0% (248) | 164 s | 234 s |
 
 - Differences below about 10% mean little: the choice of build and place is that noisy. At 20 and 25 Pulse isn't worth its exp yet, a mage leaves it alone there. 0% means that he survives only where demons are too low to pay him.
+- From level 80 on the table includes the extra fire damage below; without it a mage with Pulse has 84%, 51% and 0%.
 - **Up to level 70 mages keep up with warriors, from 80 on Pulse alone is not enough.** Demons gain Immunity faster than a mage can gain fire, so his fireballs hardly weaken them to the 75% that Pulse needs. Against the lord Pulse does next to nothing: he is alone, and it takes only his last bit of life.
 - What would close the gap, tried in the model only and not built (one run each): half as much damage again from fire brings level 80 to 99% but level 90 only to 61%. Astonia 3's own fireball damage against these demons, as warriors have its weapon values, gives 137% at 70, 129% at 80, 115% at 90 and 104% at 100, so it is too much below 80.
+
+### Extra fire damage
+From demon level 75 on, Fireball and Fire Ring do more damage to the demons of dense pents, demon lords included. All numbers are in `src/pentfire.h`.
+
+- **How much**: half of what Astonia 3's formula gives more than ours (`PENTFIRE_PERCENT` 50, 0 switches it off). Nothing up to demon level 75, a quarter of the difference at 85, the full half from 95 on (`PENTFIRE_FROM`, `PENTFIRE_FULL`), evenly between. Before armor, a mage whose Fire equals the demon's Immunity of 200 does 6 points without it and 10.5 against a demon of level 95. Where Astonia 3's formula gives less, nothing changes.
+- **Where**: whom Pulse works on, so only demons of dense pents. Other monsters, players, and `/pents old` are as before, and so are Lightning and the lord's own attacks.
+- **Who**: whoever casts Fire, so Seyan'Du as well.
+
+Exp per hour of a mage with Pulse as a share of a warrior's in the same gear, and the time for the lord after 100 demons of his own level; each pair is without / with the extra damage. "Auto" plays by the rule of `/autopulse`, "well" sets off a Flash in the group first and never makes a mistake, so real players are between the two.
+
+| Level | Gear | Warrior | Mage, auto | Mage, well | Lord: warrior | Lord: mage, well |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 75 | typical | 101,157 | 82% / 85% | 106% / 115% | 42 s | 121 s / 121 s |
+| 80 | typical | 99,198 | 84% / 91% | 99% / 109% | 51 s | 91 s / 104 s |
+| 90 | typical | 88,495 | 49% / 49% | 55% / 91% | 70 s | 274 s / 133 s |
+| 95 | typical | 76,216 | 0% / 40% | 0% / 62% | 85 s | 499 s / 163 s |
+| 100 | typical | 50,282 | 0% / 0% | 74% / 99% | 124 s | 297 s / 185 s |
+| 75 | max | 110,689 | 114% / 118% | 115% / 120% | 37 s | 112 s / 106 s |
+| 80 | max | 107,174 | 103% / 113% | 113% / 123% | 44 s | 77 s / 115 s |
+| 90 | max | 97,353 | 64% / 115% | 116% / 129% | 60 s | 133 s / 101 s |
+| 95 | max | 91,964 | 46% / 99% | 87% / 119% | 69 s | 188 s / 130 s |
+| 100 | max | 78,716 | 0% / 68% | 65% / 72% | 81 s | 260 s / 173 s |
+
+**To watch it**: after every change to pents, gear or mage skills run `python tools/meta/pentwatch.py` (about 5 minutes a level; `--gear max`, `--level 90`, `--extra 0 50 100` for other values of `PENTFIRE_PERCENT`) and compare with this table. If gear, skills or demons changed, solve the builds again first (`python tools/builds/exprate_builds.py mage 90`, the same for `warrior`). Differences below 10 points mean little. "Level" is the player's: at 75 he already fights demons of level 76 to 80. The lord is timed with the build that earns the most exp, so his time can go up when another build takes over (80 in max gear). Here warriors may pick builds of up to 20 levels before, so at 90 and 100 they earn more than in the table of Pulse. It is a model: no play by people is in it.
 
 ### Drops
 | What | How often |
 |---|---|
-| Any slot | 1 in 4 of the magic items demons carry is made from the 21 kinds of Astonia 3, armor, helmets and weapons included. The tier of armor and weapons goes by the demon's level: 1 up to 9, then one more every 7 levels, 10 from 66 on. The others are 3.5's ring, cape, belt, amulet or boots |
+| Any slot | 1 in 4 of the magic items demons carry is made from the 21 kinds of Astonia 3, armor, helmets and weapons included. The tier of armor and weapons goes by the demon's level: 1 up to 9, then one more every 7 levels, 10 from 66 on. The others are 3.5's ring, earrings (its cape), belt, amulet or boots |
 | Demon armor | 1 group in 2,000 carries a piece of Astonia 3's demon armor: `zones/generic/demonskin.itm`, three sets (earth, fire, ice). The metal pieces protect like tier 5, 8 and 10, the cloth ones like cloth, none can be enhanced |
 
 #### Stones per hour (open, the user decides)

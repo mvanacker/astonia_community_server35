@@ -58,19 +58,20 @@ Four times a second the server looks for the nearest body in reach with somethin
 
 When a member of a party (docs/groups.md) kills a monster, every member who gets exp for the kill finds loot of his own in the body. Each opens the body himself, sees only his own share and takes it when he likes. Code: `src/lootshare.c`, overview in `src/lootshare.h`.
 
-Who shares: the killer, and the members of his party who get exp for the kill (`killshare_looters()`, the same answer the exp split uses: near, alive, connected, helping, within the 10 levels). If a stranger lands the last hit the body is his, as before. Without a party, or with nobody else near, nothing at all has changed.
+Who shares: the killer, and the members of his party who get exp for the kill (`killshare_looters()`, the same answer the exp split uses: near, alive, connected, helping, within the 10 levels). If a stranger lands the last hit the body is his, as before. Without a party, or with nobody else near, the body holds what the monster carried; only the rare things are rolled when a player kills it (docs/fair-randomness.md).
 
 ### What is in a share
 
 | Kind | Rule |
 |---|---|
-| Rolled things: `ritem` (the stones of the pents), `special_prob` | a separate roll for each member, at the percentage below of the usual chance |
+| Rolled things: `ritem` (the stones of the pents), potions from `special_prob` | a separate roll for each member, at the percentage below of the usual chance |
+| Rare things: gear with a stat (`special_prob`, the Ring of Light), magic items of any slot, demon armor | the same chances, but each member, the killer too, rolls with his own luck, so nobody waits for ever: docs/fair-randomness.md |
 | What every monster of the kind carries (`item`): the gear it wears, swamp beast heads, potions | for each member, the killer too, his own copy of each thing with the percentage below as its chance. Nearly all gold in the game comes from selling such things (docs/economy.md), so a party must not get more of them than of money |
 | What a member needs to go on, or was promised: keys and other quest items, things of the labyrinth, palace bomb and cap, alchemy stones a monster always has | one for each member, always (`lootshare_whole()`) |
 | Ore of golems | one for each, with the percentage below of the units |
 | Quest items that are rolled (skulls, parchments, contraband) | rolled once at the usual chance, and then everybody gets one |
 | Money | rolled once, each gets the percentage below of it |
-| The demon lord of a mission | the body is the hunted's and his party's, whoever lands the last hit: all the stones for each, the essence for the hunted alone |
+| The demon lord of a mission | the body is the hunted's and his party's, whoever lands the last hit: all the stones for each, the essence and an orb of one skill (docs/skillorbs.md) for the hunted alone |
 | Dense pents (docs/pentagram_quest.md) | the first demon of a group carries what one demon would, so the others roll for it alone; the other demons give nobody anything. Magic items of any slot and demon armor at their own odds, times the percentage below |
 | Anything the monster came by some other way | exists once, and is the killer's |
 

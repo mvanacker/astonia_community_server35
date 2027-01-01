@@ -116,6 +116,8 @@ const char *gear_text(int code) {
         return "That item isn't bound to your account.";
     case GEAR_TOO_WEAK:
         return "There is no enhancement in that item to pay for it with.";
+    case GEAR_TOO_STRONG:
+        return "New stats can only be added while no stat is above +1.";
     }
     return "";
 }
@@ -165,28 +167,35 @@ static int free_mod(const struct item *in) {
     return -1;
 }
 
+// Is there room for this stat, next to the ones it has?
+static int one_more(const struct item *in, int stat) {
+    int has[MAXMOD + 1], cnt = gear_stats(in, has), n;
+
+    for (n = 0; n < cnt; n++) {
+        if (has[n] == stat) return GEAR_HAS_IT;
+    }
+    if (cnt >= WELD_MAX_STATS || free_mod(in) == -1) return GEAR_FULL;
+    has[cnt++] = stat;
+    if (!allowed(in, has, cnt)) return GEAR_COMBINATION;
+
+    return GEAR_OK;
+}
+
 int weld_check(const struct item *keep, const struct item *donor, int stat, int any_slot, int account) {
-    int kept[MAXMOD + 1], given[MAXMOD], cnt, n, code;
+    int given[MAXMOD], n, code;
 
     if (!keep || !donor || keep == donor) return GEAR_NO_ITEMS;
     if ((code = gear_normal(keep, account)) || (code = gear_normal(donor, account))) return code;
     if (!any_slot && slots(keep) != slots(donor)) return GEAR_SLOT;
     if (!gear_plus(donor)) return GEAR_NO_STATS;
-    if (!gear_plus(keep) && !(any_slot && WELD_SHRINE_ONTO_PLAIN)) return GEAR_NO_STATS;
+    if (!gear_plus(keep)) return GEAR_NO_STATS;
     if (gear_plus(keep) < 0 || gear_plus(donor) < 0) return GEAR_UNEVEN;
-    if (gear_plus(keep) && gear_plus(keep) != gear_plus(donor)) return GEAR_PLUS;
+    if (gear_plus(keep) != gear_plus(donor)) return GEAR_PLUS;
 
     for (n = gear_stats(donor, given) - 1; n >= 0 && given[n] != stat; n--);
     if (n < 0) return GEAR_NOT_THERE;
-    cnt = gear_stats(keep, kept);
-    for (n = 0; n < cnt; n++) {
-        if (kept[n] == stat) return GEAR_HAS_IT;
-    }
-    if (cnt >= WELD_MAX_STATS || free_mod(keep) == -1) return GEAR_FULL;
-    kept[cnt++] = stat;
-    if (!allowed(keep, kept, cnt)) return GEAR_COMBINATION;
 
-    return GEAR_OK;
+    return one_more(keep, stat);
 }
 
 // Worth and repair costs are those of the enhancement that went in, not what
@@ -200,6 +209,29 @@ void weld_apply(struct item *keep, const struct item *donor, int stat) {
     keep->quality += donor->quality / cnt;
     keep->complexity += donor->complexity / cnt;
     keep->value = keep->quality * 10;
+}
+
+int orb_check(const struct item *in, int stat, int account) {
+    int code = gear_normal(in, account);
+
+    if (!code) code = one_more(in, stat);
+    // All stats first, then enhancing: raised one after the other, three would
+    // cost a quarter of what they cost together.
+    if (!code && gear_highest(in) > 1) code = GEAR_TOO_STRONG;
+    return code;
+}
+
+// Like a weld: worth and repair costs are those of a +1 alone, in the quality
+// things are found with, not what an orb would have wanted beside other stats.
+void orb_apply(struct item *in, int stat) {
+    int n = free_mod(in);
+
+    if (n < 0) return;
+    in->mod_index[n] = stat;
+    in->mod_value[n] = 1;
+    in->quality += 275;
+    in->complexity += 250;
+    in->value = in->quality * 10;
 }
 
 int unbind_check(const struct item *in, int account) {

@@ -21,7 +21,7 @@ void itemspawn(int in, int cn) {
         in2 = create_item("ice_boots1");
         break;
     case 2:
-        in2 = create_item("ice_cape1");
+        in2 = create_item("ice_earrings1");
         break;
     case 3:
         in2 = create_item("ice_belt1");
@@ -40,7 +40,7 @@ void itemspawn(int in, int cn) {
         in2 = create_item("ice_boots2");
         break;
     case 8:
-        in2 = create_item("ice_cape2");
+        in2 = create_item("ice_earrings2");
         break;
     case 9:
         in2 = create_item("ice_belt2");
@@ -56,7 +56,7 @@ void itemspawn(int in, int cn) {
         in2 = create_item("ice_boots3");
         break;
     case 13:
-        in2 = create_item("ice_cape3");
+        in2 = create_item("ice_earrings3");
         break;
     case 14:
         in2 = create_item("ice_belt3");

@@ -18,7 +18,6 @@ struct item;
 #define WELD_MAX_STATS 3 // on one item
 #define WELD_SHRINE_PERCENT 100 // what a weld at a shrine costs, compared to the smith
 #define WELD_SHRINE_DEPTH 52 // welding shrines from this depth on weld, the ones above enhance an orb
-#define WELD_SHRINE_ONTO_PLAIN 0 // 1: a shrine also welds onto an item without any stat, see docs/forceweld.md
 #define UNBIND_LOSS_PERCENT 25 // of the + of every stat, rounded up
 #define UNBIND_PLUS_PER_ESSENCE 5 // one essence per 5 of the +, rounded up
 #define ORB_SHRINE_PER_DEPTH 100 // strength an orb gains per depth of the shrine
@@ -60,6 +59,7 @@ enum {
     GEAR_COMBINATION,
     GEAR_NOT_BOUND,
     GEAR_TOO_WEAK,
+    GEAR_TOO_STRONG, // enhanced before all its stats were there
 };
 const char *gear_text(int code); // tells the player why not
 
@@ -68,6 +68,11 @@ int gear_normal(const struct item *in, unsigned int account); // GEAR_OK if it i
 // Can stat go from donor to keep, both held by an account?
 int weld_check(const struct item *keep, const struct item *donor, int stat, int any_slot, int account);
 void weld_apply(struct item *keep, const struct item *donor, int stat); // binding, name and level come after
+
+// Can an orb of one skill (skillorb.c) put stat on the item? It has none of it,
+// and what normal orbs refuse is refused here too.
+int orb_check(const struct item *in, int stat, int account);
+void orb_apply(struct item *in, int stat); // binding, name and level come after
 
 int unbind_check(const struct item *in, int account);
 void unbind_apply(struct item *in); // name and level come after

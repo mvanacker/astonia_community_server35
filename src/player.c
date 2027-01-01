@@ -17,6 +17,7 @@
 #include "database.h"
 #include "create.h"
 #include "see.h"
+#include "hardcore.h"
 #define NEED_PLAYER_STRUCT
 #define NEED_PLAYER_DRIVER
 #include "player.h"
@@ -67,6 +68,7 @@
 #include "worn.h"
 #include "demonkind.h"
 #include "dialogue.h"
+#include "questtrack.h"
 #include "gearcap.h"
 #include "regen.h"
 #include "preconnect.h"
@@ -412,6 +414,7 @@ static void read_login(int nr) {
     tel_login(cn);
     grave_note(cn);
     classchoice_enter(cn);
+    hardcore_enter(cn);
 
     log_items(cn);
 
@@ -2381,7 +2384,7 @@ static int player_stats_items(int cn, int nr) {
             if ((in = ch[cn].item[n])) {
 
                 sprite = it[in].sprite;
-                flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNCLOAK | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
+                flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
                 price = 0;
 
                 if (it[in].flags & IF_FORCEUPDATE) {
@@ -2402,7 +2405,7 @@ static int player_stats_items(int cn, int nr) {
 
         if ((in = ch[cn].citem)) {
             sprite = it[in].sprite;
-            flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNCLOAK | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
+            flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
 
             if (it[in].flags & IF_FORCEUPDATE) {
                 it[in].flags &= ~IF_FORCEUPDATE;
@@ -2882,6 +2885,7 @@ void tick_player(void) {
                 if (player[n]) player_map(n);
                 if (player[n]) worn_send(n);
                 if (player[n]) dialogue_send_markers(n);
+                if (player[n]) questtrack_tick(n);
                 if (player[n]) regen_send(n);
                 if (player[n]) player_stats(n);
                 if (player[n]) player_act(n);

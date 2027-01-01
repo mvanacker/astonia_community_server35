@@ -18,6 +18,7 @@
 _Static_assert(SAVE_ITEM_SIZE == 252 && RECOVERY_FORMAT == 1, "struct item changed: the save migration must convert the items in DRD_RECOVERY_PPD, too (docs/saves.md). Then raise RECOVERY_FORMAT and correct this line");
 
 #define WORTH_MAX 2000000000
+#define RECOVERY_SKILLORB (10000 * 100) // what an orb of one skill counts as: its price is low so that nobody sells it
 
 // The orb strength that went into an item, in silver: the arithmetic of
 // _get_complexity_cost() (tool.c), at the 10 silver a point is priced at.
@@ -52,6 +53,7 @@ int recovery_worth(const struct item *in) {
     // Enhancements count on top of a price that may hold them already: what
     // was enhanced can't be bought again, what is merely expensive can. The
     // level needed puts the better of two similar things first.
+    if (in->driver == IDR_SKILLORB) worth += RECOVERY_SKILLORB;
     if (in->flags & IF_WEAR) worth += 2 * enhancement(in) + in->min_level * 100;
 
     return worth > WORTH_MAX ? WORTH_MAX : (int)worth;

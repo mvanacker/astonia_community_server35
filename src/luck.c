@@ -40,3 +40,35 @@ int luck_d100(struct luck_bag *bag, luck_rnd_fn rnd) {
 int luck_hit(struct luck_bag *bag, luck_rnd_fn rnd, int chance) {
     return luck_d100(bag, rnd) < chance;
 }
+
+int luck_track(struct luck_track *t, luck_rnd_fn rnd, int num, int den) {
+    unsigned int from, to;
+    long long way;
+    int hit;
+
+    if (num <= 0 || den <= 0) return 0;
+    if (num >= den) return 1;
+
+    // a new one starts anywhere in a stretch whose drop may be gone already:
+    // the same odds from the first roll on
+    if (!t->mark || t->mark > LUCK_UNIT || t->pos >= LUCK_UNIT) {
+        t->pos = rnd(LUCK_UNIT);
+        t->mark = 1 + rnd(LUCK_UNIT);
+    }
+
+    way = (long long)num * LUCK_UNIT;
+    from = t->pos;
+    to = from + (unsigned int)(way / den) + (rnd(den) < way % den); // what is left over is rolled for, so nothing is rounded away
+
+    hit = t->mark > from && t->mark <= to;
+    if (to >= LUCK_UNIT) {
+        to -= LUCK_UNIT;
+        t->mark = 1 + rnd(LUCK_UNIT);
+        if (t->mark <= to) {
+            if (hit) t->mark = to + 1; // two at once: the second comes with the next roll
+            else hit = 1;
+        }
+    }
+    t->pos = to;
+    return hit;
+}

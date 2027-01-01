@@ -7,6 +7,8 @@
 #include "talk.h"
 #include "btrace.h"
 #include "balance.h"
+#include "demonkind.h"
+#include "pentfire.h"
 
 int get_fight_skill(int cn) {
     int in, m = 0;
@@ -157,7 +159,10 @@ int warcry_damage(int cn, int co, int pwr) {
 }
 
 int fireball_damage(int cn, int co, int str) {
-    return immunity_reduction(cn, co, str) * FIREBALL_DAMAGE * (1.0 + str / 400.0);
+    int dam = immunity_reduction(cn, co, str) * FIREBALL_DAMAGE * (1.0 + str / 400.0);
+
+    if (demonkind_of(co)) dam = pentfire_damage(dam, str, ch[co].value[0][V_IMMUNITY], ch[co].level);
+    return dam;
 }
 
 int strike_damage(int cn, int co, int str) {

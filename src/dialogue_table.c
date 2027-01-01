@@ -275,6 +275,17 @@ const struct dlg_quest *dlg_quest_row(int driver, int nr) {
     return NULL;
 }
 
+// A quest of two NPCs belongs to the one it is handed in to.
+const struct dlg_quest *dlg_quest_nr(int qnr) {
+    const struct dlg_quest *q = NULL;
+    int n;
+
+    for (n = 0; n < (int)ARRAYSIZE(quests); n++) {
+        if (quests[n].qnr == qnr && (!q || !q->item)) q = quests + n;
+    }
+    return q;
+}
+
 int *dlg_state(int cn, int driver) {
     struct area1_ppd *a1 = NULL;
     struct area3_ppd *a3 = NULL;
@@ -775,21 +786,29 @@ static int salt_carried(int cn) { // the largest stack, up to what Kalanur wants
     return min(most, 100);
 }
 
+int dlg_pieces(int cn, int qnr, int carried) {
+    int n, i, bits = handed_in(cn, qnr);
+
+    for (n = 0; carried && n < (int)ARRAYSIZE(collections); n++) {
+        if (collections[n].qnr != qnr) continue;
+        for (i = 0; i < collections[n].count; i++) {
+            if (has_item(cn, collections[n].item[i])) bits |= 1 << i;
+        }
+    }
+    return bits;
+}
+
 void dlg_progress(int cn, const struct dlg_quest *q, int *have, int *need) {
     struct area3_ppd *a3;
     struct caligar_ppd *cal;
     struct arkhata_ppd *ark;
-    int n, i, bits;
+    int n;
 
     *need = 1;
 
     for (n = 0; n < (int)ARRAYSIZE(collections); n++) {
         if (collections[n].qnr != q->qnr) continue;
-        bits = handed_in(cn, q->qnr);
-        for (i = 0; i < collections[n].count; i++) {
-            if (has_item(cn, collections[n].item[i])) bits |= 1 << i;
-        }
-        *have = popcount(bits);
+        *have = popcount(dlg_pieces(cn, q->qnr, 1));
         *need = collections[n].count;
         return;
     }

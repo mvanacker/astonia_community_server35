@@ -36,6 +36,7 @@
 #include "intent_hook.h"
 #include "lordattack.h"
 #include "missionlord.h"
+#include "lordbody.h"
 #include "demonkind.h"
 #include "party.h"
 #include "lootshare.h"
@@ -43,6 +44,8 @@
 #include "telemetry.h"
 #include "econ.h"
 #include "essence.h"
+#include "rareluck.h"
+#include "skillorb.h"
 
 #define LORD_COMES (TICKS * 5) // after the last demon
 #define LORD_FIRST (TICKS * 3) // his first marked attack, after he came
@@ -75,7 +78,10 @@ struct lord_data { // on the lord
     int over; // he stands still until then
     int dense; // came in dense pents
     int slain; // by the hunted, who may loot him
+    struct lord_once once; // whom the wave of this tick has hit
 };
+
+int lord_attacks = 1;
 
 static struct lord_ppd *owed(int cn) {
     struct lord_ppd *ppd = get_data(cn, DRD_LORD_PPD, sizeof(struct lord_ppd));
@@ -162,6 +168,7 @@ static void come(int cn, int ID, int unused1, int unused2, int unused3) {
         destroy_char(co);
         return;
     }
+    lordbody_add(co);
     ch[co].tmpx = ch[co].x;
     ch[co].tmpy = ch[co].y;
     ch[co].dir = DX_RIGHTDOWN;
@@ -185,7 +192,7 @@ static void come(int cn, int ID, int unused1, int unused2, int unused3) {
     lo->cn = co;
     lo->serial = ch[co].serial;
 
-    log_char(cn, LOG_SYSTEM, 0, "\260c3A lord of the demons has come for you! Leave the ground he marks before he strikes.");
+    log_char(cn, LOG_SYSTEM, 0, "\260c3A lord of the demons has come for you!%s", lord_attacks ? " Leave the ground he marks before he strikes." : "");
     tel("lord", "what=came dense=%d id=%d lvl=%d demon=%d count=%d hp=%d", dat->dense, ch[cn].ID, ch[cn].level, ch[co].level, dat->count, ch[co].value[0][V_HP]);
 }
 
@@ -241,6 +248,7 @@ int missionlord_looter(int cn, int co) {
 
 static int wall(int x, int y) {
     if (x < 1 || x > MAXMAP - 2 || y < 1 || y > MAXMAP - 2) return 1;
+    if ((map[x + y * MAXMAP].flags & (MF_FIRETHRU | MF_TMOVEBLOCK)) == MF_FIRETHRU) return 0; // lava: spells fly over it (effect.c fire_map_block)
     return (map[x + y * MAXMAP].flags & MF_MOVEBLOCK) || ((map[x + y * MAXMAP].flags & MF_TMOVEBLOCK) && !map[x + y * MAXMAP].ch);
 }
 
@@ -253,10 +261,11 @@ static struct lord_data *lord(int cn, int serial) {
     return get_data(cn, DRD_LORDDRIVER, sizeof(struct lord_data));
 }
 
-static void burn_tile(int cn, int serial, int x, int y, int str) {
+static void burn_tile(int cn, struct lord_data *dat, int x, int y, int str) {
     int co = map[x + y * MAXMAP].ch;
 
     if (!co || co == cn || !(ch[co].flags & (CF_PLAYER | CF_PLAYERLIKE)) || !can_attack(cn, co)) return;
+    if (!lord_first_hit(&dat->once, ticker, co)) return; // another mark of this wave
 
     create_show_effect(EF_BURN, co, ticker, ticker + 8, 20, 0);
     hurt(co, fireball_damage(cn, co, str), cn, 10, 60, 85);
@@ -305,11 +314,18 @@ static void strike(int cn, int serial, int where, int how, int marked) {
                 done[t / 8] |= 1 << (t & 7);
                 if (!(co = map[t].ch) || co == cn) continue;
                 if ((tx != x || ty != y) && !los_can_see(0, x, y, tx, ty, 5)) continue; // round a corner
-                burn_tile(cn, serial, tx, ty, str);
+                burn_tile(cn, dat, tx, ty, str);
                 if (!lord(cn, serial)) return;
             }
         }
     }
+}
+
+// The hunted gets hp and mana back: nothing regenerates in a fight.
+static void pay_breath(int co) {
+    ch[co].hp = max(ch[co].hp, min(ch[co].value[0][V_HP] * POWERSCALE, ch[co].hp + ch[co].value[0][V_HP] * (POWERSCALE / 100) * LORD_BREATH_HP));
+    ch[co].mana = max(ch[co].mana, min(ch[co].value[0][V_MANA] * POWERSCALE, ch[co].mana + ch[co].value[0][V_MANA] * (POWERSCALE / 100) * LORD_BREATH_MANA));
+    set_sector(ch[co].x, ch[co].y);
 }
 
 // All marks of an attack are over. If the hunted got away from every one of
@@ -320,9 +336,7 @@ static void breath(int cn, int serial, int marked, int unused1, int unused2) {
 
     if (!(dat = lord(cn, serial)) || dat->hit == marked || !still_there(co = dat->cn, dat->ID)) return;
 
-    ch[co].hp = max(ch[co].hp, min(ch[co].value[0][V_HP] * POWERSCALE, ch[co].hp + ch[co].value[0][V_HP] * (POWERSCALE / 100) * LORD_BREATH_HP));
-    ch[co].mana = max(ch[co].mana, min(ch[co].value[0][V_MANA] * POWERSCALE, ch[co].mana + ch[co].value[0][V_MANA] * (POWERSCALE / 100) * LORD_BREATH_MANA));
-    set_sector(ch[co].x, ch[co].y);
+    pay_breath(co);
     if (!dat->misses++) log_char(co, LOG_SYSTEM, 0, "He strikes at empty ground, and you catch your breath.");
 }
 
@@ -416,7 +430,14 @@ void missionlord_driver(int cn, int ret, int lastact) {
     if (can_attack(cn, co)) fight_driver_add_enemy(cn, co, 1, sees);
     fight_driver_update(cn);
 
-    if (sees && dist <= LORD_REACH && ticker >= dat->next && can_attack(cn, co) && mark_ground(cn, co, dat)) return;
+    if (sees && dist <= LORD_REACH && ticker >= dat->next && can_attack(cn, co)) {
+        if (lord_attacks) {
+            if (mark_ground(cn, co, dat)) return;
+        } else { // as if he had stepped out of every attack, or a mage runs dry in a long fight
+            pay_breath(co);
+            dat->next = ticker + LORD_WINDUP + LORD_PAUSE;
+        }
+    }
     if (fight_driver_attack_visible(cn, 0)) return;
     if (fight_driver_follow_invisible(cn)) return;
 
@@ -454,7 +475,7 @@ void missionlord_died(int cn, int co) {
     struct military_ppd *ppd;
     struct mission_reward r;
     char money[80] = "";
-    int owner, essence;
+    int owner, essence, orb = 0;
 
     if (!dat || !co || !still_there(dat->cn, dat->ID)) return;
     owner = dat->cn;
@@ -481,10 +502,13 @@ void missionlord_died(int cn, int co) {
 
     add_stones(cn, mission_lord_stones(dat->count));
     essence = RANDOM(1000) < mission_lord_essence(dat->count) && essence_drop(cn, owner, 1);
+    // one roll for the lord, with the luck of the one he hunted
+    if (rare_roll(owner, RARE_SKILLORB, mission_lord_orb(dat->count, ch[cn].level, ch[owner].level), LORD_ORB_PARTS) && (orb = skillorb_drop(cn, owner)))
+        log_char(owner, LOG_SYSTEM, 0, "\260c3Something glows in his remains: an %s!", it[orb].name);
 
-    tel("lord", "what=slain id=%d lvl=%d demon=%d count=%d secs=%d exp=%d pts=%d pay=%d stones=%d essence=%d hits=%d misses=%d party=%d",
+    tel("lord", "what=slain id=%d lvl=%d demon=%d count=%d secs=%d exp=%d pts=%d pay=%d stones=%d essence=%d orb=%d hits=%d misses=%d party=%d",
         ch[owner].ID, ch[owner].level, ch[cn].level, dat->count, (ticker - dat->came) / TICKS, r.exp, r.points, r.pay,
-        mission_lord_stones(dat->count), essence, dat->hits, dat->misses, party_id(owner) ? 1 : 0);
+        mission_lord_stones(dat->count), essence, orb ? 1 : 0, dat->hits, dat->misses, party_id(owner) ? 1 : 0);
     dlog(owner, 0, "slew the lord of a mission for %d level %d demons, %d exp, %d military pts, %d silver", dat->count, ch[cn].level, r.exp, r.points, r.pay);
 
     give_exp_bonus(owner, r.exp);

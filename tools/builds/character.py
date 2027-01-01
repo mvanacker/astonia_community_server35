@@ -158,11 +158,11 @@ COMBOS = list(dict.fromkeys(tuple(sorted(V[s] for s in c.split('+'))) for c in C
 
 # Worn slots that can carry mods. Left hand is torches only: orbs refuse it
 # (base.c: enchant_item) and no shield exists in zones/.
-DROP_SLOTS = ('right ring', 'left ring', 'cloak', 'belt', 'neck', 'feet')  # tool.c: create_special_item makes only these
+DROP_SLOTS = ('right ring', 'left ring', 'earrings', 'belt', 'neck', 'feet')  # tool.c: create_special_item makes only these
 WELD_SLOTS = ('head', 'body', 'arms', 'legs', 'right hand')  # get mods by the shrine of welding (random.c)
 
 # Armor value, speed (V_ARMOR and V_SPEED points; 20 armor = 1 shown), zones/generic/*.itm.
-# Plate q3: helmet, armor, sleeves, leggings; cape, belt and boots are the same for all.
+# Plate q3: helmet, armor, sleeves, leggings; earrings, belt and boots are the same for all.
 ARMOR = {'cloth': (386, 0), 'light': (560, -4), 'plate': (649, -93)}
 # Weapons, zones/generic/weapons.itm and src/weaponrule.c: 10 points per tier, mithril (quality 3) 4 more, by kind:
 WEAPON = {'dagger': -3, 'staff': -2, 'sword': 0, 'twohand': 3}

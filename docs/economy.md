@@ -98,6 +98,7 @@ Dying costs `8 x min(level, 70) x min(level, 60)` exp, nothing below level 10 (`
 
 - Behind from earlier deaths, one loses less, as in 3.5. Five deaths in a row cost 3.2 times one, ten 5.2 times.
 - Never more than somebody has. Killed by a player or in an arena: nothing. A save avoids it. Both as in 3.5.
+- Hardcore characters, if the server has them, lose 25 times as much (docs/hardcore.md).
 - What was worn stays on, the backpack goes into the body and then to the grave keeper.
 
 ### In playing time

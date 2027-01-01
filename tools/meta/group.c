@@ -283,7 +283,30 @@ static void harm(Group *g, int j, int dam, int from, int div, int per, int shiel
     g->own[from * ND + D_HP] += s[S_HP] - hp, g->own[from * ND + D_SHIELD] += s[S_SHIELD] - sh;
 }
 
-static void explode(Group *g, const Shot *s, int t, int last) {
+// classfight.c frost_hit: one stack whoever throws
+static void chill(Group *g, const Shot *s, int j, int percent) {
+    Char *c = &g->f.c[j];
+    int imm = immunity(c), slow = frost_slow(s->str, imm, imin(FROST_STACKS, c->fstack + 1));
+    int dam = frost_damage(s->str, imm, imin(imin(c->fslow, c->wslow), c->frslow)) * percent / 100;
+    if (slow < 0) c->fstack = imin(FROST_STACKS, c->fstack + 1), c->frslow = imin(slow, c->frslow), c->frend = g->f.tick + FROST_TIME;
+    harm(g, j, dam, s->owner, 10, 60, 85);
+}
+
+// classfight.c aura_passes, aura_chills: whom the bolt has left, at its end everybody
+static void aura(Group *g, Shot *s, int t, int end) {
+    if (!g->f.r[R_FROSTAURA]) return;
+    for (int j = 0; j < g->f.n; j++) {
+        Char *c = &g->f.c[j];
+        uint64_t bit = (uint64_t)1 << j;
+        int near = iabs(c->x - t % GW) <= FROST_AURA_RANGE && iabs(c->y - t / GW) <= FROST_AURA_RANGE;
+        if (!end && near && enemy(&g->f, s->owner, j) && lit(g, t, spot_of(c), FROST_AURA_RANGE)) s->met |= bit;
+        if (!(s->met & ~s->done & bit) || (near && !end)) continue;
+        s->done |= bit;
+        if (enemy(&g->f, s->owner, j)) chill(g, s, j, g->f.r[R_FROSTAURA]);
+    }
+}
+
+static void explode(Group *g, Shot *s, int t, int last) {
     const Char *o = &g->f.c[s->owner];
     if (!s->frost && iabs(o->x - t % GW) < 2 && iabs(o->y - t / GW) < 2) return; // effect.c: a fireball vanishes next to the caster
     for (int j = 0; j < g->f.n; j++) {
@@ -292,11 +315,8 @@ static void explode(Group *g, const Shot *s, int t, int last) {
         if (s->frost && going(c) != t && spot_of(c) != t) continue;
         if (spot_of(c) != t && !g->room->see[last][spot_of(c)]) continue;
         int dam = spell_raw(s->str, immunity(c), g->f.r[R_FIREDMG]);
-        if (s->frost) { // classfight.c frost_hit: one target, one stack whoever throws
-            int imm = immunity(c), slow = frost_slow(s->str, imm, imin(FROST_STACKS, c->fstack + 1));
-            dam = frost_damage(s->str, imm, imin(imin(c->fslow, c->wslow), c->frslow));
-            if (slow < 0) c->fstack = imin(FROST_STACKS, c->fstack + 1), c->frslow = imin(slow, c->frslow), c->frend = g->f.tick + FROST_TIME;
-            harm(g, j, dam, s->owner, 10, 60, 85);
+        if (s->frost) { // one target
+            if (!(s->done >> j & 1)) s->done |= (uint64_t)1 << j, chill(g, s, j, 100);
             return;
         }
         harm(g, j, dam, s->owner, 10, 60, 85);
@@ -308,7 +328,7 @@ static void lightning(Group *g, int owner, int from, int str, int *near) {
     if (g->f.c[owner].act == WALK) multi = multi * 75 / 100;
     for (int j = 0; j < g->f.n; j++) {
         Char *c = &g->f.c[j];
-        if (!enemy(&g->f, owner, j) || !lit(g, from, spot_of(c), STRIKE)) continue;
+        if (!enemy(&g->f, owner, j) || !lit(g, from, spot_of(c), g->f.strike)) continue;
         if (!(g->f.tick & 3)) harm(g, j, spell_raw(str, immunity(c), g->f.r[R_FLASHDMG]) * multi / (25 * TICKS), owner, 8, 60, 85);
         cnt++;
     }
@@ -323,6 +343,7 @@ static void fly(Group *g) {
         Shot *s = &g->f.s[k];
         if (!s->on) continue;
         if (g->f.tick >= s->stop || g->f.c[s->owner].act == DEAD) {
+            if (s->frost && g->f.c[s->owner].act != DEAD) aura(g, s, 0, 1);
             s->on = 0;
             continue;
         }
@@ -330,9 +351,13 @@ static void fly(Group *g) {
             int last = tile(s->x >> 10, s->y >> 10);
             s->x += s->dx, s->y += s->dy;
             int t = tile(s->x >> 10, s->y >> 10);
-            if (!(g->at[t] && g->at[t] != s->owner + 1) && !(g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU))) continue;
+            if (!(g->at[t] && g->at[t] != s->owner + 1) && !(g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU))) {
+                if (s->frost && t != last) aura(g, s, t, 0);
+                continue;
+            }
             s->on = 0;
             if (s->ball != 1) explode(g, s, t, last);
+            if (s->frost) aura(g, s, t, 1);
         }
         g->f.flying |= s->on;
         if (s->on && s->ball == 1) lightning(g, s->owner, tile(s->x >> 10, s->y >> 10), s->str, &s->near);
@@ -613,7 +638,7 @@ static void choose(Group *g, int i) {
         c->endu -= WHIRL_COST * 1000, c->spins = whirl_spins(power_of(c, WHIRL));
         return;
     }
-    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && near <= STRIKE && spare >= r[R_FLASHCOST]) {
+    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && near <= g->f.strike && spare >= r[R_FLASHCOST]) {
         act(g, i, FLASHC, 12, 250, 1);
         c->mana -= r[R_FLASHCOST];
         stats(&g->f, i)[S_FLASH]++;
@@ -856,7 +881,7 @@ void battles(int number, int na, const Fighter *fa, const int32_t *pa, int nb, c
     memset(out, 0, sizeof(double) * (size_t)(5 + 2 * NS + (na + nb) * ND));
     for (int k = 0; k < n; k++) {
         memset(&g, 0, sizeof(g));
-        g.f.r = r, g.f.n = na + nb, g.f.stat = out + 5, g.own = out + 5 + 2 * NS, g.room = room;
+        g.f.r = r, g.f.strike = r[R_STRIKE], g.f.n = na + nb, g.f.stat = out + 5, g.own = out + 5 + 2 * NS, g.room = room;
         g.f.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g.f, 2);
         // where they start: 0 a mix, 1 both on the way, 2 A holds the pedestal and B comes in, 3 the other way round

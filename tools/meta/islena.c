@@ -18,7 +18,7 @@ static int her_turn(Fight *g, int silly) {
     int d = cheb(c, e), now = g->tick, value[NTASK] = {0};
     if (f[FREEZE] && f[FREEZE] - immunity(e) >= -50 && c->mana >= r[R_FREEZECOST] && d <= 3 && e->fend < now + 12 && !resists(g, e, 12)) value[T_FREEZE] = 750 + f[FREEZE];
     if (f[HEAL] && c->mana >= 2000 && c->hp < f[HP] * 500 && !c->hleft) value[T_HEAL] = 750 + f[HEAL];
-    if (f[FLASH] && spell_raw(f[FLASH], immunity(e), r[R_FLASHDMG]) > 100 && c->mana >= r[R_FLASHCOST] && d <= STRIKE && c->flash_end <= now) value[T_FLASH] = 500 + f[FLASH] * 3 / 2;
+    if (f[FLASH] && spell_raw(f[FLASH], immunity(e), r[R_FLASHDMG]) > 100 && c->mana >= r[R_FLASHCOST] && d <= g->strike && c->flash_end <= now) value[T_FLASH] = 500 + f[FLASH] * 3 / 2;
     if (f[WARCRY] && f[WARCRY] - immunity(e) >= -50 && c->endu >= r[R_WARCRYCOST] && d <= 8 && !e->wslow && !resists(g, e, 12)) value[T_CRY] = 750 + f[WARCRY] / 2;
     value[T_ATTACK] = 510 + f[OFFENSE] * 2 / 7;
     for (int k = 0; k < NTASK; k++)
@@ -70,7 +70,7 @@ void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_
     for (int k = 0; k < n; k++) {
         Fight g;
         memset(&g, 0, sizeof(g));
-        g.r = r, g.n = 2, g.stat = out + O_STATS;
+        g.r = r, g.strike = r[R_STRIKE], g.n = 2, g.stat = out + O_STATS;
         g.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g, 2);
         g.tick = 1000 + rnd(&g, 8);

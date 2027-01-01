@@ -2,13 +2,15 @@
 
 One end-to-end test of the whole server: it builds the Docker image, starts all 30 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
 
-It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). At the end one player gives another gold and a sword and logs out, the area server is killed and started again, and both must have exactly what they had (`crash()`). It finishes by checking that all area servers are running.
+It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). At the end of the group `pentagrams` one player gives another gold and a sword and logs out, the area server is killed and started again, and both must have exactly what they had (`crash()`). It finishes by checking that all area servers are running.
 
 Run it from anywhere (needs Docker and Python 3):
 
 ```
 tests/smoke/run.sh
 ```
+
+The checks are in three groups, which need nothing from each other: `play` (one character: login, fights, looting, the governor, dialogues, items, the clan armory), `together` (parties, lost connections, the borders between areas, class picks) and `pentagrams` (demons, Pulse, death, a crash, many players at once). CI plays each on a server of its own, about 10 minutes with the build; `tests/smoke/run.sh` plays all of them on one, `tests/smoke/run.sh --group play` one of them. A new check goes into `GROUPS` in `smoke_test.py`, into the shortest group where it fits: the log prints how long each took. `grown_up()` gives Godtest and Othertest what the other groups expect of them. A check of the server log in `run.sh` stands in `if only GROUP` when only that group makes its lines. `tests/unit/smoke_groups_test.py` fails when a check is in no group or CI leaves a group out.
 
 Set `KEEP=1` to leave the server running afterwards. The test uses the game ports 27584-27620, so stop any other local Astonia server first. CI runs it on every push and pull request.
 
@@ -18,11 +20,13 @@ The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`
 
 Governor missions: Godtest gets the military record of a 3.5 save written into the database (save version 1 with a running mission), ends that mission for its share, takes a new one by typing it, touches Earth Pents (at most 39, invisible, so that no other demon comes running) until one calls three small level 20 demons, slays them, which counts as one demon and only with the last of the three, and ends it early. All 39 fail to call such a group about 1 time in 500, then the step fails. Then the same for silver: he digs in the Mine until a wall holds some, at most 150 seconds (1 wall in 15 does, so now and then a run finds none and only checks the talking and the digging). Last, the same Governor in the dialogue window: taking and ending a mission by its choices alone.
 
-Demon lord: Godtest gets a mission with one level 20 demon to go, slays it, and the lord must come, mark the ground under him (all fields of the message are checked), and pay 6.2% of the mission when slain, 2.5 times that in exp as the pentagrams are dense. Then the governor pays the mission as before.
+Demon lord: Godtest gets a mission with one level 20 demon to go, slays it, and the lord must come, mark the ground under him (all fields of the message are checked), and pay 6.2% of the mission when slain, 2.5 times that in exp as the pentagrams are dense. `/lords plain` must stop the attacks for 10 seconds and `/lords mark` bring them back. Then the governor pays the mission as before.
 
 Area looting (docs/looting.md): Godtest kills the Mad Knights that come running, opens one of the bodies and empties three of them; the window has to go on with the next body each time.
 
 What others wear (`EXT_SV_WORN`): Smoketest watches Godtest put a breastplate on and take it off.
+
+Earrings (docs/earrings.md): Godtest puts a pair on, then the saved one is turned back into a cape of an older server (save version 4) in the database, and after the next login he wears earrings again, with the same armor.
 
 Pentagrams in the tests: what a pentagram calls is a roll, and most have a group by the time a test comes by. A test that needs certain demons says `/pents group 1 20` as a god and touches the pentagram (`call_group()`): the first group of the table in `src/demonkind.c`, of level 20, comes in place of the one that is there. The server says their character numbers, so demons that happen to stand there aren't taken for them. The setting is one of the area he is in: say it after arriving. It goes invisible first, so that nobody else comes along, and says `/pents group 0` afterwards.
 
@@ -32,11 +36,15 @@ Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it a
 
 The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages. Then Godtest talks to Sanwyn (three papers, one by one), William and Kalanur, to see the windows work in the other area servers.
 
+The quest log (docs/questlog.md): Questtest takes the first quest from James, and the log's messages follow each step to Lydia, the thieves and back: text, mark, the guide's way, hiding, and that the guide is still on at the next login.
+
 Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
 
 A death that costs experience (`death()`): Godtest, without a save and with few hitpoints, dies in the fire pentagrams. His loss must be the one in the `deathloss` line of the telemetry. `run.sh` checks the `saves` lines: no player in the game went longer than 2 minutes without a save, and no save was refused (`saverefused`).
 
-A lost connection (`lose_connection()`, `come_back()`): Othertest's drops away from a blue square. He is saved at once, then in turn while nobody is connected, and a few tests later he comes back to where he was.
+Hardcore characters (`hardcore()`, docs/hardcore.md): Godtest switches them on in Cameron, the new character Hardtest chooses it, answers both questions, is still one after a new login, and at level 50 loses 500,000 exp to the Mad Knights. Among them he is refused to stop being hardcore; on the blue square where he wakes he can.
+
+A lost connection (`lose_connection()`, `come_back()`): Othertest's drops away from a blue square. He is saved at once, then in turn while nobody is connected, and a few tests later, in the same group, he comes back to where he was.
 
 Parties (docs/groups.md): Fighttest, Healtest and Oldtest (a protocol 3 client) invite, decline, ignore and accept, share the exp of a Wolf, talk across areas, lose the connection and come back, duel and team up in the arena in Aston, kick and leave. Then Fighttest slays two demons in the earth pentagrams, and one of them counts for the governor's mission of Healtest, who only stands by.
 

@@ -39,6 +39,7 @@
 #include "hitchance.h"
 #include "demonkind.h"
 #include "pulse.h"
+#include "lordbody.h"
 #include "regen.h"
 #include "party.h"
 #include "looting.h"
@@ -640,8 +641,21 @@ static int act_give(int cn) {
     return 1;
 }
 
+static void firering_someone(int cn, int co) {
+    extern int showspell;
+    int dam;
+
+    if (!can_attack(cn, co) || party_spares(cn, co)) return;
+
+    create_show_effect(EF_BURN, co, ticker, ticker + 8, 20, 0);
+
+    dam = fireball_damage(cn, co, spellpower(cn, V_FIRE));
+    if (showspell) say(cn, "damage=%.2f", dam / 1000.0);
+    hurt(co, dam, cn, 10, 50, 80);
+}
+
 static int act_firering(int cn) {
-    int co, fn, dam, fre, in, slot;
+    int co, fn, fre, in, slot, n = 0;
     int xs, xe, ys, ye, x, y, maxdist = 1;
 
     if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) return 0;
@@ -675,16 +689,13 @@ static int act_firering(int cn) {
 
     for (y = ys; y <= ye; y++) {
         for (x = xs; x <= xe; x++) {
-            extern int showspell;
-            if (!(co = map[x + y * MAXMAP].ch) || cn == co) continue;
-            if (!can_attack(cn, co) || party_spares(cn, co)) continue;
+            if (!(co = map[x + y * MAXMAP].ch) || cn == co || lordbody_is(co)) continue;
 
-            create_show_effect(EF_BURN, co, ticker, ticker + 8, 20, 0);
-
-            dam = fireball_damage(cn, co, spellpower(cn, V_FIRE));
-            if (showspell) say(cn, "damage=%.2f", dam / 1000.0);
-            hurt(co, dam, cn, 10, 50, 80);
+            firering_someone(cn, co);
         }
+    }
+    while ((co = lordbody_next(&n))) {
+        if (ch[cn].flags && cn != co && lordbody_reached(co, ch[cn].x, ch[cn].y, maxdist)) firering_someone(cn, co);
     }
 
     if (ch[cn].flags) { // need to check here since hurt might kill cn (indirectly, via a char-dead driver)
@@ -1022,8 +1033,25 @@ static int warcry_check_target(int m) {
     return 1;
 }
 
+static int warcry_reaches(int cn, int x, int y) {
+    return pathfinder(ch[cn].x, ch[cn].y, x, y, 0, warcry_check_target, 50) != -1;
+}
+
+// is a tile of this demon lord in earshot?
+static int warcry_reaches_lord(int cn, int co, int maxdist) {
+    int x, y;
+
+    for (y = ch[co].y - LORD_HITBOX; y <= ch[co].y + LORD_HITBOX; y++) {
+        for (x = ch[co].x - LORD_HITBOX; x <= ch[co].x + LORD_HITBOX; x++) {
+            if (max(abs(x - ch[cn].x), abs(y - ch[cn].y)) > maxdist || !lordbody_has(co, x, y, LORD_HITBOX)) continue;
+            if (warcry_reaches(cn, x, y)) return 1;
+        }
+    }
+    return 0;
+}
+
 static int act_warcry(int cn) {
-    int co;
+    int co, n = 0;
     int xs, xe, ys, ye, x, y, maxdist = 10;
 
     if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) return 0;
@@ -1037,12 +1065,15 @@ static int act_warcry(int cn) {
 
     for (y = ys; y <= ye; y++) {
         for (x = xs; x <= xe; x++) {
-            if (!(co = map[x + y * MAXMAP].ch) || cn == co) continue;
+            if (!(co = map[x + y * MAXMAP].ch) || cn == co || lordbody_is(co)) continue;
 
-            if (pathfinder(ch[cn].x, ch[cn].y, x, y, 0, warcry_check_target, 50) == -1) continue;
+            if (!warcry_reaches(cn, x, y)) continue;
 
             warcry_someone(cn, co, spellpower(cn, V_WARCRY));
         }
+    }
+    while ((co = lordbody_next(&n))) {
+        if (cn != co && warcry_reaches_lord(cn, co, maxdist)) warcry_someone(cn, co, spellpower(cn, V_WARCRY));
     }
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
@@ -1110,7 +1141,7 @@ static void freeze_someone(int cn, int co) {
     int in, fre = -1, endtime, str, duration;
 
     if (!can_attack(cn, co) || party_spares(cn, co)) return;
-    if (!char_see_char(cn, co)) return;
+    if (!lordbody_seen(cn, co)) return;
 
     regen_fight(cn, co);
     party_help(cn, co);
@@ -1154,7 +1185,7 @@ static void freeze_someone(int cn, int co) {
 }
 
 static int act_freeze(int cn) {
-    int co;
+    int co, n = 0;
     int xs, xe, ys, ye, x, y, maxdist = 3;
 
     if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) return 0;
@@ -1168,10 +1199,13 @@ static int act_freeze(int cn) {
 
     for (y = ys; y <= ye; y++) {
         for (x = xs; x <= xe; x++) {
-            if (!(co = map[x + y * MAXMAP].ch) || cn == co) continue;
+            if (!(co = map[x + y * MAXMAP].ch) || cn == co || lordbody_is(co)) continue;
 
             freeze_someone(cn, co);
         }
+    }
+    while ((co = lordbody_next(&n))) {
+        if (cn != co && lordbody_reached(co, ch[cn].x, ch[cn].y, maxdist)) freeze_someone(cn, co);
     }
 
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(ch[cn].x, ch[cn].y, NT_CHAR, cn, 0, 0);
@@ -1206,7 +1240,7 @@ static void pulse_someone(int cn, int co) {
 }
 
 static int act_pulse(int cn) {
-    int co, x, y;
+    int co, x, y, n = 0;
 
     if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) return 0;
 
@@ -1214,8 +1248,11 @@ static int act_pulse(int cn) {
 
     for (y = max(1, ch[cn].y - PULSE_RANGE); y <= min(MAXMAP - 2, ch[cn].y + PULSE_RANGE); y++) {
         for (x = max(1, ch[cn].x - PULSE_RANGE); x <= min(MAXMAP - 2, ch[cn].x + PULSE_RANGE); x++) {
-            if ((co = map[x + y * MAXMAP].ch) && co != cn) pulse_someone(cn, co);
+            if ((co = map[x + y * MAXMAP].ch) && co != cn && !lordbody_is(co)) pulse_someone(cn, co);
         }
+    }
+    while ((co = lordbody_next(&n))) {
+        if (co != cn && lordbody_reached(co, ch[cn].x, ch[cn].y, PULSE_RANGE)) pulse_someone(cn, co);
     }
 
     create_pulse(ch[cn].x, ch[cn].y, ch[cn].value[1][V_PULSE]);

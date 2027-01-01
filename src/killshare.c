@@ -13,6 +13,7 @@
 #include "los.h"
 #include "drvlib.h"
 #include "party.h"
+#include "hardcore.h"
 #include "killshare.h"
 
 struct killshare_hit {
@@ -147,6 +148,11 @@ static int sharers(int victim, int killer, struct sharer *s, int *total) {
     return cnt;
 }
 
+// val is his own share already
+static void kill_exp(int cn, int val) {
+    give_exp_bonus(cn, player_kill_exp(cn, val));
+}
+
 // Give the kill exp for victim: shared among the players who did at least
 // KILLSHARE_MIN_PERCENT of the players' damage recently and are still near;
 // the killer always counts. A party shares what its hitters get among its
@@ -173,14 +179,14 @@ void killshare_award(int victim, int killer) {
     }
 
     if (!hitters) { // no player had a part in it: an NPC's kill
-        if (killer) give_exp_bonus(killer, kill_score(victim, killer));
+        if (killer) kill_exp(killer, kill_score(victim, killer));
         return;
     }
 
     for (n = 0; n < cnt; n++)
-        if (!s[n].party && s[n].counts) give_exp_bonus(s[n].cn, killshare_split(kill_score(victim, s[n].cn), hitters));
+        if (!s[n].party && s[n].counts) kill_exp(s[n].cn, killshare_split(kill_score(victim, s[n].cn), hitters));
     for (m = 0; m < parties; m++)
-        for (n = 0; n < p[m].cnt; n++) give_exp_bonus(p[m].cn[n], killshare_party(p[m].score[n], hitters, p[m].own, p[m].extra));
+        for (n = 0; n < p[m].cnt; n++) kill_exp(p[m].cn[n], killshare_party(p[m].score[n], hitters, p[m].own, p[m].extra));
 }
 
 // Who finds loot in the body: the killer, and if he is in a party the members

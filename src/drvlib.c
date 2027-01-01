@@ -30,6 +30,7 @@
 #include "fight.h"
 #include "regen.h"
 #include "pulse.h"
+#include "lordbody.h"
 #include "log.h"
 
 int walk_or_use_driver(int cn, int dir) {
@@ -1144,12 +1145,11 @@ static int fight_driver_attackback_value(int cn, int co) {
     return HIGH_PRIO;
 }
 
-// What Pulse would bring from the enemy on this tile
-static int check_pulse_field(int cn, int x, int y) {
-    int co, has, power;
+// What Pulse would bring from this enemy
+static int pulse_gain(int cn, int co) {
+    int has, power;
 
-    if (x < 1 || y < 1 || x >= MAXMAP - 1 || y >= MAXMAP - 1) return 0;
-    if (!(co = map[x + y * MAXMAP].ch) || co == cn || !pulse_target(cn, co)) return 0;
+    if (co == cn || !pulse_target(cn, co)) return 0;
 
     // he has enough mana to refill life or shield, or is doing it
     if (ch[co].mana > POWERSCALE * 4 && (ch[co].value[1][V_MAGICSHIELD] || ch[co].value[1][V_HEAL])) return 0;
@@ -1162,12 +1162,21 @@ static int check_pulse_field(int cn, int x, int y) {
     return has;
 }
 
+static int check_pulse_field(int cn, int x, int y) {
+    int co;
+
+    if (x < 1 || y < 1 || x >= MAXMAP - 1 || y >= MAXMAP - 1) return 0;
+    return (co = map[x + y * MAXMAP].ch) && !lordbody_is(co) ? pulse_gain(cn, co) : 0;
+}
+
 // Is Pulse worth casting now, does it bring more mana than it costs?
 int fight_driver_pulse_value(int cn) {
-    int x, y, gain = 0;
+    int x, y, gain = 0, n = 0, co;
 
     for (y = ch[cn].y - PULSE_RANGE; y <= ch[cn].y + PULSE_RANGE; y++)
         for (x = ch[cn].x - PULSE_RANGE; x <= ch[cn].x + PULSE_RANGE; x++) gain += check_pulse_field(cn, x, y);
+    while ((co = lordbody_next(&n)))
+        if (lordbody_reached(co, ch[cn].x, ch[cn].y, PULSE_RANGE)) gain += pulse_gain(cn, co);
 
     if (gain * 0.95 > pulse_cost(pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana))) return HIGH_PRIO + ch[cn].value[0][V_PULSE];
     return 0;
@@ -1246,6 +1255,12 @@ void fight_driver_chase(int cn, int co) {
     if ((dat = set_data(cn, DRD_FIGHTDRIVER, sizeof(struct fight_driver_data)))) fight_driver_after(cn, co, dat);
 }
 
+// does a spell around cn that reaches so many tiles get to co?
+static int in_reach(int cn, int co, int range) {
+    if (lordbody_is(co)) return lordbody_reached(co, ch[cn].x, ch[cn].y, range);
+    return tile_char_dist(cn, co) <= range;
+}
+
 // attack specific enemy. enemy should be in the fight driver enemy array for fireball to work
 static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     struct task task[maxtasktype];
@@ -1273,7 +1288,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     if (ch[cn].value[0][V_FREEZE] > 1 &&
         freeze_value(cn, co) <= -1 &&
         ch[cn].mana >= FREEZECOST &&
-        tdist < 4 &&
+        in_reach(cn, co, 3) &&
         may_add_spell(co, IDR_FREEZE)) {
         task[maxtask].task = freeze;
         maxvalue += (task[maxtask].value = fight_driver_freeze_value(cn));
@@ -1382,7 +1397,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     if (ch[cn].value[0][V_FLASH] > 1 &&
         strike_damage(cn, co, ch[cn].value[0][V_FLASH]) > POWERSCALE / 10 &&
         ch[cn].mana >= FLASHCOST &&
-        tdist < 4 &&
+        in_reach(cn, co, STRIKE_RANGE) &&
         may_add_spell(cn, IDR_FLASH)) {
         task[maxtask].task = flash;
         maxvalue += (task[maxtask].value = fight_driver_flash_value(cn, co));
@@ -1392,7 +1407,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     if (ch[cn].value[0][V_FIRE] > 1 &&
         fireball_damage(cn, co, ch[cn].value[0][V_FIRE]) >= POWERSCALE / 10 &&
         ch[cn].mana >= FIREBALLCOST &&
-        tdist < 2 &&
+        in_reach(cn, co, 1) &&
         may_add_spell(cn, IDR_FIRE) &&
         !has_spell(cn, IDR_FLASH)) {
         task[maxtask].task = firering;
@@ -1428,7 +1443,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
     if (!nomove &&
         ch[cn].mana > POWERSCALE * 3 &&
         ch[cn].value[1][V_FREEZE] && freeze_value(cn, co) <= -1 &&
-        (may_add_spell(co, IDR_FREEZE) && tdist > 3)) {
+        (may_add_spell(co, IDR_FREEZE) && !in_reach(cn, co, 3))) {
         tmp += fight_driver_distance3_value(cn, co);
     }
     if (!nomove && ch[cn].mana > POWERSCALE * 3 && ch[cn].value[1][V_FLASH] && !may_add_spell(cn, IDR_FLASH)) {

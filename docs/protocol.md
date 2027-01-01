@@ -45,13 +45,17 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 10 | `EXT_SV_PARTY`: the party's members and invitations | |
 | 12 | `EXT_SV_LOOTSHARE`: bodies in which the player has a share of his party's kill (see docs/looting.md, "Group loot") | |
 | 12 | | `EXT_CL_CLASS`: class skills: pick, change, use |
+| 11 | | `EXT_CL_ARMORY`: the clan armory (docs/armory.md, "Messages") |
+| 14 | `EXT_SV_ARMORY`: the clan armory: list, answers (docs/armory.md, "Messages") | |
 | 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
+| 16 | `EXT_SV_QUESTS`: the quest log: steps, places, the way there (see docs/questlog.md) | |
+| 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
 ### `EXT_SV_WORN` (5): what others wear
 
-The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Also for the client's own character (for the enchants; its items come with `SV_SETITEM`). Never for monsters and NPCs, so getting the message also says "this is a player". Neck and rings are left out. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).
+The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Also for the client's own character (for the enchants; its items come with `SV_SETITEM`). Never for monsters and NPCs, so getting the message also says "this is a player". Neck, earrings (slot 2, where 3.5 had the cloak) and rings are left out: bit 2 of the mask is never set any more. The cape of an arch comes from the body sprite, see docs/earrings.md. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).
 
 Payload, 4 bytes plus 5 per item, little-endian:
 
@@ -134,7 +138,7 @@ Which class skills a character chose and may choose (`docs/classes.md`). Nothing
 |---|---|---|
 | 1 | nobody can stun or freeze him | ticks: until then, 4 seconds after the present one ends |
 | 2 | slowed by Frostbolts | value: how many add up, 1 to 3; ticks: until it is over if no other hits |
-| 29 Freeze | gets ready to throw a Frostbolt, or threw it | number 0: gets ready, ticks: how long. Else the effect (`nr` in `SV_CEFFECT`) that is sent as a fireball |
+| 29 Freeze | gets ready to throw a Frostbolt, or threw it | number 0: gets ready, ticks: how long. Else the effect (`nr` in `SV_CEFFECT`) that is sent as a fireball. Its aura reaches 2 tiles around it on its way; whom it chills gets a 2 of his own |
 | 41 Whirlwind | turns once round | value: turns left with this one; ticks: how long it takes. Sent for each turn |
 | 42 Charge | gets ready to charge | ticks: then he stands beside the target; number: the target's character number |
 | 43 Battle Standard | is a standard, not a statue | value: tiles it reaches; ticks: how long it stands; number: 1 if it helps the one told. Once a second |

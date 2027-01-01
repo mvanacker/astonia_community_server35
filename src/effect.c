@@ -22,6 +22,7 @@
 #include "clan.h"
 #include "party.h"
 #include "act.h"
+#include "lordbody.h"
 
 // ********** effect allocation and freeing *************
 
@@ -263,39 +264,36 @@ int effect_changed(int fn) {
 
 // ****** Fireball and helpers ***********
 
+static void ef_fireball_hit(int fn, int co) {
+    int cn = ef[fn].cn, dam;
+
+    if (!can_attack(cn, co) || party_spares(cn, co)) return;
+
+    if (ch[co].flags & CF_EDEMON) { // earth demons shoot back
+        create_fireball(co, ch[co].x, ch[co].y, ch[cn].x, ch[cn].y, ef[fn].strength - 1);
+    }
+    dam = fireball_damage(cn, co, ef[fn].strength);
+    hurt(co, dam, cn, 10, 60, 85);
+}
+
+// demon lords are more than one tile big: lordbody_blast() is asked for them
+int checkhit_fireball(int x, int y) {
+    int co = map[x + y * MAXMAP].ch;
+
+    return co && !lordbody_is(co) ? co : 0;
+}
+
 static void ef_fireball_set(int fn, int x, int y) {
-    int m, co, cn, dam;
+    int co;
 
     if (fn < 1 || fn >= MAXEFFECT) return;
     if (x < 1 || x >= MAXMAP - 1 || y < 1 || y >= MAXMAP - 1) return;
 
-    m = x + y * MAXMAP;
-
-    if ((co = map[m].ch)) {
-        cn = ef[fn].cn;
-
-        if (!can_attack(cn, co) || party_spares(cn, co)) return;
-
-        if (ch[co].flags & CF_EDEMON) { // earth demons shoot back
-            create_fireball(co, ch[co].x, ch[co].y, ch[cn].x, ch[cn].y, ef[fn].strength - 1);
-        }
-        dam = fireball_damage(cn, co, ef[fn].strength);
-        hurt(co, dam, cn, 10, 60, 85);
-    }
-}
-
-int checkhit_fireball(int x, int y) {
-    int m;
-
-    m = x + y * MAXMAP;
-
-    if (map[m].ch) return map[m].ch;
-
-    return 0;
+    if ((co = checkhit_fireball(x, y))) ef_fireball_hit(fn, co);
 }
 
 static void ef_fireball_explode(int fn, int x, int y) {
-    int fn2;
+    int fn2, n = 0, co;
 
     remove_effect(fn);
 
@@ -309,6 +307,10 @@ static void ef_fireball_explode(int fn, int x, int y) {
     if (los_can_see(0, ef[fn].lx, ef[fn].ly, x + 1, y - 1, 5)) ef_fireball_set(fn, x + 1, y - 1);
     if (los_can_see(0, ef[fn].lx, ef[fn].ly, x - 1, y + 1, 5)) ef_fireball_set(fn, x - 1, y + 1);
     if (los_can_see(0, ef[fn].lx, ef[fn].ly, x - 1, y - 1, 5)) ef_fireball_set(fn, x - 1, y - 1);
+
+    while ((co = lordbody_next(&n))) {
+        if (lordbody_blast(co, x, y, ef[fn].lx, ef[fn].ly)) ef_fireball_hit(fn, co);
+    }
 
     free_effect(fn);
 
@@ -341,7 +343,7 @@ static int fire_char(int m, int cn) {
     return 0;
 }
 static void ef_fireball(int fn) {
-    int m, dx, dy, n, x, y, cn, remo = 0;
+    int m, dx, dy, n, x, y, cn, remo = 0, near;
 
     cn = ef[fn].cn;
     if (cn && (!ch[cn].flags || ch[cn].serial != ef[fn].sercn)) remo = 1; // different char
@@ -385,20 +387,19 @@ static void ef_fireball(int fn) {
         ef[fn].x += dx;
         ef[fn].y += dy;
 
-        m = (ef[fn].x / 1024) + (ef[fn].y / 1024) * MAXMAP;
+        x = ef[fn].x / 1024;
+        y = ef[fn].y / 1024;
+        m = x + y * MAXMAP;
+        near = cn && abs(ch[cn].x - x) < 2 && abs(ch[cn].y - y) < 2;
 
-        if (!ef[fn].show && (fire_map_block(m)) && (ef[fn].cn == 0 || !fire_char(m, ef[fn].cn))) {
-            if ((cn = ef[fn].cn)) {
-                int d1, d2;
-                d1 = abs(ch[cn].x - ef[fn].x / 1024);
-                d2 = abs(ch[cn].y - ef[fn].y / 1024);
-                if (d1 < 2 && d2 < 2) {
-                    remove_effect(fn);
-                    free_effect(fn);
-                    return;
-                }
+        if (ef[fn].show) continue;
+        if ((fire_map_block(m) && (!cn || !fire_char(m, cn))) || (!near && lordbody_stops(cn, ef[fn].frx, ef[fn].fry, x, y))) {
+            if (near) {
+                remove_effect(fn);
+                free_effect(fn);
+                return;
             }
-            ef_fireball_explode(fn, ef[fn].x / 1024, ef[fn].y / 1024);
+            ef_fireball_explode(fn, x, y);
             return;
         }
     }
@@ -411,7 +412,7 @@ static void ef_fireball(int fn) {
 
 // helper for NCPs: would we hit using fireball?
 int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(int, int)) {
-    int dx, dy, x, y, co, n, cx, cy, m, enemy = 0;
+    int dx, dy, x, y, co, n, cx, cy, m, enemy = 0, lx = frx, ly = fry;
 
     x = frx * 1024 + 512;
     y = fry * 1024 + 512;
@@ -438,7 +439,7 @@ int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(in
 
         m = cx + cy * MAXMAP;
 
-        if ((fire_map_block(m)) && map[m].ch != cn) {
+        if ((fire_map_block(m) && map[m].ch != cn) || lordbody_stops(cn, frx, fry, cx, cy)) {
             if ((co = checkhit_fireball(cx, cy))) {
                 if (isenemy(cn, co)) enemy++;
             }
@@ -466,10 +467,16 @@ int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(in
             if ((co = checkhit_fireball(cx - 1, cy - 1))) {
                 if (isenemy(cn, co)) enemy++;
             }
+            n = 0;
+            while ((co = lordbody_next(&n))) {
+                if (lordbody_blast(co, cx, cy, lx, ly) && isenemy(cn, co)) enemy++;
+            }
 
             return enemy;
         }
 
+        lx = cx;
+        ly = cy;
         x += dx;
         y += dy;
     }
@@ -511,7 +518,7 @@ static void ef_strike(int fn) {
     }
 }
 
-static void add_strike(int xc, int yc, int x, int y, int str, int cn, int cc, int cnt) {
+static void add_strike(int xc, int yc, int str, int cn, int cc, int cnt) {
     int n, dam, cnt_multi, fn;
 
     for (n = 0; n < 4; n++) {
@@ -570,33 +577,30 @@ static void add_strike(int xc, int yc, int x, int y, int str, int cn, int cc, in
     }
 }
 
+static int may_strike(int cn, int co) {
+    return can_attack(cn, co) && !party_spares(cn, co) && is_visible(cn, co);
+}
+
+// 3.5 looked from 5 tiles on one side to 4 on the other, but los_can_see() with 5 says yes up to 3
 static void check_strike_near(int fn, int xc, int yc) {
-    int x, y, xs, ys, xe, ye, co, cn, tmp, cnt = 0;
+    int x, y, n = 0, co, cn = ef[fn].cn, cnt = 0;
 
-    xs = max(1, xc - 5);
-    ys = max(1, yc - 5);
-    xe = min(MAXMAP - 2, xc + 5);
-    ye = min(MAXMAP - 2, yc + 5);
+    for (y = max(1, yc - STRIKE_RANGE); y <= min(MAXMAP - 2, yc + STRIKE_RANGE); y++) {
+        for (x = max(1, xc - STRIKE_RANGE); x <= min(MAXMAP - 2, xc + STRIKE_RANGE); x++) {
+            if (!(co = map[x + y * MAXMAP].ch) || lordbody_is(co) || !may_strike(cn, co)) continue;
+            if (!los_can_see(0, xc, yc, x, y, STRIKE_RANGE + 2)) continue; // not through walls
 
-    for (y = ys; y < ye; y++) {
-        for (x = xs; x < xe; x++) {
-            if ((co = map[x + y * MAXMAP].ch)) {
-                cn = ef[fn].cn;
-
-                if (!can_attack(cn, co) || party_spares(cn, co)) continue;
-                if (!is_visible(cn, co)) continue;
-
-                // not through walls
-                if (!(tmp = los_can_see(0, xc, yc, x, y, 5))) continue;
-
-                add_strike(xc, yc, x, y, ef[fn].strength, co, ef[fn].cn, ef[fn].number_of_enemies);
-                if (cnt == 0 && (ticker & 7) == 0) {
-                    sound_area(ch[cn].x, ch[cn].y, 30);
-                }
-                cnt++;
-            }
+            add_strike(xc, yc, ef[fn].strength, co, cn, ef[fn].number_of_enemies);
+            cnt++;
         }
     }
+    while ((co = lordbody_next(&n))) {
+        if (!may_strike(cn, co) || !lordbody_reached(co, xc, yc, STRIKE_RANGE)) continue;
+
+        add_strike(xc, yc, ef[fn].strength, co, cn, ef[fn].number_of_enemies);
+        cnt++;
+    }
+    if (cnt && (ticker & 7) == 0) sound_area(ch[cn].x, ch[cn].y, 30);
     ef[fn].number_of_enemies = cnt;
 }
 
@@ -639,7 +643,7 @@ static void ef_ball(int fn) {
 
     m = (ef[fn].x / 1024) + (ef[fn].y / 1024) * MAXMAP;
 
-    if (!ef[fn].show && ball_map_block(m) && (ef[fn].cn == 0 || map[m].ch != ef[fn].cn)) {
+    if (!ef[fn].show && ((ball_map_block(m) && (ef[fn].cn == 0 || map[m].ch != ef[fn].cn)) || lordbody_stops(cn, ef[fn].frx, ef[fn].fry, ef[fn].x / 1024, ef[fn].y / 1024))) {
         remove_effect(fn);
         free_effect(fn);
         return;
@@ -683,7 +687,7 @@ int calc_steps_ball(int cn, int frx, int fry, int tox, int toy) {
         m = (x / 1024) + (y / 1024) * MAXMAP;
 
         //(map[m].flags&(MF_TMOVEBLOCK|MF_MOVEBLOCK))
-        if (ball_map_block(m) && map[m].ch != cn) {
+        if ((ball_map_block(m) && map[m].ch != cn) || lordbody_stops(cn, frx, fry, x / 1024, y / 1024)) {
             return n;
         }
     }

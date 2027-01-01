@@ -385,7 +385,7 @@ static void pent_loot(int co) {
             destroy_item(in);
             ch[co].item[n] = in = new;
             it[in].carried = co;
-            loot_mark(in, co, LOOT_SPECIAL, 0);
+            loot_mark(in, co, LOOT_RARE, 0);
         }
         tel("pentitem", "demon=%d gear=0 item=\"%s\"", ch[co].level, it[in].name);
     }
@@ -394,7 +394,7 @@ static void pent_loot(int co) {
     if (n == INVENTORYSIZE || !(in = demonkind_armor(ch[co].level))) return;
     ch[co].item[n] = in;
     it[in].carried = co;
-    loot_mark(in, co, LOOT_SPECIAL, 0);
+    loot_mark(in, co, LOOT_RARE, 0);
     tel("pentitem", "demon=%d gear=1 item=\"%s\"", ch[co].level, it[in].name);
 }
 

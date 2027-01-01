@@ -20,8 +20,10 @@
 #include "looting.h"
 #include "dialogue.h"
 #include "recovery.h"
+#include "armory.h"
 #include "classpick.h"
 #include "demonkind.h"
+#include "questtrack.h"
 
 int ext_send(int nr, int sub, const void *data, int len) {
     static char buf[4 + 65535];
@@ -60,8 +62,14 @@ void ext_receive(int nr, int sub, const unsigned char *data, int len) {
     case EXT_CL_RECOVERY:
         recovery_receive(nr, data, len);
         break;
+    case EXT_CL_ARMORY:
+        if (nr > 0 && nr < MAXPLAYER && player[nr] && player[nr]->cn > 0 && player[nr]->cn < MAXCHARS) armory_receive(player[nr]->cn, data, len);
+        break;
     case EXT_CL_CLASS:
         classchoice_receive(nr, data, len);
+        break;
+    case EXT_CL_QUESTS:
+        questtrack_receive(nr, data, len);
         break;
     case EXT_CL_KINDS:
         demonkind_knows(nr, data, len);

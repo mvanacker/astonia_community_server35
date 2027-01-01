@@ -56,10 +56,10 @@ static void test_check(void) {
     expect("the same stat twice", try(att, att, V_ATTACK, 0), GEAR_HAS_IT);
     expect("another +", try(att, gear(RING, 9, V_PARRY, -1, -1), V_PARRY, 0), GEAR_PLUS);
     expect("no stat on the kept one", try(gear(RING, 0, -1, -1, -1), par, V_PARRY, 0), GEAR_NO_STATS);
-    expect("nor at a shrine, unless switched on", try(gear(IF_WNHEAD, 0, -1, -1, -1), par, V_PARRY, 1), WELD_SHRINE_ONTO_PLAIN ? GEAR_OK : GEAR_NO_STATS);
+    expect("nor at a shrine", try(gear(IF_WNHEAD, 0, -1, -1, -1), par, V_PARRY, 1), GEAR_NO_STATS);
     expect("no such combination", try(att, gear(RING, 10, V_BLESS, -1, -1), V_BLESS, 0), GEAR_COMBINATION);
-    expect("another slot", try(gear(IF_WNCLOAK, 10, V_ATTACK, -1, -1), par, V_PARRY, 0), GEAR_SLOT);
-    expect("another slot at a shrine", try(gear(IF_WNCLOAK, 10, V_ATTACK, -1, -1), par, V_PARRY, 1), GEAR_OK);
+    expect("another slot", try(gear(IF_WNEARRINGS, 10, V_ATTACK, -1, -1), par, V_PARRY, 0), GEAR_SLOT);
+    expect("another slot at a shrine", try(gear(IF_WNEARRINGS, 10, V_ATTACK, -1, -1), par, V_PARRY, 1), GEAR_OK);
     expect("a third stat", try(gear(RING, 10, V_ATTACK, V_PARRY, -1), gear(RING, 10, V_IMMUNITY, -1, -1), V_IMMUNITY, 0), GEAR_OK);
     expect("a fourth", try(gear(RING, 10, V_ATTACK, V_PARRY, V_IMMUNITY), gear(RING, 10, V_TACTICS, -1, -1), V_TACTICS, 0), GEAR_FULL);
 
@@ -111,6 +111,23 @@ static void test_apply(void) {
     expect("a third of a triple", a.quality, quality + c.quality / 3);
     expect("three", gear_stats(&a, stat), 3);
     expect("value", a.value, a.quality * 10);
+}
+
+static void test_orb(void) {
+    struct item in = gear(IF_WNHEAD, 0, -1, -1, -1);
+
+    expect("a first stat", orb_check(&in, V_PARRY, ME), GEAR_OK);
+    orb_apply(&in, V_PARRY);
+    expect("at +1", gear_plus(&in), 1);
+    expect("as good as found", in.quality == 275 && in.complexity == 250 && in.value == 2750, 1);
+    in = gear(RING, 2, V_ATTACK, V_PARRY, -1);
+    expect("not above +1", orb_check(&in, V_IMMUNITY, ME), GEAR_TOO_STRONG);
+    in = gear(RING, 1, V_ATTACK, V_PARRY, -1);
+    expect("a third", orb_check(&in, V_IMMUNITY, ME), GEAR_OK);
+    orb_apply(&in, V_IMMUNITY);
+    expect("the others stay", in.mod_value[0] == 1 && in.mod_value[1] == 1 && in.mod_value[2] == 1, 1);
+    expect("no fourth", orb_check(&in, V_TACTICS, ME), GEAR_FULL);
+    expect("no second time", orb_check(&in, V_PARRY, ME), GEAR_HAS_IT);
 }
 
 static void test_unbind(void) {
@@ -193,6 +210,7 @@ static void test_caps(void) {
 int main(void) {
     test_check();
     test_apply();
+    test_orb();
     test_unbind();
     test_numbers();
     test_reachable();

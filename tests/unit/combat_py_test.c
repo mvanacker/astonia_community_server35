@@ -493,6 +493,12 @@ static void test_spells(void) {
         printf("resist_raw %d %d %d = %d\n", pwr, imm, raised * rage, immunity_reduction(ME, FOE, pwr));
         printf("fireball_raw %d %d %d = %d\n", pwr, imm, raised * rage, fireball_damage(ME, FOE, pwr));
         printf("strike_raw %d %d %d = %d\n", pwr, imm, raised * rage, strike_damage(ME, FOE, pwr));
+        if (!raised) { // a demon of dense pents
+            ch[FOE].level = k = rnd(60, 110);
+            dense = 1;
+            printf("pentfire_raw %d %d %d = %d\n", pwr, imm, k, fireball_damage(ME, FOE, pwr));
+            dense = 0;
+        }
     }
 
     for (n = 0; n < 1500; n++) { // warcry and freeze as cast: the slow, its time, the damage
@@ -554,6 +560,9 @@ static void test_spells(void) {
         reset();
         ch[ME].value[0][V_FIRE] = pwr = rnd(1, 250);
         ch[FOE].value[0][V_IMMUNITY] = imm = atleast(0, pwr + rnd(-90, 90));
+        raised = rnd(0, 1) * rnd(60, 110); // the level of a demon of dense pents, 0: somebody else
+        if ((dense = raised > 0)) ch[FOE].level = raised;
+        else ch[FOE].level = 100;
         map[101 + 100 * MAXMAP].ch = 0;
         map[101 + 100 * MAXMAP].flags = 0;
         k = rnd(1, 20);
@@ -563,13 +572,15 @@ static void test_spells(void) {
         act_fireball(ME);
         for (dur = 0; !hits && dur < 60; dur++) tick(1);
         cnt = foe_hits(&dam);
-        printf("fireball %d %d %d = %d %d %d %d %d %d\n", pwr, imm, k, cnt, dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper, dur);
+        printf("fireball %d %d %d %d = %d %d %d %d %d %d\n", pwr, imm, k, raised, cnt, dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper, dur);
         reset();
         ch[ME].value[0][V_FIRE] = pwr;
         ch[FOE].value[0][V_IMMUNITY] = imm;
+        ch[FOE].level = raised ? raised : 100;
         act_firering(ME);
+        dense = 0;
         cnt = foe_hits(&dam);
-        printf("firering %d %d = %d %d %d %d %d\n", pwr, imm, cnt, dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
+        printf("firering %d %d %d = %d %d %d %d %d\n", pwr, imm, raised, cnt, dam, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
     }
 
     for (n = 0; n < 3000; n++) { // Pulse from the cast to what it hits, does and brings

@@ -10,21 +10,23 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 |---|---|---|
 | `login` | a character enters this area server | `id lvl exp gold x y` |
 | `leave` | a character leaves it (logout, area change, lag-out) | `id lvl secs` (time on this server), `dexp dgold` (change since entering), `cmds` (client commands received), `imean_ms isd_ms` (mean and spread of the gaps between commands) |
-| `levelup` | a player gains a level | `id lvl exp` |
+| `levelup` | a player gains a level | `id lvl exp hardcore` |
 | `death` | a player dies without a save | `id lvl x y saves killer klvl kplayer` |
-| `deathloss` | what it cost, right after `death` (or `saved` just before a shutdown) and not when a player killed him | `id lvl loss mins` (minutes of typical play to earn it back, by the model of `tools/builds/exprate.py`), `debt` (exp he was behind already) |
+| `deathloss` | what it cost, right after `death` (or `saved` just before a shutdown) and not when a player killed him | `id lvl loss mins` (minutes of typical play to earn it back, by the model of `tools/builds/exprate.py`), `debt` (exp he was behind already), `hardcore` (0 or 1, docs/hardcore.md) |
+| `hardcore` | a player becomes a hardcore character or gives it up | `id lvl`, `what` (join, leave), `deaths` |
 | `saved` | a save keeps a player alive | same as `death`, no killer |
 | `move_wait` | a player's walk starts after a move command | `id ticks` (ticks the command waited for the previous action, usually the 4-tick idle, to end) |
 | `bot_suspect` | a player shows signs of a bot (botcheck.c), at most every 10 minutes unless a new sign appears | `id timing path marathon` (0/1 each), `gap_mean` (ticks), `gap_cv` (spread of the gaps, permille of the mean), `distinct` (permille of the last 256 moves that went to a new tile), `active_min`. Staff see the same with `/suspects`. Nobody is punished automatically |
 | `mission` | the governor pays for a mission, finished or ended early | `id lvl`, `type` (demons or silver), `demon` (level of the demons or of the part of the Mine), `done count` (slain or units dug, agreed), `secs` (since it was taken, -1 unknown), `exp pts pay` (silver) |
 | `essence` | a demon lord leaves essence behind (`essence_drop()`) | `id lvl` of who killed it, `lord` (its level), `n` |
+| `skillorb` | an orb of one skill (docs/skillorbs.md) | `what` (found or used), `id lvl`, `skill` (number of `src/server.h`); found: `lord` (his level); used: `plus` (the highest on the item), `stats` (how many it has now) |
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
 | `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |
 | `grouploot` | a party's kill gave loot to more than one member (docs/looting.md) | `id` (the killer), `class lvl` (of the monster), `members`, `items worth` (things made for the others and their value in silver), `gold` (silver beyond what the monster had) |
 | `classpick` | a player chooses or changes a class skill (`docs/classes.md`) | `id lvl`, `what` (pick, change, or anew: an old character gives up having them all), `skill from` (numbers of `src/server.h`, 0: none), `essence` (paid) |
-| `lord` | the demon lord after a mission (missionlord.c) | `what`: `came`, `slain`, `lost` (the kill was not the hunted's), `won` (the hunted died or was saved), `left` (`why`). `id lvl` of the hunted, `dense` (came in dense pents), `demon` his level, `count` of the mission, `hp`, `secs` the fight took; for `slain` also `exp pts pay stones essence`, `hits misses` of his marked attacks, `party` |
+| `lord` | the demon lord after a mission (missionlord.c) | `what`: `came`, `slain`, `lost` (the kill was not the hunted's), `won` (the hunted died or was saved), `left` (`why`). `id lvl` of the hunted, `dense` (came in dense pents), `demon` his level, `count` of the mission, `hp`, `secs` the fight took; for `slain` also `exp pts pay stones essence orb`, `hits misses` of his marked attacks, `party` |
 | `gold` | every 5 minutes and at a shutdown, one line per source and band of levels that moved gold for good | `src`, `lvl` (first level of the band: 20 is 20 to 29), `n` (how often), `in out` (silver that came into purses and left them) |
 | `biggold` | a single sum of 1,000G or more, at once (it is in the sums too) | `id lvl src amount` (silver, negative: paid) |
 | `item` | an item worth 100G or more comes into the game or leaves it | `id lvl src`, `act` (new or gone), `value` (silver), `item` (its ID), `name` |
@@ -32,7 +34,8 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `saverefused` | **look into each one**: a save was not written at all, because a row did not belong to this area (docs/saves.md, "Exchanges"). Something handed over just before may now exist twice | `why` (chars or depot: whose row isn't ours; error and the database's error number), `chars ids` (how many characters, and their numbers), `leaving` (of them on their way out: they come back as last saved), `gifts` (to a clan armory; those go to the grave keeper) |
 | `online` | once a minute | `players`, `chars` (characters in use, monsters included), `tick_us tick_max_us` (average and longest work of one tick in microseconds; 41,666 is all the time there is), `slow` (ticks over that) |
 | `pents` | once a minute in a pentagram area where demons died by players, and when `/pents` is used | `dense` (0/1, `docs/pentagram_quest.md`), `players`, `kills` (demons), `groups` (groups finished), `swings` (blows of players at demons, without Surround Hit), `hits` (those that did damage, Surround Hit included), `demon` (average level), `exp` (kill exp before sharing) |
-| `pentitem` | a demon of dense pents comes with a magic item or demon armor | `demon` (level), `gear` (1: demon armor), `item` (name) |
+| `raredrop` | a player finds something rare in a monster (docs/fair-randomness.md) | `id`, `what` (`gear`, `anyslot`, `armor`, `rolled`), `monster` (its level), `members` who share the kill, `item` (name) |
+| `pentitem` | a demon of dense pents is made with a magic item or demon armor. What players find is in `raredrop`: theirs is rolled when he dies | `demon` (level), `gear` (1: demon armor), `item` (name) |
 
 Sources of `gold` and `item` (`src/econ.h`): `loot` (monsters' bodies; what is put back counts as out), `chest`, `quest`, `heads` (the swamp beast heads bought in Aston), `shop`, `mission`, `shrine`, `junk` (trash bin and recovery), `fee` (professors, unlearning, gatekeeper, fines), `clan` (into and out of clan and club money: moved, not made), `decay` (left on the ground; level 0), `god` (staff, whatever they did). Gold that only changes hands (players, bank, graves, the cursor) is not counted. Not covered for items: rewards NPCs hand over, orbs and materials used up, chests; the item log (`ilog`) has every movement of every item. Adding up costs a few instructions per event and nothing per tick; a new faucet needs one `econ_gold()` line. The gold in the world grows by all `in` minus all `out` without `clan`; more than that is a leak or a dupe:
 
