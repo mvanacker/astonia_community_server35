@@ -69,10 +69,10 @@ LEVEL, HER = her()
 def rules(potions=10, **change): return e.rules(size=7, limit=20 * 60 * 24, hold=0, regen_wait=96, potions=potions, **dict(POTIONS, **change))
 
 
-def fight(tab, pol, n, seed, rule, full=False, she=None):
+def fight(tab, pol, n, seed, rule, full=False, she=None, instant=0):
     k = len(e.DONE)
     out = (ctypes.c_double * (len(OUT) + 2 * k))()
-    LIB.islena(tab, e.ints(pol), HER if she is None else she, rule, LEVEL // 2 + 5, int(n), ctypes.c_uint64(seed), out)
+    LIB.islena(tab, e.ints(pol), HER if she is None else she, rule, LEVEL // 2 + 5, instant, int(n), ctypes.c_uint64(seed), out)
     v = [x / n for x in out]
     d = dict(zip(OUT, v))
     return dict(d, he=dict(zip(e.DONE, v[6:6 + k])), she=dict(zip(e.DONE, v[6 + k:]))) if full else d
@@ -188,17 +188,17 @@ def weigh(b, p, on, flask, n=400):
     return out
 
 
-def frail(hp):
-    """Islena with fewer hitpoints"""
+def frail(hp, stat='hp'):
+    """Islena with fewer hitpoints, or less of something else"""
     k = len(e.STATS)
-    return e.ints(hp if i % k == e.STATS.index('hp') else x for i, x in enumerate(HER))
+    return e.ints(hp if i % k == e.STATS.index(stat) else x for i, x in enumerate(HER))
 
 
 def levers(b, p, on, flask, n=400):
     """What moves the result, with a full pack: win rate and what she has left."""
     out = {}
-    for name, rule, she, sip in (('potions heal double', dict(pot_hp=128), None, flask), ('no brew', {}, None, False), ('her hp 800', {}, frail(800), flask), ('her hp 600', {}, frail(600), flask), ('her hp 400', {}, frail(400), flask)):
-        x = fight(hero(b, sip), p, n, 99, rules(PACK, class_skills=int(on), **rule), she=she)
+    for name, rule, she, sip in (('potions of 64 at once', 64, None, flask), ('potions of 32 at once', 32, None, flask), ('no brew', 0, None, False), ('she has no Heal', 0, frail(0, 'heal'), flask), ('her hp 800', 0, frail(800), flask), ('her hp 600', 0, frail(600), flask), ('her hp 400', 0, frail(400), flask)):
+        x = fight(hero(b, sip), p, n, 99, rules(PACK, class_skills=int(on)), she=she, instant=rule)
         out[name] = [round(x['win'], 3), round(x['left'], 3), round(x['potions'], 1)]
     return out
 

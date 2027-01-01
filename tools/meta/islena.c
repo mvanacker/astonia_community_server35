@@ -62,8 +62,9 @@ static int her_turn(Fight *g, int silly) {
 }
 
 /* n fights of the player (f, p) against her. out: see O_*, summed. silly: her
- * level / 2 + 5, drvlib.c sillyness */
-void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_t *r, int silly, int n, uint64_t seed, double *out) {
+ * level / 2 + 5, drvlib.c sillyness. instant: potions work at once and for
+ * that many points, as in Astonia 3 */
+void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_t *r, int silly, int instant, int n, uint64_t seed, double *out) {
     static const int32_t orders[NPOL] = {0}; // she never runs (speed_mode normal)
     memset(out, 0, sizeof(double) * (O_STATS + 2 * NS));
     for (int k = 0; k < n; k++) {
@@ -82,12 +83,17 @@ void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_
             c->hp = v[HP] * 1000, c->mana = v[MANA] * 1000, c->endu = v[END] * 1000, c->shield = v[SHIELD] * 500;
             c->regen_from = c->fought = g.tick;
         }
-        g.c[0].potions = r[R_POTIONS];
+        g.c[0].potions = instant ? 0 : r[R_POTIONS];
+        int flasks = instant ? r[R_POTIONS] : 0;
         Char *he = &g.c[0], *she = &g.c[SHE];
         int begun = g.tick, angry = 0, last = she->hp, hurt_since = 0, first = rnd(&g, 2);
         double drunk = g.stat[S_POTION];
         while (he->act != DEAD && she->act != DEAD && g.tick < begun + r[R_LIMIT]) {
             g.tick = imin(next_event(&g), begun + r[R_LIMIT]);
+            while (flasks && he->hp + instant * 600 < row(he)[HP] * 1000) {
+                he->hp = imin(row(he)[HP] * 1000, he->hp + instant * 1000), he->mana = imin(row(he)[MANA] * 1000, he->mana + instant * 1000), he->endu = imin(row(he)[END] * 1000, he->endu + instant * 1000);
+                flasks--, g.stat[S_POTION]++;
+            }
             for (int q = 0; q < 2; q++) {
                 int i = (q + first) % 2;
                 Char *c = &g.c[i];
