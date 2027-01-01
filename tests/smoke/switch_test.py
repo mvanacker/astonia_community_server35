@@ -69,7 +69,7 @@ if PART == "before":
 elif PART == "on":
     check(limits[-1:] == [(120, 0)], "on: the client is told 120 and no end (%r)" % limits)
     check(g.values.get(V_ATTACK) == 100, "on: what was raised is there (%r)" % g.values.get(V_ATTACK))
-    for slot, name, want in ((60, "the earth stone", "Strength: 100"), (61, "the ice stone", "Strength: 500"), (62, "the orb", "Strength: 1,"), (63, "the ring", "Attack +20")):
+    for slot, name, want in ((60, "the earth stone", "Strength: 100"), (61, "the ice stone", "Strength: 500"), (62, "the orb", "Strength: 1,"), (63, "the ring", "base: +20")):
         said = ask(lambda: g.look_inv(slot))
         check(want in said and "Complexity" not in said, "on: %s has come along (%r)" % (name, said))
     check(raised(25) == 120, "on: Attack goes to 120 and no further (%r)" % g.values.get(V_ATTACK))
