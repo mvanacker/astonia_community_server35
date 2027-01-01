@@ -25,7 +25,32 @@ Giving is the only step that moves an item from a character to the table. The ne
 
 If the save is refused (`save refused` in the log), the clan has nothing, and in the database the giver still has the item. In the game nobody has it: the database thread remembers it, and the giver's next save that works, which is the one that takes it from him in the database, hands it to the grave keeper in the same transaction. The player is told to look in his depot after his next login. If he logs in again from the old save instead, he still carries it and the note is thrown away. So it is there once at every moment.
 
+## Messages
+
+The client's window does the same as the commands, by the same rules. What a command would say in the chat goes into the window instead, and a new list follows every answer. Little-endian, a text is its length (1) and the letters.
+
+`EXT_CL_ARMORY` (11), first byte:
+
+| Byte | Payload | Meaning |
+|---|---|---|
+| 0 | none | ask for the list, once a second at most; asked too soon there is no answer |
+| 1 | 0 or 1 (1) | give the item on the cursor. 0: may I? 1: yes, for good. Without a 0 about this item in the last minute, 1 counts as 0 |
+| 2 | number (4) | borrow |
+| 3 | number (4) | give back |
+| 4 | number (4) | recall |
+| 5 | number (4) | throw away, at once: the client has to ask |
+| 6 | number (4), number for the answer (2) | describe an item. The text comes as usual with `ITEMDESC` 5000 + number (0 to 999). 6 a second |
+
+`EXT_SV_ARMORY` (14), first byte:
+
+| Byte | Payload | Meaning |
+|---|---|---|
+| 0 | state (1): 0 fine, 1 in no clan, 2 can't be reached; rights (1): 1 borrow, 2 recall, 4 throw away; places (1); items one member can have (1); count (1); then for each: number (4), sprite (4), level it needs (1), who has it (1): 0 nobody, 1 you, 2 somebody else, seconds since then (4), name, stats, borrower (texts) | the list |
+| 1 | the rest is the text | what came of it, or why not |
+| 2 | none | the item on the cursor can be given: ask the player if he is sure, then send 1 1 |
+
+A server without these messages says nothing at all.
+
 ## Open
 
 - Items of a clan that dissolves stay in the table, out of reach. Nobody gets them.
-- No window in the client yet (extension messages SV 14 and CL 11 are reserved for it).

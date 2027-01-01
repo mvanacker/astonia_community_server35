@@ -21,8 +21,38 @@ static void expect(const char *what, int got, int want) {
     failures++;
 }
 
+// An entry as the client reads it
+static void packing(void) {
+    struct armory_entry e;
+    unsigned char buf[ARMORY_ENTRY_MAX + 1];
+    const unsigned char want[] = {0x04, 0x03, 0x02, 0x01, 0x39, 0x30, 0, 0, 20, ARMORY_LENT, 90, 0, 0, 0, 4, 'R', 'i', 'n', 'g', 9, 'A', 't', 't', 'a', 'c', 'k', ' ', '+', '3', 2, 'B', 'o'};
+
+    memset(&e, 0, sizeof(e));
+    e.nr = 0x01020304, e.sprite = 12345, e.level = 20, e.who = ARMORY_LENT, e.since = 90;
+    strcpy(e.name, "Ring");
+    strcpy(e.stats, "Attack +3");
+    strcpy(e.borrower, "Bo");
+    expect("length of an entry", armory_pack(buf, &e), sizeof(want));
+    expect("an entry", memcmp(buf, want, sizeof(want)), 0);
+
+    memset(e.name, 'x', sizeof(e.name));
+    memset(e.stats, 'x', sizeof(e.stats));
+    memset(e.borrower, 'x', sizeof(e.borrower));
+    e.level = 300;
+    buf[ARMORY_ENTRY_MAX] = 77;
+    expect("the longest entry", armory_pack(buf, &e), ARMORY_ENTRY_MAX);
+    expect("stays in its room", buf[ARMORY_ENTRY_MAX], 77);
+    expect("highest level", buf[8], 255);
+
+    expect("a recruit", armory_rights(0), ARMORY_MAY_BORROW);
+    expect("rank 3", armory_rights(3), ARMORY_MAY_BORROW | ARMORY_MAY_RECALL);
+    expect("the leader", armory_rights(4), ARMORY_MAY_BORROW | ARMORY_MAY_RECALL | ARMORY_MAY_DESTROY);
+}
+
 int main(void) {
     struct item ring, kept, copy, other;
+
+    packing();
 
     memset(&ring, 0, sizeof(ring));
     ring.flags = IF_USED | IF_TAKE | IF_WNLRING | IF_WNRRING;

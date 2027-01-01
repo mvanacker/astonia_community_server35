@@ -27,7 +27,7 @@ Those above depth 52 (12, 18, 25, 27, 32, 35, 44, 46) are shrines of enhancement
 
 From depth 52 on (52, 56, 62, 65, 72, 77, 81, 89, 95, 98) shrines of welding do a force weld from any slot to any other, at the smith's price. The shrine shows the choices, then `/weld parry` and `/weld confirm`. It is used up by the weld, not by asking. All shrines keep their number, so whoever used one of the old ones doesn't get it again.
 
-**Items without a stat**: both items must have the same +, so a plain helmet can't get any here, at the smith or at a shrine (decided 2027-01-01: welding a first stat would mostly waste a good donor). That is what the rare orbs of one skill are for, docs/skillorbs.md. What such an orb adds starts at +1; welds need the same + on all stats, which an item has only if it was plain before, or once orbs of enhancement have raised all its stats to +20.
+**Items without a stat**: both items must have the same +, so a plain helmet can't get any here, at the smith or at a shrine (decided 2027-01-01: welding a first stat would mostly waste a good donor). That is what the rare orbs of one skill are for, docs/skillorbs.md. Such an orb works only while no stat is above +1, so all stats keep the same + and the item can be welded later.
 
 ## What can go wrong
 

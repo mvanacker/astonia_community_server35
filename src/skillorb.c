@@ -118,6 +118,9 @@ static void refuse(int cn, const struct item *in, int stat, int code) {
         if (stats[0]) log_char(cn, LOG_SYSTEM, 0, "No item like this can have %s together with what your %s has (%s).", skill[stat].name, in->name, stats);
         else log_char(cn, LOG_SYSTEM, 0, "%s can't be put on a weapon of this kind.", skill[stat].name);
         break;
+    case GEAR_TOO_STRONG:
+        log_char(cn, LOG_SYSTEM, 0, "Your %s has been enhanced too far (%s). This orb only works while no stat is above +1.", in->name, stats);
+        break;
     default:
         if (!(in->flags & IF_WEAR)) log_char(cn, LOG_SYSTEM, 0, "You can only enhance equipment (items you can wear).");
         else if (in->flags & IF_NOENHANCE) log_char(cn, LOG_SYSTEM, 0, "The %s resists the magic of the orb.", in->name);
