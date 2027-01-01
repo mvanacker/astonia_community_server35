@@ -115,9 +115,10 @@ def hero(b, flask):
 
 
 def worth(b, p, n, seed, rule, flask=True):
-    """Win rate plus a slope for what she has left, so that a search finds its way from far below."""
+    """Win rate plus a slope for what she has left, so that a search finds its way from far below. A win counts for
+    more the fewer potions it takes: without that a search stops at the first build that wins."""
     x = fight(hero(b, flask), p, n, seed, rule)
-    return x['win'] + 0.3 * (1 - x['left']) * (1 - x['win'])
+    return x['win'] * (1 + max(0, 1 - x['potions'] / SUPPLY)) + 0.3 * (1 - x['left']) * (1 - x['win'])
 
 
 BALL = e.POLICY.index('ball')
@@ -205,6 +206,7 @@ def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0, 
 LEVELS = (100, 75, 90, 80, 85, 70, 65)
 PACK = 39  # and a recall scroll in the 40 places of the pack (server.h INVENTORYSIZE less what is worn and the spells); potions don't stack
 PACK3 = 79  # in Astonia 3, with 80 places
+SUPPLY = 120  # potions a build is bred with: more than anybody carries, so that the search sees how many a win takes
 AMOUNTS = (0, 10, PACK, PACK3, 400)  # 400: how many she takes if the pack had no end
 
 
@@ -236,14 +238,17 @@ def run(levels, classes, seconds, seed, out):
     data = json.load(open(out)) if os.path.exists(out) else {}
     for level in levels:
         for cls in classes:
-            for who, pack, on in (('bred', PACK, False), ('bred', PACK3, False), ('everyday', PACK, False), ('bred', PACK, True), ('everyday', PACK, True)):
-                rng, rule = random.Random(f'{seed} {level} {cls} {who} {pack} {on}'), rules(pack, class_skills=int(on))
+            for who, on in (('bred', False), ('everyday', False), ('bred', True)):
+                rng, rule = random.Random(f'{seed} {level} {cls} {who} {on}'), rules(SUPPLY, class_skills=int(on))
                 wear(level, 'max' if who == 'bred' else 'typical')
                 SPOT[0] = 75 if cls == 'mage' else 0
                 b, p = everyday(cls, level, rule, rng, on) if who == 'everyday' else breed(cls, level, rule, rng, seconds, on)
                 x = weigh(b, p, on, who == 'bred')
-                data[f'{cls} {level} {who} {pack} {"on" if on else "off"}'] = dict(result=x, levers=levers(b, p, on, who == 'bred'), build=b.show(), orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed)
-                print(cls, level, who, f'for {pack}', 'class picks' if on else '', *(f'| {k}: {100 * v["win"]:.0f}% left {100 * v["left"]:.0f}% {v["seconds"]:.0f}s {v["potions"]:.0f} drunk' for k, v in x.items()), '| balls', p[BALL], flush=True)
+                def go(**k): return fight(hero(b, who == 'bred'), tuple(k.get(n, v) for n, v in zip(e.POLICY, p)), 200, 99, rules(400, class_skills=int(on)), True)
+                side = dict(standing=go(dist=0), no_balls=go(ball=0), no_freeze=go(freeze=0))
+                data[f'{cls} {level} {who} {"on" if on else "off"}'] = dict(result=x, side=side, levers=levers(b, p, on, who == 'bred'), build=b.data(), show=b.show(), orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed, limit=c.SKILL_LIMIT)
+                print(cls, level, who, 'class picks' if on else '', *(f'| {k}: {100 * v["win"]:.0f}% left {100 * v["left"]:.0f}% {v["seconds"]:.0f}s {v["potions"]:.0f} drunk' for k, v in x.items()),
+                      *(f'| {k} {100 * v["win"]:.0f}% {v["potions"]:.0f}' for k, v in side.items()), flush=True)
                 json.dump(data, open(out, 'w'), indent=0)
 
 
@@ -261,7 +266,7 @@ def freezers(levels, seconds, seed, out):
                 SPOT[0] = 75
                 FIXED.clear()
                 if least: FIXED['freeze'] = 1
-                b, p = breed('mage', level, rules(PACK3, ball_beside=beside), random.Random(f'{seed} {level} {name}'), seconds, False, mains, without, least)
+                b, p = breed('mage', level, rules(SUPPLY, ball_beside=beside), random.Random(f'{seed} {level} {name}'), seconds, False, mains, without, least)
                 def go(k, p=p, full=False, n=200): return fight(hero(b, True), p, n, 99, rules(k, ball_beside=beside), full)
                 x = {k: go(k, full=True) for k in (PACK, PACK3, 400)}
                 never, balls = go(400, tuple(0 if n == 'freeze' else v for n, v in zip(e.POLICY, p))), go(400, tuple(0 if n == 'ball' else v for n, v in zip(e.POLICY, p)))
