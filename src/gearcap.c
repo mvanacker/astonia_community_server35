@@ -6,6 +6,8 @@
  * who is taken off the map.
  */
 
+#include <string.h>
+
 #include "server.h"
 #include "area.h"
 #include "client.h"
@@ -20,10 +22,19 @@ static struct {
     int cap;
 } known[TOTAL_MAXCHARS];
 
-static int dungeon_depth[16];
+#define DUNGEONS 64 // most of them in area 14
+
+static int dungeon_depth[DUNGEONS], dungeon_cols = 4, dungeon_size = 61; // random.c's, until somebody says otherwise
+
+void gearcap_grid(int cols, int size) {
+    if (cols < 1 || cols * cols > DUNGEONS) return;
+    bzero(dungeon_depth, sizeof(dungeon_depth));
+    dungeon_cols = cols;
+    dungeon_size = size;
+}
 
 void gearcap_dungeon(int nr, int depth) {
-    if (nr >= 0 && nr < 16) dungeon_depth[nr] = depth;
+    if (nr >= 0 && nr < DUNGEONS) dungeon_depth[nr] = depth;
 }
 
 int gearcap(int cn) {
@@ -34,9 +45,9 @@ static int cap_here(int cn) {
     int x = ch[cn].x - 2, y = ch[cn].y - 2, nr, level;
 
     switch (areaID) {
-    case 14: // random dungeons, 4 x 4 of them (random.c)
-        if (x < 0 || y < 0 || x >= 4 * 61 || y >= 4 * 61) return 0;
-        nr = x / 61 + y / 61 * 4;
+    case 14: // random dungeons
+        if (x < 0 || y < 0 || x >= dungeon_cols * dungeon_size || y >= dungeon_cols * dungeon_size) return 0;
+        nr = x / dungeon_size + y / dungeon_size * dungeon_cols;
         return dungeon_depth[nr] ? cap_in_dungeon(dungeon_depth[nr]) : 0;
     case 22: // labyrinth
         if ((level = get_section_level(ch[cn].x, ch[cn].y))) return cap_in_lab(level);

@@ -152,6 +152,9 @@ int demonkind_armor(int level); // now and then a piece of demon armor, else 0
 int demonkind_anyslot(int level); // the same two without the dice
 int demonkind_piece(int level);
 int demonkind_counts(int cn); // does this death count for a mission? One group counts once, with its last demon
+// What a big one (his heavy blow) or a caster (distance, fireballs) does before the common driver. Returns 1 if he is acting.
+// smashed and backoff are his memory, 0 at first.
+int demonkind_fight(int cn, int is_big, int *smashed, int *backoff);
 void demonkind_knows(int nr, const unsigned char *data, int len); // EXT_CL_KINDS
 
 // Telemetry, one line a minute in the pentagram areas while demons die: docs/telemetry.md "pents"

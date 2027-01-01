@@ -128,6 +128,15 @@ static int find_char(int cID) {
     return 0;
 }
 
+int party_members(int cn, int cID[PARTY_MAX]) {
+    struct local_party *l = find_party(party_id(cn));
+    int n;
+
+    if (!l) return 0;
+    for (n = 0; n < l->p.cnt; n++) cID[n] = l->p.m[n].cID;
+    return l->p.cnt;
+}
+
 int party_near(int ID, int co, int who[PARTY_MAX]) {
     struct party_char *e;
     int cn, cnt = 0;

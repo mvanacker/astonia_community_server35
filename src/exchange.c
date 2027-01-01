@@ -297,6 +297,29 @@ void exchange_end(int nr1, int cID1, int nr2, int cID2) {
     memset(deal + nr2, 0, sizeof(struct deal));
 }
 
+void exchange_grave(int cID, const int *item, int cnt) {
+    int nr, n, k;
+
+    if (!cID || !ready()) return;
+    for (; cnt > 0; item += n, cnt -= n) {
+        n = min(cnt, DEALSIZE);
+        for (nr = 1; nr < MAXDEAL && deal[nr].cID; nr++);
+        if (nr == MAXDEAL) {
+            elog("exchange_grave(): no room for %d things of character %d", cnt, cID);
+            return;
+        }
+        deal[nr].cID = cID;
+        deal[nr].cnt = n;
+        memcpy(deal[nr].item, item, sizeof(int) * n);
+        for (k = 0; k < n; k++) { // not saved since he put it down: in the database he still has it
+            struct exchange_tag tag = left[item[k]];
+
+            if (tag.node && node[tag.node].save == tag.save) join(NODE_DEAL + nr, tag.node);
+        }
+        exchange_end(nr, 0, 0, 0);
+    }
+}
+
 void exchange_forget_char(int cn) {
     if (!node || !place) return;
     leave_ring(cn);

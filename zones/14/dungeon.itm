@@ -1,0 +1,30 @@
+# what stands in the random dungeons of Astonia 4, made by src/dungeonlive.c
+
+dungeon_shrine:
+name="Shrine"
+description="An ancient altar, made by the Wizard of Yendor."
+flag=IF_USE
+flag=IF_MOVEBLOCK
+sprite=59391
+driver=162
+;
+
+dungeon_exit:
+name="Door"
+description="A steel door. It leads out of the dungeon."
+sprite=20124
+flag=IF_USE
+flag=IF_MOVEBLOCK
+flag=IF_SIGHTBLOCK
+flag=IF_SOUNDBLOCK
+driver=162
+;
+
+dungeon_gate:
+name="Gate"
+description="A gate. The Wizard of Yendor himself waits behind it."
+sprite=15541
+flag=IF_USE
+flag=IF_MOVEBLOCK
+driver=162
+;

@@ -25,6 +25,7 @@
 #include "database.h"
 #include "death.h"
 #include "drvlib.h"
+#include "dungeon.h"
 #include "effect.h"
 #include "tool.h"
 #include "skill.h"
@@ -504,8 +505,8 @@ void missionlord_died(int cn, int co) {
 
     add_stones(cn, mission_lord_stones(dat->count));
     essence = RANDOM(1000) < mission_lord_essence(dat->count) && essence_drop(cn, owner, 1);
-    // one roll for the lord, with the luck of the one he hunted
-    if (rare_roll(owner, RARE_SKILLORB, mission_lord_orb(dat->count, ch[cn].level, ch[owner].level), LORD_ORB_PARTS) && (orb = skillorb_drop(cn, owner)))
+    // orbs of one skill are the dungeon bosses' now, his only if 3.5's dungeons are on. One roll for the lord, with the luck of the one he hunted
+    if (!new_dungeons && rare_roll(owner, RARE_SKILLORB, mission_lord_orb(dat->count, ch[cn].level, ch[owner].level), LORD_ORB_PARTS) && (orb = skillorb_drop(cn, owner)))
         log_char(owner, LOG_SYSTEM, 0, "\260c3Something glows in his remains: an %s!", it[orb].name);
 
     tel("lord", "what=slain id=%d lvl=%d demon=%d count=%d secs=%d exp=%d pts=%d pay=%d stones=%d essence=%d orb=%d hits=%d misses=%d party=%d",

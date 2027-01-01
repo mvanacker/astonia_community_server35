@@ -58,7 +58,7 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 - **In a party** the hunted is paid, if the kill is his as a mission's demon would be: he, or somebody in his party, did most of the damage and he is near, helping (`docs/groups.md`) and within the 10 levels. The others get their usual share of the kill exp. The body is his and theirs (`docs/looting.md`, group loot): each finds all the stones in his share, the essence and an orb are only in the share of the hunted. One mission brings one lord, so a party gets no more of them than its kills are worth.
 - **Losing**: if the hunted dies or is saved while the lord is out, by whatever, the lord has what he wanted and is gone. If the player leaves the area or the game, or nobody has hit the lord for 3 minutes, he goes too, but stays owed (saved as `DRD_LORD_PPD`) and comes back, unhurt, after the next demon of that level. One lord is owed at a time, the greatest (demons x level).
 
-Rare essence (the Demon Essence, docs/forceweld.md) is made in `src/essence.c` (`essence_drop()`) and lies in his body. So does, much more rarely, an orb of one skill (docs/skillorbs.md).
+Rare essence (the Demon Essence, docs/forceweld.md) is made in `src/essence.c` (`essence_drop()`) and lies in his body. Orbs of one skill come from the bosses of random dungeons; from demon lords only with `new_dungeons 0` (docs/skillorbs.md).
 
 How long he takes and what he pays by level and length: `python tools/builds/exprate.py lords`.
 
