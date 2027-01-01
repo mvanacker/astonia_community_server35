@@ -276,3 +276,22 @@ const char *save_load_check(int version, struct save_blobs *b) {
 
     return NULL;
 }
+
+int save_open_area(int area) {
+    return area == CLOSED_AREA ? CLOSED_AREA_TO : area;
+}
+
+// Put a loaded character where he can stand. Nothing else of him changes, so
+// this needs no save version.
+void save_leave_closed(struct character *c, int was_in) {
+    if (was_in == CLOSED_AREA || c->tmpa == CLOSED_AREA) {
+        c->tmpa = CLOSED_AREA_TO;
+        c->tmpx = CLOSED_AREA_X;
+        c->tmpy = CLOSED_AREA_Y;
+    }
+    if (c->resta == CLOSED_AREA) {
+        c->resta = CLOSED_AREA_TO;
+        c->restx = CLOSED_AREA_X;
+        c->resty = CLOSED_AREA_Y;
+    }
+}

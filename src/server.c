@@ -317,9 +317,6 @@ int main(int argc, char *args[]) {
         maxitem = 1024 * 40;
         maxchars = 512;
         break; // grimroot mines
-    case 33:
-        maxchars = 1600;
-        break; // long tunnel
     case 34:
         maxchars = 1280;
         break;

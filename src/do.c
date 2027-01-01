@@ -792,11 +792,6 @@ int do_heal(int cn, int co) {
         return 0;
     }
 
-    if ((ch[cn].flags & CF_PLAYER) && areaID == 33) {
-        error = ERR_UNKNOWN_SPELL;
-        return 0;
-    }
-
     str = spellpower(cn, V_HEAL) * POWERSCALE; // strength is spell strength
     str = min(str, ch[cn].mana); // but only with as much mana as we have left
 
@@ -1092,11 +1087,6 @@ int do_magicshield(int cn) {
         error = ERR_MANA_LOW;
         return 0;
     } // no magic shield with less than one point
-
-    if ((ch[cn].flags & CF_PLAYER) && areaID == 33) {
-        error = ERR_UNKNOWN_SPELL;
-        return 0;
-    }
 
     str = ch[cn].value[0][V_MAGICSHIELD] * POWERSCALE;
     str = min(str, ch[cn].mana);

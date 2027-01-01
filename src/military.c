@@ -224,15 +224,15 @@ static void offer_mission(int cn, int co, struct military_ppd *ppd, int type) {
         ppd->pick_depth = mission_depth_clamp(ppd->pick_depth ? ppd->pick_depth : ch[co].level / 10 * 10, ch[co].level);
         per = silver_per(ppd);
         list_lengths(buf, ASIZE(buf), per, 0);
-        say(cn, "I need silver, %s, dug by yourself in the level %d part of the Mine, and you may keep it. I pay the same for every unit: %d experience and %d military points for %d. Tell me \260c4how much\260c0 you will dig: %s. You may also ask for another \260c4level\260c0, or for \260c4demons\260c0.",
-            ch[co].name, ppd->pick_depth, 100 * ppd->pick_depth * MISSION_EXP_PERCENT / 100, MISSION_POINTS, 100 * per, buf);
+        say(cn, "I need silver, %s, dug by yourself in the level %d part of the Mine, and you may keep it. I pay the same for every unit: %d experience at your rank and %d military points for %d. Tell me \260c4how much\260c0 you will dig: %s. You may also ask for another \260c4level\260c0, or for \260c4demons\260c0.",
+            ch[co].name, ppd->pick_depth, mission_exp_for(ppd->pick_depth, ppd->military_pts), mission_points_for(ppd->pick_depth), 100 * per, buf);
         return;
     }
 
     ppd->pick_level = mission_clamp(ppd->pick_level ? ppd->pick_level : ch[co].level, ch[co].level);
     list_lengths(buf, ASIZE(buf), 1, 0);
-    say(cn, "I need demons slain in the Pentagram Quest, %s, and I pay the same for every one of them: %d experience for a level %d demon, and %d military points for a hundred. Tell me \260c4how many\260c0 you will take on: %s. You may also ask for demons of another \260c4level\260c0, or for \260c4silver\260c0 to dig.",
-        ch[co].name, ppd->pick_level * MISSION_EXP_PERCENT / 100, ppd->pick_level, MISSION_POINTS, buf);
+    say(cn, "I need demons slain in the Pentagram Quest, %s, and I pay the same for every one of them: %d experience for a level %d demon at your rank, and %d military points for a hundred. Tell me \260c4how many\260c0 you will take on: %s. You may also ask for demons of another \260c4level\260c0, or for \260c4silver\260c0 to dig.",
+        ch[co].name, mission_exp_for(ppd->pick_level, ppd->military_pts) / 100, ppd->pick_level, mission_points_for(ppd->pick_level), buf);
 }
 
 // The same list with a choice for each.
@@ -289,7 +289,7 @@ static void take_mission(int cn, int co, struct military_ppd *ppd, int type, int
     ppd->mis.type = type;
     ppd->mis.level = type == MISSION_DIG ? ppd->pick_depth : ppd->pick_level;
     ppd->mis.per = type == MISSION_DIG ? silver_per(ppd) : 1;
-    ppd->mis.points = MISSION_POINTS;
+    ppd->mis.points = mission_points_for(ppd->mis.level);
     ppd->mis.started = realtime;
     ppd->offered = 0;
 
@@ -309,7 +309,7 @@ static void pay_mission(int cn, int co, struct military_ppd *ppd) {
         return;
     }
 
-    mission_pay(&mis, ch[co].prof[P_MERCENARY], &ppd->rest, &r);
+    mission_pay(&mis, ppd->military_pts, ch[co].prof[P_MERCENARY], &ppd->rest, &r);
 
     tel("mission", "id=%d lvl=%d type=%s demon=%d done=%d count=%d secs=%d exp=%d pts=%d pay=%d",
         ch[co].ID, ch[co].level, is_dig(&mis) ? "silver" : "demons", mis.level, mis.done, mis.count, mis.started ? realtime - mis.started : -1, r.exp, r.points, r.pay);

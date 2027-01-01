@@ -227,7 +227,7 @@ def hunt(team, level, plan, hours, seed):
         for g, _ in groups:
             r['groups'] += 1
             r['kills'] += len(g)
-            if mission and g[0]['level'] == mission: r['exp_mission'] += mission  # one member's: killshare_mission
+            if mission and g[0]['level'] == mission: r['exp_mission'] += x.mission_exp(mission, x.normal_rank(level))  # one member's: killshare_mission
         return True
 
     low = dm.demons(1)[pent * 2]['level']

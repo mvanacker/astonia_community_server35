@@ -66,10 +66,7 @@ sleep 0.2
 sleep 0.2
 ./server35 -a 30 -d # Clan Spawners
 sleep 0.2
-#31-32 empty
-./server35 -a 33 -d # Long Tunnels
-sleep 0.2
-#34-35 empty
+#31-35 empty (33 was the Long Tunnel)
 ./server35 -a 36 -d # Caligar
 sleep 0.2
 ./server35 -a 37 -d # Arkhata

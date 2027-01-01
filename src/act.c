@@ -79,13 +79,13 @@ static int act_idle(int cn) {
     if (ticker > ch[cn].regen_ticker + REGEN_TIME && (!(map[m].flags & MF_NOREGEN) || !(ch[cn].flags & CF_PLAYER))) {
 
         if (ch[cn].driver == CDR_CLANVAULT) {
-            if (ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE && areaID != 33) {
+            if (ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE) {
                 ch[cn].hp = min(ch[cn].value[0][V_HP] * POWERSCALE, ch[cn].hp + ch[cn].act1 / 2);
                 ch[cn].flags |= CF_SMALLUPDATE;
             }
         } else {
             // Astonia 4: players get hp and mana from regen_tick(), walking too
-            if (!(ch[cn].flags & CF_PLAYER) && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE && areaID != 33) {
+            if (!(ch[cn].flags & CF_PLAYER) && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE) {
                 if (!(val = ch[cn].value[0][V_REGENERATE])) val = 7;
                 ch[cn].hp = min(ch[cn].value[0][V_HP] * POWERSCALE, ch[cn].hp + ch[cn].act1 * val * 15);
                 ch[cn].flags |= CF_SMALLUPDATE;
@@ -1582,7 +1582,6 @@ void regenerate(int cn) {
     diff = (ticker - ch[cn].last_regen) / TICKS;
 
     if (diff > 0 && (!(map[m].flags & MF_NOREGEN) || !(ch[cn].flags & CF_PLAYER))) {
-        if (areaID == 33) ch[cn].lifeshield = 0;
         ch[cn].last_regen += diff * TICKS;
     }
 

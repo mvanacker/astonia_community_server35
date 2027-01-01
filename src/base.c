@@ -431,7 +431,7 @@ void potion_driver(int in, int cn) {
     if (!cn) return; // always make sure its not an automatic call if you don't handle it
     if (!it[in].carried) return;
 
-    if (areaID == 33 || areaID == 13) { // long tunnel: no potions!
+    if (areaID == 13) { // clan halls: no potions!
         log_char(cn, LOG_SYSTEM, 0, "You sense that the potion would not work.");
         return;
     }
@@ -2675,7 +2675,7 @@ void special_potion(int in, int cn) {
         return;
     }
 
-    if (areaID == 33 || areaID == 13) { // long tunnel: no potions!
+    if (areaID == 13) { // clan halls: no potions!
         log_char(cn, LOG_SYSTEM, 0, "You sense that the potion would not work.");
         return;
     }
@@ -4036,8 +4036,10 @@ void sign(int in, int cn) {
 
     switch (nr) {
     case 0:
-        log_char(cn, LOG_SYSTEM, 0, "Welcome to Long Tunnels");
-        log_char(cn, LOG_SYSTEM, 0, "\260c3No potions can be consumed and hitpoints can not be healed here. Mages will have no magic shield. Level 10 or better!\260c0");
+        log_char(cn, LOG_SYSTEM, 0, "The Long Tunnel. Closed by order of the Imperial Army. The creepers dug too much, and the roof came down on them. There is nothing left to fight for down there. Clara");
+        break;
+    case 1:
+        log_char(cn, LOG_SYSTEM, 0, "A few steps down the shaft is choked with broken rock and wet clay. Nobody will get through here again.");
         break;
     }
 }

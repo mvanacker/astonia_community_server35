@@ -319,7 +319,7 @@ if ! "$out/preconnect_test"; then
 fi
 echo "PASS area pre-connect"
 
-$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mission_test" tests/unit/mission_test.c src/mission.c
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mission_test" tests/unit/mission_test.c src/mission.c -lm
 if ! "$out/mission_test"; then
     echo "FAIL governor missions"
     exit 1

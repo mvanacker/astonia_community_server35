@@ -272,7 +272,7 @@ int death_loss(int level, int exp, int exp_used) {
 // Minutes a normal player with typical gear needs to earn that much alone, for the telemetry: dense pentagrams and
 // missions, from tools/builds/exprate.py (the "dense" of exprate.json)
 double death_minutes(int level, int loss) {
-    static const int per_hour[] = {16800, 16800, 27800, 39300, 51500, 69400, 75100, 92800, 100000, 84400, 39700}; // at level 0, 10, 20...
+    static const int per_hour[] = {16800, 16800, 30100, 46100, 68700, 105900, 143700, 201500, 265500, 289800, 258000}; // at level 0, 10, 20...
     int n = max(level, 0) / 10, last = sizeof(per_hour) / sizeof(per_hour[0]) - 1;
     double exp;
 
