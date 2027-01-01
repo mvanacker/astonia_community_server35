@@ -6,6 +6,7 @@
     python exprate.py one --class warrior --level 50 --style normal [--gear max] [--set walk=2 ...]
     python exprate.py sweep --level 50    # which assumption moves the result most
     python exprate.py lords               # the demon lord after a mission: how long he takes and what he pays
+    python exprate.py orbs                # hours of penting for an orb of one skill from the lords
     python exprate.py lordhits            # what his marked attacks cost against his blows, and the fight with and without them
     python exprate.py regen               # 3.5's regeneration, standing, against Astonia 4's, out of combat
     python exprate.py kinds               # 3.5's pentagrams against dense ones, the groups of src/demonkind.c
@@ -754,6 +755,46 @@ def lords(data, style, gear, runs=8):
         table(['level', 'class', 'demons', '50', '100', '200', '400'], rows)
 
 
+ORB_BASE, ORB_LEVEL, ORB_BELOW, ORB_PARTS = 1800, 9, 2, 10000000  # mission.h LORD_ORB_*
+
+
+def orb_chance(count, demon, level):
+    """mission.c mission_lord_orb"""
+    return count * (ORB_BASE + ORB_LEVEL * demon) * max(0, 100 - max(0, level - demon) * ORB_BELOW) / 100 / ORB_PARTS
+
+
+def orbs(data, runs=8):
+    """Hours of penting in dense pents with missions of 400 for one orb of one skill (skillorb.c), the lords' time included: where the
+    players of exprate.json go, and somebody in the best gear who hunts 10 levels below himself, which would be farming."""
+    def hours(cls, level, style, gear, kind, pent):
+        build = BUILDS[f'{cls} {level} {gear} {kind}']
+        v = [simulate(cls, build, level, pent, style, missions='linear', seed=x, moving='short', kinds=True) for x in range(1, runs + 1)]
+        mis, demon, sec = sum(r['missions'] for r in v) / runs, mission_demon(level, pent), 0
+        if not mis: return None
+        for seed in range(runs):
+            rng = random.Random(seed)
+            p = Player(cls, dict({'offense': 0, 'speed': 0}, **build), rng)
+            p.potion = ASSUME['potion'][0]
+            sec += lord_fight(p, 400, demon, rng, LORD_DODGE[style], True)[0] / runs
+        return demon, mis * 400, sec, (1 + mis * sec / 3600) / (mis * orb_chance(400, demon, level))
+
+    rows, mean = [], {}
+    for x in data:
+        r = x['r'] and x['r']['dense']
+        if x['gear'] != 'typical' or not r or x['level'] not in (10, 20, 40, 60, 80, 100): continue
+        h = hours(x['cls'], x['level'], x['style'], 'typical', r['kind'], r['pent'])
+        if not h: continue  # he hunts where the governor has no missions for him
+        mean.setdefault(x['level'], []).append(h[3])
+        low, farm = [p for p in pm.levels() if mission_demon(x['level'], p) and demon_levels(p)[1] <= max(x['level'] - 9, 12)], []
+        for kind in STYLES[x['style']]['kinds']:
+            if low and BUILDS.get(f"{x['cls']} {x['level']} max {kind}"): farm.append(hours(x['cls'], x['level'], x['style'], 'max', kind, low[-1]))
+        best_farm = min(filter(None, farm), key=lambda f: f[3], default=None)
+        rows.append([x['level'], x['cls'], x['style'], h[0], f'{h[1]:.0f}', f'{h[2]:.0f} s', f'1 in {1 / orb_chance(400, h[0], x["level"]):.0f}', f'{h[3]:.0f}'] +
+                    ([best_farm[0], f'{best_farm[1]:.0f}', f'{best_farm[3]:.0f}'] if best_farm else ['-'] * 3))
+    table('level|class|style|demon|mission demons/h|lord after 400|has an orb|hours per orb|farming: demon|per h|hours'.split('|'), rows)
+    print('Average of the players above: ' + ', '.join(f'level {n}: {sum(v) / len(v):.0f} h' for n, v in mean.items()))
+
+
 def lord_hits(style, gear, runs=40):
     """Dense pents, a lord of your own level and one 5 above: what his blows cost a second, what one marked attack costs, as a share of
     your life (hp and Magic Shield), then the fight after 100 and 400 demons without (lord_attacks=0) and with marked attacks."""
@@ -902,7 +943,7 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'lordhits', 'pulse', 'stones'))
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'orbs', 'lordhits', 'pulse', 'stones'))
     ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
     ap.add_argument('--level', type=int, choices=(8,) + LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
@@ -916,6 +957,7 @@ def main():
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
     elif a.cmd == 'lords': lords(json.load(open(a.file)), a.style, a.gear)
+    elif a.cmd == 'orbs': orbs(json.load(open(a.file)))
     elif a.cmd == 'lordhits': lord_hits(a.style, a.gear)
     elif a.cmd == 'regen': compare([a.level] if a.level else (10, 25, 50, 70, 90), a.style, a.gear)
     elif a.cmd == 'pulse': compare_pulse([a.level] if a.level else (8,) + LEVELS[:-2], a.style, a.gear)

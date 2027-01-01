@@ -91,7 +91,6 @@ int check_dlight(int x, int y);
 void give_military_pts_no_npc(int co, int pts, int exps);
 int give_char_item(int cn, int in);
 const char *Sirname(int cn);
-int create_orb(void);
 int take_money(int cn, int val); // a fee
 int take_money_for(int cn, int val, enum econ_source src);
 int fireball_damage(int cn, int co, int str);
@@ -118,7 +117,6 @@ void lollipop_bg(int cnID, int coID);
 void player_use_potion(int cn);
 void player_use_recall(int cn);
 int level2maxitem(int level);
-int create_orb2(int what);
 void shutdown_warn(void);
 int check_levelup(int cn);
 int check_can_wear_item(int cn);

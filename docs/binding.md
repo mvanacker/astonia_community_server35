@@ -5,6 +5,7 @@ Whoever enhances an item binds it to his account. All characters of the account 
 ## When an item becomes bound
 
 - With an orb (`enchant_item()` in base.c). The first use on an unbound item only says what will happen; the player has to use the orb again within 30 seconds. An item that is bound already is enhanced at once.
+- With an orb of one skill (docs/skillorbs.md), which shows the finished item first.
 - With a force weld, at the smith or a shrine (docs/forceweld.md).
 - Silver and gold do not bind: they repair, and add at most 20% that wears off again.
 

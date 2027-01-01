@@ -1762,18 +1762,6 @@ int give_char_item(int cn, int in) {
     return 1;
 }
 
-int create_orb(void) {
-    btrace("no more orbs!");
-
-    return 0;
-}
-
-int create_orb2(int what) {
-    btrace("no more orbs!");
-
-    return 0;
-}
-
 int take_money_for(int cn, int val, enum econ_source src) {
     if (ch[cn].gold < val) return 0;
     ch[cn].gold -= val;

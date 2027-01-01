@@ -43,6 +43,8 @@
 #include "telemetry.h"
 #include "econ.h"
 #include "essence.h"
+#include "rareluck.h"
+#include "skillorb.h"
 
 #define LORD_COMES (TICKS * 5) // after the last demon
 #define LORD_FIRST (TICKS * 3) // his first marked attack, after he came
@@ -471,7 +473,7 @@ void missionlord_died(int cn, int co) {
     struct military_ppd *ppd;
     struct mission_reward r;
     char money[80] = "";
-    int owner, essence;
+    int owner, essence, orb = 0;
 
     if (!dat || !co || !still_there(dat->cn, dat->ID)) return;
     owner = dat->cn;
@@ -498,10 +500,13 @@ void missionlord_died(int cn, int co) {
 
     add_stones(cn, mission_lord_stones(dat->count));
     essence = RANDOM(1000) < mission_lord_essence(dat->count) && essence_drop(cn, owner, 1);
+    // one roll for the lord, with the luck of the one he hunted
+    if (rare_roll(owner, RARE_SKILLORB, mission_lord_orb(dat->count, ch[cn].level, ch[owner].level), LORD_ORB_PARTS) && (orb = skillorb_drop(cn, owner)))
+        log_char(owner, LOG_SYSTEM, 0, "\260c3Something glows in his remains: an %s!", it[orb].name);
 
-    tel("lord", "what=slain id=%d lvl=%d demon=%d count=%d secs=%d exp=%d pts=%d pay=%d stones=%d essence=%d hits=%d misses=%d party=%d",
+    tel("lord", "what=slain id=%d lvl=%d demon=%d count=%d secs=%d exp=%d pts=%d pay=%d stones=%d essence=%d orb=%d hits=%d misses=%d party=%d",
         ch[owner].ID, ch[owner].level, ch[cn].level, dat->count, (ticker - dat->came) / TICKS, r.exp, r.points, r.pay,
-        mission_lord_stones(dat->count), essence, dat->hits, dat->misses, party_id(owner) ? 1 : 0);
+        mission_lord_stones(dat->count), essence, orb ? 1 : 0, dat->hits, dat->misses, party_id(owner) ? 1 : 0);
     dlog(owner, 0, "slew the lord of a mission for %d level %d demons, %d exp, %d military pts, %d silver", dat->count, ch[cn].level, r.exp, r.points, r.pay);
 
     give_exp_bonus(owner, r.exp);

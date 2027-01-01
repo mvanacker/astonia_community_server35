@@ -21,7 +21,8 @@
 #define RARE_ARMORS 3
 #define RARE_ANYSLOT (RARE_ARMOR + RARE_ARMORS) // dense pents' magic items of any slot, tier 1 to 10
 #define RARE_TIERS 10
-#define RARE_TRACKS (RARE_ANYSLOT + RARE_TIERS)
+#define RARE_SKILLORB (RARE_ANYSLOT + RARE_TIERS) // orbs of one skill, from demon lords
+#define RARE_TRACKS (RARE_SKILLORB + 1)
 
 struct rareluck_ppd {
     struct luck_track track[RARE_TRACKS];

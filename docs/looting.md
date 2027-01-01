@@ -71,7 +71,7 @@ Who shares: the killer, and the members of his party who get exp for the kill (`
 | Ore of golems | one for each, with the percentage below of the units |
 | Quest items that are rolled (skulls, parchments, contraband) | rolled once at the usual chance, and then everybody gets one |
 | Money | rolled once, each gets the percentage below of it |
-| The demon lord of a mission | the body is the hunted's and his party's, whoever lands the last hit: all the stones for each, the essence for the hunted alone |
+| The demon lord of a mission | the body is the hunted's and his party's, whoever lands the last hit: all the stones for each, the essence and an orb of one skill (docs/skillorbs.md) for the hunted alone |
 | Dense pents (docs/pentagram_quest.md) | the first demon of a group carries what one demon would, so the others roll for it alone; the other demons give nobody anything. Magic items of any slot and demon armor at their own odds, times the percentage below |
 | Anything the monster came by some other way | exists once, and is the killer's |
 
