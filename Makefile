@@ -44,7 +44,6 @@ runtime/25/warped.dll \
 runtime/26/below_aston2.dll \
 runtime/29/brannington.dll \
 runtime/28/bran_forest.dll \
-runtime/33/tunnel.dll \
 runtime/36/caligar.dll \
 runtime/37/arkhata.dll 
 
@@ -349,11 +348,6 @@ runtime/29/brannington.dll:	.dllobj/brannington.o
 	@mkdir -p runtime/29
 	$(CC) $(DDFLAGS) -o brannington.tmp .dllobj/brannington.o
 	@mv brannington.tmp runtime/29/brannington.dll
-
-runtime/33/tunnel.dll: 	.dllobj/tunnel.o
-	@mkdir -p runtime/33
-	$(CC) $(DDFLAGS) -o tunnel.tmp .dllobj/tunnel.o
-	@mv tunnel.tmp runtime/33/tunnel.dll
 
 runtime/36/caligar.dll: 	.dllobj/caligar.o
 	@mkdir -p runtime/36

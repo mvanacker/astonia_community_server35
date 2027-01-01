@@ -248,3 +248,13 @@ Checked for the story books: no diary in src/book.c has a later date than day 17
 **Arkhata: the clerk in the fortress**, after "Thou hast failed me", so that the quest can be tried again (src/arkhata.c)
 
 > But the next transport leaves in two days, and the notes for that one are gone as well.
+
+**Swamp: the sign in the hut of Clara's camp**, where the Long Tunnel began (src/base.c, docs/long_tunnel.md)
+
+> The Long Tunnel. Closed by order of the Imperial Army. The creepers dug too much, and the roof came down on them. There is nothing left to fight for down there. Clara
+
+- Checked against: Clara commands the camp for the Governor (src/swamp.c), the tunnel's monsters were called Tunnel Creepers (retired/long_tunnel/tunnel.chr)
+
+**Swamp: the shaft beside it** (src/base.c)
+
+> A few steps down the shaft is choked with broken rock and wet clay. Nobody will get through here again.

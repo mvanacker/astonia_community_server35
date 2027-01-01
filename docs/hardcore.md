@@ -34,13 +34,13 @@ Normal player, typical gear, alone, dense pentagrams and missions, from `python 
 | Level | Normal loss | Exp/h | One death | Hardcore loss | Of all exp | Exp/h with the bonus | One death | Faster by | Pays off if he dies less than once in |
 |---|---|---|---|---|---|---|---|---|---|
 | 10 | 800 | 16,800 | 3 min | 9,999 | 100% | 20,700 | 29 min | 23% | 2.4 h |
-| 25 | 5,000 | 37,100 | 8 min | 125,000 | 32% | 44,700 | 2.8 h | 21% | 16 h |
-| 50 | 20,000 | 69,400 | 17 min | 500,000 | 8% | 84,100 | 5.9 h | 21% | 33 h |
-| 75 | 33,600 | 96,400 | 21 min | 840,000 | 2.7% | 116,300 | 7.2 h | 21% | 40 h |
-| 100 | 33,600 | 39,700 | 51 min | 840,000 | 0.8% | 39,700 | 21 h | 0% | never |
+| 25 | 5,000 | 41,900 | 7 min | 125,000 | 32% | 49,500 | 2.5 h | 18% | 16 h |
+| 50 | 20,000 | 105,900 | 11 min | 500,000 | 8% | 120,700 | 4.1 h | 14% | 33 h |
+| 75 | 33,600 | 233,500 | 9 min | 840,000 | 2.7% | 250,100 | 3.4 h | 7% | 49 h |
+| 100 | 33,600 | 258,000 | 8 min | 840,000 | 0.8% | 258,000 | 3.3 h | 0% | never |
 
 - All modelled, nothing measured. 75 is the mean of 70 and 80.
-- The 4, 7, 9 and 21 hours the decision was made with, which the game also tells players, are without the bonus.
+- The decision was made with 4, 7, 9 and 21 hours for a death, before missions paid by rank (docs/missions.md). Now it is 3 to 5 hours, and that is what the game tells players, without the bonus.
 - At 100 the model's best way alone is missions with demons too low to give kill exp, so the bonus is worth nothing there. In a party, or wherever he kills demons within 10 levels, it is.
 - The last column leaves saves out: a normal character has up to three, so many of his deaths cost nothing.
 

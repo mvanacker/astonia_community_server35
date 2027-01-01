@@ -87,7 +87,7 @@ static void test_missions(void) {
     number("demon level", m->mis.level, 40);
     done = m->mis;
     done.done = done.count;
-    mission_pay(&done, 0, &rest, &r);
+    mission_pay(&done, 0, 0, &rest, &r);
     number("pays the exp he was promised", r.exp, 6000);
     number("and the points", r.points, 10);
 
@@ -95,7 +95,7 @@ static void test_missions(void) {
     m = migrated("version 1, solved but not handed in", &b);
     number("is solved", mission_solved(&m->mis), 1);
     memset(&rest, 0, sizeof(rest));
-    mission_pay(&m->mis, 0, &rest, &r);
+    mission_pay(&m->mis, 0, 0, &rest, &r);
     number("exp of a short insane one", r.exp, 4725);
     number("points of a short insane one", r.points, 13);
 
@@ -119,7 +119,7 @@ static void test_missions(void) {
     number("silver from every part still counts", mission_dig(&done, 10, 400) + mission_dig(&done, 80, 600), 1000);
     number("then it is solved", mission_solved(&done), 1);
     memset(&rest, 0, sizeof(rest));
-    mission_pay(&done, 0, &rest, &r);
+    mission_pay(&done, 0, 0, &rest, &r);
     number("at least the exp he was promised, 1 per unit", r.exp >= 6000, 1);
     number("and the points he was promised", r.points, 10);
 
@@ -127,7 +127,7 @@ static void test_missions(void) {
     m = migrated("version 1, solved silver mission", &b);
     number("is solved", mission_solved(&m->mis), 1);
     memset(&rest, 0, sizeof(rest));
-    mission_pay(&m->mis, 0, &rest, &r);
+    mission_pay(&m->mis, 0, 0, &rest, &r);
     number("and pays its point", r.points, 1);
 
     b = v1_save(5, 40000, 0, 25, 40800, 0); // the largest there could be, level 102
@@ -397,11 +397,41 @@ static void test_earrings(int version) {
     expect("capes, cut off", save_load_check(version, &b), "cut off");
 }
 
+// ----- the Long Tunnel, area 33, is closed -----
+
+static void test_closed_area(void) {
+    static struct character c, was;
+
+    number("the tunnel's players belong to the swamp", save_open_area(33), 15);
+    number("others stay where they are", save_open_area(3) == 3 && save_open_area(15) == 15 && save_open_area(0) == 0, 1);
+
+    c.tmpa = 33, c.tmpx = 17, c.tmpy = 124, c.resta = 3, c.restx = 167, c.resty = 188, c.exp = 4711;
+    save_leave_closed(&c, 33);
+    number("saved in the tunnel: in the hut of the swamp", c.tmpa == 15 && c.tmpx == 225 && c.tmpy == 61, 1);
+    number("his rest point stays", c.resta == 3 && c.restx == 167 && c.resty == 188, 1);
+    number("and his exp", c.exp, 4711);
+
+    c.tmpa = 3, c.tmpx = 17, c.tmpy = 124; // his row and his blob disagree after a crash
+    save_leave_closed(&c, 33);
+    number("crashed in the tunnel", c.tmpa == 15 && c.tmpx == 225 && c.tmpy == 61, 1);
+
+    c.tmpa = 1, c.tmpx = 126, c.tmpy = 179, c.resta = 33, c.restx = c.resty = 250;
+    save_leave_closed(&c, 1);
+    number("a rest point in the tunnel moves", c.resta == 15 && c.restx == 225 && c.resty == 61, 1);
+    number("but not the character", c.tmpa == 1 && c.tmpx == 126 && c.tmpy == 179, 1);
+
+    was = c;
+    save_leave_closed(&c, 1);
+    number("nobody else changes", memcmp(&was, &c, sizeof(c)), 0);
+}
+
 int main(void) {
     static struct character c;
     static unsigned char itm[SAVE_ITEM_SIZE * (INVENTORYSIZE + 1)];
     unsigned long long newflags = CF_WARRIOR | CF_MALE;
     struct save_blobs b;
+
+    test_closed_area();
 
     // a new character as create_character writes it: flags only
     b = (struct save_blobs){(unsigned char *)&newflags, sizeof(newflags), itm, 8, itm, 24};

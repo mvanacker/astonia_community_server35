@@ -659,7 +659,6 @@ static int add_char(struct ch_temp *cht) {
         strcmp(cht->ch.name, "Newbie") &&
         strcmp(cht->ch.name, "Dark Skeleton") &&
         strcmp(cht->ch.name, "Hrus-tak-lan") &&
-        strcmp(cht->ch.name, "Tunnel Creeper") &&
         strcmp(cht->ch.name, "Clanvault"))
         elog("char %s is not immortal and not balanced", cht->ch.name);
 

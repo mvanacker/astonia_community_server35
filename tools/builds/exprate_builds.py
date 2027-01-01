@@ -1,7 +1,7 @@
 """Reasonable pent builds for exprate.py, found once with the solver and kept in pent_builds.json.
 
     python exprate_builds.py            # all, about 30 minutes on one core
-    python exprate_builds.py mage [50]  # one class (and level)
+    python exprate_builds.py mage [50]  # one class (and level); seyan for the fighting Seyan'Du
     python exprate_builds.py missing    # only those that are not in the file
 
 Every build is offense and defense (warrior) or Fire and Magic Shield (mage) kept level, with these floors:
@@ -10,6 +10,7 @@ that stops the spells of a demon some levels below, at or above his own ('bold':
 'bolt': a mage with Lightning in place of Fire and Duration 1.5 x level.
 'flash-' and 'flash': the same with so much Lightning that his Flash weakens a group for Pulse, and Duration at his level, from level 75 on.
 'pulse': a mage whose Pulse finishes a big demon of his level at 36% of its life, 'pulse-' a small one and 'pulse+' a big one at 72%.
+'seyan': a Seyan'Du who fights as the warrior does, without Rage, typical gear only.
 A warrior also tries his weapon skill at the next ten, for the next weapon, and keeps what hurts a demon of his level more."""
 
 import json
@@ -48,13 +49,13 @@ def find(cls, level, gear, kind, seconds, bold=None):
     if kind.split()[0] in PULSE: floors.append(s.terms('pulse', min(need_pulse(level, *PULSE[kind.split()[0]]), int(bold['fire'] * 0.95) if bold else 999)))
     if kind.split()[0] in FLASH:
         floors += [s.terms('pulse', min(need_pulse(level, *FLASH[kind.split()[0]][0]), int(bold['fire'] * 0.95))), s.terms('lightning', int(bold['fire'] * float(kind.split()[1]))), s.terms('duration', level)]
-    if cls == 'warrior': floors += [s.terms('surround', level * 3 // 2)] + ([s.terms('rage', RAGE[level])] if level in RAGE else [])
+    if cls != 'mage': floors += [s.terms('surround', level * 3 // 2)] + ([s.terms('rage', RAGE[level])] if level in RAGE and cls == 'warrior' else [])
     else: floors += [s.terms('mana', max(25, min(100, level * 3 // 2))), s.terms('meditate', min(90, level))] + ([s.terms('duration', min(150, level * 3 // 2))] if bolt else [])
-    goal = 'offense,defense' if cls == 'warrior' else 'lightning,magicshield' if bolt else 'fire,magicshield'
+    goal = 'offense,defense' if cls != 'mage' else 'lightning,magicshield' if bolt else 'fire,magicshield'
     if kind.endswith('tough'): goal, floors = 'immunity', floors + [s.terms(t, int(bold[t] * TOUGH)) for t in goal.split(',')]
     b = builds.solve(s, s.goals(goal), floors, seconds=seconds)
     skill = c.V[s.weapon]
-    if b and cls == 'warrior' and b.r[skill] < 90:
+    if b and cls != 'mage' and b.r[skill] < 90:
         foe = min(demons.demons().values(), key=lambda d: abs(d['level'] - level))
         pain = lambda x: combat.melee_dps({n: x.f[c.V[n]] for n in ('offense', 'weapon', 'speed')}, foe)  # in full, as in dense pents
         x = builds.solve(s, s.goals(goal), floors, seconds=seconds, raised={skill: (b.r[skill] // 10 + 1) * 10})
@@ -65,9 +66,9 @@ def find(cls, level, gear, kind, seconds, bold=None):
 def main():
     out = json.load(open(FILE)) if os.path.exists(FILE) else {}
     for level in LEVELS:
-        for cls in ('warrior', 'mage'):
+        for cls in ('warrior', 'mage', 'seyan'):
             if sys.argv[1:] not in ([], ['missing'], [cls], [cls, str(level)]): continue
-            for gear in ('typical', 'max'):
+            for gear in ('typical',) if cls == 'seyan' else ('typical', 'max'):
                 kinds = list(SAFE) + ['tough'] * (level >= (60 if cls == 'mage' else 90)) + ['bolt', 'bolt safe-8', 'bolt tough'] * (cls == 'mage' and level >= 50) + [f'{p} {x}' for p in PULSE for x in ('safe-8', 'safe-4', 'safe', 'bold')] * (cls == 'mage') + ['pulse- tough'] * (cls == 'mage' and level >= 70)
                 if cls == 'mage' and level >= 75: kinds += [f'{f} {share} {x}' for f, (_, shares) in FLASH.items() for share in shares for x in ('safe-8', 'bold')]
                 for kind in kinds:

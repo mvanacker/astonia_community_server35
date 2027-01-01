@@ -12,6 +12,13 @@
  * so many units are worth one demon of the same level. Fractions that don't
  * make a whole one are kept for the next mission, never rounded away.
  *
+ * What a demon pays in exp grows with the army rank, as in Astonia 3, whose
+ * governor paid (rank + 5)^4 / 16 for a point's worth of work. He also chose
+ * the demons, of level 5 x rank + 5. Here the player does, so a rank counts
+ * only as far as it goes with the demons: nobody gets more for weak ones
+ * than the soldier they were meant for. And nobody gets less than the
+ * demon's level, whatever his rank. See docs/missions.md.
+ *
  * On top of that comes the demon lord who hunts whoever finished a mission
  * against demons (missionlord.c). He pays a share of what the mission pays,
  * and the share grows with its length and with how far the demons are above
@@ -29,8 +36,10 @@
 #define MISSION_ABOVE 10 // and at most this far above
 #define MISSION_MIN_LEVEL 7 // the weakest demons in the pentagram areas
 #define MISSION_MAX_LEVEL 102 // the strongest
-#define MISSION_EXP_PERCENT 100 // exp per demon, percent of its level
-#define MISSION_POINTS 8 // military points per 100 demons (3.5: 7 to 13 per 75 to 200 demons)
+#define MISSION_EXP_PERCENT 100 // exp per demon, percent of its level, at the least
+#define MISSION_EXP_WORTH 16 // and by rank what so many of Astonia 3's points paid, per 100 demons; tools/builds/exprate.py missions
+#define MISSION_POINTS_MIN 8 // military points per 100 demons: this (3.5: 7 to 13 per 75 to 200 demons),
+#define MISSION_POINTS_DIV 3 //   or the demons' level through this, so that missions alone keep a rank that goes with the level
 #define MISSION_PAY_BASE 75 // Mercenary: (demon level + this) * skill / 30 silver per demon
 #define MISSION_PAY_DIV 30 //   (3.5: level / 5 per demon + 2000 per mission, times skill / 6)
 
@@ -38,14 +47,14 @@
 // golems of level 10, 20 .. 80. Set so that an hour of digging earns the
 // points of an hour of demon missions in dense pents: tools/builds/minerate.py. Each must
 // divide MISSION_PARTS (mission_test.c checks).
-#define MISSION_SILVER {1, 3, 5, 8, 9, 10, 12, 15}
+#define MISSION_SILVER {1, 3, 5, 6, 9, 10, 12, 12}
 #define MISSION_DEPTHS 8
 #define MISSION_PARTS 50400
 
 // the demon lord at the end; tools/builds/exprate.py lords has what an hour of fighting him pays
 #define LORD_HEALTH 3 // he has the health of so many of 3.5's demons per 100 of the mission
 #define LORD_HEALTH_DENSE 8 // and in dense pents (demonkind.h), where he has no armor and weapons count in full
-#define LORD_EXP_DENSE 250 // percent of the exp below he pays there: an hour in dense pents pays so much more
+#define LORD_EXP_DENSE 250 // there he pays his share of at least so many percent of the demons' level, not MISSION_EXP_PERCENT
 #define LORD_SHARE 50 // pays so much of what the mission paid, in permille,
 #define LORD_SHARE_100 25 //   so much more per 100 demons of its length,
 #define LORD_SHARE_LEVEL 15 // and per level he is above the player
@@ -105,7 +114,10 @@ int mission_wants(const struct mission *m, int demon); // would a demon of this 
 int mission_kill(struct mission *m, int demon); // 1 if a demon of this level counted
 int mission_dig(struct mission *m, int depth, int amount); // units that counted
 int mission_solved(const struct mission *m);
-void mission_pay(const struct mission *m, int mercenary, struct mission_rest *rest, struct mission_reward *r);
+int mission_points_for(int demon); // military points per 100 demons
+int mission_exp_for(int demon, int have); // exp per 100 demons for somebody with so many military points
+// have: his military points before this is added to them
+void mission_pay(const struct mission *m, int have, int mercenary, struct mission_rest *rest, struct mission_reward *r);
 
 int mission_lord_health(int demon_hp, int count, int dense); // hp of the lord after count demons with demon_hp each
 int mission_lord_share(int count, int demon, int level); // permille of the mission's pay
@@ -115,7 +127,7 @@ int mission_lord_orb(int count, int demon, int level); // in LORD_ORB_PARTS
 int mission_lord_stones(int count);
 int mission_lord_rain(int demon);
 // Pay for the lord of a mission for count demons with points military points per 100.
-void mission_lord_pay(int count, int demon, int points, int level, int mercenary, int dense, struct mission_rest *rest, struct mission_reward *r);
+void mission_lord_pay(int count, int demon, int points, int have, int level, int mercenary, int dense, struct mission_rest *rest, struct mission_reward *r);
 
 int mission_words(char word[][256], int cnt, int *count, int *level, int *type);
 
