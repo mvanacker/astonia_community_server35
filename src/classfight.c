@@ -628,20 +628,112 @@ static void frost(int co, int str) {
     show(co, CLASS_SEES_CHILL, stacks, FROST_TIME, 0, 0);
 }
 
-static void frost_hit(int fn, int co) {
+static int frost_may(int cn, int co) {
+    return co && cn && co != cn && can_attack(cn, co) && !party_spares(cn, co);
+}
+
+static void frost_hit(int fn, int co, int percent) {
     int cn = ef[fn].cn, str = ef[fn].strength;
 
-    if (!co || !cn || co == cn || !can_attack(cn, co) || party_spares(cn, co)) return;
+    if (!frost_may(cn, co)) return;
 
     regen_fight(cn, co);
-    str = frost_damage(str, immunity_of(co), slowed(co)); // the slow of the hits before
+    str = frost_damage(str, immunity_of(co), slowed(co)) * percent / 100; // the slow of the hits before
     frost(co, ef[fn].strength);
     hurt(co, str, cn, 10, 60, 85);
 }
 
-// as ef_fireball(), but it hits one character and goes where walls let it
+// A bolt also chills whoever it passes. They get it when it has left them, or
+// at its end: until then it may still hit them itself, and nobody gets both.
+#define MAXAURA 64 // bolts in the air, those above it have none
+#define MAXCHILLED 32 // near one bolt
+
+static struct aura {
+    int fn, serial, until, cnt;
+    struct {
+        int cn, serial, done;
+    } who[MAXCHILLED];
+} auras[MAXAURA];
+
+static struct aura *aura_of(int fn) {
+    struct aura *a, *empty = NULL;
+
+    for (a = auras; a < auras + MAXAURA; a++) {
+        if (a->until >= ticker && a->fn == fn && a->serial == ef[fn].serial) return a;
+        if (a->until < ticker) empty = a;
+    }
+    if (!empty) return NULL;
+    empty->fn = fn;
+    empty->serial = ef[fn].serial;
+    empty->until = ef[fn].stop;
+    empty->cnt = 0;
+
+    return empty;
+}
+
+static void aura_near(struct aura *a, int cn, int co) {
+    int n;
+
+    if (!frost_may(cn, co) || !is_visible(cn, co)) return;
+    for (n = 0; n < a->cnt; n++) {
+        if (a->who[n].cn == co) return;
+    }
+    if (n == MAXCHILLED) return;
+    a->who[n].cn = co;
+    a->who[n].serial = ch[co].serial;
+    a->who[n].done = 0;
+    a->cnt++;
+}
+
+// the bolt is at x,y: remember who is near
+static void aura_passes(struct aura *a, int cn, int x, int y) {
+    int tx, ty, co, n = 0;
+
+    for (ty = max(1, y - FROST_AURA_RANGE); ty <= min(MAXMAP - 2, y + FROST_AURA_RANGE); ty++) {
+        for (tx = max(1, x - FROST_AURA_RANGE); tx <= min(MAXMAP - 2, x + FROST_AURA_RANGE); tx++) {
+            if (!(co = map[tx + ty * MAXMAP].ch) || lordbody_is(co) || !sees_tile(x, y, tx, ty, FROST_AURA_RANGE)) continue;
+            aura_near(a, cn, co);
+        }
+    }
+    while ((co = lordbody_next(&n))) {
+        if (lordbody_reached(co, x, y, FROST_AURA_RANGE)) aura_near(a, cn, co);
+    }
+}
+
+static int aura_left(int co, int x, int y) {
+    if (lordbody_is(co)) return !lordbody_reached(co, x, y, FROST_AURA_RANGE);
+    return max(abs(ch[co].x - x), abs(ch[co].y - y)) > FROST_AURA_RANGE;
+}
+
+// chills those whom the bolt at x,y has left, at its end all of them
+static void aura_chills(struct aura *a, int fn, int x, int y, int end) {
+    int n, co, cn = ef[fn].cn;
+
+    for (n = 0; n < a->cnt; n++) {
+        co = a->who[n].cn;
+        if (a->who[n].done || (!end && !aura_left(co, x, y))) continue;
+        a->who[n].done = 1;
+        if (ch[co].flags && ch[co].serial == a->who[n].serial && ch[cn].serial == ef[fn].sercn) frost_hit(fn, co, FROST_AURA);
+    }
+    if (end) a->until = 0;
+}
+
+// the bolt itself hits co. False if its aura has chilled him before
+static int aura_spares(struct aura *a, int co) {
+    int n;
+
+    for (n = 0; n < a->cnt; n++) {
+        if (a->who[n].cn != co) continue;
+        if (a->who[n].done) return 0;
+        a->who[n].done = 1;
+    }
+    return 1;
+}
+
+// as ef_fireball(), but it hits one character, chills those it passes and goes where walls let it
 void ef_frostbolt(int fn) {
-    int cn = ef[fn].cn, dx, dy, n, m, most, lord;
+    int cn = ef[fn].cn, dx, dy, n, m, most, lord, x, y, oldx, oldy, co;
+    struct aura *a;
 
     while (ef[fn].field_cnt) {
         ef[fn].field_cnt--;
@@ -652,23 +744,37 @@ void ef_frostbolt(int fn) {
     most = max(abs(dx), abs(dy));
 
     if (!cn || !ch[cn].flags || ch[cn].serial != ef[fn].sercn || ticker >= ef[fn].stop || !most) {
+        if (cn && ch[cn].flags && ticker == ef[fn].stop && (a = aura_of(fn))) aura_chills(a, fn, 0, 0, 1);
         remove_effect(fn);
         free_effect(fn);
         return;
     }
 
+    a = aura_of(fn);
+
     for (n = 0; n < 2; n++) { // half a tile at a time, to jump over nothing
+        oldx = ef[fn].x / 1024;
+        oldy = ef[fn].y / 1024;
         ef[fn].x += dx * 512 / most;
         ef[fn].y += dy * 512 / most;
         if (ef[fn].x < 1024 || ef[fn].x >= (MAXMAP - 1) * 1024 || ef[fn].y < 1024 || ef[fn].y >= (MAXMAP - 1) * 1024) {
+            if (a) aura_chills(a, fn, 0, 0, 1);
             remove_effect(fn);
             free_effect(fn);
             return;
         }
-        m = ef[fn].x / 1024 + ef[fn].y / 1024 * MAXMAP;
+        x = ef[fn].x / 1024;
+        y = ef[fn].y / 1024;
+        m = x + y * MAXMAP;
 
-        lord = lordbody_stops(cn, ef[fn].frx, ef[fn].fry, ef[fn].x / 1024, ef[fn].y / 1024);
-        if (!lord && (!fire_map_block(m) || map[m].ch == cn || ch[cn].tox + ch[cn].toy * MAXMAP == m)) continue;
+        lord = lordbody_stops(cn, ef[fn].frx, ef[fn].fry, x, y);
+        if (!lord && (!fire_map_block(m) || map[m].ch == cn || ch[cn].tox + ch[cn].toy * MAXMAP == m)) {
+            if (a && (x != oldx || y != oldy)) {
+                aura_passes(a, cn, x, y);
+                aura_chills(a, fn, x, y, 0);
+            }
+            continue;
+        }
         remove_effect(fn);
         if (map[m].ch && map[m].ch != cn) lord = 0; // somebody stands in front of him
         if (!lord && !map[m].ch) { // somebody on his way to this tile is hit too
@@ -676,15 +782,16 @@ void ef_frostbolt(int fn) {
             static const int o[8] = {1, -1, MAXMAP, -MAXMAP, MAXMAP + 1, MAXMAP - 1, -MAXMAP + 1, -MAXMAP - 1};
 
             for (d = 0; d < 8; d++) {
-                int co = map[m + o[d]].ch;
-
+                co = map[m + o[d]].ch;
                 if (co && ch[co].tox + ch[co].toy * MAXMAP == m) {
                     m += o[d];
                     break;
                 }
             }
         }
-        frost_hit(fn, lord ? lord : map[m].ch);
+        co = lord ? lord : map[m].ch;
+        if (!a || aura_spares(a, co)) frost_hit(fn, co, 100);
+        if (a) aura_chills(a, fn, x, y, 1);
         free_effect(fn);
         return;
     }

@@ -136,7 +136,7 @@ Which class skills a character chose and may choose (`docs/classes.md`). Nothing
 |---|---|---|
 | 1 | nobody can stun or freeze him | ticks: until then, 4 seconds after the present one ends |
 | 2 | slowed by Frostbolts | value: how many add up, 1 to 3; ticks: until it is over if no other hits |
-| 29 Freeze | gets ready to throw a Frostbolt, or threw it | number 0: gets ready, ticks: how long. Else the effect (`nr` in `SV_CEFFECT`) that is sent as a fireball |
+| 29 Freeze | gets ready to throw a Frostbolt, or threw it | number 0: gets ready, ticks: how long. Else the effect (`nr` in `SV_CEFFECT`) that is sent as a fireball. Its aura reaches 2 tiles around it on its way; whom it chills gets a 2 of his own |
 | 41 Whirlwind | turns once round | value: turns left with this one; ticks: how long it takes. Sent for each turn |
 | 42 Charge | gets ready to charge | ticks: then he stands beside the target; number: the target's character number |
 | 43 Battle Standard | is a standard, not a statue | value: tiles it reaches; ticks: how long it stands; number: 1 if it helps the one told. Once a second |

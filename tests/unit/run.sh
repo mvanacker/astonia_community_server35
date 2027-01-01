@@ -66,6 +66,15 @@ if ! "$out/lordbody_test"; then
 fi
 echo "PASS demon lords as targets of spells"
 
+sed -n '/^static int sees_tile(/,/^}/p; /^static int frost_may(/,/^void ef_frostbolt(/p' src/classfight.c | sed '$d' > "$out/frost_cut.inc"
+sed -n '/^void ef_frostbolt(/,/^}/p' src/classfight.c | grep . >> "$out/frost_cut.inc" || { echo "FAIL no ef_frostbolt() in src/classfight.c" >&2; exit 1; }
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/frostbolt_test" tests/unit/frostbolt_test.c src/lordbody.c src/effect.c src/los.c src/classskill.c src/combat.c -lm
+if ! "$out/frostbolt_test"; then
+    echo "FAIL Frostbolt and its aura"
+    exit 1
+fi
+echo "PASS Frostbolt and its aura"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pentfire_test" tests/unit/pentfire_test.c src/pentfire.c
 if ! "$out/pentfire_test"; then
     echo "FAIL extra fire damage against pentagram demons"
