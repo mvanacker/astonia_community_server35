@@ -43,6 +43,8 @@
 #define FROST_TIME (4 * CLASS_TICKS) // after the last hit
 #define FROST_LOW 45 // percent of a fireball's damage on somebody who isn't slowed
 #define FROST_HIGH 70 // on somebody frozen
+#define FROST_AURA_RANGE 2 // tiles around the bolt on its way
+#define FROST_AURA 50 // percent of the damage of a hit, and one step of the slow as well, once a bolt
 
 // Heal: a healer is worth more to his friends than to himself
 #define CLASSHEAL_COST 1 // mana for a point

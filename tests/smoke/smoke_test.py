@@ -119,18 +119,19 @@ def earrings():
     """Earrings took the place of capes (src/earrings.c, docs/earrings.md): a
     worn cape in a save of before is a pair of earrings at the next login."""
     EARRINGS, SPRITE, V_ARMOR = 2, 10335, 7  # server.h, earrings.h
+    armor = lambda: g.totals.get(V_ARMOR, 0)  # with gear; values has only what was bought
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
     if g.citem:  # worn_items() leaves its breastplate on the cursor
         g.swap(free_slot(g))
         g.pump(0.5)
-    bare = g.values.get(V_ARMOR, 0)
+    bare = armor()
     g.say("/create copper_earrings")
     g.wait_for(lambda: g.citem is not None, 5)
     g.swap(EARRINGS)
-    check(g.wait_for(lambda: g.items.get(EARRINGS, (0,))[0] == SPRITE and g.values.get(V_ARMOR, 0) > bare, 5), "earrings go where the cloak was (%r, armor %r to %r)" % (g.items.get(EARRINGS), bare, g.values.get(V_ARMOR)))
-    worn = g.values.get(V_ARMOR, 0)
+    check(g.wait_for(lambda: g.items.get(EARRINGS, (0,))[0] == SPRITE and armor() > bare, 5), "earrings go where the cloak was (%r, armor %r to %r)" % (g.items.get(EARRINGS), bare, armor()))
+    worn = armor()
     logout(g)
 
     if os.environ.get("SMOKE_DB_CMD"):
@@ -155,7 +156,7 @@ def earrings():
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
-    check(g.items.get(EARRINGS, (0,))[0] == SPRITE and g.values.get(V_ARMOR, 0) == worn, "the cape of an old save is a worn pair of earrings, with its armor (%r, armor %r)" % (g.items.get(EARRINGS), g.values.get(V_ARMOR)))
+    check(g.items.get(EARRINGS, (0,))[0] == SPRITE and armor() == worn, "the cape of an old save is a worn pair of earrings, with its armor (%r, armor %r)" % (g.items.get(EARRINGS), armor()))
     n = len(g.text)
     g.look_inv(EARRINGS)
     check(g.wait_for(lambda: any("A pair of copper earrings." in t for t in g.text[n:]), 5), "and is called that (%r)" % g.text[n:])
@@ -1541,6 +1542,36 @@ def parties():
         c.close()
 
 
+def lord_is_big(g, lord):
+    """A fireball aimed a tile beside the lord hits his 3x3 body (src/lordbody.h);
+    tests/unit/lordbody_test.c has all the other spells, walls and edges."""
+    had = {v: g.values.get(v, 0) for v in (2, 32)}  # Mana and Fire
+    for skill, value in (("Mana", 60), ("Fire", 60)):
+        g.say("/setskill Godtest %s %d" % (skill, value))
+    hit, end, n = None, time.time() + 90, 0
+    while not hit and time.time() < end:
+        dx, dy = ((1, 0), (0, 1), (-1, 0), (0, -1))[n % 4]
+        n += 1
+        if not lord():
+            g.say("/goto %d %d 4" % (g.x, g.y))
+            g.pump(1)
+            continue
+        g.say("/goto %d %d 4" % (lord()["x"] + 6 * dx, lord()["y"] + 6 * dy))
+        g.pump(0.4)
+        at = lord()
+        if not at or not (g.mana or 0) >= 6 or max(abs(at["x"] - g.x), abs(at["y"] - g.y)) < 4:
+            g.pump(1)
+            continue
+        across = abs(at["x"] - g.x) < abs(at["y"] - g.y)
+        aim = (at["x"] + 1, at["y"]) if across else (at["x"], at["y"] + 1)
+        g.fireball(*aim)
+        if g.wait_for(lambda: lord() and lord()["health"] < at["health"], 1.5):
+            hit = "aimed at %r, he stood at %r, health %d to %d" % (aim, (at["x"], at["y"]), at["health"], lord()["health"])
+    check(hit, "a fireball beside his centre hits the lord (%s, %d tries)" % (hit, n))
+    g.say("/setskill Godtest Mana %d" % had[2])
+    g.say("/setskill Godtest Fire %d" % had[32])
+
+
 def mission_lord():
     """The last demon of a mission brings the demon lord (src/missionlord.c): he
     comes to the player, marks the ground he stands on, and pays when slain."""
@@ -1597,7 +1628,9 @@ def mission_lord():
     g.say("/lords plain")
     check(g.wait_for(lambda: heard("Demon lords here only strike"), 5), "a god can turn his big attacks off")
     before = len(marked())
-    g.pump(10)  # he marks every 7 seconds (LORD_PAUSE)
+    started = time.time()
+    lord_is_big(g, lord)
+    g.pump(max(0, started + 10 - time.time()))  # he marks every 7 seconds (LORD_PAUSE)
     check(len(marked()) == before, "then he marks nothing (%d -> %d)" % (before, len(marked())))
     g.say("/lords mark")
     check(g.wait_for(lambda: heard("Demon lords here mark the ground"), 5), "and on again")
@@ -2311,10 +2344,10 @@ def dense_pents():
         g.say("/pents " + name)
         return g.wait_for(lambda: any("Pentagrams here are %s" % name in t for t in g.text), 5)
 
-    def hunt(seconds):
+    def hunt(seconds, enough=lambda: False):
         """Goes from pentagram to pentagram, uses it and slays whoever is near. The most demons in view at once."""
         end, n, most = time.time() + seconds, 0, 0
-        while time.time() < end:
+        while time.time() < end and not enough():
             x, y = spots[n % len(spots)]
             n += 1
             visit(x, y)
@@ -2360,6 +2393,8 @@ def dense_pents():
         g.send_ext(ac.EXT_CL_KINDS, b"\x01")
         exp = g.exp
         hunt(45)
+        if g.exp == exp:  # a 3.5 demon takes about 20 seconds: usually two in this time, now and then none
+            hunt(180, lambda: g.exp > exp)
         check(g.exp > exp, "slays 3.5's demons after the switch (%d exp)" % (g.exp - exp))
         # demons follow him for 20 tiles, from a dozen pentagrams: count away from where the hunt ended, and not next door each time
         quiet, seen, groups = [(g.x, g.y)], [], set()
