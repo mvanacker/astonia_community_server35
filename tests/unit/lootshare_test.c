@@ -26,6 +26,7 @@
 #include "lootshare.h"
 #include "mission.h"
 #include "military.h"
+#include "lordattack.h"
 #include "missionlord.h"
 #include "act.h"
 #include "demonkind.h"

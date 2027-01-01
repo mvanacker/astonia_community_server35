@@ -6,6 +6,7 @@
     python exprate.py one --class warrior --level 50 --style normal [--gear max] [--set walk=2 ...]
     python exprate.py sweep --level 50    # which assumption moves the result most
     python exprate.py lords               # the demon lord after a mission: how long he takes and what he pays
+    python exprate.py lordhits            # what his marked attacks cost against his blows, and the fight with and without them
     python exprate.py regen               # 3.5's regeneration, standing, against Astonia 4's, out of combat
     python exprate.py kinds               # 3.5's pentagrams against dense ones, the groups of src/demonkind.c
 
@@ -211,6 +212,7 @@ def approach(foe, steps):
 
 
 SMALL, BIG, CASTER, LORD, FAR = 1, 2, 3, 5, 10 ** 9
+ROLLS = {n: sum(a + b + c == n for a in range(1, 7) for b in range(1, 7) for c in range(1, 7)) for n in range(3, 19)}  # 3d6
 
 
 def pulse_reach(s, cast, foes, now, weak, sure):
@@ -365,19 +367,19 @@ def lord_hit(p, demon):
     return k.fireball_hit(int((d.get('fire') or d['lightning']) * LORD_POWER), s.get('immunity', 0) + s.get('rage', 0) // 4, s['armor'])
 
 
-def lord_fight(p, count, demon, rng, dodge, dense=False):
+def lord_fight(p, count, demon, rng, dodge, dense=False, marks=True):
     """Seconds, and whether the player won. The lord has a demon's skills without the spells; every LORD_PAUSE he stands
     still for LORD_WINDUP and marks the ground, the player steps out and back and neither hits the other meanwhile."""
     s = {n: v for n, v in dm.of_level(demon, LORD if dense else 0).items() if n not in ('fire', 'freeze', 'warcry', 'heal', 'lightning')}
     lord = Demon(dict(s, hp=s['hp'] * (LORD_HEALTH_DENSE if dense else LORD_HEALTH) * count / 100, lightning=0), 12, demon)
     sec = 0.0
     while sec < 3600:
-        sec += LORD_WINDUP + 0.5
-        if rng.random() < dodge:
+        if marks: sec += LORD_WINDUP + 0.5
+        if not marks or rng.random() < dodge:  # lord_attacks=0: he never stands still, the breath comes as often
             p.hp = min(p.maxhp, p.hp + p.maxhp * LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * LORD_BREATH_MANA / 100)
         else: p.hurt(lord_hit(p, demon), 85)
-        if p.hp >= 0.5: sec += fight(p, [lord], rng, limit=LORD_PAUSE)
+        if p.hp >= 0.5: sec += fight(p, [lord], rng, limit=LORD_PAUSE + (0 if marks else LORD_WINDUP))
         if p.hp < 0.5: return sec, False
         if lord.hp < 0.5: return sec, True
         lord.next, lord.near, lord.act = 0, 6, None
@@ -752,6 +754,45 @@ def lords(data, style, gear, runs=8):
         table(['level', 'class', 'demons', '50', '100', '200', '400'], rows)
 
 
+def lord_hits(style, gear, runs=40):
+    """Dense pents, a lord of your own level and one 5 above: what his blows cost a second, what one marked attack costs, as a share of
+    your life (hp and Magic Shield), then the fight after 100 and 400 demons without (lord_attacks=0) and with marked attacks."""
+    rows, kinds = [], STYLES[style]['kinds']
+    for level in LEVELS[:-2]:
+        for cls in ('warrior', 'mage'):
+            for up in (0, 5):
+                demon = max(MISSION_MIN, min(MISSION_MAX, level + up))
+                found = []
+                for kind in kinds:
+                    build = BUILDS.get(f'{cls} {level} {gear} {kind}')
+                    if not build: continue
+                    build = dict({'offense': 0, 'speed': 0}, **build)
+                    def tries(count, marks, dodge=LORD_DODGE[style]):
+                        out = []
+                        for seed in range(runs):
+                            p = Player(cls, build, random.Random(seed))
+                            p.potion = ASSUME['potion'][0]
+                            out.append(lord_fight(p, count, demon, p.rng, dodge, True, marks))
+                        return sum(t for t, _ in out) / runs, sum(w for _, w in out) * 100 // runs
+                    found.append((tries(100, True), build, tries))
+                if not found: continue
+                _, build, tries = max(found, key=lambda f: (f[0][1], -f[0][0]))
+                p, d = Player(cls, build, random.Random(1)), dm.of_level(demon, LORD)
+                life = p.maxhp + p.maxshield
+                blow = sum(hit(d['weapon'], r, build['armor']) for r in range(3, 19) for _ in range(ROLLS[r])) / 216
+                blows = blow * max(0, k.hit_percent(d['offense'] - build['defense'])) / 100 * TICKS / ticks(d['speed'], False, 12)
+                one, earth = lord_hit(p, demon), dm.of_level(demon)['level'] <= 38
+                all_ = one * 2  # earth: 4 s in the rain instead of 2; fire and ice: two waves
+                row = [level, cls, demon, round(life), f'{blows:.1f}', f'{one:.0f} ({one / life * 100:.0f}%)', f'{all_:.0f} ({all_ / life * 100:.0f}%)']
+                row.append('-' if blows < 0.05 else f'{one / blows:.0f} s')
+                for count in (100, 400):
+                    for marks in (False, True):
+                        t, w = tries(count, marks)
+                        row.append(f'{t:.0f} s {w}%')
+                rows.append(row)
+    table('level|class|lord|life|blows/s|one hit|staying in|worth blows|100 without|100 with|400 without|400 with'.split('|'), rows)
+
+
 def compare_pulse(levels, style, gear, runs=16):
     """Exp per hour in dense pents of a warrior, a mage without Pulse and one with it, each with the build and place that pay him most,
     averaged over stretches of 8 hours; then the lord after 100 demons of his own level."""
@@ -861,7 +902,7 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'pulse', 'stones'))
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'lordhits', 'pulse', 'stones'))
     ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
     ap.add_argument('--level', type=int, choices=(8,) + LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
@@ -875,6 +916,7 @@ def main():
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
     elif a.cmd == 'lords': lords(json.load(open(a.file)), a.style, a.gear)
+    elif a.cmd == 'lordhits': lord_hits(a.style, a.gear)
     elif a.cmd == 'regen': compare([a.level] if a.level else (10, 25, 50, 70, 90), a.style, a.gear)
     elif a.cmd == 'pulse': compare_pulse([a.level] if a.level else (8,) + LEVELS[:-2], a.style, a.gear)
     elif a.cmd == 'kinds': compare_kinds([a.level] if a.level else LEVELS[:-3], a.style, a.gear)

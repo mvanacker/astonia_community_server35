@@ -50,6 +50,7 @@
 #include "item_id.h"
 #include "player_driver.h"
 #include "econ.h"
+#include "missionlord.h"
 
 struct gotolist {
     char *name;
@@ -2288,6 +2289,17 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         if (!strncasecmp(ptr, "dense", 5)) pents_dense = 1;
         else if (!strncasecmp(ptr, "old", 3)) pents_dense = 0;
         log_char(cn, LOG_SYSTEM, 0, "Pentagrams here are %s. Change with /pents dense or /pents old, the demons follow within 7 seconds.", pents_dense ? "dense" : "old");
+        return 1;
+    }
+
+    // the switch for the demon lords' marked attacks, for this area until the server restarts
+    if ((len = cmdcmp(ptr, "lords", 5)) && (ch[cn].flags & CF_GOD)) {
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+
+        if (!strncasecmp(ptr, "mark", 4)) lord_attacks = 1;
+        else if (!strncasecmp(ptr, "plain", 5)) lord_attacks = 0;
+        log_char(cn, LOG_SYSTEM, 0, "Demon lords here %s. Change with /lords mark or /lords plain.", lord_attacks ? "mark the ground for their big attacks" : "only strike");
         return 1;
     }
 
