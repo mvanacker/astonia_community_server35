@@ -64,6 +64,49 @@ Three threads run through the regions: who wakes the dead (**skulls**), who may 
 - Raises: What does it say, and who can read it?
 - Checked against: Kelly's lines in src/aston.c; letters nobody can read: `SIGN_EDEMON1` in src/book.c
 
+### The Imperial Vault
+
+The seal again, long before Kelly's plaque (docs/vault.md). All other lines there are v3's.
+
+**Aston: Carlos**, for the scroll (src/aston.c)
+
+> I can read every word of it, and it is of no use to us. The last line is for the emperor's name. I will keep it nonetheless.
+
+- Answers: What is the ritual? One that only an emperor can end, with his signature.
+- Raises: What does it hold back, and who signs now?
+
+**Aston: Carlos**, when one of his two quests is told and he begins the other (src/aston.c)
+
+> Hello again, %s. I have another mission for thee.
+
+**Imperial Vault: Rouven**, when he hears of the tunnel (src/below_aston2.c)
+
+> Past the swords, past the books, and straight at the emperor's wall. I have known tax collectors with less purpose.
+
+- Raises: What did the demons want there, and who told them the way?
+
+**Imperial Vault: Rouven**, for the journal (src/below_aston2.c)
+
+> Thank you, %s. I had hoped for plans of the sewers.
+
+**Imperial Vault: Rouven**, with the key; the first sentence is v3's (src/below_aston2.c)
+
+> Take this key and when you find the scroll return to Carlos. The officer in there has the other key. He won't hand it over.
+
+**Imperial Vault: the journal of Seyan I**, `BOOK_SEYAN` (src/book.c)
+
+> Ishtar came to court and brought a plaque with room on it for many names.
+
+> Ishtar asked for my name, and for my sons' names. I asked what for. So that it lasts, he said, and spoke of the harvest.
+
+> Whoever follows me shall sign as Seyan too, whatever his mother called him. My eldest is not pleased. He had got used to Egbert.
+
+> I have signed. It was a warm day and my hand was cold until evening.
+
+- Answers: Why is every emperor called Seyan, and his guard Seyan'Du? The name belongs to the signature.
+- Raises: What did he sign? Nobody in the vault knows.
+- Checked against: Kelly's lines in src/aston.c (she mourns a Seyan she knew)
+
 ### The gates
 
 **Swamp: Clara**, after the swamp beast is dead (src/swamp.c)

@@ -25,6 +25,7 @@
 #include "aston.h"
 #include "los.h"
 #include "misc2_ppd.h"
+#include "vault_ppd.h"
 #include "questlog.h"
 #include "dialogue.h"
 #include "statistics.h"
@@ -1409,6 +1410,7 @@ struct carlos_driver_data {
 void carlos_driver(int cn, int ret, int lastact) {
     struct carlos_driver_data *dat;
     struct staffer_ppd *ppd;
+    struct vault_ppd *vault;
     int co, in, talkdir = 0, didsay = 0;
     struct msg *msg, *next;
 
@@ -1462,10 +1464,36 @@ void carlos_driver(int cn, int ret, int lastact) {
             // get current status with player
             ppd = set_data(co, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
 
-            if (ppd) {
+            vault = set_data(co, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+
+            if (ppd && vault && dlg_subject(co, cn) == DLG_RITUAL) {
+                switch (vault->carlos_state) {
+                case 0:
+                    if (ppd->carlos_state) quiet_say(cn, "Hello again, %s. I have another mission for thee.", ch[co].name);
+                    else quiet_say(cn, "Greetings, %s. I am %s, Chief Investigator of the Occult in the Imperial Army.", ch[co].name, ch[cn].name);
+                    questlog_open(co, 61);
+                    break;
+                case 1:
+                    quiet_say(cn, "I need thy help in acquiring a magical ritual that may aid in preventing any more attacks on the city.");
+                    break;
+                case 2:
+                    quiet_say(cn, "The only known copy of this ritual was on a scroll stored in the Imperial Vault. I need thee to find and bring the scroll to me.");
+                    break;
+                case 3:
+                    quiet_say(cn, "Please report to Rouven at the vault next door.");
+                    break;
+                }
+                if (vault->carlos_state < 4) {
+                    vault->carlos_state++;
+                    dat->last_talk = ticker;
+                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+                    dat->current_victim = co;
+                }
+            } else if (ppd) {
                 switch (ppd->carlos_state) {
                 case 0:
-                    quiet_say(cn, "Hello, %s. I am %s, Chief Investigator of the Occult in the Imperial Army.", ch[co].name, ch[cn].name);
+                    if (vault && vault->carlos_state) quiet_say(cn, "Hello again, %s. I have another mission for thee.", ch[co].name);
+                    else quiet_say(cn, "Hello, %s. I am %s, Chief Investigator of the Occult in the Imperial Army.", ch[co].name, ch[cn].name);
                     ppd->carlos_state++;
                     didsay = 1;
                     questlog_open(co, 20);
@@ -1524,6 +1552,8 @@ void carlos_driver(int cn, int ret, int lastact) {
             case 2:
                 ppd = set_data(co, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
                 if (ppd && ppd->carlos_state >= 0 && ppd->carlos_state <= 5) ppd->carlos_state = 0;
+                vault = set_data(co, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+                if (vault && vault->carlos_state >= 0 && vault->carlos_state <= 4) vault->carlos_state = 0;
                 break;
             }
             if (didsay) {
@@ -1548,6 +1578,14 @@ void carlos_driver(int cn, int ret, int lastact) {
                     destroy_item_byID(co, IID_STAFF_DRAGONKEY2);
                     destroy_item_byID(co, IID_STAFF_DRAGONKEY3);
                     destroy_item_byID(co, IID_STAFF_DRAGONKEY4);
+                } else if (it[in].ID == IID_VAULT_RITUAL && (vault = set_data(co, DRD_VAULT_PPD, sizeof(struct vault_ppd))) && vault->carlos_state <= 4 && (vault->carlos_state || ch[co].level >= VAULT_LEVEL)) {
+                    vault->carlos_state = 5;
+                    quiet_say(cn, "Well done, %s, that is the ritual I wanted.", ch[co].name);
+                    quiet_say(cn, "I can read every word of it, and it is of no use to us. The last line is for the emperor's name. I will keep it nonetheless.");
+                    questlog_done(co, 61);
+                    destroy_item_byID(co, IID_VAULT_RITUAL);
+                    destroy_item_byID(co, IID_VAULT_KEY1);
+                    destroy_item_byID(co, IID_VAULT_KEY2);
                 } else {
                     say(cn, "Thou hast better use for this than I do. Well, if there is a use for it at all.");
                     if (!give_char_item(co, ch[cn].citem)) destroy_item(ch[cn].citem);

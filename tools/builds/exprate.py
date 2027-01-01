@@ -771,9 +771,9 @@ def pace(data, rank_pays=True, points=mission_points, share=PENT_TIME, tunnels=F
     at = {level: get(level) for level in LEVELS if level <= 100}
     out, hours, have = {}, 0.0, 1.0
     for level in range(10, top + 1):
-        lo, hi = max(x for x in at if x <= level), min([x for x in at if x >= level], default=100)  # above 100 as at 100, with higher demons
+        lo, hi = max(x for x in at if x <= level), min([x for x in at if x >= level], default=100)  # above 100 as at 100: alone nobody of the model survives demons that still count there
         mix = {n: at[lo][n] + (at[hi][n] - at[lo][n]) * (level - lo) / max(1, hi - lo) for n in at[lo]}
-        demon, rank = round(mix['demon'] + max(0, min(level, 118) - 100)), have ** (1 / 3)
+        demon, rank = round(mix['demon']), have ** (1 / 3)
         gain = mission_exp(demon, rank if rank_pays else 0)
         bonus = lord_share(400, demon, level)
         slow = 1 + mix['demons'] / 400 * LORD_TIME / 3600

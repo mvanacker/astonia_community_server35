@@ -40,6 +40,8 @@ The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only thro
 
 The quest log (docs/questlog.md): Questtest takes the first quest from James, and the log's messages follow each step to Lydia, the thieves and back: text, mark, the guide's way, hiding, and that the guide is still on at the next login.
 
+The Imperial Vault (docs/vault.md): Vaulttest plays its three quests from Carlos down to Rouven, the skulls, the journal, both keys, the scroll and back, through the windows and with the quest log's steps. He is invisible, so the only fight is the one with the officer.
+
 Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron and gets hp back, does the same with a wolf after him and does not, then gets away from it (`EXT_SV_COMBAT` says when).
 
 A death that costs experience (`death()`): Godtest, without a save and with few hitpoints, dies in the fire pentagrams. His loss must be the one in the `deathloss` line of the telemetry. `run.sh` checks the `saves` lines: no player in the game went longer than 2 minutes without a save, and no save was refused (`saverefused`).
