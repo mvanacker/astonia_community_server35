@@ -716,12 +716,16 @@ int get_section_level(int x, int y) {
 }
 
 char *get_section_name(int x, int y) {
+    return get_section_name_in(areaID, x, y);
+}
+
+char *get_section_name_in(int area, int x, int y) {
     struct sector *sec;
     int n;
 
-    if (areaID >= ARRAYSIZE(area_sector)) return NULL;
+    if (area < 0 || area >= ARRAYSIZE(area_sector)) return NULL;
 
-    if (!(sec = area_sector[areaID])) return NULL;
+    if (!(sec = area_sector[area])) return NULL;
 
     for (n = 0; sec[n].fx; n++) {
         if (x >= sec[n].fx && x <= sec[n].tx &&
