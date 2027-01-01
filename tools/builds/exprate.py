@@ -113,6 +113,9 @@ class Purse:
 def ticks(speed, fast, base): return k.action_ticks(speed, 'fast' if fast else 'normal', base)
 
 
+PLAYS_WELL = False  # a mage who sets off his Flash in the group before he burns and pulses it, tools/meta/pentwatch.py
+
+
 class Player:
     def __init__(self, cls, stats, rng):
         self.cls, self.s, self.rng = cls, stats, rng
@@ -124,7 +127,7 @@ class Player:
         self.potion, self.drunk = 0, 0
         self.acts = self.pulsed = 0
         self.calm = 99.0  # seconds since the last fight
-        self.rage, self.bolt = 0.0, stats.get('lightning', 0) > stats.get('fire', 0)
+        self.rage, self.bolt, self.well = 0.0, stats.get('lightning', 0) > stats.get('fire', 0), PLAYS_WELL
 
     def fast(self, cost=0.25):
         if self.end < 1: return False
@@ -196,6 +199,9 @@ def smash_hit(weapon, level, armor): return k.after_armor_raw(int(dm.smash_raw(w
 
 @lru_cache(None)
 def hit(weapon, roll, armor): return k.melee_hit_raw(weapon, roll, armor) / 1000
+
+
+def burn(fire, d, ring=False): return k.fireball_hit(fire, d.s['immunity'], d.s['armor'], ring, d.level if d.kind else 0)
 
 
 def call(rng, pent, kinds=True):
@@ -296,11 +302,11 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
                 if n and not s.get('surround'): break
                 if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
         elif pact == 'ring':
-            for d in close: d.hp -= k.fireball_hit(s['fire'], d.s['immunity'], d.s['armor'], True)
+            for d in close: d.hp -= burn(s['fire'], d, True)
             pblock = now + TICKS
         elif pact == 'ball':  # 3x3 at the impact: half of the others stand in it
             dam = [d for n, d in enumerate(foes) if d is aim or rng.random() < 0.5]
-            for d in dam: d.hp -= k.fireball_hit(s['fire'], d.s['immunity'], d.s['armor'])
+            for d in dam: d.hp -= burn(s['fire'], d)
             pblock = now + TICKS - 6
         elif pact == 'pulse':
             for d in pulse_reach(s, cast, foes, now, 0.75, 1):
@@ -323,6 +329,12 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
                 pact, base = 'pulse', 12
                 p.mana -= k.pulse_cost(cast)
             elif p.shield < p.maxshield * 0.4 and p.mana >= 8 and (p.shield < 6 or p.mana >= 14): pact, base = 'shield', 12
+            elif p.well:
+                here = [d for d in foes if d.near <= now + TICKS]
+                spare = p.mana - (0 if p.shield > p.maxshield * 0.6 else 6)  # enough left for the shield
+                if spare >= 6 and flash <= now and sum(d.hp for d in here) > 12: pact, base = 'flash', 12
+                elif spare >= 6 and pblock <= now and foes and not p.bolt: pact, base, aim = 'ring' if close else 'ball', 12, foes[0]
+                if pact: p.mana -= 6
             elif p.bolt:
                 if p.mana >= 6 and flash <= now and any(d.near <= now + TICKS for d in foes):
                     pact, base = 'flash', 12
