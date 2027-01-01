@@ -57,6 +57,7 @@ STYLES = {  # pull: guards within so many steps join; rest: hp, mana share befor
 }
 
 
+BALL_MANA = float(os.environ.get('BALL_MANA', 0))  # share of his mana a mage with Lightning keeps for Flash instead of Lightning Balls; 9 throws none
 PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 is what /autopulse does, 6 brings mages up to a tenth more exp
 PULSE_KINDS = [f'{p} {x}' for p in ('pulse-', 'pulse', 'pulse+') for x in ('safe-8', 'safe-4', 'safe', 'bold', 'tough')]  # exprate_builds.py
 
@@ -252,6 +253,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
     highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows."""
     s, now, pnext, pact, pblock, last, flash, sip = p.s, 0, 0, None, 0, 0, 0, 0
     armor = s['armor']
+    balls = []  # Lightning Balls on their way: when thrown, at whom
     roll = lambda: rng.randint(1, 6) + rng.randint(1, 6) + rng.randint(1, 6)
     foes = list(foes)
     aim = None
@@ -265,6 +267,12 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
         skill, imm = int(att * 1.8) + rage, s.get('immunity', 0) + rage  # a point off every attribute is 0.6 off each skill
         lit = [d for d in foes if d.near <= now + TICKS] if flash > last else []
         for d in lit: d.hp -= k.lightning_dps(s['lightning'], d.s['immunity'], d.s['armor'], len(lit)) * (min(now, flash) - last) / TICKS
+        for b in balls:  # they fly through demons: 1.5 s in reach of who stands beside him, 2.3 s of the others, 6 strikes a second
+            there = [d for d in b[1] if d.hp >= 0.5]
+            for d in there:
+                end = b[0] + int(k.ball_seconds_in_range(1 if d.near <= b[0] else 4) * TICKS)
+                if last < end: d.hp -= k.lightning_dps(s['lightning'], d.s['immunity'], d.s['armor'], len(there)) * (min(now, end) - max(last, b[0])) / TICKS
+        balls = [b for b in balls if b[0] + 3 * TICKS > now]
         if sip > last: p.hp = min(p.maxhp, p.hp + p.potion * 31 / 32 * (min(now, sip) - last) / k.HEAL_TICKS)
         for d in foes:  # what runs: lightning on him, heal on them
             if d.flash > last:
@@ -330,6 +338,9 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             dam = [d for n, d in enumerate(foes) if d is aim or rng.random() < 0.5]
             for d in dam: d.hp -= burn(s['fire'], d)
             pblock = now + TICKS - 6
+        elif pact == 'light':  # a Lightning Ball: casters stand further back, half of them out of its way
+            balls.append((now, [d for d in foes if d.near < FAR or d is aim or rng.random() < 0.5]))
+            pblock = now + TICKS - 6
         elif pact == 'pulse':
             for d in pulse_reach(s, cast, foes, now, 0.75, 1):
                 p.mana = min(p.maxmana, p.mana + d.hp)
@@ -356,10 +367,14 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
                 spare = p.mana - (0 if p.shield > p.maxshield * 0.6 else 6)  # enough left for the shield
                 if spare >= 6 and flash <= now and sum(d.hp for d in here) > 12: pact, base = 'flash', 12
                 elif spare >= 6 and pblock <= now and foes and not p.bolt: pact, base, aim = 'ring' if close else 'ball', 12, foes[0]
+                elif spare >= max(6, p.maxmana * BALL_MANA) and pblock <= now and foes and p.bolt and sum(d.hp for d in foes) > 12: pact, base, aim = 'light', 12, foes[0]
                 if pact: p.mana -= 6
             elif p.bolt:
                 if p.mana >= 6 and flash <= now and any(d.near <= now + TICKS for d in foes):
                     pact, base = 'flash', 12
+                    p.mana -= 6
+                elif p.mana >= max(6, p.maxmana * BALL_MANA) and pblock <= now and foes:
+                    pact, base, aim = 'light', 12, foes[0]
                     p.mana -= 6
             elif p.mana >= 6 and pblock <= now and foes:
                 pact, base = ('ring' if close else 'ball'), 12

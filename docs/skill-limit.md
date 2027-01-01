@@ -16,6 +16,10 @@ Astonia 3.5 stops raised skills at 100, which everything that matters reaches ar
 | Difference between two skills | counts as it is | counts in proportion once their average is above 250, offense and defense above 750 |
 | Force weld above +20 | none there | n x (n + 1) / 26 essences for +n |
 | Stones, orbs, items | strength and complexity | a strength only, and an item has a condition |
+| A unit of silver or gold | 1 strength | 2.5 (`METAL_PERCENT`) |
+| Gear found | +1 | 70% of the best + somebody of the monster's level could wear (`DROP_PERCENT`) |
+| Essences in a demon lord's rare drop | 1 | 1 (`LORD_ESSENCES`), 3 is prepared, see "Open" |
+| What merchants see in strength | 10 silver pieces a point | 1 in orbs; 10 for the first 275 in gear, a tenth above |
 | `MISSION_EXP_WORTH` | 16 | @WORTH@ (docs/missions.md) |
 
 Every number is in `src/nolimit.h`, except the two that stand beside the numbers they go with (`WELD_PARTS` in `src/gearrule.h`, `MISSION_EXP_WORTH_NOLIMIT` in `src/mission.h`).
@@ -24,7 +28,7 @@ Every number is in `src/nolimit.h`, except the two that stand beside the numbers
 
 Exp for a level grows with its fourth power and the price of a point with the third, so raised skills grow evenly with the level, and so does gear. Everybody is twice as strong at 100 as at 50, and so is every difference: what one item, one level or one better choice is worth in points. But 3.5's table for hits and resists ends 62 points from even. So without a correction the same advantage decides more and more, until all fights between builds are 90% or 10%.
 
-`skill_difference()` is the one rule for it: up to an average of 250 (750 for offense and defense, which are made of three skills) a difference counts as it is, above it is scaled down to what it would be there. 250 is what the best builds have at level 50. So nothing changes below about level 50, and above it a fight at 100 is a fight at 50 with larger numbers. It is used for hits, spells against Immunity, Freeze, Warcry and Pulse.
+`skill_difference()` is the one rule for it: up to an average of 250 (750 for offense and defense, which are made of three skills) a difference counts as it is, above it is scaled down to what it would be there. 250 is what the best builds have at level 50. **Two skills that are 250 or less on average fight exactly as in 3.5**, `nolimit_test.c` tries every pair; so nothing changes up to about level 50, and above it a fight at 100 is a fight at 50 with larger numbers. It is used for hits, spells against Immunity, Freeze, Warcry and Pulse, and it is meant for everybody: demons and their lords, Islena, the bosses of dungeons and every other monster fight by it too, since it stands in the formulas and asks nobody who he is.
 
 What one item (of eleven) more is worth between two attack/parry warriors, from `tools/builds`:
 
@@ -83,7 +87,7 @@ How much of the strongest goal comes from gear, in the best gear, in typical gea
 
 Warrior, offense and defense. The others are within a few points (Lightning and Freeze 33 / 32 / 23%, one skill 33 / 33 / 27 to 30%, offense and Immunity 33 / 29 / 20%), and for none does the share fall before level 150, which is as far as was looked. It can't be more than a third: gear adds at most half of what is raised. With +20 as the end it falls slowly, as three stats on an item pass +20 from level 103 on. That is why the end is lifted.
 
-"Dropped" in the model is as good as the level can wear. **Real drops are +1** whatever the monster (`enchant_new()` in `src/tool.c`, where the strength of a drop was never finished), so everything above +1 is made with orbs. See "Open".
+**Gear found** in 3.5 is +1 from every monster (`enchant_new()` in `src/tool.c` was never finished). Without the limits it has 70% of the best + that somebody of the monster's level could wear with so many stats: a single stat +11 from a monster of 50, +21 from one of 100, three stats +7 and +13. That is the "dropped" of the table, for who finds or trades the right stats: most finds have one stat out of about 33, and the pentagrams' rolls give about one piece an hour. Who can fight the monster can wear it, and orbs make more at the same level. Merchants' own magic things stay +1. Finds are not bound, so good singles will be traded for welding. That shortens the way to a set for who buys them and should be watched (telemetry `raredrop`).
 
 ## Stones, orbs and condition
 
@@ -105,27 +109,45 @@ What was there before the switch keeps its worth, and the better reading counts:
 
 Stones and orbs are converted when they are loaded with their owner (`update_fix_item()`), items need nothing.
 
+**What merchants pay** had to change with it. In 3.5 they pay 10 silver pieces for a point of strength, so a stone in an orb was worth what it was worth alone. With stones of 1,000 that would have been about 4,000G an hour at level 118, against 110G for all drops of an hour of pentagrams today. So a point in an orb counts 1, about the worth of a Hell stone itself, and in gear only the first 275 (any +1) count 10 as before and the rest a tenth: a found +21 is worth 91G, a +1 28G as today. Good gear from before loses worth for merchants as soon as it wears or is enhanced, not for players.
+
 ### What a set costs
 
 Eleven items with three equal bonuses, the highest the level can wear, for one character who pents alone with the demon lords in between; made the cheapest way: orbs on single stats, two welds, orbs again. `python tools/builds/gearcost.py`:
 
-| Level | Stones | Strength an hour | Best + | Hours for a set, 3.5's stones | Hours for a set now | One item | 120% with silver and gold |
-|---|---|---|---|---|---|---|---|
-| 20 | earth | 4,400 | +4 | 43 | 31 | 3 | 7 |
-| 35 | earth | 4,700 | +7 | 129 | 50 | 5 | 21 |
-| 40 | fire | 10,500 | +8 | 97 | 51 | 5 | 45 |
-| 50 | fire | 11,700 | +10 | 151 | 60 | 5 | 63 |
-| 68 | fire | 14,600 | +13 | 225 | 79 | 7 | 97 |
-| 76 | ice | 27,000 | +15 | 198 | 79 | 7 | 183 |
-| 100 | ice | 25,100 | +19 | 395 | 157 | 14 | 331 |
-| 101 | Hell | 35,600 | +19 | 391 | 122 | 11 | 391 |
-| 118 | Hell | 48,900 | +22 | 378 | 131 | 12 | 579 |
+| Level | Stones | Strength an hour | Best + | Hours for a set, 3.5's stones | Hours for a set now | One item | 120% with silver and gold: today, now | Silver for the wear of an hour: today, now |
+|---|---|---|---|---|---|---|---|---|
+| 20 | earth | 4,400 | +4 | 43 | 31 | 3 | 7, 3 | 0.1, 0.0 |
+| 35 | earth | 4,700 | +7 | 129 | 50 | 5 | 21, 8 | 0.2, 0.1 |
+| 40 | fire | 10,500 | +8 | 97 | 51 | 5 | 27, 18 | 0.3, 0.2 |
+| 50 | fire | 11,700 | +10 | 151 | 60 | 5 | 41, 25 | 0.5, 0.3 |
+| 68 | fire | 14,600 | +13 | 225 | 79 | 7 | 68, 39 | 0.9, 0.5 |
+| 76 | ice | 27,000 | +15 | 198 | 79 | 7 | 89, 73 | 1.3, 1.1 |
+| 100 | ice | 25,100 | +19 | 395 | 157 | 14 | 141, 132 | 2.6, 2.4 |
+| 101 | Hell | 35,600 | +19 | 391 | 122 | 11 | 141, 156 | 2.6, 2.8 |
+| 118 | Hell | 48,900 | +22 | 378 | 131 | 12 | 188, 231 | 3.1, 3.8 |
+
+"Today" is the same gear made with 3.5's stones, at 118 as if +20 were no limit. The mine is a rough model: the deepest walls, half or more of the metal from golems.
 
 - Typical gear (70%) takes about half: 47 hours at 76, 75 at 100, 59 at 118.
 - **An account with alts**: what is welded is bound to the account, so characters of one class at 84, 92 and 100 wear the same set, and all of them find stones and essences. Three who pent as much as one alone need a third of the hours each.
 - **Essences** limit a set as much as stones do: 1.1 to 1.4 an hour. With three times as many a set would take 28 to 52 hours at 40 to 76 and 81 to 93 at 100 to 118. Still stronger stones would save little.
 - **Strong stones handed down**: with stones of Hell a set for level 20 takes 16 hours instead of 31, for 50 34 instead of 60, because the essences stay. By orbs alone a set for level 20 is 8 hours instead of 69. Enhanced gear is bound, so others can only be sold the stones: one of Hell is worth ten of earth in an orb, and earth stones sell only to who has no better ones and to alchemists.
-- **Silver and gold** are now the largest part. They go by the strength in an item, and that grew with the stones: 5% of it in silver up to 105%, another 15% in gold up to 120%. See "Open".
+- **Silver and gold** go by the strength in an item, which grew, because the cheapest way with strong stones welds earlier and puts in more: 1.5 times as much at 50, 2 at 76, 2.3 at 100, 3.1 at 118, in typical gear 1.8, 2.5, 2.5 and 2.9. So a unit counts 2.5 times. 5 times would have made it half to a third of today's hours.
+- **Wear** goes by the same strength, and the same number keeps it where it is. Each blow or spell takes a 500,000th of an item, so a set loses about half a percent an hour. To make that good costs hours in the mine at the top, today and then: the last columns. A Smith needs less.
+
+## Switching it on, and off again
+
+**On**, for somebody who has reached the limits: nothing he has is taken or recalculated. Raised skills stay, and what he could not spend at 100 is exp he still has and can spend at once. His level, hp and gear stay; the fights above an average of 250 follow the new rule from the first blow. Stones and orbs become at least what new ones are (above), items show their condition. Gear at +20 can be enhanced further if the next + is not above his reach, orbs work on it as before.
+
+**Off again**: raised skills above 100 and items above +20 stay and work, they only can't go further; exp spent on them comes back by unlearning as always, but no skill takes it above 100. The level table ends at 76 again, so an item above +24 asks for less as soon as somebody works on it. What is not undone: stones and orbs that have become strong stay strong, with as much complexity, in a game where 3.5's stones drop again, and merchants then pay 10 for each point of them. For a test on one area with `/nolimit` that doesn't matter. After players have played with it, switching off for good needs a conversion first, which is not written.
+
+## Open
+
+For the user to decide:
+
+1. **Essences**: `LORD_ESSENCES` 3 brings a set of the best gear to 39 hours at 50, 42 at 76 and 81 to 93 from 100 on. Built, set to 1.
+@OPEN@
 
 ## Places that knew the limits
 
