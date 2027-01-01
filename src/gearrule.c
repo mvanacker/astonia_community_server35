@@ -116,6 +116,8 @@ const char *gear_text(int code) {
         return "That item isn't bound to your account.";
     case GEAR_TOO_WEAK:
         return "There is no enhancement in that item to pay for it with.";
+    case GEAR_TOO_STRONG:
+        return "New stats can only be added while no stat is above +1.";
     }
     return "";
 }
@@ -212,7 +214,11 @@ void weld_apply(struct item *keep, const struct item *donor, int stat) {
 int orb_check(const struct item *in, int stat, int account) {
     int code = gear_normal(in, account);
 
-    return code ? code : one_more(in, stat);
+    if (!code) code = one_more(in, stat);
+    // All stats first, then enhancing: raised one after the other, three would
+    // cost a quarter of what they cost together.
+    if (!code && gear_highest(in) > 1) code = GEAR_TOO_STRONG;
+    return code;
 }
 
 // Like a weld: worth and repair costs are those of a +1 alone, in the quality

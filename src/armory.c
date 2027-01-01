@@ -7,6 +7,9 @@
  * so two areas can't lend the same item twice. It never touches the game: it
  * queues notes, and armory_tick() acts on them.
  *
+ * A player asks with /armory or in the window of his client (EXT_CL_ARMORY).
+ * Both do the same; the answers go where he asked last.
+ *
  * Giving an item to the clan is the one step where something moves from a
  * character to the table. It is part of the transaction that saves him without
  * the item (exchange_save_gift()): a crash leaves the item in one of the two
@@ -35,9 +38,11 @@
 #include "drdata.h"
 #include "drvlib.h"
 #include "exchange.h"
+#include "ext.h"
 #include "gearrule.h"
 #include "log.h"
 #include "map.h"
+#include "mem.h"
 #include "save.h"
 #include "skill.h"
 #include "talk.h"
@@ -45,6 +50,8 @@
 #include "tool.h"
 
 #define COMMAND_TICKS TICKS // one command that needs the database per second
+#define LOOKS_PER_SECOND 6 // descriptions in the window
+#define LOOK_TEXT 5000 // ITEMDESC number of their answers, plus what the client sent (0 to 999)
 #define CHECK_TICKS (60 * TICKS) // how often borrowed items are looked at
 #define CONFIRM_TIME 60 // seconds to confirm a gift or that something is thrown away
 #define MAXHELD (ARMORY_LOANS * 2) // borrowed copies looked at in one go; the rest waits for the next
@@ -60,13 +67,18 @@ void mysql_free_result_cnt(MYSQL_RES *result);
 enum { NOTE_TEXT,
        NOTE_LENT, // item: the clan's, nr and loan
        NOTE_GONE, // nr and loan: this copy is worthless
-       NOTE_ANNOUNCE }; // tell all areas to look at cID's copies
+       NOTE_ANNOUNCE, // tell all areas to look at cID's copies
+       NOTE_ROOM, // there is room for a gift
+       NOTE_LIST, // data: an EXT_SV_ARMORY list, to be freed
+       NOTE_LOOK }; // item: one of the clan's, nr: the number for the answer
 
 struct note {
     int type, cID;
     unsigned int nr, loan;
     char text[200];
     struct item item;
+    unsigned char *data;
+    int len;
 };
 
 #define MAXNOTE 128
@@ -90,6 +102,7 @@ static void post(const struct note *nt) {
         usleep(10000);
     }
     elog("armory: note %d for %d lost", nt->type, nt->cID);
+    if (nt->data) xfree(nt->data);
 }
 
 static void post_item(int type, int cID, unsigned int nr, unsigned int loan, const struct item *in) {
@@ -229,6 +242,68 @@ static void db_list(int cID, int clan, int serial) {
     }
     mysql_free_result_cnt(res);
     post_text(cID, "%d of %d places are taken. /armory help tells what you can do.", cnt, ARMORY_SIZE);
+}
+
+// the same for the window, without the player's rights: act_on() knows them
+static void db_window_list(int cID, int clan, int serial) {
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    struct item in;
+    struct armory_entry e;
+    struct note nt;
+    char *stats;
+    int now = time(NULL), cnt = 0;
+
+    memset(&nt, 0, sizeof(nt));
+    nt.type = NOTE_LIST;
+    nt.cID = cID;
+    if (!(nt.data = xmalloc(ARMORY_LIST_HEAD + ARMORY_SIZE * 2 * ARMORY_ENTRY_MAX, IM_TEMP))) return;
+    nt.len = ARMORY_LIST_HEAD;
+    nt.data[0] = ARMORY_SV_LIST;
+    nt.data[1] = ARMORY_OK;
+    nt.data[2] = 0;
+    nt.data[3] = ARMORY_SIZE;
+    nt.data[4] = ARMORY_LOANS;
+
+    if (db_do("select a.ID,a.save_version,a.item,a.borrower,a.lent,c.name from clan_armory a left join chars c on c.ID=a.borrower where a.clan=%d and a.clan_serial=%d order by a.ID limit %d", clan, serial, ARMORY_SIZE * 2) < 0 ||
+        !(res = mysql_store_result_cnt(&mysql))) {
+        nt.data[1] = ARMORY_UNREACHABLE;
+    } else {
+        while ((row = mysql_fetch_row(res))) {
+            if (!read_item(&in, res, row, 1)) continue;
+            memset(&e, 0, sizeof(e));
+            e.nr = atoi(row[0]);
+            e.sprite = in.sprite;
+            e.level = in.min_level;
+            if (atoi(row[3])) {
+                e.who = atoi(row[3]) == cID ? ARMORY_YOURS : ARMORY_LENT;
+                e.since = max(0, now - atoi(row[4]));
+                snprintf(e.borrower, sizeof(e.borrower), "%.40s", row[5] ? row[5] : "somebody");
+            }
+            item_text(e.stats, sizeof(e.stats), &in);
+            stats = e.stats + strlen(in.name); // " (Attack +3, Parry +3)" or nothing
+            if (stats[0]) {
+                stats[strlen(stats) - 1] = 0;
+                memmove(e.stats, stats + 2, strlen(stats + 2) + 1);
+            } else e.stats[0] = 0;
+            snprintf(e.name, sizeof(e.name), "%.40s", in.name);
+            nt.len += armory_pack(nt.data + nt.len, &e);
+            cnt++;
+        }
+        mysql_free_result_cnt(res);
+    }
+    nt.data[5] = cnt;
+    post(&nt);
+}
+
+static void db_look(int cID, int clan, int serial, int nr, int answer) {
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    struct item in;
+
+    if (db_do("select ID,save_version,item from clan_armory where ID=%d and clan=%d and clan_serial=%d", nr, clan, serial) < 0 || !(res = mysql_store_result_cnt(&mysql))) return;
+    if ((row = mysql_fetch_row(res)) && read_item(&in, res, row, 1)) post_item(NOTE_LOOK, cID, answer, 0, &in);
+    mysql_free_result_cnt(res);
 }
 
 static int count(int clan, int serial) {
@@ -427,11 +502,17 @@ void armory_db(char *opt1, char *opt2) {
     case 'L':
         db_list(cID, clan, serial);
         break;
+    case 'W':
+        db_window_list(cID, clan, serial);
+        break;
+    case 'S':
+        db_look(cID, clan, serial, nr, quality);
+        break;
     case 'N': // is there room?
         nr = count(clan, serial);
         if (nr < 0) post_text(cID, "The armory can't be reached right now.");
         else if (nr >= ARMORY_SIZE) post_text(cID, "The armory is full (%d items).", nr);
-        else post_text(cID, "If you give this item to your clan, it is the clan's for good: you can only borrow it like everybody else. /armory give confirm to do it.");
+        else post_item(NOTE_ROOM, cID, 0, 0, NULL);
         break;
     case 'B':
         db_borrow(cID, clan, serial, nr);
@@ -458,7 +539,9 @@ void armory_db(char *opt1, char *opt2) {
 
 struct armory_char { // by character number
     unsigned int serial; // ch[].serial this belongs to
-    int next_command, next_check; // ticker
+    int next_command, next_list, next_check; // ticker
+    int window; // he asked in the client's window last, so the answers go there
+    int since, looks; // realtime, and the descriptions asked for in that second
     unsigned int gift; // it[].serial of the item he was asked about
     int throw; // the number he was asked about
     int asked; // when, realtime
@@ -473,6 +556,20 @@ static struct armory_char *entry(int cn) {
         e->serial = ch[cn].serial;
     }
     return e;
+}
+
+static void tell(int cn, const char *format, ...) __attribute__((format(printf, 2, 3)));
+static void tell(int cn, const char *format, ...) {
+    char buf[1 + 200];
+    va_list args;
+
+    va_start(args, format);
+    vsnprintf(buf + 1, sizeof(buf) - 1, format, args);
+    va_end(args);
+    if (entry(cn)->window) {
+        buf[0] = ARMORY_SV_TEXT;
+        ext_send(ch[cn].player, EXT_SV_ARMORY, buf, 1 + strlen(buf + 1));
+    } else log_char(cn, LOG_SYSTEM, 0, "%s", buf + 1);
 }
 
 static int find_player(int cID) {
@@ -522,7 +619,7 @@ static void give(int cn, int in) {
 
 static void act_on(struct note *nt) {
     char text[20];
-    int cn, n, in, slot;
+    int cn, n, in, slot, change = 0;
 
     if (nt->type == NOTE_ANNOUNCE) {
         snprintf(text, sizeof(text), "%d", nt->cID);
@@ -531,19 +628,41 @@ static void act_on(struct note *nt) {
     }
 
     if (!(cn = find_player(nt->cID))) {
+        if (nt->data) xfree(nt->data);
         return; // a copy he didn't get can be asked for again
     }
 
     switch (nt->type) {
     case NOTE_TEXT:
-        log_char(cn, LOG_SYSTEM, 0, "%s", nt->text);
+        tell(cn, "%s", nt->text);
+        change = 1;
+        break;
+
+    case NOTE_ROOM:
+        if (!entry(cn)->window) {
+            log_char(cn, LOG_SYSTEM, 0, "If you give this item to your clan, it is the clan's for good: you can only borrow it like everybody else. /armory give confirm to do it.");
+        } else if ((in = ch[cn].citem) && it[in].serial == entry(cn)->gift) {
+            text[0] = ARMORY_SV_SURE;
+            ext_send(ch[cn].player, EXT_SV_ARMORY, text, 1);
+        }
+        break;
+
+    case NOTE_LIST:
+        nt->data[2] = armory_rights(ch[cn].clan_rank);
+        ext_send(ch[cn].player, EXT_SV_ARMORY, nt->data, nt->len);
+        xfree(nt->data);
+        break;
+
+    case NOTE_LOOK:
+        look_item(cn, &nt->item, LOOK_TEXT + nt->nr % 1000);
         break;
 
     case NOTE_LENT:
         for (slot = 30; slot < INVENTORYSIZE && ch[cn].item[slot]; slot++);
         if (slot == INVENTORYSIZE || (ch[cn].flags & CF_DEAD) || !(in = alloc_item())) {
             queue('F', cn, nt->nr, nt->loan, 0, NULL);
-            log_char(cn, LOG_SYSTEM, 0, "You have no room for it in your backpack.");
+            tell(cn, "You have no room for it in your backpack.");
+            change = 1;
             break;
         }
         for (n = 0; n <= INVENTORYSIZE; n++) { // the copy of an older loan
@@ -557,7 +676,8 @@ static void act_on(struct note *nt) {
         ch[cn].flags |= CF_ITEMS;
         dlog(cn, in, "borrowed #%u (loan %u) from clan %d", nt->nr, nt->loan, get_char_clan(cn));
         tel("borrow", "id=%d lvl=%d clan=%d nr=%u need=%d", ch[cn].ID, ch[cn].level, get_char_clan(cn), nt->nr, it[in].min_level);
-        log_char(cn, LOG_SYSTEM, 0, "You borrow the %s. It can only be worn and handed back.", it[in].name);
+        tell(cn, "You borrow the %s. It can only be worn and handed back.", it[in].name);
+        change = 1;
         break;
 
     case NOTE_GONE:
@@ -568,6 +688,7 @@ static void act_on(struct note *nt) {
         }
         break;
     }
+    if (change && entry(cn)->window) queue('W', cn, 0, 0, 0, NULL); // so the window is never behind
 }
 
 static void check(int cn) {
@@ -621,7 +742,7 @@ static void show_help(int cn) {
 
 static int on_blue_square(int cn) {
     if (map[ch[cn].x + ch[cn].y * MAXMAP].flags & MF_RESTAREA) return 1;
-    log_char(cn, LOG_SYSTEM, 0, "You can only do that on a blue square.");
+    tell(cn, "You can only do that on a blue square.");
     return 0;
 }
 
@@ -630,11 +751,11 @@ static void command_give(int cn, struct armory_char *e, int confirmed) {
 
     if (!on_blue_square(cn)) return;
     if (!in) {
-        log_char(cn, LOG_SYSTEM, 0, "Take the item on your cursor first.");
+        tell(cn, "Take the item on your cursor first.");
         return;
     }
     if ((code = armory_accepts(it + in, ch[cn].sID))) {
-        log_char(cn, LOG_SYSTEM, 0, "%s", gear_text(code));
+        tell(cn, "%s", armory_refusal(code));
         return;
     }
     if (confirmed && e->gift == it[in].serial && realtime - e->asked <= CONFIRM_TIME) {
@@ -660,6 +781,52 @@ static void command_return(int cn, int nr) {
     queue('R', cn, nr, loan, quality, NULL);
 }
 
+// One thing to do with item nr; what: the first letters of the chat commands' words
+static void carry_out(int cn, struct armory_char *e, char what, int nr, int confirmed) {
+    if (ticker < e->next_command) {
+        tell(cn, "One moment, please.");
+        return;
+    }
+    e->next_command = ticker + COMMAND_TICKS;
+
+    if (what == 'r') { // also for somebody who left the clan
+        command_return(cn, nr);
+        return;
+    }
+    if (!get_char_clan(cn)) {
+        tell(cn, "You are not in a clan.");
+        return;
+    }
+
+    switch (what) {
+    case 'l':
+        queue('L', cn, 0, 0, 0, NULL);
+        break;
+    case 'g':
+        command_give(cn, e, confirmed);
+        break;
+    case 'b':
+        if (ch[cn].clan_rank < ARMORY_RANK_BORROW) tell(cn, "Your rank in the clan is too low for that.");
+        else if (on_blue_square(cn)) queue('B', cn, nr, 0, 0, NULL);
+        break;
+    case 'c':
+        if (ch[cn].clan_rank < ARMORY_RANK_RECALL) tell(cn, "Your rank in the clan is too low for that.");
+        else queue('C', cn, nr, 0, 0, NULL);
+        break;
+    case 'd':
+        if (ch[cn].clan_rank < ARMORY_RANK_DESTROY) tell(cn, "Your rank in the clan is too low for that.");
+        else if (confirmed || (e->throw == nr && realtime - e->asked <= CONFIRM_TIME)) {
+            e->throw = 0;
+            queue('D', cn, nr, 0, 0, NULL);
+        } else {
+            e->throw = nr;
+            e->asked = realtime;
+            tell(cn, "\260c3This destroys #%d for good. Say it again to do it.", nr);
+        }
+        break;
+    }
+}
+
 void armory_command(int cn, char *args) {
     struct armory_char *e;
     char word[20] = "", what[20] = "";
@@ -667,45 +834,51 @@ void armory_command(int cn, char *args) {
 
     if (!(ch[cn].flags & CF_PLAYER)) return;
     e = entry(cn);
+    e->window = 0;
     sscanf(args, " %19s %19s", word, what);
     nr = atoi(what[0] == '#' ? what + 1 : what);
 
-    if (!strcasecmp(word, "help")) {
-        show_help(cn);
-        return;
-    }
-    if (ticker < e->next_command) {
-        log_char(cn, LOG_SYSTEM, 0, "One moment, please.");
-        return;
-    }
-    e->next_command = ticker + COMMAND_TICKS;
+    if (!word[0]) carry_out(cn, e, 'l', 0, 0);
+    else if (!strcasecmp(word, "give")) carry_out(cn, e, 'g', 0, !strcasecmp(what, "confirm"));
+    else if (!strcasecmp(word, "borrow") && nr > 0) carry_out(cn, e, 'b', nr, 0);
+    else if (!strcasecmp(word, "return") && nr > 0) carry_out(cn, e, 'r', nr, 0);
+    else if (!strcasecmp(word, "recall") && nr > 0) carry_out(cn, e, 'c', nr, 0);
+    else if (!strcasecmp(word, "destroy") && nr > 0) carry_out(cn, e, 'd', nr, 0);
+    else show_help(cn);
+}
 
-    if (!strcasecmp(word, "return") && nr > 0) { // also for somebody who left the clan
-        command_return(cn, nr);
-        return;
-    }
-    if (!get_char_clan(cn)) {
-        log_char(cn, LOG_SYSTEM, 0, "You are not in a clan.");
-        return;
-    }
+void armory_receive(int cn, const unsigned char *data, int len) {
+    static const unsigned char nobody[ARMORY_LIST_HEAD] = {ARMORY_SV_LIST, ARMORY_NO_CLAN};
+    struct armory_char *e;
+    int nr;
 
-    if (!word[0]) queue('L', cn, 0, 0, 0, NULL);
-    else if (!strcasecmp(word, "give")) command_give(cn, e, !strcasecmp(what, "confirm"));
-    else if (!strcasecmp(word, "borrow") && nr > 0) {
-        if (ch[cn].clan_rank < ARMORY_RANK_BORROW) log_char(cn, LOG_SYSTEM, 0, "Your rank in the clan is too low for that.");
-        else if (on_blue_square(cn)) queue('B', cn, nr, 0, 0, NULL);
-    } else if (!strcasecmp(word, "recall") && nr > 0) {
-        if (ch[cn].clan_rank < ARMORY_RANK_RECALL) log_char(cn, LOG_SYSTEM, 0, "Your rank in the clan is too low for that.");
-        else queue('C', cn, nr, 0, 0, NULL);
-    } else if (!strcasecmp(word, "destroy") && nr > 0) {
-        if (ch[cn].clan_rank < ARMORY_RANK_DESTROY) log_char(cn, LOG_SYSTEM, 0, "Your rank in the clan is too low for that.");
-        else if (e->throw == nr && realtime - e->asked <= CONFIRM_TIME) {
-            e->throw = 0;
-            queue('D', cn, nr, 0, 0, NULL);
-        } else {
-            e->throw = nr;
-            e->asked = realtime;
-            log_char(cn, LOG_SYSTEM, 0, "\260c3This destroys #%d for good. Say it again to do it.", nr);
+    if (len < 1 || !(ch[cn].flags & CF_PLAYER)) return;
+    e = entry(cn);
+    nr = len >= 5 ? (int)(data[1] | data[2] << 8 | data[3] << 16 | (unsigned int)data[4] << 24) : 0;
+
+    if (data[0] == ARMORY_CL_LIST) {
+        if (!get_char_clan(cn)) {
+            ext_send(ch[cn].player, EXT_SV_ARMORY, nobody, sizeof(nobody));
+        } else if (ticker >= e->next_list) {
+            e->next_list = ticker + COMMAND_TICKS;
+            queue('W', cn, 0, 0, 0, NULL);
         }
-    } else show_help(cn);
+        return;
+    }
+    if (data[0] == ARMORY_CL_LOOK) {
+        if (e->since != realtime) {
+            e->since = realtime;
+            e->looks = 0;
+        }
+        if (len >= 7 && nr > 0 && get_char_clan(cn) && ++e->looks <= LOOKS_PER_SECOND) queue('S', cn, nr, 0, data[5] + data[6] * 256, NULL);
+        return;
+    }
+
+    e->window = 1;
+    if (data[0] == ARMORY_CL_GIVE) carry_out(cn, e, 'g', 0, len >= 2 && data[1]);
+    else if (nr < 1) return;
+    else if (data[0] == ARMORY_CL_BORROW) carry_out(cn, e, 'b', nr, 0);
+    else if (data[0] == ARMORY_CL_RETURN) carry_out(cn, e, 'r', nr, 0);
+    else if (data[0] == ARMORY_CL_RECALL) carry_out(cn, e, 'c', nr, 0);
+    else if (data[0] == ARMORY_CL_DESTROY) carry_out(cn, e, 'd', nr, 1); // the client asked him
 }

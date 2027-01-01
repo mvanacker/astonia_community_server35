@@ -88,6 +88,8 @@ LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2,
 EXT_CL_DIALOG = 4  # dialogue window (src/dialogue.h, docs/protocol.md)
 EXT_SV_MARKER = 8
 EXT_SV_DIALOG = 9
+EXT_SV_ARMORY = 14  # the clan armory (docs/armory.md)
+EXT_CL_ARMORY = 11
 EXT_SV_CLASS = 15  # class picks (docs/classes.md)
 EXT_CL_CLASS = 12
 EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
@@ -877,6 +879,34 @@ class Client:
     def recovery_results(self) -> list:
         """The (code, count) of every answer to recovery_take()."""
         return [(p[1], p[2]) for sub, p in self.ext if sub == EXT_SV_RECOVERY and p[0] == 1]
+
+    def armory(self, what: int, nr: int = 0, *more):
+        """EXT_CL_ARMORY: 0 list, 1 give (nr: 1 for sure), 2 borrow, 3 return, 4 recall, 5 destroy, 6 look (docs/armory.md)."""
+        self.send_ext(EXT_CL_ARMORY, bytes([what, nr]) if what < 2 else struct.pack("<BI", what, nr) + b"".join(struct.pack("<H", m) for m in more))
+
+    def armory_lists(self) -> list:
+        """The armory's lists so far as (state, rights, [dict]), oldest first."""
+        out = []
+        for sub, p in self.ext:
+            if sub != EXT_SV_ARMORY or p[0] != 0:
+                continue
+            at, items = 6, []
+            for _ in range(p[5]):
+                nr, sprite, level, who, since = struct.unpack_from("<IIBBI", p, at)
+                at += 14
+                words = []
+                for _ in range(3):
+                    words.append(p[at + 1:at + 1 + p[at]].decode("latin-1"))
+                    at += 1 + p[at]
+                items.append(dict(nr=nr, sprite=sprite, level=level, who=who, since=since, name=words[0], stats=words[1], borrower=words[2]))
+            if at != len(p):
+                raise ValueError("EXT_SV_ARMORY list of %d bytes, read %d" % (len(p), at))
+            out.append((p[1], p[2], items))
+        return out
+
+    def armory_says(self) -> list:
+        """What the armory's window was told so far; None: the server asks whether the player is sure."""
+        return [None if p[0] == 2 else p[1:].decode("latin-1") for sub, p in self.ext if sub == EXT_SV_ARMORY and p[0] in (1, 2)]
 
     def use(self, x: int, y: int):
         """Walk to (x, y) and use what is there."""

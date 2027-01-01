@@ -32,6 +32,7 @@
 #define EXT_SV_RECOVERY 11 // destroyed items that can be taken back (recovery.h)
 #define EXT_SV_PARTY 10 // the party: members, their state, invitations (party.h)
 #define EXT_SV_LOOTSHARE 12 // bodies with loot for each member of the party (lootshare.h, sent by looting.c)
+#define EXT_SV_ARMORY 14 // the clan armory (armoryrule.h)
 #define EXT_SV_CLASS 15 // class picks and the skills that came with them (classpick.h)
 #define EXT_SV_QUESTS 16 // the open quests with their steps, places and the way there (questtrack.h)
 
@@ -43,6 +44,7 @@
 #define EXT_CL_RECOVERY 6 // list, take back or describe destroyed items (recovery.h)
 #define EXT_CL_KINDS 7 // the client can draw the kinds of demons (demonkind.h)
 #define EXT_CL_AREA 8 // on a view of the next area: where the player is (preconnect.h)
+#define EXT_CL_ARMORY 11 // the clan armory: list, give, borrow, return ... (armoryrule.h)
 #define EXT_CL_CLASS 12 // class picks and the skills that came with them (classpick.h)
 #define EXT_CL_QUESTS 13 // the quest log: subscribe, hide, guide, ask the way (questtrack.h)
 

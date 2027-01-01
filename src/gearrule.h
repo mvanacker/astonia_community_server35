@@ -59,6 +59,7 @@ enum {
     GEAR_COMBINATION,
     GEAR_NOT_BOUND,
     GEAR_TOO_WEAK,
+    GEAR_TOO_STRONG, // enhanced before all its stats were there
 };
 const char *gear_text(int code); // tells the player why not
 

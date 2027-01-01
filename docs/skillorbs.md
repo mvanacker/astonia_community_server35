@@ -16,14 +16,15 @@ What was shown holds for exactly this orb and this item: another item, another o
 | Refused, and the orb stays | |
 |---|---|
 | the item has the stat already | an Orb of Enhancement raises it |
+| a stat above +1 | all stats first, then enhancing |
 | three stats, or no room | |
 | a combination that `src/special_item.c` doesn't know | also a weapon skill on another kind of weapon |
 | what normal orbs refuse | things not worn, that resist magic (`IF_NOENHANCE`, also everything borrowed from a clan armory), for the left hand |
 | what welds refuse | quest and labyrinth items, things with a purpose, bound to one character or to another account |
 
-The item asks for the level and class it always would with these stats: a ring with Attack +10 is for level 30 and arches, with Parry +1 beside it for level 31.
+The item asks for the level and class it always would with these stats.
 
-**After that** an Orb of Enhancement raises all stats of the item by one, as always, and stats at +20 stand still and no longer count for its price. So the new stat is raised at the price of a single one if the others are at +20: three stats at +20 built one after the other take about 157,000 strength and two orbs of one skill, instead of 627,000. That is what force welds save too, for 16 essences each, which are about 70 to 80 hours of lords. An orb of the right skill is therefore worth about as much as a weld at that height, and little on weak gear. Welds need the same + on all stats (docs/forceweld.md).
+**Only while no stat is above +1** (the user's rule, 2027-01-01, `GEAR_TOO_STRONG`): so the orb is for blank items and for freshly found +1 ones, and the stats are complete before the enhancing starts. An Orb of Enhancement raises all stats of the item by one and asks twice the price with two stats and four times with three. Without this rule somebody could bring one stat to +20, add the next and raise that one at the price of a single one, since stats at +20 no longer count: a quarter of the price for three stats. Force welds stay the way to add a stat to strong gear (docs/forceweld.md).
 
 The item gains the worth of a +1 alone (27.5G), nothing for the second or third stat, so nobody earns gold this way.
 
