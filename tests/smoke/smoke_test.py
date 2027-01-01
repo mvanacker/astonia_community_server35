@@ -1491,6 +1491,36 @@ def parties():
         c.close()
 
 
+def lord_is_big(g, lord):
+    """A fireball aimed a tile beside the lord hits his 3x3 body (src/lordbody.h);
+    tests/unit/lordbody_test.c has all the other spells, walls and edges."""
+    had = {v: g.values.get(v, 0) for v in (2, 32)}  # Mana and Fire
+    for skill, value in (("Mana", 60), ("Fire", 60)):
+        g.say("/setskill Godtest %s %d" % (skill, value))
+    hit, end, n = None, time.time() + 90, 0
+    while not hit and time.time() < end:
+        dx, dy = ((1, 0), (0, 1), (-1, 0), (0, -1))[n % 4]
+        n += 1
+        if not lord():
+            g.say("/goto %d %d 4" % (g.x, g.y))
+            g.pump(1)
+            continue
+        g.say("/goto %d %d 4" % (lord()["x"] + 6 * dx, lord()["y"] + 6 * dy))
+        g.pump(0.4)
+        at = lord()
+        if not at or not (g.mana or 0) >= 6 or max(abs(at["x"] - g.x), abs(at["y"] - g.y)) < 4:
+            g.pump(1)
+            continue
+        across = abs(at["x"] - g.x) < abs(at["y"] - g.y)
+        aim = (at["x"] + 1, at["y"]) if across else (at["x"], at["y"] + 1)
+        g.fireball(*aim)
+        if g.wait_for(lambda: lord() and lord()["health"] < at["health"], 1.5):
+            hit = "aimed at %r, he stood at %r, health %d to %d" % (aim, (at["x"], at["y"]), at["health"], lord()["health"])
+    check(hit, "a fireball beside his centre hits the lord (%s, %d tries)" % (hit, n))
+    g.say("/setskill Godtest Mana %d" % had[2])
+    g.say("/setskill Godtest Fire %d" % had[32])
+
+
 def mission_lord():
     """The last demon of a mission brings the demon lord (src/missionlord.c): he
     comes to the player, marks the ground he stands on, and pays when slain."""
@@ -1547,7 +1577,9 @@ def mission_lord():
     g.say("/lords plain")
     check(g.wait_for(lambda: heard("Demon lords here only strike"), 5), "a god can turn his big attacks off")
     before = len(marked())
-    g.pump(10)  # he marks every 7 seconds (LORD_PAUSE)
+    started = time.time()
+    lord_is_big(g, lord)
+    g.pump(max(0, started + 10 - time.time()))  # he marks every 7 seconds (LORD_PAUSE)
     check(len(marked()) == before, "then he marks nothing (%d -> %d)" % (before, len(marked())))
     g.say("/lords mark")
     check(g.wait_for(lambda: heard("Demon lords here mark the ground"), 5), "and on again")

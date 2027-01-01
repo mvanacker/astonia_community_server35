@@ -59,6 +59,22 @@ if ! "$out/pulse_test"; then
 fi
 echo "PASS Pulse rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lordbody_test" tests/unit/lordbody_test.c src/lordbody.c src/effect.c src/los.c
+if ! "$out/lordbody_test"; then
+    echo "FAIL demon lords as targets of spells"
+    exit 1
+fi
+echo "PASS demon lords as targets of spells"
+
+sed -n '/^static int sees_tile(/,/^}/p; /^static int frost_may(/,/^void ef_frostbolt(/p' src/classfight.c | sed '$d' > "$out/frost_cut.inc"
+sed -n '/^void ef_frostbolt(/,/^}/p' src/classfight.c | grep . >> "$out/frost_cut.inc" || { echo "FAIL no ef_frostbolt() in src/classfight.c" >&2; exit 1; }
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/frostbolt_test" tests/unit/frostbolt_test.c src/lordbody.c src/effect.c src/los.c src/classskill.c src/combat.c -lm
+if ! "$out/frostbolt_test"; then
+    echo "FAIL Frostbolt and its aura"
+    exit 1
+fi
+echo "PASS Frostbolt and its aura"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pentfire_test" tests/unit/pentfire_test.c src/pentfire.c
 if ! "$out/pentfire_test"; then
     echo "FAIL extra fire damage against pentagram demons"
@@ -288,7 +304,7 @@ echo "PASS orbs of one skill"
 # what a demon lord leaves, with the real missionlord.c, essence.c and skillorb.c. What
 # the test doesn't reach stays unresolved on purpose; calling it crashes.
 $CC -m32 -no-pie -O2 -Wall -Werror -Wno-pointer-sign -Isrc -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all \
-    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/essence.c src/skillorb.c src/gearrule.c src/special_item.c src/bondrule.c src/rareluck.c src/luck.c src/skill.c src/mission.c -lm
+    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/lordbody.c src/essence.c src/skillorb.c src/gearrule.c src/special_item.c src/bondrule.c src/rareluck.c src/luck.c src/skill.c src/mission.c -lm
 if ! "$out/lorddrop_test"; then
     echo "FAIL what a demon lord leaves"
     exit 1
