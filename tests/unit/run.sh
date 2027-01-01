@@ -388,6 +388,10 @@ if command -v python3 > /dev/null; then
         echo "FAIL group fight simulator: make tools/meta/group.c follow the rule change"
         exit 1
     fi
+    if ! CC=$CC python3 tools/meta/islena_test.py; then
+        echo "FAIL Islena simulator: make tools/meta/islena.c follow the rule change"
+        exit 1
+    fi
     echo "PASS fight simulator"
 elif [ -n "${CI:-}" ]; then
     echo "FAIL fight simulator: python3 is missing"

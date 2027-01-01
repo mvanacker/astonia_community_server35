@@ -16,6 +16,9 @@
 #endif
 #define MAXP 64 // fireballs and lightning balls in the air
 #define STRIKE 3 // tiles lightning reaches
+#ifndef WALL // islena.c has a room
+#define WALL(x, y) 0
+#endif
 #define ROWS 13 // finals with 0..12 points off WIS INT AGI STR (Warcry)
 
 // finals of a fighter, one row each; the order is engine.STATS
@@ -184,7 +187,7 @@ static void shots(Fight *g) {
         }
         for (int step = 0; s->on && step < (s->ball ? 1 : 2); step++) {
             s->x += s->dx, s->y += s->dy;
-            int x = s->x >> 10, y = s->y >> 10, hit = x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE];
+            int x = s->x >> 10, y = s->y >> 10, hit = x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y);
             for (int j = 0; j < g->n && !hit; j++) {
                 Char *c = &g->c[j];
                 if (j == s->owner || c->act == DEAD) continue;
@@ -259,7 +262,7 @@ static int zone(const Fight *g, int x, int y) { // within 2 tiles of the spawner
 }
 
 static int free_tile(const Fight *g, int i, int x, int y) {
-    if (x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE]) return 0;
+    if (x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y)) return 0;
     for (int j = 0; j < g->n; j++) {
         const Char *c = &g->c[j];
         if (j == i || c->act == DEAD) continue;
