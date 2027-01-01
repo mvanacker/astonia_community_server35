@@ -481,7 +481,7 @@ def flash_damage(flash, immunity, armor, duration=0, targets=1):
 def ball_seconds_in_range(distance):
     """effect.c ef_ball: 3 tiles a second, strikes within 3 tiles, ends at the
     target. Aimed past the target it can strike up to about 2.3 s. do.c do_ball
-    refuses the cast while an enemy stands next to the caster (not diagonal)."""
+    allows it with enemies right beside the caster, as Astonia 3 did."""
     return max(0.0, min(distance - 0.5, 3.0)) / 3.0
 
 
