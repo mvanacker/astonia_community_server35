@@ -29,7 +29,7 @@ RULES = dict(size=21, near=6, far=10, limit=90 * 24, react=4, potions=0, pot_hp=
              heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1, regen_wait=240, class_skills=0,
              frost_aura=50, strike=3, staff=0)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
 # frost_aura: percent of a Frostbolt's damage for whoever it passes (src/classskill.h FROST_AURA); strike: tiles lightning reaches (src/effect.h STRIKE_RANGE)
-# staff: percent of a staff's bonus that counts against players, 50 on a server with crafts on (src/balance.h STAFF_PVP)
+# staff: percent of a staff's bonus that counts against players (src/balance.h STAFF_PVP)
 # class_skills=1: the class picks' rules (src/classskill.c): Frostbolt, the new Heal, resistance after a stun or freeze
 DONE = ('hp', 'shield', 'swings', 'hits', 'fireballs', 'flashes', 'balls', 'rings', 'freezes', 'warcries', 'shields',
         'heals', 'potions', 'steps', 'frostbolts', 'spins', 'charges', 'standards')

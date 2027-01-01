@@ -2,7 +2,7 @@
 
 Everybody learns the basics of every craft, for the whole account and without experience: dig, pick, brew, forge, tailor. One account masters one craft: **alchemist**, **smith** or **enhancer**. Mercenary and Trader stay professions of one character, with points, as in 3.5.
 
-Off by default: `crafts=1` in a config file, `AS35_CRAFTS=1`, or a god says `/crafts on` for one area until it restarts. Off means 3.5's professions, except that nothing that was made goes away.
+Off by default: `crafts=1` in a config file, `AS35_CRAFTS=1`, or a god says `/crafts on` for one area until it restarts. Off means 3.5's professions, except that nothing that was made goes away, and whoever logged in while they were on has his points in the four craft professions back as experience.
 
 ## Who makes what
 
@@ -105,7 +105,12 @@ An enhancer could turn three orbs of one skill into one of another (`/craft orb 
 
 ## Staves
 
-STAVES_TEXT
+With crafts on, a mage who holds a staff does **10% more damage** with Fire (ball and ring), Lightning (flash and ball), Freeze (Frostbolt) and Pulse, **against monsters**. Tier 10 takes Staff 90; the staff that fits his level has tier level / 10 + 1, and each tier below that costs 2 of the 10 points. Numbers: `STAFF_...` in `src/balance.h`, the rule: `staff_damage()` in `src/balance.c`, its twin: `staff_percent()` in `tools/builds/combat.py`.
+
+- A dagger of the same tier costs the same skill points, so against it the whole 10% is gain. A mage who never raised a weapon skill pays 2 to 12% of his spell damage at level 10 for the Staff skill, 0.2 to 2% from 20 to 50 and about nothing from 60. So 8 to 10% are left from level 20 on. Nothing else a mage can hold in his left hand adds to attack spells.
+- Seyan'Du get nothing (no Staff skill, and the rule asks for a mage). The staff has no second weapon value.
+- Experience per hour in pentagrams, by `exprate.py` at levels 50 and 80: about 4% more on average with Fire or Pulse, about 10% more with Lightning. Single runs differ by 5 to 10% either way.
+- **Nothing against players** (`STAFF_PVP 0`). Two equal mages in `tools/meta`, one with the staff and one with a dagger: with a quarter of the bonus the staff wins 49% of the fights at level 24, 72% at 34 and 77% at 46, with half of it 70%, 86% and 89%, with all of it 84%, 98% and 94%. Mage duels are that close, so any share would make the staff a must. Against fighters all of it would be worth 7 more wins in 100 at level 46 and next to nothing at 24 and 34.
 
 ## Tests
 

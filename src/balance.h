@@ -16,7 +16,7 @@ int tactics2skill(int val);
 // below that costs STAFF_BEHIND. tools/builds/combat.py has the same.
 #define STAFF_BONUS 10 // percent
 #define STAFF_BEHIND 2
-#define STAFF_PVP 50 // percent of that, against players
+#define STAFF_PVP 0 // percent of that against players: at 25 a staff would already decide duels between mages
 #define STAFF_TIERS 10
 int staff_percent(int tier, int level);
 int staff_damage(int cn, int co, int dam);
