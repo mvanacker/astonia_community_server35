@@ -92,7 +92,7 @@
 #define DRD_FDEMONDATA MAKE_DRD(DEV_ID_DB, 75)
 #define DRD_FARMYDATA MAKE_DRD(DEV_ID_DB, 76)
 #define DRD_FARMY_PPD MAKE_DRD(DEV_ID_DB, 77 | PERSISTENT_PLAYER_DATA)
-#define DRD_TUTORIAL_PPD MAKE_DRD(DEV_ID_DB, 78 | PERSISTENT_PLAYER_DATA)
+#define DRD_TUTORIAL_PPD MAKE_DRD(DEV_ID_DB, 78 | PERSISTENT_PLAYER_DATA) // old saves only, now DRD_HINTS_PPD
 #define DRD_PALACEGUARD MAKE_DRD(DEV_ID_DB, 79)
 #define DRD_ALIAS_PPD MAKE_DRD(DEV_ID_DB, 80 | PERSISTENT_PLAYER_DATA)
 #define DRD_ARENAMASTER MAKE_DRD(DEV_ID_DB, 81)
@@ -210,6 +210,7 @@
 #define DRD_DUNGEON_PPD MAKE_DRD(DEV_ID_A4, 20 | PERSISTENT_PLAYER_DATA) // random dungeons: levels paid the first time (dungeon.h)
 #define DRD_DUNGEONMOB MAKE_DRD(DEV_ID_A4, 21) // on their monsters
 #define DRD_STARTER_PPD MAKE_DRD(DEV_ID_A4, 22 | PERSISTENT_PLAYER_DATA) // gear for new characters (starter.h)
+#define DRD_HINTS_PPD MAKE_DRD(DEV_ID_A4, 23 | PERSISTENT_PLAYER_DATA) // hints for newcomers (hints.h)
 #define DRD_RARELUCK_PPD MAKE_DRD(DEV_ID_A4, 16 | PERSISTENT_PLAYER_DATA) // luck with rare drops (rareluck.h)
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn

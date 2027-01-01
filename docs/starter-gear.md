@@ -51,16 +51,32 @@ Of other servers only Resurgence describes something like it in public: [newbie 
 
 ## What else may make a newcomer quit
 
-Likeliest first. From reading the code and the texts, not from watching players. Changed here: the welcome says Astonia 4, a death says where the things are, a hint no longer names an email address of the old operator, a merchant says when something was worth nothing.
+Likeliest first. From reading the code and the texts, not from watching players.
 
-| What | Proposal |
+| What | Now |
 |---|---|
-| The Macro Daemon asks a sum from level 5 on, five minutes after a login at the earliest, and who doesn't answer within seven minutes is punished like a cheat. A newcomer who went for a coffee comes back to that | no check below level 15 or in the first 5 hours played, and for the first failure only a logout |
-| After the first death he had no idea where his backpack was | told now. Also show the body on the map |
-| From level 9 on the quests are in Aston, and the only word about it is an aside of Logain's ("if you ever get to Aston, pay this Loisan a visit") | Logain or Gwendylon sends him to Seymour, and the quest log shows that as the next step |
-| Two monsters at once kill a fighter around level 5 to 15, and nothing says so beforehand | gifts, and a hint to lure one at a time |
-| Hints name windows and clicks of the old client ("blue orbs in the bottom left window") | texts for the new client |
-| Hints repeat up to three times and mix security warnings with help | each once, warnings at login |
-| Experience has to be spent by hand, and the hint for it stops after three times | a mark on the skills panel while something can be raised |
-| Two blue squares in all of Cameron, the village (126,178) and the tower room at (192,122): every death in the far woods means a long walk | one more in the west, near the ruins |
-| Orbs, silver and pentagrams are explained while he is level 2 | from level 8 on |
+| The Macro Daemon asked a sum from level 5 on, and who didn't answer within seven minutes was punished like a cheat | nobody is asked below level 15 or in his first 5 hours in the game, and the first miss of a character only logs him out (`src/macro.h`) |
+| After the first death he had no idea where his backpack was | told. The body could also be on the map |
+| From level 9 on the quests are in Aston, and nobody sent him there | Logain in the tavern of Cameron does, from level 8, with an exclamation mark over his head. That opens Seymour's quest in the log, with the way to him as its first step |
+| Two monsters at once kill a fighter around level 5 to 15, and nothing said so beforehand | gifts, and a hint at the first two enemies he sees close together |
+| Hints named windows and clicks of the old client, came three times each, and mixed warnings about accounts with help | `src/hints.c`: in the words of our client, each once, no warnings. Those belong where one makes an account |
+| Two blue squares in all of Cameron, and a long walk after every death in the far woods | a third one beside the road to Aston at (83,36) |
+| Orbs, silver and pentagrams were explained at level 2 | from level 8 on |
+| Experience has to be spent by hand, and the hint for it stops | a mark in the client, see below |
+
+Welcome, deaths and worthless things were put right with the gear: the welcome says Astonia 4, a death says where the things are, a merchant says when something was worth nothing.
+
+### Hints
+
+`src/hints_hook.c` looks at what the player is doing and `hint_pick()` takes the first hint of the table that fits, was not shown yet and is for his class and level. 20 seconds lie between two, 5 before the one about two enemies, and the general ones wait for three minutes without any. `/hints off`, `on` and `reset` work as before. Whoever stands in the dark without a torch still gets one, five times at most.
+
+Enemies count as a pair when both are in sight within 10 tiles, no more than 5 apart, and not more than 2 levels below him. The advice fits how they fight: each comes when it sees him, and its friends help when they see the fight, so a corner between them or a doorway makes one out of two.
+
+### For the client: a mark while experience can be spent
+
+The client has the beginning: "C: raise a skill" above the experience bar. It needs nothing more from the server, since it knows the unspent experience and every cost (`RaiseCount()` in `AstoniaConnection`). What is missing:
+
+- *Only for what matters.* It shows while anything at all can be raised, Bartering too, so after some levels it is always there and nobody sees it any more. Count the main skills only: for fighters the weapon skill with the highest base, Attack, Parry and Immunity; for mages Lightning or Fire, whichever is higher, Magic Shield and Immunity. The server's own hint uses Sword, Two-Handed, Attack, Parry, Lightning and Magic Shield (`can_raise()` in `src/hints_hook.c`).
+- *Where one looks.* A golden + on the experience bar itself that brightens for a second when a level is gained, and a click on it opens the character window.
+- *Inside the window* a brighter + beside those same skills.
+- Gone while none of them can be raised, and while the window is open.

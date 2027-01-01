@@ -52,6 +52,7 @@
 #include "econ.h"
 #include "missionlord.h"
 #include "hardcore.h"
+#include "hints.h"
 
 struct gotolist {
     char *name;
@@ -953,7 +954,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/gold <amount> - move gold to cursor");
     if (hardcore_on || (ch[cn].flags & CF_HARDCORE)) log_char(cn, LOG_SYSTEM, 0, "/hardcore - what hardcore characters are, and how to become one or stop being one");
     log_char(cn, LOG_SYSTEM, 0, "/holler <text> - like say, but with vastly increased range");
-    log_char(cn, LOG_SYSTEM, 0, "/hints <cmd> - turn the tutorial 'off', 'on' or 'reset' it.");
+    log_char(cn, LOG_SYSTEM, 0, "/hints <cmd> - turn the hints 'off', 'on' or 'reset' them.");
     log_char(cn, LOG_SYSTEM, 0, "/ignore <name> - ignore a player in chat and tells");
     log_char(cn, LOG_SYSTEM, 0, "/join <nr> - joins chat channel <nr>");
     log_char(cn, LOG_SYSTEM, 0, "/lastseen <player> - last time player logged into the game");
@@ -2407,7 +2408,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
 
     if ((len = cmdcmp(ptr, "hints", 3))) {
-        tutorial_cmd(cn, ptr + len);
+        hints_cmd(cn, ptr + len);
         return 1;
     }
 

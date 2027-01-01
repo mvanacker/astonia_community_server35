@@ -137,6 +137,13 @@ if ! "$out/hardcore_test"; then
 fi
 echo "PASS hardcore rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hints_test" tests/unit/hints_test.c src/hints.c src/macro.c
+if ! "$out/hints_test"; then
+    echo "FAIL hints for newcomers and the Macro Daemon's rules"
+    exit 1
+fi
+echo "PASS hints for newcomers and the Macro Daemon's rules"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/starter_test" tests/unit/starter_test.c src/starter.c src/bondrule.c src/gearrule.c src/special_item.c -lm
 if ! "$out/starter_test"; then
     echo "FAIL gear for new characters"

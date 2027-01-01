@@ -2226,6 +2226,45 @@ def quest_log():
     logout(c)
 
 
+def first_hour():
+    """What helps a newcomer (docs/starter-gear.md): hints, each once, the word
+    from Aston at level 8 and the blue square beside the road there."""
+    hints = lambda c, words: [t for t in c.text if t.startswith("#") and words in t]
+
+    def enter():
+        c = ac.Client(HOST, "Hinttest", PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        c.send_ext(ac.EXT_CL_QUESTS, bytes([1, 1]))
+        return c
+
+    c = enter()
+    check(c.wait_for(lambda: hints(c, "Welcome to Astonia 4, Hinttest"), 30), "a newcomer is welcomed (%r)" % c.text[-5:])
+    c.say("/goto 79 161")
+    check(c.wait_for(lambda: hints(c, "two at once"), 30), "two thieves close together bring the hint about it (%r)" % c.text[-5:])
+
+    c.say("/exp Hinttest %d" % (8 ** 4 - c.exp))
+    c.pump(0.5)
+    c.say("/goto 131 91")
+    check(c.wait_for(lambda: "Aston" in c.quest_step(10).get("text", ""), 60), "Logain sends him to Aston at level 8 (%r)" % c.quest_step(10))
+    check([(p["area"], p["x"], p["y"]) for p in c.quest_step(10).get("places", [])] == [(3, 212, 240)], "the mark is on Seymour (%r)" % c.quest_step(10))
+    way = c.ask_way(10)
+    check(way and way["answer"] == 0 and way["points"], "and there is a way to him from the tavern (%r)" % way)
+
+    c.say("/goto 87 36")
+    check(c.wait_for(lambda: (c.x, c.y) == (87, 36), 10), "beside the road to Aston (%r,%r)" % (c.x, c.y))
+    check(walk(c, 83, 36) and c.wait_for(lambda: any("Rest area reached" in t for t in c.text), 5), "a blue square lies there (%r)" % c.text[-5:])
+    shown = [t for t in c.text if t.startswith("#") and not t[1:2].isdigit()]
+    check(len(shown) == len(set(shown)), "no hint came twice (%r)" % shown)
+    check(logout(c) is not None, "and he can log out on it")
+
+    c = enter()
+    c.pump(15.0)
+    check((c.x, c.y) == (83, 36), "he comes back there (%r,%r)" % (c.x, c.y))
+    check(not hints(c, "Welcome"), "the welcome does not come again")
+    logout(c)
+
+
 def imperial_vault():
     """The three quests of the Imperial Vault (docs/vault.md), one inside the other, unseen by the guards but for the officer with the key."""
     c = ac.Client(HOST, "Vaulttest", PASSWORD, log=log)
@@ -3762,7 +3801,7 @@ def by_the_clock():
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
+    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
