@@ -1,0 +1,149 @@
+"""Lightning Balls and Flash against the game's own code: ef_ball, check_strike_near and add_strike are cut out of
+src/effect.c and run next to fight.c, several balls and a Flash at once. Then what aiming past somebody brings.
+Run: python tools/meta/ball_test.py"""
+
+import ctypes
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+import engine as e
+
+sys.path.insert(0, os.path.join(e.HERE, '..', 'builds'))
+import combat as k
+
+SRC = open(os.path.join(e.HERE, '..', '..', 'src', 'effect.c'), encoding='latin-1').read().replace('\r\n', '\n')
+DO = open(os.path.join(e.HERE, '..', '..', 'src', 'do.c'), encoding='latin-1').read().replace('\r\n', '\n')
+
+
+def cut(name): return re.search(rf'^(?:static )?\w+ {name}\([^\n]*\) \{{\n.*?^\}}\n', SRC, re.M | re.S)[0]
+
+
+CODE = r'''
+#include <stdio.h>
+#include <stdlib.h>
+#include "fight.c"
+#define MAXMAP 64
+#define max(a, b) ((a) > (b) ? (a) : (b))
+#define min(a, b) ((a) < (b) ? (a) : (b))
+#define STRIKE_RANGE 3
+enum { EF_BALL = 1, EF_STRIKE, MF_TMOVEBLOCK = 1, MF_FIRETHRU = 2, MF_MOVEBLOCK = 4, AC_WALK = 1, CF_EDEMON = 2, V_DEMON = 0 };
+struct { int flags, serial, x, y, action, ef[4], value[2][1]; } ch[8];
+struct { int type, cn, sercn, stop, x, y, frx, fry, tox, toy, strength, light, field_cnt, number_of_enemies, show; } ef[4096];
+struct { int flags, ch; } map[MAXMAP * MAXMAP];
+static int ticker, raw, lost;
+static int alloc_effect(int t) { for (int n = 1; n < 4096; n++) if (!ef[n].type) return memset(&ef[n], 0, sizeof(ef[n])), ef[n].type = t, n; return 0; }
+static void free_effect(int n) { ef[n].type = 0; }
+static void remove_effect(int n) { (void)n; }
+static void set_effect_map(int n, int x, int y) { (void)n, (void)x, (void)y; }
+static void set_sector(int x, int y) { (void)x, (void)y; }
+static void sound_area(int x, int y, int s) { (void)x, (void)y, (void)s; }
+static void add_effect_char(int fn, int cn) { for (int n = 0; n < 4; n++) if (!ch[cn].ef[n]) { ch[cn].ef[n] = fn; return; } }
+static int lordbody_is(int co) { (void)co; return 0; }
+static int lordbody_next(int *n) { (void)n; return 0; }
+static int lordbody_reached(int co, int x, int y, int r) { (void)co, (void)x, (void)y, (void)r; return 0; }
+static int lordbody_stops(int cn, int a, int b, int c, int d) { (void)cn, (void)a, (void)b, (void)c, (void)d; return 0; }
+static int may_strike(int cn, int co) { return cn != co; }
+static int los_can_see(int cn, int x, int y, int tx, int ty, int m) { (void)cn; return imax(iabs(x - tx), iabs(y - ty)) < m - 1; }
+static int strike_damage(int a, int b, int s) { (void)a, (void)b, (void)s; return raw; }
+#define hurt(cn, dam, cc, div, per, shield) (lost += (dam))
+'''
+MAIN = r'''
+#undef hurt
+/* n throws of one or more balls, and a Flash, at somebody who stands still: largest difference in damage */
+int compare(const int32_t *r, const Fighter *a, const Fighter *b, int n, int *most) {
+    int worst = 0;
+    srand(7);
+    *most = 0;
+    for (int q = 0; q < n; q++) {
+        static Fight g;
+        memset(&g, 0, sizeof(g)), memset(ch, 0, sizeof(ch)), memset(ef, 0, sizeof(ef)), memset(map, 0, sizeof(map));
+        g.r = r, g.strike = r[R_STRIKE], g.n = 2;
+        static double st[2 * NS];
+        g.stat = st;
+        int size = r[R_SIZE];
+        for (int y = 0; y < MAXMAP; y++) for (int x = 0; x < MAXMAP; x++) if (x < 1 || y < 1 || x > size || y > size) map[x + y * MAXMAP].flags = MF_MOVEBLOCK;
+        for (int i = 0; i < 2; i++) {
+            Char *c = &g.c[i];
+            c->f = i ? b : a, c->team = i, c->act = IDLE, c->hp = 1000000000;
+            do c->x = 1 + rand() % size, c->y = 1 + rand() % size; while (i && c->x == g.c[0].x && c->y == g.c[0].y);
+            ch[i + 1].flags = 1, ch[i + 1].x = c->x, ch[i + 1].y = c->y, map[c->x + c->y * MAXMAP].ch = i + 1, map[c->x + c->y * MAXMAP].flags = MF_TMOVEBLOCK;
+        }
+        Char *c = &g.c[0];
+        int walks = rand() % 2, balls = 1 + rand() % 5, flash = rand() % 2, fn2 = 0, near = 0;
+        c->act = walks ? WALK : IDLE, c->tox = c->x, c->toy = c->y, ch[1].action = walks ? AC_WALK : 0;
+        raw = spell_raw((*a)[0][FLASH], immunity(&g.c[1]), r[R_FLASHDMG]), lost = 0;
+        g.tick = ticker = 1000 + rand() % 8;
+        if (flash) fn2 = alloc_effect(99), ef[fn2].strength = 0, ef[fn2].cn = 1;
+        for (int t = 0; t < 400; t++, g.tick++, ticker++) {
+            if (t % 24 == 0 && t / 24 < balls) {
+                do c->ax = c->x + rand() % 17 - 8, c->ay = c->y + rand() % 17 - 8; while (c->ax == c->x && c->ay == c->y);
+                if (rand() % 2) ball_past(&g, 0, c->x, c->y, g.c[1].x, g.c[1].y, &c->ax, &c->ay);
+                shoot(&g, 0, 1, 0);
+                int f = alloc_effect(EF_BALL);
+                ef[f].cn = 1, ef[f].strength = 7, ef[f].frx = c->x, ef[f].fry = c->y, ef[f].tox = c->ax, ef[f].toy = c->ay, ef[f].stop = ticker + 120;
+                ef[f].x = c->x * 1024 + 512, ef[f].y = c->y * 1024 + 512;
+            }
+            for (int f = 1; f < 64; f++) {
+                if (ef[f].type == EF_BALL) ef_ball(f);
+                else if (ef[f].type == EF_STRIKE && ticker >= ef[f].stop) {
+                    for (int s = 0; s < 4; s++) if (ch[2].ef[s] == f) ch[2].ef[s] = 0;
+                    free_effect(f);
+                }
+            }
+            if (flash && t < 120) check_strike_near(fn2, c->x, c->y), strikes(&g, 0, c->x, c->y, (*a)[0][FLASH], &near);
+            shots(&g);
+        }
+        worst = imax(worst, iabs(lost - (1000000000 - g.c[1].hp)));
+        *most = imax(*most, lost);
+    }
+    return worst;
+}
+'''
+bad = 0
+
+
+def check(name, ok, got=''):
+    global bad
+    if not ok: bad += 1
+    print('ok  ' if ok else 'FAIL', name, got)
+
+
+d = tempfile.mkdtemp()
+src, lib = os.path.join(e.HERE, '_ball_test.c'), os.path.join(d, 'ball.so')
+open(src, 'w', newline='\n').write(CODE + cut('ball_map_block') + '\n'.join(cut(x) for x in ('add_strike', 'check_strike_near', 'ef_ball')) + MAIN)
+cc = e._compiler()
+try: subprocess.run([cc, '-O1', '-w', '-shared', '-o', lib, src] + ([] if os.name == 'nt' else ['-fPIC']), check=True, env=dict(os.environ, PATH=os.path.dirname(cc) + os.pathsep + os.environ['PATH']))
+finally: os.remove(src)
+LIB = ctypes.CDLL(lib)
+
+
+def flat(**v):
+    row = [v.get(s, 0) for s in e.STATS]
+    return e.ints(row * e.ROWS)
+
+
+mage, still = flat(hp=900, mana=5000, lightning=100), flat(hp=900, immunity=100, endurance=10)
+most = ctypes.c_int()
+for size in (7, 21):
+    worst = LIB.compare(e.rules(size=size), mage, still, 3000, ctypes.byref(most))
+    check(f'balls and Flash in a field of {size}: damage as in effect.c', worst == 0 and most.value > 0, f'(most {most.value / 1000:.1f} hp, largest difference {worst / 1000})')
+
+check('do.c do_ball refuses a ball with an enemy on the four tiles beside the caster', all(f'map[m {s}].ch) && can_attack' in DO for s in ('+ 1', '- 1', '+ MAXMAP', '- MAXMAP')))
+DUMMY = e.policy(dist=-1)
+rule = dict(size=21, near=4, far=4, limit=20 * 24, react=0)
+
+
+def deal(ball, **change):
+    x = e.fight(mage, e.policy(ball=ball, dist=4, swing=0, hold=0), still, DUMMY, 300, 1, e.rules(**dict(rule, **change)), True)
+    return x['a']['hp'] / x['a']['balls']
+
+
+one = k.strike_raw(100, 100) * 100 / (25 * 24) / 1000  # hp each 4 ticks, no armor
+check('a ball at somebody 4 tiles away', abs(deal(1) / one - 6) < 1, round(deal(1), 2))
+check('past him it strikes for 6.5 to 7 tiles, 8 ticks each', 11 < deal(2) / one < 15, (round(deal(2), 2), 'hits', round(deal(2) / one, 1)))
+x = [e.fight(mage, e.policy(ball=b, dist=1, swing=0, hold=0), flat(hp=900, immunity=100, endurance=10, speed=0), e.policy(dist=1, swing=0, hold=0), 200, 1, e.rules(**dict(rule, near=1, far=1)), True)['a']['balls'] for b in (2, 3)]
+check('with somebody beside him a mage throws only if he steps aside', x[1] > x[0] + 2, x)
+sys.exit(bad > 0)

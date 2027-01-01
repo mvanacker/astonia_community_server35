@@ -14,6 +14,8 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 | Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3`; the files `claims` writes work too |
 | How well does each known style (pure fire, attack/parry, ...) do against the mix? | `python tools/meta/meta.py claims out/46_1.json` |
 | Warriors against Seyan'Du, both at their best | `python tools/meta/meta.py classes --level 46 --pair warrior,seyan` |
+| Which teams win a clan spawner? | see [GROUPS.md](GROUPS.md) |
+| At which level does a player beat Islena alone? | see [ISLENA.md](ISLENA.md) |
 | Does every class pick win something (`docs/classes.md`)? | `python tools/meta/picks.py --level 50 --minutes 15 --seed 1` breeds a build for each of the 48 combinations, `--show` prints the file again, `--groups` lets the same builds fight four against four. Duels say nothing about Heal and Freeze, see the next line |
 | What are Heal and Freeze worth to a party? | `python tools/meta/support.py run --level 50 --seed 1` (`--goal lord` for a mission's lord), `polish` goes on from all seeds, `show tools/meta/out/support_*.json` prints them |
 | Another rule | `--set flash_cost=9000 heal_slot=1 potions=5` on `run` or `classes`; the names are `RULES` in `engine.py` |

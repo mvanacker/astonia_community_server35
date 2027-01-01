@@ -15,6 +15,9 @@
 #define MAXC 16 // fighters in one fight
 #endif
 #define MAXP 64 // fireballs and lightning balls in the air
+#ifndef WALL // islena.c has a room
+#define WALL(x, y) 0
+#endif
 #define ROWS 13 // finals with 0..12 points off WIS INT AGI STR (Warcry)
 
 // finals of a fighter, one row each; the order is engine.STATS
@@ -208,7 +211,7 @@ static void shots(Fight *g) {
         }
         for (int step = 0; s->on && step < (s->ball ? 1 : 2); step++) {
             s->x += s->dx, s->y += s->dy;
-            int x = s->x >> 10, y = s->y >> 10, hit = x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE];
+            int x = s->x >> 10, y = s->y >> 10, hit = x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y);
             for (int j = 0; j < g->n && !hit; j++) {
                 Char *c = &g->c[j];
                 if (j == s->owner || c->act == DEAD) continue;
@@ -284,13 +287,70 @@ static int zone(const Fight *g, int x, int y) { // within 2 tiles of the spawner
 }
 
 static int free_tile(const Fight *g, int i, int x, int y) {
-    if (x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE]) return 0;
+    if (x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y)) return 0;
     for (int j = 0; j < g->n; j++) {
         const Char *c = &g->c[j];
         if (j == i || c->act == DEAD) continue;
         if ((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y)) return 0;
     }
     return 1;
+}
+
+// how many ticks a ball thrown from cx,cy towards ax,ay would strike somebody standing at ex,ey. effect.c ef_ball
+static int ball_ticks(const Fight *g, int i, int cx, int cy, int ax, int ay, int ex, int ey) {
+    int dx = ax - cx, dy = ay - cy, m = imax(iabs(dx), iabs(dy)), x = cx * 1024 + 512, y = cy * 1024 + 512, n = 0;
+    if (!m) return 0;
+    dx = dx * 128 / m, dy = dy * 128 / m;
+    for (int t = 0; t < 5 * TICKS - 1; t++) {
+        x += dx, y += dy;
+        int tx = x >> 10, ty = y >> 10;
+        if ((tx == ex && ty == ey) || ((tx != cx || ty != cy) && !free_tile(g, i, tx, ty))) break;
+        if (iabs(tx - ex) <= g->strike && iabs(ty - ey) <= g->strike) n++;
+    }
+    return n;
+}
+
+#define AIM 8 // aims: the 64 tiles of a square around the caster
+static int ball_best(const Fight *g, int i, int cx, int cy, int ex, int ey, int *ax, int *ay) {
+    int best = 0;
+    for (int k = 0; k < 8 * AIM; k++) {
+        int s = k % (2 * AIM) - AIM, x = k < 2 * AIM ? s : k < 4 * AIM ? AIM : k < 6 * AIM ? -s : -AIM, y = k < 2 * AIM ? -AIM : k < 4 * AIM ? s : k < 6 * AIM ? AIM : -s;
+        int n = ball_ticks(g, i, cx, cy, cx + x, cy + y, ex, ey);
+        if (n > best) best = n, *ax = cx + x, *ay = cy + y;
+    }
+    return best;
+}
+
+/* Where to throw a ball so that it flies past somebody at ex,ey and strikes
+ * him for as long as it can. Returns the ticks. Two fighters alone: the
+ * answer for each pair of places is kept. */
+static int ball_past(const Fight *g, int i, int cx, int cy, int ex, int ey, int *ax, int *ay) {
+    static struct { signed char known, x, y; short n; } kept[9][9][9][9], open[17][17];
+    static int reach, was;
+    int size = g->r[R_SIZE];
+    if (reach != g->strike || was != size) memset(kept, 0, sizeof(kept)), memset(open, 0, sizeof(open)), reach = g->strike, was = size;
+    int dx = ex - cx, dy = ey - cy;
+    if (size < 9 && g->n == 2) {
+        if (!kept[cx][cy][ex][ey].known) {
+            int n = ball_best(g, i, cx, cy, ex, ey, ax, ay);
+            kept[cx][cy][ex][ey].known = 1, kept[cx][cy][ex][ey].n = n;
+            if (n) kept[cx][cy][ex][ey].x = *ax - cx, kept[cx][cy][ex][ey].y = *ay - cy;
+        }
+        *ax = cx + kept[cx][cy][ex][ey].x, *ay = cy + kept[cx][cy][ex][ey].y;
+        return kept[cx][cy][ex][ey].n;
+    }
+    if (imax(iabs(dx), iabs(dy)) <= 8 && g->n == 2) {
+        int known = open[dx + 8][dy + 8].known;
+        if (known) {
+            *ax = cx + open[dx + 8][dy + 8].x, *ay = cy + open[dx + 8][dy + 8].y;
+            int n = ball_ticks(g, i, cx, cy, *ax, *ay, ex, ey);
+            if (n * 10 >= open[dx + 8][dy + 8].n * 8) return n;
+        }
+        int n = ball_best(g, i, cx, cy, ex, ey, ax, ay);
+        if (n > open[dx + 8][dy + 8].n) open[dx + 8][dy + 8].known = 1, open[dx + 8][dy + 8].n = n, open[dx + 8][dy + 8].x = *ax - cx, open[dx + 8][dy + 8].y = *ay - cy;
+        return n;
+    }
+    return ball_best(g, i, cx, cy, ex, ey, ax, ay);
 }
 
 static int begin(Fight *g, Char *c, int act, int base, int cost, int spell) {
@@ -336,6 +396,27 @@ static int walk(Fight *g, int i, const Char *t, int away) { // away 2: to the sp
         }
     }
     if (best == 1 << 30 || !can_flee(g, i)) return 0;
+    begin(g, c, WALK, bx && by ? 12 : 8, 250, 0);
+    c->tox = c->x + bx, c->toy = c->y + by, c->dx = bx, c->dy = by;
+    stats(g, i)[S_STEP]++;
+    return 1;
+}
+
+/* A step off the four tiles beside him, where do.c do_ball refuses a ball,
+ * to the corner from where the ball strikes him longest */
+static int sidestep(Fight *g, int i, const Char *e) {
+    Char *c = &g->c[i];
+    int best = 0, bx = 0, by = 0, ax, ay;
+    for (int dx = -1; dx <= 1; dx++) {
+        for (int dy = -1; dy <= 1; dy++) {
+            int x = c->x + dx, y = c->y + dy;
+            if ((!dx && !dy) || iabs(x - e->x) + iabs(y - e->y) < 2 || !free_tile(g, i, x, y)) continue;
+            if (dx && dy && (!free_tile(g, i, x, c->y) || !free_tile(g, i, c->x, y))) continue;
+            int n = ball_past(g, i, x, y, e->x, e->y, &ax, &ay) * 4 - (dx && dy ? 16 : 0) + rnd(g, 4);
+            if (n > best) best = n, bx = dx, by = dy;
+        }
+    }
+    if (!best || !can_flee(g, i)) return 0;
     begin(g, c, WALK, bx && by ? 12 : 8, 250, 0);
     c->tox = c->x + bx, c->toy = c->y + by, c->dx = bx, c->dy = by;
     stats(g, i)[S_STEP]++;
@@ -475,12 +556,20 @@ static void decide(Fight *g, int i) {
         stats(g, i)[S_FROST]++;
         return;
     }
-    if (f[FLASH] && p[P_BALL] && !beside && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+    // ball 1: at him. 2: past him. 3: past him, and a step aside for it. do.c do_ball: not with an enemy beside one
+    // 4: past him, and beside him too, as in Astonia 3; only to compare
+    if (f[FLASH] && p[P_BALL] && (!beside || p[P_BALL] > 3) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+        int ex = e->act == WALK ? e->tox : e->x, ey = e->act == WALK ? e->toy : e->y;
         begin(g, c, BALL1, 6, 250, 1);
         c->mana -= r[R_FLASHCOST];
         c->ax = e->x, c->ay = e->y;
+        if (p[P_BALL] > 1) ball_past(g, i, c->x, c->y, ex, ey, &c->ax, &c->ay);
         stats(g, i)[S_BALL]++;
         return;
+    }
+    if (f[FLASH] && p[P_BALL] == 3 && spare >= r[R_FLASHCOST]) {
+        if (beside && c->ball_block <= now + 12 && sidestep(g, i, e)) return;
+        if (!beside && d <= 2) goto idle; // wait for the next ball here
     }
     if (p[P_DIST] > 1) {
         if (d < p[P_DIST] && walk(g, i, e, 1)) return;
@@ -509,8 +598,7 @@ static void heal_slot(Fight *g, Char *c, int *left, int *next, int h, int m, int
     *next += 6;
 }
 
-static void finish(Fight *g, int i) {
-    Char *c = &g->c[i];
+static void recover(Fight *g, Char *c) { // what the action that ends now gives back
     const int32_t *f = row(c), *r = g->r;
     int now = g->tick;
     if (c->act != IDLE && c->act != SHIELDC && c->act != HEALC) {
@@ -524,6 +612,13 @@ static void finish(Fight *g, int i) {
             c->mana = imin(f[MANA] * 1000, c->mana + n * (f[MEDITATE] ? f[MEDITATE] : 7) * 15);
         }
     }
+}
+
+static void finish(Fight *g, int i) {
+    Char *c = &g->c[i];
+    const int32_t *f = row(c), *r = g->r;
+    int now = g->tick;
+    recover(g, c);
     switch (c->act) {
     case IDLE: // act.c act_idle
         if (now > c->regen_from + 4 * TICKS) {
