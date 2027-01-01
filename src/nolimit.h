@@ -34,6 +34,23 @@
 
 #define STONE_STEP 1 // % a magic stone has more per level of the demon above the first of its kind
 
+// How many points of an item's strength a unit of silver or gold makes, in
+// percent. Gear needs more strength than before, because stronger stones are
+// put in where it costs the most; so the mines take about as long as they did.
+#define METAL_PERCENT 250
+
+// Gear found has this share of the best + that somebody of the monster's
+// level could wear. 0: +1 from everybody, as in 3.5.
+#define DROP_PERCENT 70
+
+#define LORD_ESSENCES 1 // in the rare essence of a demon lord. 3 is proposed, docs/skill-limit.md
+
+// What merchants see in strength, in silver pieces: in orbs 1 a point, about
+// what the best stones are worth themselves (3.5: 10), in gear 10 for what
+// any +1 found has and a tenth above it. Else every stone would be worth ten
+// times more as soon as it is in an orb, and good drops would be money.
+#define VALUE_PLAIN 275
+
 extern int nolimit_on; // the switch
 
 int raise_limit(int v, int arch); // highest raised value of a skill, attribute or power
@@ -43,6 +60,14 @@ int item_level_of(int plus); // level an item asks for with one stat at this +
 // Strength of a magic stone. kind: drdata[0] of the four stones, 0x15 to 0x18.
 // level: of the demon who had it, 0 for the least of the kind. 0: no such stone.
 int stone_strength(int kind, int level);
+
+int metal_strength(int units); // what so much silver or gold adds
+int metal_units(int strength); // how much is needed for it
+
+int drop_plus(int level, int stats); // + of gear with so many stats, found with a monster of this level
+int lord_essences(void);
+int orb_value(int strength);
+int gear_value(int strength);
 
 int skill_difference(int a, int b); // a - b, for skilldiff2percent()
 int melee_difference(int offense, int defense); // the same for combat_hit_chance()

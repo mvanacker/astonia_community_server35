@@ -214,7 +214,7 @@ int add_special_store(int cn) {
 
     str = RANDOM(20) + 1;
 
-    in = create_special_item(str, 1, 1000);
+    in = create_special_item(str, 1, 1000, 0);
 
     add_item_to_store(s, in, 0);
 

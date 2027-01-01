@@ -133,7 +133,7 @@ int item_full(const struct item *in) { return in->complexity; }
 void stone_from(int in, int level) {
     (void)in, (void)level;
 }
-int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_GEAR); }
+int create_special_item(int strength, int potionprob, int maxchance, int level) { return create_item_nr(T_GEAR); }
 int create_special_potion(int strength) { return create_item_nr(T_SPECIAL); }
 int demonkind_score(int cn, int score, int killer) { return score; }
 int demonkind_anyslot(int level) { return create_item_nr(T_ANY); }

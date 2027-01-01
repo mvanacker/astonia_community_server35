@@ -839,6 +839,38 @@ static void exp_from_everything(void) {
     check(ch[cn].exp == 223500, "with the switch off he is like all others");
 }
 
+// Silver and gold count more, found gear suits the monster's level, and
+// neither is money
+static void metal_and_drops(void) {
+    int cn, in, in2, n, k, stats, bad[2] = {0, 0};
+
+    begin("metal and found gear without the limits");
+    cn = player_at(30, 30);
+    for (k = 0; k < 2; k++) {
+        nolimit_on = k;
+        in = ring(cn, 10, 55000, 55000);
+        remove_item_char(in);
+        ch[cn].citem = in;
+        it[in].carried = cn;
+        in2 = pack(cn, "silver10000");
+        item_driver(IDR_ENHANCE, in2, cn);
+        check(it[in].quality == 57750, "silver to 105%");
+        check(*(unsigned int *)(it[in2].drdata + 1) == (k ? 10000 - 1100 : 10000 - 2750), "and how much it takes");
+        check(it[in].value == (k ? 2750 + 5747 : 577500), "what a merchant sees in it");
+        ch[cn].citem = 0;
+
+        for (n = 0; n < 2000; n++) {
+            if (!(in = create_special_item(1, 1, 10000, 100))) continue;
+            for (stats = 0; stats < 3 && it[in].mod_value[stats]; stats++);
+            if (it[in].mod_value[0] != drop_plus(100, stats) || (!k && it[in].mod_value[0] != 1)) bad[k]++;
+            if (it[in].min_level > 100 || it[in].value != gear_value(it[in].quality)) bad[k]++;
+            free_item(in);
+        }
+        check(!bad[k], k ? "found at level 100" : "+1 in 3.5");
+    }
+    nolimit_on = 0;
+}
+
 // Without the limit on skills: stones, orbs and items have a strength only
 static void strength_only(void) {
     int cn, in, in2, orb;
@@ -942,6 +974,7 @@ int main(void) {
     old_key_parts();
     exp_from_everything();
     strength_only();
+    metal_and_drops();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

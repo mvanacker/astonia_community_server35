@@ -61,8 +61,8 @@ int create_money_item(int amount);
 int destroy_money_item(int in);
 char *strcasestr(const char *haystack, const char *needle);
 int create_special_potion(int strength);
-int create_special_item(int strength, int potionprob, int maxchance);
-int create_special_item_any(int tier, int maxchance);
+int create_special_item(int strength, int potionprob, int maxchance, int level); // level: of the monster who leaves it, 0: nobody's
+int create_special_item_any(int tier, int maxchance, int level);
 int create_spell_timer(int cn, int in, int pos);
 int set_army_rank(int cn, int rank);
 int store_citem(int cn);

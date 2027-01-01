@@ -95,8 +95,63 @@ static void stones(void) {
     expect("no stone", 50, stone_strength(0x14, 50), 0);
 }
 
+// Up to about level 50, two skills that are 250 together on average: 3.5 to the point.
+static void low_skills(void) {
+    int a, b, bad = 0;
+
+    nolimit_on = 1;
+    for (a = 0; a <= 500; a++)
+        for (b = 0; a + b <= 500; b++) bad += skill_difference(a, b) != a - b;
+    for (a = 0; a <= 1500; a++)
+        for (b = 0; a + b <= 1500; b++) bad += melee_difference(a, b) != a - b;
+    expect("nothing changes for low skills", 0, bad, 0);
+}
+
+static void metal_and_drops(void) {
+    int n, level, stats, plus;
+
+    nolimit_on = 0;
+    expect("3.5's metal", 0, metal_strength(1000), 1000);
+    expect("and how much", 0, metal_units(777), 777);
+    expect("3.5's drops", 100, drop_plus(100, 1), 1);
+    expect("3.5's price", 0, gear_value(25000), 250000);
+    expect("of an orb", 0, orb_value(25000), 250000);
+    expect("one essence", 0, lord_essences(), 1);
+
+    nolimit_on = 1;
+    expect("metal counts more", 0, metal_strength(1000), 10 * METAL_PERCENT);
+    for (n = -3; n < 5000; n++) {
+        checks++;
+        if (metal_strength(metal_units(n)) < n || (n > 0 && metal_strength(metal_units(n) - 1) >= n)) expect("no more than needed", n, metal_units(n), 0);
+    }
+    expect("nobody's gear", 0, drop_plus(0, 1), 1);
+    expect("one stat at 50", 50, drop_plus(50, 1), 11); // of +16
+    expect("three stats at 50", 50, drop_plus(50, 3), 7); // of +10
+    expect("one stat at 100", 100, drop_plus(100, 1), 21); // of +31
+    expect("three stats at 100", 100, drop_plus(100, 3), 13); // of +19
+    expect("three stats at 118", 118, drop_plus(118, 3), 15); // of +22
+    for (stats = 1; stats <= 3; stats++) {
+        for (level = 1; level <= ITEM_LEVEL_MAX + 50; level++) {
+            plus = drop_plus(level, stats);
+            checks++;
+            if (plus > 1 && item_level_of(plus) + (stats - 1) * plus > min(level, ITEM_LEVEL_MAX)) expect("who finds it can wear it", level, plus, 0);
+            if (plus < drop_plus(level - 1, stats)) expect("never worse with the level", level, plus, 0);
+        }
+    }
+    expect("a +1 costs what it did", 0, gear_value(275), 2750);
+    expect("a good one little more", 0, gear_value(63525), 2750 + 6325);
+    for (n = 1; n < 100000; n += 7) {
+        checks++;
+        if (gear_value(n + 7) < gear_value(n) || gear_value(n) > n * 10) expect("prices", n, gear_value(n), 0);
+    }
+    expect("an orb", 0, orb_value(25000), 25000);
+    expect("essences", 0, lord_essences(), LORD_ESSENCES);
+}
+
 int main(void) {
     raising();
+    low_skills();
+    metal_and_drops();
     items();
     differences();
     stones();

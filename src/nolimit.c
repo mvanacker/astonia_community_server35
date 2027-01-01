@@ -46,6 +46,39 @@ int stone_strength(int kind, int level) {
     return 0;
 }
 
+int metal_strength(int units) {
+    return nolimit_on ? (int)((long long)units * METAL_PERCENT / 100) : units;
+}
+
+int metal_units(int strength) {
+    return nolimit_on ? (int)(((long long)strength * 100 + METAL_PERCENT - 1) / METAL_PERCENT) : strength;
+}
+
+// 70% of a + asks for less than 70% of its level, so who can fight the
+// monster can wear it.
+int drop_plus(int level, int stats) {
+    int plus = 1;
+
+    if (!nolimit_on || !DROP_PERCENT) return 1;
+    level = min(level, ITEM_LEVEL_MAX);
+    while (item_level_of(plus + 1) + (stats - 1) * (plus + 1) <= level) plus++;
+
+    return max(1, plus * DROP_PERCENT / 100);
+}
+
+int lord_essences(void) {
+    return nolimit_on ? LORD_ESSENCES : 1;
+}
+
+int orb_value(int strength) {
+    return nolimit_on ? strength : strength * 10;
+}
+
+int gear_value(int strength) {
+    if (!nolimit_on || strength <= VALUE_PLAIN) return strength * 10;
+    return VALUE_PLAIN * 10 + (strength - VALUE_PLAIN) / 10;
+}
+
 static int difference(int a, int b, int scale) {
     int both = a + b, diff = a - b;
 

@@ -14,6 +14,7 @@
 #include <errno.h>
 
 #include "server.h"
+#include "nolimit.h"
 #include "classfight.h"
 #include "terrain.h"
 #include "tool.h"
@@ -888,7 +889,7 @@ int create_item_nr(int tmp) {
             elog("%s (%s) has a quality of %d but that would be less than 90%%. fixed.", it[n].name, it[n].description, it[n].quality);
             it[n].quality = (int)(str * 0.9);
         }
-        if (str && !(it[n].flags & IF_NOENHANCE)) it[n].value = it[n].quality * 10;
+        if (str && !(it[n].flags & IF_NOENHANCE)) it[n].value = gear_value(it[n].quality);
     }
 
     if (it[n].driver) call_item(it[n].driver, n, 0, ticker + 1);
@@ -1018,7 +1019,7 @@ int create_char_nr(int ctmp, int tmpa) {
     }
 
     if (ch_temp[ctmp].special_prob && RANDOM(ch_temp[ctmp].special_prob) == 0) {
-        in = create_special_item(ch_temp[ctmp].special_str, LOOT_GEAR, 10000);
+        in = create_special_item(ch_temp[ctmp].special_str, LOOT_GEAR, 10000, ch[n].level);
         if (in) {
             for (f = 30; f < INVENTORYSIZE && ch[n].item[f]; f++);
             if (f < INVENTORYSIZE) {

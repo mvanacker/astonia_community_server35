@@ -1206,17 +1206,14 @@ int set_item_name(int in) {
 }
 
 // Make a magic item out of the plain item called base.
-static int enchant_new(char *base, int maxchance) {
-    int in, n, tot, cnt, m, nr, len, strength;
+// level: of the monster who leaves it, 0: nobody's.
+static int enchant_new(char *base, int maxchance, int level) {
+    int in, n, tot, cnt, m, nr, len, stats, strength;
     char buf[256];
     char *str_desc;
 
     in = create_item(base);
     if (!in) return 0;
-
-    // strength
-    strength = 1; // !! fixme someday !!
-    str_desc = item_strength_text(strength);
 
     // find all fitting items
     for (nr = tot = 0; nr < special_items; nr++) {
@@ -1240,6 +1237,11 @@ static int enchant_new(char *base, int maxchance) {
         elog("create_special_item(): dice wrong");
         return 0;
     }
+
+    // strength: 1, or without limits as much as suits the level (nolimit.h)
+    for (stats = 0; stats < 3 && special_item[nr].mod_index[stats] != -1; stats++);
+    strength = drop_plus(level, stats);
+    str_desc = item_strength_text(strength);
 
     len = snprintf(buf, sizeof(it[0].description) - 1, "%s%s of %s%s.",
                    str_desc,
@@ -1265,7 +1267,7 @@ static int enchant_new(char *base, int maxchance) {
     // add min_level and make arch-only if str>10
     set_item_requirements(in);
     calculate_complexity(in);
-    it[in].value = it[in].quality * 10;
+    it[in].value = gear_value(it[in].quality);
 
     // note change
     it[in].ID = IID_GENERIC_SPECIAL;
@@ -1290,7 +1292,7 @@ int create_special_potion(int strength) {
 
 // potionprob: 1 (0%), 2(50%), 10(90%), ...
 // maxchance: 10000 (normal), 1000 (no junk), 250 (better), 50 (good), 10 (real good), 1 (absolutely cool)
-int create_special_item(int strength, int potionprob, int maxchance) {
+int create_special_item(int strength, int potionprob, int maxchance, int level) {
     char buf[256];
     int type;
 
@@ -1321,12 +1323,12 @@ int create_special_item(int strength, int potionprob, int maxchance) {
         return 0;
     }
 
-    return enchant_new(buf, maxchance);
+    return enchant_new(buf, maxchance, level);
 }
 
 // A magic item of any slot, armor and weapons of this tier (1 to 10)
 // included: the choice of Astonia 3. Strength as above.
-int create_special_item_any(int tier, int maxchance) {
+int create_special_item_any(int tier, int maxchance, int level) {
     static char *base[] = {"armor%dq3", "helmet%dq3", "sleeves%dq3", "leggings%dq3", "sword%dq3", "twohanded%dq3", "dagger%dq3", "staff%dq3",
                            "plain_gold_ring", "plain_gold_ring", "green_hat", "brown_hat", "copper_earrings", "brass_earrings", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves"};
     char name[80];
@@ -1334,7 +1336,7 @@ int create_special_item_any(int tier, int maxchance) {
 
     if (type < 8) snprintf(name, sizeof(name), base[type], tier);
     else snprintf(name, sizeof(name), "%s", base[type]);
-    return enchant_new(name, maxchance);
+    return enchant_new(name, maxchance, level);
 }
 
 // gives non-gauss random values from 1 to val (inclusive)
@@ -2010,7 +2012,7 @@ static void strength_convert(int in) {
     if (it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0)) it[in].quality = it[in].complexity = max(best, stone_strength(it[in].drdata[0], 0));
     else if (it[in].driver == IDR_ENCHANTITEM && it[in].quality < best) {
         it[in].quality = best;
-        it[in].value = it[in].quality * 10;
+        it[in].value = orb_value(it[in].quality);
     }
 }
 

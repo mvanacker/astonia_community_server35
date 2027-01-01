@@ -2024,7 +2024,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         val = atoi(ptr);
         if (!val) val = 10000;
 
-        if ((in = create_special_item(7, 1, val))) {
+        if ((in = create_special_item(7, 1, val, ch[cn].level))) {
             if (ch[cn].flags & CF_PLAYER) dlog(cn, in, "took from #create");
             ch[cn].citem = in;
             ch[cn].flags |= CF_ITEMS;
@@ -2603,7 +2603,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         set_item_requirements(in);
         calculate_complexity(in);
         set_item_name(in);
-        if (!(it[in].flags & IF_NOENHANCE)) it[in].value = it[in].quality * 10;
+        if (!(it[in].flags & IF_NOENHANCE)) it[in].value = gear_value(it[in].quality);
         look_item(cn, it + in, -1);
 
         return 1;

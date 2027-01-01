@@ -211,7 +211,7 @@ void weld_apply(struct item *keep, const struct item *donor, int stat) {
     keep->mod_value[n] = gear_highest(donor);
     keep->quality += donor->quality / cnt;
     keep->complexity += donor->complexity / cnt;
-    keep->value = keep->quality * 10;
+    keep->value = gear_value(keep->quality);
 }
 
 int orb_check(const struct item *in, int stat, int account) {
@@ -234,7 +234,7 @@ void orb_apply(struct item *in, int stat) {
     in->mod_value[n] = 1;
     in->quality += 275;
     in->complexity += 250;
-    in->value = in->quality * 10;
+    in->value = gear_value(in->quality);
 }
 
 int unbind_check(const struct item *in, int account) {
@@ -269,7 +269,7 @@ void unbind_apply(struct item *in) {
     if (before > 0) {
         in->quality = max(1, (int)(in->quality * after / before));
         in->complexity = max(1, (int)(in->complexity * after / before));
-        in->value = in->quality * 10;
+        in->value = gear_value(in->quality);
     }
     if (gear_highest(in) < 10) in->needs_class &= ~8; // arches only from +10 on, see item_requirements()
     bond_clear(in);

@@ -258,7 +258,7 @@ static int make_rare(int cn, const struct kill *k, int m, const struct loot_tabl
     for (; *n < MAXLOOTRAND + 3; (*n)++) {
         if (!(k->won[m] & (1 << *n))) continue;
         if (*n < MAXLOOTRAND) in = create_item_nr(t->item[*n]);
-        else if (1 << *n == WON_GEAR) in = create_special_item(t->special_str, 1, 10000);
+        else if (1 << *n == WON_GEAR) in = create_special_item(t->special_str, 1, 10000, level);
         else if (1 << *n == WON_ANYSLOT) in = demonkind_anyslot(level);
         else in = demonkind_piece(level);
         if (!in) continue;

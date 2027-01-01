@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "server.h"
+#include "nolimit.h"
 #include "terrain.h"
 #include "combat.h"
 #include "log.h"
@@ -1671,7 +1672,7 @@ void hurt_item(int in, int cn, int divi) {
     if (loss >= it[in].quality) it[in].quality = 1;
     else it[in].quality -= loss;
 
-    if (!(it[in].flags & IF_NOENHANCE)) it[in].value = it[in].quality * 10;
+    if (!(it[in].flags & IF_NOENHANCE)) it[in].value = gear_value(it[in].quality);
 
     update_char(cn);
 }
