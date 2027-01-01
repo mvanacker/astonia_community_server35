@@ -244,22 +244,23 @@ static int from_all(const Group *g, int i, int t, int arg) { // away from every 
 // ----- shots -----
 static int closed(const Group *g, int t) { return g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU); }
 // effect.c shot_ends, without the characters
-static int shut(const Group *g, int a, int b) { return closed(g, b) || (a % GW != b % GW && a / GW != b / GW && closed(g, a / GW * GW + b % GW) && closed(g, b / GW * GW + a % GW)); }
+static int between(const Group *g, int a, int b) { return a % GW != b % GW && a / GW != b / GW && closed(g, a / GW * GW + b % GW) && closed(g, b / GW * GW + a % GW); }
+static int shut(const Group *g, int a, int b) { return closed(g, b) || between(g, a, b); }
 
 /* Where a shot from tile a at tile b ends: the tile, or -1 when it flies out
  * its range. last: the tile before. effect.c ef_fireball; 24 tiles */
-static int trace(const Group *g, int i, int b, int range, int fire, int *last, int *passed) { // fire: a Fireball, else a ball or Frostbolt
+static int trace(const Group *g, int i, int b, int range, int *last, int *passed) {
     int a = spot_of(&g->f.c[i]), dx = b % GW - a % GW, dy = b / GW - a / GW, m = imax(iabs(dx), iabs(dy));
     if (!m) return -1;
     dx = dx * 512 / m, dy = dy * 512 / m;
     int x = (a % GW) * 1024 + 512, y = (a / GW) * 1024 + 512;
     if (passed) *passed = 0;
     for (int n = 0; n < range * 2; n++) {
-        *last = fire ? tile(x >> 10, y >> 10) : tile(shot_tile(a % GW, x), shot_tile(a / GW, y));
+        *last = tile(shot_tile(a % GW, x), shot_tile(a / GW, y));
         x += dx, y += dy;
-        int t = fire ? tile(x >> 10, y >> 10) : tile(shot_tile(a % GW, x), shot_tile(a / GW, y));
+        int t = tile(shot_tile(a % GW, x), shot_tile(a / GW, y));
+        if (shut(g, *last, t)) return between(g, *last, t) ? *last : t; // between two walls: on this side
         if (g->at[t] && g->at[t] != i + 1) return t;
-        if (fire ? closed(g, t) : shut(g, *last, t)) return t;
         if (t == b && passed) *passed = 1;
     }
     return -1;
@@ -352,14 +353,15 @@ static void fly(Group *g) {
             continue;
         }
         for (int n = 0; s->on && n < (s->ball == 1 ? 1 : 2); n++) {
-            int fire = s->ball != 1 && !s->frost, last = fire ? tile(s->x >> 10, s->y >> 10) : tile(shot_tile(s->fx, s->x), shot_tile(s->fy, s->y));
+            int last = tile(shot_tile(s->fx, s->x), shot_tile(s->fy, s->y));
             s->x += s->dx, s->y += s->dy;
-            int t = fire ? tile(s->x >> 10, s->y >> 10) : tile(shot_tile(s->fx, s->x), shot_tile(s->fy, s->y));
-            if (!(g->at[t] && g->at[t] != s->owner + 1) && !(fire ? closed(g, t) : shut(g, last, t))) {
+            int t = tile(shot_tile(s->fx, s->x), shot_tile(s->fy, s->y)), stop = shut(g, last, t);
+            if (!(g->at[t] && g->at[t] != s->owner + 1) && !stop) {
                 if (s->frost && t != last) aura(g, s, t, 0);
                 continue;
             }
             s->on = 0;
+            if (between(g, last, t)) t = last; // between two walls: on this side
             if (s->ball != 1) explode(g, s, t, last);
             if (s->frost) aura(g, s, t, 1);
         }
@@ -514,7 +516,7 @@ static int shoot_fire(Group *g, int i, int bolt) { // the best shot there is: ai
             if (aim == spot_of(c)) aim = spot_of(&g->f.c[j]);
             if (bolt && cheb(c, &g->f.c[j]) > range) continue;
         }
-        end = trace(g, i, aim, range, !bolt, &last, &passed);
+        end = trace(g, i, aim, range, &last, &passed);
         if (end < 0 && !passed) continue;
         if (!bolt && end >= 0 && iabs(end % GW - c->x) < 2 && iabs(end / GW - c->y) < 2) continue;
         int hit = end >= 0 && !passed ? end : aim; // a walker isn't there yet
@@ -727,7 +729,7 @@ static void choose(Group *g, int i) {
             return;
         }
         if (best >= 0) {
-            int aim = spot_of(&g->f.c[best]), end = trace(g, i, aim, 15, 0, &last, &passed);
+            int aim = spot_of(&g->f.c[best]), end = trace(g, i, aim, 15, &last, &passed);
             if (passed || (end >= 0 && iabs(end % GW - aim % GW) <= 2 && iabs(end / GW - aim / GW) <= 2)) {
                 act(g, i, BALL1, 6, 250, 1);
                 c->mana -= r[R_FLASHCOST];

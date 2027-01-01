@@ -184,14 +184,15 @@ static void strikes(Fight *g, int owner, int x, int y, int str, int *near) {
 }
 
 // classfight.c frost_hit
-// effect.c shot_tile: the tile of a position, for a ball or Frostbolt that started on the tile fr
+// effect.c shot_tile: the tile of a position, for a shot that started on the tile fr
 static inline int shot_tile(int fr, int pos) {
     int back = fr * 1024 + 512 - pos;
     return back <= 0 ? pos >> 10 : fr - (back + 512) / 1024;
 }
 static inline int wall(const Fight *g, int x, int y) { return x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y); }
 // effect.c shot_ends: a wall, or two walls that meet at the corner it goes through
-static inline int walled(const Fight *g, int ox, int oy, int x, int y) { return wall(g, x, y) || (ox != x && oy != y && wall(g, x, oy) && wall(g, ox, y)); }
+static inline int corner(const Fight *g, int ox, int oy, int x, int y) { return ox != x && oy != y && wall(g, x, oy) && wall(g, ox, y); }
+static inline int walled(const Fight *g, int ox, int oy, int x, int y) { return wall(g, x, y) || corner(g, ox, oy, x, y); }
 static inline int stands(const Char *c, int x, int y) { return c->act != DEAD && ((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y)); }
 
 static void frost_hit(Fight *g, Shot *s, int j, int percent) {
@@ -228,12 +229,12 @@ static void shots(Fight *g) {
             continue;
         }
         for (int step = 0; s->on && step < (s->ball ? 1 : 2); step++) {
-            int new = s->ball || s->frost, ox = shot_tile(s->fx, s->x), oy = shot_tile(s->fy, s->y); // a Fireball flies as ever
+            int fire = !s->ball && !s->frost, ox = shot_tile(s->fx, s->x), oy = shot_tile(s->fy, s->y);
             s->x += s->dx, s->y += s->dy;
-            int x = new ? shot_tile(s->fx, s->x) : s->x >> 10, y = new ? shot_tile(s->fy, s->y) : s->y >> 10, hit = new ? walled(g, ox, oy, x, y) : wall(g, x, y);
+            int x = shot_tile(s->fx, s->x), y = shot_tile(s->fy, s->y), hit = walled(g, ox, oy, x, y);
             for (int j = 0; j < g->n && !hit; j++) {
                 if (j == s->owner || !stands(&g->c[j], x, y)) continue;
-                if (!new || !g->r[R_PIERCE]) hit = 1;
+                if (fire || !g->r[R_PIERCE]) hit = 1;
                 else if (s->frost && enemy(g, s->owner, j) && !(s->done >> j & 1)) s->done |= (uint64_t)1 << j, frost_hit(g, s, j, 100); // and on it flies
             }
             if (!hit) {
@@ -254,6 +255,7 @@ static void shots(Fight *g) {
                 break;
             }
             if (iabs(o->x - x) < 2 && iabs(o->y - y) < 2) break; // effect.c: vanishes next to the caster
+            if (corner(g, ox, oy, x, y)) x = ox, y = oy; // bursts on this side of two walls that meet
             for (int j = 0; j < g->n; j++) {
                 Char *c = &g->c[j];
                 if (enemy(g, s->owner, j) && iabs(c->x - x) <= 1 && iabs(c->y - y) <= 1)
