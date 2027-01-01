@@ -2883,13 +2883,18 @@ def hardcore():
         check(h.wait_for(lambda: h.exp == had - 500000, 10), "which costs 25 times as much as usual (%d -> %d)" % (had, h.exp))
     check(refused and not any("/hardcore yes" in t for t in h.text), "can't leave hardcore among them, and is told where he can")
     h.text.clear()
-    end, calm = time.time() + 30, False
-    while not calm and time.time() < end:  # the fight is over a few seconds after the last blow
-        h.say("/hardcore leave")
-        calm = h.wait_for(lambda: any("/hardcore yes" in t for t in h.text), 2)
-    check(calm, "on the blue square where he wakes he can, once the fight is over (%r)" % h.text[-3:])
-    ask(h, "/hardcore yes", "/hardcore sure", "asked twice again")
-    ask(h, "/hardcore sure", "Thou art a normal character now", "leaves for good")
+    # Death ends the fight, but a knight who still looks for him brings it back a moment later, for up to 30 seconds after he lost sight (REGEN_CHASE_UNSEEN).
+    # So one answer that he may go says nothing about the next: he starts over until all three get through.
+    end, left = time.time() + 90, False
+    while not left and time.time() < end:
+        for word, answer in (("leave", "/hardcore yes"), ("yes", "/hardcore sure"), ("sure", "Thou art a normal character now")):
+            h.text.clear()
+            h.say("/hardcore " + word)
+            left = h.wait_for(lambda: any(answer in t or "in combat" in t for t in h.text), 5) and any(answer in t for t in h.text)
+            if not left:
+                h.pump(2.0)
+                break
+    check(left, "on the blue square where he wakes he is asked twice and leaves for good, once the fight is over (%r)" % h.text[-3:])
     logout(h)
     invisible(g, False)
     ask(g, "/hardcore switch off", "Hardcore characters are off in area 1", "switched off again")
