@@ -27,6 +27,7 @@
 #include "cameron.h"
 #include "aston.h"
 #include "misc2_ppd.h"
+#include "vault_ppd.h"
 #include "questlog.h"
 #include "ext.h"
 #include "skill.h"
@@ -187,6 +188,9 @@ int create_item(char *name) {
     int in = new_item(0);
 
     snprintf(it[in].name, sizeof(it[in].name), "%s", name);
+    if (!strcmp(name, "vault_key1")) it[in].ID = IID_VAULT_KEY1;
+    if (!strcmp(name, "vault_journal")) it[in].ID = IID_VAULT_JOURNAL;
+    if (!strcmp(name, "vault_ritual")) it[in].ID = IID_VAULT_RITUAL;
     return in;
 }
 void econ_gold(int cn, enum econ_source src, int amount) {
@@ -456,7 +460,7 @@ static void setup(int driver) {
 
     reset_char(NPC);
     strcpy(ch[NPC].name, "Npc");
-    ch[NPC].driver = driver;
+    ch[NPC].driver = driver == DLG_RITUAL ? CDR_CARLOS : driver;
     if (driver == CDR_JAMES) ch[NPC].flags |= CF_NOGIVE;
     for (n = PC; n <= PC2; n++) {
         reset_char(n);
@@ -470,6 +474,9 @@ static void setup(int driver) {
         dialogue_receive(n, subscribe, 2);
         last_len[n - 1] = 0;
     }
+    // Carlos has two quests: the tests of one have the other behind them
+    if (driver == CDR_CARLOS) ((struct vault_ppd *)set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd)))->carlos_state = 5;
+    if (driver == DLG_RITUAL) ((struct staffer_ppd *)set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd)))->carlos_state = 6;
     gold_paid = exp_paid = first_kill = 0;
     distance = 3;
     spoken[0] = 0;

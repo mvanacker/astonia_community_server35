@@ -2001,6 +2001,108 @@ def quest_log():
     logout(c)
 
 
+def imperial_vault():
+    """The three quests of the Imperial Vault (docs/vault.md), one inside the other, unseen by the guards but for the officer with the key."""
+    c = ac.Client(HOST, "Vaulttest", PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.0)
+
+    def ask():  # every area server wants to be asked again
+        c.subscribe_dialog()
+        c.send_ext(ac.EXT_CL_QUESTS, bytes([1, 1]))
+
+    def goto(x, y):
+        c.say("/goto %d %d" % (x, y))
+        return check(c.wait_for(lambda: max(abs(c.x - x), abs(c.y - y)) <= 2, 10), "stands at %d,%d (%r,%r)" % (x, y, c.x, c.y))
+
+    def search(x, y, text):
+        """Use something until it says so: the way there can take a moment."""
+        c.text.clear()
+        c.use(x, y)
+        return check(c.wait_for(lambda: any(text in line for line in c.text), 10), "%d,%d: %s (%r)" % (x, y, text, c.text[-3:]))
+
+    def talk(name, text, label=None):
+        c.wait_for(lambda: c.find_character(name), 10)
+        page = c.open_dialog((c.find_character(name) or {"cn": 0})["cn"])
+        if label and page and page["kind"] == "page":
+            page = c.choose(page, label)
+        check(page and text in page.get("text", ""), "%s: %s (%r)" % (name, text, page))
+
+    def step(qnr, text, area, x, y):
+        said = lambda: text in c.quest_step(qnr).get("text", "") and (area, x, y) in [(p["area"], p["x"], p["y"]) for p in c.quest_step(qnr)["places"]]
+        check(c.wait_for(said, 5), "quest %d: %s (%r)" % (qnr, text, c.quest_step(qnr)))
+
+    c.say("/setlevel 26")
+    c.say("/invisible")
+    c.say("/infrared")
+    c.say("/goto 129 172 3")
+    check(c.wait_for(lambda: c.find_character("Carlos"), 20), "sees Carlos")
+    ask()
+    talk("Carlos", "Please report to Rouven")
+    step(61, "Talk to Rouven", 26, 67, 225)
+    goto(142, 172)
+    c.use(142, 171)
+    check(c.wait_for(lambda: c.find_character("Rouven"), 20), "the stairs next door lead to Rouven")
+    ask()
+    goto(67, 227)
+    talk("Rouven", "through the left door")
+    step(62, "armory", 26, 60, 146)
+    goto(25, 145)
+    c.move(23, 145)
+    check(c.wait_for(lambda: max(abs(c.x - 113), abs(c.y - 149)) <= 2, 10), "behind the armory it goes into the tunnel (%r,%r)" % (c.x, c.y))
+    goto(53, 148)
+    search(53, 146, "report back to Rouven")
+    step(62, "Tell Rouven", 26, 67, 225)
+    goto(67, 227)
+    talk("Rouven", "strange skulls")
+    step(63, "archives", 26, 98, 170)
+    goto(98, 158)
+    search(98, 156, "you find the Journal of Seyan I")
+    search(98, 156, "nothing of interest")
+    goto(67, 227)
+    talk("Rouven", "Take this key", "Hand over the journal")
+    step(61, "officer", 26, 67, 176)
+    c.use(67, 209)
+    c.pump(2.0)
+    c.move(67, 206)
+    check(c.wait_for(lambda: c.y <= 207, 5), "Rouven's key opens the treasury (%r,%r)" % (c.x, c.y))
+    goto(67, 179)
+    officer = c.find_character("Vault Officer")
+    if check(officer, "the officer is there"):
+        c.say("/setskill Vaulttest Attack 200")
+        c.say("/setskill Vaulttest Hand 200")
+        c.say("/setskill Vaulttest Strength 200")
+        body = (0, 0)
+        for _ in range(60):
+            now = c.find_character("Vault Officer")
+            if not now:
+                break
+            body = (now["x"], now["y"])
+            c.attack(now["cn"])
+            c.say("/heal")
+            c.pump(0.5)
+        check(not c.find_character("Vault Officer"), "he dies at %r" % (body,))
+        c.use(*body)
+        check(c.wait_for(lambda: c.con_cnt, 10), "his body opens")
+        for slot in list(c.container):
+            c.take_fast(slot)
+            c.pump(0.3)
+    step(61, "shelves in the emperor's own vault", 26, 62, 188)
+    goto(67, 186)
+    c.use(67, 187)
+    c.pump(2.0)
+    c.move(67, 189)
+    check(c.wait_for(lambda: c.y >= 188, 5), "the officer's key opens the emperor's vault (%r,%r)" % (c.x, c.y))
+    search(62, 188, "you find the Magic Ritual")
+    c.say("/goto 129 172 3")
+    check(c.wait_for(lambda: c.find_character("Carlos"), 20), "back to Carlos")
+    ask()
+    c.text.clear()
+    talk("Carlos", "emperor's name", "Hand over the scroll")
+    check(c.wait_for(lambda: any("The Imperial Vault. You received " in line for line in c.text), 5), "and is paid (%r)" % c.text[-3:])
+    logout(c)
+
+
 def dialogues_elsewhere():
     """The window in Exkordon, the forest and the nomad plains: papers handed
     in one by one, a book in the library, a word that is a choice, an NPC
@@ -3255,6 +3357,7 @@ def main():
     worn_items()
     dialogue()
     quest_log()
+    imperial_vault()
     dialogues_elsewhere()
     recovery()
     binding()

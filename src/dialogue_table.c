@@ -21,6 +21,7 @@
 #include "aston.h"
 #include "exkordon.h"
 #include "misc2_ppd.h"
+#include "vault_ppd.h"
 #include "nomad_ppd.h"
 #include "caligar_ppd.h"
 #include "arkhata.h"
@@ -59,6 +60,7 @@ static const struct dlg_quest quests[] = {
     {CDR_SIRJONES, 18, 1, 1, 9, 11, 0, 0, 0, 0, 0, "Slay the toughest creature in the crypt below the Aston graveyard.", "", NULL},
     {CDR_SIRJONES, 19, 12, 12, 14, 14, 14, 0, 0, 0, 0, "Slay the even tougher creature. Its lair is behind the wall in the western corner of the Vampire Lord's room.", "", NULL},
     {CDR_CARLOS, 20, 0, 0, 5, 5, 0, IID_STAFF_DRAGONSTAFF, 0, 5, 0, "Go below the crypt, find out what the noise is and bring back the staff.", "", "Hand over the staff."},
+    {DLG_RITUAL, 61, 0, 0, 4, 4, 0, IID_VAULT_RITUAL, 0, 4, 0, "Bring Carlos the scroll with the ritual from the Imperial Vault. Rouven, at the bottom of the stairs next door, knows the way.", "", "Hand over the scroll."},
 
     // Exkordon. The guild master pays the first two jobs by what was done.
     {CDR_TWOSANWYN, 29, 0, 0, 6, 7, 0, 0, 0, 0, 0, "Find papers that show the governor of Exkordon has dirty hands. The thieves guild in the sewers might help you get into the palace.", "Army points for each paper", NULL},
@@ -79,6 +81,10 @@ static const struct dlg_quest quests[] = {
     {CDR_SMUGGLECOM, 35, 0, 0, 4, 4, 0, IID_STAFF_SMUGGLEBOOK, 0, 4, 0, "Find the contraband book of the smugglers.", "", "Hand over the book."},
     {CDR_SMUGGLECOM, 36, 5, 5, 6, 6, 7, 0, 0, 0, 0, "Bring back the Rainbow Pearls, the Crimson Ring, the Leopard Cape and the Emerald Necklace.", "Exp for each of them", NULL},
     {CDR_SMUGGLECOM, 37, 7, 7, 8, 9, 10, 0, 0, 0, 0, "Kill the leader of the smugglers.", "", NULL},
+
+    // the Imperial Vault
+    {CDR_ROUVEN, 62, 0, 0, 5, 6, 0, 0, 0, 0, 0, "Find out what drove the guards mad. It began in the armory, through the left door.", "", NULL},
+    {CDR_ROUVEN, 63, 7, 8, 10, 10, 0, IID_VAULT_JOURNAL, 8, 10, 0, "Find the journal of Seyan I in the archives, through the right door.", "A key to the treasury", "Hand over the journal."},
 
     // the forest of Brannington and the town
     {CDR_ARISTOCRAT, 38, 0, 0, 7, 7, 0, IID_STAFF_ARIAMULET, 0, 7, 100000, "Get the aristocrat's amulet back from the creatures at the large lake in the north.", "", "Hand over the amulet."},
@@ -188,6 +194,7 @@ static const struct {
     {CDR_KELLY, 27, 26}, // the plaque
     {CDR_SIRJONES, 5, 4}, // his question
     {CDR_SMUGGLECOM, 11, 10}, // the delivery list
+    {CDR_ROUVEN, 13, 11}, // the key
     {CDR_SPIRITBRAN, 6, 5}, // the letter
     {CDR_JADA, 6, 5}, // the blade
     {CDR_SIRJONES, 7, 6}, // his better offer
@@ -266,6 +273,25 @@ int dlg_id(int npc) {
     return ch[npc].driver;
 }
 
+// The ritual first, it is for a lower level, but he finishes what he has begun to say.
+// When both are told it is about the one they bring something for.
+static int carlos_topic(int cn) {
+    struct staffer_ppd *staff = set_data(cn, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+    struct vault_ppd *vault = set_data(cn, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+
+    if (!staff || !vault || vault->carlos_state > 4) return CDR_CARLOS;
+    if (staff->carlos_state > 0 && staff->carlos_state < 5) return CDR_CARLOS;
+    if (vault->carlos_state < 4) return vault->carlos_state || ch[cn].level >= VAULT_LEVEL ? DLG_RITUAL : CDR_CARLOS;
+    if (dlg_carries(cn, IID_VAULT_RITUAL)) return DLG_RITUAL;
+    if (!staff->carlos_state) return CDR_CARLOS;
+    if (staff->carlos_state == 5 && dlg_carries(cn, IID_STAFF_DRAGONSTAFF)) return CDR_CARLOS;
+    return DLG_RITUAL;
+}
+
+int dlg_topic(int cn, int npc) {
+    return ch[npc].driver == CDR_CARLOS ? carlos_topic(cn) : dlg_id(npc);
+}
+
 const struct dlg_quest *dlg_quest_row(int driver, int nr) {
     int n;
 
@@ -294,6 +320,7 @@ int *dlg_state(int cn, int driver) {
     struct caligar_ppd *cal = NULL;
     struct arkhata_ppd *ark = NULL;
     struct nomad_ppd *nomad;
+    struct vault_ppd *vault = NULL;
 
     if (driver > DLG_NOMAD && driver < DLG_NOMAD + MAXNOMAD) {
         if (!(nomad = set_data(cn, DRD_NOMAD_PPD, sizeof(struct nomad_ppd)))) return NULL;
@@ -338,6 +365,10 @@ int *dlg_state(int cn, int driver) {
     case CDR_GRINNICH:
     case CDR_SHANRA:
         if (!(staff = set_data(cn, DRD_STAFFER_PPD, sizeof(struct staffer_ppd)))) return NULL;
+        break;
+    case DLG_RITUAL:
+    case CDR_ROUVEN:
+        if (!(vault = set_data(cn, DRD_VAULT_PPD, sizeof(struct vault_ppd)))) return NULL;
         break;
     case CDR_TWOBARKEEPER:
     case CDR_TWOTHIEFGUARD:
@@ -405,6 +436,10 @@ int *dlg_state(int cn, int driver) {
         return &a3->crypt_state;
     case CDR_CARLOS:
         return &staff->carlos_state;
+    case DLG_RITUAL:
+        return &vault->carlos_state;
+    case CDR_ROUVEN:
+        return &vault->rouven_state;
     case CDR_SMUGGLECOM:
         return &staff->smugglecom_state;
     case CDR_ARISTOCRAT:
@@ -528,6 +563,12 @@ int *dlg_seen_timer(int cn, int driver) {
     return NULL;
 }
 
+static int state_of(int cn, int driver) {
+    int *state = dlg_state(cn, driver);
+
+    return state ? *state : 0;
+}
+
 // Do other quests or the driver's own level checks hold the NPC back?
 static int held_back(int cn, const struct dlg_quest *q, int state) {
     struct area1_ppd *a1;
@@ -561,6 +602,10 @@ static int held_back(int cn, const struct dlg_quest *q, int state) {
         return state < 14 && ch[cn].level < 22;
     case 60:
         return state < 20 && ch[cn].level < 56;
+    case 61:
+        return state < 1 && level < VAULT_LEVEL;
+    case 62:
+        return state < 1 && !state_of(cn, DLG_RITUAL);
     case 18:
         return q->driver == CDR_THOMAS && ch[cn].level <= 18;
     case 21:
@@ -606,12 +651,6 @@ int dlg_blocked(int cn, const struct dlg_quest *q) {
     if (*state > q->open && !(q->qnr == 5 && *state == 3)) return 0;
 
     return held_back(cn, q, *state);
-}
-
-static int state_of(int cn, int driver) {
-    int *state = dlg_state(cn, driver);
-
-    return state ? *state : 0;
 }
 
 // what the NPC has got already of a quest with several items
@@ -751,6 +790,8 @@ int dlg_ready(int cn, const struct dlg_quest *q) {
         return *state == 6 && handed_in(cn, 36) == 15;
     case 37:
         return *state == 9;
+    case 62:
+        return *state == 6;
     case 55:
         return *state > 5 || ((cal = set_data(cn, DRD_CALIGAR_PPD, sizeof(struct caligar_ppd))) && (cal->watch_flag & 7) == 7 && *state == 5);
     case 56:
@@ -1022,7 +1063,7 @@ int dlg_marker(int cn, int npc, int *flags) {
     *flags = 0;
     if (ch[npc].flags & (CF_PLAYER | CF_DEAD)) return DLG_MARK_NONE;
 
-    id = dlg_id(npc);
+    id = dlg_topic(cn, npc);
     if (dlg_handin(cn, id, 0, &label)) return DLG_MARK_HANDIN;
     if (id == CDR_FORESTIMP && state_of(cn, id) == 3) return DLG_MARK_HANDIN; // enough bears
 

@@ -27,6 +27,7 @@
 #include "aston.h"
 #include "exkordon.h"
 #include "misc2_ppd.h"
+#include "vault_ppd.h"
 #include "nomad_ppd.h"
 #include "caligar_ppd.h"
 #include "arkhata.h"
@@ -315,6 +316,7 @@ static void from_start_to_end(void) {
     struct staffer_ppd *staff;
     struct twocity_ppd *two;
     struct caligar_ppd *cal;
+    struct vault_ppd *vault;
     struct qobjective o;
 
     fresh(PC);
@@ -383,6 +385,35 @@ static void from_start_to_end(void) {
     cal->glori_state = 5;
     cal->watch_flag = 1 | 2;
     step(55, 0, 2, 3, 36, 150, 123, "training");
+
+    vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd)); // three quests in one another
+    set_open(PC, 61, QF_OPEN);
+    vault->carlos_state = 4;
+    carry(PC, 0);
+    step(61, 0, 0, 0, 26, 67, 225, "Talk to Rouven");
+    set_open(PC, 62, QF_OPEN);
+    vault->rouven_state = 5;
+    step(61, 0, 0, 0, 26, 60, 146, "drove the guards mad");
+    step(62, 0, 0, 0, 26, 60, 146, "armory");
+    vault->rouven_state = 6;
+    step(62, 1, 0, 0, 26, 67, 225, "burning skulls");
+    set_open(PC, 63, QF_OPEN);
+    vault->rouven_state = 10;
+    step(63, 0, 0, 0, 26, 98, 170, "archives");
+    step(61, 0, 0, 0, 26, 98, 170, "find the journal");
+    carry(PC, IID_VAULT_JOURNAL);
+    step(61, 0, 0, 0, 26, 67, 225, "Hear what Rouven");
+    step(63, 1, 0, 0, 26, 67, 225, "Bring the journal");
+    vault->rouven_state = 13;
+    step(61, 0, 0, 0, 26, 67, 225, "another key");
+    carry(PC, IID_VAULT_KEY1);
+    step(61, 0, 0, 0, 26, 67, 176, "officer");
+    ch[PC].item[40] = 61;
+    it[61].ID = IID_VAULT_KEY2;
+    step(61, 0, 0, 0, 26, 62, 188, "scroll");
+    ch[PC].item[40] = 0;
+    carry(PC, IID_VAULT_RITUAL);
+    step(61, 1, 0, 0, 3, 131, 172, "Carlos");
 }
 
 // ----- 4 -----

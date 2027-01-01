@@ -46,7 +46,10 @@
 // several people share one.
 #define DLG_NOMAD 10000 // + their number, CDR_NOMAD
 #define DLG_MONK 10100 // + 1 Gregor, 2 Johan, 3 Johnatan, 4 Tracy, CDR_ARKHATAMONK
+#define DLG_RITUAL 10200 // Carlos when it is about the Imperial Vault, CDR_CARLOS is he about the staff
 int dlg_id(int npc);
+// The same, but for somebody with two quests at a time the one he talks about with cn now.
+int dlg_topic(int cn, int npc);
 
 struct dlg_quest {
     int driver; // of the NPC, see dlg_id()
