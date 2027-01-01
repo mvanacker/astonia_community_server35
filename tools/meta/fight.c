@@ -47,7 +47,7 @@ typedef struct {
     unsigned char bag[10];
     int next;
 } Char;
-typedef struct { int on, ball, owner, x, y, dx, dy, stop, str, near, frost; uint64_t met, done; } Shot; // met: a Frostbolt's aura was near him, done: he has had it
+typedef struct { int on, ball, owner, x, y, dx, dy, stop, str, near, frost; uint64_t met, done; int fx, fy; } Shot; // met: a Frostbolt's aura was near him, done: he has had it
 typedef struct {
     Char c[MAXC];
     Shot s[MAXP];
@@ -176,6 +176,16 @@ static void strikes(Fight *g, int owner, int x, int y, int str, int *near) {
 }
 
 // classfight.c frost_hit
+// effect.c shot_tile: the tile of a position, for a ball or Frostbolt that started on the tile fr
+static inline int shot_tile(int fr, int pos) {
+    int back = fr * 1024 + 512 - pos;
+    return back <= 0 ? pos >> 10 : fr - (back + 512) / 1024;
+}
+static inline int wall(const Fight *g, int x, int y) { return x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y); }
+// effect.c shot_ends: a wall, or two walls that meet at the corner it goes through
+static inline int walled(const Fight *g, int ox, int oy, int x, int y) { return wall(g, x, y) || (ox != x && oy != y && wall(g, x, oy) && wall(g, ox, y)); }
+static inline int stands(const Char *c, int x, int y) { return c->act != DEAD && ((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y)); }
+
 static void frost_hit(Fight *g, Shot *s, int j, int percent) {
     Char *c = &g->c[j];
     int imm = immunity(c), dam = frost_damage(s->str, imm, imin(imin(c->fslow, c->wslow), c->frslow)) * percent / 100, slow;
@@ -210,15 +220,16 @@ static void shots(Fight *g) {
             continue;
         }
         for (int step = 0; s->on && step < (s->ball ? 1 : 2); step++) {
+            int new = s->ball || s->frost, ox = shot_tile(s->fx, s->x), oy = shot_tile(s->fy, s->y); // a Fireball flies as ever
             s->x += s->dx, s->y += s->dy;
-            int x = s->x >> 10, y = s->y >> 10, hit = x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y);
-            for (int j = 0; j < g->n && !hit && !(s->ball && g->r[R_PIERCE]); j++) {
-                Char *c = &g->c[j];
-                if (j == s->owner || c->act == DEAD) continue;
-                if ((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y)) hit = 1;
+            int x = new ? shot_tile(s->fx, s->x) : s->x >> 10, y = new ? shot_tile(s->fy, s->y) : s->y >> 10, hit = new ? walled(g, ox, oy, x, y) : wall(g, x, y);
+            for (int j = 0; j < g->n && !hit; j++) {
+                if (j == s->owner || !stands(&g->c[j], x, y)) continue;
+                if (!new || !g->r[R_PIERCE]) hit = 1;
+                else if (s->frost && enemy(g, s->owner, j) && !(s->done >> j & 1)) s->done |= (uint64_t)1 << j, frost_hit(g, s, j, 100); // and on it flies
             }
             if (!hit) {
-                if (s->frost && (x != (s->x - s->dx) >> 10 || y != (s->y - s->dy) >> 10)) frost_aura(g, s, x, y, 0);
+                if (s->frost && (x != ox || y != oy)) frost_aura(g, s, x, y, 0);
                 continue;
             }
             s->on = 0;
@@ -242,7 +253,7 @@ static void shots(Fight *g) {
             }
         }
         g->flying |= s->on;
-        if (s->on && s->ball) strikes(g, s->owner, s->x >> 10, s->y >> 10, s->str, &s->near);
+        if (s->on && s->ball) strikes(g, s->owner, shot_tile(s->fx, s->x), shot_tile(s->fy, s->y), s->str, &s->near);
     }
 }
 
@@ -253,7 +264,7 @@ static void shoot(Fight *g, int i, int ball, int frost) {
     for (int k = 0; k < MAXP; k++) {
         if (g->s[k].on) continue;
         g->s[k] = (Shot){1, ball, i, c->x * 1024 + 512, c->y * 1024 + 512, dx * u / m, dy * u / m,
-                         g->tick + (ball ? 5 * TICKS : TICKS), row(c)[ball ? FLASH : frost ? FREEZE : FIRE], 0, frost};
+                         g->tick + (ball ? 5 * TICKS : TICKS), row(c)[ball ? FLASH : frost ? FREEZE : FIRE], 0, frost, 0, 0, c->x, c->y};
         if (frost) g->s[k].stop = g->tick + FROST_RANGE + 1;
         g->flying = 1;
         return;
@@ -298,13 +309,14 @@ static int free_tile(const Fight *g, int i, int x, int y) {
 
 // how many ticks a ball thrown from cx,cy towards ax,ay would strike somebody standing at ex,ey. effect.c ef_ball
 static int ball_ticks(const Fight *g, int i, int cx, int cy, int ax, int ay, int ex, int ey) {
-    int dx = ax - cx, dy = ay - cy, m = imax(iabs(dx), iabs(dy)), x = cx * 1024 + 512, y = cy * 1024 + 512, n = 0;
+    int dx = ax - cx, dy = ay - cy, m = imax(iabs(dx), iabs(dy)), x = cx * 1024 + 512, y = cy * 1024 + 512, n = 0, ox = cx, oy = cy;
     if (!m) return 0;
     dx = dx * 128 / m, dy = dy * 128 / m;
     for (int t = 0; t < 5 * TICKS - 1; t++) {
         x += dx, y += dy;
-        int tx = x >> 10, ty = y >> 10;
-        if (g->r[R_PIERCE] ? tx < 1 || ty < 1 || tx > g->r[R_SIZE] || ty > g->r[R_SIZE] || WALL(tx, ty) : (tx == ex && ty == ey) || ((tx != cx || ty != cy) && !free_tile(g, i, tx, ty))) break;
+        int tx = shot_tile(cx, x), ty = shot_tile(cy, y);
+        if (walled(g, ox, oy, tx, ty) || (!g->r[R_PIERCE] && ((tx == ex && ty == ey) || ((tx != cx || ty != cy) && !free_tile(g, i, tx, ty))))) break;
+        ox = tx, oy = ty;
         if (iabs(tx - ex) <= g->strike && iabs(ty - ey) <= g->strike) n++;
     }
     return n;

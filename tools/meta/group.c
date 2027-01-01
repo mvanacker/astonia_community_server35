@@ -242,20 +242,24 @@ static int from_all(const Group *g, int i, int t, int arg) { // away from every 
 }
 
 // ----- shots -----
+static int closed(const Group *g, int t) { return g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU); }
+// effect.c shot_ends, without the characters
+static int shut(const Group *g, int a, int b) { return closed(g, b) || (a % GW != b % GW && a / GW != b / GW && closed(g, a / GW * GW + b % GW) && closed(g, b / GW * GW + a % GW)); }
+
 /* Where a shot from tile a at tile b ends: the tile, or -1 when it flies out
  * its range. last: the tile before. effect.c ef_fireball; 24 tiles */
-static int trace(const Group *g, int i, int b, int range, int *last, int *passed) {
+static int trace(const Group *g, int i, int b, int range, int fire, int *last, int *passed) { // fire: a Fireball, else a ball or Frostbolt
     int a = spot_of(&g->f.c[i]), dx = b % GW - a % GW, dy = b / GW - a / GW, m = imax(iabs(dx), iabs(dy));
     if (!m) return -1;
     dx = dx * 512 / m, dy = dy * 512 / m;
     int x = (a % GW) * 1024 + 512, y = (a / GW) * 1024 + 512;
     if (passed) *passed = 0;
     for (int n = 0; n < range * 2; n++) {
-        *last = tile(x >> 10, y >> 10);
+        *last = fire ? tile(x >> 10, y >> 10) : tile(shot_tile(a % GW, x), shot_tile(a / GW, y));
         x += dx, y += dy;
-        int t = tile(x >> 10, y >> 10);
+        int t = fire ? tile(x >> 10, y >> 10) : tile(shot_tile(a % GW, x), shot_tile(a / GW, y));
         if (g->at[t] && g->at[t] != i + 1) return t;
-        if (g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU)) return t;
+        if (fire ? closed(g, t) : shut(g, *last, t)) return t;
         if (t == b && passed) *passed = 1;
     }
     return -1;
@@ -348,10 +352,10 @@ static void fly(Group *g) {
             continue;
         }
         for (int n = 0; s->on && n < (s->ball == 1 ? 1 : 2); n++) {
-            int last = tile(s->x >> 10, s->y >> 10);
+            int fire = s->ball != 1 && !s->frost, last = fire ? tile(s->x >> 10, s->y >> 10) : tile(shot_tile(s->fx, s->x), shot_tile(s->fy, s->y));
             s->x += s->dx, s->y += s->dy;
-            int t = tile(s->x >> 10, s->y >> 10);
-            if (!(g->at[t] && g->at[t] != s->owner + 1) && !(g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU))) {
+            int t = fire ? tile(s->x >> 10, s->y >> 10) : tile(shot_tile(s->fx, s->x), shot_tile(s->fy, s->y));
+            if (!(g->at[t] && g->at[t] != s->owner + 1) && !(fire ? closed(g, t) : shut(g, last, t))) {
                 if (s->frost && t != last) aura(g, s, t, 0);
                 continue;
             }
@@ -360,19 +364,20 @@ static void fly(Group *g) {
             if (s->frost) aura(g, s, t, 1);
         }
         g->f.flying |= s->on;
-        if (s->on && s->ball == 1) lightning(g, s->owner, tile(s->x >> 10, s->y >> 10), s->str, &s->near);
+        if (s->on && s->ball == 1) lightning(g, s->owner, tile(shot_tile(s->fx, s->x), shot_tile(s->fy, s->y)), s->str, &s->near);
     }
 }
 
 /* As fight.c ball_ticks and ball_past, with walls and sight. others: whoever
  * stands in the way now stops it too */
 static int ball_time(const Group *g, int i, int from, int dx, int dy, int to, int others) {
-    int m = imax(iabs(dx), iabs(dy)), x = (from % GW) * 1024 + 512, y = (from / GW) * 1024 + 512, n = 0;
+    int m = imax(iabs(dx), iabs(dy)), x = (from % GW) * 1024 + 512, y = (from / GW) * 1024 + 512, n = 0, was = from;
     dx = dx * 128 / m, dy = dy * 128 / m;
     for (int k = 0; k < 5 * TICKS - 1; k++) {
         x += dx, y += dy;
-        int t = tile(x >> 10, y >> 10);
-        if (t == to || (others && g->at[t] && g->at[t] != i + 1) || (g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU))) break;
+        int t = tile(shot_tile(from % GW, x), shot_tile(from / GW, y));
+        if (t == to || (others && g->at[t] && g->at[t] != i + 1) || shut(g, was, t)) break;
+        was = t;
         n += lit(g, t, to, g->f.strike);
     }
     return n;
@@ -509,7 +514,7 @@ static int shoot_fire(Group *g, int i, int bolt) { // the best shot there is: ai
             if (aim == spot_of(c)) aim = spot_of(&g->f.c[j]);
             if (bolt && cheb(c, &g->f.c[j]) > range) continue;
         }
-        end = trace(g, i, aim, range, &last, &passed);
+        end = trace(g, i, aim, range, !bolt, &last, &passed);
         if (end < 0 && !passed) continue;
         if (!bolt && end >= 0 && iabs(end % GW - c->x) < 2 && iabs(end / GW - c->y) < 2) continue;
         int hit = end >= 0 && !passed ? end : aim; // a walker isn't there yet
@@ -722,7 +727,7 @@ static void choose(Group *g, int i) {
             return;
         }
         if (best >= 0) {
-            int aim = spot_of(&g->f.c[best]), end = trace(g, i, aim, 15, &last, &passed);
+            int aim = spot_of(&g->f.c[best]), end = trace(g, i, aim, 15, 0, &last, &passed);
             if (passed || (end >= 0 && iabs(end % GW - aim % GW) <= 2 && iabs(end / GW - aim / GW) <= 2)) {
                 act(g, i, BALL1, 6, 250, 1);
                 c->mana -= r[R_FLASHCOST];
