@@ -254,6 +254,13 @@ int essence_drop(int cn, int co, int n) { // as in src/essence.c
     it[ch[cn].item[slot] = create_item_nr(T_SPECIAL)].carried = cn;
     return 1;
 }
+int skillorb_drop(int cn, int co) { // as in src/skillorb.c
+    int slot = 30;
+
+    while (ch[cn].item[slot]) slot++;
+    it[ch[cn].item[slot] = create_item_nr(T_SPECIAL)].carried = cn;
+    return ch[cn].item[slot];
+}
 int char_dist(int cn, int co) { return abs(ch[cn].x - ch[co].x) + abs(ch[cn].y - ch[co].y); }
 
 // ----- scenes -----
@@ -845,7 +852,7 @@ static void rare(void) {
     expect("and the luck is kept", luck[1].track[RARE_ROLLED].pos, k);
 }
 
-// The lord of a mission for 500 demons, dying the way the server lets him: 10 stones for each member, the essence for the hunted alone.
+// The lord of a mission for 500 demons, dying the way the server lets him: 10 stones for each member, the essence and the orb for the hunted alone.
 static void demon_lord(int size, int killer) {
     int m;
 
@@ -853,12 +860,13 @@ static void demon_lord(int size, int killer) {
     ch[M].driver = CDR_MISSIONLORD;
     memset(&hunter, 0, sizeof(hunter));
     hunter.cn = 1, hunter.ID = charID(1), hunter.count = lord_owed.count = 500, lord_owed.level = 30;
+    luck[1].track[RARE_SKILLORB] = (struct luck_track){1000, 1001}; // the next roll finds an orb, with his luck and nobody else's
     kill_char(M, killer);
     expect("the hunted is paid", hunter.slain, 1);
     die_char(M, ch[M].act1, ch[M].act2);
     for (m = 1; m <= size; m++) {
         expect("a demon lord's stones for each", finds(m, T_STONE), mission_lord_stones(500));
-        expect("his essence for the hunted alone", finds(m, T_SPECIAL), m == 1);
+        expect("his essence and the orb for the hunted alone", finds(m, T_SPECIAL), m == 1 ? 2 : 0);
     }
     accounted("a demon lord's body");
     hunter.cn = 0;

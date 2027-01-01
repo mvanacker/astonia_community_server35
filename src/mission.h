@@ -50,6 +50,10 @@
 #define LORD_SHARE_100 25 //   so much more per 100 demons of its length,
 #define LORD_SHARE_LEVEL 15 // and per level he is above the player
 #define LORD_ESSENCE 2 // chance of a rare essence, permille per demon: 10% for 50, 100% for 500
+#define LORD_ORB_BASE 1800 // chance of an orb of one skill (skillorb.h), in 10 million per demon of the mission: this
+#define LORD_ORB_LEVEL 9 //   and so much more per level of his; one in about 40 hours of penting,
+#define LORD_ORB_BELOW 2 //   tools/builds/exprate.py orbs. So many percent less per level he is below the player
+#define LORD_ORB_PARTS 10000000
 #define LORD_STONES 50 // one stone per so many demons, at least one
 #define LORD_ATTACKS {50, 100, 200, 400} // from so many demons on he knows one attack more
 #define LORD_POWER 150 // his attacks are cast with so many percent of a demon's skill
@@ -107,6 +111,7 @@ int mission_lord_health(int demon_hp, int count, int dense); // hp of the lord a
 int mission_lord_share(int count, int demon, int level); // permille of the mission's pay
 int mission_lord_attacks(int count); // how many of his attacks he knows, 1 .. 4
 int mission_lord_essence(int count); // permille
+int mission_lord_orb(int count, int demon, int level); // in LORD_ORB_PARTS
 int mission_lord_stones(int count);
 int mission_lord_rain(int demon);
 // Pay for the lord of a mission for count demons with points military points per 100.

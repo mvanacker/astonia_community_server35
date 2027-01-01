@@ -331,6 +331,13 @@ static void test_lord(void) {
     expect("essence after 50", mission_lord_essence(50), 100);
     expect("essence after 500", mission_lord_essence(500), 1000);
     expect("never more than sure", mission_lord_essence(5000), 1000);
+    expect("orb after 400 of level 90", mission_lord_orb(400, 90, 90), 400 * (1800 + 9 * 90));
+    expect("eight short missions are one long one", mission_lord_orb(50, 90, 90) * 8, mission_lord_orb(400, 90, 90));
+    expect("higher lords more often", mission_lord_orb(400, 90, 90) > mission_lord_orb(400, 20, 20), 1);
+    expect("a fifth less 10 levels below the player", mission_lord_orb(400, 50, 60) * 5, mission_lord_orb(400, 50, 50) * 4);
+    expect("as often above him", mission_lord_orb(400, 50, 40), mission_lord_orb(400, 50, 50));
+    expect("never below nothing", mission_lord_orb(400, 7, 120), 0);
+    expect("orbs never more than sure", mission_lord_orb(5000000, 102, 102), LORD_ORB_PARTS);
     expect("always a stone", mission_lord_stones(5), 1);
     expect("stones after 50", mission_lord_stones(50), 1);
     expect("stones after 400", mission_lord_stones(400), 8);

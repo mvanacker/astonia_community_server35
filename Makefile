@@ -99,7 +99,7 @@ OBJS+=.obj/party.o .obj/party_logic.o
 OBJS+=.obj/impact.o .obj/itemimpact.o
 OBJS+=.obj/preconnect.o .obj/preconnect_logic.o
 OBJS+=.obj/mission.o .obj/missionlord.o .obj/lordattack.o
-OBJS+=.obj/essence.o
+OBJS+=.obj/essence.o .obj/skillorb.o
 OBJS+=.obj/gearrule.o .obj/gearsmith.o .obj/gearcap.o .obj/armory.o .obj/armoryrule.o .obj/special_item.o
 OBJS+=.obj/bond.o .obj/bondrule.o
 

@@ -42,6 +42,7 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | Which guess moves the result most | `python exprate.py sweep --level 50` |
 | 3.5's regeneration (standing) against Astonia 4's (out of combat, walking too, `src/regen.h`) | `python exprate.py regen` (`run`, `show` and `sweep` use 3.5's; `one --regen short` the new one) |
 | How long the demon lord after a mission takes and what he pays, by level and length | `python exprate.py lords` (2 to 3 minutes) |
+| Hours of penting for an orb of one skill (docs/skillorbs.md), by level, class and style | `python exprate.py orbs` (about 8 minutes, reads `exprate.json`) |
 | Kill exp capped at your own level + 5 | add `--cap 5` |
 | 3.5's pentagrams against dense ones, with the swings per demon, and one fight with each group | `python exprate.py kinds --level 25` (1 to 5 minutes a level) |
 | Warriors against mages without and with Pulse in dense pents, and the lord after 100 demons | `python exprate.py pulse --level 50` (1 to 3 minutes a level) |

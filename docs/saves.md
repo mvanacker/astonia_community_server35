@@ -36,7 +36,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 
 The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
 
-The luck with rare drops (`docs/fair-randomness.md`) needed no new version either: `struct rareluck_ppd` (src/rareluck.h) is a new block. A character without it, or with one too short, starts its tracks anywhere, as a new one does. An older server keeps the block and ignores it.
+The luck with rare drops (`docs/fair-randomness.md`) needed no new version either: `struct rareluck_ppd` (src/rareluck.h) is a new block. A character without it, or with one too short, starts its tracks anywhere, as a new one does (the one for orbs of one skill halfway). An older server keeps the block and ignores it.
 
 `SAVE_ITEM_VERSION` is the oldest version whose `struct item` equals today's. Items kept in the `graves` table carry the version they were written with and are delivered if it is not older than that.
 
