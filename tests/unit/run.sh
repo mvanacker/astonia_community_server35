@@ -22,6 +22,20 @@ if grep -nE '\| *grep -[A-Za-z]*q' tests/smoke/run.sh; then
     exit 1
 fi
 
+# a check in none of the smoke test's groups would never run
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/smoke_groups_test.py; then
+        echo "FAIL smoke test groups"
+        exit 1
+    fi
+    echo "PASS smoke test groups"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL smoke test groups: python3 is missing"
+    exit 1
+else
+    echo "SKIP smoke test groups: no python3 here, run tests/unit/smoke_groups_test.py"
+fi
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"

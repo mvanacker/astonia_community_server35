@@ -726,7 +726,7 @@ def looting(g):
         check(g.wait_for(lambda: said("Tooth", n) and len(g.items) > len(bag), 5), "auto looting picks the tooth up (%r)" % g.text[n:])
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     next_body(g, near, fight, switches)
-    g.say("/goto 126 179 1")  # away from the bodies, whatever became of the fight; main() looks for this switch in Aston
+    g.say("/goto 126 179 1")  # away from the bodies, whatever became of the fight; fight_and_loot() looks for this switch in Aston
     g.wait_for(lambda: abs(g.x - 126) + abs(g.y - 179) <= 4, 10)
     switches(ac.LOOT_AUTO)
     g.say("/immortal")
@@ -1396,7 +1396,7 @@ def parties():
 
     # a kill: Fighttest fights, Healtest stands beside, Oldtest is far away.
     # By day (at night one sees too little), and again if the Wolf walked off
-    god.say("/dlight 255")  # daylight(0) in main() ends it
+    god.say("/dlight 255")  # by_the_clock() ends it
     for skill, value in (("Attack", 25), ("Sword", 25), ("Parry", 25)):
         god.say("/setskill Fighttest %s %d" % (skill, value))
         until(lambda: False, 0.3)
@@ -2469,10 +2469,12 @@ def pulse():
 def lose_connection():
     """Somebody whose connection drops away from a blue square stays in the
     game for 5 minutes. He is saved at once, and then in turn like everybody
-    (backup_players(), docs/saves.md). Returns what come_back() needs, which
+    (backup_players(), docs/saves.md). Keeps what come_back() needs, which
     looks at the rest a few minutes and tests later."""
+    global gone
+    gone = None
     if not (os.environ.get("SMOKE_LOG_CMD") and os.environ.get("SMOKE_DB_CMD")):
-        return None
+        return
     saved = lambda: db_value("select md5(concat(chr,item,ppd)) from chars where name='Othertest'")
     c = ac.Client(HOST, "Othertest", PASSWORD, log=log)
     c.connect(timeout=30)
@@ -2490,10 +2492,10 @@ def lose_connection():
         time.sleep(0.5)
     check(saved() != before, "whoever loses his connection is saved at once (%.1f s)" % (time.time() - dropped))
     check(db_value("select current_area from chars where name='Othertest'") == "1", "and is still in the game")
-    return dropped, at
+    gone = dropped, at
 
 
-def come_back(gone):
+def come_back():
     if not gone:
         return
     dropped, at = gone
@@ -2811,6 +2813,8 @@ def crash():
     """Exchanges and a crash (src/exchange.c, docs/saves.md): the god gives
     Fighttest gold and a sword and logs out, then the area server is killed
     on the spot. Nothing may be there twice or be gone after it is back."""
+    if not os.environ.get("SMOKE_SERVER_CMD"):
+        return
     names = ("Godtest", "Fighttest")
 
     def enter(name, wait=30):
@@ -2912,9 +2916,9 @@ def crash():
         logout(c)
 
 
-def main():
-    print("Astonia smoke test against %s as %s" % (HOST, NAME))
-
+def basics():
+    """A new character logs in, walks, drops a thing and has everything saved;
+    who may not log in is refused; the grave keeper."""
     # 1. Log in
     c = login()
     require(c.login_done, "login completes (SV_LOGINDONE)")
@@ -3051,7 +3055,10 @@ def main():
         c.pump(2.0)
         c.close()
 
-    # ----- the map, a mid-game area change and Maren (cheap respec) -----
+
+def fight_and_loot():
+    """The map, raising a skill, item impact, the Wolf, looting, a mid-game
+    area change, Maren (cheap respec) and a /goto into a wall."""
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.5)
@@ -3116,7 +3123,7 @@ def main():
     # a fight runs the hit rolls (fair randomness bags, src/luck.c); the
     # village is a peace zone, so go to the Wolf in the woods, by day: at
     # night one doesn't see far enough to find the animals
-    g.say("/dlight 255")  # until daylight(0) at the end
+    g.say("/dlight 255")  # until by_the_clock()
     g.say("/goto Wolf")
     g.pump(2.0)
     wolves = [c for c in g.characters() if c["name"] == "Wolf" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 3]
@@ -3201,35 +3208,60 @@ def main():
     except ac.LoginRefused as e:
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
-    missions()
-    mission_lord()
-    worn_items()
-    dialogue()
-    dialogues_elsewhere()
-    recovery()
-    binding()
-    force_weld()
-    gear_caps()
-    armory()
-    armory_window()
-    parties()
-    party_missions()
-    group_loot()
+
+def grown_up():
+    """What the group "play" leaves behind and the other groups build on:
+    Godtest with exp, gold, a trained sword arm and auto looting, and
+    Othertest as a god of level 25 (run.sh makes him a plain new player)."""
+    god, other = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Othertest")]
+    for c in clients:
+        c.connect(timeout=30)
+        c.pump(1.0)
+    god.say("/exp 200000")
+    god.say("/ggold 50")
+    for skill in ("Sword", "Attack"):
+        god.say("/setskill Godtest %s 60" % skill)
+    god.loot(0, bytes([ac.LOOT_AUTO]))
+    god.say("/god Othertest")
+    check(god.wait_for(lambda: any("Othertest" in t and "to on" in t for t in god.text), 10), "Othertest may use god commands (%r)" % god.text[-3:])
+    check(god.wait_for(lambda: god.exp >= 200000 and god.values.get(16) == 60, 5), "Godtest has exp and can fight (exp %s, Sword %s)" % (god.exp, god.values.get(16)))
+    other.pump(1.0)
+    other.say("/setlevel 25")
+    other.say("/setskill Othertest Attack 40")
+    other.pump(1.0)
+    for c in clients:
+        logout(c)
+
+
+def by_day():
     daylight(255)
-    regeneration()
-    gone = lose_connection()
-    demon_kinds()
-    preconnect()
-    border()
-    open_borders()
-    class_picks()
+
+
+def by_the_clock():
     daylight(0)
-    come_back(gone)
-    pulse()
-    dense_pents()  # late: Godtest is of a high level afterwards
-    death()
-    if os.environ.get("SMOKE_SERVER_CMD"):
-        crash()  # last: it takes an area server down
+
+
+# Every check is in one of these groups, in this order; CI plays each on a server of its own, run.sh alone plays all of them on one.
+# A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
+# tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
+GROUPS = {
+    "play": (basics, fight_and_loot, missions, mission_lord, worn_items, dialogue, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
+    # lose_connection() a few minutes before come_back()
+    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, by_the_clock, come_back),
+    # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
+    "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
+}
+
+
+def main(names):
+    print("Astonia smoke test against %s as %s: %s" % (HOST, NAME, ", ".join(names)))
+    for name in names:
+        for step in GROUPS[name]:
+            if step is grown_up and "play" in names:
+                continue
+            started = time.time()
+            step()
+            print("    %s: %s took %d s" % (name, step.__name__, time.time() - started))
 
     print()
     if failures:
@@ -3240,7 +3272,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        main(os.environ.get("SMOKE_GROUPS", " ".join(GROUPS)).split())
     except (ac.ProtocolError, ac.LoginRefused, TimeoutError, OSError) as e:
         print("FAIL %s: %s" % (type(e).__name__, e))
         sys.exit(1)
