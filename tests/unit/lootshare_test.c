@@ -195,7 +195,7 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     int cn, cnt = 0;
 
     for (cn = 1; cn < CHARS; cn++)
-        if (ch[cn].flags && party[cn] == ID && char_dist(cn, co) <= KILLSHARE_RANGE) who[cnt++] = cn;
+        if (ch[cn].flags && party[cn] == ID && killshare_party_near(co, cn)) who[cnt++] = cn;
     return cnt;
 }
 unsigned int party_last_turn(int cn) { return 0; }
@@ -230,7 +230,11 @@ int essence_drop(int cn, int co, int n) { // as in src/essence.c
     it[ch[cn].item[slot] = create_item_nr(T_SPECIAL)].carried = cn;
     return 1;
 }
-int char_dist(int cn, int co) { return abs(ch[cn].x - ch[co].x) + abs(ch[cn].y - ch[co].y); }
+int char_dist(int cn, int co) { // as in drvlib.c
+    int dx = abs(ch[cn].x - ch[co].x), dy = abs(ch[cn].y - ch[co].y);
+
+    return 2 * max(dx, dy) + min(dx, dy);
+}
 
 // ----- scenes -----
 

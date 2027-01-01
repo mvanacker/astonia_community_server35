@@ -25,7 +25,7 @@ Every marked attack of the demon lords (`src/lordattack.c`) against a player on 
 
 ## party_test.c and killshare_test.c
 
-The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is.
+The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is. Who is near enough: 20 tiles in sight for a member, 8 behind a wall and for strangers, the same for exp, loot and missions.
 
 ## credit_test.c
 
