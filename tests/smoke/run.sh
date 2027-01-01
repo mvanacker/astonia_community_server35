@@ -6,9 +6,34 @@
 #        KEEP=1 tests/smoke/run.sh     (leave the stack running afterwards)
 #        tests/smoke/run.sh --keep     (same, for shells that cannot pass KEEP)
 #        SANITIZE=1 tests/smoke/run.sh (AddressSanitizer + UBSan build)
+#        tests/smoke/run.sh --group play (one group of the checks, as CI does; GROUPS in smoke_test.py)
 set -euo pipefail
 
-if [ "${1:-}" = "--keep" ]; then KEEP=1; fi
+groups="play together pentagrams" # as in smoke_test.py
+chosen=$groups
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --keep) KEEP=1 ;;
+        --group)
+            chosen=${2:-}
+            if [ -z "$chosen" ] || [[ " $groups " != *" $chosen "* ]]; then
+                echo "--group needs one of: $groups"
+                exit 2
+            fi
+            shift ;;
+        *) echo "unknown option $1"; exit 2 ;;
+    esac
+    shift
+done
+
+# "if only GROUP" around a check of the server log whose lines only that group makes; what is outside of it is checked in every group
+only() {
+    if [[ " $groups " != *" $1 "* ]]; then
+        echo "FAIL run.sh has a check for the group $1, which doesn't exist"
+        exit 1
+    fi
+    [[ " $chosen " == *" $1 "* ]]
+}
 
 export MSYS_NO_PATHCONV=1   # Git Bash on Windows: don't rewrite container paths
 cd "$(dirname "$0")"
@@ -59,7 +84,7 @@ else
     exit 1
 fi
 
-SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" SMOKE_SERVER_CMD="$COMPOSE exec -T server" SMOKE_LOG_CMD="$COMPOSE logs --no-color --since 5m server" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
+SMOKE_GROUPS="$chosen" SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" SMOKE_SERVER_CMD="$COMPOSE exec -T server" SMOKE_LOG_CMD="$COMPOSE logs --no-color --since 5m server" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
 
 echo "Checking that no area server crashed..."
 running=$($COMPOSE exec -T server pgrep -c server35)
@@ -116,7 +141,9 @@ waits=$($COMPOSE logs server | awk '
     /: goto [0-9]+ [0-9]+/ { if (!/: goto 126 179 /) printf "%s", part; part = "" }
     /ev=move_wait/ { sub(/.*ticks=/, ""); part = part $0 + 0 "\n" }
     END { printf "%s", part }')
-if [ -n "$waits" ] && ! grep -qv '^1$' <<<"$waits"; then
+if [ -z "$waits" ] && ! only together; then # that one always has some, across the borders
+    echo "    no walks to measure in this group"
+elif [ -n "$waits" ] && ! grep -qv '^1$' <<<"$waits"; then
     echo "PASS every walk started 1 tick after its move order ($(echo "$waits" | wc -l) walks)"
 else
     echo "FAIL a walk waited more than 1 tick for its move order: $(echo $waits)"
@@ -134,13 +161,15 @@ else
     exit 1
 fi
 
-# Fighttest and Healtest at a guard with 7 silver: 6 for each are 5 more than there were
-if grep -qE "ev=grouploot id=[0-9]+ .*members=2 items=[0-3] worth=[0-9]* gold=5" <<<"$tel"; then
-    echo "PASS telemetry logged what group loot made"
-else
-    echo "FAIL grouploot line missing"
-    echo "$tel" | grep grouploot | tail -5 || true
-    exit 1
+if only together; then
+    # Fighttest and Healtest at a guard with 7 silver: 6 for each are 5 more than there were
+    if grep -qE "ev=grouploot id=[0-9]+ .*members=2 items=[0-3] worth=[0-9]* gold=5" <<<"$tel"; then
+        echo "PASS telemetry logged what group loot made"
+    else
+        echo "FAIL grouploot line missing"
+        echo "$tel" | grep grouploot | tail -5 || true
+        exit 1
+    fi
 fi
 
 # somebody is online most of the time, so there are saves in turn (src/savepace.h); none may come late
@@ -163,29 +192,31 @@ else
     exit 1
 fi
 
-echo "Checking area pre-connect..."
-# the viewer is not a player online: Aston (empty at that point) logs 0 online
-viewer=$($COMPOSE logs server | grep "preconnect: viewer for Godtest" || true)
-if grep -qE "preconnect: viewer for Godtest at 251,2(2[1-9]|3[0-9]|4[0-4]) \(1 viewers, 0 online\)" <<<"$viewer"; then
-    echo "PASS the view of Aston opened without counting as a player online"
-else
-    echo "FAIL pre-connect viewer log line missing or counted online"
-    echo "$viewer" | tail -3
-    exit 1
-fi
+if only together; then
+    echo "Checking area pre-connect..."
+    # the viewer is not a player online: Aston (empty at that point) logs 0 online
+    viewer=$($COMPOSE logs server | grep "preconnect: viewer for Godtest" || true)
+    if grep -qE "preconnect: viewer for Godtest at 251,2(2[1-9]|3[0-9]|4[0-4]) \(1 viewers, 0 online\)" <<<"$viewer"; then
+        echo "PASS the view of Aston opened without counting as a player online"
+    else
+        echo "FAIL pre-connect viewer log line missing or counted online"
+        echo "$viewer" | tail -3
+        exit 1
+    fi
 
-# the Aston/Cameron passage is paired from both sides with one seam (docs/protocol.md "Paired edge exits")
-paired=$($COMPOSE logs server | grep "preconnect: paired exit" || true)
-if grep -q "to area 1, seam offset -247,-218" <<<"$paired" && grep -q "to area 3, seam offset 247,218" <<<"$paired"; then
-    echo "PASS Aston and Cameron pair their edge exits with one seam offset ($(echo "$paired" | grep -o 'paired exit at.*' | sort -u | wc -l) paired passages in all)"
-else
-    echo "FAIL Aston/Cameron edge exits not paired symmetrically"
-    echo "$paired" | tail -5
-    exit 1
+    # the Aston/Cameron passage is paired from both sides with one seam (docs/protocol.md "Paired edge exits")
+    paired=$($COMPOSE logs server | grep "preconnect: paired exit" || true)
+    if grep -q "to area 1, seam offset -247,-218" <<<"$paired" && grep -q "to area 3, seam offset 247,218" <<<"$paired"; then
+        echo "PASS Aston and Cameron pair their edge exits with one seam offset ($(echo "$paired" | grep -o 'paired exit at.*' | sort -u | wc -l) paired passages in all)"
+    else
+        echo "FAIL Aston/Cameron edge exits not paired symmetrically"
+        echo "$paired" | tail -5
+        exit 1
+    fi
 fi
 
 # last, so what these players do is in none of the checks above; not with sanitizers, which cost several times as much
-if [ "${SANITIZE:-0}" != "1" ]; then
+if [ "${SANITIZE:-0}" != "1" ] && only pentagrams; then
     echo "Checking many players at once..."
     crowd="Crowda Crowdb Crowdc Crowdd Crowde Crowdf Crowdg Crowdh Crowdi Crowdj Crowdk Crowdl Crowdm Crowdn Crowdo Crowdp"
     for name in $crowd; do

@@ -88,6 +88,10 @@ Exchanges and crashes (docs/saves.md, "Exchanges"), in the real server like `eco
 
 It also lets three players online be saved in turn for 20 minutes, two of them always sharing something, and stops the database for a while; and it drops their connections: whoever loses his is saved at once and keeps his turn until his character leaves. `tests/unit/exchange_test.sh bench 200 queries.sql` measures instead what an hour of saves costs with 200 players and writes the queries of the first 2 minutes to a file (docs/saves.md, "How often").
 
+## smoke_groups_test.py
+
+Every check of the smoke test is in one of its groups (`GROUPS` in `tests/smoke/smoke_test.py`), and `tests/smoke/run.sh` and both smoke jobs of the workflow know the same groups. It also spoils copies of these files in five ways and must notice each. Needs only Python: `python tests/unit/smoke_groups_test.py`.
+
 ## savepace_test.c
 
 When the next player is saved (`src/savepace.c`): an hour each with 1 to 255 players who come together, come and go in crowds, or meet a database that stands still. Nobody waits longer than 2 minutes, and the saves come evenly spread.
