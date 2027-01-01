@@ -9,6 +9,7 @@
 #include <math.h>
 
 #include "server.h"
+#include "hardcore.h"
 #include "log.h"
 #include "notify.h"
 #include "direction.h"
@@ -321,7 +322,7 @@ static void pay_mission(int cn, int co, struct military_ppd *ppd) {
         snprintf(money, sizeof(money), ", and %.2fG for a mercenary", r.pay / 100.0);
     }
     say(cn, "%s, %s. %d of %d %s: that is %d experience and %d military points%s. Would you like \260c4another\260c0 mission?",
-        mission_solved(&mis) ? "Well done" : "Fair enough", ch[co].name, mis.done, mis.count, is_dig(&mis) ? "units of silver dug" : "demons slain", r.exp, r.points, money);
+        mission_solved(&mis) ? "Well done" : "Fair enough", ch[co].name, mis.done, mis.count, is_dig(&mis) ? "units of silver dug" : "demons slain", player_exp(co, r.exp), r.points, money);
 
     dlog(co, 0, "mission paid: %d of %d level %d %s, %d exp, %d military pts, %d silver", mis.done, mis.count, mis.level, is_dig(&mis) ? "silver" : "demons", r.exp, r.points, r.pay);
     give_exp_bonus(co, r.exp);

@@ -3,6 +3,7 @@
  */
 
 #include "server.h"
+#include "nolimit.h"
 #include "special_item.h"
 #include "tool.h"
 
@@ -204,7 +205,7 @@ char *item_strength_text(int strength) {
         str_desc = "Ultimate ";
         break;
     default:
-        str_desc = "Buggy ";
+        str_desc = strength > PLUS_MAX && plus_allowed(strength) ? "Mythical " : "Buggy ";
         break;
     }
     return str_desc;

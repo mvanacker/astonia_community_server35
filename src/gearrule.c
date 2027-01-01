@@ -8,6 +8,7 @@
 #include "bondrule.h"
 #include "gearrule.h"
 #include "item_id.h"
+#include "nolimit.h"
 #include "special_item.h"
 #include "tool.h"
 
@@ -26,9 +27,11 @@ static const struct {
     {WELD_MAX_PLUS, 16},
 };
 
+// Beyond the table a weld saves more with the square of the +, as before.
 int weld_essence(int plus) {
     int n;
 
+    if (nolimit_on && plus > WELD_MAX_PLUS) return plus * (plus + 1) / WELD_PARTS;
     for (n = 0; n < (int)ARRAYSIZE(weld_price) - 1 && plus > weld_price[n].plus; n++);
     return weld_price[n].essence;
 }
@@ -277,29 +280,10 @@ void unbind_apply(struct item *in) {
 // The highest + a single-stat item can have for this level, the other way
 // round of item_requirements() in tool.c.
 int level2maxitem(int level) {
+    int plus = 0;
 
-    if (level < 2) return 0;
-    if (level < 3) return 1;
-    if (level < 5) return 2;
-    if (level < 10) return 3;
-    if (level < 15) return 4;
-    if (level < 17) return 5;
-    if (level < 20) return 6;
-    if (level < 23) return 7;
-    if (level < 26) return 8;
-    if (level < 30) return 9;
-    if (level < 33) return 10;
-    if (level < 36) return 11;
-    if (level < 40) return 12;
-    if (level < 43) return 13;
-    if (level < 46) return 14;
-    if (level < 50) return 15;
-    if (level < 53) return 16;
-    if (level < 56) return 17;
-    if (level < 60) return 18;
-    if (level < 63) return 19;
-
-    return 20;
+    while (plus_allowed(plus + 1) && item_level_of(plus + 1) <= level) plus++;
+    return plus;
 }
 
 int cap_in_dungeon(int depth) {

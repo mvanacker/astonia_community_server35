@@ -107,6 +107,7 @@ DERIVED
   hp_to_survive(hits, hit_points) -> int
 """
 
+import os
 from fractions import Fraction
 from functools import lru_cache
 
@@ -119,6 +120,8 @@ FIREBALL_DAMAGE = 85 // ATTACK_DIV  # balance.h: 8, the .5 is lost to integer di
 PENTFIRE_PERCENT, PENTFIRE_FROM, PENTFIRE_FULL = 50, 75, 95  # pentfire.h: extra fire damage against the demons of dense pents
 STRIKE_DAMAGE = 56 // ATTACK_DIV  # balance.h: 5, the .6 is lost
 RAGEMOD = 4  # balance.h
+# nolimit.h: above it differences between skills count in proportion (docs/skill-limit.md); 0: never, as in 3.5. With SKILL_LIMIT=none it is on.
+SKILL_SCALE = int(os.environ.get('SKILL_SCALE', 250 if os.environ.get('SKILL_LIMIT') in ('none', '0') else 0))
 RAGELESS = 25  # act.c
 MAGICSHIELDMOD = 2  # spell.h
 WEAPON_ELSEWHERE = 0  # weaponrule.h
@@ -263,6 +266,18 @@ def skill_percent(diff):
     return max(10, 42 - (-diff + 1) // 2)
 
 
+def skill_difference(a, b, times=1):
+    """nolimit.c skill_difference: a - b, and above SKILL_SCALE on average the same share of it as of the values. times: 3 for
+    offense and defense, which are made of three skills."""
+    d, both, scale = a - b, a + b, 2 * SKILL_SCALE * times
+    return d if not scale or both <= scale else _div(d * scale, both)
+
+
+def melee_difference(offense, defense):
+    """What hit_chance() and hit_percent() want."""
+    return skill_difference(offense, defense, 3)
+
+
 def hit_chance(diff):
     """combat.c combat_hit_chance: the number a d100 has to stay below."""
     return skill_percent(_div(diff, 3))
@@ -300,7 +315,7 @@ def melee_diff(offense, defense, rage_att=0, rage_def=0, position=0, dark_att=Fa
     the other way round. Surround hits get no position bonus."""
     vcn = combat_value(offense, rage_att) - (DARK_PENALTY if dark_att else 0) - terrain_fight_penalty(terrain_att)
     vco = combat_value(defense, rage_def) - position - (DARK_PENALTY if dark_def else 0) - terrain_fight_penalty(terrain_def)
-    return vcn - vco
+    return melee_difference(vcn, vco)
 
 
 def weapon_elsewhere(held, fists=False):
@@ -408,7 +423,7 @@ def _resist(percent):
 
 def resist_raw(strength, immunity):
     """balance.c immunity_reduction: the share that gets through, 100..900 of 1000."""
-    return _resist(skill_percent(strength - immunity))
+    return _resist(skill_percent(skill_difference(strength, immunity)))
 
 
 @lru_cache(maxsize=None)
@@ -421,7 +436,7 @@ def fireball_raw(fire, immunity, pent=0):
     """balance.c fireball_damage, before armor. Fire ring uses the same. pent: the level of a demon of dense pents."""
     raw = _spell_damage(resist_raw(fire, immunity), FIREBALL_DAMAGE, fire)
     if pent:  # pentfire.c: a share of what Astonia 3 did more
-        extra = max(0, max(0, 100 + (fire - immunity) * 5 + fire) * 50 - raw)
+        extra = max(0, max(0, 100 + skill_difference(fire, immunity) * 5 + fire) * 50 - raw)
         raw += extra * PENTFIRE_PERCENT * (min(PENTFIRE_FULL, max(PENTFIRE_FROM, pent)) - PENTFIRE_FROM) // (100 * (PENTFIRE_FULL - PENTFIRE_FROM))
     return raw
 
@@ -434,7 +449,7 @@ def pulse_cost(strength): return strength / 8  # mana
 
 def pulse_power(pulse, strength, immunity):
     """pulse.c: life and shield a Pulse takes. It works only on somebody it kills and who has at most 75% left."""
-    return strength * (max(10, 100 + (pulse - immunity) * 4) * 10) // 10 / POWERSCALE
+    return strength * (max(10, 100 + skill_difference(pulse, immunity) * 4) * 10) // 10 / POWERSCALE
 
 
 def strike_raw(flash, immunity):
@@ -487,7 +502,7 @@ def ball_seconds_in_range(distance):
 
 def freeze_slow(freeze, immunity):
     """balance.c freeze_value, act.c freeze_someone: Speed points for 6 s. Nothing below 50 under."""
-    diff = freeze - immunity
+    diff = skill_difference(freeze, immunity)
     if diff < -50:
         return 0
     return -2 * skill_percent(diff)
@@ -496,7 +511,7 @@ def freeze_slow(freeze, immunity):
 def warcry_slow(warcry, immunity):
     """balance.c warcry_value, act.c warcry_someone: (Speed points, points off each
     of WIS INT AGI STR) for 10 s. Lower attributes also lower Speed and every skill."""
-    diff = warcry - immunity
+    diff = skill_difference(warcry, immunity)
     if diff < -50:
         return 0, 0
     percent = skill_percent(diff)
@@ -506,7 +521,7 @@ def warcry_slow(warcry, immunity):
 
 def warcry_damage(warcry, immunity):
     """balance.c warcry_damage: 0.1 to 0.9 points past armor and shield. None below 50 under."""
-    if warcry - immunity < -50:
+    if skill_difference(warcry, immunity) < -50:
         return 0.0
     return resist_raw(warcry, immunity) / POWERSCALE
 

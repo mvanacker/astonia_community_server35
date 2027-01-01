@@ -7,6 +7,7 @@
 #include "database.h"
 #include "tool.h"
 #include "skill.h"
+#include "nolimit.h"
 
 struct skill skill[V_MAX] = {
     //  Bases          Cost W M (0=not raisable, 1=skill, 2=attribute, 3=power)
@@ -107,14 +108,7 @@ int raise_value(int cn, int v) {
 
     if (!ch[cn].value[1][v]) return 0;
 
-    if (v == V_PROFESSION) {
-        if (!(ch[cn].flags & CF_ARCH) && ch[cn].value[1][v] > 24) return 0;
-        if (ch[cn].value[1][v] > 49) return 0;
-    }
-
-    if (!(ch[cn].flags & CF_ARCH) && ch[cn].value[1][v] > 49) return 0;
-
-    if (ch[cn].value[1][v] > 99) return 0;
+    if (ch[cn].value[1][v] >= raise_limit(v, !!(ch[cn].flags & CF_ARCH))) return 0;
 
     cost = raise_cost(v, ch[cn].value[1][v]);
     if (ch[cn].exp_used + cost > ch[cn].exp) return 0;
@@ -160,9 +154,7 @@ int raise_value_exp(int cn, int v) {
 
     if (!ch[cn].value[1][v]) return 0;
 
-    if (!(ch[cn].flags & CF_ARCH) && ch[cn].value[1][v] > 49) return 0;
-
-    if (ch[cn].value[1][v] > 99) return 0;
+    if (ch[cn].value[1][v] >= raise_limit(v, !!(ch[cn].flags & CF_ARCH))) return 0;
 
     cost = raise_cost(v, ch[cn].value[1][v]);
 

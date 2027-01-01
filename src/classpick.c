@@ -11,6 +11,7 @@
 #include "config.h"
 #include "skill.h"
 #include "classpick.h"
+#include "nolimit.h"
 
 static const short pools[POOLS][PICK_POOL] = {
     {V_WARCRY, V_WHIRLWIND, V_CHARGE, V_BANNER},
@@ -173,7 +174,7 @@ int classpick_change_price(const struct classpick_ppd *p) {
 }
 
 int classpick_change(struct classpick_ppd *p, int cn, int from, int to) {
-    int n, freed, cost, most = (ch[cn].flags & CF_ARCH) ? 100 : 50; // as raise_value()
+    int n, freed, cost, most = raise_limit(to, !!(ch[cn].flags & CF_ARCH));
 
     if (!classpick_on()) return PICK_OFF;
     if (p->version < 1) return PICK_OLD;

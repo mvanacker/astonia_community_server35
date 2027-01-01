@@ -1,6 +1,6 @@
 /*
  * Unit test for src/hardcore.c: what a death costs a hardcore character, what
- * a kill gives him, who may become one, and the two questions. With the real
+ * exp and rare finds are for him, who may become one, and the two questions. With the real
  * death_loss() of src/combat.c.
  */
 
@@ -67,6 +67,7 @@ static void kills(void) {
     expect("1", 0, hardcore_exp(1), 1);
     expect("2", 0, hardcore_exp(2), 3);
     expect("much", 0, hardcore_exp(100000000), 135000000);
+    expect("100 in so many", 0, hardcore_chance(100), 135);
     for (val = 1; val <= 100; val++) sum += hardcore_exp(val);
     expect("rounding takes and gives the same", 0, sum / 50, 5050 * 135 / 100 / 50);
 }
@@ -81,14 +82,16 @@ static void who(void) {
     hardcore_on = 0;
     expect("switch off: not hardcore", 50, is_hardcore(1), 0);
     expect("switch off: normal loss", 50, player_death_loss(1), death_loss(50, all(50), all(50)));
-    expect("switch off: normal exp", 50, player_kill_exp(1, 100), 100);
+    expect("switch off: normal exp", 50, player_exp(1, 100), 100);
     hardcore_on = 1;
     expect("switch on", 50, is_hardcore(1), 1);
     expect("his loss", 50, player_death_loss(1), 500000);
-    expect("his exp", 50, player_kill_exp(1, 100), 135);
+    expect("his exp", 50, player_exp(1, 100), 135);
+    expect("his luck", 50, player_chance(1, 100), 135);
     c->flags &= ~CF_HARDCORE;
+    expect("somebody else's luck", 50, player_chance(1, 100), 100);
     expect("somebody else's loss", 50, player_death_loss(1), 20000);
-    expect("somebody else's exp", 50, player_kill_exp(1, 100), 100);
+    expect("somebody else's exp", 50, player_exp(1, 100), 100);
     c->flags = CF_HARDCORE;
     expect("not an NPC", 50, is_hardcore(1), 0);
 }

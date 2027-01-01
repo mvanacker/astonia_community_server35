@@ -7,6 +7,7 @@
 
 #include "balance.h"
 #include "classskill.h"
+#include "nolimit.h"
 
 static int at_most(int a, int b) {
     return a < b ? a : b;
@@ -32,8 +33,8 @@ int charge_percent(int power) {
 int charge_stun(int power, int immunity) {
     int p;
 
-    if (power - immunity < -50) return 0;
-    p = skilldiff2percent(power - immunity);
+    if (skill_difference(power, immunity) < -50) return 0;
+    p = skilldiff2percent(skill_difference(power, immunity));
 
     return -(p * (400 + p) / 400);
 }
@@ -47,13 +48,13 @@ int banner_hp(int power) {
 }
 
 int frost_slow(int skill, int immunity, int stacks) {
-    if (skill - immunity < -50 || stacks < 1) return 0;
+    if (skill_difference(skill, immunity) < -50 || stacks < 1) return 0;
 
-    return -2 * skilldiff2percent(skill - immunity) * at_most(stacks, FROST_STACKS) / FROST_PART;
+    return -2 * skilldiff2percent(skill_difference(skill, immunity)) * at_most(stacks, FROST_STACKS) / FROST_PART;
 }
 
 int frost_damage(int skill, int immunity, int slow) {
-    int p = skilldiff2percent(skill - immunity), frozen, dam;
+    int p = skilldiff2percent(skill_difference(skill, immunity)), frozen, dam;
 
     frozen = slow < 0 ? at_most(100, -slow * 100 / (2 * p)) : 0; // percent of what this caster's Freeze would do
     dam = p * 10 * FIREBALL_DAMAGE * (400 + skill) / 400;

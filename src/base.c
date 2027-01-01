@@ -25,6 +25,7 @@
 #include "date.h"
 #include "los.h"
 #include "skill.h"
+#include "nolimit.h"
 #include "item_id.h"
 #include "libload.h"
 #include "player_driver.h"
@@ -43,6 +44,7 @@
 #include "note.h"
 #include "preconnect.h"
 #include "essence.h"
+#include "gearrule.h"
 #include "skillorb.h"
 #include "bond.h"
 #include "classfight.h"
@@ -2289,7 +2291,7 @@ void enchant_item(int in, int cn) {
         case V_COLD:
             break;
         default:
-            if ((v = it[in2].mod_value[n]) > 0 && it[in2].mod_index[n] >= 0 && v < 20) {
+            if ((v = it[in2].mod_value[n]) > 0 && it[in2].mod_index[n] >= 0 && plus_allowed(v + 1)) {
                 cost += v * 250 + 250;
                 cnt++;
             }
@@ -2305,6 +2307,17 @@ void enchant_item(int in, int cn) {
         log_char(cn, LOG_SYSTEM, 0, "The orb is not strong enough to enhance the %s. It has a strength of %d, but would need %d.",
                  it[in2].name, it[in].quality, cost);
         return;
+    }
+    if (nolimit_on) {
+        struct item next = it[in2];
+
+        for (n = 0; n < MAXMOD; n++)
+            if (is_gear_stat(next.mod_index[n]) && next.mod_value[n] > 0) next.mod_value[n]++;
+        item_requirements(&next);
+        if (next.min_level > ITEM_LEVEL_MAX) {
+            log_char(cn, LOG_SYSTEM, 0, "No one could ever wear %s if it were any stronger.", it[in2].name);
+            return;
+        }
     }
     if (!bond_confirm(cn, in2, "Use the orb")) return;
 
@@ -2336,7 +2349,7 @@ void enchant_item(int in, int cn) {
         case V_COLD:
             break;
         default:
-            if ((v = it[in2].mod_value[n]) > 0 && it[in2].mod_index[n] >= 0 && v < 20)
+            if ((v = it[in2].mod_value[n]) > 0 && it[in2].mod_index[n] >= 0 && plus_allowed(v + 1))
                 it[in2].mod_value[n]++;
             break;
         }

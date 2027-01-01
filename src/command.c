@@ -792,7 +792,7 @@ void cmd_exp(int cn, char *ptr) {
         val = atoi(ptr);
     }
     if (val) {
-        give_exp(co, val);
+        give_exp_back(co, val); // as many as he typed
         log_char(cn, LOG_SYSTEM, 0, "Gave %s %d exp.", ch[co].name, val);
     } else {
         log_char(cn, LOG_SYSTEM, 0, "%s has %d exp.", ch[co].name, ch[co].exp);

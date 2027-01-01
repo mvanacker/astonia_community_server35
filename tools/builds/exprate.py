@@ -256,7 +256,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             if d.next > now: continue
             raw, ball, ring, _ = spells_on(imm, armor, d.s.get('fire', 0), 0)
             if d.act == 'hit':
-                diff = d.s['offense'] - s['defense'] - skill
+                diff = k.melee_difference(d.s['offense'], s['defense'] + skill)
                 if rng.randrange(100) < k.hit_percent(diff): p.hurt(hit(d.s['weapon'], roll(), armor), 90)
             elif d.act == 'smash':
                 if not d.dodged: p.hurt(smash_hit(d.s['weapon'], d.level, armor), 90)
@@ -303,7 +303,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             for n, d in enumerate([aim] + [x for x in close if x is not aim][:3]):
                 off = (s['offense'] if not n else p.surround) + skill
                 if n and not s.get('surround'): break
-                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
+                if rng.randrange(100) < k.hit_percent(k.melee_difference(off, d.s['defense'])): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
         elif pact == 'ring':
             for d in close: d.hp -= burn(s['fire'], d, True)
             pblock = now + TICKS
@@ -708,7 +708,7 @@ def show(data):
     ceilings()
 
 
-HARDCORE_DEATH, HARDCORE_KILL_EXP, HARDCORE_LEVEL = 25, 35, 5  # hardcore.h
+HARDCORE_DEATH, HARDCORE_EXP, HARDCORE_LEVEL = 25, 35, 5  # hardcore.h
 
 
 def hardcore_loss(level, exp):
@@ -723,8 +723,8 @@ def hardcore(data, levels=(10, 25, 50, 75, 100)):
     for level in levels:
         get = lambda at, x: mean(data, at, 'normal', 'typical', lambda r: r['dense'][x] if r['dense'] else 0)
         near = [level] if get(level, 'exp') is not None else [level - 5, level + 5]  # 75 isn't simulated
-        e, kill = (sum(get(at, x) for at in near) / len(near) for x in ('exp', 'exp_kill'))
-        bonus = kill * HARDCORE_KILL_EXP / 100
+        e = sum(get(at, 'exp') for at in near) / len(near)
+        bonus = e * HARDCORE_EXP / 100
         loss, hard = k.death_loss(level, level ** 4), hardcore_loss(level, level ** 4)
         rows.append([level, f'{loss:,}', f'{e:,.0f}', t(loss / e), f'{hard:,}', f'{hard / level ** 4 * 100:.1f}%', f'{e + bonus:,.0f}', t(hard / (e + bonus)), f'{bonus / e * 100:.0f}%', t((hard - loss) / bonus) if bonus else 'never'])
     table(['level', 'loss', 'exp/h', 'one death', 'hardcore loss', 'of all exp', 'exp/h', 'one death', 'faster', 'pays if he dies less than once in'], rows)
@@ -855,7 +855,7 @@ def lord_hits(style, gear, runs=40):
                 p, d = Player(cls, build, random.Random(1)), dm.of_level(demon, LORD)
                 life = p.maxhp + p.maxshield
                 blow = sum(hit(d['weapon'], r, build['armor']) for r in range(3, 19) for _ in range(ROLLS[r])) / 216
-                blows = blow * max(0, k.hit_percent(d['offense'] - build['defense'])) / 100 * TICKS / ticks(d['speed'], False, 12)
+                blows = blow * max(0, k.hit_percent(k.melee_difference(d['offense'], build['defense']))) / 100 * TICKS / ticks(d['speed'], False, 12)
                 one, earth = lord_hit(p, demon), dm.of_level(demon)['level'] <= 38
                 all_ = one * 2  # earth: 4 s in the rain instead of 2; fire and ice: two waves
                 row = [level, cls, demon, round(life), f'{blows:.1f}', f'{one:.0f} ({one / life * 100:.0f}%)', f'{all_:.0f} ({all_ / life * 100:.0f}%)']

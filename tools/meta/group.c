@@ -850,7 +850,7 @@ static void done(Group *g, int i) { // what differs from fight.c finish: sight, 
     case FREEZEC:
         for (int j = 0; j < g->f.n; j++) {
             Char *e = &g->f.c[j];
-            int d = f[FREEZE] - immunity(e), v = -2 * percent(d);
+            int d = skill_difference(f[FREEZE], immunity(e)), v = -2 * percent(d);
             if (!enemy(&g->f, i, j) || cheb(c, e) > 3 || !sees(g, i, j) || d < -50 || (!r[R_CLASS] && e->fslow < v) || !stunned(&g->f, e, r[R_FREEZETIME])) continue;
             own[D_FROZEN] += (now + r[R_FREEZETIME] - imax(now, e->fend)) / (double)TICKS;
             e->fslow = v, e->fend = now + r[R_FREEZETIME];
@@ -859,7 +859,7 @@ static void done(Group *g, int i) { // what differs from fight.c finish: sight, 
     case WARCRYC:
         for (int j = 0; j < g->f.n; j++) {
             Char *e = &g->f.c[j];
-            int d = f[WARCRY] - immunity(e), q = percent(d), v = -(q * (400 + q) / 400);
+            int d = skill_difference(f[WARCRY], immunity(e)), q = percent(d), v = -(q * (400 + q) / 400);
             if (!enemy(&g->f, i, j) || cheb(c, e) > 10 || !hears(g->room, spot_of(c), spot_of(e)) || d < -50) continue;
             if (stunned(&g->f, e, r[R_WARCRYTIME]) && e->wslow >= v) {
                 e->wslow = -(int)(-v * 1.3334 + 0.5), e->watt = imin(ROWS - 1, (int)(-v / 10.0 + 0.5)), e->wend = now + r[R_WARCRYTIME];
@@ -942,7 +942,7 @@ void battles(int number, int na, const Fighter *fa, const int32_t *pa, int nb, c
     memset(out, 0, sizeof(double) * (size_t)(5 + 2 * NS + (na + nb) * ND));
     for (int k = 0; k < n; k++) {
         memset(&g, 0, sizeof(g));
-        g.f.r = r, g.f.strike = r[R_STRIKE], g.f.n = na + nb, g.f.stat = out + 5, g.own = out + 5 + 2 * NS, g.room = room;
+        scale = r[R_SCALE], g.f.r = r, g.f.strike = r[R_STRIKE], g.f.n = na + nb, g.f.stat = out + 5, g.own = out + 5 + 2 * NS, g.room = room;
         g.f.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g.f, 2);
         // where they start: 0 a mix, 1 both on the way, 2 A holds the pedestal and B comes in, 3 the other way round

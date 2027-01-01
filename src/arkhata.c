@@ -3078,7 +3078,7 @@ void thaipan_driver(int cn, int ret, int lastact) {
                     w = ch[co].exp_used / (is_hardcore(co) ? 500 : 200); // as in Astonia 3
                     v = min(v, w);
                     dlog(co, 0, "got %d exp for thai pan quest 2", v);
-                    give_exp(co, v);
+                    give_exp_back(co, v);
 
                     // let it vanish, then
                     destroy_item(ch[cn].citem);

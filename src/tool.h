@@ -40,6 +40,7 @@ int exp2level(int val);
 int level2exp(int level);
 void give_exp(int cn, int val);
 void give_exp_bonus(int cn, int val); // include learning clan bonus
+void give_exp_back(int cn, int val); // what he had before or has spent already: never more for hardcore characters
 const char *hisname(int cn);
 const char *Hisname(int cn);
 const char *hename(int cn);

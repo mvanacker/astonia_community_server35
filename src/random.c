@@ -29,6 +29,7 @@
 #include "mem.h"
 #include "player.h"
 #include "skill.h"
+#include "nolimit.h"
 #include "expire.h"
 #include "shrine.h"
 #include "player_driver.h"
@@ -1610,8 +1611,7 @@ void shrine_vitality(int in, int cn, int nr, int level, struct shrine_ppd *ppd) 
     if (ch[cn].flags & CF_WARRIOR) v = V_HP;
     else v = V_MANA;
 
-    if (ch[cn].flags & CF_ARCH) cnt = min(5, 100 - ch[cn].value[1][v]);
-    else cnt = min(5, 50 - ch[cn].value[1][v]);
+    cnt = min(5, raise_limit(v, !!(ch[cn].flags & CF_ARCH)) - ch[cn].value[1][v]);
 
     if (cnt < 1) {
         log_char(cn, LOG_SYSTEM, 0, "A lively voice says: 'Thou canst improve thine vitality any more.'");
@@ -1627,7 +1627,7 @@ void shrine_vitality(int in, int cn, int nr, int level, struct shrine_ppd *ppd) 
 
     ch[cn].value[1][v] += cnt;
     ch[cn].exp_used += cost;
-    give_exp(cn, cost);
+    give_exp_back(cn, cost); // not earned: it is spent already
     update_char(cn);
 
     shrine_set(nr, ppd);

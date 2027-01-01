@@ -9,7 +9,7 @@ CC=${CC:-gcc}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/combat_test" tests/unit/combat_test.c src/combat.c src/terrain.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/combat_test" tests/unit/combat_test.c src/combat.c src/terrain.c src/nolimit.c -lm
 if ! "$out/combat_test" > "$out/combat.txt"; then
     grep MISMATCH "$out/combat.txt" || true
     echo "FAIL combat functions differ from the original code"
@@ -66,7 +66,7 @@ if ! "$out/weaponrule_test"; then
 fi
 echo "PASS weapon values and requirements"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pulse_test" tests/unit/pulse_test.c src/pulse.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pulse_test" tests/unit/pulse_test.c src/pulse.c src/nolimit.c
 if ! "$out/pulse_test"; then
     echo "FAIL Pulse rules"
     exit 1
@@ -82,33 +82,39 @@ echo "PASS demon lords as targets of spells"
 
 sed -n '/^static int sees_tile(/,/^}/p; /^static int frost_may(/,/^void ef_frostbolt(/p' src/classfight.c | sed '$d' > "$out/frost_cut.inc"
 sed -n '/^void ef_frostbolt(/,/^}/p' src/classfight.c | grep . >> "$out/frost_cut.inc" || { echo "FAIL no ef_frostbolt() in src/classfight.c" >&2; exit 1; }
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/frostbolt_test" tests/unit/frostbolt_test.c src/lordbody.c src/effect.c src/los.c src/classskill.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/frostbolt_test" tests/unit/frostbolt_test.c src/lordbody.c src/effect.c src/los.c src/classskill.c src/combat.c src/nolimit.c -lm
 if ! "$out/frostbolt_test"; then
     echo "FAIL Frostbolt and its aura"
     exit 1
 fi
 echo "PASS Frostbolt and its aura"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pentfire_test" tests/unit/pentfire_test.c src/pentfire.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pentfire_test" tests/unit/pentfire_test.c src/pentfire.c src/nolimit.c
 if ! "$out/pentfire_test"; then
     echo "FAIL extra fire damage against pentagram demons"
     exit 1
 fi
 echo "PASS extra fire damage against pentagram demons"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c src/nolimit.c
 if ! "$out/armoryrule_test"; then
     echo "FAIL clan armory rules"
     exit 1
 fi
 echo "PASS clan armory rules"
 
-GEAR="src/gearrule.c src/special_item.c src/bondrule.c"
+GEAR="src/gearrule.c src/special_item.c src/bondrule.c src/nolimit.c"
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearrule_test" tests/unit/gearrule_test.c $GEAR
 if ! "$out/gearrule_test"; then
     echo "FAIL force weld rules"
     exit 1
 fi
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/nolimit_test" tests/unit/nolimit_test.c $GEAR
+if ! "$out/nolimit_test"; then
+    echo "FAIL skills and items without a limit"
+    exit 1
+fi
+echo "PASS skills and items without a limit"
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearsmith_test" tests/unit/gearsmith_test.c src/gearsmith.c $GEAR
 if ! "$out/gearsmith_test"; then
     echo "FAIL force weld"
@@ -123,14 +129,14 @@ if ! "$out/mirror_test"; then
 fi
 echo "PASS mirror choice"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/hardcore.c src/combat.c src/demonkind.c src/demonkind_hook.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/hardcore.c src/combat.c src/demonkind.c src/demonkind_hook.c src/nolimit.c -lm
 if ! "$out/killshare_test"; then
     echo "FAIL shared kill exp"
     exit 1
 fi
 echo "PASS shared kill exp"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hardcore_test" tests/unit/hardcore_test.c src/hardcore.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hardcore_test" tests/unit/hardcore_test.c src/hardcore.c src/combat.c src/nolimit.c -lm
 if ! "$out/hardcore_test"; then
     echo "FAIL hardcore rules"
     exit 1
@@ -170,21 +176,21 @@ if ! "$out/recoveryrule_test"; then
 fi
 echo "PASS item recovery rules"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/respec_test" tests/unit/respec_test.c src/respec.c src/skill.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/respec_test" tests/unit/respec_test.c src/respec.c src/skill.c src/nolimit.c
 if ! "$out/respec_test"; then
     echo "FAIL respec"
     exit 1
 fi
 echo "PASS respec"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classpick_test" tests/unit/classpick_test.c src/classpick.c src/skill.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classpick_test" tests/unit/classpick_test.c src/classpick.c src/skill.c src/nolimit.c
 if ! "$out/classpick_test"; then
     echo "FAIL class picks"
     exit 1
 fi
 echo "PASS class picks"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classskill_test" tests/unit/classskill_test.c src/classskill.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/classskill_test" tests/unit/classskill_test.c src/classskill.c src/combat.c src/nolimit.c -lm
 if ! "$out/classskill_test"; then
     echo "FAIL class skills"
     exit 1
@@ -292,14 +298,14 @@ else
     echo "SKIP exchanges and crashes: no finished build here, run make first"
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hitchance_test" tests/unit/hitchance_test.c src/hitchance.c src/combat.c src/nolimit.c -lm
 if ! "$out/hitchance_test"; then
     echo "FAIL hit chance breakdown"
     exit 1
 fi
 echo "PASS hit chance breakdown"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/impact_test" tests/unit/impact_test.c src/impact.c src/combat.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/impact_test" tests/unit/impact_test.c src/impact.c src/combat.c src/nolimit.c -lm
 if ! "$out/impact_test"; then
     echo "FAIL item impact"
     exit 1
@@ -331,7 +337,7 @@ echo "PASS orbs of one skill"
 # what a demon lord leaves, with the real missionlord.c, essence.c and skillorb.c. What
 # the test doesn't reach stays unresolved on purpose; calling it crashes.
 $CC -m32 -no-pie -O2 -Wall -Werror -Wno-pointer-sign -Isrc -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all \
-    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/lordbody.c src/essence.c src/skillorb.c src/gearrule.c src/special_item.c src/bondrule.c src/rareluck.c src/luck.c src/skill.c src/mission.c -lm
+    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/lordbody.c src/essence.c src/skillorb.c src/gearrule.c src/special_item.c src/bondrule.c src/rareluck.c src/hardcore.c src/combat.c src/luck.c src/skill.c src/mission.c src/nolimit.c -lm
 if ! "$out/lorddrop_test"; then
     echo "FAIL what a demon lord leaves"
     exit 1
@@ -349,7 +355,7 @@ echo "PASS attacks of demon lords"
 for area in cameron aston; do
     $CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc $([ $area = aston ] && echo -DASTON) \
         -o "$out/dialogue_test" tests/unit/dialogue_test.c tests/unit/dialogue_stubs.c \
-        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/mission.c src/$area.c
+        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/mission.c src/$area.c src/nolimit.c
     if ! "$out/dialogue_test"; then
         echo "FAIL dialogue window and markers ($area.c)"
         exit 1
@@ -360,7 +366,7 @@ echo "PASS dialogue window and markers"
 for area in exkordon swamp forest bran_forest brannington nomad below_aston2 caligar arkhata; do
     $CC -m32 -O1 -Wall -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc -DAREA_$area \
         -o "$out/dialogue_test" tests/unit/dialogue_areas_test.c tests/unit/dialogue_stubs.c \
-        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/mission.c src/$area.c
+        src/dialogue.c src/dialogue_table.c src/questlog.c src/notify.c src/drdata.c src/respec.c src/skill.c src/mission.c src/$area.c src/nolimit.c
     if ! "$out/dialogue_test"; then
         echo "FAIL dialogue windows of the other areas ($area.c)"
         exit 1

@@ -2,7 +2,7 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  *
  * Hardcore characters (Astonia 4): a death costs many times the normal loss,
- * there are no saves, and kills give more exp. Chosen with /hardcore by a new
+ * there are no saves, and everything gives more exp and rare things drop more often. Chosen with /hardcore by a new
  * character; leaving is possible out of combat on a blue square, coming back
  * never.
  *
@@ -18,7 +18,8 @@
 #define HARDCORE_H
 
 #define HARDCORE_DEATH 25 // times the normal loss of a death (death_loss() in combat.c)
-#define HARDCORE_KILL_EXP 35 // percent more exp for kills
+#define HARDCORE_EXP 35 // percent more exp, from everything there is
+#define HARDCORE_LOOT 35 // percent better chance of the rare things he rolls for himself (rareluck.h, essence of his lords)
 #define HARDCORE_LEVEL 5 // chosen below this level only
 #define HARDCORE_ASK 60 // seconds to answer a question
 
@@ -62,14 +63,16 @@ extern int hardcore_on; // the switch
 
 int is_hardcore(int cn); // has the mark, and the switch is on
 int hardcore_loss(int level, int exp, int exp_used); // what a death costs him
-int hardcore_exp(int val); // what a kill worth val gives him
+int hardcore_exp(int val); // what val exp are for him
+int hardcore_chance(int num); // and what num in so many are
 int hardcore_may_join(unsigned long long flags, int level, const struct hardcore_ppd *p); // HC_MAY or why not
 int hardcore_may_leave(int in_combat, int on_blue); // HC_MAY or why not
 int hardcore_answer(struct hardcore_ask *a, const char *word, int now); // word: join, leave, yes, sure
 
 // for everybody, hardcore or not
 int player_death_loss(int cn);
-int player_kill_exp(int cn, int val);
+int player_exp(int cn, int val); // give_exp() does this, others only to tell him how much it was
+int player_chance(int cn, int num);
 
 // ----- hardcore_hook.c -----
 

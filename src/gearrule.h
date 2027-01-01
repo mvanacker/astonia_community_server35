@@ -14,7 +14,8 @@ struct item;
 
 // ---- the numbers ----
 
-#define WELD_MAX_PLUS 20
+#define WELD_MAX_PLUS 20 // the last line of the price table
+#define WELD_PARTS 26 // above it (nolimit.h): + x (+ + 1) / this, 17 at +21, 35 at +30
 #define WELD_MAX_STATS 3 // on one item
 #define WELD_SHRINE_PERCENT 100 // what a weld at a shrine costs, compared to the smith
 #define WELD_SHRINE_DEPTH 52 // welding shrines from this depth on weld, the ones above enhance an orb

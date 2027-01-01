@@ -95,7 +95,7 @@ class Gear:
     """The gear budget: how many slots carry mods, how strong the items are.
     Default: maxed for the level."""
 
-    def __init__(self, level, arch, slots=11, strength=1.0, eff=1.2, most_mods=3, vmax=20, any_combo=False):
+    def __init__(self, level, arch, slots=11, strength=1.0, eff=1.2, most_mods=3, vmax=None, any_combo=False):
         self.slots, self.eff, self.any_combo = slots, eff, any_combo
         self.raw, self.gives = {}, {}
         for k in range(1, most_mods + 1):

@@ -24,6 +24,7 @@
 #include "quest_exp.h"
 #include "item_id.h"
 #include "skill.h"
+#include "nolimit.h"
 #include "cameron.h"
 #include "database.h"
 #include "questlog.h"
@@ -2903,21 +2904,7 @@ int ch_respawn_driver(int nr, int cn) {
 }
 
 int can_raise(int cn, int v) {
-    int seyan;
-
-    if (!ch[cn].value[1][v]) return 0;
-
-    if (!(ch[cn].flags & CF_ARCH) && ch[cn].value[1][v] > 49) return 0;
-
-    if ((ch[cn].flags & (CF_WARRIOR | CF_MAGE)) == (CF_WARRIOR | CF_MAGE)) seyan = 1;
-    else seyan = 0;
-
-    if (seyan && ch[cn].value[1][v] > 99) return 0;
-    if (ch[cn].value[1][v] > 114) return 0;
-
-    if (v == V_PROFESSION && ch[cn].value[1][v] > 99) return 0;
-
-    return 1;
+    return ch[cn].value[1][v] && ch[cn].value[1][v] < raise_limit(v, !!(ch[cn].flags & CF_ARCH));
 }
 
 int get_fight_skill_skill(int cn) {

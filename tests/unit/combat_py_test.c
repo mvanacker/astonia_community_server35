@@ -24,6 +24,7 @@
 #include "terrain.h"
 #include "do.h"
 #include "regen.h"
+#include "nolimit.h"
 
 #define ME 1
 #define FOE 2
@@ -828,6 +829,7 @@ int main(void) {
     map = calloc(MAXMAP * MAXMAP, sizeof(*map));
     con = calloc(4, sizeof(*con));
     srand(1);
+    nolimit_on = getenv("NOLIMIT") != NULL; // then the check wants SKILL_SCALE=250
     init_effect();
     init_timer();
 

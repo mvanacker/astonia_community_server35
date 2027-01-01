@@ -8,12 +8,15 @@
 
 #include "server.h"
 #include "drdata.h"
+#include "hardcore.h"
 #include "rareluck.h"
 
 static int dice(int n) { return RANDOM(n); }
 
 int rare_roll(int cn, int track, int num, int den) {
     struct rareluck_ppd *ppd = NULL;
+
+    num = player_chance(cn, num);
 
     if (track >= 0 && track < RARE_TRACKS) ppd = set_data(cn, DRD_RARELUCK_PPD, sizeof(struct rareluck_ppd));
     if (!ppd) return num > 0 && den > 0 && dice(den) < num;

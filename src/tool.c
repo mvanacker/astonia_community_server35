@@ -36,6 +36,7 @@
 #include "path.h"
 #include "map.h"
 #include "notify.h"
+#include "nolimit.h"
 #include "tool.h"
 #include "weaponrule.h"
 #include "earrings.h"
@@ -523,10 +524,21 @@ int check_levelup(int cn) {
 
 // low level routine to give exp to a character
 // MUST USE
-void give_exp(int cn, int val) {
+static void add_exp(int cn, int val) {
     if (ch[cn].exp < 200 * 200 * 200 * 200) ch[cn].exp += val;
 
     check_levelup(cn);
+}
+
+// Everything somebody earns comes through here, and only here hardcore
+// characters get their bonus.
+void give_exp(int cn, int val) {
+    add_exp(cn, player_exp(cn, val));
+}
+
+// Exp he had before, or that is spent already: no bonus on it.
+void give_exp_back(int cn, int val) {
+    add_exp(cn, val);
 }
 
 void give_exp_bonus(int cn, int val) {
@@ -1105,101 +1117,11 @@ void item_requirements(struct item *in) {
             break;
         }
     }
-    switch (high) {
-    case 0:
-        lvl = 0;
-        break;
-    case 1:
-        lvl = 2;
-        break;
-    case 2:
-        lvl = 3;
-        break;
-    case 3:
-        lvl = 5;
-        break;
-    case 4:
-        lvl = 10;
-        break;
-    case 5:
-        lvl = 15;
-        break;
-    case 6:
-        lvl = 17;
-        break;
-    case 7:
-        lvl = 20;
-        break;
-    case 8:
-        lvl = 23;
-        break;
-    case 9:
-        lvl = 26;
-        break;
-    case 10:
-        lvl = 30;
-        in->needs_class |= 8;
-        break;
-    case 11:
-        lvl = 33;
-        in->needs_class |= 8;
-        break;
-    case 12:
-        lvl = 36;
-        in->needs_class |= 8;
-        break;
-    case 13:
-        lvl = 40;
-        in->needs_class |= 8;
-        break;
-    case 14:
-        lvl = 43;
-        in->needs_class |= 8;
-        break;
-    case 15:
-        lvl = 46;
-        in->needs_class |= 8;
-        break;
-    case 16:
-        lvl = 50;
-        in->needs_class |= 8;
-        break;
-    case 17:
-        lvl = 53;
-        in->needs_class |= 8;
-        break;
-    case 18:
-        lvl = 56;
-        in->needs_class |= 8;
-        break;
-    case 19:
-        lvl = 60;
-        in->needs_class |= 8;
-        break;
-    case 20:
-        lvl = 63;
-        in->needs_class |= 8;
-        break;
-    case 21:
-        lvl = 66;
-        in->needs_class |= 8;
-        break;
-    case 22:
-        lvl = 70;
-        in->needs_class |= 8;
-        break;
-    case 23:
-        lvl = 73;
-        in->needs_class |= 8;
-        break;
-    default:
-        lvl = 76;
-        in->needs_class |= 8;
-        break;
-    }
+    if (high >= 10) in->needs_class |= 8; // arch
+    lvl = item_level_of(high);
 
     lvl += sum - high;
-    in->min_level = lvl;
+    in->min_level = min(255, lvl);
 }
 
 void set_item_requirements_sub(int in) {

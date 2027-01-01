@@ -28,7 +28,7 @@ enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, R_SCALE, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
 enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, FROST1, FROST2, WHIRLC, CHARGEC, BANNERC, DEAD };
@@ -81,6 +81,14 @@ int percent(int d) {
 
 int skilldiff2percent(int d) { return percent(d); } // for classskill.c
 
+// nolimit.c skill_difference
+int scale = 0; // set for each fight; meta_test.py sets it itself
+static int difference(int a, int b, int times) {
+    int both = a + b, most = 2 * scale * times;
+    return !most || both <= most ? a - b : (int)((int64_t)(a - b) * most / both);
+}
+int skill_difference(int a, int b) { return difference(a, b, 1); }
+
 // combat.c speed
 int ticks_of(int speed, int fast, int base) {
     int n = speed > 0 ? speed / 2 : (int)(speed * 0.75);
@@ -98,7 +106,7 @@ int after_armor(int dam, int armor, int div, int per) {
 
 // balance.c fireball_damage, strike_damage
 int spell_raw(int str, int imm, int base) {
-    return (int)((long double)(percent(str - imm) * 10) * base * (1.0L + str / 400.0L) + 1e-9L);
+    return (int)((long double)(percent(skill_difference(str, imm)) * 10) * base * (1.0L + str / 400.0L) + 1e-9L);
 }
 
 // luck.c luck_d100
@@ -152,7 +160,7 @@ static int back(const Char *a, const Char *b) { return a->x - a->dx == b->x && a
 // act.c sub_attack
 static void swing(Fight *g, int i, int j, int offense, int position, int part) { // part: percent of the damage; offense -1: always hits
     Char *a = &g->c[i], *b = &g->c[j];
-    int diff = offense + a->rage / 4 / 1000 - (parry_of(b) + b->rage / 4 / 1000 - position), dam = 0;
+    int diff = difference(offense + a->rage / 4 / 1000, parry_of(b) + b->rage / 4 / 1000 - position, 3), dam = 0;
     if (offense < 0 || d100(g, a) < percent(diff / 3)) {
         dam = (row(a)[WEAPON] * 1000 / 20 + (rnd(g, 6) + rnd(g, 6) + rnd(g, 6) + 3) * 1000) * part / 100;
         stats(g, i)[S_HIT]++;
@@ -692,7 +700,7 @@ static void finish(Fight *g, int i) {
     case FREEZEC: // act.c freeze_someone
         for (int j = 0; j < g->n; j++) {
             Char *e = &g->c[j];
-            int d = f[FREEZE] - immunity(e), s = -2 * percent(d);
+            int d = skill_difference(f[FREEZE], immunity(e)), s = -2 * percent(d);
             if (!enemy(g, i, j) || cheb(c, e) > 3 || d < -50 || (!r[R_CLASS] && e->fslow < s) || !stunned(g, e, r[R_FREEZETIME])) continue;
             e->fslow = s, e->fend = now + r[R_FREEZETIME];
         }
@@ -700,7 +708,7 @@ static void finish(Fight *g, int i) {
     case WARCRYC: // act.c warcry_someone: one just as strong doesn't renew the old one
         for (int j = 0; j < g->n; j++) {
             Char *e = &g->c[j];
-            int d = f[WARCRY] - immunity(e), q = percent(d), s = -(q * (400 + q) / 400);
+            int d = skill_difference(f[WARCRY], immunity(e)), q = percent(d), s = -(q * (400 + q) / 400);
             if (!enemy(g, i, j) || cheb(c, e) > 10 || d < -50) continue;
             if (stunned(g, e, r[R_WARCRYTIME]) && e->wslow >= s) {
                 e->wslow = -(int)(-s * 1.3334 + 0.5), e->watt = imin(ROWS - 1, (int)(-s / 10.0 + 0.5)), e->wend = now + r[R_WARCRYTIME];
@@ -749,7 +757,7 @@ void fights(int na, const Fighter *fa, const int32_t *pa, int nb, const Fighter 
     for (int k = 0; k < n; k++) {
         Fight g;
         memset(&g, 0, sizeof(g));
-        g.r = r, g.strike = r[R_STRIKE], g.n = na + nb, g.stat = out + 4;
+        scale = r[R_SCALE], g.r = r, g.strike = r[R_STRIKE], g.n = na + nb, g.stat = out + 4;
         g.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g, 2);
         int gap = r[R_NEAR] + rnd(&g, r[R_FAR] - r[R_NEAR] + 1), size = r[R_SIZE], first = rnd(&g, g.n);
