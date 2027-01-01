@@ -314,8 +314,24 @@ STYLES = [('mage', 'fire'), ('mage', 'freeze'), ('mage', 'freeze+heal'), ('mage'
 PAIRS = [(cls, '+'.join(x)) for cls in ('warrior', 'mage') for x in itertools.combinations(bld.POOL[cls], 2)]  # the same question with class picks
 
 
-def styles(d, rule, rng, minutes, only=None, counts=(1, 2), log=print, tries=1):
-    """The best team found that must have so many of a pure style, against the mix. The rest of the team starts as the mix's best."""
+def with_style(where, mix, teams, cls, style, k, rule, rng):
+    """Teams to start from with k members of a style: every team, every choice of places, those who are of the style already stay. Best first."""
+    fits = lambda m: m[0].cls == cls and pure(m[0], m[1], style)  # noqa: E731
+    known = [m for t in teams for m in t.m if fits(m)]
+    out, new = [], [pure_one(cls, mix[0][1].m[0][0].level, style, rng)] + ([rng.choice(known)] if known else [])
+    for t in teams:
+        for who in itertools.combinations(range(len(t.m)), k):
+            for one in new:
+                m = [x if i not in who or fits(x) else one for i, x in enumerate(t.m)]
+                out.append(Team(m, [style if i in who else '' for i in range(len(m))], f'{k} {cls} {style}'))
+    s = seed()
+    out = sorted(out, key=lambda t: -against(where, t, mix, 16, s, rule))[:6]
+    return sorted(out, key=lambda t: -against(where, t, mix, 120, s + 1, rule))
+
+
+def styles(d, rule, rng, minutes, only=None, counts=(1, 2), log=print, prior=()):
+    """The best team found that must have so many of a pure style, against the mix. Starts: the best teams known, with the style put into them,
+    and what an earlier call found (prior)."""
     where, mix, out = g.room(d.get('room', d['level'])), mix_of(d), []
     size = d['size']
     plain = max((real(where, t, mix, 1000, rule) for _, t in mix))
@@ -323,16 +339,38 @@ def styles(d, rule, rng, minutes, only=None, counts=(1, 2), log=print, tries=1):
     for cls, style in PAIRS if PICKS[0] else STYLES:
         if only and only.replace('_', ' ') != f'{cls} {style}': continue
         for k in [x for x in counts if x < size] + [size]:
+            was = [x for x in prior if (x['style'], x['count']) == (f'{cls} {style}', k)]
+            old = [load(x['team']) for x in was]
+            if was and was[0]['wins'] < 0.35:  # far behind: only weighed again
+                out.append(dict(was[0], wins=real(where, old[0], mix, 600, rule)))
+                log(f'level {d["level"]}: {k} of {size} {cls} {style}: {100 * out[-1]["wins"]:5.1f}%  {old[0].name()} (not improved any more)')
+                continue
+            first = with_style(where, mix, [t for _, t in mix] + [load(x) for x in d['pool'][-4:]], cls, style, k, rule, rng)[:1 if old else 2]
             best = (-1, None)
-            for q in range(tries):
-                base = mix[q % len(mix)][1]
-                one = pure_one(cls, d['level'], style, rng)
-                t = Team([one] * k + base.m[k:], [style] * k + [''] * (size - k), f'{k} {cls} {style}')
-                t = climb(where, t, mix, rng, rule, 25, 60, [x for _, o in mix for x in o.m], time.time() + minutes * 60)
-                best = max(best, (real(where, t, mix, 1000, rule), t), key=lambda x: x[0])
+            for t in old + first:
+                t = climb(where, t, mix, rng, rule, 25, 40, [x for _, o in mix for x in o.m], time.time() + minutes * 60)
+                best = max(best, (real(where, t, mix, 600, rule), t), key=lambda x: x[0])
+            best = (real(where, best[1], mix, 2000, rule), best[1])  # fights that did not choose it, so no luck in the number
             log(f'level {d["level"]}: {k} of {size} {cls} {style}: {100 * best[0]:5.1f}%  {best[1].name()}')
             out.append(dict(style=f'{cls} {style}', count=k, wins=best[0], team=best[1].data()))
     return out
+
+
+def settle(level, size, sd, minutes, margin, rule, out, where, start, rounds, log=print):
+    """run and styles in turn: teams of a style that beat the mix join it, until none does any more. The last styles are against the last mix."""
+    kept, prior = out.replace('.json', '_settled.json'), []
+    for k in range(rounds):
+        d = run(level, size, sd, minutes, margin, rule, out, where, start, log)
+        prior = styles(d, rule, random.Random(sd * 100 + k), minutes / 20, log=log, prior=prior)
+        better = [x for x in prior if x['wins'] > 0.5 + margin]
+        json.dump(dict(d, styles=prior, round=k + 1, better=len(better)), open(kept, 'w'))
+        log(f'round {k + 1}: {len(better)} styles beat the mix, the best wins {100 * max(x["wins"] for x in prior):.1f}%')
+        if not better: break
+        if k < rounds - 1:
+            d['pool'] += [x['team'] for x in better]
+            d['calm'] = 0
+            json.dump(d, open(out, 'w'))
+    return json.load(open(kept))
 
 
 def roles(d, rule, rng, log=print):
@@ -361,12 +399,13 @@ def cross(d1, d2, rule, where):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('run', 'show', 'styles', 'cross', 'roles'))
+    ap.add_argument('what', choices=('run', 'settle', 'show', 'styles', 'cross', 'roles'))
     ap.add_argument('files', nargs='*')
     ap.add_argument('--level', type=int)
     ap.add_argument('--size', type=int, default=4)
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--minutes', type=float, default=45)
+    ap.add_argument('--rounds', type=int, default=5, help='for settle')
     ap.add_argument('--margin', type=float, default=0.03)
     ap.add_argument('--room', type=int, help='fight in another level\'s room')
     ap.add_argument('--only', help='for styles, such as "mage fire"')
@@ -380,9 +419,11 @@ def main():
     note = ''.join('_' + x.replace('=', '') for x in a.set)
     data = [json.load(open(f)) for f in a.files]
     say = lambda s: print(s, flush=True)  # noqa: E731
-    if a.what == 'run':
+    if a.what in ('run', 'settle'):
         f = os.path.join(a.out, f'team_{a.level}_{a.size}_{a.seed}{note}' + (f'_room{a.room}' if a.room else '') + '.json')
-        d = run(a.level, a.size, a.seed, a.minutes, a.margin, g.rules(**changed_rules), f, g.room(a.room or a.level), [Team([t.m[i % len(t.m)] for i in range(a.size)], tag='old') for x in data for _, t in mix_of(x)], say)
+        where, start = g.room(a.room or a.level), [Team([t.m[i % len(t.m)] for i in range(a.size)], tag='old') for x in data for _, t in mix_of(x)]
+        args = (a.level, a.size, a.seed, a.minutes, a.margin, g.rules(**changed_rules), f, where, start)
+        d = run(*args, say) if a.what == 'run' else settle(*args, a.rounds, say)
         show(d, g.room(a.room or a.level))
         print(f)
         return
