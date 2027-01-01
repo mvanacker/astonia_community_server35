@@ -48,6 +48,7 @@
 #include "store.h"
 #include "timer.h"
 #include "tool.h"
+#include "gearrule.h"
 #include "nolimit.h"
 
 extern int maxchars, maxitem, maxeffect;
@@ -842,7 +843,7 @@ static void exp_from_everything(void) {
 // Silver and gold count more, found gear suits the monster's level, and
 // neither is money
 static void metal_and_drops(void) {
-    int cn, in, in2, n, k, stats, bad[2] = {0, 0};
+    int cn, in, in2, n, k, stats, has[MAXMOD], bad[2] = {0, 0};
 
     begin("metal and found gear without the limits");
     cn = player_at(30, 30);
@@ -861,9 +862,10 @@ static void metal_and_drops(void) {
 
         for (n = 0; n < 2000; n++) {
             if (!(in = create_special_item(1, 1, 10000, 100))) continue;
-            for (stats = 0; stats < 3 && it[in].mod_value[stats]; stats++);
-            if (it[in].mod_value[0] != drop_plus(100, stats) || (!k && it[in].mod_value[0] != 1)) bad[k]++;
-            if (it[in].min_level > 100 || it[in].value != gear_value(it[in].quality)) bad[k]++;
+            stats = gear_stats(it + in, has);
+            if (gear_plus(it + in) != (k ? drop_plus(100, stats) : 1)) bad[k]++;
+            if (it[in].min_level > (k ? 100 : 63) || it[in].value != gear_value(it[in].quality)) bad[k]++;
+            if (bad[k] == 1) printf("%s: +%d, %d stats, level %d, quality %d, value %d\n", it[in].name, gear_plus(it + in), stats, it[in].min_level, it[in].quality, it[in].value);
             free_item(in);
         }
         check(!bad[k], k ? "found at level 100" : "+1 in 3.5");
