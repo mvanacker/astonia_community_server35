@@ -230,6 +230,7 @@ static struct section section[] =
         {"Gang Territory", 63}, //172
         {"Imperial Station", 0}, //173
         {"Smuggler's Hideout", 15}, //174
+        {"Imperial Vault", 0}, //175, no level: no reward for killing everybody
 
 };
 
@@ -503,6 +504,7 @@ static struct sector sector26[] = {
     {1, 1, 165, 55, 124}, // dragons breath (below aston 2, rho)
     {92, 99, 129, 133, 173}, // imperial commander (below aston 2)
     {1, 57, 129, 133, 174}, // smugglers (below aston 2)
+    {19, 142, 118, 241, 175}, // imperial vault (docs/vault.md)
     {0, 0, 0, 0}};
 
 static struct sector sector27[] = {

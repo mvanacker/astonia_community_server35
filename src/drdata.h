@@ -206,7 +206,8 @@
 #define DRD_CLASSPICK_PPD MAKE_DRD(DEV_ID_A4, 15 | PERSISTENT_PLAYER_DATA) // chosen class skills (classpick.h); the numbers between are for branches in work
 #define DRD_QUESTTRACK_PPD MAKE_DRD(DEV_ID_A4, 18 | PERSISTENT_PLAYER_DATA) // hidden quests and the guide (questtrack.c)
 #define DRD_HARDCORE_PPD MAKE_DRD(DEV_ID_A4, 17 | PERSISTENT_PLAYER_DATA) // when he became hardcore and gave it up (hardcore.h)
-#define DRD_DUNGEON_PPD MAKE_DRD(DEV_ID_A4, 20 | PERSISTENT_PLAYER_DATA) // random dungeons: levels paid the first time (dungeon.h); 19 is in work elsewhere
+#define DRD_VAULT_PPD MAKE_DRD(DEV_ID_A4, 19 | PERSISTENT_PLAYER_DATA) // the Imperial Vault (vault_ppd.h)
+#define DRD_DUNGEON_PPD MAKE_DRD(DEV_ID_A4, 20 | PERSISTENT_PLAYER_DATA) // random dungeons: levels paid the first time (dungeon.h)
 #define DRD_DUNGEONMOB MAKE_DRD(DEV_ID_A4, 21) // on their monsters
 #define DRD_RARELUCK_PPD MAKE_DRD(DEV_ID_A4, 16 | PERSISTENT_PLAYER_DATA) // luck with rare drops (rareluck.h)
 
