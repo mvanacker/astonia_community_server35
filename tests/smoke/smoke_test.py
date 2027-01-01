@@ -3155,7 +3155,7 @@ def hell():
         if says: g.send_ext(ac.EXT_CL_KINDS, says)
         seen = lambda: {c["sprite"] for c in g.characters() if c["cn"] in group and c["health"]}
         check(g.wait_for(lambda: seen() == {sprite}, 5), "a client that says %r sees them as %d (%r)" % (says, sprite, seen()))
-    strong(250)  # or this takes minutes
+    strong(350)  # or this takes minutes
     end = time.time() + 180
     while not heard("You solved your mission") and time.time() < end:
         foes = [cn for cn in demons_at(g, g.x, g.y, 12, 104)]
@@ -3199,7 +3199,9 @@ def hell():
         g.use(*bossdoor)
         check(g.wait_for(lambda: (g.x, g.y) == room, 5), "then the door lets him in (at %s)" % ((g.x, g.y),))
         boss = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon" and c["level"] == 104 and max(abs(c["x"] - 26), abs(c["y"] - 51)) <= 3), None)
+        g.say("/infrared")  # it is dark in there: he would be seen from the next tile only
         check(g.wait_for(lambda: boss() and boss()["sprite"] == 713, 10), "where a big one waits (%r)" % boss())
+        g.say("/infrared")
         g.use(*bossdoor)
         check(g.wait_for(lambda: (g.x, g.y) == (26, 55), 5), "and out again (at %s)" % ((g.x, g.y),))
 
