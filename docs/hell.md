@@ -109,11 +109,31 @@ From the model (`tools/builds/hell.py`): dense pentagrams, missions running, 4 h
 
 **Level 118, ordinary gear**
 
-
+| class | demons | alone | one of 2 | one of 3 | one of 5 |
+|---|---|---|---|---|---|
+| warrior | Hell 110 | 383,255 (6) | 322,714 (7) | 275,493 (6) | 226,261 (4) |
+| warrior | Hell 114 | 431,516 (6) | 355,916 (7) | 305,236 (7) | 238,925 (5) |
+| warrior | Hell 118 | dies 0.5 | 347,890 (9) | 307,845 (8) | 233,336 (6) |
+| mage | Hell 110 | 574,722 (3) | 414,365 (4) | 350,833 (4) | 294,243 (2) |
+| mage | Hell 114 | 672,080 (3) | 478,981 (4) | 403,341 (4) | 336,710 (2) |
+| mage | Hell 118 | 787,742 (3) | 560,088 (4) | 440,464 (4) | 346,415 (3) |
+| Seyan'Du | Hell 110 | 385,098 (6) | 305,986 (6) | 271,657 (6) | 215,220 (4) |
+| Seyan'Du | Hell 114 | 341,047 (9) | 315,579 (7) | 288,089 (7) | 219,908 (5) |
+| Seyan'Du | Hell 118 | dies 8.7 | dies 0.5 | 245,740 (9) | 219,472 (6) |
 
 **Level 118, best gear**
 
-
+| class | demons | alone | one of 2 | one of 3 | one of 5 |
+|---|---|---|---|---|---|
+| warrior | Hell 110 | 441,863 (5) | 356,115 (5) | 295,944 (5) | 250,928 (3) |
+| warrior | Hell 114 | 510,116 (5) | 402,243 (5) | 342,575 (5) | 258,702 (4) |
+| warrior | Hell 118 | 578,773 (6) | 439,081 (6) | 390,824 (6) | 287,827 (4) |
+| mage | Hell 110 | 691,763 (2) | 469,102 (3) | 360,298 (3) | 298,623 (1) |
+| mage | Hell 114 | 791,235 (2) | 551,265 (3) | 411,656 (3) | 339,671 (2) |
+| mage | Hell 118 | 805,126 (3) | 584,541 (4) | 457,618 (4) | 388,725 (2) |
+| Seyan'Du | Hell 110 | 390,370 (5) | 356,342 (5) | 297,636 (5) | 245,933 (3) |
+| Seyan'Du | Hell 114 | 475,855 (6) | 382,221 (6) | 337,156 (5) | 256,946 (4) |
+| Seyan'Du | Hell 118 | 496,292 (6) | 406,889 (7) | 356,932 (6) | 279,063 (5) |
 
 - **Alone from about 100**: with the best gear a warrior holds the first four sections, a mage the first. A Seyan'Du needs a partner or a few levels more. In ordinary gear the warrior holds the first section, the others don't.
 - **Alone at 110**: the best gear holds seven sections as warrior or mage, five as Seyan'Du.
