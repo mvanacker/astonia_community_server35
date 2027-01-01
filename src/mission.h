@@ -28,7 +28,7 @@
 #define MISSION_BELOW 10 // demons at most this far below the character (kill exp ends there too)
 #define MISSION_ABOVE 10 // and at most this far above
 #define MISSION_MIN_LEVEL 7 // the weakest demons in the pentagram areas
-#define MISSION_MAX_LEVEL 102 // the strongest
+#define MISSION_MAX_LEVEL 118 // the strongest, in Hell
 #define MISSION_EXP_PERCENT 100 // exp per demon, percent of its level
 #define MISSION_POINTS 8 // military points per 100 demons (3.5: 7 to 13 per 75 to 200 demons)
 #define MISSION_PAY_BASE 75 // Mercenary: (demon level + this) * skill / 30 silver per demon

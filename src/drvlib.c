@@ -32,6 +32,7 @@
 #include "pulse.h"
 #include "lordbody.h"
 #include "log.h"
+#include "demonkind.h"
 
 int walk_or_use_driver(int cn, int dir) {
     if (do_walk(cn, dir)) return 1;
@@ -1426,7 +1427,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
         maxtask++;
     }
 
-    if ((!nomove || cdist == 2) && !((int)ch[co].level - (int)ch[cn].level > 13 && (int)ch[co].level - (int)ch[cn].level > (int)ch[cn].level / 4 && (areaID == 4 || areaID == 7 || areaID == 9) && !(ch[cn].flags & CF_PLAYER))) {
+    if ((!nomove || cdist == 2) && !((int)ch[co].level - (int)ch[cn].level > 13 && (int)ch[co].level - (int)ch[cn].level > (int)ch[cn].level / 4 && pent_area(areaID) && !(ch[cn].flags & CF_PLAYER))) {
         task[maxtask].task = attack;
         maxvalue += (task[maxtask].value = fight_driver_attack_value(cn, co));
         maxtask++;
@@ -1484,7 +1485,7 @@ static int fight_driver_attack_enemy(int cn, int co, int nomove) {
         maxtask++;
     }
 
-    if ((int)ch[co].level - (int)ch[cn].level > 13 && (int)ch[co].level - (int)ch[cn].level > (int)ch[cn].level / 4 && (areaID == 4 || areaID == 7 || areaID == 9) && !(ch[cn].flags & CF_PLAYER)) {
+    if ((int)ch[co].level - (int)ch[cn].level > 13 && (int)ch[co].level - (int)ch[cn].level > (int)ch[cn].level / 4 && pent_area(areaID) && !(ch[cn].flags & CF_PLAYER)) {
         tmp = HIGH_PRIO * 2;
         task[maxtask].task = flee;
         maxvalue += (task[maxtask].value = tmp);
@@ -1802,7 +1803,7 @@ int fight_driver_follow_invisible(int cn) {
         if (dat->enemy[n].visible) continue;
         if ((int)ch[co].level - (int)ch[cn].level > 13 &&
             (int)ch[co].level - (int)ch[cn].level > (int)ch[cn].level / 4 &&
-            (areaID == 4 || areaID == 7 || areaID == 9) &&
+            pent_area(areaID) &&
             !(ch[cn].flags & CF_PLAYER)) continue;
         break;
     }

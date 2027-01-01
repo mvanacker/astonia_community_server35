@@ -29,7 +29,7 @@ import pentmap as pm
 HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
-MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 102  # mission.h
+MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 118  # mission.h
 MISSION_POINTS = 0.08  # military points per demon, mission.h
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
 RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
@@ -115,6 +115,7 @@ class Purse:
 def ticks(speed, fast, base): return k.action_ticks(speed, 'fast' if fast else 'normal', base)
 
 
+ICE_SMASHES = False  # the server's big demons of the ice strike their heavy blow; here only if this is set, as the tables made before Hell don't count it
 PLAYS_WELL = False  # a mage who sets off his Flash in the group before he burns and pulses it, tools/meta/pentwatch.py
 
 
@@ -271,17 +272,18 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             sp, beside = d.s['speed'], d.near <= now
             if beside and d.kind and sum(x.near <= now for x in foes[:foes.index(d)]) >= 4: beside = False  # no room, only 4 can hit
             t12, d.act = ticks(sp, False, 12), None
-            if d.s.get('freeze') and d.near <= now + 2 * TICKS:
+            if d.kind == BIG and beside and d.smash <= now and (not d.s.get('warcry') or ICE_SMASHES):  # demonkind.h; he steps out and comes back
+                d.act, d.smash = 'smash', now + pause
+                d.dodged = rng.random() < dodge * (0.5 if any(x is not d and x.near <= now for x in foes) else 1)
+                if d.dodged: pnext, pact = max(pnext, now + 4 * walk), None
+            elif d.s.get('freeze') and d.near <= now + 2 * TICKS:
                 if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6
-                elif d.s['endurance'] >= 12 and p.wslow[0] <= now and k.warcry_slow(d.s['warcry'], imm)[0]: d.act = 'warcry'
+                elif d.s.get('warcry') and d.s['endurance'] >= 12 and p.wslow[0] <= now and k.warcry_slow(d.s['warcry'], imm)[0]: d.act = 'warcry'
                 elif d.mana >= 2 and d.hp < d.s['hp'] / 2 and d.heal <= now:
                     m = min(d.s['heal'], d.mana)
                     d.act, d.mana, d.rate = 'heal', d.mana - m, m / 2 / k.HEAL_TICKS
                 elif d.mana >= 6 and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6
-            elif d.kind == BIG and beside and d.smash <= now:  # demonkind.h; he steps out and comes back
-                d.act, d.smash = 'smash', now + pause
-                d.dodged = rng.random() < dodge * (0.5 if any(x is not d and x.near <= now for x in foes) else 1)
-                if d.dodged: pnext, pact = max(pnext, now + 4 * walk), None
+            if d.act: pass
             elif d.kind == CASTER and not beside and d.mana >= 6 and d.block <= now and raw >= 1000 and any(x.kind != CASTER for x in foes) and rng.random() > clear:
                 d.block = now + TICKS  # his friends stand in the way
             elif d.kind == CASTER and not beside and d.mana < 6: d.near = min(d.near, now + 7 * ticks(sp, False, 8))  # spent, comes closer
@@ -935,9 +937,9 @@ def compare_kinds(levels, style, gear):
 
 
 def stone_chance():
-    """What the demons of the three areas carry, from their templates: {demon level: (stone, chance)}, create.c create_char()"""
+    """What the demons of the four areas carry, from their templates: {demon level: (stone, chance)}, create.c create_char()"""
     out = {}
-    for path, stone in (('4/pents', 'earth'), ('7/fire_pents', 'fire'), ('9/ice_pents', 'ice')):
+    for path, stone in (('4/pents', 'earth'), ('7/fire_pents', 'fire'), ('9/ice_pents', 'ice'), ('27/hell_pents', 'hell')):
         for part in re.split(r'^penter(?=\d+:)', open(f'{HERE}/../../zones/{path}.chr', encoding='latin-1').read(), flags=re.M)[1:]:
             out[int(re.match(r'\d+', part)[0]) + 5] = stone, int(re.search(r'^rprob=(\d+)\s*\nritem=alc_stone', part, re.M)[1]) / 10000
     return out

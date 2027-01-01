@@ -302,6 +302,9 @@ int main(int argc, char *args[]) {
     case 26:
         maxchars = 384;
         break; // below aston 2
+    case 27:
+        maxchars = 768; // 202 pentagrams and 8 bosses
+        break; // hell pents
     case 28:
         maxchars = 384;
         break; // brannington forest

@@ -177,9 +177,9 @@ static void test_levels(void) {
     expect("50 from", mission_low(50), 40);
     expect("50 to", mission_high(50), 60);
     expect("weakest demons", mission_low(9), 7);
-    expect("strongest demons", mission_high(97), 102);
-    expect("above the last demons only the last ones, from", mission_low(150), 102);
-    expect("above the last demons only the last ones, to", mission_high(150), 102);
+    expect("strongest demons", mission_high(113), 118);
+    expect("above the last demons only the last ones, from", mission_low(150), 118);
+    expect("above the last demons only the last ones, to", mission_high(150), 118);
     expect("far below is lifted to the limit", mission_clamp(7, 90), 80);
     expect("far above too", mission_clamp(102, 20), 30);
     expect("hard is his own level", mission_difficulty(3, 50), 50);

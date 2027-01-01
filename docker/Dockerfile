@@ -75,7 +75,7 @@ COPY --from=builder /build/runtime/ runtime/
 
 # Empty zones structure (mount your own), plus the generated item files
 RUN mkdir -p zones/generic zones/presets && \
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 22 23 24 25 26 28 29 30 33 36 37; do \
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 22 23 24 25 26 27 28 29 30 33 36 37; do \
         mkdir -p zones/$i; \
     done
 COPY --from=builder /build/zones/generic/weapons.itm /build/zones/generic/armor.itm zones/generic/

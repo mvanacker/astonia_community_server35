@@ -211,7 +211,7 @@ description="Written on it is: Hell Pents, Level 103 to 118."
 sprite=14175    #50017
 flag=IF_USE
 driver=10
-arg="35000300190001"   # x=53, y=3, a=25, quiet=1
+arg="350003001B0001"   # x=53, y=3, a=27, quiet=1
 ;
 
 

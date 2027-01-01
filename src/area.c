@@ -506,6 +506,7 @@ static struct sector sector26[] = {
     {0, 0, 0, 0}};
 
 static struct sector sector27[] = {
+    {1, 1, 254, 254, 143}, // hell pents
     {0, 0, 0, 0}};
 
 static struct sector sector28[] = {
@@ -1014,6 +1015,7 @@ void area_sound(int cn) {
     case 64:
     case 65:
     case 66:
+    case 143:
         area_sound_dry_dungeon(cn);
         break;
 
