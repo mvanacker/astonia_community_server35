@@ -135,22 +135,23 @@ Eleven items with three equal bonuses, the highest the level can wear, for one c
 
 ## Pentagrams, and hours to 100
 
-Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=120 python tools/builds/exprate.py missions`. Mages throw Lightning Balls or Fireballs, whichever pays more.
+Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=120 python tools/builds/exprate.py missions`. Mages run on and burn what comes at them (Flash or Fire Ring, Pulse, one Fireball in passing), nobody stands and throws.
 
 | Level | Warrior hunts | exp an hour | Mage hunts | exp an hour | The same in 3.5: warrior, mage |
 |---|---|---|---|---|---|
-| 60 | 66 | 129,000 | 66 | 157,000 | 139,000, 173,000 |
-| 70 | 72 | 184,000 | 74 | 206,000 | 217,000, 219,000 |
-| 80 | 80 | 243,000 | 90 | 274,000 | 266,000, 235,000 |
-| 90 | 90 | 322,000 | 94 | 356,000 | 290,000, dies |
-| 100 | 102 | 331,000 | 98 | 400,000 | 258,000, dies |
-| 110 | 102 | 303,000 | 102 | 343,000 | - |
+| 50 | 56 | 101,000 | 56 | 100,000 | the same |
+| 60 | 66 | 129,000 | 60 | 119,000 | 139,000, 130,000 |
+| 70 | 72 | 184,000 | 76 | 180,000 | 217,000, 186,000 |
+| 80 | 80 | 243,000 | 90 | 275,000 | 266,000, dies |
+| 90 | 90 | 322,000 | 94 | 349,000 | 290,000, dies |
+| 100 | 102 | 331,000 | 98 | 393,000 | 258,000, dies |
+| 110 | 102 | 303,000 | 102 | 354,000 | - |
 | 118, 120 | 102 | 256,000 | 102 | 285,000 | - |
 
-- **Level 100 after 438 hours** (50: 91, 76: 233, 92: 362), in 3.5's rules 439 (85, 217, 345). That is what 13 instead of 16 for missions is for: with 16 it would be 397. Hardcore about 324. Up to 80 it goes 6 to 9% slower than without the switch, above 85 faster.
-- From 90 on nobody is stuck with the demons of 90 any more, and mages can hunt alone up to the last ice demons. Before the change of Lightning Balls warriors only.
-- From 105 on the last ice demons (102) are more than 10 levels below at some point; that is where Hell takes over. An earlier run, without balls and without an end at 120: in the best gear a warrior of 100 alone to demons of 110 and one of 110 to 118, mages 4 levels less.
-- **A death** costs a normal character 7, 10, 9 and 6 minutes at 25, 50, 75 and 100 (3.5's rules 7, 10, 8, 8), a hardcore one 2.2, 3.2, 2.8 and 1.9 hours with his bonus. Both only from the exp an hour; the loss itself is unchanged.
+- **Level 100 after 460 hours** (50: 97, 76: 255, 92: 384), in 3.5's rules 462 (91, 239, 368). That is what 13 instead of 16 for missions is for: with 16 it would be 417. Hardcore about 340. Up to 80 it goes 6 to 8% slower than without the switch, above 85 faster.
+- From 90 on nobody is stuck with the demons of 90 any more, and mages can hunt alone there, whom today's limit keeps out of the ice from about 80 on.
+- From 105 on the last ice demons (102) are more than 10 levels below at some point; that is where Hell takes over. An earlier run, without an end at 120: in the best gear a warrior of 100 alone to demons of 110 and one of 110 to 118, mages 4 levels less.
+- **A death** costs a normal character 7, 12, 9 and 6 minutes at 25, 50, 75 and 100 (3.5's rules 7, 12, 9, 8), a hardcore one 2.3, 3.7, 2.9 and 1.9 hours with his bonus. Both only from the exp an hour; the loss itself is unchanged.
 
 **Groups** earn less each than somebody alone. With 3.5's rules, exp an hour for each, alone / 2 / 3 / 5: level 50 warriors 96 / 88 / 82 / 73 thousand, mages 125 / 95 / 83 / 77; level 76 warriors 224 / 180 / 152 / 128, mages 194 / 146 / 124 / 106; level 100 warriors 254 / 180 / 157 / 140, mages 125 / 145 / 115 / 104. Kill exp isn't the reason, the 25% more for each member keep a share about as large as alone. Missions are: a demon counts for one member only, and two, three or five together clear only 1.5, 1.5 to 2 and 1.9 to 2 times as many groups as one, because they walk more. What members do for each other (healing, freezing) isn't in the model. Nothing was changed.
 

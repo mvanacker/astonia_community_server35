@@ -22,7 +22,7 @@ The first 16 is `MISSION_EXP_WORTH` (`MISSION_EXP_WORTH_NOLIMIT` on a server wit
 
 ## Why like this
 
-- **Astonia 3's curve.** Its governor paid (rank + 5)^4 / 16 exp for a point's worth of work, 7 to 13 of them per mission, and sent rank n against demons of level 5n + 5. The shape is that one, unchanged. A demon is worth about twice as much of it, which is what brings level 100 to 440 hours.
+- **Astonia 3's curve.** Its governor paid (rank + 5)^4 / 16 exp for a point's worth of work, 7 to 13 of them per mission, and sent rank n against demons of level 5n + 5. The shape is that one, unchanged. A demon is worth about twice as much of it, which is what brings level 100 to 460 hours.
 - **A high rank can't be milked on weak demons.** A rank counts only as far as it goes with the demons, as the old governor chose them. A Warlord gets for level 30 what somebody of rank 5 gets, and not more. Stronger demons don't help either: there the own rank is the limit, and the governor gives nothing beyond 10 levels.
 - **A low rank loses nothing.** The demon's level is what everybody got before ranks counted.
 - **Short missions don't pay more.** Points earned on the way count from the next demon on, whether that is in this mission or in the next one.
@@ -33,20 +33,20 @@ What an hour in the pentagrams with missions brings at each level. **Other conte
 
 | Level | Points per hour | Exp per hour, all together, at the normal rank | Exp per hour before ranks counted | Exp per hour with skills to 120 (docs/skill-limit.md) |
 |---|---|---|---|---|
-| 10 | 13 | 17,000 | 17,000 | 17,000 |
-| 20 | 13 | 32,000 | 29,000 | 31,000 |
-| 30 | 15 | 50,000 | 39,000 | 47,000 |
-| 40 | 21 | 78,000 | 52,000 | 72,000 |
-| 50 | 25 | 133,000 | 81,000 | 124,000 |
-| 60 | 29 | 180,000 | 86,000 | 168,000 |
-| 70 | 33 | 248,000 | 96,000 | 230,000 |
+| 10 | 13 | 18,000 | 18,000 | 18,000 |
+| 20 | 13 | 29,000 | 26,000 | 28,000 |
+| 30 | 15 | 49,000 | 38,000 | 46,000 |
+| 40 | 20 | 74,000 | 49,000 | 69,000 |
+| 50 | 23 | 114,000 | 69,000 | 107,000 |
+| 60 | 27 | 153,000 | 74,000 | 144,000 |
+| 70 | 33 | 230,000 | 92,000 | 216,000 |
 | 80 | 34 | 290,000 | 93,000 | 263,000 |
-| 90 | 34 | 312,000 | 84,000 | 351,000 |
+| 90 | 34 | 311,000 | 84,000 | 351,000 |
 | 100 | 34 | 289,000 | 43,000 | 381,000 |
 | 110 | 34 | 289,000 | 43,000 | 381,000 |
 | 118 | 34 | 289,000 | 43,000 | 381,000 |
 
-Smoothed between 80 and 100, where the model has 32 to 34 (36 to 41 with skills to 120). Since 2027-01-02 the model's mages throw Lightning Balls too, which go through monsters and strike 14 times: 10% more from 50 to 70 than before. A run through a random dungeon still pays by the numbers from before (`rate` in `src/dungeonrule.c`).
+Smoothed between 80 and 100, where the model has 32 to 34 (36 to 41 with skills to 120). Since 2027-01-02 the model's mages don't stand and throw any more: they run from one pentagram to the next, burn what comes with Flash or Fire Ring and Pulse, and throw one Fireball in passing. They earn 5 to 25% less than before, and now as much as warriors. A run through a random dungeon still pays by the numbers from before (`rate` in `src/dungeonrule.c`).
 
 **Why it stands still from 80 on.** Kills an hour stop growing, and so do the demons. By level 90 everything a character can raise is at its cap: the model's warrior has 737 offense and defense at 90, 739 at 100 and 729 at 110. In typical gear he still kills demons of level 90 to 94 safely, loses lives at 98 and dies every few minutes at 102. So at 100 he hunts the same level 90 demons as at 90. They are 10 levels below him then and give no kill exp (42,000 an hour less), and they pay a mission by rank 17 at most, so his rank 19 doesn't help him.
 
@@ -74,16 +74,16 @@ The normal rank of Astonia 3 is (level - 5) / 5. Hours are from level 10 and cou
 
 | Level | Normal rank | Half the time in pentagrams | Always | A quarter of the time | Hours, half the time | Hours before |
 |---|---|---|---|---|---|---|
-| 20 | 3 | 3.4 | 4.3 | 2.8 | 6 | 6 |
-| 30 | 5 | 5.2 | 6.6 | 4.3 | 21 | 24 |
-| 50 | 9 | 9.4 | 11.6 | 7.8 | 85 | 119 |
-| 70 | 13 | 13.3 | 16.4 | 11.3 | 181 | 322 |
-| 90 | 17 | 16.8 | 21.0 | 14.6 | 326 | 779 |
-| 100 | 19 | 18.8 | 23.5 | 16.2 | 439 | 1,333 |
-| 110 | 21 | 21.0 | 26.3 | 17.8 | 600 | 2,423 |
-| 125 | 24 | 24.6 | 30.9 | 20.4 | 938 | 4,719 |
+| 20 | 3 | 3.4 | 4.3 | 2.8 | 6 | 7 |
+| 30 | 5 | 5.3 | 6.6 | 4.3 | 22 | 25 |
+| 50 | 9 | 9.3 | 11.6 | 7.8 | 91 | 128 |
+| 70 | 13 | 13.2 | 16.4 | 11.3 | 201 | 357 |
+| 90 | 17 | 16.8 | 21.0 | 14.5 | 349 | 819 |
+| 100 | 19 | 18.7 | 23.4 | 16.2 | 462 | 1,373 |
+| 110 | 21 | 21.0 | 26.3 | 17.8 | 622 | 2,463 |
+| 125 | 24 | 24.6 | 30.9 | 20.3 | 960 | 4,758 |
 
-Above 100 both are only what the numbers of 100 would give. With skills to 120 level 50 takes 91 hours, 70 194, 90 345 and 100 438, and the ranks are at most half a rank higher.
+Above 100 both are only what the numbers of 100 would give. With skills to 120 level 50 takes 97 hours, 70 214, 90 367 and 100 460, and the ranks are at most half a rank higher.
 
 ## What else pays military points
 
