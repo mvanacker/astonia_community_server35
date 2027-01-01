@@ -126,6 +126,12 @@ def earrings():
     if g.citem:  # worn_items() leaves its breastplate on the cursor
         g.swap(free_slot(g))
         g.pump(0.5)
+    if EARRINGS in g.items:  # those he started with: bound to him, so into the backpack
+        g.swap(EARRINGS)
+        g.wait_for(lambda: g.citem is not None, 5)
+        g.swap(free_slot(g))
+        g.wait_for(lambda: g.citem is None and EARRINGS not in g.items, 5)
+    g.pump(0.5)  # the new totals
     bare = armor()
     g.say("/create copper_earrings")
     g.wait_for(lambda: g.citem is not None, 5)
