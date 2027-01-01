@@ -95,7 +95,7 @@ def run(cls, stats, level, depth, seed, style='normal', count=80, cache={}):
         t += rest
         foes = [e.Demon(x, e.approach(x, 5), depth) for x in foes]
         foes.sort(key=lambda d: d.near)
-        sec = e.fight(p, foes, rng, a['dodge'], a['clear']) + a['loot'] * (1 + 0.3 * (len(foes) - 1))
+        sec = e.fight(p, foes, rng, a['dodge'], a['clear'], stand=True) + a['loot'] * (1 + 0.3 * (len(foes) - 1))
         p.calm = a['loot']
         t += sec
         slain += len(foes)
@@ -120,7 +120,7 @@ def boss(p, depth, rng):
             p.hp = min(p.maxhp, p.hp + p.maxhp * e.LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * e.LORD_BREATH_MANA / 100)
         else: p.hurt(e.lord_hit(p, depth), 85)
-        if p.hp >= 0.5: sec += e.fight(p, [lord], rng, limit=e.LORD_PAUSE)
+        if p.hp >= 0.5: sec += e.fight(p, [lord], rng, limit=e.LORD_PAUSE, stand=True)
         if p.hp < 0.5: return sec, False
         if lord.hp < 0.5: return sec, True
         lord.next, lord.near, lord.act = 0, 6, None

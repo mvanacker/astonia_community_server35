@@ -123,6 +123,25 @@ check(fights[0][1] and fights[0][0] < fights[1][0], 'a mage beats the lord of a 
 for depth, walls, golems, deaths, silver, points, exp, demons in minerate.rows():
     got = silver / minerate.mission_silver()[depth] * e.mission_points(depth)
     check(0.7 < got / points < 1.5 and not deaths, f'an hour in the level {depth} Mine earns the points of an hour of demon missions: {got:.1f}, {points:.1f}')
+def thrown(kind, name, **how):
+    """How often a mage's throw lands on one demon who stands far off for a minute"""
+    seen, real = [0], getattr(e, name)
+    setattr(e, name, lambda *a: (seen.__setitem__(0, seen[0] + (len(a) < 3 or not a[2])), real(*a))[1])
+    far = e.Demon(dict(e.dm.of_level(50), hp=1e6, kind=0), 60 * e.TICKS, 50)
+    e.fight(e.Player('mage', dict({'offense': 0, 'speed': 0}, **e.BUILDS[f'mage 50 typical {kind}']), random.Random(1)), [far], random.Random(1), limit=40, **how)
+    setattr(e, name, real)
+    return seen[0]
+
+
+check(thrown('safe', 'burn') == 1 and thrown('safe', 'burn', stand=True) > 5, 'in pentagrams one Fireball in passing, nobody stands and throws')
+real_reach = e.k.ball_seconds_in_range
+balls = [0, 0]
+for i, stand in enumerate((False, True)):
+    def reach(*a, i=i): balls[i] += 1; return real_reach(*a)
+    e.k.ball_seconds_in_range = reach
+    e.fight(e.Player('mage', dict({'offense': 0, 'speed': 0}, **e.BUILDS['mage 50 typical bolt safe-8']), random.Random(1)), [e.Demon(dict(e.dm.of_level(50), kind=0), 120, 50)], random.Random(1), limit=40, stand=stand)
+e.k.ball_seconds_in_range = real_reach
+check(not balls[0] and balls[1], 'and no Lightning Balls')
 c = e.Player('mage', stats, Never())
 c.hp = c.mana = 10
 c.calm = 0
