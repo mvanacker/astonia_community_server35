@@ -94,6 +94,8 @@ EXT_SV_CLASS = 15  # class picks (docs/classes.md)
 EXT_CL_CLASS = 12
 EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
 EXT_CL_QUESTS = 13
+EXT_SV_DUNGEON = 17  # the random dungeon we are in (docs/random-dungeons.md)
+
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -199,6 +201,52 @@ def parse_quests(p: bytes) -> dict:
         raise ValueError("EXT_SV_QUESTS of kind %d" % p[0])
     if pos != len(p):
         raise ValueError("EXT_SV_QUESTS with %d bytes, %d parsed" % (len(p), pos))
+    return out
+
+
+def parse_dungeon(p: bytes) -> dict:
+    """EXT_SV_DUNGEON: one message about the random dungeon we are in (docs/random-dungeons.md)."""
+    pos = 1
+
+    def get(fmt):
+        nonlocal pos
+        vals = struct.unpack_from("<" + fmt, p, pos)
+        pos += struct.calcsize("<" + fmt)
+        return vals if len(vals) > 1 else vals[0]
+
+    def text():
+        nonlocal pos
+        n = get("B")
+        pos += n
+        if pos > len(p):
+            raise ValueError("EXT_SV_DUNGEON string past the end")
+        return p[pos - n:pos].decode("latin-1")
+
+    if p[0] == 1:
+        out = dict(zip(("number", "flags", "level", "left", "top", "width", "height", "players", "full"), get("IBBHHBBBB")), kind="start")
+        out["type"] = text()
+    elif p[0] == 2:
+        out = {"kind": "tiles", "tiles": {}}
+        for _ in range(get("B")):
+            y, x, n = get("BBB")
+            bits = [get("B") for _ in range((n + 3) // 4)]
+            for i in range(n):
+                what = bits[i // 4] >> i % 4 * 2 & 3
+                if what:
+                    out["tiles"][x + i, y] = what
+    elif p[0] == 3:
+        out = {"kind": "marks", "marks": {}}
+        for _ in range(get("B")):
+            m = dict(zip(("id", "x", "y", "what", "flags"), get("BBBBB")))
+            out["marks"][m["id"]] = dict(m, name=text())
+    elif p[0] == 4:
+        out = dict(zip(("state", "slain", "monsters", "pay", "closes", "left"), get("BHHBHB")), kind="state")
+    elif p[0] == 5:
+        out = {"kind": "end", "reason": get("B")}
+    else:
+        raise ValueError("EXT_SV_DUNGEON of kind %d" % p[0])
+    if pos != len(p):
+        raise ValueError("EXT_SV_DUNGEON with %d bytes, %d parsed" % (len(p), pos))
     return out
 
 
@@ -928,6 +976,10 @@ class Client:
     def quest_step(self, qnr: int) -> dict:
         """The last thing we were told about an open quest ({}: nothing)."""
         return ([m for m in self.quest_messages("quest") if m["qnr"] == qnr] or [{}])[-1]
+
+    def dungeon_messages(self) -> list:
+        """EXT_SV_DUNGEON messages received so far, decoded, oldest first."""
+        return [parse_dungeon(p) for sub, p in self.ext if sub == EXT_SV_DUNGEON]
 
     def ask_way(self, qnr: int = 255, timeout: float = 5):
         """The guide's answer: the way to the quest, 255: to the nearest one not hidden."""

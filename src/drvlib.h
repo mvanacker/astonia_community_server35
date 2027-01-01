@@ -166,6 +166,8 @@
 #define CDR_LAB2DEAMON 197 // lab2: deamon - guard of the crypta
 #define CDR_LAB2UNDEAD 198 // lab2: undead
 #define CDR_LABGNOMEDRIVER 199 // lab1: torch gnome
+#define CDR_DUNGEONMOB 158 // random dungeons: monsters (dungeonmob.c)
+#define CDR_DUNGEONBOSS 159 // and the boss
 #define CDR_GEARSMITH 157 // Aston: the smith, force welds and unbinding (gearsmith.c)
 #define CDR_MISSIONLORD 154 // pents: the demon lord at the end of a governor's mission (missionlord.c)
 #define CDR_RESPEC 153 // Aston: Maren, lowers skills for a refund (respec.c)
@@ -331,6 +333,7 @@
 #define IDR_ARKHATA 151 //
 
 #define IDR_ESSENCE 160 // essence of a demon lord: pays for the force weld (essence.c)
+#define IDR_DUNGEON 162 // random dungeons: shrines, exit and gate (dungeonlive.c)
 #define IDR_SKILLORB 161 // orb of one skill, adds it to an item (skillorb.c)
 #define IDR_DOUBLE_DOOR 187 // double door driver (in base.c)
 #define IDR_SALTMINE_ITEM 188 // nomads plain (saltmine) items

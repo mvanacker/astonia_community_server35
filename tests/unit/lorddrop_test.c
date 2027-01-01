@@ -33,6 +33,7 @@
 struct character *ch;
 struct item *it;
 struct map *map;
+int new_dungeons; // off: demon lords have the skill orbs, on: the bosses of random dungeons
 int maxchars = 4, maxitem = 200, areaID = 4, ticker = 1000;
 
 static int failures = 0, checks = 0, items, killer_counts;
@@ -209,6 +210,11 @@ static void test_orbs(void) {
     expect("a new character waits as long as others on average", abs(first / 4000 - (int)mean) <= 1, 1);
     expect("at least half of it", early >= (int)(mean / 2), 1);
     expect("at most one and a half", late <= (int)(mean * 3 / 2) + 2, 1);
+
+    new_dungeons = 1;
+    for (n = cnt = 0; n < 5000; n++) slay(400, HUNTED), cnt += orbs();
+    expect("no orb from a demon lord while the dungeons have them", cnt, 0);
+    new_dungeons = 0;
 
     for (n = 0; n < 2000; n++) slay(400, THIEF), stolen += orbs();
     expect("none if somebody else slew him", stolen, 0);
