@@ -47,6 +47,7 @@
 #include "mem.h"
 #include "save.h"
 #include "skill.h"
+#include "weaponrule.h"
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
@@ -207,6 +208,7 @@ static int read_item(struct item *in, MYSQL_RES *res, MYSQL_ROW row, int c) {
     memcpy(in, row[c + 1], sizeof(*in));
     in->name[sizeof(in->name) - 1] = in->description[sizeof(in->description) - 1] = 0;
     earrings_convert(in);
+    weaponrule_handless(in);
 
     return 1;
 }

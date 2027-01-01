@@ -77,7 +77,7 @@ Looked for ways around it:
 | Endurance | 13 | | Heal | 0: for parties, which neither tool counts here |
 | Freeze | 12 | | | |
 
-**Left out:** Hand to Hand, Bartering and Regenerate, in no build at all, and Perception and Stealth (the user, 2027-01-02; 12 and 5 duel builds have them). `skillorb_stats` in `src/skillorb.c` is the list. Orbs of these two that somebody has already still work. Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
+**Left out:** Bartering and Regenerate, in no build at all, and Perception and Stealth (the user, 2027-01-02; 12 and 5 duel builds have them). `skillorb_stats` in `src/skillorb.c` is the list. Orbs of these two that somebody has already still work. Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
 
 Equal chances mean that a certain orb comes once in 28 finds: who needs a certain one will mostly have to trade for it.
 

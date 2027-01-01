@@ -142,7 +142,6 @@ int driver(int type, int nr, int obj, int ret, int lastact) {
 
 // Pulse			STR STR END	div 2
 // Dagger			AGI AGI END	div 2
-// Hand to Hand			AGI STR LFE	div 2
 // Staff			AGI STR END	div 2
 // Sword			AGI AGI STR	div 2
 // Two-Handed			AGI STR STR	div 2
@@ -616,14 +615,6 @@ int mixer_mix(int cn, int in, int power, int duration, double divi) {
         value = 3;
     } else if (cnt == 3 && str == 2 && spr == 1) { // immunity
         skl[0] = V_IMMUNITY;
-        if ((val[0] = power / divi / 2)) flag = 1;
-        skl[1] = -1;
-        val[1] = 0;
-        skl[2] = -1;
-        val[2] = 0;
-        value = 3;
-    } else if (cnt == 3 && agi == 1 && str == 1 && lfe == 1) { // hand to hand
-        skl[0] = V_HAND;
         if ((val[0] = power / divi / 2)) flag = 1;
         skl[1] = -1;
         val[1] = 0;

@@ -1330,7 +1330,7 @@ int create_special_item(int strength, int potionprob, int maxchance, int level) 
 // included: the choice of Astonia 3. Strength as above.
 int create_special_item_any(int tier, int maxchance, int level) {
     static char *base[] = {"armor%dq3", "helmet%dq3", "sleeves%dq3", "leggings%dq3", "sword%dq3", "twohanded%dq3", "dagger%dq3", "staff%dq3",
-                           "plain_gold_ring", "plain_gold_ring", "green_hat", "brown_hat", "copper_earrings", "brass_earrings", "belt", "amulet", "boots", "vest", "trousers", "bracelet", "gloves"};
+                           "plain_gold_ring", "plain_gold_ring", "green_hat", "brown_hat", "copper_earrings", "brass_earrings", "belt", "amulet", "boots", "vest", "trousers", "bracelet"};
     char name[80];
     int type = RANDOM(ARRAYSIZE(base));
 
@@ -2032,6 +2032,7 @@ int calculate_complexity(int in) {
 // changes nothing.
 void update_fix_item(int in, int cn) {
     earrings_convert(it + in);
+    weaponrule_handless(it + in);
     strength_convert(in);
 
     // two kinds of key parts had the ID of another quest's item

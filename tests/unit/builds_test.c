@@ -83,11 +83,11 @@ int item_full(const struct item *in) { return in->complexity; } // the test stat
 
 #define R(n) (rand() % (n))
 
-static const int warrior[] = {V_DAGGER, V_HAND, V_SWORD, V_TWOHAND, V_ATTACK, V_PARRY, V_WARCRY, V_TACTICS, V_SURROUND, V_SPEEDSKILL, V_BARTER, V_PERCEPT, V_STEALTH, V_REGENERATE, V_IMMUNITY, V_WHIRLWIND, V_CHARGE, V_BANNER, -1};
-static const int mage[] = {V_DAGGER, V_HAND, V_STAFF, V_BARTER, V_PERCEPT, V_STEALTH, V_BLESS, V_HEAL, V_FREEZE, V_MAGICSHIELD, V_FLASH, V_FIRE, V_MEDITATE, V_IMMUNITY, V_PULSE, -1};
+static const int warrior[] = {V_DAGGER, V_SWORD, V_TWOHAND, V_ATTACK, V_PARRY, V_WARCRY, V_TACTICS, V_SURROUND, V_SPEEDSKILL, V_BARTER, V_PERCEPT, V_STEALTH, V_REGENERATE, V_IMMUNITY, V_WHIRLWIND, V_CHARGE, V_BANNER, -1};
+static const int mage[] = {V_DAGGER, V_STAFF, V_BARTER, V_PERCEPT, V_STEALTH, V_BLESS, V_HEAL, V_FREEZE, V_MAGICSHIELD, V_FLASH, V_FIRE, V_MEDITATE, V_IMMUNITY, V_PULSE, -1};
 static const int extra[] = {V_HEAL, V_FREEZE, V_FLASH, V_FIRE, V_MEDITATE, V_PULSE, -1};
 static const int weapon_skill[5] = {V_DAGGER, V_HAND, V_STAFF, V_SWORD, V_TWOHAND};
-static const unsigned long long weapon_flag[5] = {IF_DAGGER, IF_HAND, IF_STAFF, IF_SWORD, IF_TWOHAND};
+static const unsigned long long weapon_flag[5] = {IF_DAGGER, 0, IF_STAFF, IF_SWORD, IF_TWOHAND};
 
 static void put(int cn, const int *list, int most) {
     for (; *list != -1; list++) ch[cn].value[1][*list] = 1 + R(most);
@@ -144,8 +144,9 @@ int main(void) {
             it[in].flags = IF_USED;
             if (n == WN_RHAND) {
                 do w = R(5);
-                while (!ch[cn].value[1][weapon_skill[w]]);
+                while (w != 1 && !ch[cn].value[1][weapon_skill[w]]);
                 it[in].flags |= weapon_flag[w];
+                if (w == 1) ch[cn].flags |= CF_PLAYER; // without a weapon, as only a player can be
             }
             for (m = 0; m < R(4); m++) {
                 do it[in].mod_index[m] = R(12) ? R(V_PROFESSION + 1) : V_PULSE;

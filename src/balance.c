@@ -11,6 +11,18 @@
 #include "demonkind.h"
 #include "pentfire.h"
 
+// Players have no skill for it (Astonia 4, docs/no-hand-to-hand.md): without a
+// weapon they fight as 3.5's did at Hand to Hand 1. Monsters have V_HAND.
+int unarmed_skill(int cn) {
+    int val;
+
+    if (ch[cn].value[1][V_HAND] || !(ch[cn].flags & CF_PLAYER)) return ch[cn].value[0][V_HAND];
+
+    val = 1 + min(15, (ch[cn].value[0][V_AGI] + ch[cn].value[0][V_STR] * 2) / 5);
+    if (ch[cn].value[1][V_TACTICS]) val += tactics2skill(ch[cn].value[0][V_TACTICS]);
+    return val;
+}
+
 int get_fight_skill(int cn) {
     int in, m = 0;
 
@@ -28,10 +40,9 @@ int get_fight_skill(int cn) {
     }
 
     if (!in || !(it[in].flags & IF_WEAPON)) { // not wielding anything, or not wielding a weapon
-        return ch[cn].value[0][V_HAND];
+        return unarmed_skill(cn);
     }
 
-    if (it[in].flags & IF_HAND) m = max(m, ch[cn].value[0][V_HAND]);
     if (it[in].flags & IF_DAGGER) m = max(m, ch[cn].value[0][V_DAGGER]);
     if (it[in].flags & IF_STAFF) m = max(m, ch[cn].value[0][V_STAFF]);
     if (it[in].flags & IF_SWORD) m = max(m, ch[cn].value[0][V_SWORD]);

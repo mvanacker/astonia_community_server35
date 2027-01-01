@@ -31,9 +31,9 @@
 #include "tool.h"
 #include "skillorb.h"
 
-// Every stat that special_item.c allows alone on an item, except the three no
-// build wears, Hand to Hand, Bartering and Regenerate, and Perception and
-// Stealth (the user's list, 2027-01-02). Such orbs from before still work.
+// Every stat that special_item.c allows alone on an item, except the two no
+// build wears, Bartering and Regenerate, and Perception and Stealth (the
+// user's list, 2027-01-02). Such orbs from before still work.
 // docs/skillorbs.md has the numbers.
 const short skillorb_stats[] = {
     V_HP, V_ENDURANCE, V_MANA,
