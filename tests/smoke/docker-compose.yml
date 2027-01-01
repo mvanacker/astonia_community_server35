@@ -39,7 +39,7 @@ services:
       - "127.0.0.1:27584-27620:27584-27620"
     healthcheck:
       # Healthy once every area server from the entrypoint's list is running.
-      test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 31 ]"]
+      test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 30 ]"]
       interval: 3s
       timeout: 5s
       retries: 40

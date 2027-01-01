@@ -1,6 +1,6 @@
 # Smoke test
 
-One end-to-end test of the whole server: it builds the Docker image, starts all 31 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
+One end-to-end test of the whole server: it builds the Docker image, starts all 30 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
 
 It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). At the end of the group `pentagrams` one player gives another gold and a sword and logs out, the area server is killed and started again, and both must have exactly what they had (`crash()`). It finishes by checking that all area servers are running.
 
@@ -18,9 +18,11 @@ When the protocol changes, update `astonia_client.py`: its command lengths mirro
 
 The client keeps a copy of the map (`tile()`, `characters()`, `find_character()`) and follows area changes mid-game. The god character Godtest uses that to read the map in Cameron, fight the Wolf in the woods (a live run of the hit rolls), `/goto` Aston and have Maren unlearn a skill.
 
-Governor missions: Godtest gets the military record of a 3.5 save written into the database (save version 1 with a running mission), ends that mission for its share, takes a new one by typing it, touches Earth Pents (at most 39, invisible, so that no other demon comes running) until one calls three small level 20 demons, slays them, which counts as one demon and only with the last of the three, and ends it early. All 39 fail to call such a group about 1 time in 500, then the step fails. Then the same for silver: he digs in the Mine until a wall holds some, at most 150 seconds (1 wall in 15 does, so now and then a run finds none and only checks the talking and the digging). Last, the same Governor in the dialogue window: taking and ending a mission by its choices alone.
+Governor missions: Godtest gets the military record of a 3.5 save written into the database (save version 1 with a running mission), ends that mission for its share once with no rank and once as a Second Lieutenant, who gets more for the same demons, takes a new one by typing it, touches Earth Pents (at most 39, invisible, so that no other demon comes running) until one calls three small level 20 demons, slays them, which counts as one demon and only with the last of the three, and ends it early. All 39 fail to call such a group about 1 time in 500, then the step fails. Then the same for silver: he digs in the Mine until a wall holds some, at most 150 seconds (1 wall in 15 does, so now and then a run finds none and only checks the talking and the digging). Last, the same Governor in the dialogue window: taking and ending a mission by its choices alone.
 
-Demon lord: Godtest gets a mission with one level 20 demon to go, slays it, and the lord must come, mark the ground under him (all fields of the message are checked), and pay 6.2% of the mission when slain, 2.5 times that in exp as the pentagrams are dense. `/lords plain` must stop the attacks for 10 seconds and `/lords mark` bring them back. Then the governor pays the mission as before.
+Demon lord: Godtest gets a mission with one level 20 demon to go, slays it, and the lord must come, mark the ground under him (all fields of the message are checked), and pay 6.2% of the mission when slain, in exp at least that of 2.5 times the demon's level, as the pentagrams are dense. `/lords plain` must stop the attacks for 10 seconds and `/lords mark` bring them back. Then the governor pays the mission, by rank.
+
+The closed Long Tunnel: the database says Godtest was in area 33 when the server went down. He must come back in the hut in the swamp, and its sign and shaft only tell what happened.
 
 Area looting (docs/looting.md): Godtest kills the Mad Knights that come running, opens one of the bodies and empties three of them; the window has to go on with the next body each time.
 

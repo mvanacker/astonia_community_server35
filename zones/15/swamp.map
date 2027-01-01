@@ -60691,7 +60691,7 @@ flag=MF_INDOORS
 
 field="225,59"
 gsprite=20812
-it=link_tunnel
+it=tunnel_shaft
 flag=MF_INDOORS
 
 field="226,59"

@@ -60,9 +60,9 @@ About one in 40 hours of penting. A lord has one with a chance of (1800 + 9 x hi
 |---|---|---|---|---|
 | 10 | 40 h | 36 h | - / 52 to 61 h | 35 to 42 h |
 | 20 | 35 h | 40 h | 36 to 39 / 52 to 63 h | 36 to 39 h |
-| 40 | 45 h | 47 h | 36 to 38 / 47 to 60 h | 36 to 38 h |
+| 40 | 45 h | 35 h | 36 to 38 / 47 to 60 h | 36 to 38 h |
 | 60 | 42 h | 34 h | 37 to 40 h / - | 44 to 49 h |
-| 80 | 40 h | none found | 35 / 46 h | 41 to 68 h |
+| 80 | 35 h | none found | 35 / 46 h | 41 to 68 h |
 | 100 | 51 h | no missions | - / 88 h | 45 h |
 
 From `python tools/builds/exprate.py orbs`: missions of 400 in dense pents and the time the lords take, a model, not played. The first two columns are its normal player in typical gear. Daring ones fight so far above themselves that they kill fewer demons. At 80 the model has only a daring mage, at 100 its mages hunt where the governor has no missions for them (so do daring players at 60). "Farming" is somebody in the best gear who hunts about 10 levels below himself.

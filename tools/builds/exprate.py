@@ -5,6 +5,7 @@
     python exprate.py show                # the tables from exprate.json
     python exprate.py one --class warrior --level 50 --style normal [--gear max] [--set walk=2 ...]
     python exprate.py sweep --level 50    # which assumption moves the result most
+    python exprate.py missions            # exp and military points per hour by level and class, hours to 100, rank against level
     python exprate.py lords               # the demon lord after a mission: how long he takes and what he pays
     python exprate.py orbs                # hours of penting for an orb of one skill from the lords
     python exprate.py lordhits            # what his marked attacks cost against his blows, and the fight with and without them
@@ -16,6 +17,7 @@ a guess, listed in ASSUME."""
 
 import argparse
 import json
+import multiprocessing
 import os
 import random
 import re
@@ -30,7 +32,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
 MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 118  # mission.h
-MISSION_POINTS = 0.08  # military points per demon, mission.h
+MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 16  # mission.h
+RANK_RULES = 24  # mission.h ARMY_RANK_RULES
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
 RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
 REGEN_WAIT = k.REGEN_WAIT / TICKS  # seconds
@@ -79,6 +82,22 @@ def mission_demon(level, pent):
     """The demon level somebody hunting at this pentagram level asks the governor for, None if he offers neither. mission.c"""
     clamp = lambda x: max(MISSION_MIN, min(MISSION_MAX, x))
     return next((d for d in demon_levels(pent)[::-1] if clamp(level - MISSION_BELOW) <= d <= clamp(level + MISSION_ABOVE)), None)
+
+
+def normal_rank(level):
+    """The rank that goes with a level in Astonia 3, whose governor sent rank n against demons of level 5n + 5"""
+    return max(0, min(RANK_RULES, (level - 5) / 5))
+
+
+def mission_points(demon):
+    """Military points per demon. mission.c mission_points_for"""
+    return max(MISSION_POINTS_MIN, demon // MISSION_POINTS_DIV) / 100
+
+
+def mission_exp(demon, rank=0):
+    """Exp per demon for somebody of this rank (the cube root of his points, with its fraction). Astonia 3's (rank + 5)^4 / 16 for
+    every point's worth of work; a rank above the one that goes with the demons doesn't count; never less than the demon's level. mission.c"""
+    return max(demon, MISSION_EXP_WORTH / 100 * (min(rank, normal_rank(demon)) + 5) ** 4 / 16)
 
 
 def solve_count(rng, online, total):
@@ -360,7 +379,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
 
 # ----- the demon lord at the end of a mission: mission.h, lordattack.c, missionlord.c -----
 LORD_HEALTH, LORD_HEALTH_DENSE = 3, 8  # health of so many of 3.5's demons per 100 of the mission, in 3.5's pentagrams and in dense ones
-LORD_EXP_DENSE = 250  # percent of the exp below that he pays in dense pents
+LORD_EXP_DENSE = 250  # he pays at least his share of this percent of the demons' level in dense pents, 100 in 3.5's; his share of the mission's exp if that is more
 LORD_SHARE, LORD_SHARE_100, LORD_SHARE_LEVEL = 50, 25, 15  # permille of the mission's pay: base, per 100 demons, per level he is above you
 LORD_PAUSE, LORD_WINDUP = 7.0, 2.0  # seconds between two marked attacks, and from the marks to the hit
 LORD_POWER = 1.5  # his attacks are cast with so many times a demon's skill
@@ -371,6 +390,11 @@ LORD_DODGE = {'prudent': 0.9, 'normal': 0.85, 'daring': 0.75}  # share of his at
 def lord_share(count, demon, level):
     """What he pays, as a share of what the mission paid. mission.c mission_lord_share"""
     return (LORD_SHARE + LORD_SHARE_100 * count // 100 + LORD_SHARE_LEVEL * max(0, demon - level)) / 1000
+
+
+def lord_exp(count, demon, level, dense=True, rank=0):
+    """mission.c mission_lord_pay"""
+    return count * lord_share(count, demon, level) * max(demon * (LORD_EXP_DENSE if dense else 100) / 100, mission_exp(demon, rank))
 
 
 def lord_hit(p, demon):
@@ -402,10 +426,10 @@ def lord_fight(p, count, demon, rng, dodge, dense=False, marks=True):
 
 
 # ----- a stretch of penting -----
-def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False):
+def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False, rank=None):
     """One player alone in the area of one pentagram level. missions: 'day' (3.5: one per game day of 2 h, 75 to
     200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
-    limit, he picks the length and a demon level near his own) or None. moving: hp and mana also
+    limit, he picks the length and a demon level near his own, and is paid by rank: that of his level if it isn't given) or None. moving: hp and mana also
     come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5.
     kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
@@ -422,7 +446,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     t, solved_at, area_at, at, end = 0.0, -999, -999, 0, hours * 3600
     r = dict(pulses=0, kills=0, demons=0, acts=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
              walk=0.0, wait=0.0, trip=0.0, uncapped=0)
-    low, mission, day_solved, trip_due = [], None, -1, True
+    low, mission, count, day_solved, trip_due = [], None, 0, -1, True
     if missions == 'linear' and not mission_level:
         mission_level = mission_demon(level, pent)
         if not mission_level: missions = None
@@ -477,7 +501,8 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             p.rest(1)
             demons = a['length'] if missions == 'linear' else 75 + rng.randrange(126)  # military.c generate_demon_mission
             lv = mission_level or demon_levels(pent)[1]
-            mission, trip_due, taken = [demons, lv, demons * lv], False, int(t // DAY)
+            mission, trip_due, taken = [demons, lv, demons * (lv if missions != 'linear' else mission_exp(lv, normal_rank(level) if rank is None else rank))], False, int(t // DAY)
+            count = demons
         if not moving: breathe()
         goals = [i for i in range(n) if (not state[i] if touch else guard[i])]
         if not goals:
@@ -527,12 +552,12 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             p.rest(1)
             advance(300)
     if mission and not trip_due:  # the part of the last one that is done
-        part = min(1, 1 - mission[0] * mission[1] / mission[2])
+        part = min(1, 1 - mission[0] / count)
         r['missions'] += part
         r['exp_mission'] += mission[2] * part
     low.sort()
     h = t / 3600
-    r['points'] = r['exp_mission'] / mission[1] * MISSION_POINTS if missions == 'linear' else r['missions'] * DAY_POINTS
+    r['points'] = r['missions'] * a['length'] * mission_points(mission[1]) if missions == 'linear' else r['missions'] * DAY_POINTS
     r['potions'] = p.drunk
     r = {x: v / h if x != 'uncapped' else v / max(1, r['solves']) for x, v in r.items()}
     r['exp'] = sum(v for x, v in r.items() if x.startswith('exp_'))
@@ -553,7 +578,7 @@ def allowed(style, r):
     return r['deaths'] <= 0.25
 
 
-def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=None, cap=None, moving=False, kinds=False, several=None):
+def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=None, cap=None, moving=False, kinds=False, several=None, rank=None):
     """The build and pentagram level that pay most within the style; daring: the highest level he survives.
     several: only these kinds of builds, and all four that were looked at closely."""
     quick = []
@@ -572,11 +597,11 @@ def best(cls, level, style, gear='typical', missions='day', hours=8.0, assume=No
                 if fails > 2: break
                 continue
             worth = r['exp']
-            if missions != 'linear' or mission_demon(level, pent): worth += r['kills'] * (d + 1) / 4  # and what missions may add
+            if missions != 'linear' or mission_demon(level, pent): worth += r['kills'] / 2 * mission_exp(d + 1, normal_rank(level) if rank is None else rank) if missions == 'linear' else r['kills'] * (d + 1) / 4  # and what missions may add
             quick.append(((pent, worth) if style == 'daring' else (worth,), kind, stats, pent))
     full = []
     for _, kind, stats, pent in sorted(quick, key=lambda x: x[0], reverse=True):
-        r = simulate(cls, stats, level, pent, style, hours, missions, 1, assume, cap, moving=moving, kinds=kinds)
+        r = simulate(cls, stats, level, pent, style, hours, missions, 1, assume, cap, moving=moving, kinds=kinds, rank=rank)
         if allowed(style, r): full.append(dict(r, kind=kind))
         if len(full) == (1 if style == 'daring' else 4): break
     return full if several else max(full, key=lambda r: r['exp'], default=None)
@@ -594,24 +619,28 @@ LEVELS = (10, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120)
 MINUTES = (15, 45, 60, 120)
 
 
-def run(levels, out):
-    data = []
-    for level in levels:
-        for cls in ('warrior', 'mage'):
-            for style, gear in [(s, 'typical') for s in STYLES] + [('normal', 'max'), ('daring', 'max')]:
-                r = best(cls, level, style, gear)
-                if r:
-                    stats = BUILDS[f'{cls} {level} {gear} {r["kind"]}']
-                    more = lambda **kw: simulate(cls, stats, level, r['pent'], style, **dict(dict(hours=8.0, seed=1), **kw))
-                    r['free'], r['linear'] = more(missions='free'), more(missions='linear')
-                    if not mission_demon(level, r['pent']):  # no mission for these demons now: he goes where it pays most
-                        r['linear'] = best(cls, level, style, gear, 'linear') or r['linear']
-                    r['cap5'] = more(missions='day', cap=5)['exp']
-                    r['build'] = stats
-                    r['dense'] = best(cls, level, style, gear, 'linear', moving='short', kinds=True)  # the server as it is now
-                data.append(dict(cls=cls, level=level, style=style, gear=gear, r=r))
-                print(cls, level, style, gear, r and (r['demon'], round(r['exp']), round(r['free']['exp']), round(r['linear']['exp'])), flush=True)
-        json.dump(data, open(out, 'w'))
+def run_one(level, cls, style, gear):
+    r = best(cls, level, style, gear)
+    if r:
+        stats = BUILDS[f'{cls} {level} {gear} {r["kind"]}']
+        more = lambda **kw: simulate(cls, stats, level, r['pent'], style, **dict(dict(hours=8.0, seed=1), **kw))
+        r['free'], r['linear'] = more(missions='free'), more(missions='linear')
+        if not mission_demon(level, r['pent']):  # no mission for these demons now: he goes where it pays most
+            r['linear'] = best(cls, level, style, gear, 'linear') or r['linear']
+        r['cap5'] = more(missions='day', cap=5)['exp']
+        r['build'] = stats
+        r['dense'] = best(cls, level, style, gear, 'linear', moving='short', kinds=True)  # the server as it is now
+        r['bare'] = best(cls, level, style, gear, None, moving='short', kinds=True)  # the same without missions
+        r['novice'] = best(cls, level, style, gear, 'linear', moving='short', kinds=True, rank=1)  # and with the lowest rank
+    print(cls, level, style, gear, r and [round(x['exp']) if x else None for x in (r, r['free'], r['linear'], r['dense'], r['bare'], r['novice'])], flush=True)
+    return dict(cls=cls, level=level, style=style, gear=gear, r=r)
+
+
+def run(levels, out, jobs=5):
+    todo = [(level, cls, style, gear) for level in levels for cls in ('warrior', 'mage', 'seyan')
+            for style, gear in [(s, 'typical') for s in STYLES] + [('normal', 'max'), ('daring', 'max')] if cls != 'seyan' or (style, gear) == ('normal', 'typical')]
+    with multiprocessing.Pool(jobs) as pool: data = pool.starmap(run_one, todo, 1)
+    json.dump(data, open(out, 'w'))
     return data
 
 
@@ -658,7 +687,7 @@ def table(head, rows):
 
 def mean(data, level, style, gear, get):
     """Average of warrior and mage; from 80 on the warrior alone, the model's mage doesn't kite and dies in the ice."""
-    v = [get(x['r']) for x in data if (level < 80 or x['cls'] == 'warrior') and (x['level'], x['style'], x['gear']) == (level, style, gear) and x['r']]
+    v = [get(x['r']) for x in data if x['cls'] != 'seyan' and (level < 80 or x['cls'] == 'warrior') and (x['level'], x['style'], x['gear']) == (level, style, gear) and x['r']]
     return sum(v) / len(v) if v else None
 
 
@@ -732,6 +761,57 @@ def hardcore(data, levels=(10, 25, 50, 75, 100)):
     table(['level', 'loss', 'exp/h', 'one death', 'hardcore loss', 'of all exp', 'exp/h', 'one death', 'faster', 'pays if he dies less than once in'], rows)
 
 
+PENT_TIME = 0.5  # share of the playing time in the pentagrams, for pace(); quests and dungeons pay as much exp in the other half, and no points
+LORD_TIME, TUNNELS = 150, (1, 0.8, 0.6, 0.5)  # seconds for the lord after 400 demons (lords), and what a section of the Long Tunnel paid each time
+
+
+def pace(data, rank_pays=True, points=mission_points, share=PENT_TIME, tunnels=False, top=125):
+    """{level: (hours since level 10, rank, exp per hour in the pentagrams there, points per hour there)} of a normal player in typical gear who always
+    has a mission of 400, lords included. rank_pays: the rule of mission.h, False: the demon's level for everybody, as before 2027."""
+    get = lambda level: (lambda v: dict(other=v('exp_kill') + v('exp_pent') + v('exp_solve'), demons=v('missions') * 400, demon=v('demon')))(
+        lambda what: mean(data, level, 'normal', 'typical', lambda r: r['dense'][what]))
+    at = {level: get(level) for level in LEVELS if level <= 100}
+    out, hours, have = {}, 0.0, 1.0
+    for level in range(10, top + 1):
+        lo, hi = max(x for x in at if x <= level), min([x for x in at if x >= level], default=100)  # above 100 as at 100: alone nobody of the model survives demons that still count there
+        mix = {n: at[lo][n] + (at[hi][n] - at[lo][n]) * (level - lo) / max(1, hi - lo) for n in at[lo]}
+        demon, rank = round(mix['demon']), have ** (1 / 3)
+        gain = mission_exp(demon, rank if rank_pays else 0)
+        bonus = lord_share(400, demon, level)
+        slow = 1 + mix['demons'] / 400 * LORD_TIME / 3600
+        exp = (mix['other'] + mix['demons'] * (gain + bonus * max(gain, demon * LORD_EXP_DENSE / 100))) / slow
+        pts = mix['demons'] * points(demon) * (1 + bonus) / slow
+        out[level] = hours, rank, exp, pts
+        hours += level_value(level) / exp
+        have += level_value(level) / exp * pts * share + (50 * sum(TUNNELS) if tunnels and level >= 20 else 0)
+    return out
+
+
+def missions(data):
+    n = lambda v: '-' if v is None else f'{v:,.0f}'
+    rows = []
+    for x in data:
+        if (x['style'], x['gear']) != ('normal', 'typical') or x['level'] > 100: continue
+        r = x['r'] or {}
+        if not r.get('dense') or not r['dense']['missions']:
+            rows.append([x['level'], x['cls']] + ['-'] * 10)
+            continue
+        d, low, bare = r['dense'], r['novice'], r['bare']
+        demons, lv = d['missions'] * 400, mission_demon(x['level'], d['pent'])
+        was = d['exp'] - d['exp_mission'] + demons * lv
+        rows.append([x['level'], x['cls'], lv, n(demons), n(bare['exp'] if bare else None), n(was), n(low['exp'] if low else None), n(d['exp']), f"{d['exp'] / was:.1f}",
+                     f"{d['exp_mission'] / d['exp'] * 100:.0f}%", f'{demons * 0.08:.0f}', f"{d['points']:.0f}"])
+    print('Dense pentagrams, normal player, typical gear, alone, per hour, lords left out. Before: the demon\'s level and 8 points per 100 for everybody')
+    table('level|class|demon|mission demons|no mission|before|now, rank 1|now, normal rank|times|from missions|points before|points now'.split('|'), rows)
+    ways = (('before', dict(rank_pays=False, points=lambda d: 0.08)), ('before, all four tunnels at every level', dict(rank_pays=False, points=lambda d: 0.08, tunnels=True)), ('now', {}), ('now, always in the pentagrams', dict(share=1)), ('now, a quarter of the time', dict(share=0.25)))
+    for name, kw in ways:
+        p = pace(data, **kw)
+        print(f'{name}: ' + ('the other half of the time pays as much exp and no points' if 'time' not in name and 'always' not in name else ''))
+        table(['level', 'hours from 10', 'rank', 'normal', 'exp/h', 'points/h'], [[lv, n(p[lv][0]), f'{p[lv][1]:.1f}', f'{normal_rank(lv):.0f}', n(p[lv][2]), f'{p[lv][3]:.1f}'] for lv in (10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 125)])
+    print('A mission of 100 demons by rank: exp per demon')
+    table(['demon'] + [f'rank {x}' for x in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 24)], [[d] + [n(mission_exp(d, x)) for x in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 24)] for d in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 118)])
+
+
 def ceilings():
     print('What the areas allow: one blow each, no rest, Speed 200, 0.3 s per kill for looting')
     rows = []
@@ -783,7 +863,7 @@ def lords(data, style, gear, runs=8):
                         p.potion = ASSUME['potion'][0]
                         t, w = lord_fight(p, count, demon, rng, LORD_DODGE[style], dense)
                         sec, won = sec + t, won + w
-                    pay = count * demon * lord_share(count, demon, own) * (LORD_EXP_DENSE / 100 if dense else 1)
+                    pay = lord_exp(count, demon, own, dense, normal_rank(own))
                     pay += dm.kill_exp(LORD, demon, own) if dense else kill_exp(own, demon)
                     row.append(f"{sec / runs:.0f} s, {pay:,.0f}, x{pay * won / (sec / 3600) / r['exp']:.1f}" + (f' ({won}/{runs} won)' if won < runs else ''))
                 rows.append(row)
@@ -979,8 +1059,8 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'orbs', 'lordhits', 'pulse', 'stones', 'hardcore'))
-    ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
+    ap.add_argument('cmd', choices=('run', 'show', 'missions', 'one', 'sweep', 'regen', 'kinds', 'lords', 'orbs', 'lordhits', 'pulse', 'stones', 'hardcore'))
+    ap.add_argument('--class', dest='cls', choices=('warrior', 'mage', 'seyan'), default='warrior')
     ap.add_argument('--level', type=int, choices=(8,) + LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
     ap.add_argument('--gear', choices=('typical', 'max'), default='typical')
@@ -992,6 +1072,7 @@ def main():
     a = ap.parse_args()
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
+    elif a.cmd == 'missions': missions(json.load(open(a.file)))
     elif a.cmd == 'hardcore': hardcore(json.load(open(a.file)))
     elif a.cmd == 'lords': lords(json.load(open(a.file)), a.style, a.gear)
     elif a.cmd == 'orbs': orbs(json.load(open(a.file)))

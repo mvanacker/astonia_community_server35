@@ -244,7 +244,7 @@ static void transports(void) {
 }
 
 int main(int argc, char **args) {
-    if (argc < 2 || load(args[1]) < 30) {
+    if (argc < 2 || load(args[1]) < 29) {
         printf("FAIL no maps\n");
         return 1;
     }

@@ -1064,8 +1064,6 @@ static int fight_driver_warcry_value(int cn, int co) {
 static int fight_driver_regen_value(int cn, int co, struct fight_driver_data *dat) {
     int val, diff;
 
-    if (areaID == 33) return 0;
-
     val = max(ch[cn].value[0][V_FIRE], max(ch[cn].value[0][V_FLASH], max(ch[cn].value[0][V_FREEZE], ch[cn].value[0][V_ATTACK]))) * 2;
 
     diff = ch[cn].regen_ticker + REGEN_TIME - ticker;

@@ -655,7 +655,6 @@ void turn_seyan(int cn) {
     del_data(cn, DRD_SIDESTORY_PPD);
     del_data(cn, DRD_RATCHEST_PPD);
     del_data(cn, DRD_STAFFER_PPD);
-    del_data(cn, DRD_TUNNEL_PPD);
     del_data(cn, DRD_STRATEGY_PPD);
     del_data(cn, DRD_QUESTLOG_PPD);
 

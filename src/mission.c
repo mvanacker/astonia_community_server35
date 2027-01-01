@@ -117,8 +117,65 @@ static int whole(long long sum, int div, int *rest) {
     return sum / div;
 }
 
-static void pay(long long parts, long long exp_parts, int level, int points, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
-    r->exp = whole(exp_parts * level * MISSION_EXP_PERCENT, 100 * MISSION_PARTS, &rest->exp);
+int mission_points_for(int demon) {
+    int points = demon / MISSION_POINTS_DIV;
+
+    return points > MISSION_POINTS_MIN ? points : MISSION_POINTS_MIN;
+}
+
+// The rank with its fraction, in hundredths: the cube root of the points, at
+// most the last rank that counts.
+static int rank_hundredths(int points) {
+    int low = 0, high = ARMY_RANK_RULES * 100, mid;
+
+    while (low < high) {
+        mid = (low + high + 1) / 2;
+        if ((long long)mid * mid * mid <= points * 1000000LL) low = mid;
+        else high = mid - 1;
+    }
+    return low;
+}
+
+// What the rank is worth against these demons. Astonia 3 sent rank n against
+// demons of level 5n + 5, so that is as much rank as they can use.
+static int exp_by_rank(int demon, int have) {
+    int rank = rank_hundredths(have), fits = demon * 20 - 100;
+    long long n;
+
+    if (rank > fits) rank = fits < 0 ? 0 : fits;
+    n = rank + 500;
+
+    return MISSION_EXP_WORTH * (n * n * n * n) / (16 * 100000000LL);
+}
+
+static int exp_or(int least, int demon, int have) {
+    int exp = exp_by_rank(demon, have);
+
+    return exp > demon * least ? exp : demon * least;
+}
+
+int mission_exp_for(int demon, int have) {
+    return exp_or(MISSION_EXP_PERCENT, demon, have);
+}
+
+// Every demon is paid by the points he had when he slew it, those of this
+// mission included: else many short missions would pay more than a long one.
+static void pay(long long parts, int least, int level, int points, int have, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
+    long long left = parts, n, exp = 0;
+    int point = rest->points;
+
+    while (left > 0) {
+        n = points > 0 ? (100 * MISSION_PARTS - point + points - 1) / points : left; // until the next whole point
+        if (n > left) n = left;
+        exp += n * exp_or(least, level, have);
+        left -= n;
+        point += n * points;
+        if (point >= 100 * MISSION_PARTS) {
+            point -= 100 * MISSION_PARTS;
+            have++;
+        }
+    }
+    r->exp = whole(exp, 100 * MISSION_PARTS, &rest->exp);
     r->points = whole(parts * points, 100 * MISSION_PARTS, &rest->points);
     r->pay = mercenary > 0 ? whole(parts * (level + MISSION_PAY_BASE) * mercenary, MISSION_PAY_DIV * MISSION_PARTS, &rest->pay) : 0;
 }
@@ -126,10 +183,10 @@ static void pay(long long parts, long long exp_parts, int level, int points, int
 // Pay for what was done so far. Every demon or its silver is
 // MISSION_PARTS parts, and what is left of the division is carried over in
 // *rest, so it does not matter how the work is split over missions.
-void mission_pay(const struct mission *m, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
+void mission_pay(const struct mission *m, int have, int mercenary, struct mission_rest *rest, struct mission_reward *r) {
     long long parts = (long long)m->done * MISSION_PARTS / (m->per > 0 ? m->per : 1);
 
-    pay(parts, parts, m->level, m->points, mercenary, rest, r);
+    pay(parts, MISSION_EXP_PERCENT, m->level, m->points, have, mercenary, rest, r);
 }
 
 int mission_lord_health(int demon_hp, int count, int dense) {
@@ -174,10 +231,10 @@ int mission_lord_rain(int demon) {
     return LORD_RAIN_BASE + demon / LORD_RAIN_LEVEL;
 }
 
-void mission_lord_pay(int count, int demon, int points, int level, int mercenary, int dense, struct mission_rest *rest, struct mission_reward *r) {
+void mission_lord_pay(int count, int demon, int points, int have, int level, int mercenary, int dense, struct mission_rest *rest, struct mission_reward *r) {
     long long parts = (long long)count * mission_lord_share(count, demon, level) * MISSION_PARTS / 1000;
 
-    pay(parts, dense ? parts * LORD_EXP_DENSE / 100 : parts, demon, points, mercenary, rest, r);
+    pay(parts, dense ? LORD_EXP_DENSE : MISSION_EXP_PERCENT, demon, points, have, mercenary, rest, r);
 }
 
 // Understand "200", "200 demons", "level 45", "200 level 45", "200 45",

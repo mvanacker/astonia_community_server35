@@ -311,8 +311,8 @@
 #define IDR_LIZARDFLOWER 130 // warrmines: flower mixer
 #define IDR_MISSIONCHEST 131 // mission: special chests
 #define IDR_DECAYITEM 132 // decaying stat mod item
-#define IDR_TUNNELDOOR 134 // long tunnel magic door
-#define IDR_TUNNELDOOR2 135 // long tunnel magic door
+#define IDR_TUNNELDOOR 134 // long tunnel (docs/long_tunnel.md), not in use
+#define IDR_TUNNELDOOR2 135 // long tunnel (docs/long_tunnel.md), not in use
 #define IDR_DEMONCHIP 136 // demon chip stacks
 #define IDR_TEUFELDOOR 137 // sprite-dependant doors in teufelheim
 #define IDR_ISLENADOOR 138 // only allow one-at-a-time to fight islena

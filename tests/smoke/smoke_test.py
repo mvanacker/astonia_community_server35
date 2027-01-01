@@ -425,7 +425,8 @@ def missions():
     typing it, gains a demon in the pentagram area and is ended early too."""
     if not os.environ.get("SMOKE_DB_CMD"):
         return
-    old_mission("Godtest", points=1000, level=40, total=150, left=120)
+    # the same work by two ranks (docs/missions.md): with next to no points a demon pays its level, rank 10 as much as rank 7, which goes with level 40
+    old_mission("Godtest", points=1, level=40, total=150, left=120)
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.0)
@@ -445,14 +446,25 @@ def missions():
 
     goto(169, 174, 3)
     require(g.find_character("Governor") is not None, "sees the governor of Aston (at %s)" % ((g.x, g.y),))
+    ask("end", "30 of 150 demons slain: that is 1200 experience and 2 military points")
+    goto(126, 179, 1)
+    logout(g)
+    end = time.time() + 20
+    while db_value("select current_area from chars where name='Godtest'") != "0" and time.time() < end:  # his save would overwrite it
+        time.sleep(0.5)
+    old_mission("Godtest", points=1000, level=40, total=150, left=120)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    goto(169, 174, 3)
     ask("hear", "slay 150 level 40 demons in the Pentagram Quest. You have slain 30, 120 to go")
     exp = g.exp
-    ask("end", "30 of 150 demons slain: that is 1200 experience and 2 military points")
+    ask("end", "30 of 150 demons slain: that is 6220 experience and 2 military points")
     check(hears("promoted to Second Lieutenant"), "points from the old save give the rank they are worth")
-    check(g.wait_for(lambda: g.exp == exp + 1200, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
+    check(g.wait_for(lambda: g.exp == exp + 6220, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
     ask("end", "you did not take any")
 
-    ask("mission", "8 military points for a hundred")
+    ask("mission", "a level 40 demon at your rank, and 13 military points for a hundred")
     ask("level 102", "I can only send you against demons from level")
     ask("75", "I don't have a mission for 75 demons")
     ask("50 level 20", "slay 50 level 20 demons in the Pentagram Quest. You have slain 0, 50 to go")
@@ -526,7 +538,7 @@ def missions():
 
     goto(169, 174, 3)
     ask("progress", "You have slain 1, 49 to go")
-    ask("failed", "1 of 50 demons slain: that is 20 experience and 0 military points")
+    ask("failed", "1 of 50 demons slain: that is 41 experience and 0 military points")
     ask("100 level 20", "slay 100 level 20 demons in the Pentagram Quest. You have slain 0, 100 to go")
     ask("end", "You haven't slain a single one of them")
 
@@ -577,7 +589,7 @@ def missions():
     g.say("/immortal")
     goto(169, 174, 3)
     if dug:
-        ask("end", "%d of 300 units of silver dug: that is %d experience and 0 military points" % (dug[0], dug[0] * 20 // 3))
+        ask("end", "%d of 300 units of silver dug: that is %d experience and 0 military points" % (dug[0], (dug[0] * 4096 + 228) // 300))  # 76 hundredths are left of the demons' pay
     else:
         ask("end", "You haven't dug any of it")
 
@@ -603,12 +615,12 @@ def missions():
         pick("200", "slay 200 level 30 demons", "End", "Farewell.")
         check(g.wait_for(lambda: g.marker(gov) == 3, 5), "his marker says a mission runs (%d)" % g.marker(gov))
         pick("End", "slain a single one", "Mission", "Farewell.")
-        pick("Mission", "8 military points for a hundred", "How many", "Level", "Silver", "Farewell.")
+        pick("Mission", "10 military points for a hundred", "How many", "Level", "Silver", "Farewell.")
         pick("Silver", "dug by yourself in the level 20 part", "How much", "Level", "Demons", "Farewell.")
         pick("Level", "parts of the Mine", "Level 20", "Level 30", "Level 40", "Farewell.")
         pick("Level 40", "level 40 part of the Mine", "How much", "Level", "Demons", "Farewell.")
-        pick("How much", "from the level 40 part", "400", "800", "1600", "3200")
-        pick("1600", "dig 1600 units of silver", "End", "Farewell.")
+        pick("How much", "from the level 40 part", "300", "600", "1200", "2400")
+        pick("1200", "dig 1200 units of silver", "End", "Farewell.")
         pick("End", "dug any of it", "Mission", "Farewell.")
         page = g.choose(page, "Farewell")
         check(page and page["kind"] == "close", "farewell closes it")
@@ -1658,8 +1670,39 @@ def mission_lord():
 
     g.say("/immortal")
     goto(169, 174, 3)  # he pays as soon as he sees him
-    check(g.wait_for(lambda: heard("1000 experience"), 10), "the governor pays the mission as before (got %r)" % g.text[-3:])
+    check(g.wait_for(lambda: heard("2048 experience"), 10), "the governor pays the mission, by rank (got %r)" % g.text[-3:])
     g.close()
+
+
+def tunnel_closed():
+    """The Long Tunnel (area 33) is gone: whoever was saved in it, even by a crash, comes back in the hut in the swamp, where
+    its sign and shaft only tell what happened (docs/long_tunnel.md)."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)  # mission_lord() only hung up, so he still stands in Aston
+    g.connect(timeout=30)
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 4, 30)
+    logout(g)
+    gone, end = lambda: db_value("select current_area from chars where name='Godtest'") == "0", time.time() + 20
+    while not gone() and time.time() < end:
+        time.sleep(0.5)
+    require(gone(), "Godtest has left the game")
+    db_value("update chars set allowed_area=33, current_area=33, current_mirror=1 where name='Godtest'")
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    require(g.login_done and abs(g.x - 225) + abs(g.y - 61) <= 6, "a character saved in the tunnel stands in the hut (%s)" % ((g.x, g.y),))
+    check(db_value("select allowed_area, current_area from chars where name='Godtest'").split() == ["15", "15"], "and belongs to the swamp")
+    for x, y, what in ((225, 59, "choked with broken rock"), (223, 60, "the roof came down")):
+        g.text.clear()
+        g.use(x, y)
+        check(g.wait_for(lambda: any(what in t for t in g.text), 10), "using %d,%d says '%s' (got %r)" % (x, y, what, g.text[-3:]))
+    g.pump(1.0)
+    check(g.login_done and abs(g.x - 225) + abs(g.y - 61) <= 6, "and leads nowhere")
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 4, 30)
+    logout(g)
 
 
 def party_missions():
@@ -2848,13 +2891,18 @@ def hardcore():
         check(h.wait_for(lambda: h.exp == had - 500000, 10), "which costs 25 times as much as usual (%d -> %d)" % (had, h.exp))
     check(refused and not any("/hardcore yes" in t for t in h.text), "can't leave hardcore among them, and is told where he can")
     h.text.clear()
-    end, calm = time.time() + 30, False
-    while not calm and time.time() < end:  # the fight is over a few seconds after the last blow
-        h.say("/hardcore leave")
-        calm = h.wait_for(lambda: any("/hardcore yes" in t for t in h.text), 2)
-    check(calm, "on the blue square where he wakes he can, once the fight is over (%r)" % h.text[-3:])
-    ask(h, "/hardcore yes", "/hardcore sure", "asked twice again")
-    ask(h, "/hardcore sure", "Thou art a normal character now", "leaves for good")
+    # Death ends the fight, but a knight who still looks for him brings it back a moment later, for up to 30 seconds after he lost sight (REGEN_CHASE_UNSEEN).
+    # So one answer that he may go says nothing about the next: he starts over until all three get through.
+    end, left = time.time() + 90, False
+    while not left and time.time() < end:
+        for word, answer in (("leave", "/hardcore yes"), ("yes", "/hardcore sure"), ("sure", "Thou art a normal character now")):
+            h.text.clear()
+            h.say("/hardcore " + word)
+            left = h.wait_for(lambda: any(answer in t or "in combat" in t for t in h.text), 5) and any(answer in t for t in h.text)
+            if not left:
+                h.pump(2.0)
+                break
+    check(left, "on the blue square where he wakes he is asked twice and leaves for good, once the fight is over (%r)" % h.text[-3:])
     logout(h)
     invisible(g, False)
     ask(g, "/hardcore switch off", "Hardcore characters are off in area 1", "switched off again")
@@ -3664,7 +3712,7 @@ def by_the_clock():
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
+    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down

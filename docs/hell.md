@@ -192,7 +192,7 @@ For the next pentagram area. Changed for Hell:
 | `src/mission.h` | `MISSION_MAX_LEVEL` |
 | `src/server.c`, `src/area.c`, `src/questway_data.c` | characters an area may hold, section name and sound, ways between areas (`tools/quests/ways.py`) |
 | `src/database.c` | adds the area's row to a database made before there was Hell |
-| `start`, `docker/Dockerfile`, `docker/docker-entrypoint.sh`, `docker/play.yml`, `install/merc.sql`, `tests/smoke/` | the list of areas, now 31 servers |
+| `start`, `docker/Dockerfile`, `docker/docker-entrypoint.sh`, `docker/play.yml`, `install/merc.sql`, `tests/smoke/` | the list of areas, now 30 servers |
 | `tools/builds/pentmap.py`, `demons.py`, `exprate.py`, `hell.py` | the model |
 | `src/create.c`, `src/drvlib.h` | `IDR_STRENGTH`, what the demons of Hell have beyond their skills |
 
