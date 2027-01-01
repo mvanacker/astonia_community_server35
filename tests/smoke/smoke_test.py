@@ -1820,6 +1820,55 @@ def dialogue():
     logout(c)
 
 
+def quest_log():
+    """The quest log's messages (docs/questlog.md) through the first quest, from James to Lydia."""
+    spoke = lambda c: [sub for sub, _ in c.ext if sub == ac.EXT_SV_QUESTS]
+    place = lambda c: [(p["area"], p["x"], p["y"], p["radius"]) for p in c.quest_step(0).get("places", [])]
+
+    c = ac.Client(HOST, "Questtest", PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(2.0)
+    check(not spoke(c), "no quest log messages before the client asks")
+    c.send_ext(ac.EXT_CL_QUESTS, bytes([1, 1]))
+    check(c.wait_for(lambda: c.quest_messages("start"), 5) and not c.quest_messages("start")[0]["guide"], "asking for it starts the quest log, the guide is off")
+    c.say("/goto 124 181")
+    check(c.wait_for(lambda: c.quest_step(0), 60), "James's quest comes into the log")
+    step = c.quest_step(0)
+    check("ask how she is" in step.get("text", "") and step["name"] == "Lydia's Potion" and place(c) == [(1, 100, 129, 0)], "its first step is a visit to Lydia (%r)" % step)
+    way = c.ask_way()
+    check(way and way["answer"] == 0 and way["qnr"] == 0 and way["points"], "there is a way to her (%r)" % way)
+    if way and way["points"]:
+        check(way["end"] == 0 and max(abs(way["points"][-1][0] - 100), abs(way["points"][-1][1] - 129)) <= 1, "it ends beside her")
+
+    c.say("/goto 103 129")
+    check(c.wait_for(lambda: "thieves" in c.quest_step(0).get("text", ""), 60), "she wants her potion back (%r)" % c.quest_step(0))
+    check(place(c) == [(1, 82, 156, 14)], "the thieves are marked with a circle (%r)" % place(c))
+    c.say("/create treasure_11")
+    check(c.wait_for(lambda: c.quest_step(0).get("flags", 0) & 1, 5) and place(c) == [(1, 100, 129, 0)], "with the potion he can hand it in (%r)" % c.quest_step(0))
+    c.send_ext(ac.EXT_CL_QUESTS, bytes([2, 0, 1]))
+    c.send_ext(ac.EXT_CL_QUESTS, bytes([3, 1]))
+    check(c.wait_for(lambda: c.quest_step(0)["flags"] & 2, 5), "he hides the quest")
+    way = c.ask_way()
+    check(way and way["answer"] == 4, "the guide has nothing left to lead to (%r)" % way)
+    c.pump(1.5)
+    way = c.ask_way(0)
+    check(way and way["answer"] in (0, 1) and way["qnr"] == 0, "unless he asks for the hidden quest (%r)" % way)
+    lydia = (c.find_character("Lydia") or {"cn": 0})["cn"]
+    c.give(lydia)
+    check(c.wait_for(lambda: {"kind": "gone", "qnr": 0, "done": 1} in c.quest_messages("gone"), 20), "handed in, it leaves the log")
+    logout(c)
+
+    time.sleep(2.0)
+    c = ac.Client(HOST, "Questtest", PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(2.0)
+    c.send_ext(ac.EXT_CL_QUESTS, bytes([1, 1]))
+    check(c.wait_for(lambda: c.quest_messages("start"), 5) and c.quest_messages("start")[0]["guide"] == 1, "the next login remembers that the guide is on")
+    c.pump(1.5)
+    check(not c.quest_step(0), "and the quest is not in the log")
+    logout(c)
+
+
 def dialogues_elsewhere():
     """The window in Exkordon, the forest and the nomad plains: papers handed
     in one by one, a book in the library, a word that is a choice, an NPC
@@ -3073,6 +3122,7 @@ def main():
     mission_lord()
     worn_items()
     dialogue()
+    quest_log()
     dialogues_elsewhere()
     recovery()
     binding()

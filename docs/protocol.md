@@ -46,6 +46,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 12 | `EXT_SV_LOOTSHARE`: bodies in which the player has a share of his party's kill (see docs/looting.md, "Group loot") | |
 | 12 | | `EXT_CL_CLASS`: class skills: pick, change, use |
 | 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
+| 16 | `EXT_SV_QUESTS`: the quest log: steps, places, the way there (see docs/questlog.md) | |
+| 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 

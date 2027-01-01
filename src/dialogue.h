@@ -74,6 +74,9 @@ int *dlg_seen_timer(int cn, int driver);
 
 // Row nr of an NPC's quests, NULL after the last one.
 const struct dlg_quest *dlg_quest_row(int driver, int nr);
+
+// The row of this quest, NULL if nobody gives it.
+const struct dlg_quest *dlg_quest_nr(int qnr);
 // The row whose states include the one cn is in, NULL if none.
 const struct dlg_quest *dlg_current(int cn, int driver);
 // Does something else have to happen before the NPC talks about this quest?
@@ -82,6 +85,9 @@ int dlg_blocked(int cn, const struct dlg_quest *q);
 int dlg_ready(int cn, const struct dlg_quest *q);
 // How far along cn is with the quest's goal.
 void dlg_progress(int cn, const struct dlg_quest *q, int *have, int *need);
+
+// One bit for each piece of a quest with several items that the NPC has, or with carried also that cn has with him.
+int dlg_pieces(int cn, int qnr, int carried);
 // Would the driver take the quest's item in this state?
 int dlg_takes(const struct dlg_quest *q, int state);
 // Quests with several items, and letters for somebody else's quest: IID number nr

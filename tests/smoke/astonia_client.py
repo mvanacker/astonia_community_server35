@@ -90,6 +90,8 @@ EXT_SV_MARKER = 8
 EXT_SV_DIALOG = 9
 EXT_SV_CLASS = 15  # class picks (docs/classes.md)
 EXT_CL_CLASS = 12
+EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
+EXT_CL_QUESTS = 13
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -154,6 +156,47 @@ def parse_item_impact(p: bytes) -> dict:
         sit, enemies, dn, dw, tn, tw = struct.unpack_from("<BBiiii", p, 6 + 18 * i)
         rows.append({"situation": sit, "enemies": enemies, "dealt_now": dn, "dealt_new": dw, "taken_now": tn, "taken_new": tw})
     return {"slot": slot, "tag": tag, "status": status, "level": level, "rows": rows}
+
+
+def parse_quests(p: bytes) -> dict:
+    """EXT_SV_QUESTS: one message of the quest log (docs/questlog.md)."""
+    pos = 1
+
+    def get(fmt):
+        nonlocal pos
+        vals = struct.unpack_from("<" + fmt, p, pos)
+        pos += struct.calcsize("<" + fmt)
+        return vals if len(vals) > 1 else vals[0]
+
+    def text():
+        nonlocal pos
+        n = get("B")
+        pos += n
+        if pos > len(p):
+            raise ValueError("EXT_SV_QUESTS string past the end")
+        return p[pos - n:pos].decode("latin-1")
+
+    if p[0] == 1:
+        out = {"kind": "start", "guide": get("B")}
+    elif p[0] == 2:
+        out = dict(zip(("qnr", "flags", "have", "need", "minlevel", "maxlevel", "done", "exp"), get("BBHHBBBI")))
+        out.update(kind="quest", name=text(), giver=text(), text=text(), places=[])
+        for _ in range(get("B")):
+            place = dict(zip(("area", "flags", "x", "y", "radius"), get("BBHHB")))
+            out["places"].append(dict(place, name=text()))
+    elif p[0] == 3:
+        out = dict(zip(("qnr", "done"), get("BB")), kind="gone")
+    elif p[0] == 4:
+        out = dict(zip(("answer", "qnr", "area", "x", "y", "end", "end_x", "end_y", "to_area", "transport", "tiles"), get("BBBHHBHHBBH")), kind="way")
+        out["points"] = [get("HH") for _ in range(get("B"))]
+    elif p[0] == 5:
+        out = {"kind": "party", "qnr": get("B")}
+        out["members"] = [dict(zip(("id", "flags", "have", "need"), get("IBHH"))) for _ in range(get("B"))]
+    else:
+        raise ValueError("EXT_SV_QUESTS of kind %d" % p[0])
+    if pos != len(p):
+        raise ValueError("EXT_SV_QUESTS with %d bytes, %d parsed" % (len(p), pos))
+    return out
 
 
 def parse_dialog(p: bytes) -> dict:
@@ -842,6 +885,21 @@ class Client:
     def take_fast(self, slot: int):
         """From the open container straight into the backpack."""
         self.send(bytes([CL_CONTAINER_FAST, slot]))
+
+    def quest_messages(self, kind: str) -> list:
+        """The EXT_SV_QUESTS messages of one kind received so far, parsed, oldest first."""
+        return [m for m in (parse_quests(p) for sub, p in self.ext if sub == EXT_SV_QUESTS) if m["kind"] == kind]
+
+    def quest_step(self, qnr: int) -> dict:
+        """The last thing we were told about an open quest ({}: nothing)."""
+        return ([m for m in self.quest_messages("quest") if m["qnr"] == qnr] or [{}])[-1]
+
+    def ask_way(self, qnr: int = 255, timeout: float = 5):
+        """The guide's answer: the way to the quest, 255: to the nearest one not hidden."""
+        n = len(self.quest_messages("way"))
+        self.send_ext(EXT_CL_QUESTS, bytes([4, qnr]))
+        self.wait_for(lambda: len(self.quest_messages("way")) > n, timeout)
+        return (self.quest_messages("way")[n:] or [None])[-1]
 
     def subscribe_dialog(self, features: int = 3):
         """Ask for markers (1) and dialogue windows (2)."""

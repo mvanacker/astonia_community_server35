@@ -723,6 +723,10 @@ char *questlog_name(int qnr) {
     return known(qnr) ? questlog[qnr].name : "";
 }
 
+char *questlog_giver(int qnr) {
+    return known(qnr) ? questlog[qnr].giver : "";
+}
+
 void questlog_levels(int qnr, int *minlevel, int *maxlevel) {
     *minlevel = known(qnr) ? questlog[qnr].minlevel : 0;
     *maxlevel = known(qnr) ? questlog[qnr].maxlevel : 0;

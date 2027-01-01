@@ -10,3 +10,4 @@ int register_kill_in_section(int cn, int co);
 void walk_section_msg(int cn);
 void area_sound(int cn);
 char *get_section_name(int x, int y);
+char *get_section_name_in(int area, int x, int y); // of any area, loaded here or not
