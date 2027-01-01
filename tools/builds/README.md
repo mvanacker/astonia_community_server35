@@ -16,6 +16,8 @@ Which spread of experience and item mods gives the most of what you want? Plain 
 | My own build: next useful raise, wasted points | `python builds.py check --class mage --level 50 --goal fire --raised wis=75,int=82,bless=55,fire=99 --mods wis=40,int=30,fire=60,bless=20` |
 | Which build is strong at which level | `python builds.py rank --levels 20,50,90`, or `--levels spawner --exp end` (minutes) |
 
+`--limit none` (or a number) on any of them answers the same without the limit of 100 on raised skills, which is docs/skill-limit.md; `SKILL_LIMIT=none` in the environment does it for every tool here and in `tools/meta`.
+
 `--json` gives the same as data. Goals separated by commas are kept level (the lowest is maximized); `offense` is weapon skill + 2 x Attack, `defense` weapon skill + 2 x Parry (Magic Shield for mages), as the game counts them.
 
 ## How exact is it?

@@ -4,7 +4,9 @@
 import argparse
 import json
 import math
+import os
 import re
+import subprocess
 import sys
 from functools import lru_cache
 
@@ -102,7 +104,7 @@ def hits_rule(spec, s, notes):
         if m[3][0] == '=': wv, label = int(m[3][1:]), f'weapon value {int(m[3][1:]) / 20:.1f}'
         else:
             st, _ = best_of('str', int(m[3][1:]), None, s.gear_name if s.gear_name in GEAR else 'max')
-            wv = combat.weapon_elsewhere(c.held_weapon('twohand', min(100 if int(m[3][1:]) >= ARCH_FROM else 50, 2 * int(m[3][1:])))) + st * 20 // 8
+            wv = combat.weapon_elsewhere(c.held_weapon('twohand', min(c.raise_cap(V['twohand'], int(m[3][1:]) >= ARCH_FROM), 2 * int(m[3][1:])))) + st * 20 // 8
             label = f'two-handed hits, weapon value {wv / 20:.1f} (all-in Strength of level {m[3][1:]}, skill twice the level)'
         hit, per, kindname = (lambda imm: combat.melee_hit_avg(wv, av)), combat.HURT['melee'][2], 'average melee hits'
     else:
@@ -421,7 +423,10 @@ def main():
         x.add_argument('--gear', choices=list(GEAR), default='max')
         x.add_argument('--seconds', type=float, default=sec, help='search time limit')
         x.add_argument('--json', action='store_true')
+    for x in (p, k, q): x.add_argument('--limit', help=f'highest raised value of an arch character: a number or none, now {c.SKILL_LIMIT} (or SKILL_LIMIT in the environment)')
     a = ap.parse_args()
+    if a.limit and c.read_limit(a.limit) != c.SKILL_LIMIT:  # the tables are made for one limit when the modules load
+        sys.exit(subprocess.call([sys.executable, os.path.abspath(__file__)] + sys.argv[1:], env=dict(os.environ, SKILL_LIMIT=a.limit)))
     try: a.run(a)
     except ValueError as e: sys.exit(f'error: {e}')
 

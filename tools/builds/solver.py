@@ -15,7 +15,7 @@ better the best maybe could be: gap 0 means optimal.
 """
 
 import time
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from functools import lru_cache
 
 import character as c
@@ -24,13 +24,14 @@ V = c.V
 ATT = (V['wis'], V['int'], V['agi'], V['str'])
 INF = float('inf')
 PACK_TRIES = 2000
+MODS = 60 if c.SKILL_LIMIT <= 120 else 264  # the most mods on one stat that can count: half of the raised value, 11 items of 24
 RANGE = 0.05  # how much a wide but straight cost range counts beside a bent one, for splitting
 
 _COST = {}
 for _v in c.SKILL:
     if c.SKILL[_v][1]:
         _s, _t = c.SKILL[_v][2], [0]
-        for _n in range(_s, 101): _t.append(_t[-1] + c.raise_cost(_v, _n))
+        for _n in range(_s, max(101, c.SKILL_LIMIT + 1)): _t.append(_t[-1] + c.raise_cost(_v, _n))
         _COST[_v] = [0] * _s + _t
 
 
@@ -110,7 +111,7 @@ class Gear:
             u, m, n = todo.pop()
             if n == slots: continue
             for du, g in p:
-                s = (u + du, min(m + g, 60), n + 1)
+                s = (u + du, min(m + g, MODS), n + 1)
                 if s in seen or s[0] > self.units: continue
                 seen.add(s)
                 todo.append(s)
@@ -162,6 +163,8 @@ class Problem:
             if s not in self.start: raise ValueError(f'a {cls} has no {c.NAME[s]}')
             self.start[s] = max(self.start[s], r)
         self.cap = {s: c.raise_cap(s, arch) for s in self.start}
+        if c.SKILL_LIMIT > 120:  # the exp is the limit then: what all of it buys in one stat
+            self.cap = {s: max(self.start[s], min(x, bisect_right(_COST[s], self.exp) - 1)) if s in _COST else x for s, x in self.cap.items()}
         self.goals, self.floors = list(goals), list(floors)
         self.min_hp, self.speed = min_hp and lru_cache(None)(min_hp), speed
         self.speed_mod = self.fixed.get(V['speed'], 0)
@@ -258,7 +261,7 @@ class Problem:
                 for s2 in ATT:
                     i = self.pos.get(('att', s2))
                     if i is None or not low: continue
-                    r = need_raised('own', lo[i], 0, 60, b, self.start[s2], self.cap[s2])
+                    r = need_raised('own', lo[i], 0, MODS, b, self.start[s2], self.cap[s2])
                     u[s2] -= min(low, (self.cap[s2] if r is None else r) // 2)
                 base = self._base(s, u)
             if c.tactical(s): n -= t
@@ -387,7 +390,7 @@ class Problem:
                     else:
                         w[i] = w.get(i, 0) - 0.2
                         if s == V['bless']:  # cast without the old bless
-                            r = need_raised('own', lo[i], 0, 60, b_hi, self.start[a], self.cap[a])
+                            r = need_raised('own', lo[i], 0, MODS, b_hi, self.start[a], self.cap[a])
                             r = (self.cap[a] if r is None else r) // 2
                             if r >= b_hi: w[jb] = w.get(jb, 0) + 0.2
                             else: need += 0.2 * min(lo[jb], r)
@@ -436,9 +439,9 @@ class Problem:
         table = {}
         for s, (kind, need, base, b) in d.items():
             row = []
-            for m in range(0, 61):
+            for m in range(0, MODS + 1):
                 r = need_raised(kind, need, base, m, b, self.start[s], self.cap[s])
-                row.append(1e10 * (61 - m) if r is None else _COST[s][r])  # out of reach: any mod helps
+                row.append(1e10 * (MODS + 1 - m) if r is None else _COST[s][r])  # out of reach: any mod helps
                 if r == self.start[s]: break
             table[s] = row + [row[-1]] * (420 - len(row))
         stats = [s for s in d if table[s][0] > table[s][-1]]
@@ -539,7 +542,7 @@ class Problem:
             for s in t[3]: g[s] = g.get(s, 0) + t[1]
         r = dict(self.start)
         for s, (kind, need, base, b) in d.items():
-            r[s] = need_raised(kind, need, base, min(g.get(s, 0), 60), b, self.start[s], self.cap[s])
+            r[s] = need_raised(kind, need, base, min(g.get(s, 0), MODS), b, self.start[s], self.cap[s])
         sol = Build(self, r, g, items)
         if sol.goal >= goal and sol.ok(): return sol
         self.sure = False
@@ -559,6 +562,8 @@ class Problem:
     def solve(self, seconds=20):
         begin = time.time()
         lo, hi = [], []
+        base = max(self.cap[a] for a in ATT) * 6 // 5  # the highest base there can be, and the highest tactics bonus
+        tactics = (self.cap.get(V['tactics'], 0) * 3 // 2 + base) * 15 // 100
         for kind, s in self.dims:
             cap = self.cap[s]
             top = cap + cap // 2
@@ -566,7 +571,7 @@ class Problem:
                 lo.append(self.start[s])
                 hi.append(top + (cap // 2 if self.mage else 0))
             else:
-                top += 120 + 40  # the highest base and tactics bonus there can be
+                top += base + tactics
                 lo.append(0)
                 hi.append(top * 15 // 100 if kind == 'tactics' else top // 4 if kind == 'bless' else top)
         lo, hi = tuple(lo), tuple(hi)

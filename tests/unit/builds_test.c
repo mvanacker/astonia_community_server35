@@ -102,7 +102,7 @@ int main(void) {
     for (n = 0; n < V_MAX; n++) {
         if (skill[n].name[0]) printf("S %d %d %d %d %d %d\n", n, skill[n].base1, skill[n].base2, skill[n].base3, skill[n].cost, skill[n].start);
         if (skill[n].cost)
-            for (m = skill[n].start; m <= 100; m++) printf("X %d %d %d\n", n, m, raise_cost(n, m));
+            for (m = skill[n].start; m <= 600; m++) printf("X %d %d %d\n", n, m, raise_cost(n, m));
     }
     for (n = 0; n < special_items; n++) printf("C %d %d %d\n", special_item[n].mod_index[0], special_item[n].mod_index[1], special_item[n].mod_index[2]);
     for (n = 0; n < 3000; n++) {
@@ -122,7 +122,7 @@ int main(void) {
         bzero(it, 40 * sizeof(struct item));
         cls = k % 3;
         arch = R(2);
-        most = R(4) ? (arch ? 100 : 50) : 12;
+        most = R(4) ? (arch ? (R(3) ? 100 : 450) : 50) : 12; // 450: without a skill limit
         ch[cn].flags = CF_USED | (cls != 1 ? CF_WARRIOR : 0) | (cls != 0 ? CF_MAGE : 0) | (arch ? CF_ARCH : 0);
         ch[cn].level = 1 + R(120);
         for (n = 0; n < 3; n++) ch[cn].value[1][n] = 25 + R(most > 25 ? most - 24 : 1);
