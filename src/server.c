@@ -45,6 +45,7 @@
 #include "club.h"
 #include "version.h"
 #include "config.h"
+#include "dungeon.h"
 #include "demonkind.h"
 #include "missionlord.h"
 #include "econ.h"
@@ -134,6 +135,7 @@ void showmem(void) {
 void prof_reset(void);
 
 int maxchars = 0, maxitem = 0, maxeffect = 0;
+int new_dungeons = 1;
 
 void show(char *ptr, int size) {
     int n;
@@ -223,6 +225,7 @@ int main(int argc, char *args[]) {
     if (!areaID) areaID = 1;
     if (!areaM) areaM = 1;
     if (!serverID) serverID = 1;
+    new_dungeons = config_data.new_dungeons != 0;
     pents_dense = config_data.dense_pents != 0;
     lord_attacks = config_data.lord_attacks != 0;
     hardcore_on = config_data.hardcore != 0;
@@ -270,8 +273,8 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // clan halls
     case 14:
-        maxchars = 1024;
-        break; // random dungeons
+        maxchars = 2048;
+        break; // random dungeons, 49 at once with up to 30 monsters awake in each (dungeonlive.c)
     case 15:
         maxchars = 384;
         break; // swamp

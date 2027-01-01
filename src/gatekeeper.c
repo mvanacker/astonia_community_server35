@@ -647,6 +647,7 @@ void turn_seyan(int cn) {
     del_data(cn, DRD_FARMY_PPD);
     del_data(cn, DRD_ARENA_PPD);
     del_data(cn, DRD_RANDOMSHRINE_PPD);
+    del_data(cn, DRD_DUNGEON_PPD);
     del_data(cn, DRD_TWOCITY_PPD);
     del_data(cn, DRD_EXPLORE_PPD);
     del_data(cn, DRD_RUNE_PPD);

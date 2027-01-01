@@ -1128,7 +1128,7 @@ def gear_caps():
     """In the labyrinth and the random dungeons a worn item gives no more than
     what is reasonable there (src/gearcap.c): a ring with Attack +8 counts in
     full in Cameron, as +4 in the first part of the labyrinth and in a
-    dungeon of level 12, and in full again outside."""
+    dungeon of level 10, and in full again outside."""
     V_ATTACK, LEFT_RING = 18, 11
 
     def enter(name):
@@ -1174,11 +1174,128 @@ def gear_caps():
     check(go(247, 247, 14) and c.wait_for(lambda: more() == full, 5), "in full again at the entrance of the dungeons (%s)" % more())
     c.pump(1.0)
     at = (c.x, c.y)
-    c.say("create 12")
-    check(c.wait_for(lambda: abs(c.x - at[0]) + abs(c.y - at[1]) > 20, 15), "a dungeon of level 12 (at %s)" % ((c.x, c.y),))
+    c.say("create 10")
+    check(c.wait_for(lambda: abs(c.x - at[0]) + abs(c.y - at[1]) > 20, 15), "a dungeon of level 10 (at %s)" % ((c.x, c.y),))
     check(c.wait_for(lambda: more() == 4, 5), "+4 in there (%s)" % more())
     check(go(126, 179, 1) and c.wait_for(lambda: more() == full, 5), "in full again in Cameron (%s)" % more())
     logout(c)
+
+
+def dungeons():
+    """Random dungeons (src/dungeonlive.c, docs/random-dungeons.md): a party
+    opens one, its member enters, both come and go. In no tick is a client
+    in a dungeon without having its map, or outside with one. What is paid
+    and when: tests/unit/dungeonlive_test.c."""
+    class Explorer(ac.Client):
+        def __init__(self, *args, **kw):
+            self.map, self.wrong, self.seen = None, [], 0
+            super().__init__(*args, **kw)
+
+        def _process(self, buf):
+            before = len(self.ext)
+            super()._process(buf)
+            for sub, p in self.ext[before:] if len(self.ext) > before else []:
+                if sub != ac.EXT_SV_DUNGEON:
+                    continue
+                m = ac.parse_dungeon(p)
+                if m["kind"] == "start":
+                    self.map = dict(m, tiles={})
+                elif m["kind"] == "tiles":
+                    self.map["tiles"].update(m["tiles"])
+                elif m["kind"] == "end":
+                    self.map = None
+                elif self.map is not None:
+                    self.map[m["kind"]] = m
+            if not self.login_done or self.redirect_port or not self.x or not self.in_area_14:
+                return
+            inside = self.x < 240 and self.y < 240
+            if inside != (self.map is not None) or inside and (self.x - self.map["left"], self.y - self.map["top"]) not in self.map["tiles"]:
+                self.wrong.append((self.tick, self.x, self.y, self.map and len(self.map["tiles"])))
+            self.seen += inside
+
+        in_area_14 = False
+
+    def enter(name):
+        c = Explorer(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    def until(cond, timeout=10):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in both:
+                if c.connected:
+                    c.pump(0.03)
+            if cond():
+                return True
+        return bool(cond())
+
+    def heard(c, text):
+        return any(text in t for t in c.text)
+
+    def goto(c, x, y):
+        c.say("/goto %d %d 14" % (x, y))
+        return until(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 6, 30)
+
+    a, b = both = [enter("Godtest"), enter("Typetest")]  # both gods; Othertest still has the one of gear_caps() open
+    for c, x in ((a, 248), (b, 251)):
+        check(goto(c, x, 247), "at the Apprentice (%s)" % ((c.x, c.y),))
+        c.in_area_14 = True
+    def immortal(c, on):  # a toggle that stays on across logins
+        for _ in range(2):
+            del c.text[:]
+            c.say("/immortal")
+            until(lambda: heard(c, "Immortal is o"))
+            if heard(c, "Immortal is " + ("on" if on else "off")):
+                return
+
+    for c in both:
+        immortal(c, True)
+    a.say("/party leave")  # a party left over from a run that failed
+    b.say("/party leave")
+    until(lambda: not a.party() and not b.party())
+    a.say("/invite Typetest")
+    until(lambda: b.party_invites())
+    b.say("/accept")
+    check(until(lambda: len(a.party() or {}) == 2), "a party of two (%s)" % a.party())
+
+    a.say("create 10")
+    if not check(until(lambda: a.map is not None and "state" in a.map), "a dungeon opens, with its map (%r)" % a.text[-2:]):
+        return
+    d = a.map
+    check((d["level"], d["players"], d["type"], d["full"]) == (10, 2, "Crypt", 90), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full")})
+    check(0 < len(d["tiles"]) < d["width"] * d["height"], "%d tiles of %d are explored" % (len(d["tiles"]), d["width"] * d["height"]))
+    check([m["what"] for m in d["marks"]["marks"].values()][:1] == [6], "the entrance is marked (%s)" % d["marks"])
+    check(d["state"]["state"] == 0 and d["state"]["slain"] == 0 and d["state"]["monsters"] >= 60, "nothing slain yet (%s)" % d["state"])
+
+    b.say("create 10")
+    check(until(lambda: heard(b, "must die")), "the other can't open a second one (%r)" % b.text[-2:])
+    b.say("enter")
+    check(until(lambda: b.map is not None) and b.map["number"] == d["number"], "but enters this one")
+    check(set(b.map["tiles"]) >= set(d["tiles"]), "and knows what his party has explored")
+
+    b.say("/goto 250 250 14")
+    check(until(lambda: b.map is None and b.x > 240), "out again, and the map is gone")
+    b.say("enter")
+    check(until(lambda: b.map is not None), "and in again")
+
+    # cut off in there: the next login starts with the map
+    b.close()
+    b.map = None
+    b.connect(timeout=30)
+    check(until(lambda: b.map is not None and b.map["tiles"]), "a login inside brings the map (at %s)" % ((b.x, b.y),))
+
+    until(lambda: False, 2)
+    both_seen = min(c.seen for c in both)
+    check(both_seen > 20 and not a.wrong and not b.wrong, "never in there without the map, never outside with it (%d ticks, %s, %s)" % (both_seen, a.wrong[:3], b.wrong[:3]))
+    b.say("/party leave")
+    for c in both:
+        c.in_area_14 = False
+        immortal(c, False)
+        c.say("/goto 126 179 1")
+        until(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 4, 30)
+        logout(c)
 
 
 def armory():
@@ -3645,7 +3762,7 @@ def by_the_clock():
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
+    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down

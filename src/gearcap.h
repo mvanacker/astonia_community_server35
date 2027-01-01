@@ -11,6 +11,7 @@
 
 int gearcap(int cn); // most a worn item gives to one stat now, 0: no cap
 void gearcap_tick(int cn); // once a tick for every player: notices where he is
-void gearcap_dungeon(int nr, int depth); // random dungeon nr (0 to 15) was built, or collapsed: 0
+void gearcap_grid(int cols, int size); // random dungeons lie in so many columns and rows, so many tiles apart
+void gearcap_dungeon(int nr, int depth); // random dungeon nr was built, or collapsed: 0
 
 #endif
