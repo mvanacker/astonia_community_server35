@@ -110,7 +110,17 @@ With crafts on, a mage who holds a staff does **10% more damage** with Fire (bal
 - A dagger of the same tier costs the same skill points, so against it the whole 10% is gain. A mage who never raised a weapon skill pays 2 to 12% of his spell damage at level 10 for the Staff skill, 0.2 to 2% from 20 to 50 and about nothing from 60. So 8 to 10% are left from level 20 on. Nothing else a mage can hold in his left hand adds to attack spells.
 - Seyan'Du get nothing (no Staff skill, and the rule asks for a mage). The staff has no second weapon value.
 - Experience per hour in pentagrams, by `exprate.py` at levels 50 and 80: about 4% more on average with Fire or Pulse, about 10% more with Lightning. Single runs differ by 5 to 10% either way.
-- **Nothing against players** (`STAFF_PVP 0`). Two equal mages in `tools/meta`, one with the staff and one with a dagger: with a quarter of the bonus the staff wins 49% of the fights at level 24, 72% at 34 and 77% at 46, with half of it 70%, 86% and 89%, with all of it 84%, 98% and 94%. Mage duels are that close, so any share would make the staff a must. Against fighters all of it would be worth 7 more wins in 100 at level 46 and next to nothing at 24 and 34.
+- **Nothing against players** (`STAFF_PVP 0`). Two equal mages in `tools/meta`, one with the staff of his tier and one with the dagger; how often the staff wins if this share of the bonus counted:
+
+| Level | none | a quarter | half | all |
+|---|---|---|---|---|
+| 24 | 48% | 49% | 70% | 84% |
+| 34 | 50% | 72% | 86% | 98% |
+| 46 | 53% | 77% | 89% | 94% |
+| 64 | 49% | 62% | 74% | 78% |
+| 92 | 47% | 54% | 63% | 72% |
+
+  Mage duels are that close, so any share makes the staff a must there. Against fighters all of it would be worth 0 to 7 more wins in 100.
 
 ## Tests
 

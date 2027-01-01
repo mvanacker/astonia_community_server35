@@ -91,6 +91,7 @@ NOT_CALLED(remove_item)
 NOT_CALLED(swap_move_driver)
 
 void *con, *map, *ef;
+int craft_miner(int cn) { return 0; }
 int minute, dlight;
 
 void exchange_left(void) {} // nobody is saved here

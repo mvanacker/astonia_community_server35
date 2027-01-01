@@ -872,9 +872,11 @@ static int random_recipe(void) {
 
 void craft_drops(int cn, int co) {
     int animal, from_demon, in, slot, book;
+    char *template;
 
     if (!crafts_on || !co || !(ch[co].flags & CF_PLAYER) || (ch[cn].flags & CF_PLAYER)) return;
     animal = craft_is_animal(ch[cn].name);
+    template = animal ? "craft_hide" : "craft_part";
     from_demon = (ch[cn].flags & CF_DEMON) && kill_score(cn, co) > 0;
     if (!animal && !from_demon) return;
 
@@ -882,20 +884,22 @@ void craft_drops(int cn, int co) {
     else if (!RANDOM(animal ? CRAFT_HIDE : CRAFT_PART)) book = 0;
     else return;
 
+    if (book) template = "craft_book";
+
     // who leaves no body drops only this one thing
     if (ch[cn].flags & (CF_NOBODY | CF_ITEMDEATH)) slot = ch[cn].item[30] ? INVENTORYSIZE : 30;
     else
         for (slot = 30; slot < INVENTORYSIZE && ch[cn].item[slot]; slot++);
     if (slot == INVENTORYSIZE) return;
 
-    if (!(in = create_item(book ? "craft_book" : animal ? "craft_hide" : "craft_part"))) return;
+    if (!(in = create_item(template))) return;
     if (book) {
         it[in].drdata[0] = random_recipe();
         snprintf(it[in].description, sizeof(it[in].description), "How to make: %s.", craft_recipe_name(it[in].drdata[0]));
     }
     ch[cn].item[slot] = in;
     it[in].carried = cn;
-    tel("craftdrop", "id=%d lvl=%d mob=%d what=%s", ch[co].ID, ch[co].level, ch[cn].level, book ? "book" : animal ? "hide" : "part");
+    tel("craftdrop", "id=%d lvl=%d mob=%d what=%s", ch[co].ID, ch[co].level, ch[cn].level, template + 6);
 }
 
 void craft_dug(int cn) {
