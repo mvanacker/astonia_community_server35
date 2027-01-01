@@ -47,6 +47,10 @@ The rules of the Pulse spell (`src/pulse.c`) against Astonia 3's formulas: whom 
 
 Demon lords as targets of spells (`src/lordbody.c`): the real fireballs, lightning balls, Flash (`src/effect.c`) and sight (`src/los.c`) on an empty map, the rest of the server stubbed. Fireballs from every tile around him at him and past him, from inside and beside him, behind walls and in corridors, two lords in one blast, and that lightning reaches 3 tiles on every side.
 
+## frostbolt_test.c
+
+Frostbolt and its aura (`src/classfight.c`, the functions cut out of it): a demon on every tile beside, before and behind its path gets the hit, the aura or nothing, never two of them; who is spared, walls, and demon lords.
+
 ## pentfire_test.c
 
 The extra fire damage against pentagram demons (`src/pentfire.c`): Astonia 3's formula over every skill and Immunity, nothing up to demon level 75, half of the difference from 95 on, evenly between, never less than without. Real fireballs and fire rings on a pentagram demon and on somebody else are part of `combat_py_test.c`.
