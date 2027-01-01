@@ -88,13 +88,15 @@ Same shape, a row per quest in `src/dialogue_table.c` and the hook in the driver
 | 55-59 | Glori, Homden (caligar.c) | training grounds watched, obelisks, key parts, key: talk; ring |
 | 64-78 | Brannington's guard (64, brannington.c), Arkhata (arkhata.c) | items; kills; 71 letters and 76 notes one by one; 75 and 76 against the clock |
 | 47-53 | Dwarven chief and shaman of Grimroot | only names in the quest log: there is no driver in this repository |
-| 61-63 | Carlos, Rouven | only names in the quest log, no driver |
+| 61 | Carlos (aston.c), level 26, a state of its own beside quest 20 | scroll |
+| 62, 63 | Rouven (below_aston2.c), after Carlos | skulls seen, then talk; journal |
 
 Windows without a quest log quest: barkeeper and thieves' guards of Exkordon, Broklin's trade, Grinnich, Shanra, the salt traders and dice players, Arquin and the smith of Caligar, Fiona's fights, Gregor and Johan, the captain, the judge and the freed student.
 
 Things that differ from Cameron and Aston:
 
 - **One driver, several people**: the nomads share a driver and so do the monks. `dlg_id()` gives each a number of their own (`DLG_NOMAD + nr`, `DLG_MONK + 1` to `4`).
+- **One person, two quests at a time**: Carlos has the ritual (61) and the staff (20), each with its own state. `dlg_topic()` says which one he is about now: what he has begun to tell, then whatever he is brought, then what is untold, the ritual before the staff. His driver asks it too, a window tells one quest at a time, and his marker follows it.
 - **Two hand-ins fit on a page**; with more in the backpack the next one is offered on the page after.
 - **Lost things**: "Send me to the basement again." (Shanra), "I need another watch." (clerk), "I lost one of the papers." (judge) are choices for words the driver knew already. The guild master notices a lost tool by himself and starts over, as before.
 - **A second try**: whoever is too late for the clerk's notes (quest 76) hears that he failed, and then that the next transport's notes are gone as well: his question comes again and the time starts anew, as often as needed. Players who failed before this existed get the same offer.

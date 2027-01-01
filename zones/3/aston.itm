@@ -606,3 +606,12 @@ driver=148
 mod_index=V_LIGHT
 mod_value=100
 ;
+
+link_rouven:
+name="Stairs"
+description="A stairway leading down to the Imperial Vault."
+sprite=15541
+flag=IF_USE
+driver=10
+arg="4300EC001A0001" # Imperial Vault, 67,236
+;

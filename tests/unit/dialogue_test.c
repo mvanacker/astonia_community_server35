@@ -17,7 +17,7 @@
 
 static int npcs[] = {
 #ifdef ASTON
-    CDR_SEYMOUR, CDR_KELLY, CDR_ASTRO2, CDR_THOMAS, CDR_SIRJONES, CDR_CARLOS,
+    CDR_SEYMOUR, CDR_KELLY, CDR_ASTRO2, CDR_THOMAS, CDR_SIRJONES, CDR_CARLOS, DLG_RITUAL,
 #else
     CDR_GWENDYLON, CDR_YOAKIN, CDR_TERION, CDR_JAMES, CDR_NOOK, CDR_LYDIA, CDR_RESKIN, CDR_GUIWYNN, CDR_LOGAIN,
 #endif
@@ -535,6 +535,106 @@ static void test_maren(void) {
     check(area3(PC)->kelly_state == 27 && strstr(p->text, "They all signed something") && !spoken[0], "told aloud once: %s", spoken);
 }
 
+// Carlos has two quests, one of them from level 26, and talks of one at a time
+static void test_carlos(void) {
+    struct staffer_ppd *staff;
+    struct vault_ppd *vault;
+    struct page *p;
+    int flags, n;
+
+    setup(CDR_CARLOS);
+    vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+    staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+    vault->carlos_state = 0;
+    ch[PC].level = 25;
+    give(PC, IID_VAULT_RITUAL);
+    p = open_npc(PC);
+    check(!vault->carlos_state && staff->carlos_state == 5 && p->quest.qnr == 20, "below level 26 only the staff");
+    ch[PC].level = 26;
+    check(dlg_marker(PC, NPC, &flags) == DLG_MARK_HANDIN, "the scroll counts before he told of it");
+    p = open_npc(PC);
+    check(vault->carlos_state == 4 && staff->carlos_state == 5 && p->quest.qnr == 61 && strstr(p->text, "another mission") && strstr(p->text, "Rouven at the vault"), "then the ritual: %s", p->text);
+    check(quest_of(PC)[61].flags == QF_OPEN && dlg_marker(PC, NPC, &flags) == DLG_MARK_HANDIN, "the scroll can be handed in");
+    give(PC, IID_STAFF_DRAGONSTAFF);
+    p = open_npc(PC);
+    p = choose_label(PC, "Hand over the scroll");
+    check(quest_of(PC)[61].done == 1 && !has_item(PC, IID_VAULT_RITUAL) && has_item(PC, IID_STAFF_DRAGONSTAFF) && strstr(p->text, "emperor's name"), "scroll given: %s", p->text);
+    check(dlg_marker(PC, NPC, &flags) == DLG_MARK_HANDIN, "and now the staff");
+    open_npc(PC);
+    choose_label(PC, "Hand over the staff");
+    check(quest_of(PC)[20].done == 1 && !has_item(PC, IID_STAFF_DRAGONSTAFF), "staff given");
+    check(!questlog_can_reopen(PC, 61) && questlog_can_reopen(PC, 20), "the vault is for once");
+
+    // new to both: one briefing at a time, and the scroll goes before the second one
+    setup(CDR_CARLOS);
+    vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+    staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+    vault->carlos_state = 0;
+    p = open_npc(PC);
+    check(vault->carlos_state == 4 && !staff->carlos_state && p->quest.qnr == 61 && !strstr(p->text, "crypt"), "first the ritual: %s", p->text);
+    check(dlg_marker(PC, NPC, &flags) == DLG_MARK_QUEST, "he has more to tell");
+    give(PC, IID_VAULT_RITUAL);
+    p = open_npc(PC);
+    check(!staff->carlos_state && find_choice(p, "Hand over the scroll") >= 0, "the scroll first: %s", p->text);
+    destroy_item_byID(PC, IID_VAULT_RITUAL);
+    p = open_npc(PC);
+    check(staff->carlos_state == 5 && p->quest.qnr == 20 && strstr(p->text, "another mission"), "then the staff: %s", p->text);
+
+    // both told, only the staff is brought
+    setup(CDR_CARLOS);
+    vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+    staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+    vault->carlos_state = 4;
+    staff->carlos_state = 5;
+    quest_of(PC)[61].flags = quest_of(PC)[20].flags = QF_OPEN;
+    give(PC, IID_STAFF_DRAGONSTAFF);
+    check(dlg_marker(PC, NPC, &flags) == DLG_MARK_HANDIN, "marker for the staff");
+    open_npc(PC);
+    choose_label(PC, "Hand over the staff");
+    check(quest_of(PC)[20].done == 1 && !quest_of(PC)[61].done && vault->carlos_state == 4, "the staff alone");
+    p = open_npc(PC);
+    check(p->quest.qnr == 61, "the ritual is left");
+
+    // he went on with the staff aloud, and the player left in the middle of it: that window is no dead end
+    for (n = 1; n < 5; n++) {
+        setup(CDR_CARLOS);
+        vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+        staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+        vault->carlos_state = 4;
+        staff->carlos_state = n;
+        quest_of(PC)[61].flags = quest_of(PC)[20].flags = QF_OPEN;
+        give(PC, IID_VAULT_RITUAL);
+        p = open_npc(PC);
+        check(find_choice(p, "Hand over the scroll") >= 0 && staff->carlos_state == n, "%d lines of the staff heard, the scroll goes first: %s", n, p->text);
+        choose_label(PC, "Hand over the scroll");
+        check(quest_of(PC)[61].done == 1, "and is taken");
+        p = open_npc(PC);
+        check(staff->carlos_state == 5 && p->quest.qnr == 20 && strstr(p->text, "strange noise") && strstr(p->text, "below the crypt and find out"), "then he tells all of the staff: %s", p->text);
+
+        setup(CDR_CARLOS); // the same before the ritual was told, as somebody who came at level 25
+        vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+        staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+        vault->carlos_state = 0;
+        staff->carlos_state = n;
+        quest_of(PC)[20].flags = QF_OPEN;
+        p = open_npc(PC);
+        check(staff->carlos_state == 5 && !vault->carlos_state && p->quest.qnr == 20 && strstr(p->text, "strange noise") && strstr(p->text, "below the crypt and find out") && !strstr(p->text, "ritual"), "%d lines heard, the staff to its end: %s", n, p->text);
+        p = open_npc(PC);
+        check(vault->carlos_state == 4 && p->quest.qnr == 61, "then the ritual: %s", p->text);
+    }
+
+    // without a window: "repeat" starts neither quest again by mistake
+    setup(CDR_CARLOS);
+    vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+    staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+    vault->carlos_state = 0;
+    meet(PC);
+    check(vault->carlos_state == 4 && staff->carlos_state == 5, "he tells both (%d, %d)", vault->carlos_state, staff->carlos_state);
+    vault->carlos_state = 5;
+    for (n = 0; n < 2; n++) hear(PC, "repeat");
+    check(vault->carlos_state == 5 && staff->carlos_state < 6 && !quest_of(PC)[61].done, "repeat leaves what is done (%d, %d)", vault->carlos_state, staff->carlos_state);
+}
+
 static void test_aston(void) {
     struct page *p;
 
@@ -621,6 +721,7 @@ int main(void) {
     test_others();
 #else
     test_aston();
+    test_carlos();
     test_maren();
     test_smith();
 #endif

@@ -19,6 +19,15 @@
 // ----- more of the world -----
 
 static int kills;
+static int remembers; // Rouven has sent him to Carlos
+
+int mem_check_driver(int cn, int co, int nr) {
+    return remembers;
+}
+int mem_add_driver(int cn, int co, int nr) {
+    remembers = 1;
+    return 1;
+}
 
 void loot_on_ground(int cn) {
 }
@@ -109,6 +118,7 @@ static struct {
 #elif defined(AREA_below_aston2)
 #define AREA_NR 26
     {CDR_SMUGGLECOM, 11},
+    {CDR_ROUVEN, 13},
 #elif defined(AREA_bran_forest)
 #define AREA_NR 28
     {CDR_ARISTOCRAT, 8},
@@ -195,9 +205,93 @@ static void setup_id(int id, int flags) {
         dat->nr = id - DLG_NOMAD;
     }
     if (flags & F_NOGIVE) ch[NPC].flags |= CF_NOGIVE;
-    kills = 0;
+    kills = remembers = 0;
     check(dlg_id(NPC) == id, "id %d is %d", id, dlg_id(NPC));
 }
+
+static struct vault_ppd *vault(int cn) {
+    return set_data(cn, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+}
+
+#if defined(AREA_below_aston2)
+int it_driver(int nr, int in, int cn);
+
+static int count_item(int ID) {
+    int n, cnt = ch[PC].citem && it[ch[PC].citem].ID == ID;
+
+    for (n = 0; n < INVENTORYSIZE; n++) cnt += ch[PC].item[n] && it[ch[PC].item[n]].ID == ID;
+    return cnt;
+}
+
+static void search(int kind, int arg) {
+    int in = new_item(0);
+
+    it[in].drdata[0] = kind;
+    it[in].drdata[1] = arg;
+    it_driver(IDR_STAFFER, in, PC);
+}
+
+static void test_rouven(void) {
+    struct quest *quest;
+    struct vault_ppd *ppd;
+    struct page *p;
+    int exp;
+
+    // he sends everybody to Carlos first, and the vault gives nothing to those who have no quest (v3 did)
+    setup(CDR_ROUVEN);
+    remembers = 0;
+    quest = quest_of(PC);
+    ppd = vault(PC);
+    p = open_npc(PC);
+    check(strstr(p->text, "talk to Carlos first") && !ppd->rouven_state && !quest[62].flags, "Carlos first: %s", p->text);
+    search(4, 0);
+    search(5, 0);
+    search(5, 1);
+    search(5, 2);
+    check(!quest[62].done && !ppd->rouven_state && !count_item(IID_VAULT_JOURNAL) && !count_item(IID_VAULT_RITUAL), "nothing without a quest");
+
+    // the curse: seen at the skulls, paid at Rouven's
+    ppd->carlos_state = 4;
+    quest[61].flags = QF_OPEN;
+    exp = exp_paid;
+    p = open_npc(PC);
+    check(ppd->rouven_state == 5 && p->quest.qnr == 62 && quest[62].flags == QF_OPEN, "the curse: %s", p->text);
+    search(5, 1);
+    check(!count_item(IID_VAULT_JOURNAL), "no journal yet");
+    search(4, 0);
+    check(ppd->rouven_state == 6 && !quest[62].done, "skulls seen");
+    search(4, 0);
+    check(ppd->rouven_state == 6, "twice");
+    p = open_npc(PC);
+    check(quest[62].done == 1 && ppd->rouven_state == 10 && p->quest.qnr == 63 && strstr(p->text, "tax collectors"), "reported: %s", p->text);
+
+    // the journal: one at a time, again when it is lost
+    search(5, 0);
+    check(!count_item(IID_VAULT_JOURNAL), "an ordinary shelf");
+    search(5, 1);
+    search(5, 1);
+    check(count_item(IID_VAULT_JOURNAL) == 1, "%d journals", count_item(IID_VAULT_JOURNAL));
+    open_npc(PC);
+    p = choose_label(PC, "Hand over the journal");
+    check(quest[63].done == 1 && !count_item(IID_VAULT_JOURNAL) && ppd->rouven_state == 13 && strstr(p->text, "Take this key"), "the key: %s", p->text);
+    check(count_item(IID_VAULT_KEY1) == 1, "%d keys", count_item(IID_VAULT_KEY1));
+    search(5, 1);
+    check(!count_item(IID_VAULT_JOURNAL), "no second journal");
+    hear(PC, "repeat");
+    meet(PC);
+    check(count_item(IID_VAULT_KEY1) == 1 && ppd->rouven_state == 13, "no second key");
+    destroy_item_byID(PC, IID_VAULT_KEY1);
+    hear(PC, "repeat");
+    meet(PC);
+    check(count_item(IID_VAULT_KEY1) == 1 && quest[62].done == 1 && quest[63].done == 1, "a lost key is replaced");
+
+    // the scroll is for Carlos
+    search(5, 2);
+    search(5, 2);
+    check(count_item(IID_VAULT_RITUAL) == 1, "%d scrolls", count_item(IID_VAULT_RITUAL));
+    check(!questlog_can_reopen(PC, 62) && !questlog_can_reopen(PC, 63) && exp_paid >= exp, "once");
+}
+#endif
 
 static int state_of(int id) {
     return *dlg_state(PC, id);
@@ -256,6 +350,7 @@ static void prepare(int nr, int state, int variant) {
         arkhata(PC)->trainer_state = 1;
         nomads(PC)->tribe_member = TM_TRIBE1;
         nomads(PC)->nomad_state[1] = 9;
+        vault(PC)->carlos_state = 4;
     }
     if (variant & V_READY) {
         caligar(PC)->watch_flag = 7;
@@ -619,6 +714,7 @@ static void test_area(void) {
     check(quest_of(PC)[35].flags == QF_OPEN && p->quest.qnr == 35, "again");
     check(!questlog_can_reopen(PC, 37), "one of a series");
     clue(CDR_SMUGGLECOM, 0, 10, "went to Brannington");
+    test_rouven();
 #endif
 
 #ifdef AREA_brannington

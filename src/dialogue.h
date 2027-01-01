@@ -46,7 +46,10 @@
 // several people share one.
 #define DLG_NOMAD 10000 // + their number, CDR_NOMAD
 #define DLG_MONK 10100 // + 1 Gregor, 2 Johan, 3 Johnatan, 4 Tracy, CDR_ARKHATAMONK
+#define DLG_RITUAL 10200 // Carlos when it is about the Imperial Vault, CDR_CARLOS is he about the staff
 int dlg_id(int npc);
+// The same, but for somebody with two quests at a time the one he talks about with cn now.
+int dlg_topic(int cn, int npc);
 
 struct dlg_quest {
     int driver; // of the NPC, see dlg_id()
@@ -122,6 +125,7 @@ void dialogue_send_markers(int nr);
 // For the drivers: is NPC cn being played for player co right now? Then the
 // pauses between lines and "busy with someone else" don't apply.
 int dlg_talking(int cn, int co);
+int dlg_subject(int cn, int npc); // dlg_topic(), but while a window plays the one it opened with: telling a quest again sets its state back
 // For talk.c: cn says something. Returns 1 if it stays in the window.
 int dlg_capture(int cn, const char *text);
 // For talk.c: cn gets a system message.
