@@ -11,7 +11,8 @@ Which teams win a clan spawner, and with which builds? Two teams of up to 8 figh
 | How good is a team that must have 1, 2 or 4 pure fire mages, freezers, ...? | `teams.py styles FILE --counts 1,2 --minutes 5 --only "mage fire"` |
 | Do two searches agree? Does a team also win in another room or with potions? | `teams.py cross A B --room 48 --set potions=10` |
 | How much depends on how they play? | `teams.py roles FILE` |
-| Planned skills | `--set bolt=1 resist=96 banner=40` on any of these; the names are `GRULES` in `group.py` |
+| And with the class picks (`docs/classes.md`)? | `--set class_skills=1` on any of these: everybody chooses 2 of 4 class skills, and Frostbolt, the 4 seconds of resistance after a stun or Freeze, the new Heal, Whirlwind, Charge and Battle Standard work by the numbers in `src/classskill.h` |
+| Other rules | `--set name=value`, the names are `RULES` in `engine.py` and `GRULES` in `group.py` |
 
 ## The rules of a clan spawner (3.5)
 - 29 spawners in `zones/30/wr_spawner.map`, each a room of 29 x 29 tiles with one pedestal, 2 to 7 doors and a recall item. Level limits 5 to 200 (`zones/generic/clan.itm`, max_level on the doors; `src/clanmaster.c:893` on the pedestal; `src/base.c:985` on the door).
@@ -28,6 +29,7 @@ Which teams win a clan spawner, and with which builds? Two teams of up to 8 figh
 - `group.c` uses `fight.c`'s formulas and adds walls, line of sight as in `src/los.c`, Warcry's way of finding its victims as in `src/path.c` (both compared with the C code by `tests/unit/group_map_test.c`), path finding, people in each other's way, fireballs that stop at friends and pillars, spells on several targets, healing friends and the jewel.
 - Half of the fights start with both teams on their way (equally far from the pedestal), a quarter with either team already holding it and the other at a door. A team wins by taking the jewel or by being the last alive. After 4 minutes the lock opens (really 15 to 45), after 7 the fight is a draw.
 - Orders per member: a role in two versions (front: goes for his man, dist says how close; guard: stays near the pedestal; sniper: finds a tile with the pedestal in the line of fire, or hunts from afar; diver: goes into them, or in, casts and out again; back: behind his friends, heals if he can), whom he goes for (nearest, weakest, whoever is at the pedestal, the healer), when he hides to rest, who carries, and when he goes for the pedestal. The search changes these like it changes the builds.
+- With `class_skills=1`, `styles` asks the same of each pair of class picks. In a Seyan'Du's four picks there are two of each side.
 - Pure fire (freeze, ...) means: casts nothing else, and the skill is within 15% of the highest there is at the level.
 
 ## What is simplified
