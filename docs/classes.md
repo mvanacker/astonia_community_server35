@@ -27,6 +27,32 @@ Everything else (weapon skills, Attack, Parry, Immunity, Tactics, Magic Shield, 
 
 `/classpicks on` and `/classpicks off`, for gods, switch only the area server they stand in and only until it stops. They are for tests; characters that go between areas with different switches are refitted at every border.
 
+## How balls and bolts fly
+
+Lightning balls and Frostbolts of players, since January 2027 (`shot_ends()` in `src/effect.c`, `tests/unit/piercing_test.c`):
+
+- **Monsters don't stop them**, demon lords included. A ball strikes those within 3 tiles all along its 15 tiles, a bolt hits everybody it flies over once and flies its whole 10 tiles. Whoever stands in front of somebody else takes nothing from it.
+- **Opponents do**, and in an arena or a clan area every player does, so one can stand in front of another. Elsewhere companions and bystanders don't.
+- **Walls and closed doors do.** So do two walls that meet at a corner, for a shot that would pass exactly between them. One wall beside such a shot doesn't.
+- **All directions are alike.** Straight left and right on the screen are diagonals of the map, which used to cross a tile beside the line first, so that an opponent there stopped the shot; straight up and down did not.
+- **What monsters throw** flies as in 3.5 and ends at the first character, or demon casters would hit players over the heads of those in front. Fireballs are as they were, for everybody.
+
+What a cast does to a whole group in dense pentagrams, in points for each mana: a mage with typical gear and his best skill against demons of his level, who stand still, everything aimed as well as possible. Each cast takes about 1.3 seconds (Fire Ring 1.6), but a Flash works for nearly 6 and only one burns at a time. Damage beyond a demon's life is counted too. Real places are the earth pentagrams, filled with groups as they come.
+
+| Level | Where | Ball | Frostbolt | Fireball | Flash | Fire Ring |
+|---|---|---|---|---|---|---|
+| 50 | one demon, 6 tiles away | 2.7 | 0.9 | 1.9 | - | - |
+| 50 | three, 6 tiles away | 6.7 | 2.3 | 5.5 | - | - |
+| 50 | eight, 6 tiles away | 9.6 | 5.4 | 10.7 | - | - |
+| 50 | one beside him | 1.5 | 0.9 | - | 6.6 | 1.9 |
+| 50 | three around him | 3.3 | 2.2 | - | 15.8 | 5.6 |
+| 50 | eight around him | 3.8 | 4.6 | - | 18.4 | 14.9 |
+| 100 | three, 6 tiles away | 3.8 | 1.3 | 6.0 | - | - |
+| 100 | eight around him | 2.2 | 2.6 | - | 10.4 | 16.4 |
+| 50 | real places, groups at rest | 7.8 (4.2 before) | 3.0 (2.3) | 4.6 | - | - |
+
+A Frostbolt typically reaches 3 to 5 demons at rest (2 hit, the rest chilled) and 6 to 10 when they are around the mage (2 or 3 hit).
+
 ## The new skills
 
 All numbers are in `src/classskill.h` and `src/classskill.c`. "Power" is two thirds of the skill and one third of the weapon skill, so a warrior who trains his weapon fights better with them.
@@ -36,7 +62,7 @@ All numbers are in `src/classskill.h` and `src/classskill.c`. "Power" is two thi
 | Whirlwind | `/whirlwind` | 12 endurance. Spins 2 times, once more for every 45 power, 6 at most; each spin takes as long as a blow and may hit everybody within 2 tiles, with offense from the weapon skill and Whirlwind. A hit does 100% of a blow, 1% more for every 4 power, 150% at most. He cannot walk meanwhile |
 | Charge | `/charge` | 10 endurance, every 8 seconds, up to 7 tiles. He runs to a free tile beside the target and always hits: 150% of a blow, 1% more for every 2 power, 250% at most. Stuns for 2 seconds as a Warcry of this power would |
 | Battle Standard | `/standard` | 15 endurance, every 30 seconds, stands for 20. Everybody of his within 3 tiles gets 5 points, and 15% of the power, on Parry, Immunity and Magic Shield. It has 20 hit points and half the power |
-| Frostbolt | `/frostbolt` | Part of Freeze. 6 mana, 10 tiles, hits the first one in its way, and walls stop it; shares the one second pause with the fireball. 45% of a fireball's damage, up to 70% on somebody frozen. **Aura:** everybody it passes within 2 tiles, in sight and not spared as a friend, gets half of that damage and one step of the slow, once a bolt and never besides the hit itself. Each hit slows by a fifth of a Freeze, three hits at most, gone 4 seconds after the last. All freezers together fill the same three. Of Frostbolt, Freeze and Warcry only the strongest slow counts |
+| Frostbolt | `/frostbolt` | Part of Freeze. 6 mana, 10 tiles, hits every monster in its way once and ends at walls and opponents (see "How balls and bolts fly"); shares the one second pause with the fireball. 45% of a fireball's damage, up to 70% on somebody frozen. **Aura:** everybody it passes within 2 tiles, in sight and not spared as a friend, gets half of that damage and one step of the slow, once a bolt and never besides the hit itself. Each hit slows by a fifth of a Freeze, three hits at most, gone 4 seconds after the last. All freezers together fill the same three. Of Frostbolt, Freeze and Warcry only the strongest slow counts |
 | Heal | as before | Half the skill in points over 8 seconds, for 1 mana each on another player and 2 on oneself. Health first, what is left goes into Magic Shield. Works beside a potion; a second Heal only replaces a weaker one. Monsters heal as in 3.5 |
 
 Resistance: from the moment a Freeze, a Warcry or a Charge stuns somebody until 4 seconds after its end, no other one does. Their damage still counts. It holds for players and monsters. A Frostbolt is no stun: it always works.
