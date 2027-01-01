@@ -58,6 +58,14 @@ int hardcore_may_join(unsigned long long flags, int level, const struct hardcore
     return HC_MAY;
 }
 
+// Leaving must never be a way out of a death that is coming.
+int hardcore_may_leave(int in_combat, int on_blue) {
+    if (in_combat) return HC_FIGHT;
+    if (!on_blue) return HC_PLACE;
+
+    return HC_MAY;
+}
+
 int hardcore_answer(struct hardcore_ask *a, const char *word, int now) {
     int want = 0;
 

@@ -13,8 +13,10 @@ Numbers and rules: `src/hardcore.h`, `src/hardcore.c`. Command and texts: `src/h
 | Who may choose | a character below level 5 who never was hardcore. A Seyan'Du starts over at level 1, but isn't new and can't choose it; who was hardcore before stays it |
 | How he hears of it | one line at login until his first experience; `/hardcore` explains it |
 | Choosing | `/hardcore join`, `/hardcore yes`, `/hardcore sure`. The first answer says what a death costs in hours at 25, 50, 75 and 100, and that nobody gives anything back. Saves he had are gone |
-| Leaving | `/hardcore leave`, `/hardcore yes`, `/hardcore sure`, at any time but not while dying. The bonus and the mark are gone, experience stays as it is, the next level brings a save |
+| Leaving | `/hardcore leave`, `/hardcore yes`, `/hardcore sure`, only out of combat and on a blue square. The bonus and the mark are gone, experience stays as it is, the next level brings a save |
 | Coming back | never |
+
+Leaving is never a way out of a fight. "Out of combat" is the rule for regeneration while moving (`regen_is_free()`, `src/regen.h`): a few seconds without a blow or spell, and nothing after him, whether it sees him or not; poison counts as combat too. It is checked at the first question and again at the last word, and he reads why it is refused.
 
 Each question has its own word as the answer and waits 60 seconds, so sending the same line again never does it. Level 5 was taken instead of "the first quest": it is one number everybody sees, and the first quests are done within minutes.
 
@@ -88,5 +90,12 @@ The mark is bit 53 of the character's flags, as in Astonia 3 (`CF_HARDCORE`), un
 - Level 5, a command instead of an NPC, and the Seyan'Du rule.
 - The cheaper second death is scaled with the hardcore loss. Measured with the normal loss it would cost a tenth of the first.
 - One point of exp as the floor. Hardcore at 10 to 14 loses everything he has, which is half an hour there.
+
+## Open
+
+The lead's defaults, until the user says otherwise:
+
+- Choosing stays a typed command below level 5. James in Cameron, who offered it in Astonia 3, can do so later.
+- A death after a shutdown was announced costs the full 25 times: there is time to log out.
+- Losing all experience at levels 10 to 14 is fine.
 - No +7 on skill limits, which Astonia 3 gave.
-- Leaving is possible in the middle of a fight, before the blow that kills. It costs him the mark for good, but it does save him the loss.

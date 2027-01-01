@@ -107,6 +107,13 @@ static void choose(void) {
     expect("the switch", 1, hardcore_may_join(CF_PLAYER | CF_MAGE, 1, &fresh), HC_OFF);
 }
 
+static void leaving(void) {
+    expect("calm, on a blue square", 0, hardcore_may_leave(0, 1), HC_MAY);
+    expect("in combat on a blue square", 0, hardcore_may_leave(1, 1), HC_FIGHT);
+    expect("calm elsewhere", 0, hardcore_may_leave(0, 0), HC_PLACE);
+    expect("in combat elsewhere", 0, hardcore_may_leave(1, 0), HC_FIGHT);
+}
+
 static void questions(void) {
     struct hardcore_ask a = {0};
 
@@ -141,6 +148,7 @@ int main(void) {
     kills();
     who();
     choose();
+    leaving();
     questions();
     printf("hardcore: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

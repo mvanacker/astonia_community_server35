@@ -2475,12 +2475,15 @@ def hardcore():
     ask(g, "/exp Hardtest 6250000", "Gave Hardtest", "level 50 for him")
     check(h.wait_for(lambda: h.exp >= 6250000 and any("get no saves" in t for t in h.text), 10), "new levels bring no saves (exp %s)" % h.exp)
     invisible(g, True)
-    had, end = h.exp, time.time() + 90
+    had, end, refused = h.exp, time.time() + 90, False
     died = lambda: any("Thou died" in t for t in h.text)
     while not died() and time.time() < end:
         g.say("/goto 151 60")  # the Mad Knights
         g.pump(1.0)
         g.say("/summon Hardtest")
+        if not refused:
+            h.say("/hardcore leave")
+            refused = h.wait_for(lambda: any("blue square" in t for t in h.text), 3)
         stay = time.time() + 20
         while not died() and time.time() < stay:
             g.pump(0.1)
@@ -2488,6 +2491,15 @@ def hardcore():
             h.pump(0.1)
     if check(died(), "dies among the Mad Knights (%r)" % h.text[-3:]):
         check(h.wait_for(lambda: h.exp == had - 500000, 10), "which costs 25 times as much as usual (%d -> %d)" % (had, h.exp))
+    check(refused and not any("/hardcore yes" in t for t in h.text), "can't leave hardcore among them, and is told where he can")
+    h.text.clear()
+    end, calm = time.time() + 30, False
+    while not calm and time.time() < end:  # the fight is over a few seconds after the last blow
+        h.say("/hardcore leave")
+        calm = h.wait_for(lambda: any("/hardcore yes" in t for t in h.text), 2)
+    check(calm, "on the blue square where he wakes he can, once the fight is over (%r)" % h.text[-3:])
+    ask(h, "/hardcore yes", "/hardcore sure", "asked twice again")
+    ask(h, "/hardcore sure", "Thou art a normal character now", "leaves for good")
     logout(h)
     invisible(g, False)
     ask(g, "/hardcore switch off", "Hardcore characters are off in area 1", "switched off again")

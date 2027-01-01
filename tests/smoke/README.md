@@ -36,7 +36,7 @@ Regeneration out of combat (`src/regen.h`): Godtest walks up and down in Cameron
 
 A death that costs experience (`death()`): Godtest, without a save and with few hitpoints, dies in the fire pentagrams. His loss must be the one in the `deathloss` line of the telemetry. `run.sh` checks the `saves` lines: no player in the game went longer than 2 minutes without a save, and no save was refused (`saverefused`).
 
-Hardcore characters (`hardcore()`, docs/hardcore.md): Godtest switches them on in Cameron, the new character Hardtest chooses it, answers both questions, is still one after a new login, and at level 50 loses 500,000 exp to the Mad Knights.
+Hardcore characters (`hardcore()`, docs/hardcore.md): Godtest switches them on in Cameron, the new character Hardtest chooses it, answers both questions, is still one after a new login, and at level 50 loses 500,000 exp to the Mad Knights. Among them he is refused to stop being hardcore; on the blue square where he wakes he can.
 
 A lost connection (`lose_connection()`, `come_back()`): Othertest's drops away from a blue square. He is saved at once, then in turn while nobody is connected, and a few tests later he comes back to where he was.
 

@@ -3,7 +3,8 @@
  *
  * Hardcore characters (Astonia 4): a death costs many times the normal loss,
  * there are no saves, and kills give more exp. Chosen with /hardcore by a new
- * character; leaving is possible at any time, coming back never.
+ * character; leaving is possible out of combat on a blue square, coming back
+ * never.
  *
  * Everything is behind one switch, hardcore in the config, off by default:
  * then nobody can choose it, and a character who has the mark is treated like
@@ -52,7 +53,9 @@ enum {
     HC_IS, // is one already
     HC_LEFT, // was one
     HC_SEYAN, // started over as a Seyan'Du: level 1, but not a new character
-    HC_TOO_HIGH
+    HC_TOO_HIGH,
+    HC_FIGHT, // leaving: he is in combat
+    HC_PLACE // leaving: not on a blue square
 };
 
 extern int hardcore_on; // the switch
@@ -61,6 +64,7 @@ int is_hardcore(int cn); // has the mark, and the switch is on
 int hardcore_loss(int level, int exp, int exp_used); // what a death costs him
 int hardcore_exp(int val); // what a kill worth val gives him
 int hardcore_may_join(unsigned long long flags, int level, const struct hardcore_ppd *p); // HC_MAY or why not
+int hardcore_may_leave(int in_combat, int on_blue); // HC_MAY or why not
 int hardcore_answer(struct hardcore_ask *a, const char *word, int now); // word: join, leave, yes, sure
 
 // for everybody, hardcore or not

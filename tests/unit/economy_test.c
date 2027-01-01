@@ -42,6 +42,7 @@
 #include "notify.h"
 #include "path.h"
 #include "player.h"
+#include "regen.h"
 #include "save.h"
 #include "sector.h"
 #include "store.h"
@@ -722,9 +723,33 @@ static void hardcore_life(void) {
     check(was_told("Player (5, hardcore)") && was_told("Player (20)"), "and in /who");
 
     told_cnt = 0;
+    ticker += REGEN_TIME_PVP + 1;
+    command(cn, "/hardcore leave");
+    check(was_told("only on a blue square") && !was_told("/hardcore yes"), "leaving: not just anywhere");
+
+    told_cnt = 0;
+    map[30 + 30 * MAXMAP].flags |= MF_RESTAREA;
     command(cn, "/hardcore leave");
     command(cn, "/hardcore yes");
-    check(is_hardcore(cn), "asked twice here, too");
+    check(is_hardcore(cn) && was_told("/hardcore sure"), "asked twice here, too");
+    told_cnt = 0;
+    regen_chase(co, cn); // somebody comes after him, without a blow
+    command(cn, "/hardcore sure");
+    check(is_hardcore(cn) && was_told("in combat"), "not with something after him, though he was asked before");
+    command(cn, "/hardcore sure");
+    check(is_hardcore(cn), "and he has to be asked again");
+    ticker += REGEN_TIME;
+    told_cnt = 0;
+    command(cn, "/hardcore leave");
+    check(was_told("in combat"), "nor in the seconds after");
+    ticker += 2;
+    regen_fight(0, cn);
+    told_cnt = 0;
+    command(cn, "/hardcore leave");
+    check(was_told("in combat"), "poison counts, too");
+    ticker += REGEN_TIME + 1;
+    command(cn, "/hardcore leave");
+    command(cn, "/hardcore yes");
     command(cn, "/hardcore sure");
     check(!is_hardcore(cn) && was_told("what=leave"), "he left");
     ch[cn].level = 1;

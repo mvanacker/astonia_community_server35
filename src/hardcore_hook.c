@@ -14,6 +14,7 @@
 #include "drdata.h"
 #include "log.h"
 #include "player.h"
+#include "regen.h"
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
@@ -51,6 +52,10 @@ static const char *why_not(int reason) {
         return "Thou gavest up being hardcore. There is no way back.";
     case HC_SEYAN:
         return "Only a new character can become hardcore, not one who started over as a Seyan'Du.";
+    case HC_FIGHT:
+        return "Thou canst not stop being hardcore in combat, or while something is after thee. Go to a blue square and wait a few seconds.";
+    case HC_PLACE:
+        return "Thou canst stop being hardcore only on a blue square.";
     default:
         return "Only a new character below level 5 can become hardcore.";
     }
@@ -73,6 +78,11 @@ static void join(int cn, struct hardcore_ppd *p) {
     ch[cn].saves = 0;
     p->since = realtime;
     log_char(cn, LOG_SYSTEM, 0, "\260c3Thou art a hardcore character now. Take care.");
+}
+
+// the same combat as for regeneration: a monster still looking for him counts
+static int may_leave(int cn) {
+    return hardcore_may_leave(!regen_is_free(cn), (map[ch[cn].x + ch[cn].y * MAXMAP].flags & MF_RESTAREA) != 0);
 }
 
 static void leave(int cn, struct hardcore_ppd *p) {
@@ -129,6 +139,7 @@ int hardcore_command(int cn, char *ptr) {
             log_char(cn, LOG_SYSTEM, 0, "Thou art not a hardcore character.");
             return 1;
         }
+        if ((may = may_leave(cn)) != HC_MAY) break;
         log_char(cn, LOG_SYSTEM, 0, "\260c3A normal character loses the mark and the %d%% more experience, and can never be hardcore again. What was lost stays lost. Is that what thou wantest? Type /hardcore yes", HARDCORE_KILL_EXP);
         return 1;
     case HC_ASK2:
@@ -143,6 +154,7 @@ int hardcore_command(int cn, char *ptr) {
             join(cn, p);
         } else {
             if (!hardcore) return 1;
+            if ((may = may_leave(cn)) != HC_MAY) break; // things may have changed since he was asked
             leave(cn, p);
         }
         reset_name(cn);
