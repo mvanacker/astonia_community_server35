@@ -64,10 +64,10 @@ extern int used_chars, maxchars; // create.c, server.c
 #define WAKE_CLOSE 6 // or so near, behind a wall or not
 #define SLEEP_TILES 16 // and put away when nobody has been nearer for SLEEP_TIME, if they are unhurt
 #define SLEEP_TIME (TICKS * 20)
-#define ASK_TIME (TICKS * 15) // a shrine that would pay less than everything wants to be touched twice
 #define GEAR_RUNS 6 // the boss leaves an item of any slot once in so many runs, and always the first time
-#define RARE_TIME 240 // seconds longer, when a rare shrine is still unused
+#define RARE_TIME 240 // seconds longer, when a rare shrine is still unused, or somebody went to get an orb
 #define GATE_BESIDE 6 // the gate stands at most so many tiles from its place
+#define NO_MARK 255 // it[].drdata[2] of the sealed door, others have the number of their mark there
 #define LAID 64 // things put down in a dungeon whose owner is remembered
 
 struct member {
@@ -78,15 +78,14 @@ struct member {
     int ever, left; // was inside at all; ticker when he left
     int x, y; // where he looked around last
     int slain; // monsters that died while he was inside
-    int own_exp; // what he had for them himself
     int credited, shared; // the boss is dead and he has seen it, and at how many percent he was paid for it last
     int is_first, first, first_points; // the reward for the first time is his: all of it, exp and military points
     int first_paid; // percent of it
-    unsigned int taken, passed; // marks, a bit each: used; not for him, don't wait
-    int ask, asked; // the mark he was asked about, and when
+    int boss_paid; // exp of a run he had from the boss so far
+    unsigned int taken, passed, later; // marks, a bit each: used; not for him, don't wait; he had no orb, don't wait long
     int sent_tick;
     unsigned long long sent[DUN_SIZE]; // tiles his client knows
-    unsigned char marks[400], state[16];
+    unsigned char marks[400], state[DUNMSG_STATE];
     int marks_len, state_len;
 };
 
@@ -99,10 +98,11 @@ struct dungeon {
     int members;
     struct member m[PARTY_MAX];
     unsigned long long known[DUN_SIZE]; // explored
-    int revealed; // the shrine of experience was found
+    int open, seal; // the boss's door is open; the item that closes it
     unsigned short dead[DUN_PACKS]; // a bit for each monster
     int cn[DUN_PACKS][DUN_PACK_SIZE], serial[DUN_PACKS][DUN_PACK_SIZE];
     int near[DUN_PACKS]; // ticker when a player was last near them
+    int lacks[DUN_PACKS]; // since when one of them can't be made, 0: all there
     int boss, boss_serial;
     int slain;
     int item[DUN_MARKS];
@@ -181,8 +181,6 @@ static int known(const struct dungeon *d, int x, int y) { return d->known[y] >> 
 
 static const char *mark_name(const struct dungeon *d, int n) {
     switch (d->l.mark[n].what) {
-    case DUNM_EXP:
-        return "Shrine of Experience";
     case DUNM_MILITARY:
         return "Shrine of the Army";
     case DUNM_ORB:
@@ -200,19 +198,26 @@ static const char *mark_name(const struct dungeon *d, int n) {
     }
 }
 
-static int is_shrine(int what) { return what >= DUNM_EXP && what <= DUNM_OLD; }
+static int is_shrine(int what) { return what >= DUNM_MILITARY && what <= DUNM_OLD; }
 
-static int waits_for(const struct dungeon *d, const struct member *m, int rare) { // shrines he has not used yet
+static int percent_of(const struct dungeon *d, const struct member *m) { return dun_percent(m->slain, total(d)); }
+
+static int is_rare(int what) { return what == DUNM_WELD || what == DUNM_OLD; }
+
+// Is there something in the shrine for who has done so much of it? The rare ones don't work by halves.
+static int has_part(int what, int per) { return per >= (is_rare(what) ? DUN_FIRST_SHARE : 1); }
+
+static int waits_for(const struct dungeon *d, const struct member *m, int soon) { // is there a shrine he has not used yet? soon: those that don't wait long
     int n, cnt = 0;
 
     for (n = 0; n < d->l.marks; n++) {
-        if (!is_shrine(d->l.mark[n].what) || ((m->taken | m->passed) >> n & 1)) continue;
-        if ((d->l.mark[n].what >= DUNM_WELD) == rare) cnt++;
+        int what = d->l.mark[n].what;
+
+        if (!is_shrine(what) || !d->item[n] || ((m->taken | m->passed) >> n & 1) || !has_part(what, percent_of(d, m))) continue;
+        if ((is_rare(what) || (m->later >> n & 1)) == soon) cnt++;
     }
     return cnt;
 }
-
-static int percent_of(const struct dungeon *d, const struct member *m) { return dun_percent(m->slain, total(d)); }
 
 static void send_tiles(struct dungeon *d, struct member *m) {
     unsigned char b[DUNMSG_MAX * 2];
@@ -234,8 +239,8 @@ static void send_rest(struct dungeon *d, struct member *m, int again) {
     for (n = 0; n < d->l.marks; n++) {
         int what = d->l.mark[n].what, seen = what == DUNM_EXIT || known(d, d->l.mark[n].x, d->l.mark[n].y);
 
-        if (what == DUNM_GATE && !d->state) continue;
-        if (!seen && !(d->revealed && is_shrine(what))) continue;
+        // where the shrine is nobody hears before the boss is dead, and where he is when his door opens
+        if (what == DUNM_GATE || is_shrine(what) ? !d->state || !d->item[n] : !seen && !(what == DUNM_BOSS && d->open)) continue;
         s[cnt].id = n;
         s[cnt].x = d->l.mark[n].x;
         s[cnt].y = d->l.mark[n].y;
@@ -251,9 +256,9 @@ static void send_rest(struct dungeon *d, struct member *m, int again) {
     }
 
     n = d->closes ? max(0, (d->closes - ticker) / TICKS) : -1;
-    len = dun_msg_state(b, d->state, d->slain, total(d), percent_of(d, m), n, waits_for(d, m, 0) + waits_for(d, m, 1));
+    len = dun_msg_state(b, d->state, d->slain, total(d), percent_of(d, m), n, waits_for(d, m, 0) + waits_for(d, m, 1), d->open);
     // the seconds are the client's to count, and sent every ten of them only
-    if (again || memcmp(b, m->state, 7) || b[9] != m->state[9] || (n < 0) != (m->state[7] == 255 && m->state[8] == 255) || (n >= 0 && abs(n - (m->state[7] | m->state[8] << 8)) >= 10)) {
+    if (again || memcmp(b, m->state, 7) || memcmp(b + 9, m->state + 9, DUNMSG_STATE - 9) || (n < 0) != (m->state[7] == 255 && m->state[8] == 255) || (n >= 0 && abs(n - (m->state[7] | m->state[8] << 8)) >= 10)) {
         send(m->cn, b, len);
         memcpy(m->state, b, len);
     }
@@ -336,7 +341,7 @@ static int put_item(struct dungeon *d, int n, const char *name, int sprite) {
 static void build(struct dungeon *d) {
     static const struct {
         int sprite, light;
-    } look[] = {{0, 0}, {59391, 60}, {59396, 40}, {59394, 40}, {59402, 80}, {0, 40}, {0, 0}, {0, 0}};
+    } look[] = {{0, 0}, {0, 0}, {59396, 40}, {59394, 40}, {59402, 80}, {0, 40}, {0, 0}, {0, 0}};
     const struct dun_type *t = dun_type + d->l.type;
     int x, y, x0 = edge_x(d->slot), y0 = edge_y(d->slot), n, in, what;
 
@@ -352,6 +357,16 @@ static void build(struct dungeon *d) {
         if (what == DUNM_EXIT) put_item(d, n, "dungeon_exit", 0);
         else if (is_shrine(what)) put_item(d, n, "dungeon_shrine", what == DUNM_OLD ? d->old->sprite : look[what].sprite);
     }
+    x = x0 + d->l.seal_x;
+    y = y0 + d->l.seal_y;
+    if (!(in = create_item("dungeon_seal")) || !set_item_map(in, x, y)) {
+        elog("dungeon %u: the boss's door stands open", d->number); // he is not there before it should be
+        if (in) destroy_item(in);
+    } else {
+        it[in].drdata[2] = NO_MARK;
+        d->seal = in;
+    }
+    d->l.tile[d->l.seal_y][d->l.seal_x] = DUN_DOOR;
     for (n = 0; n < d->l.decos; n++) {
         x = x0 + d->l.deco[n].x;
         y = y0 + d->l.deco[n].y;
@@ -383,6 +398,25 @@ static int wakes(int cn, int x, int y) { // a monster at this place of the map
     return dist <= WAKE_CLOSE || (dist <= WAKE_TILES && los_can_see(cn, ch[cn].x, ch[cn].y, x, y, DISTMAX));
 }
 
+// Those of a group who live and aren't on the map. 0: one of them has no place at the moment.
+static int make_pack(struct dungeon *d, int n) {
+    const struct dun_pack *p = d->l.pack + n;
+    int k, cn, all = 1;
+
+    for (k = 0; k < p->cnt; k++) {
+        if ((d->dead[n] >> k & 1) || lives(d->cn[n][k], d->serial[n][k])) continue;
+        d->cn[n][k] = 0;
+        if (!(cn = dungeon_mob_create(d->l.type, p->m[k].kind, d->depth, d->members, edge_x(d->slot) + p->m[k].x, edge_y(d->slot) + p->m[k].y))) {
+            all = 0;
+            continue;
+        }
+        note(cn, d, n, k);
+        d->cn[n][k] = cn;
+        d->serial[n][k] = ch[cn].serial;
+    }
+    return all;
+}
+
 static void wake(struct dungeon *d, int who) { // he has moved
     int n, k, cn, x0 = edge_x(d->slot), y0 = edge_y(d->slot), x = ch[who].x - x0, y = ch[who].y - y0;
 
@@ -392,24 +426,11 @@ static void wake(struct dungeon *d, int who) { // he has moved
 
         for (k = 0; k < p->cnt && !near; k++) near = d->near[n] ? max(abs(p->m[k].x - x), abs(p->m[k].y - y)) <= SLEEP_TILES : wakes(who, x0 + p->m[k].x, y0 + p->m[k].y);
         if (!near) continue;
-        if (d->near[n]) {
-            d->near[n] = ticker;
-            continue;
-        }
+        if (!d->near[n]) make_pack(d, n); // who is missing: mend_packs()
         d->near[n] = ticker;
-        for (k = 0; k < p->cnt; k++) {
-            if (d->dead[n] >> k & 1) continue;
-            if (!(cn = dungeon_mob_create(d->l.type, p->m[k].kind, d->depth, d->members, x0 + p->m[k].x, y0 + p->m[k].y))) {
-                elog("dungeon %u: no monster %d of group %d", d->number, k, n);
-                d->near[n] = 0; // again with the next step
-                continue;
-            }
-            note(cn, d, n, k);
-            d->cn[n][k] = cn;
-            d->serial[n][k] = ch[cn].serial;
-        }
     }
-    if (!d->state && !lives(d->boss, d->boss_serial) && wakes(who, x0 + d->l.mark[1].x, y0 + d->l.mark[1].y)) {
+    // behind his door there is nobody until it opens: nothing to hit, to lure or to cast at
+    if (d->open && !d->state && !lives(d->boss, d->boss_serial) && wakes(who, x0 + d->l.mark[1].x, y0 + d->l.mark[1].y)) {
         if ((cn = dungeon_mob_create(d->l.type, DUNK_BOSS, d->depth, d->members, x0 + d->l.mark[1].x, y0 + d->l.mark[1].y))) {
             note(cn, d, 0, 0);
             d->boss = cn;
@@ -437,14 +458,67 @@ static void sleep_again(struct dungeon *d) {
     }
 }
 
-// A monster that got lost (a god removed it, or it was never made) must not keep the pay below 100 percent.
-static void count_lost(struct dungeon *d) {
-    int n, k;
+// ---- the boss's door ----
+
+static void open_door(struct dungeon *d) {
+    int n, x = d->l.seal_x, y = d->l.seal_y;
+    char text[120];
+
+    if (d->open) return;
+    d->open = 1;
+    if (d->seal) {
+        remove_item_map(d->seal);
+        destroy_item(d->seal);
+        d->seal = 0;
+    }
+    d->l.tile[y][x] = DUN_FLOOR;
+    for (n = 0; n < d->members; n++) d->m[n].sent[y] &= ~(1ull << x); // who has seen it closed hears that it is open
+    x += edge_x(d->slot);
+    y += edge_y(d->slot);
+    reset_los(x, y);
+    sound_area(x, y, 3);
+    snprintf(text, sizeof(text), "The seal breaks! The door to the %s is open.", dun_type[d->l.type].boss_name);
+    tell_all(d, text);
+    tel("dungeon", "what=door nr=%u secs=%d slain=%d of=%d", d->number, (ticker - d->opened) / TICKS, d->slain, total(d));
+}
+
+static void count(struct dungeon *d, int pack, int nr) { // one is dead
+    int n;
+
+    if (pack >= 0) d->dead[pack] |= 1 << nr;
+    d->slain++;
+    for (n = 0; n < d->members; n++)
+        if (d->m[n].cn) d->m[n].slain++;
+    if (d->slain >= dun_need(d->l.monsters)) open_door(d);
+}
+
+// Every monster that is not dead must be there to be slain, or the boss's door
+// never opens: one that got lost (a god removed it or took it elsewhere) is
+// made again, and one that can't be made for DUN_LOST_TIME counts as slain.
+static void mend_packs(struct dungeon *d) {
+    int n, k, cn;
 
     for (n = 0; n < d->l.packs; n++) {
-        if (!d->near[n]) continue;
-        for (k = 0; k < d->l.pack[n].cnt; k++)
-            if (!(d->dead[n] >> k & 1) && d->cn[n][k] && !ch[d->cn[n][k]].flags) d->near[n] = d->cn[n][k] = 0; // made again when somebody is near
+        if (!d->near[n]) {
+            d->lacks[n] = 0;
+            continue;
+        }
+        for (k = 0; k < d->l.pack[n].cnt; k++) {
+            cn = d->cn[n][k];
+            if (!(d->dead[n] >> k & 1) && lives(cn, d->serial[n][k]) && slot_at(ch[cn].x, ch[cn].y) != d->slot) remove_destroy_char(cn);
+        }
+        if (make_pack(d, n)) {
+            d->lacks[n] = 0;
+            continue;
+        }
+        if (!d->lacks[n]) d->lacks[n] = ticker;
+        if (ticker - d->lacks[n] < DUN_LOST_TIME * TICKS) continue;
+        d->lacks[n] = 0;
+        for (k = 0; k < d->l.pack[n].cnt; k++) {
+            if ((d->dead[n] >> k & 1) || d->cn[n][k]) continue;
+            elog("dungeon %u: no place for monster %d of group %d, it counts as slain", d->number, k, n);
+            count(d, n, k);
+        }
     }
 }
 
@@ -482,11 +556,13 @@ static void give_thing(struct dungeon *d, int cn, int in) {
 // he slays later. The first time at a level counts from DUN_FIRST_SHARE on.
 static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he has just heard of his death
     int cn = m->cn, per = percent_of(d, m), was = m->shared, depth = d->depth, level = ch[cn].level, worth = dun_worth(depth, level);
-    int begins = 0, exp = 0, points = 0, orb = 0, gear = 0;
+    int begins = 0, exp, points = 0, orb = 0, gear = 0;
     struct dungeon_ppd *p;
 
     if (!m->credited || !(p = paid(cn)) || (per <= was && !now)) return;
     m->shared = per;
+    exp = max(0, dun_boss_exp(dun_pot(depth, level, total(d), d->members), per) - m->boss_paid);
+    m->boss_paid += exp;
 
     if (!m->is_first && per >= DUN_FIRST_SHARE && !dun_is_paid(p, depth)) {
         dun_set_paid(p, depth);
@@ -496,13 +572,14 @@ static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he 
         gear = demonkind_anyslot(depth);
     }
     if (m->is_first) {
-        exp = (long long)m->first * per / 100 - (long long)m->first * m->first_paid / 100;
+        exp += (long long)m->first * per / 100 - (long long)m->first * m->first_paid / 100;
         points = m->first_points * per / 100 - m->first_points * m->first_paid / 100;
         m->first_paid = per;
     } else if (rare_roll(cn, RARE_ANYSLOT + demonkind_tier(depth) - 1, per - was, GEAR_RUNS * 100)) gear = demonkind_anyslot(depth);
     if (rare_roll(cn, RARE_SKILLORB, per * worth / 100 - was * worth / 100, DUN_ORB_RUNS * 100)) orb = skillorb_create(skillorb_stats[RANDOM(skillorb_cnt)]);
 
-    if (begins) log_char(cn, LOG_SYSTEM, 0, "\260c3Your first time at level %d: %d experience and %d military points%s", depth, exp, points, per < 100 ? ", and more for every monster you slay yet." : ".");
+    if (begins) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience and %d military points, for your first time at level %d.", exp, points, depth);
+    else if (now && exp) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience.", exp);
     if (points) give_military_pts_no_npc(cn, points, 0);
     if (exp) give_exp_bonus(cn, exp);
     give_thing(d, cn, gear);
@@ -531,12 +608,15 @@ static void credit(struct dungeon *d, struct member *m) {
     if (next > dun_next_level(s->continuity)) {
         s->continuity = next;
         p->seen = next; // or dun_sync() would think that 3.5's shrines did it
-        if (next <= DUN_HIGHEST) log_char(cn, LOG_SYSTEM, 0, "\260c3You may open dungeons of level %d now.", next);
+        log_char(cn, LOG_SYSTEM, 0, "\260c3You may open dungeons of level %d now.", next);
         sendquestlog(cn, ch[cn].player);
     }
     dlog(cn, 0, "boss of a level %d dungeon, %d percent slain, first=%d", depth, per, !dun_is_paid(p, depth));
     pay_boss(d, m, 1);
-    if (!dun_is_paid(p, depth)) log_char(cn, LOG_SYSTEM, 0, "Your part in this is %d percent. From %d percent on it counts as your first time at level %d: slay more of the monsters, or come again another day.", per, DUN_FIRST_SHARE, depth);
+    if (per >= 100) return;
+    if (!dun_is_paid(p, depth)) log_char(cn, LOG_SYSTEM, 0, "You missed most of the fighting, so this does not count as your first time at level %d yet.", depth);
+    else if (per) log_char(cn, LOG_SYSTEM, 0, "You missed some of the fighting, so there is less here for you.");
+    else log_char(cn, LOG_SYSTEM, 0, "You missed the fighting, so there is no reward here for you.");
 }
 
 // The gate to the Wizard of Yendor, behind the boss of the last level: at its
@@ -574,27 +654,19 @@ static void place_gate(struct dungeon *d) {
 
 void dungeon_slain(int cn, int co, struct dungeon_mob_data *dat) {
     struct dungeon *d = dungeon_of(dat);
-    int who[PARTY_MAX], n, k, cnt;
+    int n;
 
     if (!d) return;
-    if (dat->kind != DUNK_BOSS) {
-        if (d->dead[dat->pack] >> dat->nr & 1) return;
-        d->dead[dat->pack] |= 1 << dat->nr;
-    } else if (d->state) return;
-    d->slain++;
-    cnt = co && (ch[co].flags & CF_PLAYER) ? killshare_looters(cn, co, who) : 0; // who will share the exp (death.c)
-    for (n = 0; n < d->members; n++) {
-        if (!d->m[n].cn) continue;
-        d->m[n].slain++;
-        for (k = 0; k < cnt; k++)
-            if (who[k] == d->m[n].cn) d->m[n].own_exp += killshare_split(kill_score(cn, who[k]), cnt);
-    }
+    if (dat->kind == DUNK_BOSS ? d->state : d->dead[dat->pack] >> dat->nr & 1) return;
+    count(d, dat->kind == DUNK_BOSS ? -1 : dat->pack, dat->nr);
 
     if (dat->kind == DUNK_BOSS) {
         d->state = 1;
         d->died = ticker;
         d->boss = 0;
         place_gate(d);
+        for (n = 0; n < d->l.marks && !(is_shrine(d->l.mark[n].what) && d->item[n]); n++);
+        if (n < d->l.marks) tell_all(d, "Somewhere in this dungeon a shrine wakes. Your map shows where.");
     }
     for (n = 0; n < d->members; n++) {
         if (!d->m[n].cn) continue;
@@ -606,7 +678,7 @@ void dungeon_slain(int cn, int co, struct dungeon_mob_data *dat) {
 // ---- who is inside ----
 
 static void look_around(struct dungeon *d, struct member *m) {
-    int cn = m->cn, x, y, x0 = edge_x(d->slot), y0 = edge_y(d->slot), px = ch[cn].x - x0, py = ch[cn].y - y0, n;
+    int cn = m->cn, x, y, x0 = edge_x(d->slot), y0 = edge_y(d->slot), px = ch[cn].x - x0, py = ch[cn].y - y0;
 
     m->x = ch[cn].x;
     m->y = ch[cn].y;
@@ -617,11 +689,6 @@ static void look_around(struct dungeon *d, struct member *m) {
             d->known[y] |= 1ull << x;
         }
     }
-    if (d->revealed) return;
-    for (n = 0; n < d->l.marks && d->l.mark[n].what != DUNM_EXP; n++);
-    if (n == d->l.marks || !known(d, d->l.mark[n].x, d->l.mark[n].y)) return;
-    d->revealed = 1;
-    tell_all(d, "You have found the shrine of experience. It shows you where the other shrines are.");
 }
 
 static void enter(struct dungeon *d, struct member *m, int cn) {
@@ -854,7 +921,7 @@ void dungeon_tick(void) {
     for (n = 0; n < DUN_SLOTS; n++) {
         if (!dungeon[n].number) continue;
         sleep_again(dungeon + n);
-        count_lost(dungeon + n);
+        mend_packs(dungeon + n);
         watch(dungeon + n);
     }
 }
@@ -888,7 +955,6 @@ static void add_member(struct dungeon *d, int cn) {
     memset(m, 0, sizeof(*m));
     m->ID = ch[cn].ID;
     snprintf(m->name, sizeof(m->name), "%s", ch[cn].name);
-    m->ask = -1;
 }
 
 static void open_dungeon(int cn, int co, int depth) {
@@ -898,13 +964,13 @@ static void open_dungeon(int cn, int co, int depth) {
     unsigned int seed;
 
     if (!s) return;
-    if (!depth) depth = min(DUN_HIGHEST, dun_next_level(s->continuity));
-    if (depth < DUN_LOWEST || depth > DUN_HIGHEST) {
-        say(cn, "Sorry, %s, there are dungeons of level %d to %d only.", ch[co].name, DUN_LOWEST, DUN_HIGHEST);
+    if (!depth) depth = dun_next_level(s->continuity);
+    if (depth < DUN_LOWEST) {
+        say(cn, "Sorry, %s, there are no dungeons below level %d.", ch[co].name, DUN_LOWEST);
         return;
     }
     if (!dun_may_open(depth, s->continuity)) {
-        say(cn, "Sorry, %s, you may open dungeons up to level %d. Slay the lord of that one first.", ch[co].name, min(DUN_HIGHEST, dun_next_level(s->continuity)));
+        say(cn, "Sorry, %s, you may open dungeons up to level %d. Slay the lord of that one first.", ch[co].name, dun_next_level(s->continuity));
         return;
     }
     if ((other = open_of(ch[co].ID))) {
@@ -937,9 +1003,9 @@ static void open_dungeon(int cn, int co, int depth) {
         if (who) add_member(d, who);
     }
 
-    if (depth >= DUN_WELD_DEPTH && !RANDOM(DUN_WELD_RUNS) && RANDOM(100) < dun_worth(depth, ch[co].level)) extra |= DUNX_WELD;
-    if (!RANDOM(DUN_OLD_RUNS) && (d->old = dun_old_pick(depth, s->used, RANDOM(10000)))) extra |= DUNX_OLD;
-    if (depth == DUN_HIGHEST) extra |= DUNX_GATE;
+    d->old = dun_old_pick(depth, s->used, RANDOM(10000));
+    extra = dun_shrine(depth, dun_worth(depth, ch[co].level), d->old != NULL, RANDOM(100000));
+    if (depth == DUN_GATE) extra |= DUNX_GATE;
     seed = RANDOM(0x40000000) + 1;
     if (!dun_generate(&d->l, RANDOM(dun_types), seed, d->members, extra, NULL)) {
         elog("no good dungeon from seed %u, size %d, extra %d", seed, d->members, extra);
@@ -957,7 +1023,7 @@ static void open_dungeon(int cn, int co, int depth) {
         for (who = getfirst_char(); who; who = getnext_char(who))
             if ((ch[who].flags & CF_PLAYER) && ch[who].ID == d->m[n].ID) log_char(who, LOG_SYSTEM, 0, "\260c3%s has opened a %s of level %d for your group. Say \"enter\" to the Apprentice to go in.", ch[co].name, dun_type[d->l.type].name, depth);
     }
-    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d seed=%u tries=%d monsters=%d rare=%d", d->number, ch[co].ID, ch[co].level, depth, d->members, d->l.seed, d->l.tries, total(d), extra);
+    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d seed=%u tries=%d monsters=%d shrine=%d", d->number, ch[co].ID, ch[co].level, depth, d->members, d->l.seed, d->l.tries, total(d), extra & 15);
     dlog(co, 0, "opened a level %d dungeon (%d players, seed %u, tick %d)", depth, d->members, d->l.seed, start);
     go_in(cn, co, d);
 }
@@ -968,8 +1034,9 @@ static void list(int cn, int co) {
     int n, used = 0;
 
     for (n = 0; n < DUN_SLOTS; n++) used += dungeon[n].number != 0;
-    say(cn, "%d of %d dungeons are in use. You may open levels %d to %d, %s.", used, DUN_SLOTS, DUN_LOWEST, min(DUN_HIGHEST, dun_next_level(s ? s->continuity : 0)), ch[co].name);
-    if (d) say(cn, "Your dungeon is of level %d: %d of %d monsters slain%s. Say \260c4enter\260c0 to go there.", d->depth, d->slain, total(d), d->state ? ", its lord is dead" : "");
+    say(cn, "%d of %d dungeons are in use. You may open levels %d to %d, %s.", used, DUN_SLOTS, DUN_LOWEST, dun_next_level(s ? s->continuity : 0), ch[co].name);
+    if (d) say(cn, "Your dungeon is of level %d%s. Say \260c4enter\260c0 to go there.", d->depth, d->state ? ", and its lord is dead" : d->open ? ", and the door to its lord is open"
+                                                                                                                                                : "");
 }
 
 static const char *word(const char *text, const char *want) { // behind this word, NULL: not in there
@@ -990,7 +1057,7 @@ void dungeon_talk(int cn, int co, int code, char *text) {
         return;
     }
     if (code == 2) {
-        say(cn, "Say 'create <level>' to open a dungeon for yourself and those of your group who are here. Nobody else can enter it. It stays open until its lord is dead and all rewards are taken, or nobody was in there for %d minutes. Say 'enter' to go back into yours, and 'list' to hear about it.", DUN_EMPTY_TIME / 60);
+        say(cn, "Say 'create <level>' to open a dungeon for yourself and those of your group who are here. Nobody else can enter it. The door to its lord is sealed until enough of his servants are slain. The dungeon stays open until he is dead and his rewards are taken, or nobody was in there for %d minutes. Say 'enter' to go back into yours, and 'list' to hear about it.", DUN_EMPTY_TIME / 60);
         return;
     }
     if (code == 3) {
@@ -1012,42 +1079,26 @@ void dungeon_talk(int cn, int co, int code, char *text) {
 
 // ---- shrines, the exit and the gate ----
 
-static int needs_all(int cn, const struct dungeon *d, int per) { // the rare ones: not for running past
-    if (per >= 100) return 0;
-    log_char(cn, LOG_SYSTEM, 0, "The shrine is silent. %d percent of the monsters must have fallen to you first.", DUN_FULL_PAY);
-    return 1;
-}
-
 static void use_shrine(struct dungeon *d, struct member *m, int cn, int in, int n) {
     int what = d->l.mark[n].what, per = percent_of(d, m), v, depth = d->depth, level = ch[cn].level;
     struct shrine_ppd *s;
 
+    if (!d->state) {
+        log_char(cn, LOG_SYSTEM, 0, "The shrine sleeps. It wakes when the %s is dead.", dun_type[d->l.type].boss_name);
+        return;
+    }
     if ((m->taken >> n & 1) || (what == DUNM_WELD && gearsmith_shrine_used(in, m->ID))) {
         log_char(cn, LOG_SYSTEM, 0, "You have used this shrine already.");
         return;
     }
-    if (what <= DUNM_ORB && per < 100) {
-        if (!per) {
-            log_char(cn, LOG_SYSTEM, 0, "The shrine is silent. Slay the monsters of this dungeon first.");
-            return;
-        }
-        if (m->ask != n || ticker - m->asked > ASK_TIME) {
-            m->ask = n;
-            m->asked = ticker;
-            log_char(cn, LOG_SYSTEM, 0, "\260c3This shrine would give you %d percent of its power now, and all of it when %d percent of the monsters are slain. It works once. Touch it again to take what it has.", per, DUN_FULL_PAY);
-            return;
-        }
+    if (!has_part(what, per)) {
+        log_char(cn, LOG_SYSTEM, 0, "The shrine is silent. You missed too much of the fighting.");
+        return;
     }
 
     switch (what) {
-    case DUNM_EXP:
-        v = max(1, dun_shrine_exp(depth, level, per, max(m->own_exp, dun_kill_part(depth, level, total(d), d->members) * per / 100)));
-        m->taken |= 1u << n;
-        log_char(cn, LOG_SYSTEM, 0, "The shrine shows you every fight of this dungeon once more. You learn from them: %d experience.", v);
-        give_exp_bonus(cn, v);
-        break;
     case DUNM_MILITARY:
-        v = dun_military(depth, level) * per / 100;
+        v = dun_shrine_military(depth, level) * per / 100;
         v = v / 100 + (RANDOM(100) < v % 100);
         m->taken |= 1u << n;
         if (v) {
@@ -1056,26 +1107,25 @@ static void use_shrine(struct dungeon *d, struct member *m, int cn, int in, int 
         } else log_char(cn, LOG_SYSTEM, 0, "The army expects more from somebody of your strength.");
         break;
     case DUNM_ORB:
-        v = dun_orb_strength(depth, level) * per / 100;
+        v = dun_shrine_orb(depth, level) * per / 100;
         if (!v) {
             m->taken |= 1u << n;
             log_char(cn, LOG_SYSTEM, 0, "This shrine is too weak for somebody of your strength.");
             return;
         }
         if (!gearsmith_orb_add(cn, depth, v)) {
-            m->passed |= 1u << n;
-            log_char(cn, LOG_SYSTEM, 0, "A warm hand searches your backpack for an Orb of Enhancement, and leaves disappointed.");
+            m->later |= 1u << n;
+            log_char(cn, LOG_SYSTEM, 0, "A warm hand searches your backpack for an Orb of Enhancement, and finds none. You have a few minutes to bring one.");
             return;
         }
         m->taken |= 1u << n;
         break;
     case DUNM_WELD:
-        if (needs_all(cn, d, per)) return;
         gearsmith_shrine(cn, in, GEARSMITH_HERE); // used up when he confirms the weld
         v = 1;
         break;
     default:
-        if (needs_all(cn, d, per) || !(s = shrines(cn))) return;
+        if (!(s = shrines(cn))) return;
         v = s->used[d->old->nr / 32] >> (d->old->nr & 31) & 1;
         m->passed |= 1u << n; // he has tried it
         random_shrine_use(in, cn, s); // may kill him
@@ -1093,7 +1143,12 @@ void dungeon_item(int in, int cn) {
 
     if (!cn || !(ch[cn].flags & CF_PLAYER)) return;
     slot = slot_at(it[in].x, it[in].y);
-    if (slot < 0 || !(d = dungeon + slot)->number || n >= d->l.marks) return;
+    if (slot < 0 || !(d = dungeon + slot)->number) return;
+    if (n == NO_MARK) {
+        log_char(cn, LOG_SYSTEM, 0, "The door is sealed. It opens when enough of the monsters here are slain.");
+        return;
+    }
+    if (n >= d->l.marks) return;
     m = member_of(d, ch[cn].ID);
 
     switch (d->l.mark[n].what) {

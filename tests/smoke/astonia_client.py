@@ -225,6 +225,7 @@ def parse_dungeon(p: bytes) -> dict:
     if p[0] == 1:
         out = dict(zip(("number", "flags", "level", "left", "top", "width", "height", "players", "full"), get("IBBHHBBBB")), kind="start")
         out["type"] = text()
+        out["version"] = get("B") if pos < len(p) else 1
     elif p[0] == 2:
         out = {"kind": "tiles", "tiles": {}}
         for _ in range(get("B")):
@@ -241,6 +242,8 @@ def parse_dungeon(p: bytes) -> dict:
             out["marks"][m["id"]] = dict(m, name=text())
     elif p[0] == 4:
         out = dict(zip(("state", "slain", "monsters", "pay", "closes", "left"), get("BHHBHB")), kind="state")
+        if pos < len(p):  # from version 2 on
+            out["bar"], out["boss"] = get("BB")
     elif p[0] == 5:
         out = {"kind": "end", "reason": get("B")}
     else:

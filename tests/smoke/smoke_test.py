@@ -1264,10 +1264,10 @@ def dungeons():
     if not check(until(lambda: a.map is not None and "state" in a.map), "a dungeon opens, with its map (%r)" % a.text[-2:]):
         return
     d = a.map
-    check((d["level"], d["players"], d["type"], d["full"]) == (10, 2, "Crypt", 90), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full")})
+    check((d["level"], d["players"], d["type"], d["full"], d["version"]) == (10, 2, "Crypt", 60, 2), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full", "version")})
     check(0 < len(d["tiles"]) < d["width"] * d["height"], "%d tiles of %d are explored" % (len(d["tiles"]), d["width"] * d["height"]))
     check([m["what"] for m in d["marks"]["marks"].values()][:1] == [6], "the entrance is marked (%s)" % d["marks"])
-    check(d["state"]["state"] == 0 and d["state"]["slain"] == 0 and d["state"]["monsters"] >= 60, "nothing slain yet (%s)" % d["state"])
+    check(d["state"]["state"] == 0 and d["state"]["slain"] == 0 and d["state"]["monsters"] >= 60 and (d["state"]["bar"], d["state"]["boss"]) == (0, 0), "nothing slain yet, and the boss's door is sealed (%s)" % d["state"])
 
     b.say("create 10")
     check(until(lambda: heard(b, "must die")), "the other can't open a second one (%r)" % b.text[-2:])

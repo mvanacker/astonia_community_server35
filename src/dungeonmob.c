@@ -86,8 +86,8 @@ int dungeon_mob_create(int type, int kind, int level, int size, int x, int y) {
         carry(cn, in);
     }
     ch[cn].level = level;
-    ch[cn].exp = ch[cn].exp_used = level * level * level * level;
-    ch[cn].class = kind == DUNK_BOSS ? 0 : 500 + level; // the first of each level, like 3.5's (death.c)
+    ch[cn].exp = ch[cn].exp_used = (unsigned int)(level * level) * (level * level);
+    ch[cn].class = kind == DUNK_BOSS ? 0 : dun_class(level); // the first of each level, like 3.5's (death.c)
     ch[cn].flags &= ~CF_RESPAWN;
     ch[cn].flags |= CF_NONOTIFY;
 

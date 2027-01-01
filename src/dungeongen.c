@@ -29,7 +29,7 @@ const struct dun_type dun_type[] = {
 };
 const int dun_types = LENGTH(dun_type);
 
-const char *const dun_check_name[DUNC_CNT] = {"good", "number of rooms", "no room for the boss", "something can't be reached", "boss too near", "dead end", "number of monsters", "empty room", "few monsters on the way", "monster at the entrance", "shrines too near", "boss room too tight"};
+const char *const dun_check_name[DUNC_CNT] = {"good", "number of rooms", "no room for the boss", "something can't be reached", "boss too near", "dead end", "number of monsters", "empty room", "few monsters on the way", "monster at the entrance", "shrine too near", "boss room too tight"};
 
 // ---- dice of our own: the layout must not depend on anybody else's ----
 
@@ -337,43 +337,23 @@ static int shrine_in(struct dun_layout *l, int nr, int what) {
     return 1;
 }
 
-static int place_shrines(struct dun_layout *l, int extra) {
+// In a room away from the boss and the entrance, mostly one at the end of a way.
+static int place_shrine(struct dun_layout *l, int what) {
     short dist[DUN_SIZE][DUN_SIZE], other[DUN_SIZE][DUN_SIZE];
-    int what[5] = {DUNM_EXP, DUNM_MILITARY, DUNM_ORB}, cnt = 3, n, m, r, used[DUN_ROOMS] = {0}, best, pick, v, to_boss, x, y, near;
-
-    if (extra & DUNX_WELD) what[cnt++] = DUNM_WELD;
-    if (extra & DUNX_OLD) what[cnt++] = DUNM_OLD;
+    int best = -10000, pick = -1, r, v, x, y;
 
     dun_steps(l, l->start_x, l->start_y, dist);
-    to_boss = dist[l->mark[1].y][l->mark[1].x];
-    for (n = 0; n < cnt; n++) {
-        best = -10000;
-        pick = -1;
-        for (r = 0; r < l->rooms; r++) {
-            if (used[r] || l->room[r].boss || l->room[r].entrance) continue;
-            x = (l->room[r].x1 + l->room[r].x2) / 2;
-            y = (l->room[r].y1 + l->room[r].y2) / 2;
-            for (; x < l->room[r].x2 && dist[y][x] < 0; x++);
-            if (dist[y][x] < 14) continue;
-            dun_steps(l, x, y, other);
-            near = 30;
-            for (m = 2; m < l->marks; m++)
-                if (other[l->mark[m].y][l->mark[m].x] < near) {
-                    int sx, sy; // shrines are blocked themselves: the nearest tile beside
-
-                    for (sy = -1; sy <= 1; sy++)
-                        for (sx = -1; sx <= 1; sx++)
-                            if (other[l->mark[m].y + sy][l->mark[m].x + sx] >= 0 && other[l->mark[m].y + sy][l->mark[m].x + sx] < near) near = other[l->mark[m].y + sy][l->mark[m].x + sx];
-                }
-            v = near * 2 + (l->room[r].doors == 1 ? 40 : 0) + roll(20);
-            // the one that shows the others: on the way, neither at once nor at the end
-            if (!n) v = 60 - abs(dist[y][x] - to_boss / 2) * 2 + (l->room[r].doors == 1 ? 15 : 0) + roll(20);
-            if (v > best) best = v, pick = r;
-        }
-        if (pick < 0 || !shrine_in(l, pick, what[n])) return 0;
-        used[pick] = 1;
+    dun_steps(l, l->mark[1].x, l->mark[1].y, other);
+    for (r = 0; r < l->rooms; r++) {
+        if (l->room[r].boss || l->room[r].entrance) continue;
+        x = (l->room[r].x1 + l->room[r].x2) / 2;
+        y = (l->room[r].y1 + l->room[r].y2) / 2;
+        for (; x < l->room[r].x2 && dist[y][x] < 0; x++);
+        if (dist[y][x] < DUNG_SHRINE_STEPS + 2) continue;
+        v = (other[y][x] > 30 ? 30 : other[y][x]) + (l->room[r].doors == 1 ? 40 : 0) + roll(40);
+        if (v > best) best = v, pick = r;
     }
-    return 1;
+    return pick >= 0 && shrine_in(l, pick, what);
 }
 
 static const struct dun_group *pick_group(const struct dun_type *t) {
@@ -450,7 +430,7 @@ static void decorate(struct dun_layout *l) {
         for (tries = 0; tries < 12; tries++) {
             x = l->mark[n].x + roll(5) - 2;
             y = l->mark[n].y + roll(5) - 2;
-            if (x < 1 || y < 1 || x > DUN_SIZE - 2 || y > DUN_SIZE - 2 || l->tile[y][x] != DUN_FLOOR || floor_around(l, x, y) > 8) continue;
+            if (x < 1 || y < 1 || x > DUN_SIZE - 2 || y > DUN_SIZE - 2 || l->tile[y][x] != DUN_FLOOR || floor_around(l, x, y) > 8 || room_at(l, x, y) < 0) continue;
             if (x == l->mark[n].x && y == l->mark[n].y) continue;
             break;
         }
@@ -557,9 +537,11 @@ int dun_make(struct dun_layout *l, int type, unsigned int seed, int size, int ex
     add_mark(l, x, y, DUNM_EXIT);
     r = l->room + boss;
     add_mark(l, (r->x1 + r->x2) / 2, (r->y1 + r->y2) / 2, DUNM_BOSS);
+    for (k = 0; k < w.links; k++)
+        if (w.link[k].used && (w.link[k].a == boss || w.link[k].b == boss)) l->seal_x = w.link[k].x, l->seal_y = w.link[k].y;
 
-    if (!place_shrines(l, extra)) return DUNC_SHRINES;
-    if (extra & DUNX_GATE && !shrine_in(l, boss, DUNM_GATE)) return DUNC_SHRINES;
+    if ((extra & 15) && !place_shrine(l, extra & 15)) return DUNC_SHRINE;
+    if (extra & DUNX_GATE && !shrine_in(l, boss, DUNM_GATE)) return DUNC_BOSS;
 
     dun_steps(l, l->start_x, l->start_y, from_start);
     dun_steps(l, l->mark[1].x, l->mark[1].y, from_boss);
@@ -589,17 +571,17 @@ static int beside(const short dist[DUN_SIZE][DUN_SIZE], int x, int y) { // steps
     return best;
 }
 
-static int is_shrine(int what) { return what >= DUNM_EXP && what <= DUNM_OLD; }
+static int is_shrine(int what) { return what >= DUNM_MILITARY && what <= DUNM_OLD; }
 
 int dun_check(const struct dun_layout *l) {
     static const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
-    short dist[DUN_SIZE][DUN_SIZE], other[DUN_SIZE][DUN_SIZE];
+    short dist[DUN_SIZE][DUN_SIZE];
     unsigned char taken[DUN_SIZE][DUN_SIZE] = {{0}};
     int has[DUN_ROOMS] = {0}, on_way[DUN_ROOMS] = {0}, mark_in[DUN_ROOMS] = {0}, doors[DUN_ROOMS] = {0}, next[DUN_ROOMS] = {0};
-    int n, m, k, x, y, room, free_tiles = 0, cnt, way = 0, many, boss_room, steps, bx, by;
+    int n, m, k, x, y, room, free_tiles = 0, cnt, way = 0, many, boss_room, steps, bx, by, shrines = 0;
 
     if (l->rooms < DUNG_ROOMS_MIN || l->rooms > DUNG_ROOMS_MAX) return DUNC_ROOMS;
-    if (l->marks < 5 || l->mark[0].what != DUNM_EXIT || l->mark[1].what != DUNM_BOSS) return DUNC_BOSS;
+    if (l->marks < 2 || l->mark[0].what != DUNM_EXIT || l->mark[1].what != DUNM_BOSS) return DUNC_BOSS;
     bx = l->mark[1].x;
     by = l->mark[1].y;
     boss_room = room_at(l, bx, by);
@@ -653,12 +635,7 @@ int dun_check(const struct dun_layout *l) {
     for (n = 0; n < l->marks; n++) {
         if ((room = room_at(l, l->mark[n].x, l->mark[n].y)) >= 0) mark_in[room] = 1;
         if (!is_shrine(l->mark[n].what)) continue;
-        if (beside(dist, l->mark[n].x, l->mark[n].y) < DUNG_SHRINE_STEPS) return DUNC_SHRINES;
-        for (k = 0; k < 4; k++)
-            if (dist[l->mark[n].y + dy[k]][l->mark[n].x + dx[k]] >= 0) break;
-        dun_steps(l, l->mark[n].x + dx[k], l->mark[n].y + dy[k], other);
-        for (m = n + 1; m < l->marks; m++)
-            if (is_shrine(l->mark[m].what) && beside(other, l->mark[m].x, l->mark[m].y) < DUNG_SHRINE_STEPS) return DUNC_SHRINES;
+        if (shrines++ || beside(dist, l->mark[n].x, l->mark[n].y) < DUNG_SHRINE_STEPS) return DUNC_SHRINE;
     }
 
     // a room with one door and nothing in it but monsters
@@ -672,6 +649,12 @@ int dun_check(const struct dun_layout *l) {
             }
         }
     }
+    // nobody gets to the boss but by the door that is sealed
+    if (doors[boss_room] != 1 || l->tile[l->seal_y][l->seal_x] != DUN_FLOOR || room_at(l, l->seal_x, l->seal_y) >= 0) return DUNC_BOSS;
+    for (k = 0; k < 4; k++)
+        if (room_at(l, l->seal_x + dx[k], l->seal_y + dy[k]) == boss_room) break;
+    if (k == 4) return DUNC_BOSS;
+
     for (n = 0; n < l->rooms; n++) {
         const struct dun_room *r = l->room + n;
 

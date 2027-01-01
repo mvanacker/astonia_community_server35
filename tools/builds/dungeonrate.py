@@ -57,7 +57,7 @@ def monster(kind, level):
     get = lambda i: table(VALUES, level, i)
     per = lambda v, p: (v * p + 50) // 100
     r = {'hp': max(3, per(get(1), hp)), 'endurance': 10, 'mana': per(get(2), mana), 'wis': get(3), 'int': get(4), 'agi': get(4), 'str': get(4), 'hand': get(5), 'parry': get(5), 'immunity': get(5),
-         'attack': per(get(5), attack), 'fire': get(5) if kind == 4 else 0, 'tactics': get(6), 'surround': get(7), 'perception': get(7), 'regenerate': 1, 'meditate': 1}
+         'attack': per(get(5), attack), 'fire': get(5) if kind in (4, 5) else 0, 'tactics': get(6), 'surround': get(7), 'perception': get(7), 'regenerate': 1, 'meditate': 1}
     fixed = dict(dm._FIXED)
     fixed[V['armor']] += armor
     fixed[V['weapon']] += weapon
@@ -112,14 +112,15 @@ def run(cls, stats, level, depth, seed, style='normal', count=80, cache={}):
 
 
 def boss(p, depth, rng):
-    s = {n: v for n, v in monster(5, depth).items() if n not in ('fire', 'freeze', 'warcry', 'heal', 'lightning')}
+    s = monster(5, depth)
+    power = int(s.pop('fire') * e.LORD_POWER)  # of his marked attacks: nothing else of him casts
     lord, sec = e.Demon(dict(s, lightning=0), 12, depth), 0.0
     while sec < 900:
         sec += e.LORD_WINDUP + 0.5
         if rng.random() < e.LORD_DODGE['normal']:
             p.hp = min(p.maxhp, p.hp + p.maxhp * e.LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * e.LORD_BREATH_MANA / 100)
-        else: p.hurt(e.lord_hit(p, depth), 85)
+        else: p.hurt(k.fireball_hit(power, p.s.get('immunity', 0) + p.s.get('rage', 0) // 4, p.s['armor']), 85)
         if p.hp >= 0.5: sec += e.fight(p, [lord], rng, limit=e.LORD_PAUSE)
         if p.hp < 0.5: return sec, False
         if lord.hp < 0.5: return sec, True
