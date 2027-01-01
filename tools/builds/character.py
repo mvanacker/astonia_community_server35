@@ -7,6 +7,8 @@ the real C code, so a rule change there breaks CI until this file follows.
 Names: r = raised value (value[1]), f = final value (value[0]), g = item mods.
 """
 
+import os
+
 V = dict(hp=0, endurance=1, mana=2, wis=3, int=4, agi=5, str=6, armor=7,
          weapon=8, offense=9, defense=10, light=11, speed=12, dagger=13, hand=14,
          staff=15, sword=16, twohand=17, attack=18, parry=19, warcry=20,
@@ -88,10 +90,19 @@ def exp_for(level): return level ** 4
 def level_of(exp): return max(1, int((exp ** 0.5) ** 0.5))
 
 
+def read_limit(text):
+    """The highest raised value of an arch character: a number, or 'none' (docs/skill-limit.md)."""
+    return 600 if str(text) in ('none', '0') else int(text)  # 600: more than all the exp there is buys
+
+
+# 100 as in 3.5, or another limit to try, for every tool: SKILL_LIMIT=none python builds.py ... (or builds.py --limit none)
+SKILL_LIMIT = read_limit(os.environ.get('SKILL_LIMIT', 100))
+
+
 def raise_cap(v, arch):
-    """skill.c: raise_value"""
+    """skill.c: raise_limit"""
     if v == V['profession']: return 50 if arch else 25
-    return 100 if arch else 50
+    return SKILL_LIMIT if arch else 50
 
 
 # ----- items (tool.c) -----

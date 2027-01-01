@@ -437,7 +437,7 @@ if command -v python3 > /dev/null; then
         echo "FAIL build calculator characters: make tools/builds/character.py follow the rule change"
         exit 1
     fi
-    if ! python3 tests/unit/builds_solver_test.py 24; then
+    if ! python3 tests/unit/builds_solver_test.py 24 || ! SKILL_LIMIT=none python3 tests/unit/builds_solver_test.py 12 2; then
         echo "FAIL build calculator search"
         exit 1
     fi
