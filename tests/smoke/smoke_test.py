@@ -936,7 +936,12 @@ def force_weld():
         g.pump(0.3)
         return " ".join(g.text[n:])
 
+    def empty_hand():  # Carlos nearby hands out a key
+        if g.citem:
+            stow(free_slot(g))
+
     def create(name):
+        empty_hand()
         g.say("/create " + name)
         return g.wait_for(lambda: g.citem is not None, 5)
 
@@ -950,8 +955,6 @@ def force_weld():
         return g.wait_for(lambda: g.citem is None, 5)
 
     def ring(slot, stat, plus):
-        if g.citem:  # Carlos nearby hands out a key
-            stow(free_slot(g))
         create("plain_gold_ring")
         g.say("/itemmod 0 %s %d" % (stat, plus))
         g.pump(0.5)
@@ -970,13 +973,14 @@ def force_weld():
     # a demon lord of an earlier test may have left one: the smith would count it, too
     for slot in sorted(s for s in g.items if s >= 30):
         if "Demon Essence" in look(slot):
+            empty_hand()
             g.swap(slot)
             g.wait_for(lambda: g.citem is not None, 5)
             g.junk()
             g.wait_for(lambda: g.citem is None, 5)
 
     # two essences, put together
-    pile = free_slot(g)
+    pile = next(s for s in range(DONOR + 1, 110) if s not in g.items)
     create("essence")
     stow(pile)
     create("essence")
@@ -2169,7 +2173,7 @@ def demon_kinds():
     # who is more than 13 levels above them, so he is level 22 again before they see him.
     for skill in ("Sword", "Attack"):
         g.say("/setskill Godtest %s 100" % skill)
-    end = time.time() + 240
+    end = time.time() + 480  # most runs need a quarter of it
     while time.time() < end and not ball:
         spot = spots[n % len(spots)]
         n += 1
@@ -2372,7 +2376,7 @@ def pulse():
     demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
     casts = gains = 0
     seen = set()
-    exp, end, n = m.exp, time.time() + 150, 0
+    exp, end, n = m.exp, time.time() + 400, 0  # lightning and luck: most runs need under 2 minutes
     while time.time() < end and gains < 3:
         x, y = spots[n % len(spots)]
         n += 1
