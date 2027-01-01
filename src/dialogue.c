@@ -72,6 +72,7 @@ struct dlg_choice {
 struct dlg_session {
     unsigned int id;
     int cn, npc;
+    int topic; // which of the NPC's states, see dlg_topic(): the same while it is being played
     unsigned int npc_serial;
     int hp;
     int page;
@@ -107,6 +108,11 @@ static struct dlg_session sessions[MAXPLAYER];
 static struct dlg_session *active; // whose NPC's driver is running right now
 
 // ---- called by the drivers and talk.c ----
+
+int dlg_subject(int cn, int npc) {
+    if (active && active->cn == cn && active->npc == npc) return active->topic;
+    return dlg_topic(cn, npc);
+}
 
 int dlg_talking(int cn, int co) {
     return active && active->npc == cn && active->cn == co;
@@ -210,7 +216,7 @@ static void send_page(int nr) {
     put(&w, s->npc, 2);
     put_text(&w, s->text, 2);
 
-    q = dlg_current(s->cn, dlg_id(s->npc));
+    q = dlg_current(s->cn, s->topic);
     if (q && questlog_isopen(s->cn, q->qnr) && *dlg_state(s->cn, q->driver) > q->from) {
         put(&w, 1, 1);
         send_quest(&w, s->cn, q);
@@ -273,7 +279,7 @@ static int add_words(struct dlg_session *s) {
 static const struct dlg_quest *old_quest(struct dlg_session *s, int *row) {
     const struct dlg_quest *q;
 
-    while ((q = dlg_quest_row(dlg_id(s->npc), (*row)++))) {
+    while ((q = dlg_quest_row(s->topic, (*row)++))) {
         if (questlog_can_reopen(s->cn, q->qnr)) return q;
     }
     return NULL;
@@ -311,11 +317,13 @@ static void add_unlearn(struct dlg_session *s) {
 
 static void make_choices(struct dlg_session *s) {
     const struct dlg_quest *q, *old;
-    int driver = dlg_id(s->npc), state, row = 0, n, item, repeat;
+    int driver, state, row = 0, n, item, repeat;
     char buf[LABEL_MAX], *label, *word;
     struct dlg_choice *c;
 
     s->choices = 0;
+    if (!dlg_current(s->cn, s->topic)) s->topic = dlg_topic(s->cn, s->npc);
+    driver = s->topic;
     q = dlg_current(s->cn, driver);
     state = q ? *dlg_state(s->cn, driver) : 0;
 
@@ -378,14 +386,14 @@ static void start_playing(struct dlg_session *s, int msg) {
 // The NPC tells the quest again from its first line. The lines the player knows
 // stay in the window, new ones are said aloud.
 static void replay_from(struct dlg_session *s, int from) {
-    int *state = dlg_state(s->cn, dlg_id(s->npc));
+    int *state = dlg_state(s->cn, s->topic);
 
     s->heard = *state;
     *state = from;
 }
 
 static void start_opening(struct dlg_session *s) {
-    int driver = dlg_id(s->npc), *statep, *timer, line;
+    int driver = s->topic = dlg_topic(s->cn, s->npc), *statep, *timer, line;
     const struct dlg_quest *q;
 
     start_playing(s, NT_CHAR);
@@ -515,7 +523,7 @@ static void say_word(struct dlg_session *s, const char *word) {
 
 static void play(int nr) {
     struct dlg_session *s = sessions + nr;
-    int driver = dlg_id(s->npc), *statep, before, len, tell, msg, restored = 0;
+    int driver = s->topic, *statep, before, len, tell, msg, restored = 0;
 
     while (s->steps < MAX_STEPS) {
         if (npc_busy(s->npc)) {
@@ -542,6 +550,7 @@ static void play(int nr) {
             return;
         }
         s->tell = tell;
+        if (s->len && (s->heard < 0 || !statep || *statep >= s->heard) && dlg_topic(s->cn, s->npc) != driver) break; // one quest at a time
         if (s->heard >= 0 && msg == NT_CHAR && statep && *statep < before) s->heard = -1; // the NPC starts over: a tool is lost
 
         if (s->len != len || msg != NT_CHAR || (statep && *statep != before)) {
@@ -608,7 +617,7 @@ static void open_window(int nr, int npc) {
     if (npc < 1 || npc >= MAXCHARS || !ch[npc].flags || (ch[npc].flags & CF_PLAYER)) reason = DLG_CLOSE_NOTHING;
     else if ((ch[npc].flags | ch[cn].flags) & CF_DEAD) reason = DLG_CLOSE_GONE;
     else if (!char_see_char(cn, npc) || !char_see_char(npc, cn)) reason = DLG_CLOSE_SIGHT;
-    else if (!ch[npc].store && !dlg_state(cn, dlg_id(npc)) && !dlg_opener(ch[npc].driver)) reason = DLG_CLOSE_NOTHING;
+    else if (!ch[npc].store && !dlg_state(cn, dlg_topic(cn, npc)) && !dlg_opener(ch[npc].driver)) reason = DLG_CLOSE_NOTHING;
     else if (char_dist(cn, npc) > OPEN_DIST) reason = DLG_CLOSE_AWAY;
 
     if (reason) {
@@ -649,7 +658,7 @@ static void choose(int nr, int n) {
     case DLG_CHOICE_AGAIN:
         start_playing(s, NT_CHAR);
         s->briefed = 1;
-        if ((q = dlg_current(s->cn, dlg_id(s->npc)))) replay_from(s, dlg_replay_start(q, *dlg_state(s->cn, q->driver)));
+        if ((q = dlg_current(s->cn, s->topic))) replay_from(s, dlg_replay_start(q, *dlg_state(s->cn, q->driver)));
         return;
     case DLG_CHOICE_GIVE:
         start_playing(s, NT_GIVE);
@@ -707,7 +716,7 @@ static int check_session(struct dlg_session *s) {
 static void abandon(struct dlg_session *s) { // in the middle of a repetition
     int *statep;
 
-    if (s->playing && s->heard >= 0 && (statep = dlg_state(s->cn, dlg_id(s->npc))) && *statep < s->heard) *statep = s->heard;
+    if (s->playing && s->heard >= 0 && (statep = dlg_state(s->cn, s->topic)) && *statep < s->heard) *statep = s->heard;
 }
 
 void dialogue_tick(int nr) {
