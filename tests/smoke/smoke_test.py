@@ -967,6 +967,14 @@ def force_weld():
     if g.citem:
         stow(free_slot(g))
 
+    # a demon lord of an earlier test may have left one: the smith would count it, too
+    for slot in sorted(s for s in g.items if s >= 30):
+        if "Demon Essence" in look(slot):
+            g.swap(slot)
+            g.wait_for(lambda: g.citem is not None, 5)
+            g.junk()
+            g.wait_for(lambda: g.citem is None, 5)
+
     # two essences, put together
     pile = free_slot(g)
     create("essence")
