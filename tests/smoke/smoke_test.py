@@ -2082,10 +2082,13 @@ def imperial_vault():
 
     def talk(name, text, label=None):
         c.wait_for(lambda: c.find_character(name), 10)
+        c.say("/invisible")  # off: he doesn't talk to somebody he can't see
+        c.pump(0.5)
         page = c.open_dialog((c.find_character(name) or {"cn": 0})["cn"])
         if label and page and page["kind"] == "page":
             page = c.choose(page, label)
         check(page and text in page.get("text", ""), "%s: %s (%r)" % (name, text, page))
+        c.say("/invisible")
 
     def step(qnr, text, area, x, y):
         said = lambda: text in c.quest_step(qnr).get("text", "") and (area, x, y) in [(p["area"], p["x"], p["y"]) for p in c.quest_step(qnr)["places"]]
@@ -2113,7 +2116,7 @@ def imperial_vault():
     search(53, 146, "report back to Rouven")
     step(62, "Tell Rouven", 26, 67, 225)
     goto(67, 227)
-    talk("Rouven", "strange skulls")
+    talk("Rouven", "chronicles of Seyan I")
     step(63, "archives", 26, 98, 170)
     goto(98, 158)
     search(98, 156, "you find the Journal of Seyan I")
@@ -2121,6 +2124,9 @@ def imperial_vault():
     goto(67, 227)
     talk("Rouven", "Take this key", "Hand over the journal")
     step(61, "officer", 26, 67, 176)
+    c.swap(next(n for n in range(30, 110) if n not in c.items))  # the key is in his hand, and only an empty one takes things from a body
+    check(c.wait_for(lambda: c.citem is None, 5), "puts the key away (%r)" % (c.citem,))
+    goto(67, 211)
     c.use(67, 209)
     c.pump(2.0)
     c.move(67, 206)
@@ -2142,7 +2148,7 @@ def imperial_vault():
             c.pump(0.5)
         check(not c.find_character("Vault Officer"), "he dies at %r" % (body,))
         c.use(*body)
-        check(c.wait_for(lambda: c.con_cnt, 10), "his body opens")
+        check(c.wait_for(lambda: c.container, 10), "his body opens")
         for slot in list(c.container):
             c.take_fast(slot)
             c.pump(0.3)

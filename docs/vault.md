@@ -23,14 +23,14 @@ Three quests below Aston, brought back from v3: The Imperial Vault (61, Carlos, 
 
 | | Number | Level (v3's numbers would be) | Comes back after |
 |---|---|---|---|
-| Vault Guard | 49 | GUARDLVL (26) | 10 minutes (v3: 140 seconds) |
-| Burrow Fiend, in the tunnel | 12 | FIENDLVL (26) | 10 minutes |
-| Vault Scholar, in the archives | 23 | MAGELVL (28) | 10 minutes |
-| Vault Officer, with the second key | 1 | OFFLVL (28) | 1 minute (v3: 200 seconds) |
+| Vault Guard | 49 | 24 (26) | 10 minutes (v3: 140 seconds) |
+| Burrow Fiend, in the tunnel | 12 | 26 (26) | 10 minutes |
+| Vault Scholar, in the archives | 23 | 23 (28) | 10 minutes |
+| Vault Officer, with the second key | 1 | 26 (28) | 1 minute (v3: 200 seconds) |
 
 The officer comes back after a minute so that the next player doesn't wait for the key; the way past him is short, so he stops nobody who comes back with the scroll.
 
-They were converted as 3.5 did with its own: no Bless and Magic Shield beside Tactics, `balanced=1`. That made them too strong for one player of level 26: pairs of guards killed a warrior in the third fight. So their values are lower than v3's.
+They were converted as 3.5 did with its own: no Bless and Magic Shield beside Tactics, `balanced=1`. That made them too strong for one player of level 26: pairs of guards killed a warrior in the third fight. So their values are lower than v3's. What made the scholars deadly was mana: two or three of them flash at once from afar, and somebody in armor can't run from them. Now each has mana for a few flashes and then only the staff. To tune them, change `V_MANA` first.
 
 PLAYED
 
