@@ -31,7 +31,7 @@ struct skill skill[V_MAX] = {
 
     // Primary Fighting Skills
     {"Dagger", V_INT, V_AGI, V_STR, 1, 1}, // 13		done
-    {"Hand to Hand", V_AGI, V_STR, V_STR, 1, 1}, // 14		done
+    {"Hand to Hand", V_AGI, V_STR, V_STR, 1, 1}, // 14		done, only monsters have it (docs/no-hand-to-hand.md)
     {"Staff", V_INT, V_AGI, V_STR, 1, 1}, // 15		done
     {"Sword", V_INT, V_AGI, V_STR, 1, 1}, // 16		done
     {"Two-Handed", V_AGI, V_STR, V_STR, 1, 1}, // 17		done
@@ -148,6 +148,21 @@ int lower_value(int cn, int v) {
     dlog(cn, 0, "lowered %s to %d", skill[v].name, ch[cn].value[1][v]);
 
     return 1;
+}
+
+// Players have no Hand to Hand any more (docs/no-hand-to-hand.md): take it
+// from an old save and give back the experience in it. Returns how much.
+int forget_hands(int cn) {
+    int back = 0, old = ch[cn].value[1][V_HAND];
+
+    if (!old) return 0;
+    while (ch[cn].value[1][V_HAND] > skill[V_HAND].start) back += raise_cost(V_HAND, --ch[cn].value[1][V_HAND]);
+    ch[cn].value[0][V_HAND] = ch[cn].value[1][V_HAND] = 0;
+    back = min(back, ch[cn].exp_used);
+    ch[cn].exp_used -= back;
+    dlog(cn, 0, "Hand to Hand %d is gone, %d exp freed", old, back);
+
+    return back;
 }
 
 // raise value v of cn by 1 and give exp for it, does error checking

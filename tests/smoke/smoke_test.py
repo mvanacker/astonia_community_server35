@@ -126,6 +126,7 @@ def earrings():
     if g.citem:  # worn_items() leaves its breastplate on the cursor
         g.swap(free_slot(g))
         g.pump(0.5)
+    check(g.values.get(13) and not g.values.get(14), "Hand to Hand is no skill of players (Dagger %r, Hand to Hand %r)" % (g.values.get(13), g.values.get(14)))  # V_DAGGER, V_HAND
     if EARRINGS in g.items:  # those he started with: bound to him, so into the backpack
         g.swap(EARRINGS)
         g.wait_for(lambda: g.citem is not None, 5)

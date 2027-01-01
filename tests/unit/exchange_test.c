@@ -27,6 +27,7 @@
 #include "client.h"
 #include "act.h"
 #include "armory.h"
+#include "balance.h"
 #include "clan.h"
 #include "club.h"
 #include "container.h"
@@ -56,6 +57,7 @@
 #include "save.h"
 #include "savepace.h"
 #include "sector.h"
+#include "skill.h"
 #include "store.h"
 #include "talk.h"
 #include "timer.h"
@@ -1271,6 +1273,92 @@ static void old_capes(void) {
     printf("FAIL old capes become earrings: %d\n", status);
 }
 
+// ----- Hand to Hand from before it was taken out (docs/no-hand-to-hand.md) -----
+
+static struct item old_gloves(int level) {
+    int in = create_item("dagger1q1");
+    struct item tmp = it[in];
+
+    destroy_item(in);
+    memset(tmp.name, 0, sizeof(tmp.name));
+    memset(tmp.description, 0, sizeof(tmp.description));
+    strcpy(tmp.name, "Pair of Gloves");
+    strcpy(tmp.description, "Pair of Gloves of Hand to Hand.");
+    tmp.flags &= ~IF_DAGGER;
+    tmp.sprite = 51617;
+    memset(tmp.mod_index, 0, sizeof(tmp.mod_index));
+    memset(tmp.mod_value, 0, sizeof(tmp.mod_value));
+    tmp.mod_index[0] = V_HAND, tmp.mod_value[0] = level;
+    return tmp;
+}
+
+static int is_dagger(const struct item *in, int level) {
+    int n, stat = 0, need = 0;
+
+    for (n = 0; n < MAXMOD; n++) {
+        if (in->mod_index[n] == V_DAGGER) stat = in->mod_value[n];
+        if (in->mod_index[n] == -V_DAGGER) need = in->mod_value[n];
+        if (in->mod_index[n] == V_HAND) return 0;
+    }
+    return !strcmp(in->name, "Dagger") && !strcmp(in->description, "Dagger of Dagger.") && (in->flags & IF_DAGGER) && stat == level && need;
+}
+
+static void old_hands_play(void) {
+    struct depot_ppd *depot;
+    int n, used, spent, in;
+
+    next_tag = 0;
+    two_players();
+    if ((in = ch[A].item[WN_RHAND])) {
+        ch[A].item[WN_RHAND] = 0;
+        destroy_item(in);
+    }
+    in = create_item("dagger1q1");
+    it[in] = old_gloves(3);
+    it[in].carried = A;
+    ch[A].item[WN_RHAND] = in;
+    ch[A].exp = 1000000;
+    used = ch[A].exp_used = calc_exp(A); // the login corrects what does not add up
+    for (n = 1, spent = 0; n < 30; n++) spent += raise_cost(V_HAND, n);
+    ch[A].value[1][V_HAND] = 30;
+    ch[A].exp_used += spent;
+    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+    depot->itm[0] = old_gloves(4);
+    depot->changes++;
+    leaves(&A);
+    tick_login();
+    comes_back();
+    if (ch[A].value[1][V_HAND] || ch[A].value[0][V_HAND]) _exit(1);
+    if (ch[A].exp_used != used || ch[A].exp != 1000000) _exit(2);
+    if (!is_dagger(it + ch[A].item[WN_RHAND], 3)) _exit(3);
+    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+    if (!is_dagger(depot->itm, 4)) _exit(4);
+    if (raise_value(A, V_HAND)) _exit(5);
+
+    // without a weapon she still hits, as 3.5's at Hand to Hand 1
+    destroy_item(ch[A].item[WN_RHAND]);
+    ch[A].item[WN_RHAND] = 0;
+    update_char(A);
+    n = unarmed_skill(A);
+    if (n < 2 || n > 16 + tactics2skill(ch[A].value[0][V_TACTICS]) || ch[A].value[0][V_OFFENSE] < n) _exit(6);
+    leaves(&A);
+    tick_login();
+    comes_back();
+    _exit(ch[A].exp_used == used ? 0 : 7);
+}
+
+static void old_hands(void) {
+    int status;
+
+    fflush(stdout);
+    if (!fork()) old_hands_play();
+    wait(&status);
+    checks++;
+    if (!status) return;
+    failures++;
+    printf("FAIL Hand to Hand comes back as experience: %d\n", status);
+}
+
 // ----- everybody's turn (backup_players) -----
 
 static void online_as(int nr, int cn) {
@@ -1504,6 +1592,7 @@ int main(int argc, char *argv[]) {
     for (n = 0; n < ARRAYSIZE(scenario); n++) all_faults(scenario + n);
     refused();
     old_capes();
+    old_hands();
     turns();
     lagged();
 
