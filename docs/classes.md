@@ -80,6 +80,7 @@ Points a second on somebody who only stands there:
 - **The table is no verdict on Heal and Freeze.** They are there for the others, and in these fights nobody heals a friend. What they are worth to a party is below.
 - Among the warriors no pick is best or worst at every level. Warcry and Whirlwind, the weakest pair in duels, are both meant for groups.
 - Heal on oneself costs 2 mana a point because at 1 the Seyan'Du with Heal beat nearly everybody (79% on average at 50, the best 89%). At 10 every kind of Seyan'Du is still ahead, as in 3.5.
+- **Frostbolt's aura came later** (January 2027) and is not in the table. With the same builds, each fight learned anew, it changes no mage's wins by more than a few points, except Freeze + Heal, the weakest, at 75 (14 to 21). In four against four the same pair gains at 75 (6 to 18). Exp in pentagrams stays as it was. `--set frost_aura=0` in `tools/meta` plays without it.
 - **How far to trust it:** one search per level. A second one (seed 4, with a stronger Frostbolt) moved single picks by up to 47 points. Read 90 against 20 as a finding, 60 against 40 as noise. An open field without walls, simple players, no potions.
 
 ### Heal and Freeze in a party
