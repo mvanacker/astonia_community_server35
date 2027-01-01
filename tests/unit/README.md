@@ -37,7 +37,7 @@ Group loot (docs/looting.md). Dying, bodies, opening, taking and decay are the r
 
 ## luck_test.c
 
-Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit.
+Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still comes up, each ten rolls use each slice of ten once, a 70% chance gives exactly 7 hits per ten with misses never running past 6, changing chances keep their exact odds, and chances of 1 and 101 never and always hit. For rare drops (`luck_track()`): each of the first 60 kills of 200,000 new players has exactly its chance, the number of drops is never further than one (and a roll) from what the chances add up to, also for somebody who picks his monsters by how long ago his last drop was, and the longest dry streak stays under two times the average. That the game rolls this way, alone, in parties, in dense pents and for things on the ground, is in lootshare_test.c.
 
 ## pulse_test.c
 
