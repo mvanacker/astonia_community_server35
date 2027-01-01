@@ -490,7 +490,7 @@ void missionlord_died(int cn, int co) {
 
     dat->slain = 1;
 
-    mission_lord_pay(dat->count, ch[cn].level, dat->points, ch[owner].level, ch[owner].prof[P_MERCENARY], dat->dense, &ppd->rest, &r);
+    mission_lord_pay(dat->count, ch[cn].level, dat->points, ppd->military_pts, ch[owner].level, ch[owner].prof[P_MERCENARY], dat->dense, &ppd->rest, &r);
     if (r.pay) {
         ch[owner].gold += r.pay;
         econ_gold(owner, ECON_MISSION, r.pay);

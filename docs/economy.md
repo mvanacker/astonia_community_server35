@@ -53,6 +53,8 @@ Moved, not made: bank (`bank.c:285`), purse and cursor (`player.c:827`), graves 
 
 ## Experience per hour
 
+3.5's pentagrams with the demon's level for a mission's demon. Dense pents and missions by rank pay much more: docs/missions.md.
+
 | Level | Kills | Pentagrams | Solving | Missions | Together | Mine |
 |---|---|---|---|---|---|---|
 | 10 | 2,100 | 1,000 | 900 | 550 | 4,600 | 1,000 |
@@ -61,7 +63,7 @@ Moved, not made: bank (`bank.c:285`), purse and cursor (`player.c:827`), graves 
 | 75 | 8,700 | 8,100 | 7,500 | 3,900 | 28,200 | 5,400 |
 | 100 | 0 | 0 | 0 | 4,100 | 4,100 (15,900 for a daring player in the best gear) | not modelled |
 
-Only once, or limited by the day: quests (repeats give 82% down to 15%, ten times at most, `questlog.c:209`), exploring (a tenth of a level per place, `base.c:2392`), demon shrines, random shrines, bones, the long tunnel, warped world, lollipops, labyrinth, the macro check (a twentieth of a level). Exp is destroyed only by dying (`death.c:415`).
+Only once, or limited by the day: quests (repeats give 82% down to 15%, ten times at most, `questlog.c:209`), exploring (a tenth of a level per place, `base.c:2392`), demon shrines, random shrines, bones, warped world, lollipops, labyrinth, the macro check (a twentieth of a level). Exp is destroyed only by dying (`death.c:415`).
 
 ## Problems found and fixed
 
@@ -103,21 +105,21 @@ Dying costs `8 x min(level, 70) x min(level, 60)` exp, nothing below level 10 (`
 
 ### In playing time
 
-The aim is 15 minutes to 2 hours from the middle levels on. The formula was chosen with the exp per hour of 3.5's pentagrams. Dense pents (docs/pentagram_quest.md) pay 2 to 4 times as much, so there a death costs less time. Decided on 2026-12-31, with these numbers known: it stays that way, the factor is 8. Normal player, typical gear, alone, missions included, from `python tools/builds/exprate.py show`:
+The aim is 15 minutes to 2 hours from the middle levels on. The formula was chosen with the exp per hour of 3.5's pentagrams. Dense pents (docs/pentagram_quest.md) pay 2 to 4 times as much, so there a death costs less time. Decided on 2026-12-31, with these numbers known: it stays that way, the factor is 8. Since then missions pay by rank (docs/missions.md), which makes a death at 50 and above two to six times cheaper in time again: 7 to 12 minutes, below the aim. That is open. Normal player, typical gear, normal rank, alone, missions included, from `python tools/builds/exprate.py show`:
 
 | Level | Loss | 3.5's pentagrams | Dense pents: exp/h | Dense pents |
 |---|---|---|---|---|
 | 10 | 800 | 9 min | 16,800 | 3 min |
-| 20 | 3,200 | | 27,800 | 7 min |
-| 25 | 5,000 | 21 min | 37,100 | 8 min |
-| 30 | 7,200 | | 39,300 | 11 min |
-| 40 | 12,800 | | 51,500 | 15 min |
-| 50 | 20,000 | 47 min | 69,400 | 17 min |
-| 60 | 28,800 | | 75,100 | 23 min |
-| 70 | 33,600 | 1 h | 92,800 | 22 min |
-| 75 | 33,600 | 1.1 h | 96,400 | 21 min |
-| 80 | 33,600 | 1.3 h | 100,000 | 20 min |
-| 90 | 33,600 | 1.5 h | 84,400 | 24 min |
-| 100 | 33,600 | 8.2 h | 39,700 | 51 min |
+| 20 | 3,200 | | 30,100 | 6 min |
+| 25 | 5,000 | 21 min | 41,900 | 7 min |
+| 30 | 7,200 | | 46,100 | 9 min |
+| 40 | 12,800 | | 68,700 | 11 min |
+| 50 | 20,000 | 47 min | 105,900 | 11 min |
+| 60 | 28,800 | | 143,700 | 12 min |
+| 70 | 33,600 | 1 h | 201,500 | 10 min |
+| 75 | 33,600 | 1.1 h | 233,500 | 9 min |
+| 80 | 33,600 | 1.3 h | 265,500 | 8 min |
+| 90 | 33,600 | 1.5 h | 289,800 | 7 min |
+| 100 | 33,600 | 8.2 h | 258,000 | 8 min |
 
 All of this is a model; the telemetry decides. Each death logs a `deathloss` line with the level, the loss and the minutes by this table, and the `levelup` lines give the real exp per hour by level.

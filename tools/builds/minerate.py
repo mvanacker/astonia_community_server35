@@ -75,12 +75,12 @@ def rows(assume=None, old=False):
     moving = not old and 'short'
     data = json.load(open(f'{e.HERE}/exprate.json'))
     for depth in DEPTHS:
-        who = [d for d in data if d['level'] == depth and d['style'] == 'normal' and d['gear'] == 'typical' and d['r'] and (depth < 80 or d['cls'] == 'warrior')]
+        who = [d for d in data if d['cls'] != 'seyan' and d['level'] == depth and d['style'] == 'normal' and d['gear'] == 'typical' and d['r'] and (depth < 80 or d['cls'] == 'warrior')]
         got = [dig(d['cls'], d['r']['build'], depth, assume=assume, moving=moving) for d in who]
         m = {n: sum(x[n] for x in got) / len(got) for n in got[0]}
         demons = [d['r']['linear' if old else 'dense'] for d in who]
         mean = lambda what: sum(x[what] for x in demons) / len(demons)
-        yield depth, m['walls'], m['golems'], m['deaths'], m['silver'], mean('points'), mean('exp_mission')
+        yield depth, m['walls'], m['golems'], m['deaths'], m['silver'], mean('points'), mean('exp_mission'), mean('missions') * e.ASSUME['length'][0]
 
 
 def main():
@@ -89,10 +89,10 @@ def main():
     ap.add_argument('--old', action='store_true')
     a = ap.parse_args()
     per, out = mission_silver(), []
-    for depth, walls, golems, deaths, silver, points, exp in rows({x.split('=')[0]: float(x.split('=')[1]) for x in a.set}, a.old):
+    for depth, walls, golems, deaths, silver, points, exp, demons in rows({x.split('=')[0]: float(x.split('=')[1]) for x in a.set}, a.old):
         worth = silver / per[depth]  # demons
-        out.append([depth, f'{walls:.0f}', f'{golems:.0f}', f'{deaths:.1f}', f'{silver:,.0f}', f'{worth * e.MISSION_POINTS:.1f}', f'{points:.1f}',
-                    f'{worth * depth:,.0f}', f'{exp:,.0f}', per[depth], f'{silver / (points / e.MISSION_POINTS):.1f}'])
+        out.append([depth, f'{walls:.0f}', f'{golems:.0f}', f'{deaths:.1f}', f'{silver:,.0f}', f'{worth * e.mission_points(depth):.1f}', f'{points:.1f}',
+                    f'{worth * e.mission_exp(depth, e.normal_rank(depth)):,.0f}', f'{exp:,.0f}', per[depth], f'{silver / demons:.1f}'])
     e.table(['level', 'walls/h', 'golems/h', 'deaths/h', 'silver/h', 'points/h', 'demons', 'exp/h', 'demons', 'units per demon', 'equal at'], out)
 
 
