@@ -464,7 +464,7 @@ def missions():
     check(g.wait_for(lambda: g.exp == exp + 6220, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
     ask("end", "you did not take any")
 
-    ask("mission", "a level 30 demon at your rank, and 10 military points for a hundred")
+    ask("mission", "a level 40 demon at your rank, and 13 military points for a hundred")
     ask("level 102", "I can only send you against demons from level")
     ask("75", "I don't have a mission for 75 demons")
     ask("50 level 20", "slay 50 level 20 demons in the Pentagram Quest. You have slain 0, 50 to go")
@@ -1679,6 +1679,11 @@ def tunnel_closed():
     its sign and shaft only tell what happened (docs/long_tunnel.md)."""
     if not os.environ.get("SMOKE_DB_CMD"):
         return
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)  # mission_lord() only hung up, so he still stands in Aston
+    g.connect(timeout=30)
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 4, 30)
+    logout(g)
     gone, end = lambda: db_value("select current_area from chars where name='Godtest'") == "0", time.time() + 20
     while not gone() and time.time() < end:
         time.sleep(0.5)

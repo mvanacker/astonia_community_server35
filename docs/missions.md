@@ -58,6 +58,16 @@ Smoothed between 80 and 100, where the model has 32 to 34.
 
 The formula does not depend on this stretch: its shape is Astonia 3's, only the one number `MISSION_EXP_WORTH` was chosen for the hours to 100.
 
+## Fitting it again
+
+When something changes how fast characters kill, above all the limit of raised skills, which makes the stretch from 80 on, the hours to level 100 move. Only `MISSION_EXP_WORTH` has to follow: the curve, the limit by the demons' level and the points stay. In `tools/builds`:
+
+1. Bring the rule change into the model (`character.py`, `combat.py`), make new builds with `python exprate_builds.py` and simulate with `python exprate.py run`.
+2. `python exprate.py missions` prints the hours from level 10 under "now". The aim is 400 to 500 at level 100.
+3. Change `MISSION_EXP_WORTH` in `exprate.py` and repeat step 2, which takes a second. Hours don't fall in proportion, since missions are only a fifth of the experience at 20 and about three quarters at 90.
+4. Put the same number into `src/mission.h` (`tests/unit/exprate_test.py` fails while they differ) and do `run` once more, as another pay can make other demons the best ones.
+5. Look at the rank against the level in the same output. Faster levelling means fewer points per level: if half the time in pentagrams no longer holds the normal rank, lower `MISSION_POINTS_DIV`. Then `python minerate.py` for the silver (`MISSION_SILVER`), and the tables here, in docs/economy.md and docs/hardcore.md, with `per_hour` in `src/combat.c`.
+
 ## Rank against level
 
 The normal rank of Astonia 3 is (level - 5) / 5. Hours are from level 10 and count everything; the time outside of the pentagrams is taken to pay as much exp and no points.
