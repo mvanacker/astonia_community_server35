@@ -1637,9 +1637,17 @@ def mission_lord():
 
     exp = g.exp
     end = time.time() + 180
+    life, changed = None, time.time()
     while not heard("You have slain the demon lord") and time.time() < end:
         if lord():
-            g.attack(lord()["cn"])
+            if lord()["health"] != life:
+                life, changed = lord()["health"], time.time()
+            elif time.time() > changed + 10:  # lord_is_big() may have left him in a cell from which they see but never reach each other
+                g.say("/goto %d %d 4" % (lord()["x"], lord()["y"]))
+                g.pump(1)
+                changed = time.time()
+            if lord():
+                g.attack(lord()["cn"])
         g.wait_for(lambda: heard("You have slain the demon lord"), 3)
     require(heard("You have slain the demon lord"), "the lord is slain (got %r)" % g.text[-5:])
     bodies = lambda: [t for y in range(g.y - 20, g.y + 21) for x in range(g.x - 20, g.x + 21) for t in [g.tile(x, y)] if t and t["isprite"] // 1000 == 809]
