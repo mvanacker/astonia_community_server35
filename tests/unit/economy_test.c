@@ -30,6 +30,7 @@
 #include "drvlib.h"
 #include "econ.h"
 #include "effect.h"
+#include "hardcore.h"
 #include "item_id.h"
 #include "libload.h"
 #include "log.h"
@@ -620,6 +621,129 @@ static void deaths_are_private(void) {
     check(was_told("died 17 times"), "staff");
 }
 
+static int hardcore_at(int level) {
+    int cn = player_at(30, 30);
+
+    ch[cn].flags |= CF_HARDCORE;
+    ch[cn].level = level;
+    ch[cn].exp = ch[cn].exp_used = level * level * level * level;
+    ch[cn].saves = 2; // from before, they don't help him
+    ch[cn].lifeshield = 0;
+    return cn;
+}
+
+static void hardcore_deaths(void) {
+    extern int shutdown_at;
+    int cn, co, on;
+
+    for (on = 1; on >= 0; on--) {
+        begin(on ? "hardcore: killed by a monster" : "hardcore with the switch off: killed by a monster");
+        hardcore_on = on;
+        cn = hardcore_at(50);
+        co = npc_at(31, 30, 0);
+        hurt(cn, 10000 * POWERSCALE, co, 1, 0, 0);
+        check((on == 0) == was_told("Ishtar's hand"), on ? "no save for him" : "a save like everybody");
+        if (!on) continue;
+        check(ch[cn].flags & CF_DEAD, "he dies");
+        check(ch[cn].exp == 6250000, "the loss comes when the body falls");
+        ch[cn].player = 1;
+        command(cn, "/hardcore leave");
+        command(cn, "/hardcore yes");
+        command(cn, "/hardcore sure");
+        ch[cn].player = 0;
+        check(is_hardcore(cn), "too late to leave");
+        die_char(cn, co, 0);
+        check(was_told("lost some experience") && ch[cn].exp == 6250000 - 500000, "25 times the loss");
+    }
+    hardcore_on = 1;
+
+    begin("hardcore: killed by a player");
+    cn = hardcore_at(50);
+    co = player_at(31, 30);
+    hurt(cn, 10000 * POWERSCALE, co, 1, 0, 0);
+    check(ch[cn].act2 == 1, "counts as such");
+    die_char(cn, co, 1);
+    check(was_told("did not lose any experience") && ch[cn].exp == 6250000, "costs nothing");
+
+    begin("hardcore: arena");
+    cn = hardcore_at(50);
+    co = player_at(31, 30);
+    map[30 + 30 * MAXMAP].flags |= MF_ARENA;
+    hurt(cn, 10000 * POWERSCALE, co, 1, 0, 0);
+    check(was_told("arena") && ch[cn].exp == 6250000, "costs nothing");
+
+    begin("hardcore: a shutdown was announced");
+    cn = hardcore_at(50);
+    co = npc_at(31, 30, 0);
+    shutdown_at = realtime + 100;
+    hurt(cn, 10000 * POWERSCALE, co, 1, 0, 0);
+    shutdown_at = 0;
+    check(ch[cn].exp == 6250000 - 500000 && was_told("did not lose your items"), "the loss, and his things stay with him");
+    hardcore_on = 0;
+}
+
+static void hardcore_life(void) {
+    int cn, co, in;
+
+    begin("hardcore: the choice");
+    hardcore_on = 1;
+    cn = player_at(30, 30);
+    co = player_at(31, 30);
+    ch[cn].player = 1; // the command wants to know whose question it is
+    ch[cn].level = 1;
+    ch[cn].exp = ch[cn].exp_used = 0;
+    ch[cn].saves = 1;
+    hardcore_enter(cn);
+    check(was_told("New characters may choose it"), "a new one hears of it");
+    command(cn, "/hardcore");
+    check(was_told("35% more experience") && was_told("25 times as much") && was_told("4 hours of play at level 25, 7 at level 50, 9 at level 75 and 21 at level 100"), "what it means");
+    command(cn, "/hardcore join");
+    check(!is_hardcore(cn) && was_told("/hardcore yes"), "asked once");
+    command(cn, "/hardcore yes");
+    check(!is_hardcore(cn) && was_told("/hardcore sure"), "asked twice");
+    command(cn, "/hardcore sure");
+    check(is_hardcore(cn) && !ch[cn].saves && was_told("what=join"), "he is one, without saves");
+
+    told_cnt = 0;
+    give_exp(cn, 700);
+    check(ch[cn].level == 5 && !ch[cn].saves && was_told("get no saves") && !was_told("Ishtar"), "a new level brings no save");
+    told_cnt = 0;
+    ch[cn].level = 50; // the potion has a level of its own
+    in = give(cn, "security_potion");
+    item_driver(it[in].driver, in, cn);
+    check(!ch[cn].saves && it[in].flags && was_told("get no saves"), "nor does a potion, and he keeps it");
+    ch[cn].level = 5;
+
+    told_cnt = 0;
+    look_char(co, cn);
+    check(was_told("He is a hardcore character") && !was_told("died"), "others see the mark");
+    told_cnt = 0;
+    command(co, "/who");
+    check(was_told("Player (5, hardcore)") && was_told("Player (20)"), "and in /who");
+
+    told_cnt = 0;
+    command(cn, "/hardcore leave");
+    command(cn, "/hardcore yes");
+    check(is_hardcore(cn), "asked twice here, too");
+    command(cn, "/hardcore sure");
+    check(!is_hardcore(cn) && was_told("what=leave"), "he left");
+    ch[cn].level = 1;
+    told_cnt = 0;
+    command(cn, "/hardcore join");
+    check(was_told("no way back") && !was_told("/hardcore yes"), "and can't come back");
+
+    ch[co].player = 2;
+    told_cnt = 0;
+    command(co, "/hardcore join");
+    check(was_told("below level 5"), "nobody at level 20");
+    hardcore_on = 0;
+    ch[co].level = 1;
+    told_cnt = 0;
+    command(co, "/hardcore join");
+    check(was_told("no hardcore characters on this server"), "nobody with the switch off");
+    ch[cn].player = ch[co].player = 0;
+}
+
 static void old_key_parts(void) {
     static const struct {
         int saved, driver, now;
@@ -676,6 +800,8 @@ int main(void) {
     dice();
     econ();
     deaths_are_private();
+    hardcore_deaths();
+    hardcore_life();
     old_key_parts();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);

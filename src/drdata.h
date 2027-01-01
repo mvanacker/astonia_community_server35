@@ -204,6 +204,7 @@
 #define DRD_LORDDRIVER MAKE_DRD(DEV_ID_A4, 15) // on the lord
 #define DRD_SEAM_PPD MAKE_DRD(DEV_ID_A4, 6 | PERSISTENT_PLAYER_DATA) // combat and regeneration on the way over a paired border (regen_hook.c); 5 is taken by DRD_DEMONKIND
 #define DRD_CLASSPICK_PPD MAKE_DRD(DEV_ID_A4, 15 | PERSISTENT_PLAYER_DATA) // chosen class skills (classpick.h); the numbers between are for branches in work
+#define DRD_HARDCORE_PPD MAKE_DRD(DEV_ID_A4, 17 | PERSISTENT_PLAYER_DATA) // when he became hardcore and gave it up (hardcore.h)
 #define DRD_RARELUCK_PPD MAKE_DRD(DEV_ID_A4, 16 | PERSISTENT_PLAYER_DATA) // luck with rare drops (rareluck.h)
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn

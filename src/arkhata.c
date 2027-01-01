@@ -35,6 +35,7 @@
 #include "arkhata.h"
 #include "dialogue.h"
 #include "econ.h"
+#include "hardcore.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -3074,7 +3075,7 @@ void thaipan_driver(int cn, int ret, int lastact) {
                     v = ch[co].exp_used - ch[co].exp;
 
                     ppd->last_budda = realtime;
-                    w = ch[co].exp_used / 200;
+                    w = ch[co].exp_used / (is_hardcore(co) ? 500 : 200); // as in Astonia 3
                     v = min(v, w);
                     dlog(co, 0, "got %d exp for thai pan quest 2", v);
                     give_exp(co, v);

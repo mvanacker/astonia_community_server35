@@ -51,6 +51,7 @@
 #include "player_driver.h"
 #include "econ.h"
 #include "missionlord.h"
+#include "hardcore.h"
 
 struct gotolist {
     char *name;
@@ -685,12 +686,13 @@ static void cmd_who(int cn) {
         if (!(ch[co].flags & CF_PLAYER)) continue;
         if (((ch[co].flags & CF_STAFF) || (ch[co].flags & CF_GOD)) && (ch[co].flags & CF_NOWHO)) continue;
 
-        log_char(cn, LOG_SYSTEM, 0, "%s (%s%s%s%d)",
+        log_char(cn, LOG_SYSTEM, 0, "%s (%s%s%s%d%s)",
                  ch[co].name,
                  (ch[co].flags & CF_ARCH) ? "A" : "",
                  (ch[co].flags & CF_WARRIOR) ? "W" : "",
                  (ch[co].flags & CF_MAGE) ? "M" : "",
-                 ch[co].level);
+                 ch[co].level,
+                 is_hardcore(co) ? ", hardcore" : "");
     }
 }
 
@@ -950,6 +952,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/description - changes your description");
     log_char(cn, LOG_SYSTEM, 0, "/emote <text> - express yourself (also /me, /wave, /bow, /eg)");
     log_char(cn, LOG_SYSTEM, 0, "/gold <amount> - move gold to cursor");
+    if (hardcore_on || (ch[cn].flags & CF_HARDCORE)) log_char(cn, LOG_SYSTEM, 0, "/hardcore - what hardcore characters are, and how to become one or stop being one");
     log_char(cn, LOG_SYSTEM, 0, "/holler <text> - like say, but with vastly increased range");
     log_char(cn, LOG_SYSTEM, 0, "/hints <cmd> - turn the tutorial 'off', 'on' or 'reset' it.");
     log_char(cn, LOG_SYSTEM, 0, "/ignore <name> - ignore a player in chat and tells");
@@ -1625,7 +1628,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
 
         saves = atoi(ptr);
 
-        ch[cn].saves = saves;
+        if (!hardcore_no_save(cn)) ch[cn].saves = saves;
 
         return 1;
     }
@@ -2344,6 +2347,8 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         log_char(cn, LOG_SYSTEM, 0, "Protocol version %d, view distance %d", get_char_version(cn), get_char_viewdist(cn));
         return 1;
     }
+
+    if ((len = cmdcmp(ptr, "hardcore", 4))) return hardcore_command(cn, ptr + len);
 
     if (cmdcmp(ptr, "who", 0)) {
         cmd_who(cn);

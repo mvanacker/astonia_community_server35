@@ -2166,7 +2166,7 @@ void tick_login(void) {
                 elog("char %s: used_exp=%d, calculated=%d", ch[cn].name, ch[cn].exp_used, expe);
             }
             ch[cn].exp_used = expe;
-            ch[cn].exp = max(ch[cn].exp, ch[cn].exp_used + diff);
+            ch[cn].exp = max((int)ch[cn].exp, expe + diff); // signed: who owes much may have less than diff
         }
     }
 

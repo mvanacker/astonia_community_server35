@@ -274,6 +274,7 @@ extern struct item *it;
 #define CF_WON (1ull << 45) // character won the game (ie killed islena)
 #define CF_NOMOVE (1ull << 46) // fightback doesn't move the player
 #define CF_TUTOR (1ull << 47) // member of the tutor group
+#define CF_HARDCORE (1ull << 53) // Astonia 4: hardcore character (hardcore.h), the bit it had in Astonia 3
 #define CF_SEAMCROSS (1ull << 48) // Astonia 4: this area change crosses a paired edge (preconnect.c): keep facing, arrive on the mirrored spot
 
 // VALUES
