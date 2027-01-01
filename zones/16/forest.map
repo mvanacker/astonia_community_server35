@@ -2187,120 +2187,112 @@ flag=MF_MOVEBLOCK
 
 field="110,1"
 gsprite=12005
-fsprite=16025
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="111,1"
 gsprite=12003
-fsprite=16023
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="112,1"
 gsprite=12004
-fsprite=16025
-flag=MF_SIGHTBLOCK
+fsprite=21412
 flag=MF_MOVEBLOCK
+
 
 field="113,1"
 gsprite=12005
-fsprite=16025
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="114,1"
 gsprite=12003
-fsprite=16023
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="115,1"
 gsprite=12004
-fsprite=16025
-flag=MF_SIGHTBLOCK
+fsprite=21418
 flag=MF_MOVEBLOCK
+
 
 field="116,1"
 gsprite=12005
-fsprite=16024
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="117,1"
 gsprite=12003
-fsprite=16025
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="118,1"
 gsprite=12014
+it=link_to_exkordon
+
 
 field="119,1"
 gsprite=12015
+it=link_to_exkordon
+
 
 field="120,1"
 gsprite=12013
+it=link_to_exkordon
+
 
 field="121,1"
 gsprite=12004
-fsprite=16024
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="122,1"
 gsprite=12005
-fsprite=16023
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="123,1"
 gsprite=12003
-fsprite=16023
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="124,1"
 gsprite=12004
-fsprite=16023
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="125,1"
 gsprite=12005
-fsprite=16023
-flag=MF_SIGHTBLOCK
+fsprite=21412
 flag=MF_MOVEBLOCK
+
 
 field="126,1"
 gsprite=12003
-fsprite=16024
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="127,1"
 gsprite=12004
-fsprite=16024
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="128,1"
 gsprite=12005
-fsprite=16025
-flag=MF_SIGHTBLOCK
+fsprite=21418
 flag=MF_MOVEBLOCK
+
 
 field="129,1"
 gsprite=12003
-fsprite=16023
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="130,1"
 gsprite=12004
-fsprite=16023
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+it=link_to_exkordon
+
 
 field="131,1"
 gsprite=12005
@@ -3394,6 +3386,9 @@ gsprite=12006
 
 field="109,2"
 gsprite=12007
+fsprite=21414
+flag=MF_MOVEBLOCK
+
 
 field="110,2"
 gsprite=12008
@@ -3412,6 +3407,9 @@ gsprite=12006
 
 field="115,2"
 gsprite=12007
+fsprite=21414
+flag=MF_MOVEBLOCK
+
 
 field="116,2"
 gsprite=12008
@@ -3421,8 +3419,7 @@ gsprite=12006
 
 field="118,2"
 gsprite=790179559
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="119,2"
 gsprite=12018
@@ -3435,8 +3432,7 @@ gsprite=790179569
 
 field="122,2"
 gsprite=790245096
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="123,2"
 gsprite=12006
@@ -3461,6 +3457,9 @@ gsprite=12006
 
 field="130,2"
 gsprite=12007
+fsprite=21410
+flag=MF_MOVEBLOCK
+
 
 field="131,2"
 gsprite=12008
@@ -4225,6 +4224,9 @@ gsprite=12000
 
 field="112,3"
 gsprite=12001
+fsprite=21414
+flag=MF_MOVEBLOCK
+
 
 field="113,3"
 gsprite=12002
@@ -4243,8 +4245,7 @@ gsprite=12000
 
 field="118,3"
 gsprite=12001
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="119,3"
 gsprite=12012
@@ -4257,13 +4258,11 @@ gsprite=12011
 
 field="122,3"
 gsprite=789851874
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="123,3"
 gsprite=12000
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="124,3"
 gsprite=12001
@@ -4285,6 +4284,9 @@ gsprite=12000
 
 field="130,3"
 gsprite=12001
+fsprite=21418
+flag=MF_MOVEBLOCK
+
 
 field="131,3"
 gsprite=12002
@@ -5073,6 +5075,9 @@ gsprite=12004
 
 field="110,4"
 gsprite=12005
+fsprite=21422
+flag=MF_MOVEBLOCK
+
 
 field="111,4"
 gsprite=12003
@@ -5087,6 +5092,9 @@ flag=MF_MOVEBLOCK
 
 field="114,4"
 gsprite=12003
+fsprite=21425
+flag=MF_MOVEBLOCK
+
 
 field="115,4"
 gsprite=12004
@@ -5096,11 +5104,13 @@ gsprite=12005
 
 field="117,4"
 gsprite=12003
+fsprite=21418
+flag=MF_MOVEBLOCK
+
 
 field="118,4"
 gsprite=12004
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="119,4"
 gsprite=790048485
@@ -5116,19 +5126,20 @@ gsprite=12015
 
 field="123,4"
 gsprite=789917411
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="124,4"
 gsprite=12004
-fsprite=16022
-flag=MF_MOVEBLOCK
+
 
 field="125,4"
 gsprite=12005
 
 field="126,4"
 gsprite=12003
+fsprite=21414
+flag=MF_MOVEBLOCK
+
 
 field="127,4"
 gsprite=12004
@@ -5968,6 +5979,9 @@ gsprite=12006
 
 field="112,5"
 gsprite=12007
+fsprite=16021
+flag=MF_MOVEBLOCK
+
 
 field="113,5"
 gsprite=12008
@@ -5986,13 +6000,11 @@ gsprite=12006
 
 field="118,5"
 gsprite=12007
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="119,5"
 gsprite=12008
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="120,5"
 gsprite=12016
@@ -6008,13 +6020,11 @@ gsprite=12006
 
 field="124,5"
 gsprite=790179559
-fsprite=16022
-flag=MF_MOVEBLOCK
+
 
 field="125,5"
 gsprite=12008
-fsprite=16022
-flag=MF_MOVEBLOCK
+
 
 field="126,5"
 gsprite=12006
@@ -6027,6 +6037,9 @@ gsprite=12008
 
 field="129,5"
 gsprite=12006
+fsprite=16021
+flag=MF_MOVEBLOCK
+
 
 field="130,5"
 gsprite=12007
@@ -6825,6 +6838,9 @@ gsprite=12002
 
 field="108,6"
 gsprite=12000
+fsprite=21412
+flag=MF_MOVEBLOCK
+
 
 field="109,6"
 gsprite=12001
@@ -6860,8 +6876,7 @@ gsprite=12001
 
 field="119,6"
 gsprite=12002
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="120,6"
 gsprite=789720800
@@ -6880,14 +6895,16 @@ gsprite=789786337
 
 field="125,6"
 gsprite=789851874
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="126,6"
 gsprite=12000
 
 field="127,6"
 gsprite=12001
+fsprite=21417
+flag=MF_MOVEBLOCK
+
 
 field="128,6"
 gsprite=12002
@@ -7679,6 +7696,9 @@ gsprite=12005
 
 field="108,7"
 gsprite=12003
+fsprite=21414
+flag=MF_MOVEBLOCK
+
 
 field="109,7"
 gsprite=12004
@@ -7702,6 +7722,9 @@ gsprite=12003
 
 field="115,7"
 gsprite=12004
+fsprite=16022
+flag=MF_MOVEBLOCK
+
 
 field="116,7"
 gsprite=12005
@@ -7714,13 +7737,11 @@ gsprite=12004
 
 field="119,7"
 gsprite=12005
-fsprite=16022
-flag=MF_MOVEBLOCK
+
 
 field="120,7"
 gsprite=12003
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="121,7"
 gsprite=789982958
@@ -7736,13 +7757,11 @@ gsprite=12014
 
 field="125,7"
 gsprite=790048485
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="126,7"
 gsprite=12003
-fsprite=16022
-flag=MF_MOVEBLOCK
+
 
 field="127,7"
 gsprite=12004
@@ -7752,6 +7771,9 @@ gsprite=12005
 
 field="129,7"
 gsprite=12003
+fsprite=16022
+flag=MF_MOVEBLOCK
+
 
 field="130,7"
 gsprite=12004
@@ -8553,9 +8575,15 @@ gsprite=12007
 
 field="113,8"
 gsprite=12008
+fsprite=21412
+flag=MF_MOVEBLOCK
+
 
 field="114,8"
 gsprite=12006
+fsprite=21421
+flag=MF_MOVEBLOCK
+
 
 field="115,8"
 gsprite=12007
@@ -8574,39 +8602,35 @@ gsprite=12008
 
 field="120,8"
 gsprite=12006
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="121,8"
 gsprite=12007
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="122,8"
 gsprite=790245106
-it=link_to_exkordon
+
 
 field="123,8"
 gsprite=12016
-it=link_to_exkordon
+
 
 field="124,8"
 gsprite=12017
-it=link_to_exkordon
+
 
 field="125,8"
 gsprite=790245106
-it=link_to_exkordon
+
 
 field="126,8"
 gsprite=790114022
-fsprite=16021
-flag=MF_MOVEBLOCK
+
 
 field="127,8"
 gsprite=12007
-fsprite=16020
-flag=MF_MOVEBLOCK
+
 
 field="128,8"
 gsprite=12008
@@ -8619,6 +8643,9 @@ gsprite=12007
 
 field="131,8"
 gsprite=12008
+fsprite=21418
+flag=MF_MOVEBLOCK
+
 
 field="132,8"
 gsprite=12006
@@ -9429,8 +9456,7 @@ gsprite=12001
 
 field="122,9"
 gsprite=789851874
-fsprite=16022
-flag=MF_MOVEBLOCK
+
 
 field="123,9"
 gsprite=789720810

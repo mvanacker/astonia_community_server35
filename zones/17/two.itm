@@ -24,7 +24,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="7E000B00100001"   # x=126, y=11, a=16, quiet=1
+arg="7800050010000100000000000004"   # x=120, y=5, a=16, quiet=1, inland: the passage lies in the south
 ;
 
 link_to_nomad:
