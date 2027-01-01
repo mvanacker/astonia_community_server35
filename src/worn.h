@@ -14,8 +14,8 @@
 
 #define WORN_SLOTS 12 // WN_NECK .. WN_LRING, server.h
 
-// slots others can see: no neck and no rings
-#define WORN_VISIBLE ((1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 10))
+// slots others can see: no neck, no earrings and no rings
+#define WORN_VISIBLE ((1 << 1) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 10))
 
 #define WORN_WIRE_MAX (4 + WORN_SLOTS * 5)
 

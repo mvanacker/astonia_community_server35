@@ -301,7 +301,7 @@ static int lookup_P(char *name) {
 static char *WN_tab[] = {
     "WN_NECK",
     "WN_HEAD",
-    "WN_CLOAK",
+    "WN_EARRINGS",
     "WN_ARMS",
     "WN_BODY",
     "WN_BELT",
@@ -338,7 +338,7 @@ static char *IF_tab[] =
         "IF_WNFEET",
         "IF_WNLHAND",
         "IF_WNRHAND",
-        "IF_WNCLOAK",
+        "IF_WNEARRINGS",
         "IF_WNLRING",
         "IF_WNRRING",
         "IF_WNTWOHANDED",

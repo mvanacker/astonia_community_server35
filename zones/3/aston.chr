@@ -1049,8 +1049,8 @@ item=enhance_orb
 
 item=brown_hat
 item=green_hat
-item=brown_cape
-item=blue_cape
+item=brass_earrings
+item=copper_earrings
 item=belt
 item=amulet
 item=boots
@@ -3358,9 +3358,9 @@ item=plain_gold_ring
 item=ad_necklace1
 item=ad_necklace2
 
-item=ad_cape1
-item=ad_cape2
-item=ad_cape3
+item=ad_earrings1
+item=ad_earrings2
+item=ad_earrings3
 
 item=ad_boots1
 item=ad_boots2

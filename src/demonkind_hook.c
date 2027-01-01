@@ -143,7 +143,7 @@ int demonkind_armor(int level) {
 
 // Demon armor of Astonia 3, looks more than protection (zones/generic/demonskin.itm).
 int demonkind_piece(int level) {
-    static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "cape", "cape", "boots", "boots"};
+    static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "earrings", "earrings", "boots", "boots"};
     char name[80];
 
     snprintf(name, sizeof(name), "demon_%s%d", piece[RANDOM(ARRAYSIZE(piece))], demonkind_gear(level));

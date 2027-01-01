@@ -12,6 +12,7 @@
 #include "drdata.h"
 #include "party.h"
 #include "killshare.h"
+#include "hardcore.h"
 #include "demonkind.h"
 #include "btrace.h"
 #include "drvlib.h"
@@ -291,6 +292,52 @@ static void parties(void) {
                     if (all > base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100) expect("pool", all, base * (100 + KILLSHARE_BONUS * (k + extra - 1)) / 100);
                     if (k == own) expect("party alone", killshare_party(base, k, own, extra), killshare_split(base, k + extra));
                 }
+}
+
+// ----- hardcore characters: the shares as ever, then his own gets 35% more -----
+
+static void hardcore(void) {
+    hardcore_on = 1;
+
+    scene();
+    ch[PA].flags |= CF_HARDCORE;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("hardcore alone", exp_got[PA], 54);
+
+    scene();
+    ch[PA].flags |= CF_HARDCORE;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, S, 5000);
+    killshare_award(M, PA);
+    expect("hardcore beside a stranger", exp_got[PA], 34); // 25 and 35%
+    expect("the stranger neither gains nor loses", exp_got[S], 25);
+
+    scene();
+    party[PA] = party[PB] = party[PC] = 7;
+    ch[PB].flags |= CF_HARDCORE;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, S, 5000);
+    killshare_award(M, PA);
+    expect("a fighter with a hardcore healer", exp_got[PA], 15);
+    expect("the hardcore healer", exp_got[PB], 20); // 15 and 35%
+    expect("the other healer", exp_got[PC], 15);
+    expect("a stranger beside them", exp_got[S], 25);
+
+    // 10 levels too high is nothing, hardcore or not
+    scene();
+    ch[PA].level = 60;
+    ch[PA].flags |= CF_HARDCORE;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("hardcore, too high", exp_got[PA], 0);
+
+    hardcore_on = 0;
+    scene();
+    ch[PA].flags |= CF_HARDCORE;
+    killshare_record(M, PA, 5000);
+    killshare_award(M, PA);
+    expect("the switch is off", exp_got[PA], 40);
 }
 
 // ----- who finds loot in the body -----
@@ -667,6 +714,7 @@ int main(void) {
     expect("gone: the next one", killshare_most(MON, B), B);
 
     parties();
+    hardcore();
     loot();
     ranges();
     mission_turns();

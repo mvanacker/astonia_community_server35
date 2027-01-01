@@ -33,7 +33,7 @@
 // ----- dense pents, the numbers that are not in the tables -----
 #define DENSE_REFILL 25 // an empty pentagram calls the next group with one timer call in so many, one every 2 to 7 s
 #define CLASSIC_REFILL 35 // 3.5
-#define DENSE_ANYSLOT 4 // one magic item in so many is of any slot, armor and weapons included (3.5: jewellery, cape, belt, boots)
+#define DENSE_ANYSLOT 4 // one magic item in so many is of any slot, armor and weapons included (3.5: jewellery, belt, boots)
 #define DENSE_GEAR 2000 // one group in so many carries a piece of demon armor
 #define DENSE_RESERVE 64 // characters kept free for players and their company: no groups are called beyond that
 
