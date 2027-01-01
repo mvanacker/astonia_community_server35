@@ -45,7 +45,7 @@ Only with the switch of docs/skill-limit.md on, since gear found there is above 
 | +10 | 2nd, 3rd | 40, 50 | 41,250, 110,000 | 165, 440 fire | 128, 301 | 3.9, 9.4 | 1.3 and 5 |
 | +15 | 2nd, 3rd | 61, 76 | 90,000, 240,000 | 360 fire, 480 ice | 247, 359 | 7.7, 8.9 | 2.6, 1.1 and 8 |
 | +20 | 2nd, 3rd | 83, 103 | 157,500, 420,000 | 315 ice, 420 Hell | 236, 336 | 5.8, 11.8 | 1.9, 1.5 and 16 |
-| +30 | 2nd, 3rd | 126, 156 | 348,750, 930,000 | 349, 930 Hell | 256, 682 | 7.1, 19.0 | 2.4 and 35 |
+| +30 | 2nd, 3rd | 126, 156 | 348,750, 930,000 | 349, 930 Hell | 256, 683 | 7.1, 19.0 | 2.4 and 35 |
 
 `python tools/builds/gearcost.py --orb`. "In stones" counts the weakest of the kind without an Enhancer, the next column those of demons of his level with one at 25. The same strength as from the start, so nobody gains by waiting, and a weld stays cheaper for who has the other item and the essences.
 
