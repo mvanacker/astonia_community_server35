@@ -229,6 +229,10 @@ static void test_kills(void) {
 static void test_levels(void) {
     int level, n;
 
+    expect("Hell is shut unless the config opens it", hell_open, 0);
+    expect("and then the ice has the strongest demons", mission_high(113), 102);
+    expect("for the highest levels too", mission_low(150), 102);
+    hell_open = 1;
     expect("50 from", mission_low(50), 40);
     expect("50 to", mission_high(50), 60);
     expect("weakest demons", mission_low(9), 7);

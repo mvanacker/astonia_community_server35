@@ -4,6 +4,9 @@ The pentagrams of Astonia 3 above the ice, back in Astonia 4 as an area of their
 
 Astonia 3 had them in area 25, which 3.5 gave to Rodney's Warped World. That stays as it is. 27 was the first free number; 34 is kept for Teufelheim.
 
+## The switch
+**Hell is shut by default.** `hell_pents 1` in the config, or `AS35_HELL_PENTS=1`, and a restart of the servers open it. While it is shut the door in Brannington lets only gods through and the governor's strongest demons are those of level 102; the area itself runs, so that somebody inside can still leave. Open it together with the change that takes the limit off raised skills (see "How strong they are").
+
 ## The area
 - **Way in**: the door in Brannington (area 29, at 223,173) that was Hell's in Astonia 3. 3.5 had left it pointing at area 25. One arrives at 53,3. A spare template in Aston (`zones/3/aston.itm`) leads there too but is on no map. **Way out**: the door beside the way in, back to Brannington. There is no teleport station, as in the other pentagram areas.
 - **Map**: `zones/27/hell_pents.map`, Astonia 3's tile for tile: 108 x 256, eight sections of ash rock, lava, ice and snow with 24 to 27 pentagrams each, 202 in all, 34 lights. Section 1 calls demons of level 103 and 104, section 8 of 117 and 118. Like the ice they can be used by players up to 12 levels above the stronger demon of a section, so the last closes at level 130.
