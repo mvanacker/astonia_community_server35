@@ -317,6 +317,13 @@ void book_driver(int in, int cn) {
     case BOOK_SHRIKE:
         log_char(cn, LOG_SYSTEM, 0, "My wounds are too much to bear and I fear that I will not survive. I have found none of the parts of the Talisman of the Moon, nor the location of the Moon Pool in which to enchant it. I have failed to find a way to lift the curse off my old friend, and I am sorry.");
         return;
+
+    case BOOK_SEYAN:
+        log_char(cn, LOG_SYSTEM, 0, "Ishtar came to court and brought a plaque with room on it for many names.");
+        log_char(cn, LOG_SYSTEM, 0, "Ishtar asked for my name, and for my sons' names. I asked what for. So that it lasts, he said, and spoke of the harvest.");
+        log_char(cn, LOG_SYSTEM, 0, "Whoever follows me shall sign as Seyan too, whatever his mother called him. My eldest is not pleased. He had got used to Egbert.");
+        log_char(cn, LOG_SYSTEM, 0, "I have signed. It was a warm day and my hand was cold until evening.");
+        return;
     }
 }
 

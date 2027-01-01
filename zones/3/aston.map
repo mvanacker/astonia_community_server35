@@ -165109,92 +165109,97 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,167"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,167"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="140,167"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="141,167"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="142,167"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="143,167"
-fsprite=40008
-flag=MF_SIGHTBLOCK
-flag=MF_MOVEBLOCK
+gsprite=59583
+it=mr_wood_door_ls
 flag=MF_INDOORS
-flag=MF_SOUNDBLOCK
-flag=MF_PEACE
-flag=MF_NEUTRAL
 
 field="144,167"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="145,167"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="146,167"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="147,167"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -166630,60 +166635,56 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,168"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,168"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+it=mr_walltorch_on_ds
+flag=MF_INDOORS
 
 field="140,168"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+flag=MF_INDOORS
 
 field="141,168"
-gsprite=30060
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59575
+flag=MF_INDOORS
 
 field="142,168"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+flag=MF_INDOORS
 
 field="143,168"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+flag=MF_INDOORS
 
 field="144,168"
-gsprite=30060
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59575
+flag=MF_INDOORS
 
 field="145,168"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+flag=MF_INDOORS
 
 field="146,168"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+it=mr_walltorch_on_lh
+flag=MF_INDOORS
 
 field="147,168"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -167868,60 +167869,54 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,169"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,169"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+flag=MF_INDOORS
 
 field="140,169"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+flag=MF_INDOORS
 
 field="141,169"
-gsprite=30063
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59578
+flag=MF_INDOORS
 
 field="142,169"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+flag=MF_INDOORS
 
 field="143,169"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+flag=MF_INDOORS
 
 field="144,169"
-gsprite=30063
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59578
+flag=MF_INDOORS
 
 field="145,169"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+flag=MF_INDOORS
 
 field="146,169"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+flag=MF_INDOORS
 
 field="147,169"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -169076,60 +169071,56 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,170"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,170"
-gsprite=30067
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59582
+flag=MF_INDOORS
 
 field="140,170"
-gsprite=30068
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59583
+flag=MF_INDOORS
 
 field="141,170"
-gsprite=30066
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59581
+flag=MF_INDOORS
 
 field="142,170"
-gsprite=30067
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59582
+flag=MF_INDOORS
 
 field="143,170"
-gsprite=30068
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59583
+flag=MF_INDOORS
 
 field="144,170"
-gsprite=30066
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59581
+flag=MF_INDOORS
 
 field="145,170"
-gsprite=30067
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59582
+flag=MF_INDOORS
 
 field="146,170"
-gsprite=30068
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59583
+fsprite=20100
+flag=MF_MOVEBLOCK
+flag=MF_INDOORS
 
 field="147,170"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -170305,60 +170296,57 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,171"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,171"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+flag=MF_INDOORS
 
 field="140,171"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+flag=MF_INDOORS
 
 field="141,171"
-gsprite=30060
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59575
+flag=MF_INDOORS
 
 field="142,171"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+it=link_rouven
+flag=MF_INDOORS
 
 field="143,171"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+flag=MF_INDOORS
 
 field="144,171"
-gsprite=30060
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59575
+flag=MF_INDOORS
 
 field="145,171"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+flag=MF_INDOORS
 
 field="146,171"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+fsprite=20100
+flag=MF_MOVEBLOCK
+flag=MF_INDOORS
 
 field="147,171"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -171547,61 +171535,58 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,172"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,172"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+fsprite=20160
+flag=MF_MOVEBLOCK
+flag=MF_INDOORS
 
 field="140,172"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+flag=MF_INDOORS
 
 field="141,172"
-gsprite=30063
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59578
+flag=MF_INDOORS
 
 field="142,172"
-gsprite=30064
-ch=macro_daemon
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+flag=MF_INDOORS
 
 field="143,172"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+flag=MF_INDOORS
 
 field="144,172"
-gsprite=30063
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59578
+flag=MF_INDOORS
 
 field="145,172"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+flag=MF_INDOORS
 
 field="146,172"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+fsprite=20100
+flag=MF_MOVEBLOCK
+flag=MF_INDOORS
 
 field="147,172"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -172859,60 +172844,56 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,173"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,173"
-gsprite=30067
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59582
+fsprite=20159
+flag=MF_MOVEBLOCK
+flag=MF_INDOORS
 
 field="140,173"
-gsprite=30068
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59583
+flag=MF_INDOORS
 
 field="141,173"
-gsprite=30066
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59581
+flag=MF_INDOORS
 
 field="142,173"
-gsprite=30067
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59582
+flag=MF_INDOORS
 
 field="143,173"
-gsprite=30068
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59583
+flag=MF_INDOORS
 
 field="144,173"
-gsprite=30066
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59581
+flag=MF_INDOORS
 
 field="145,173"
-gsprite=30067
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59582
+flag=MF_INDOORS
 
 field="146,173"
-gsprite=30068
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59583
+flag=MF_INDOORS
 
 field="147,173"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -174089,60 +174070,54 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,174"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,174"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+flag=MF_INDOORS
 
 field="140,174"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+flag=MF_INDOORS
 
 field="141,174"
-gsprite=30060
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59575
+flag=MF_INDOORS
 
 field="142,174"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+flag=MF_INDOORS
 
 field="143,174"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+flag=MF_INDOORS
 
 field="144,174"
-gsprite=30060
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59575
+flag=MF_INDOORS
 
 field="145,174"
-gsprite=30061
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59576
+flag=MF_INDOORS
 
 field="146,174"
-gsprite=30062
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59577
+flag=MF_INDOORS
 
 field="147,174"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -175472,60 +175447,56 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,175"
-fsprite=40009
+fsprite=15248
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,175"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+it=mr_walltorch_on_ds
+flag=MF_INDOORS
 
 field="140,175"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+flag=MF_INDOORS
 
 field="141,175"
-gsprite=30063
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59578
+flag=MF_INDOORS
 
 field="142,175"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+flag=MF_INDOORS
 
 field="143,175"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+flag=MF_INDOORS
 
 field="144,175"
-gsprite=30063
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59578
+flag=MF_INDOORS
 
 field="145,175"
-gsprite=30064
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59579
+flag=MF_INDOORS
 
 field="146,175"
-gsprite=30065
-flag=MF_PEACE
-flag=MF_NEUTRAL
+gsprite=59580
+it=mr_walltorch_on_lh
+flag=MF_INDOORS
 
 field="147,175"
-fsprite=40008
+fsprite=15249
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -176734,92 +176705,102 @@ flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="138,176"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="139,176"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="140,176"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="141,176"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="142,176"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="143,176"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="144,176"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="145,176"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="146,176"
-fsprite=40008
+fsprite=15246
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
 field="147,176"
-fsprite=40009
+fsprite=15247
 flag=MF_SIGHTBLOCK
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 flag=MF_SOUNDBLOCK
+flag=MF_SHOUTBLOCK
 flag=MF_PEACE
 flag=MF_NEUTRAL
 
@@ -267626,6 +267607,7 @@ flag=MF_NEUTRAL
 
 field="152,247"
 gsprite=30065
+ch=macro_daemon
 flag=MF_PEACE
 flag=MF_NEUTRAL
 

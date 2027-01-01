@@ -20,7 +20,9 @@
 #include "item_id.h"
 #include "libload.h"
 #include "sector.h"
+#include "create.h"
 #include "misc2_ppd.h"
+#include "vault_ppd.h"
 #include "player_driver.h"
 #include "questlog.h"
 #include "dialogue.h"
@@ -252,6 +254,41 @@ void staffer_block_move(int in, int cn) {
     }
 }
 
+// The burning skulls in the tunnel behind the vault's armory.
+static void vault_skulls(int in, int cn) {
+    struct vault_ppd *ppd;
+
+    if (!cn || !(ch[cn].flags & CF_PLAYER) || !(ppd = set_data(cn, DRD_VAULT_PPD, sizeof(struct vault_ppd)))) return;
+
+    if (ppd->rouven_state >= 1 && ppd->rouven_state <= 5 && questlog_isopen(cn, 62)) {
+        ppd->rouven_state = 6;
+        log_char(cn, LOG_SYSTEM, 0, "You feel an evil aura coming from the skulls. A magical barrier prevents anyone from getting close and you decide to report back to Rouven.");
+    } else log_char(cn, LOG_SYSTEM, 0, "You feel an evil aura coming from the skulls. A magical barrier prevents anyone from getting close.");
+}
+
+// The vault's shelves: the journal (1) and the scroll (2), only for those who look for them, and one at a time.
+static void vault_shelf(int in, int cn) {
+    static const struct {
+        int qnr, ID;
+        char *item;
+    } hidden[] = {{0, 0, NULL}, {63, IID_VAULT_JOURNAL, "vault_journal"}, {61, IID_VAULT_RITUAL, "vault_ritual"}};
+    int nr = it[in].drdata[1], in2;
+
+    if (!cn) return;
+
+    if (nr < 1 || nr >= (int)ARRAYSIZE(hidden) || !questlog_isopen(cn, hidden[nr].qnr) || has_item(cn, hidden[nr].ID)) {
+        log_char(cn, LOG_SYSTEM, 0, "After a lengthy search you find nothing of interest.");
+        return;
+    }
+    if (!(in2 = create_item(hidden[nr].item))) return;
+    if (!give_char_item(cn, in2)) {
+        destroy_item(in2);
+        log_char(cn, LOG_SYSTEM, 0, "Please make room in your inventory!");
+        return;
+    }
+    log_char(cn, LOG_SYSTEM, 0, "After a lengthy search you find the %s.", it[in2].name);
+}
+
 void staffer_item(int in, int cn) {
     switch (it[in].drdata[0]) {
     case 1:
@@ -262,6 +299,12 @@ void staffer_item(int in, int cn) {
         break;
     case 3:
         staffer_block_move(in, cn);
+        break;
+    case 4:
+        vault_skulls(in, cn);
+        break;
+    case 5:
+        vault_shelf(in, cn);
         break;
     default:
         elog("unknown staffer item type %d", it[in].drdata[0]);
@@ -514,6 +557,217 @@ void smugglecom_driver(int cn, int ret, int lastact) {
     do_idle(cn, TICKS);
 }
 
+struct rouven_data {
+    int last_talk;
+    int current_victim;
+};
+
+void rouven_driver(int cn, int ret, int lastact) {
+    struct rouven_data *dat;
+    struct vault_ppd *ppd;
+    int co, in, didsay = 0, talkdir = 0;
+    struct msg *msg, *next;
+
+    dat = set_data(cn, DRD_ROUVENDRIVER, sizeof(struct rouven_data));
+    if (!dat) return; // oops...
+
+    // loop through our messages
+    for (msg = ch[cn].msg; msg; msg = next) {
+        next = msg->next;
+
+        // did we see someone?
+        if (msg->type == NT_CHAR) {
+
+            co = msg->dat1;
+
+            // dont talk to other NPCs
+            if (!(ch[co].flags & CF_PLAYER)) {
+                remove_message(cn, msg);
+                continue;
+            }
+
+            // dont talk to players without connection
+            if (ch[co].driver == CDR_LOSTCON) {
+                remove_message(cn, msg);
+                continue;
+            }
+
+            // only talk every ten seconds
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 4) {
+                remove_message(cn, msg);
+                continue;
+            }
+
+            if (!dlg_talking(cn, co) && ticker < dat->last_talk + TICKS * 10 && dat->current_victim != co) {
+                remove_message(cn, msg);
+                continue;
+            }
+
+            // dont talk to someone we cant see, and dont talk to ourself
+            if (!char_see_char(cn, co) || cn == co) {
+                remove_message(cn, msg);
+                continue;
+            }
+
+            // dont talk to someone far away
+            if (char_dist(cn, co) > 10) {
+                remove_message(cn, msg);
+                continue;
+            }
+
+            // get current status with player
+            ppd = set_data(co, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+
+            if (ppd) {
+                switch (ppd->rouven_state) {
+                case 0:
+                    if (ppd->carlos_state == 0) {
+                        if (!mem_check_driver(cn, co, 0)) {
+                            quiet_say(cn, "Hullo %s. Please talk to Carlos first.", ch[co].name);
+                            mem_add_driver(cn, co, 0);
+                        }
+                        break;
+                    }
+                    quiet_say(cn, "Hail, %s. Carlos sent you for a ritual? Did he mention the place is cursed? Well, I have two quests of my own for you.", ch[co].name);
+                    questlog_open(co, 62);
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 1:
+                    quiet_say(cn, "First, I beg you to try to locate the source of the curse that has befallen the Imperial Vault.");
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 2:
+                    quiet_say(cn, "It was in the armory where the guards first started acting strangely and attacking everyone.");
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 3:
+                    quiet_say(cn, "The way there is through the left door.");
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 4:
+                    quiet_say(cn, "Good luck.");
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 5:
+                    break; // waiting for the player to find the skulls, see vault_skulls()
+                case 6:
+                    quiet_say(cn, "You say there's demons and a pile of strange skulls? They must have burrowed in from the underground. We'll look into this immediately.");
+                    questlog_done(co, 62);
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 7:
+                    quiet_say(cn, "Past the swords, past the books, and straight at the emperor's wall. I have known tax collectors with less purpose.");
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 8:
+                    quiet_say(cn, "Now I ask you to retrieve the chronicles of Seyan I. He kept a journal detailing many of his plans. Including those for the Aston Empire.");
+                    questlog_open(co, 63);
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 9:
+                    quiet_say(cn, "It was stored in the archives to the right.");
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 10:
+                    break; // waiting for the journal
+                case 11:
+                    quiet_say(cn, "Now we get to the magical ritual. It was kept within the treasury behind me in the emperor's personal vault.");
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 12:
+                    quiet_say(cn, "Take this key and when you find the scroll return to Carlos. The officer in there has the other key. He won't hand it over.");
+                    if (!has_item(co, IID_VAULT_KEY1) && (in = create_item("vault_key1")) && !give_char_item(co, in)) destroy_item(in);
+                    ppd->rouven_state++;
+                    didsay = 1;
+                    break;
+                case 13:
+                    break; // all done
+                }
+                if (didsay) {
+                    dat->last_talk = ticker;
+                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+                    dat->current_victim = co;
+                    notify_area(ch[cn].x, ch[cn].y, NT_NPC, NTID_DIDSAY, cn, 0);
+                }
+            }
+        }
+
+        // talk back
+        if (msg->type == NT_TEXT) {
+            co = msg->dat3;
+
+            if (ch[co].flags & CF_PLAYER) {
+                ppd = set_data(co, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+                switch ((didsay = analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, co))) {
+                case 2:
+                    if (!ppd) break;
+                    dat->last_talk = 0;
+                    if (ppd->rouven_state <= 5) ppd->rouven_state = 0;
+                    else if (ppd->rouven_state >= 8 && ppd->rouven_state <= 10) ppd->rouven_state = 8;
+                    else if (ppd->rouven_state >= 11) ppd->rouven_state = 11; // gives the key again if it is lost
+                    break;
+                case 3:
+                    if (ppd && (ch[co].flags & CF_GOD)) ppd->rouven_state = 0;
+                    break;
+                }
+                if (didsay) {
+                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+                    dat->current_victim = co;
+                }
+            }
+        }
+
+        // got an item?
+        if (msg->type == NT_GIVE) {
+            co = msg->dat1;
+
+            if ((in = ch[cn].citem)) { // we still have it
+                ppd = set_data(co, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+
+                if (it[in].ID == IID_VAULT_JOURNAL && ppd && ppd->rouven_state >= 8 && ppd->rouven_state <= 10 && (ch[co].flags & CF_PLAYER)) {
+                    quiet_say(cn, "Thank you, %s. I had hoped for plans of the sewers.", ch[co].name);
+                    questlog_done(co, 63);
+                    destroy_item_byID(co, IID_VAULT_JOURNAL);
+                    ppd->rouven_state = 11;
+                } else {
+                    if (it[in].ID == IID_VAULT_RITUAL) quiet_say(cn, "Please take the ritual to Carlos.");
+                    else quiet_say(cn, "Thou hast better use for this than I do. Well, if there is use for it at all.");
+                    if (give_char_item(co, ch[cn].citem)) ch[cn].citem = 0;
+                }
+
+                // let it vanish, then
+                if (ch[cn].citem) {
+                    destroy_item(ch[cn].citem);
+                    ch[cn].citem = 0;
+                }
+            }
+        }
+
+        remove_message(cn, msg);
+    }
+
+    // do something. whenever possible, call do_idle with as high a tick count
+    // as reasonable when doing nothing.
+
+    if (talkdir) turn(cn, talkdir);
+
+    if (dat->last_talk + TICKS * 30 < ticker) {
+        if (secure_move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, DX_LEFT, ret, lastact)) return;
+    }
+
+    do_idle(cn, TICKS);
+}
+
 void smugglelead_died(int cn, int co) {
     struct staffer_ppd *ppd;
 
@@ -542,6 +796,9 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
     case CDR_SMUGGLECOM:
         smugglecom_driver(cn, ret, lastact);
         return 1;
+    case CDR_ROUVEN:
+        rouven_driver(cn, ret, lastact);
+        return 1;
     case CDR_SMUGGLELEAD:
         char_driver(CDR_SIMPLEBADDY, CDT_DRIVER, cn, ret, lastact);
         return 1;
@@ -554,6 +811,7 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
 int ch_died_driver(int nr, int cn, int co) {
     switch (nr) {
     case CDR_SMUGGLECOM:
+    case CDR_ROUVEN:
         return 1;
     case CDR_SMUGGLELEAD:
         smugglelead_died(cn, co);
@@ -566,6 +824,7 @@ int ch_died_driver(int nr, int cn, int co) {
 int ch_respawn_driver(int nr, int cn) {
     switch (nr) {
     case CDR_SMUGGLECOM:
+    case CDR_ROUVEN:
         return 1;
     case CDR_SMUGGLELEAD:
         return 1;

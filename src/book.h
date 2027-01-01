@@ -45,6 +45,7 @@
 #define BOOK_BONES2 40
 #define BOOK_EVILKIR 41
 #define BOOK_SHRIKE 42
+#define BOOK_SEYAN 43 // the journal from the Imperial Vault
 
 #define BOOK_LAB2_DIARY 100
 #define BOOK_LAB2_DIARY_PAGE 101
