@@ -63,8 +63,7 @@ def freeze(a):
 
 def reach(a):
     way, dist = a
-    lightning = c.RANGE['lightning'] - (1 if way in (0, 2) else 0)  # one less towards higher x and y
-    return [int(dist <= c.RANGE['warcry']), int(dist <= c.RANGE['freeze']), int(dist <= c.RANGE['firering']), int(dist <= lightning)]
+    return [int(dist <= c.RANGE['warcry']), int(dist <= c.RANGE['freeze']), int(dist <= c.RANGE['firering']), int(dist <= c.RANGE['lightning'])]
 
 
 def fireball(a, got):

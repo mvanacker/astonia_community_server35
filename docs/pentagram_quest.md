@@ -28,6 +28,12 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 
 - **He** has the level and skills of the mission's demons and more health by the length of the mission. In dense pents (below) he has no armor like the demons there, weapons count in full against him, and he has the health of 8 of 3.5's demons per 100 (`LORD_HEALTH_DENSE`): 4 after 50, 32 after 400. With `/pents old` he keeps his armor and has 3 per 100 (`LORD_HEALTH`): 1.5 after 50, 12 after 400. By the model that is a fight of 15 to 50 seconds after 50 demons and of 2 to 8 minutes after 400 at the player's own level, longer against stronger demons. He casts nothing but his marked attacks. Silver missions and missions ended early bring no lord.
 - **Whom he hunts**: the player whose mission it was. He strikes back at whoever strikes him, others may help, and the demons around stay out of it. If he can't reach or see the hunted for 8 seconds he appears near him again.
+- **How big he is for spells** (`src/lordbody.h`): he walks, blocks, strikes and is struck on one tile, but is drawn 3 x 3 tiles big, and spells go by what one sees.
+  - His 3 x 3 body (`LORD_BODY`) stops fireballs, lightning balls and Frostbolts like anybody's, also those aimed past his centre. A fireball's blast hits him when it touches the body.
+  - Lightning (from a ball or a Flash, 3 tiles), Fire Ring (1), Freeze (3), Pulse (2), Warcry (10) and Whirlwind (2) reach him when they reach any tile of his 5 x 5 hitbox (`LORD_HITBOX`). Always once, however many tiles.
+  - Never through walls: a tile counts only if he has sight of it from his own, and the spell too.
+  - His body never stops what starts inside of it, nor anything in the first tile beside its caster, or those who stand close would lose their fireballs. Then his own tile counts, as for everybody.
+  - The fight driver (lag, `/autopulse`, monsters) knows all this. Other monsters are one tile big as ever.
 - **Marked attacks**, one every 7 seconds: he stands still and marks the ground, 2 seconds later whoever stands on a mark is hit as by the spell of a demon 1.5 times as skilled. The hunted always stands on a mark at first and can always walk out. The lines end at walls and go on over lava, as fireballs do. Every attack that misses him gives him 15% of his hp and 60% of his mana back, since nothing regenerates in a fight. A longer mission's lord knows more attacks (`LORD_ATTACKS`: 1, 2, 3 and 4 after 50, 100, 200 and 400 demons):
 
 | Lord | 1 | 2 | 3 | 4 |

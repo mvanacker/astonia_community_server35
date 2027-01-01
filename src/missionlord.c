@@ -36,6 +36,7 @@
 #include "intent_hook.h"
 #include "lordattack.h"
 #include "missionlord.h"
+#include "lordbody.h"
 #include "demonkind.h"
 #include "party.h"
 #include "lootshare.h"
@@ -167,6 +168,7 @@ static void come(int cn, int ID, int unused1, int unused2, int unused3) {
         destroy_char(co);
         return;
     }
+    lordbody_add(co);
     ch[co].tmpx = ch[co].x;
     ch[co].tmpy = ch[co].y;
     ch[co].dir = DX_RIGHTDOWN;

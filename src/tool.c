@@ -15,6 +15,7 @@
 #include "combat.h"
 #include "demonkind.h"
 #include "pulse.h"
+#include "lordbody.h"
 #include "see.h"
 #include "log.h"
 #include "telemetry.h"
@@ -1824,7 +1825,7 @@ int get_lifeshield_max(int cn) {
 // May cn's Pulse touch co at all? Rules in pulse.h
 int pulse_target(int cn, int co) {
     if (!pulse_works_on(demonkind_of(co), (ch[co].flags & CF_PLAYER) != 0)) return 0;
-    return can_attack(cn, co) && char_see_char(cn, co);
+    return can_attack(cn, co) && lordbody_seen(cn, co);
 }
 
 // What a Pulse of this strength (pulse_strength) takes from co

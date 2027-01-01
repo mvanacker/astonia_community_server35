@@ -46,6 +46,7 @@
 #include "classpick.h"
 #include "classskill.h"
 #include "classfight.h"
+#include "lordbody.h"
 
 _Static_assert(CLASS_TICKS == TICKS, "classskill.h counts in other ticks than the server");
 
@@ -265,8 +266,12 @@ int do_whirlwind(int cn) {
     return 1;
 }
 
+static int whirl_hits(int cn, int co) {
+    return co && co != cn && can_attack(cn, co) && !party_spares(cn, co);
+}
+
 int act_whirlwind(int cn) {
-    int x, y, co, serial = ch[cn].serial, power = warrior_power(cn, V_WHIRLWIND), cx = ch[cn].x, cy = ch[cn].y;
+    int x, y, n = 0, co, serial = ch[cn].serial, power = warrior_power(cn, V_WHIRLWIND), cx = ch[cn].x, cy = ch[cn].y;
     int offense = get_fight_skill(cn) + ch[cn].value[0][V_WHIRLWIND] * 2;
 
     if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) return 0;
@@ -276,11 +281,16 @@ int act_whirlwind(int cn) {
 
     for (y = max(1, cy - WHIRL_RANGE); y <= min(MAXMAP - 2, cy + WHIRL_RANGE); y++) {
         for (x = max(1, cx - WHIRL_RANGE); x <= min(MAXMAP - 2, cx + WHIRL_RANGE); x++) {
-            if (!(co = map[x + y * MAXMAP].ch) || co == cn) continue;
-            if (!can_attack(cn, co) || party_spares(cn, co) || !sees_tile(cx, cy, x, y, WHIRL_RANGE)) continue;
+            co = map[x + y * MAXMAP].ch;
+            if (!whirl_hits(cn, co) || lordbody_is(co) || !sees_tile(cx, cy, x, y, WHIRL_RANGE)) continue;
             class_blow(cn, co, offense, whirl_percent(power));
             if (!ch[cn].flags || ch[cn].serial != serial || ch[cn].x != cx || ch[cn].y != cy) return 0; // it killed him
         }
+    }
+    while ((co = lordbody_next(&n))) {
+        if (!whirl_hits(cn, co) || !lordbody_reached(co, cx, cy, WHIRL_RANGE)) continue;
+        class_blow(cn, co, offense, whirl_percent(power));
+        if (!ch[cn].flags || ch[cn].serial != serial || ch[cn].x != cx || ch[cn].y != cy) return 0;
     }
     if (!(ch[cn].flags & CF_NONOTIFY)) notify_area(cx, cy, NT_CHAR, cn, 0, 0);
 
@@ -618,8 +628,8 @@ static void frost(int co, int str) {
     show(co, CLASS_SEES_CHILL, stacks, FROST_TIME, 0, 0);
 }
 
-static void frost_hit(int fn, int m) {
-    int cn = ef[fn].cn, co = map[m].ch, str = ef[fn].strength;
+static void frost_hit(int fn, int co) {
+    int cn = ef[fn].cn, str = ef[fn].strength;
 
     if (!co || !cn || co == cn || !can_attack(cn, co) || party_spares(cn, co)) return;
 
@@ -631,7 +641,7 @@ static void frost_hit(int fn, int m) {
 
 // as ef_fireball(), but it hits one character and goes where walls let it
 void ef_frostbolt(int fn) {
-    int cn = ef[fn].cn, dx, dy, n, m, most;
+    int cn = ef[fn].cn, dx, dy, n, m, most, lord;
 
     while (ef[fn].field_cnt) {
         ef[fn].field_cnt--;
@@ -657,9 +667,11 @@ void ef_frostbolt(int fn) {
         }
         m = ef[fn].x / 1024 + ef[fn].y / 1024 * MAXMAP;
 
-        if (!fire_map_block(m) || map[m].ch == cn || ch[cn].tox + ch[cn].toy * MAXMAP == m) continue;
+        lord = lordbody_stops(cn, ef[fn].frx, ef[fn].fry, ef[fn].x / 1024, ef[fn].y / 1024);
+        if (!lord && (!fire_map_block(m) || map[m].ch == cn || ch[cn].tox + ch[cn].toy * MAXMAP == m)) continue;
         remove_effect(fn);
-        if (!map[m].ch) { // somebody on his way to this tile is hit too
+        if (map[m].ch && map[m].ch != cn) lord = 0; // somebody stands in front of him
+        if (!lord && !map[m].ch) { // somebody on his way to this tile is hit too
             int d;
             static const int o[8] = {1, -1, MAXMAP, -MAXMAP, MAXMAP + 1, MAXMAP - 1, -MAXMAP + 1, -MAXMAP - 1};
 
@@ -672,7 +684,7 @@ void ef_frostbolt(int fn) {
                 }
             }
         }
-        frost_hit(fn, m);
+        frost_hit(fn, lord ? lord : map[m].ch);
         free_effect(fn);
         return;
     }
