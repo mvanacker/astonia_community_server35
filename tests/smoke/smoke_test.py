@@ -3364,8 +3364,19 @@ def hell():
     invisible(g, True)
     strong(110)
     bossdoor, room = (26, 54), (26, 53)
-    goto(26, 55, 27, 0)
-    g.use(*bossdoor)
+
+    def at_door():  # only from this tile, and now and then a demon stands there
+        for _ in range(5):
+            goto(26, 55, 27, 0)
+            if g.wait_for(lambda: (g.x, g.y) == (26, 55), 2):
+                break
+            there = next((c for c in g.characters() if (c["x"], c["y"]) == (26, 55) and "Demon" in c["name"]), None)
+            if there:
+                g.attack(there["cn"])
+                g.wait_for(lambda: not alive(there["cn"]), 10)
+        g.use(*bossdoor)
+
+    at_door()
     check(g.wait_for(lambda: heard("accessible directly after a solve"), 5) and g.y == 55, "his door is shut (at %s)" % ((g.x, g.y),))
     lit, end = 0, time.time() + 150
     for spot in hell_pentagrams(1) + hell_pentagrams(2) + hell_pentagrams(3):
@@ -3376,8 +3387,7 @@ def hell():
         g.use(*spot)
         lit += g.wait_for(lambda: any("Pentagram, value" in t or "solved the" in t for t in g.text[told:]), 4)
     if check(heard("Godtest solved the pentagram quest"), "he solves the pentagrams of Hell (%d lit)" % lit):
-        goto(26, 55, 27, 0)
-        g.use(*bossdoor)
+        at_door()
         check(g.wait_for(lambda: (g.x, g.y) == room, 5), "then the door lets him in (at %s)" % ((g.x, g.y),))
         boss = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon" and c["level"] == 104 and max(abs(c["x"] - 26), abs(c["y"] - 51)) <= 3), None)
         check(g.wait_for(lambda: boss() and boss()["sprite"] == 713, 10), "where a big one waits (%r)" % boss())
