@@ -242,7 +242,8 @@ static int orbs_cost(const struct item *in) {
     for (n = 0; n < MAXMOD; n++) {
         if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n])) cost += in->mod_value[n] * (in->mod_value[n] + 1) * 125;
     }
-    return cost * (cnt >= 3 ? 4 : cnt == 2 ? 2 : 1);
+    return cost * (cnt >= 3 ? 4 : cnt == 2 ? 2
+                                           : 1);
 }
 
 int orb_price(const struct item *in, int stat) {

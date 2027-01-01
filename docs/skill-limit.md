@@ -1,14 +1,16 @@
-# No limit on skills and items
+# Skills to 120, items without an end
 
-Astonia 3.5 stops raised skills at 100, which everything that matters reaches around level 76, and items at +20. After that nobody gets better. Astonia 3 raised the limit for a price. The user (2027-01-01) wants neither: no limit, no gold for it, the game balanced without.
+Astonia 3.5 stops raised skills at 100, which everything that matters reaches around level 76, and items at +20. After that nobody gets better. Astonia 3 raised the limit for a price in gold. The user wanted neither a price nor, at first, a limit (2027-01-01). Now (2027-01-02) raised skills stop at 120, still for nothing but exp, and in version 4.1 a boss lifts that for who slays him.
 
-**Off by default.** `no_skill_limit=1` in a config file or `AS35_NO_SKILL_LIMIT=1` switches it on, the same for every area server. A god can switch one area server until it stops: `/nolimit on`, `/nolimit off`. Skills and items beyond the limits stay as they are when it is switched off again, they only can't go further.
+**Off by default.** `no_skill_limit=1` in a config file or `AS35_NO_SKILL_LIMIT=1` switches it on, the same for every area server (the name is from when there was to be no limit). For the play server it is a line in `docker/play.yml`. A god can switch one area server until it stops: `/nolimit on`, `/nolimit off`. Skills and items beyond the limits stay as they are when it is switched off again, they only can't go further.
+
+**Lifting it**: `RAISE_MAX_NEW` in `src/nolimit.h` is the 120, the flag `CF_LIMITLESS` on a character takes it away from him alone. Nothing in the game sets it yet; `/limitless <name>` does for gods. It is saved with him.
 
 ## What changes
 
-| | With the limits (3.5) | Without |
+| | 3.5 | With the switch on |
 |---|---|---|
-| Raised skills, arch | 100 | as far as the exp goes |
+| Raised skills, arch | 100 | 120; with `CF_LIMITLESS` as far as the exp goes |
 | Before arch, professions | 50; 25, arch 50 | the same |
 | Price of a point | (raised - start + 6)^3 x factor / 10 | the same |
 | + on an item | 20 | as far as its level goes (at most level 200) |
@@ -18,6 +20,8 @@ Astonia 3.5 stops raised skills at 100, which everything that matters reaches ar
 | Stones, orbs, items | strength and complexity | a strength only, and an item has a condition |
 | A unit of silver or gold | 1 strength | 2.5 (`METAL_PERCENT`) |
 | Gear found | +1 | 70% of the best + somebody of the monster's level could wear (`DROP_PERCENT`) |
+| Orb of one skill on gear above +1 | refused | for a price in stones (docs/skillorbs.md) |
+| A dungeon's shrine of enhancement | 60% of the stones of the same time, 3.5's | the same with the new ones |
 | Essences in a demon lord's rare drop | 1 | 1 (`LORD_ESSENCES`), 3 is prepared, see "Open" |
 | What merchants see in strength | 10 silver pieces a point | 1 in orbs; 10 for the first 275 in gear, a tenth above |
 | `MISSION_EXP_WORTH` | 16 | @WORTH@ (docs/missions.md) |
@@ -44,34 +48,25 @@ Speed, Magic Shield, Bless, Tactics, Duration, regeneration and hp grow with the
 
 ## Builds
 
-The most a build reaches just before the next level, in the best gear, from `SKILL_LIMIT=none python tools/builds/builds.py best`. With the limit nothing moves from 84 on.
+The most a build reaches just before the next level, in the best gear, from `SKILL_LIMIT=120 python tools/builds/builds.py best` (`none` for who has the limit lifted). In brackets with 3.5's limit, where it is another number.
 
-| Goal | 24 | 50 | 76 | 84 | 92 | 100 | 108 | 118 |
-|---|---|---|---|---|---|---|---|---|
-| Warrior and Seyan'Du: offense and defense | 294 | 612 | 929 | 1,023 | 1,116 | 1,208 | 1,297 | 1,411 |
-| Warrior: offense and 3 x Immunity | 291 | 600 | 913 | 1,008 | 1,095 | 1,178 | 1,263 | 1,380 |
-| Warrior: one skill (Warcry, Parry) | 118 | 246 | 373 | 412 | 451 | 490 | 528 | 573 |
-| Warrior: Rage | - | 234 | 356 | 393 | 430 | 468 | 505 | 552 |
-| Mage: one spell | 121 | 252 | 383 | 423 | 463 | 503 | 543 | 593 |
-| Mage: Lightning and Freeze, or Fire and Magic Shield | 109 | 225 | 341 | 377 | 412 | 448 | 483 | 527 |
-| Mage: Lightning, Immunity and Magic Shield | 99 | 206 | 311 | 344 | 377 | 409 | 442 | 479 |
-| Mage: Stealth, Perception | 120 | 251 | 380 | 420 | 460 | 497 | 535 | 583 |
-| Seyan'Du: Lightning and Freeze | 107 | 222 | 337 | 371 | 405 | 439 | 472 | 513 |
-| Seyan'Du: Lightning and offense | 120 | 250 | 378 | 418 | 455 | 492 | 529 | 574 |
-| hp, warrior | 75 | 174 | 249 | 271 | 295 | 318 | 340 | 369 |
+| Goal | 24 | 50 | 60 | 68 | 76 | 84 | 92 | 100 | 108, 118 | Stands still from |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Warrior and Seyan'Du: offense and defense | 294 | 612 | 735 | 832 | 925 (826) | 990 | 993 | 993 | 993 | 84 |
+| Warrior and Seyan'Du: offense and 3 x Immunity | 291 | 603 | 720 | 813 | 900 | 960 | 978 | 990 | 993 | 105 |
+| Warrior: one skill (Warcry, Parry, Speed) | 118 | 246 | 286 | 308 | 326 | 331 | 331 | 331 | 331 | 78 |
+| Warrior: Rage | - | 234 | 270 | 286 | 288 | 288 | 288 | 288 | 288 | 69 |
+| Mage: one spell, Stealth or Perception | 121 | 252 | 295 | 318 | 324 (270) | 324 | 324 | 324 | 324 | 71 |
+| Mage: Lightning and Freeze, or Fire and Magic Shield | 109 | 225 | 270 | 304 | 324 (270) | 324 | 324 | 324 | 324 | 74 |
+| Mage: Lightning, Immunity and Magic Shield | 99 | 206 | 246 | 279 | 308 | 324 | 324 | 324 | 324 | 82 |
+| Seyan'Du: Lightning and Freeze | 107 | 222 | 266 | 300 | 321 | 327 | 331 | 331 | 331 | 87 |
+| hp, warrior | 75 | 174 | 180 | 180 | 180 | 180 | 180 | 180 | 180 | 54 |
 
-Attack/parry warriors end at 826 with the limit, a spell at 270 to 275.
+Found by search in the best gear (a level or two either way); with less gear later, as it gives the last points.
 
-**Who wins: open.** The duel searches wait for the new rules of lightning balls and frostbolts. What the calculator says about a mage of one spell, and doesn't depend on them:
+So a goal of one or two skills stands still from about 71 to 84, not from 100: the three attributes of a spell and the spell at 120 are 25.6 million exp, level 72, and each more skill is 15 million. What goes on growing after that is how many things somebody has at 120: two skills at 80, three at 86, six at 100, nine at 110. **To keep one skill growing until level 100 the limit would have to be about 160** (150: level 95, 170: 108), and one number of `src/nolimit.h` decides that.
 
-| Fireballs to kill (the same level, hp of the level + 11) | 50 | 76 | 100 | 118 |
-|---|---|---|---|---|
-| Attack/parry warrior, with the limit | 8 | 10 | 13 | 15 |
-| the same without | 8 | 8 | 9 | 9 |
-| Attack/Immunity warrior, with the limit | 9 | 40 | 55 | 64 |
-| the same without | 8 | 9 | 9 | 9 |
-
-So the limit is what makes Immunity as a second skill stop fire today: fire ends at 270, and Immunity catches up. Without it, half of a build's points in Immunity is again not enough against all points in one spell, as at level 50 today. Only somebody with as much Immunity as the mage has Fire resists him. Whether that is good depends on how such a mage does otherwise: he has next to no hp, mana or defense.
+Late levels so make characters broader, and the gap between a specialist and an all-rounder closes above about 84, as it did above 76 in 3.5.
 
 ## Gear
 
@@ -80,12 +75,12 @@ How much of the strongest goal comes from gear, in the best gear, in typical gea
 | Level | The best | Typical | Dropped | The best with +20 as the end | Typical with +20 as the end |
 |---|---|---|---|---|---|
 | 50 | 33% | 31% | 24% | 33% | 31% |
-| 76 | 33% | 30% | 24% | 33% | 30% |
-| 100 | 33% | 30% | 24% | 32% | 29% |
-| 118 | 33% | 31% | 23% | 32% | 29% |
-| 150 | 33% | 30% | 23% | 31% | 26% |
+| 76 | 33% | 30% | 22% | 33% | 30% |
+| 100 | 34% | 31% | 22% | 33% | 30% |
+| 118 | 34% | 33% | 26% | 33% | 29% |
+| 150 | 34% | 34% | 28% | 33% | 29% |
 
-Warrior, offense and defense. The others are within a few points (Lightning and Freeze 33 / 32 / 23%, one skill 33 / 33 / 27 to 30%, offense and Immunity 33 / 29 / 20%), and for none does the share fall before level 150, which is as far as was looked. It can't be more than a third: gear adds at most half of what is raised. With +20 as the end it falls slowly, as three stats on an item pass +20 from level 103 on. That is why the end is lifted.
+Warrior, offense and defense. The others are within a few points (Lightning and Freeze 34 / 32 / 27%, one skill 34 / 34 / 32%, offense and Immunity 34 / 31 / 24% at 118). The share can't be more than a third: gear adds at most half of what is raised. Once raised skills stand still at 120, gear counts up to 60 on each, so better gear than +20 is worth little for a build of one or two goals (1 to 6 points in a hundred) and something for broad ones. It is what goes on growing for who has his skills at 120, until the limit is lifted.
 
 **Gear found** in 3.5 is +1 from every monster (`enchant_new()` in `src/tool.c` was never finished). Without the limits it has 70% of the best + that somebody of the monster's level could wear with so many stats: a single stat +11 from a monster of 50, +21 from one of 100, three stats +7 and +13. That is the "dropped" of the table, for who finds or trades the right stats: most finds have one stat out of about 33, and the pentagrams' rolls give about one piece an hour. Who can fight the monster can wear it, and orbs make more at the same level. Merchants' own magic things stay +1. Finds are not bound, so good singles will be traded for welding. That shortens the way to a set for who buys them and should be watched (telemetry `raredrop`).
 

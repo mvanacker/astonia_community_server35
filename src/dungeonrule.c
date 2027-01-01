@@ -160,7 +160,9 @@ int dun_orb_strength(int depth, int level) {
     int pay = dun_pay_level(depth, level), stone = pay < 40 ? STONE_EARTH : pay < 70 ? STONE_FIRE
                                                                                      : STONE_ICE;
 
-    if (nolimit_on) stone = stone_strength(pay < 40 ? 0x17 : pay < 70 ? 0x15 : 0x16, pay);
+    if (nolimit_on) stone = stone_strength(pay < 40 ? 0x17 : pay < 70 ? 0x15
+                                                                      : 0x16,
+                                           pay);
 
     return STONES_AN_HOUR * stone * DUN_RUN_TIME / 3600 * DUN_STONES_PERCENT / 100 * dun_worth(depth, level) / 100;
 }

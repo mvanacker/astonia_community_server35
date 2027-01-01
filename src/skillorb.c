@@ -230,7 +230,9 @@ static void too_little(int cn, const struct item *in, int stat, const struct pay
 
     for (n = 0; n < STONE_KINDS && len < sizeof(buf); n++) {
         each = max(1, (int)(stone_strength(stone_kind[n], 0) * more));
-        len += snprintf(buf + len, sizeof(buf) - len, "%s%d %s", !n ? "" : n == STONE_KINDS - 1 ? " or " : ", ", (p->need - p->have + each - 1) / each, stone_name[n]);
+        len += snprintf(buf + len, sizeof(buf) - len, "%s%d %s", !n ? "" : n == STONE_KINDS - 1 ? " or "
+                                                                                                : ", ",
+                        (p->need - p->have + each - 1) / each, stone_name[n]);
     }
     log_char(cn, LOG_SYSTEM, 0, "\260c3%s +%d on your %s takes %s strength, as it is enhanced already. Magic stones and Orbs of Enhancement in your backpack pay for it, they have %s.",
              skill[stat].name, orb_plus(in), in->name, bignumber(p->need), bignumber(p->have));
