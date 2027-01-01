@@ -21,7 +21,7 @@ cut_function() { # file, start of the first line
     cut_function src/tool.c 'int _get_complexity_cost(struct item \*in) {'
 } > "$out/builds_cut.inc"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Wno-maybe-uninitialized -Isrc -I"$out" -o "$out/builds_ref" tests/unit/builds_test.c src/special_item.c src/skill.c src/weaponrule.c src/balance.c src/combat.c src/terrain.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Wno-maybe-uninitialized -Isrc -I"$out" -o "$out/builds_ref" tests/unit/builds_test.c src/special_item.c src/skill.c src/weaponrule.c src/balance.c src/pentfire.c src/combat.c src/terrain.c -lm
 if [ -n "${1:-}" ]; then
     "$out/builds_ref" > "$1"
     exit 0

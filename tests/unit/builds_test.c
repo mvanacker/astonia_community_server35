@@ -66,6 +66,9 @@ void set_sector(int x, int y) {
 }
 void player_reset_map_cache(int nr) {
 }
+int demonkind_of(int cn) { // nobody is a pentagram demon
+    return 0;
+}
 int gearcap(int cn) { // builds are for outside the dungeons
     return 0;
 }

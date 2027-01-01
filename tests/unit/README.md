@@ -43,6 +43,10 @@ Checks the fair hit rolls in `src/luck.c`: every number from 1 to 100 still come
 
 The rules of the Pulse spell (`src/pulse.c`) against Astonia 3's formulas: whom it works on, strength, cost, power and the 75%. The cast itself, with real characters, the mana it brings and who is left alone, is part of `combat_py_test.c`.
 
+## pentfire_test.c
+
+The extra fire damage against pentagram demons (`src/pentfire.c`): Astonia 3's formula over every skill and Immunity, nothing up to demon level 75, half of the difference from 95 on, evenly between, never less than without. Real fireballs and fire rings on a pentagram demon and on somebody else are part of `combat_py_test.c`.
+
 ## weaponrule_test.c
 
 Checks the weapon tables in `zones/` against the values and skill requirements of the Astonia 3 server, the conversion of weapons made by 3.5 (`src/weaponrule.c`), bare hands, and who may put a weapon on or keep it on at login (cut out of `src/tool.c`). `save_test.c` runs the conversion through whole saves.
