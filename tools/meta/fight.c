@@ -28,7 +28,7 @@ enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, R_BALLBESIDE, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, R_BALLBESIDE, R_PIERCE, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
 enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, FROST1, FROST2, WHIRLC, CHARGEC, BANNERC, DEAD };
@@ -212,7 +212,7 @@ static void shots(Fight *g) {
         for (int step = 0; s->on && step < (s->ball ? 1 : 2); step++) {
             s->x += s->dx, s->y += s->dy;
             int x = s->x >> 10, y = s->y >> 10, hit = x < 1 || y < 1 || x > g->r[R_SIZE] || y > g->r[R_SIZE] || WALL(x, y);
-            for (int j = 0; j < g->n && !hit; j++) {
+            for (int j = 0; j < g->n && !hit && !(s->ball && g->r[R_PIERCE]); j++) {
                 Char *c = &g->c[j];
                 if (j == s->owner || c->act == DEAD) continue;
                 if ((c->x == x && c->y == y) || (c->act == WALK && c->tox == x && c->toy == y)) hit = 1;
@@ -304,7 +304,7 @@ static int ball_ticks(const Fight *g, int i, int cx, int cy, int ax, int ay, int
     for (int t = 0; t < 5 * TICKS - 1; t++) {
         x += dx, y += dy;
         int tx = x >> 10, ty = y >> 10;
-        if ((tx == ex && ty == ey) || ((tx != cx || ty != cy) && !free_tile(g, i, tx, ty))) break;
+        if (g->r[R_PIERCE] ? tx < 1 || ty < 1 || tx > g->r[R_SIZE] || ty > g->r[R_SIZE] || WALL(tx, ty) : (tx == ex && ty == ey) || ((tx != cx || ty != cy) && !free_tile(g, i, tx, ty))) break;
         if (iabs(tx - ex) <= g->strike && iabs(ty - ey) <= g->strike) n++;
     }
     return n;
@@ -326,9 +326,9 @@ static int ball_best(const Fight *g, int i, int cx, int cy, int ex, int ey, int 
  * answer for each pair of places is kept. */
 static int ball_past(const Fight *g, int i, int cx, int cy, int ex, int ey, int *ax, int *ay) {
     static struct { signed char known, x, y; short n; } kept[9][9][9][9], open[17][17];
-    static int reach, was;
+    static int reach, was, through;
     int size = g->r[R_SIZE];
-    if (reach != g->strike || was != size) memset(kept, 0, sizeof(kept)), memset(open, 0, sizeof(open)), reach = g->strike, was = size;
+    if (reach != g->strike || was != size || through != g->r[R_PIERCE]) memset(kept, 0, sizeof(kept)), memset(open, 0, sizeof(open)), reach = g->strike, was = size, through = g->r[R_PIERCE];
     int dx = ex - cx, dy = ey - cy;
     if (size < 9 && g->n == 2) {
         if (!kept[cx][cy][ex][ey].known) {
