@@ -100,6 +100,7 @@ CL_RAISE = 15
 CL_USE = 9
 CL_USE_INV = 16
 CL_WARCRY = 19
+CL_FIREBALL = 11
 CL_HEAL = 12
 CL_FLASH = 17
 CL_PULSE = 38
@@ -733,6 +734,10 @@ class Client:
 
     def warcry(self):
         self.send(bytes([CL_WARCRY]))
+
+    def fireball(self, x: int, y: int):
+        """Throw a fireball at a tile."""
+        self.send(struct.pack("<BHH", CL_FIREBALL, x, y))
 
     def send_ext(self, sub: int, payload: bytes = b""):
         """Send a CL_EXT message (protocol 4)."""

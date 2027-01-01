@@ -59,6 +59,13 @@ if ! "$out/pulse_test"; then
 fi
 echo "PASS Pulse rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lordbody_test" tests/unit/lordbody_test.c src/lordbody.c src/effect.c src/los.c
+if ! "$out/lordbody_test"; then
+    echo "FAIL demon lords as targets of spells"
+    exit 1
+fi
+echo "PASS demon lords as targets of spells"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pentfire_test" tests/unit/pentfire_test.c src/pentfire.c
 if ! "$out/pentfire_test"; then
     echo "FAIL extra fire damage against pentagram demons"
