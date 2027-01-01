@@ -53,6 +53,7 @@ static void trial_end(void) {
 static void trial_read(int cn, int has_fists, int full, struct impact_fighter *f) {
     int fists;
 
+    if (has_fists) ch[cn].value[1][V_HAND] = 1; // what a player has without a weapon, see unarmed_skill()
     update_char(cn);
     fists = has_fists ? fist_weapon_value(cn) : 0; // update_char() leaves it out without CF_PLAYER
 

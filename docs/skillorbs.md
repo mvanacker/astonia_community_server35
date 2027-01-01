@@ -48,7 +48,7 @@ The item gains the worth of a +1 alone (27.5G), nothing for the second or third 
 | Endurance | 13 | | Meditate | 0, but all penting mages |
 | Freeze, Perception | 12 each | | Heal | 0: for parties, which neither tool counts here |
 
-**Left out:** Hand to Hand, Bartering and Regenerate, in no build at all (`skillorb_stats` in `src/skillorb.c`). Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
+**Left out:** Bartering and Regenerate, in no build at all (`skillorb_stats` in `src/skillorb.c`). Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
 
 Equal chances mean that a certain orb comes once in 30 finds: who needs a certain one will mostly have to trade for it.
 

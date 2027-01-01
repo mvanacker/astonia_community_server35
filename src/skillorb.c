@@ -28,8 +28,8 @@
 #include "tool.h"
 #include "skillorb.h"
 
-// Every stat that special_item.c allows alone on an item, except the three no
-// build wears: Hand to Hand, Bartering and Regenerate.
+// Every stat that special_item.c allows alone on an item, except the two no
+// build wears: Bartering and Regenerate.
 // docs/skillorbs.md has the numbers.
 const short skillorb_stats[] = {
     V_HP, V_ENDURANCE, V_MANA,

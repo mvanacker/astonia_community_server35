@@ -20,7 +20,7 @@ V_STR=10
 
 # weapon skills
 V_DAGGER=1
-V_HAND=1
+V_HAND=0
 V_STAFF=0
 V_SWORD=1
 V_TWOHAND=1
@@ -85,7 +85,7 @@ V_STR=10
 
 # weapon skills
 V_DAGGER=1
-V_HAND=1
+V_HAND=0
 V_STAFF=0
 V_SWORD=1
 V_TWOHAND=1
@@ -150,7 +150,7 @@ V_STR=10
 
 # weapon skills
 V_DAGGER=1
-V_HAND=1
+V_HAND=0
 V_STAFF=1
 V_SWORD=0
 V_TWOHAND=0
@@ -215,7 +215,7 @@ V_STR=10
 
 # weapon skills
 V_DAGGER=1
-V_HAND=1
+V_HAND=0
 V_STAFF=1
 V_SWORD=0
 V_TWOHAND=0
@@ -280,7 +280,7 @@ V_STR=10
 
 # weapon skills
 V_DAGGER=1
-V_HAND=1
+V_HAND=0
 V_STAFF=0
 V_SWORD=1
 V_TWOHAND=1
@@ -343,7 +343,7 @@ V_STR=10
 
 # weapon skills
 V_DAGGER=1
-V_HAND=1
+V_HAND=0
 V_STAFF=0
 V_SWORD=1
 V_TWOHAND=1

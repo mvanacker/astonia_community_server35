@@ -28,7 +28,7 @@ int respec_find_value(const char *name) {
     int v;
 
     for (v = 0; v < V_MAX; v++) {
-        if (!skill[v].cost) continue;
+        if (!skill[v].cost || v == V_HAND) continue; // only monsters have Hand to Hand
         if (!strcasecmp(skill[v].name, name)) return v;
     }
     return -1;
