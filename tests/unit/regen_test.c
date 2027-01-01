@@ -229,7 +229,7 @@ static void rate(void) {
 }
 
 static void places(void) {
-    int cn, x, was;
+    int cn, x;
 
     begin("places");
     cn = player_at(30, 30);
@@ -240,12 +240,6 @@ static void places(void) {
     while (ch[cn].x > 24) tick(1);
     tick(1);
     check(regenerates(cn), "but beside it");
-
-    areaID = 33;
-    check(!regenerates(cn), "no hp in the Long Tunnel");
-    was = ch[cn].mana;
-    tick(24);
-    check(ch[cn].mana > was, "mana there comes back");
 }
 
 static void wait_after_a_blow(void) {

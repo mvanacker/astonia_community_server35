@@ -329,6 +329,14 @@ int init_database(void) {
         return 0;
     }
     if (mysql_affected_rows(&mysql)) xlog("sweep_database: the grave keeper has %lld items from before the crash", mysql_affected_rows(&mysql));
+    if (areaID == CLOSED_AREA_TO) { // what the closed area's server would have swept, had it crashed
+        static const char *sweep[] = {"update chars set current_area=0,current_mirror=0 where current_area=%d", "update depot set area=-1,mirror=-1,cID=-1 where area=%d", "update graves set area=0,mirror=0,keep=0 where area=%d"};
+
+        for (int n = 0; n < ARRAYSIZE(sweep); n++) {
+            snprintf(buf, sizeof(buf), sweep[n], CLOSED_AREA);
+            if (mysql_query(&mysql, buf)) elog("Could not sweep closed area %d: Error: %s (%d)", CLOSED_AREA, mysql_error(&mysql), mysql_errno(&mysql));
+        }
+    }
     if (mysql_query(&mysql, LAST_SAVE_TABLE)) {
         elog("Could not create table last_save: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
@@ -2553,7 +2561,7 @@ static void load_char(char *name, char *password) {
     MYSQL_RES *result;
     MYSQL_ROW row;
     char buf[256];
-    int current, allowed, ID, mirror, tomirror, current_mirror, newmirror = 0, tmp, sID;
+    int current, allowed, was_in, ID, mirror, tomirror, current_mirror, newmirror = 0, tmp, sID;
     int logout_time, timeleft;
     unsigned long *len;
     int save_version;
@@ -2651,7 +2659,9 @@ static void load_char(char *name, char *password) {
     }
 
     current = atoi(row[4]);
-    allowed = atoi(row[5]);
+    was_in = atoi(row[5]);
+    allowed = save_open_area(was_in);
+    if (current == CLOSED_AREA) current = 0; // nobody is online there any more
     if (row[9]) current_mirror = atoi(row[9]);
     else current_mirror = 0;
 
@@ -2776,6 +2786,7 @@ static void load_char(char *name, char *password) {
         login.ppd = b.ppd;
         login.ppd_len = b.ppd_len;
     }
+    save_leave_closed((struct character *)login.chr, was_in);
 
     if (!login.current) armory_saved(ID); // his row still has what the armory did not take
 

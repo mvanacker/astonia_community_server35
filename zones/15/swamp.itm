@@ -14,13 +14,13 @@ driver=10
 arg="F700FA00100001"   # x=247, y=250, a=16, quiet=1
 ;
 
-link_tunnel:
+tunnel_shaft:
 name="Hole"
-description="A hole in the ground leading... somewhere far far away."
+description="The shaft of the Long Tunnel. It is filled with rock."
 sprite=50017
 flag=IF_USE
-driver=10
-arg="FA00FA00210001"   # x=3, y=86, a=2, quiet=1
+driver=150
+arg="01"
 ;
 
 arm1:
@@ -146,7 +146,9 @@ arg="1B"                # page 27
 
 tunnel_sign:
 name="Sign"
-description="Entrance to Long Tunnel"
+description="The Long Tunnel"
 sprite=50120
 flag=IF_USE
+driver=150
+arg="00"
 ;

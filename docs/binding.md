@@ -49,6 +49,6 @@ In the labyrinth and the random dungeons a worn item gives at most what is reaso
 | Random dungeon, by depth: 10, 20, 30, 40, 50, 60 | +4, +7, +10, +13, +16, +19 |
 | from depth 63 | no difference (+20) |
 
-`CAP_LAB_LEVELS` and `CAP_DUNGEON_LEVELS` in `src/gearrule.h` move this by levels. The cap includes what gold and silver add. It counts per stat and item, so three stats on one item stay an advantage. Armor and weapon values, spells and potions aren't capped. Everything else is as before outside: clan spawners, pents, the clan dungeons and the Long Tunnel have no cap.
+`CAP_LAB_LEVELS` and `CAP_DUNGEON_LEVELS` in `src/gearrule.h` move this by levels. The cap includes what gold and silver add. It counts per stat and item, so three stats on one item stay an advantage. Armor and weapon values, spells and potions aren't capped. Everything else is as before outside: clan spawners, pents and the clan dungeons have no cap.
 
 A player is told when his gear is held back. Items aren't changed: `src/gearcap.c` looks at the place once a tick and `update_char()` counts less. The item tooltips use the same numbers.

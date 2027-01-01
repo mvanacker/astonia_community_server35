@@ -90,11 +90,11 @@ SMOKE_GROUPS="$chosen" SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastoni
 
 echo "Checking that no area server crashed..."
 running=$($COMPOSE exec -T server pgrep -c server35)
-if [ "$running" -lt 30 ]; then
-    echo "FAIL only $running of 30 area servers still running"
+if [ "$running" -lt 29 ]; then
+    echo "FAIL only $running of 29 area servers still running"
     exit 1
 fi
-echo "PASS all 30 area servers still running"
+echo "PASS all 29 area servers still running"
 
 if [ "${SANITIZE:-0}" = "1" ]; then
     echo "Checking the server log for sanitizer reports..."
@@ -233,8 +233,8 @@ if [ "${SANITIZE:-0}" != "1" ] && only pentagrams; then
         exit 1
     fi
     running=$($COMPOSE exec -T server pgrep -c server35)
-    if [ "$running" -lt 30 ]; then
-        echo "FAIL only $running of 30 area servers still running"
+    if [ "$running" -lt 29 ]; then
+        echo "FAIL only $running of 29 area servers still running"
         exit 1
     fi
     echo "PASS the earth pentagrams keep 24 ticks a second with 16 players"
