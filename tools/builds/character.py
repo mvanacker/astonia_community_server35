@@ -97,6 +97,7 @@ def read_limit(text):
 
 # 100 as in 3.5, or another limit to try, for every tool: SKILL_LIMIT=none python builds.py ... (or builds.py --limit none)
 SKILL_LIMIT = read_limit(os.environ.get('SKILL_LIMIT', 100))
+NO_LIMIT_FILE = '_nolimit' if SKILL_LIMIT > 100 else ''  # the kept builds and runs without it have files of their own
 
 
 def raise_cap(v, arch):

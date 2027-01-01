@@ -7,6 +7,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'builds'))
+import character as c
 import demons as dm
 import exprate as e
 import minerate
@@ -21,7 +22,7 @@ LINES = {
                 'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'if (pents_dense_here()) {', 'group = chosen ? chosen : demonkind_pick(RANDOM(100));', 'nr = level * 2 + RANDOM(2);', '"penter%d", nr'],
     'mission.h': ['#define MISSION_LENGTHS {50, 100, 200, 400}', f'#define MISSION_BELOW {e.MISSION_BELOW} ', f'#define MISSION_ABOVE {e.MISSION_ABOVE} ',
                   f'#define MISSION_MIN_LEVEL {e.MISSION_MIN} ', f'#define MISSION_MAX_LEVEL {e.MISSION_MAX} ', '#define MISSION_EXP_PERCENT 100 ',
-                  f'#define MISSION_EXP_WORTH {e.MISSION_EXP_WORTH} ', f'#define MISSION_POINTS_MIN {e.MISSION_POINTS_MIN} ', f'#define MISSION_POINTS_DIV {e.MISSION_POINTS_DIV} ', f'#define ARMY_RANKS {e.RANKS} ', f'#define ARMY_RANK_RULES {e.RANK_RULES} ',
+                  f'#define MISSION_EXP_WORTH{c.NO_LIMIT_FILE.upper()} {e.MISSION_EXP_WORTH} ', f'#define MISSION_POINTS_MIN {e.MISSION_POINTS_MIN} ', f'#define MISSION_POINTS_DIV {e.MISSION_POINTS_DIV} ', f'#define ARMY_RANKS {e.RANKS} ', f'#define ARMY_RANK_RULES {e.RANK_RULES} ',
                   f'#define LORD_HEALTH {e.LORD_HEALTH} ', f'#define LORD_HEALTH_DENSE {e.LORD_HEALTH_DENSE} ', f'#define LORD_EXP_DENSE {e.LORD_EXP_DENSE} ', f'#define LORD_SHARE {e.LORD_SHARE} ', f'#define LORD_SHARE_100 {e.LORD_SHARE_100} ',
                   f'#define LORD_SHARE_LEVEL {e.LORD_SHARE_LEVEL} ', f'#define LORD_POWER {round(e.LORD_POWER * 100)} ',
                   f'#define LORD_BREATH_HP {e.LORD_BREATH_HP} ', f'#define LORD_BREATH_MANA {e.LORD_BREATH_MANA} ',

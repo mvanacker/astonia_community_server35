@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
 MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 102  # mission.h
-MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 16  # mission.h
+MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 16 if c.NO_LIMIT_FILE else 16  # mission.h, MISSION_EXP_WORTH_NOLIMIT without the limit
 RANK_RULES = 24  # mission.h ARMY_RANK_RULES
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
 RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
@@ -565,7 +565,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
 
 
 # ----- the best place for a style -----
-BUILDS = json.load(open(f'{HERE}/pent_builds.json')) if os.path.exists(f'{HERE}/pent_builds.json') else {}
+BUILDS = json.load(open(f'{HERE}/pent_builds{c.NO_LIMIT_FILE}.json')) if os.path.exists(f'{HERE}/pent_builds{c.NO_LIMIT_FILE}.json') else {}
 
 
 def allowed(style, r):
@@ -1066,7 +1066,7 @@ def main():
     ap.add_argument('--cap', type=int, help='kill exp at most your own level + this (not in 3.5)')
     ap.add_argument('--regen', choices=('standing', 'short', 'full'), default='standing', help="for one: 3.5's rule or Astonia 4's (src/regen.h)")
     ap.add_argument('--set', action='append', default=[], metavar='NAME=N', help='another value for one of ' + ', '.join(ASSUME))
-    ap.add_argument('--file', default=f'{HERE}/exprate.json')
+    ap.add_argument('--file', default=f'{HERE}/exprate{c.NO_LIMIT_FILE}.json')
     a = ap.parse_args()
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))

@@ -36,7 +36,7 @@ else
     echo "SKIP smoke test groups: no python3 here, run tests/unit/smoke_groups_test.py"
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c src/earrings.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/nolimit.c src/weaponrule.c src/bondrule.c src/earrings.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
@@ -319,7 +319,7 @@ if ! "$out/preconnect_test"; then
 fi
 echo "PASS area pre-connect"
 
-$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mission_test" tests/unit/mission_test.c src/mission.c -lm
+$CC -m32 -O2 -Wall -Werror -Isrc -o "$out/mission_test" tests/unit/mission_test.c src/mission.c src/nolimit.c -lm
 if ! "$out/mission_test"; then
     echo "FAIL governor missions"
     exit 1

@@ -98,7 +98,8 @@ It is installed, updated, backed up and rolled back by `tools/deploy_play.sh` in
 | `AS35_LORD_ATTACKS` | `1` | `1`: demon lords mark the ground for big attacks, `0`: they only strike (`docs/pentagram_quest.md`). A god can change it for one area with `/lords mark` and `/lords plain` |
 | `AS35_MIRROR_CAP` | `200` | Players in an area mirror before arrivals go to the next running mirror (mirror 1 fills first) |
 | `AS35_CLASS_PICKS` | `0` | 1: warriors and mages choose 2 of 4 class skills, a Seyan'Du 2 of each side (`docs/classes.md`). The same for every area server |
-| `AS35_HARDCORE` | `0` | 1: new characters may become hardcore: 25 times the loss at death, no saves, 35% more exp for kills (`docs/hardcore.md`). The same for every area server |
+| `AS35_HARDCORE` | `0` | 1: new characters may become hardcore: 25 times the loss at death, no saves, 35% more exp from everything and better luck with rare finds (`docs/hardcore.md`). The same for every area server |
+| `AS35_NO_SKILL_LIMIT` | `0` | 1: no end at 100 for raised skills of arch characters or at +20 for items, large skill differences count in proportion, and stones, orbs and items have a strength but no complexity (`docs/skill-limit.md`). The same for every area server |
 
 ### Ports
 
