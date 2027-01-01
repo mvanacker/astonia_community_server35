@@ -252,28 +252,41 @@ def run(levels, classes, seconds, seed, out):
                 json.dump(data, open(out, 'w'), indent=0)
 
 
+def thawed(b):
+    """The same mage with the exp of his Freeze spent on what else he has."""
+    v = c.V['freeze']
+    raised, start = dict(b.r), bld.start_of(b.cls, b.arch, b.picks)
+    left = sum(c.raise_cost(v, k) for k in range(start[v], raised[v]))
+    raised[v] = start[v]
+    rest = [x for x in bld.useful(b.cls, b.weapon, b.arch) if x != v]
+    bld.spend(raised, left, rest, b.arch, {x: max(1, b.r[x]) ** 3 for x in rest})
+    return bld.Build(b.cls, b.level, raised, b.items, b.weapon, b.armor, b.exp, b.arch, b.tag, b.picks)
+
+
 def freezers(levels, seconds, seed, out):
     """Mages who live off Freeze against mages who never cast it, in the corner 7,5 where she can only stand on two
     sides and a ball flies free on both, with Lightning Balls allowed beside her and not: how many potions each needs."""
     plain = ('lightning magicshield', 'lightning magicshield immunity', 'lightning immunity', 'lightning mana meditate')
     hold = 258 if c.SKILL_LIMIT <= 100 else 290  # her Immunity is 303: below 253 it never takes hold, and she is slowed more the higher it is
-    ways = {'lightning+freeze': (('lightning freeze', 'lightning freeze immunity', 'lightning freeze magicshield'), (), hold), 'freeze+shield': (('freeze magicshield', 'freeze magicshield immunity'), (), hold), 'no freeze': (plain, ('freeze',), 0)}
+    ways = {'lightning+freeze': (('lightning freeze', 'lightning freeze immunity', 'lightning freeze magicshield'), (), hold), 'freeze+shield': (('freeze magicshield', 'freeze magicshield immunity'), (), hold), 'no freeze': (plain, ('freeze',), 0), 'no freeze, from the first': (plain, ('freeze',), 0)}
     data = json.load(open(out)) if os.path.exists(out) else {}
     for level in levels:
         wear(level, 'max')
-        for beside in (1, 0) if level == 90 else (1,):
+        for beside in (1,):
+            first = None
             for name, (mains, without, least) in ways.items():
                 SPOT[0] = 75
                 FIXED.clear()
                 if least: FIXED['freeze'] = 1
-                b, p = breed('mage', level, rules(SUPPLY, ball_beside=beside), random.Random(f'{seed} {level} {name}'), seconds, False, mains, without, least)
+                b, p = breed('mage', level, rules(SUPPLY, ball_beside=beside), random.Random(f'{seed} {level} {name}'), seconds, False, mains, without, least, (thawed(first),) if name.endswith('first') else ())
+                first = first or b
                 def go(k, p=p, full=False, n=200): return fight(hero(b, True), p, n, 99, rules(k, ball_beside=beside), full)
                 x = {k: go(k, full=True) for k in (PACK, PACK3, 400)}
                 never, balls = go(400, tuple(0 if n == 'freeze' else v for n, v in zip(e.POLICY, p))), go(400, tuple(0 if n == 'ball' else v for n, v in zip(e.POLICY, p)))
                 SPOT[0] = 0
                 door = go(400)
                 cold = hero(b, True)[e.STATS.index('freeze')]
-                data[f'{level} {name} beside {beside}'] = dict(result=x, never=never, no_balls=balls, door=door, build=b.show(), freeze=cold, orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed, limit=c.SKILL_LIMIT)
+                data[f'{level} {name} beside {beside} seed {seed}'] = dict(result=x, never=never, no_balls=balls, door=door, build=b.show(), freeze=cold, orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed, limit=c.SKILL_LIMIT)
                 def say(v): return f'{100 * v["win"]:.0f}% {v["potions"]:.0f} drunk'
                 print(level, name, 'balls beside her' if beside else 'no balls beside her', 'limit', c.SKILL_LIMIT, '|', *(f'{k}: {say(v)} left {100 * v["left"]:.0f}% {v["seconds"]:.0f}s |' for k, v in x.items()),
                       f'same without Freeze {say(never)}, without balls {say(balls)}, at the door {say(door)} | Freeze', cold, 'casts', round(x[400]['he']['freezes']), 'balls', round(x[400]['he']['balls']), 'orders', {n: p[e.POLICY.index(n)] for n in ('freeze', 'ball', 'dist', 'heal', 'reserve')}, flush=True)
