@@ -1025,6 +1025,22 @@ static void armory_back_play(void) {
     needs(!in_armory() && !in_graves(5000), "she has it");
 }
 
+// She puts something down where everything is about to be cleared away (random dungeons).
+static void cleared_play(void) {
+    int ID = ch[A].ID, had = in_graves(ID);
+
+    acts(A, AC_DROP, in1, DX_DOWN);
+    needs(it[in1].x, "it lies there");
+    step();
+    remove_item(in1);
+    exchange_grave(ID, &in1, 1);
+    free_item(in1);
+    step();
+    if (!late) needs(in_graves(ID) == had + 1, "the grave keeper has it for her");
+    leaves(&A);
+    step();
+}
+
 #define MAY_VANISH 1 // the first item: lies on the ground, or was sold
 #define NO_GOLD 2 // gold is made and destroyed
 
@@ -1044,6 +1060,7 @@ static struct scenario {
     {"the grave keeper delivers", deliver_start, deliver_play, 0},
     {"death and looting", death_start, loot_play, 0},
     {"a body decays", decay_start, decay_play, 0},
+    {"left where all is cleared", two_players, cleared_play, MAY_VANISH},
     {"trader, deal", trader_start, trader_play, 0},
     {"trader, stopped", trader_start, trader_stop_play, 0},
     {"trader, one side left", trader_start, trader_gone_play, 0},

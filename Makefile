@@ -87,7 +87,7 @@ OBJS=.obj/server.o .obj/io.o .obj/libload.o .obj/tool.o .obj/sleep.o \
 OBJS+=.obj/intent.o .obj/intent_hook.o
 OBJS+=.obj/hitchance.o .obj/hitchance_net.o
 OBJS+=.obj/worn.o .obj/worn_net.o
-OBJS+=.obj/demonkind.o .obj/demonkind_hook.o
+OBJS+=.obj/demonkind.o .obj/demonkind_hook.o .obj/demonkind_fight.o
 OBJS+=.obj/regen.o .obj/regen_hook.o
 OBJS+=.obj/savepace.o
 OBJS+=.obj/looting.o .obj/lootrule.o .obj/lootshare.o .obj/rareluck.o
@@ -261,9 +261,9 @@ runtime/11/palace.dll:	.dllobj/palace.o
 	$(CC) $(DDFLAGS) -o palace.tmp .dllobj/palace.o
 	@mv palace.tmp runtime/11/palace.dll
 
-runtime/14/random.dll:	.dllobj/random.o
+runtime/14/random.dll:	.dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeonrule.o
 	@mkdir -p runtime/14
-	$(CC) $(DDFLAGS) -o random.tmp .dllobj/random.o
+	$(CC) $(DDFLAGS) -o random.tmp .dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeonrule.o
 	@mv random.tmp runtime/14/random.dll
 
 runtime/15/swamp.dll:	.dllobj/swamp.o

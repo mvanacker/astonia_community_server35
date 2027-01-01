@@ -106,6 +106,9 @@ int party_encode_invite(unsigned char *buf, int cID, int seconds, const char *na
 
 int party_id(int cn); // the party player cn is in, 0: none
 
+// The characters (cID) of player cn's party, himself included; 0: he has none.
+int party_members(int cn, int cID[PARTY_MAX]);
+
 // Which members of a party are near character co (a kill), take part and may
 // share in it: online in this area, alive, connected, has helped lately, near
 // by killshare_party_near(). Fills who[] with character numbers, returns how many.

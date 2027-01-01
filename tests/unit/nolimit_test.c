@@ -27,12 +27,14 @@ static void raising(void) {
     for (on = 0; on < 2; on++) {
         nolimit_on = on;
         expect("before arch", on, raise_limit(V_FIRE, 0), 50);
-        expect("professions", on, raise_limit(V_PROFESSION, 1), 50);
+        expect("professions", on, raise_limit(V_PROFESSION, CF_ARCH | CF_LIMITLESS), 50);
         expect("professions before arch", on, raise_limit(V_PROFESSION, 0), 25);
     }
-    expect("none for an arch", 1, raise_limit(V_HP, 1), RAISE_NO_LIMIT);
+    expect("an arch", 1, raise_limit(V_HP, CF_ARCH | CF_PLAYER), 120);
+    expect("whose limit was lifted", 1, raise_limit(V_HP, CF_ARCH | CF_LIMITLESS), RAISE_NO_LIMIT);
+    expect("not before arch", 1, raise_limit(V_HP, CF_LIMITLESS), 50);
     nolimit_on = 0;
-    expect("3.5", 0, raise_limit(V_HP, 1), 100);
+    expect("3.5", 0, raise_limit(V_HP, CF_ARCH | CF_LIMITLESS), 100);
 }
 
 static void items(void) {

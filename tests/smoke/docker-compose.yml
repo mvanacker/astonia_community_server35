@@ -31,6 +31,7 @@ services:
       AS35_DBPASS: astonia
       AS35_DBNAME: merc35
       AS35_CHATHOST: localhost
+      AS35_NO_SKILL_LIMIT: ${AS35_NO_SKILL_LIMIT:-0} # run.sh switches it on at the end of the group play
       # Only used by the SANITIZE=1 build. LeakSanitizer doesn't run on 32-bit.
       ASAN_OPTIONS: detect_leaks=0:abort_on_error=0
       UBSAN_OPTIONS: print_stacktrace=1

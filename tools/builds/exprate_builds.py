@@ -4,7 +4,7 @@
     python exprate_builds.py mage [50]  # one class (and level); seyan for the fighting Seyan'Du
     python exprate_builds.py missing    # only those that are not in the file
 
-With SKILL_LIMIT=none (docs/skill-limit.md) the builds from level 60 on are those without the limit, in pent_builds_nolimit.json; below it the same.
+With SKILL_LIMIT=120 (docs/skill-limit.md) the builds from level 60 on are those without the limit, in pent_builds_nolimit.json; below it the same.
 
 Every build is offense and defense (warrior) or Fire and Magic Shield (mage) kept level, with these floors:
 hp level + 10 (at most 100), warrior Surround 1.5 x level, mage mana 1.5 x level (at most 100) and Meditate level (at most 90), and Immunity

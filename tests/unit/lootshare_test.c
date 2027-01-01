@@ -64,6 +64,7 @@ static void near_to(const char *what, double got, double want, double off) {
 struct character *ch;
 struct item *it;
 struct map *map;
+int new_dungeons; // off: a demon lord may have a skill orb
 int ticker = 1000, maxchars = CHARS, maxitem = ITEMS, maxeffect = 1, areaID = 1, error, used_items, sercn = 100, serin = 1, mem_usage;
 
 enum { T_SWORD = 1,

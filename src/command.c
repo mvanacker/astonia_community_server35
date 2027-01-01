@@ -737,6 +737,9 @@ static int cmd_flag(int cn, char *ptr, unsigned long long flag) {
     case CF_WON:
         fptr = "sir/lady";
         break;
+    case CF_LIMITLESS:
+        fptr = "limitless";
+        break;
 
     default:
         fptr = "???";
@@ -2248,6 +2251,16 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         return cmd_flag(cn, ptr, CF_WON);
     }
 
+    if ((len = cmdcmp(ptr, "limitless", 9)) && (ch[cn].flags & CF_GOD)) {
+        int ret;
+
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+        ret = cmd_flag(cn, ptr, CF_LIMITLESS);
+        player_limits();
+        return ret;
+    }
+
     if ((len = cmdcmp(ptr, "heal", 4)) && (ch[cn].flags & CF_GOD)) {
         ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
 
@@ -2295,7 +2308,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         return 1;
     }
 
-    // the switch for the demon lords' marked attacks, for this area until the server restarts
+    // the switch of nolimit.h, for this area until the server restarts
     if ((len = cmdcmp(ptr, "nolimit", 7)) && (ch[cn].flags & CF_GOD)) {
         ptr += len;
         while (isspace(*ptr)) ptr++;
@@ -2303,10 +2316,11 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         if (!strncasecmp(ptr, "on", 2)) nolimit_on = 1;
         else if (!strncasecmp(ptr, "off", 3)) nolimit_on = 0;
         player_limits();
-        log_char(cn, LOG_SYSTEM, 0, "Skills and items have %s in area %d. Change with /nolimit on or /nolimit off.", nolimit_on ? "no limit" : "limits", areaID);
+        log_char(cn, LOG_SYSTEM, 0, "Skills go to %d here in area %d, %s. Change with /nolimit on or /nolimit off.", nolimit_on ? RAISE_MAX_NEW : RAISE_MAX, areaID, nolimit_on ? "items as far as their level" : "items to +20");
         return 1;
     }
 
+    // the switch for the demon lords' marked attacks, for this area until the server restarts
     if ((len = cmdcmp(ptr, "lords", 5)) && (ch[cn].flags & CF_GOD)) {
         ptr += len;
         while (isspace(*ptr)) ptr++;

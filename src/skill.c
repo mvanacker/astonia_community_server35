@@ -108,7 +108,7 @@ int raise_value(int cn, int v) {
 
     if (!ch[cn].value[1][v]) return 0;
 
-    if (ch[cn].value[1][v] >= raise_limit(v, !!(ch[cn].flags & CF_ARCH))) return 0;
+    if (ch[cn].value[1][v] >= raise_limit(v, ch[cn].flags)) return 0;
 
     cost = raise_cost(v, ch[cn].value[1][v]);
     if (ch[cn].exp_used + cost > ch[cn].exp) return 0;
@@ -154,7 +154,7 @@ int raise_value_exp(int cn, int v) {
 
     if (!ch[cn].value[1][v]) return 0;
 
-    if (ch[cn].value[1][v] >= raise_limit(v, !!(ch[cn].flags & CF_ARCH))) return 0;
+    if (ch[cn].value[1][v] >= raise_limit(v, ch[cn].flags)) return 0;
 
     cost = raise_cost(v, ch[cn].value[1][v]);
 

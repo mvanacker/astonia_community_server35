@@ -120,8 +120,8 @@ FIREBALL_DAMAGE = 85 // ATTACK_DIV  # balance.h: 8, the .5 is lost to integer di
 PENTFIRE_PERCENT, PENTFIRE_FROM, PENTFIRE_FULL = 50, 75, 95  # pentfire.h: extra fire damage against the demons of dense pents
 STRIKE_DAMAGE = 56 // ATTACK_DIV  # balance.h: 5, the .6 is lost
 RAGEMOD = 4  # balance.h
-# nolimit.h: above it differences between skills count in proportion (docs/skill-limit.md); 0: never, as in 3.5. With SKILL_LIMIT=none it is on.
-SKILL_SCALE = int(os.environ.get('SKILL_SCALE', 250 if os.environ.get('SKILL_LIMIT') in ('none', '0') else 0))
+# nolimit.h: above it differences between skills count in proportion (docs/skill-limit.md); 0: never, as in 3.5. Above SKILL_LIMIT 100 it is on.
+SKILL_SCALE = int(os.environ.get('SKILL_SCALE', 250 if os.environ.get('SKILL_LIMIT', '100') in ('none', '0') or int(os.environ.get('SKILL_LIMIT', 100)) > 100 else 0))
 RAGELESS = 25  # act.c
 MAGICSHIELDMOD = 2  # spell.h
 WEAPON_ELSEWHERE = 0  # weaponrule.h

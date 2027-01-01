@@ -2904,7 +2904,7 @@ int ch_respawn_driver(int nr, int cn) {
 }
 
 int can_raise(int cn, int v) {
-    return ch[cn].value[1][v] && ch[cn].value[1][v] < raise_limit(v, !!(ch[cn].flags & CF_ARCH));
+    return ch[cn].value[1][v] && ch[cn].value[1][v] < raise_limit(v, ch[cn].flags);
 }
 
 int get_fight_skill_skill(int cn) {

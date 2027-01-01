@@ -32,14 +32,14 @@
 #include "skillorb.h"
 
 // Every stat that special_item.c allows alone on an item, except the three no
-// build wears: Hand to Hand, Bartering and Regenerate.
+// build wears, Hand to Hand, Bartering and Regenerate, and Perception and
+// Stealth (the user's list, 2027-01-02). Such orbs from before still work.
 // docs/skillorbs.md has the numbers.
 const short skillorb_stats[] = {
     V_HP, V_ENDURANCE, V_MANA,
     V_WIS, V_INT, V_AGI, V_STR,
     V_DAGGER, V_STAFF, V_SWORD, V_TWOHAND,
     V_ATTACK, V_PARRY, V_WARCRY, V_TACTICS, V_SURROUND, V_SPEEDSKILL,
-    V_PERCEPT, V_STEALTH,
     V_BLESS, V_HEAL, V_FREEZE, V_MAGICSHIELD, V_FLASH, V_FIRE, V_PULSE,
     V_MEDITATE, V_IMMUNITY, V_DURATION, V_RAGE};
 const int skillorb_cnt = ARRAYSIZE(skillorb_stats);

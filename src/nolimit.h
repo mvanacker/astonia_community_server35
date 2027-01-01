@@ -1,10 +1,11 @@
 /*
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  *
- * No limit on raised skills and on what an item gives (Astonia 4). 3.5 stops
- * raising at 100 and items at +20. With the switch on, no_skill_limit in the
- * config, both go on for ever, only the experience and the level an item asks
- * for hold them back; and differences between high skills count in proportion,
+ * Higher limits on raised skills and none on what an item gives (Astonia 4).
+ * 3.5 stops raising at 100 and items at +20. With the switch on, no_skill_limit
+ * in the config, skills go to 120, and for a character with CF_LIMITLESS as far
+ * as his experience (a boss of version 4.1 is to give that); items go as far as
+ * the level they ask for; and differences between high skills count in proportion,
  * so that the 10 to 90 percent of skilldiff2percent() are as far apart for a
  * character of 118 as for one of 50. With it off everything is as in 3.5.
  *
@@ -19,6 +20,7 @@
 #define NOLIMIT_H
 
 #define RAISE_MAX 100 // the limit with the switch off,
+#define RAISE_MAX_NEW 120 // and with it on, unless CF_LIMITLESS lifts it,
 #define RAISE_MAX_EARLY 50 // and for who is no arch, always
 #define PROFESSION_MAX 50 // professions have their own, always
 #define PROFESSION_MAX_EARLY 25
@@ -53,7 +55,7 @@
 
 extern int nolimit_on; // the switch
 
-int raise_limit(int v, int arch); // highest raised value of a skill, attribute or power
+int raise_limit(int v, unsigned long long flags); // highest raised value of a skill, attribute or power for a character with these flags
 int plus_allowed(int plus); // may an item have this +?
 int item_level_of(int plus); // level an item asks for with one stat at this +
 

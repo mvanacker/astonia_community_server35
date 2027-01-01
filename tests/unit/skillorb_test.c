@@ -250,10 +250,10 @@ static void test_refusals(void) {
 }
 
 static void test_kinds(void) {
-    static const int never[] = {V_HAND, V_BARTER, V_REGENERATE, V_WHIRLWIND, V_CHARGE, V_BANNER, V_PROFESSION};
+    static const int never[] = {V_HAND, V_BARTER, V_REGENERATE, V_PERCEPT, V_STEALTH, V_WHIRLWIND, V_CHARGE, V_BANNER, V_PROFESSION};
     int n, m, in, singles = 0, seen[V_MAX] = {0};
 
-    check(skillorb_cnt == 30, "%d kinds", skillorb_cnt);
+    check(skillorb_cnt == 28, "%d kinds", skillorb_cnt);
     for (n = 0; n < skillorb_cnt; n++) {
         check(!seen[skillorb_stats[n]]++, "twice: %d", skillorb_stats[n]);
         start();
@@ -361,7 +361,7 @@ static void test_drop(void) {
     int n, in, cnt[V_MAX] = {0};
 
     srand(5);
-    for (n = 0; n < 30000; n++) {
+    for (n = 0; n < 28000; n++) {
         start();
         in = skillorb_drop(LORD, CN);
         cnt[skillorb_stat(in)]++;

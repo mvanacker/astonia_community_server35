@@ -174,7 +174,7 @@ int classpick_change_price(const struct classpick_ppd *p) {
 }
 
 int classpick_change(struct classpick_ppd *p, int cn, int from, int to) {
-    int n, freed, cost, most = raise_limit(to, !!(ch[cn].flags & CF_ARCH));
+    int n, freed, cost, most = raise_limit(to, ch[cn].flags);
 
     if (!classpick_on()) return PICK_OFF;
     if (p->version < 1) return PICK_OLD;

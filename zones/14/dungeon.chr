@@ -1,0 +1,110 @@
+# Monsters of the random dungeons of Astonia 4. Only names, looks and drivers are
+# here: the values for the level are set by src/dungeonmob.c from the tables in
+# src/dungeonrule.c. Another type of dungeon needs five of these and an entry in
+# dun_type[], src/dungeongen.c.
+
+crypt_swarm:
+name="Skeleton"
+description="Dark, greenish bones animated by the Wizard of Yendor."
+sprite=299
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_plain:
+name="Zombie"
+description="A rotting body that does not know it is dead."
+sprite=217
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_brute:
+name="Rotten Giant"
+description="A huge, bloated corpse. It is slow, but its blows are not to be taken lightly."
+sprite=219
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_caster:
+name="Skeleton Speller"
+description="A skeleton in the rags of a robe. Flames dance around its fingers."
+sprite=8
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_lord:
+name="Skelly Lord"
+description="The lord of the crypt. The Wizard of Yendor gave him the best bones he had."
+sprite=173
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+flag=CF_HASNAME
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=159
+;

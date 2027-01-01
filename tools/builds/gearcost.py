@@ -16,7 +16,7 @@ in the items, and "wear of an hour" those for the silver that makes good an hour
 import argparse
 import os
 
-os.environ.setdefault('SKILL_LIMIT', 'none')
+os.environ.setdefault('SKILL_LIMIT', '120')
 import character as c  # noqa: E402
 import exprate as e  # noqa: E402
 

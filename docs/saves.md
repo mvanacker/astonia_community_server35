@@ -37,6 +37,8 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 
 The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
 
+What random dungeons have paid (`docs/random-dungeons.md`) needed none: `struct dungeon_ppd` (src/dungeon.h) is a new block, and the level reached stays in 3.5's `struct shrine_ppd`. An older server keeps the block and ignores it.
+
 The luck with rare drops (`docs/fair-randomness.md`) needed no new version either: `struct rareluck_ppd` (src/rareluck.h) is a new block. A character without it, or with one too short, starts its tracks anywhere, as a new one does (the one for orbs of one skill halfway). An older server keeps the block and ignores it.
 
 `SAVE_ITEM_VERSION` is the oldest version whose `struct item` equals today's. Items kept in the `graves` table carry the version they were written with and are delivered if it is not older than that.
@@ -73,7 +75,7 @@ How it is written:
 - A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and somebody who was leaving is released with his last save. Those who stay are saved again later, without the link; what they got from the refused one may then exist twice, so look into every such line. The telemetry has each as `saverefused`, and the smoke test fails if there is one.
 - A lost connection or a deadlock repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
 - All tables of a save must be InnoDB. Each area server checks at start and converts them if not.
-- A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. The trader's items are kept the same way, and go to whoever they were meant for if he has left.
+- A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. The trader's items are kept the same way, and go to whoever they were meant for if he has left. Things that are cleared away elsewhere (a random dungeon that collapses) go straight to the grave keeper with `exchange_grave()`, in one transaction with whoever put them down since his last save.
 - `deliver_graves()` moves the items from `graves` to the depot in one transaction.
 
 What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. Payment tokens held by the trader are lost, as before. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".

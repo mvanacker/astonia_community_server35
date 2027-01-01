@@ -56,6 +56,7 @@
 #include "shrine.h"
 #include "spell.h"
 #include "config.h"
+#include "dungeon.h"
 #include "telemetry.h"
 #include "exchange.h"
 #include "mem.h"
@@ -230,7 +231,9 @@ void decrypt(char *name, char *password) {
 static void nolimit_enter(int nr) {
     unsigned char buf[4];
 
-    *(unsigned short *)buf = nolimit_on ? 0 : RAISE_MAX;
+    int most = raise_limit(V_HP, ch[player[nr]->cn].flags | CF_ARCH); // before arch the client knows its 50
+
+    *(unsigned short *)buf = most >= RAISE_NO_LIMIT ? 0 : most;
     *(unsigned short *)(buf + 2) = nolimit_on ? 0 : PLUS_MAX;
     ext_send(nr, EXT_SV_LIMITS, buf, sizeof(buf));
 }
@@ -2850,6 +2853,16 @@ void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb) {
     sendmail("complaint@astonia.com", sub, buf, "auto@astonia.com", 0);
 }
 
+// The area's driver looks after each player (CDT_PLAYER), before the map goes out.
+static void area_tick(int nr) {
+    int first = !player[nr]->area_told, cn = player[nr]->cn;
+
+    if (areaID != 14 || !new_dungeons || !cn || !ch[cn].x) return;
+
+    player[nr]->area_told = 1;
+    char_driver(CDR_RANDOMMASTER, CDT_PLAYER, cn, first, 0);
+}
+
 void tick_player(void) {
     int n;
 
@@ -2859,6 +2872,7 @@ void tick_player(void) {
             switch (player[n]->state) {
             case ST_CONNECT:
                 if (player[n]) read_login(n);
+                if (player[n] && player[n]->state == ST_NORMAL) area_tick(n); // he gets his first map in this tick
                 if (player[n]) check_idle(n);
                 break;
 
@@ -2869,6 +2883,8 @@ void tick_player(void) {
                 if (player[n]) check_command(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) dialogue_tick(n);
+                if (player[n] && player[n]->state != ST_NORMAL) break;
+                if (player[n]) area_tick(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) gearcap_tick(player[n]->cn);
                 if (player[n]) check_lag(n);

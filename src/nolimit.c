@@ -1,7 +1,7 @@
 /*
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  *
- * No limit on raised skills and items, see nolimit.h.
+ * Higher limits on raised skills, none on items, see nolimit.h.
  */
 
 #include "server.h"
@@ -9,10 +9,13 @@
 
 int nolimit_on = 0;
 
-int raise_limit(int v, int arch) {
+int raise_limit(int v, unsigned long long flags) {
+    int arch = (flags & CF_ARCH) != 0;
+
     if (v == V_PROFESSION) return arch ? PROFESSION_MAX : PROFESSION_MAX_EARLY;
     if (!arch) return RAISE_MAX_EARLY;
-    return nolimit_on ? RAISE_NO_LIMIT : RAISE_MAX;
+    if (!nolimit_on) return RAISE_MAX;
+    return (flags & CF_LIMITLESS) ? RAISE_NO_LIMIT : RAISE_MAX_NEW;
 }
 
 int plus_allowed(int plus) {

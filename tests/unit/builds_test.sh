@@ -29,4 +29,4 @@ fi
 "$out/builds_ref" > "$out/ref.txt"
 python3 tests/unit/builds_test.py "$out/ref.txt"
 NOLIMIT=1 "$out/builds_ref" > "$out/ref.txt" # and without the limit on skills (src/nolimit.h)
-SKILL_LIMIT=none python3 tests/unit/builds_test.py "$out/ref.txt"
+SKILL_LIMIT=120 python3 tests/unit/builds_test.py "$out/ref.txt"
