@@ -49,9 +49,31 @@ The total is what the same number of fighters would get, never more, and healers
 
 - The 10-level rule stays per player. For supporters it also goes by the strongest member who did the fighting: if he is more than 10 levels above the monster, supporters get nothing.
 - A supporter gets exp as if the monster were at most 10 levels above him. Someone who does his 10% of the damage gets the full share, as before.
-- Range is `KILLSHARE_RANGE`, as for strangers. It is 16 in `char_dist()`, which counts a straight tile as 2, so 8 tiles.
+- Range for members is 20 tiles (`KILLSHARE_PARTY_RANGE`), for strangers 8 (`KILLSHARE_RANGE`); see "How near" below.
 - Who only follows gets nothing: a supporter must have helped within the last 2 minutes (`PARTY_HELP_SECONDS`). Help is a blow at a monster, hit or miss, a hostile spell (warcry, freeze, a Pulse that slays one, everything that does damage) that reaches one, or a heal for a member. Walking, talking, spells for oneself and healing strangers are not. Arriving in an area counts as help once. When it wears off he reads why at the first kill he misses, and one act puts him back. The rule goes for exp, loot, quests and turns of missions alike, since all of them ask `party_near()`. It replaced "60 seconds without a step", which a healer standing still could fail and an alt taking a step a minute could not. No share either without a connection or dead. What it can't stop: an alt that really casts or strikes every 2 minutes; `/suspects` and `/party kick` are for that.
 - The first kill bonus still goes to the killer alone, but for the guild master of the thieves (Reskin's quest asks for that first kill).
+
+### How near
+
+`killshare_party_near()` decides for everybody who only supports, and everything asks it: exp, military points and turns of missions, loot, quests, and the note that somebody hasn't helped. `char_dist()` counts a straight tile as 2 and a diagonal one as 3, so the range of 40 is 20 tiles straight and 13 diagonally, nearly a circle.
+
+- Up to 8 tiles a member is near, walls or not, as before.
+- From there to 20 tiles he must have a line of sight to the place of the kill (`los_can_see()`, walls and closed doors; light doesn't matter).
+- A member who struck the monster himself counts from 20 tiles, in sight or not: he did his part and may have stepped round a corner. That goes against strangers too: a mage who does half the damage from 15 tiles gets his half if he is in a party. Without a party it stays 8 tiles.
+
+Why 20: the 3D client shows about 10 tiles to either side and 14 ahead at its usual zoom, 17 and 24 with the camera far out. A fireball flies 24 tiles. A pentagram demon notices a player 10 tiles from its home and follows up to 20 (`startdist`, `stopdist` in `zones/4/pents.chr`; the same measure). So 20 is about what a player sees zoomed out, and a demon wherever it was led.
+
+Why the line of sight: 20 tiles round a pentagram hold about 815 floor tiles instead of 140, but only 42% of them see the middle. Without it somebody could wait safely in the next corridor, or six could hunt in six rooms and share it all. Of the floor one can walk to in 20 steps 79% is in sight, so a party in one place loses little; whoever is round the corner is where he was with 8 tiles. In sight there are 3 to 5 pentagrams instead of 1 to 2, so a party can spread a bit and still share. An alt still has to help every 2 minutes, on top of it in the same area and within the 10 levels.
+
+**A group's last demon.** A group of dense pents counts for a mission and carries its loot once: the mission counts its last demon, the loot is on the first one called, whenever that falls. How often has a supporter no part in the last one? Modelled on the real maps of the three areas, walls counted, 20,000 groups in each; he stands anywhere up to so many steps from the pentagram, and how people really stand is a guess. The last column is how many of all groups a supporter misses though he was near another demon of it: what it would bring to credit everybody who was near any of them.
+
+| Demons fall | Supporter within | 8 tiles (before) | 16 tiles | 20 tiles | 20 tiles, but near another |
+|---|---|---|---|---|---|
+| at their places | 10 steps | 28% | 1% | 1% | 1% |
+| at their places | 15 steps | 49% | 13% | 7% | 3% |
+| led up to 10 steps away | 10 steps | 41% | 6% | 3% | 3% |
+| led up to 10 steps away | 15 steps | 53% | 16% | 10% | 8% |
+| led up to 20 steps away | 15 steps | 67% | 33% | 24% | 20% |
 
 ## Quests that ask for a kill
 

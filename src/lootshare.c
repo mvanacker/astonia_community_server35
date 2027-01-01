@@ -17,9 +17,15 @@
 #include "item_id.h"
 #include "killshare.h"
 #include "lootrule.h"
+#include "rareluck.h"
 #include "telemetry.h"
 #include "tool.h"
 #include "lootshare.h"
+
+// bits of struct kill.won; from 0 on: that "ritem" line of the template
+#define WON_GEAR (1 << MAXLOOTRAND)
+#define WON_ANYSLOT (2 << MAXLOOTRAND)
+#define WON_ARMOR (4 << MAXLOOTRAND)
 
 #define MAXBODIES 512 // the newest ones players are told about
 
@@ -38,6 +44,8 @@ struct kill {
     int cnt; // members with a share, the killer first
     int cn[PARTY_MAX], cserial[PARTY_MAX];
     unsigned int ID[PARTY_MAX];
+    int rare; // a player killed it, so these count:
+    int won[PARTY_MAX]; // RARE_* each of them finds, as bits
 };
 
 static struct mark *marks;
@@ -113,13 +121,69 @@ int lootshare_whole(const struct item *in) {
     return in->ID == IID_ALCHEMY_INGREDIENT || lootshare_quest(in);
 }
 
+// Does it drop things on the ground instead of leaving a body?
+static int on_ground(int cn, const struct kill *k) {
+    return (ch[cn].flags & CF_ITEMDEATH) || ((ch[cn].flags & CF_NOBODY) && k->ground == ch[cn].serial);
+}
+
+// Is there anything to find when it is dead?
+static int leaves(int cn, const struct kill *k) {
+    int in;
+
+    if ((ch[cn].flags & CF_NOBODY) && !on_ground(cn, k)) return 0; // nothing, ever
+    return !(ch[cn].flags & CF_ITEMDEATH) || !(in = ch[cn].item[30]) || (it[in].flags & IF_TAKE); // else a pool of blood: there for everybody
+}
+
+static int source_of(int cn) { return kills[cn].source_serial == ch[cn].serial ? kills[cn].source : LOOTSRC_TEMPLATE; }
+
+// A "ritem" that is gear with a stat (the Ring of Light)
+static int rare_rolled(int tmp) {
+    const struct item *in = item_template(tmp);
+    int n;
+
+    if (lootshare_quest(in)) return 0;
+    for (n = 0; n < MAXMOD; n++)
+        if (in->mod_value[n]) return 1;
+    return 0;
+}
+
+// Is this one of the things players' own luck decides about?
+static int is_rare(int in, int cn) {
+    int kind = kind_of(in, cn);
+
+    return kind == LOOT_RARE || (kind == LOOT_ROLLED && rare_rolled(marks[in].tmp));
+}
+
+// What member m wins of the rare things cn may drop: every roll at the
+// template's chance, times his percentage in a party.
+static int rare_wins(int cn, const struct kill *k, int m) {
+    int n, den, in, won = 0, level = ch[cn].level, co = k->cn[m], percent = lootshare_percent(k->cnt), source = source_of(cn);
+    struct loot_table t;
+
+    if (source == LOOTSRC_NOTHING) return 0;
+    if (on_ground(cn, k) && (in = ch[cn].item[30]) && !is_rare(in, cn)) return 0; // one thing at most, and it has one
+
+    char_loot_table(ch[cn].tmp, &t);
+    for (n = 0; n < MAXLOOTRAND; n++)
+        if (t.item[n] && rare_rolled(t.item[n]) && rare_roll(co, RARE_ROLLED, t.prob[n] * percent, 10000 * 100)) won |= 1 << n;
+
+    den = 100 * LOOT_GEAR * t.special_prob;
+    if (source == LOOTSRC_DENSE) {
+        if (rare_roll(co, RARE_GEAR, percent * (DENSE_ANYSLOT - 1), den * DENSE_ANYSLOT)) won |= WON_GEAR;
+        if (rare_roll(co, RARE_ANYSLOT + demonkind_tier(level) - 1, percent, den * DENSE_ANYSLOT)) won |= WON_ANYSLOT;
+        if (rare_roll(co, RARE_ARMOR + demonkind_gear(level) - 1, percent, 100 * DENSE_GEAR)) won |= WON_ARMOR;
+    } else if (rare_roll(co, RARE_GEAR, percent, den)) won |= WON_GEAR;
+
+    return won;
+}
+
 void lootshare_kill(int cn, int co) {
     int who[PARTY_MAX], n;
     struct kill *k;
 
     if (!init()) return;
     k = kills + cn;
-    k->cnt = 0;
+    k->cnt = k->rare = 0;
     if (!co || (ch[cn].flags & CF_PLAYER)) return;
 
     k->serial = ch[cn].serial;
@@ -129,6 +193,17 @@ void lootshare_kill(int cn, int co) {
         k->cserial[n] = ch[who[n]].serial;
         k->ID[n] = charID(who[n]);
     }
+
+    if (k->cnt > 1 && used_items > MAXITEM / 100 * LOOTSHARE_ITEMS) { // as if the killer were alone
+        elog("group loot: %d of %d items in use, no shares", used_items, MAXITEM);
+        k->cnt = 1;
+    }
+    if (!(ch[co].flags & CF_PLAYER) || !leaves(cn, k)) return;
+
+    // now, while they are all here: a roll made without the player's luck
+    // because he just left would be one he could choose
+    k->rare = 1;
+    for (n = 0; n < k->cnt; n++) k->won[n] = rare_wins(cn, k, n);
 }
 
 // Put in into the share of member m, or do away with it
@@ -160,45 +235,86 @@ static int wants(const struct kill *k, int m, int in) {
 }
 
 // The rolls of a template for member m, one item at most if it lies on the ground.
-static void roll(int m, const struct loot_table *t, int percent, int ground, int dense) { // dense: level of the demon, 0: none
-    int n, in;
+static void roll(int m, const struct loot_table *t, int percent, int ground) {
+    int n;
 
     for (n = 0; n < MAXLOOTRAND; n++) {
         if (ground && extra_cnt[m]) return;
-        if (!t->item[n] || lootshare_quest(item_template(t->item[n]))) continue;
+        if (!t->item[n] || lootshare_quest(item_template(t->item[n])) || rare_rolled(t->item[n])) continue;
         if (RANDOM(10000 * 100) < t->prob[n] * percent) give(m, create_item_nr(t->item[n]));
     }
     if (ground && extra_cnt[m]) return;
-    if (t->special_prob && RANDOM(t->special_prob) == 0 && RANDOM(100) < percent) {
-        if (!dense || !(in = demonkind_special(dense))) in = create_special_item(t->special_str, 5, 10000);
-        give(m, in);
+    if (t->special_prob && RANDOM(t->special_prob) == 0 && RANDOM(LOOT_GEAR) && RANDOM(100) < percent) give(m, create_special_potion(t->special_str));
+}
+
+// Make thing number n of what member m won, 0: there are no more.
+static int make_rare(int cn, const struct kill *k, int m, const struct loot_table *t, int *n) {
+    static const char *const what[] = {"gear", "anyslot", "armor"};
+    int in, level = ch[cn].level;
+
+    for (; *n < MAXLOOTRAND + 3; (*n)++) {
+        if (!(k->won[m] & (1 << *n))) continue;
+        if (*n < MAXLOOTRAND) in = create_item_nr(t->item[*n]);
+        else if (1 << *n == WON_GEAR) in = create_special_item(t->special_str, 1, 10000);
+        else if (1 << *n == WON_ANYSLOT) in = demonkind_anyslot(level);
+        else in = demonkind_piece(level);
+        if (!in) continue;
+        tel("raredrop", "id=%d what=%s monster=%d members=%d item=\"%s\"", k->ID[m] & 0x7fffffff, *n < MAXLOOTRAND ? "rolled" : what[*n - MAXLOOTRAND], level, k->cnt, it[in].name);
+        (*n)++;
+        return in;
     }
-    if (dense && RANDOM(100) < percent) give(m, demonkind_armor(dense));
+    return 0;
+}
+
+// What the killer won goes to what the monster carries.
+static void killer_wins(int cn, const struct kill *k, const struct loot_table *t, int ground) {
+    int in, slot, n = 0;
+
+    while ((in = make_rare(cn, k, 0, t, &n))) {
+        for (slot = 30; slot < INVENTORYSIZE && ch[cn].item[slot]; slot++);
+        if (slot == INVENTORYSIZE || (ground && slot > 30)) {
+            free_item(in);
+            continue;
+        }
+        ch[cn].item[slot] = in;
+        it[in].carried = cn;
+    }
 }
 
 int lootshare_die(int cn) {
     struct kill *k;
     struct loot_table t;
-    int n, m, in, kind, cnt, percent, ground, part, any, all, source;
+    int n, m, in, kind, cnt, percent, ground, part, any, all, source, made;
 
-    if (!kills || (k = kills + cn)->cnt < 2 || k->serial != ch[cn].serial) return 0;
+    if (!kills || (k = kills + cn)->cnt < 1 || k->serial != ch[cn].serial) return 0;
 
-    ground = (ch[cn].flags & CF_ITEMDEATH) || ((ch[cn].flags & CF_NOBODY) && k->ground == ch[cn].serial);
-    if (((ch[cn].flags & CF_NOBODY) && !ground) || // leaves nothing, ever
-        ((ch[cn].flags & CF_ITEMDEATH) && (in = ch[cn].item[30]) && !(it[in].flags & IF_TAKE))) { // a pool of blood: there for everybody
+    if (!k->rare || !leaves(cn, k)) {
         k->cnt = 0;
         return 0;
     }
 
-    if (used_items > MAXITEM / 100 * LOOTSHARE_ITEMS) { // as if the killer were alone
-        elog("group loot: %d of %d items in use, no shares", used_items, MAXITEM);
-        k->cnt = 0;
-        return 0;
-    }
-
+    ground = on_ground(cn, k);
     cnt = k->cnt;
     percent = lootshare_percent(cnt);
     char_loot_table(ch[cn].tmp, &t);
+
+    // the rare things it was made with don't count: everybody had his own roll
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (!(in = ch[cn].item[n]) || !is_rare(in, cn)) continue;
+        free_item(in);
+        ch[cn].item[n] = 0;
+    }
+
+    if (cnt < 2) { // alone: nothing else changes
+        killer_wins(cn, k, &t, ground);
+        k->cnt = 0;
+        if (ground) {
+            ch[cn].flags &= ~(CF_NOBODY | CF_ITEMDEATH);
+            ch[cn].flags |= ch[cn].item[30] ? CF_ITEMDEATH : CF_NOBODY;
+        }
+        return 0;
+    }
+
     bzero(extra_cnt, sizeof(extra_cnt));
     gold_made = 0;
 
@@ -232,9 +348,16 @@ int lootshare_die(int cn) {
         }
     }
 
-    // what it might have carried
-    source = k->source_serial == ch[cn].serial ? k->source : LOOTSRC_TEMPLATE;
-    for (m = 1; m < cnt && source != LOOTSRC_NOTHING; m++) roll(m, &t, percent, ground, source == LOOTSRC_DENSE ? ch[cn].level : 0);
+    // what they won, and what it might have carried
+    killer_wins(cn, k, &t, ground);
+    source = source_of(cn);
+    for (m = 1; m < cnt && source != LOOTSRC_NOTHING; m++) {
+        made = 0;
+        while ((in = make_rare(cn, k, m, &t, &made)))
+            if (ground && extra_cnt[m]) free_item(in);
+            else give(m, in);
+        roll(m, &t, percent, ground);
+    }
 
     if (ch[cn].gold) {
         part = max(1, (long long)ch[cn].gold * percent / 100);

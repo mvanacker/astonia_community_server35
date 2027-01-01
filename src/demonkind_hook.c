@@ -130,16 +130,22 @@ void pentstat_tick(void) {
 }
 
 int demonkind_special(int level) {
-    if (RANDOM(DENSE_ANYSLOT)) return 0;
+    return RANDOM(DENSE_ANYSLOT) ? 0 : demonkind_anyslot(level);
+}
+
+int demonkind_anyslot(int level) {
     return create_special_item_any(demonkind_tier(level), 10000);
 }
 
-// Demon armor of Astonia 3, looks more than protection (zones/generic/demonskin.itm).
 int demonkind_armor(int level) {
+    return RANDOM(DENSE_GEAR) ? 0 : demonkind_piece(level);
+}
+
+// Demon armor of Astonia 3, looks more than protection (zones/generic/demonskin.itm).
+int demonkind_piece(int level) {
     static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "cape", "cape", "boots", "boots"};
     char name[80];
 
-    if (RANDOM(DENSE_GEAR)) return 0;
     snprintf(name, sizeof(name), "demon_%s%d", piece[RANDOM(ARRAYSIZE(piece))], demonkind_gear(level));
     return create_item(name);
 }

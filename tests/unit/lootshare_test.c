@@ -26,12 +26,14 @@
 #include "lootshare.h"
 #include "mission.h"
 #include "military.h"
+#include "lordattack.h"
 #include "missionlord.h"
 #include "act.h"
 #include "demonkind.h"
 #include "party.h"
 #include "see.h"
 #include "pulse.h"
+#include "rareluck.h"
 #include "tool.h"
 #include "lord_data.inc" // the structs of src/missionlord.c, see lootshare_test.sh
 
@@ -64,7 +66,23 @@ struct item *it;
 struct map *map;
 int ticker = 1000, maxchars = CHARS, maxitem = ITEMS, maxeffect = 1, areaID = 1, error, used_items, sercn = 100, serin = 1, mem_usage;
 
-enum { T_SWORD = 1, T_KEY, T_STONE, T_SKULL, T_RING, T_MONEY, T_BODY, T_CAP, T_ORE, T_POOL, T_SPECIAL, T_HEAD, T_LAB, T_COUNT };
+enum { T_SWORD = 1,
+       T_KEY,
+       T_STONE,
+       T_SKULL,
+       T_RING,
+       T_MONEY,
+       T_BODY,
+       T_CAP,
+       T_ORE,
+       T_POOL,
+       T_SPECIAL,
+       T_HEAD,
+       T_LAB,
+       T_GEAR,
+       T_ANY,
+       T_ARMOR,
+       T_COUNT };
 static struct item template[T_COUNT];
 static struct loot_table table;
 
@@ -111,10 +129,13 @@ void free_item(int in) {
 const struct item *item_template(int tmp) { return template + tmp; }
 void char_loot_table(int tmp, struct loot_table *t) { *t = table; }
 int create_item(char *name) { return create_item_nr(strncmp(name, "alc_stone", 9) ? T_BODY : T_STONE); }
-int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_SPECIAL); }
+int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_GEAR); }
+int create_special_potion(int strength) { return create_item_nr(T_SPECIAL); }
 int demonkind_score(int cn, int score, int killer) { return score; }
-int demonkind_special(int level) { return RANDOM(4) ? 0 : create_item_nr(T_HEAD); }
-int demonkind_armor(int level) { return RANDOM(20) ? 0 : create_item_nr(T_CAP); }
+int demonkind_anyslot(int level) { return create_item_nr(T_ANY); }
+int demonkind_piece(int level) { return create_item_nr(T_ARMOR); }
+int demonkind_tier(int level) { return 3; }
+int demonkind_gear(int level) { return 1; }
 int create_money_item(int amount) {
     int in = create_item_nr(T_MONEY);
 
@@ -195,7 +216,7 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     int cn, cnt = 0;
 
     for (cn = 1; cn < CHARS; cn++)
-        if (ch[cn].flags && party[cn] == ID && char_dist(cn, co) <= KILLSHARE_RANGE) who[cnt++] = cn;
+        if (ch[cn].flags && party[cn] == ID && killshare_party_near(co, cn)) who[cnt++] = cn;
     return cnt;
 }
 unsigned int party_last_turn(int cn) { return 0; }
@@ -204,7 +225,11 @@ void give_exp_bonus(int cn, int val) {}
 static struct lord_data hunter; // on M, for the player of hunter.cn
 static struct lord_ppd lord_owed;
 static struct military_ppd military;
-void *set_data(int cn, int ID, int size) { return ID == DRD_MILITARY_PPD ? &military : get_data(cn, ID, size); }
+static struct rareluck_ppd luck[CHARS];
+void *set_data(int cn, int ID, int size) {
+    if (ID == DRD_RARELUCK_PPD) return luck + cn;
+    return ID == DRD_MILITARY_PPD ? &military : get_data(cn, ID, size);
+}
 void *get_data(int cn, int ID, int size) {
     if (!hunter.cn) return NULL;
     if (ID == DRD_LORDDRIVER && cn == M) return &hunter;
@@ -230,7 +255,11 @@ int essence_drop(int cn, int co, int n) { // as in src/essence.c
     it[ch[cn].item[slot] = create_item_nr(T_SPECIAL)].carried = cn;
     return 1;
 }
-int char_dist(int cn, int co) { return abs(ch[cn].x - ch[co].x) + abs(ch[cn].y - ch[co].y); }
+int char_dist(int cn, int co) { // as in drvlib.c
+    int dx = abs(ch[cn].x - ch[co].x), dy = abs(ch[cn].y - ch[co].y);
+
+    return 2 * max(dx, dy) + min(dx, dy);
+}
 
 // ----- scenes -----
 
@@ -386,6 +415,11 @@ static void setup(void) {
     template[T_POOL].flags = IF_USE;
     template[T_HEAD].ID = IID_AREA15_HEAD;
     template[T_LAB].flags |= IF_LABITEM;
+    for (n = T_GEAR; n <= T_ARMOR; n++) {
+        template[n].ID = IID_GENERIC_SPECIAL;
+        template[n].mod_index[0] = V_ATTACK;
+        template[n].mod_value[0] = 1;
+    }
 }
 
 // The rule as it was: owner or killer, whoever that is, in one container.
@@ -426,11 +460,11 @@ static void alone(void) {
         ch[M].gold = 777;
         before = ch[M];
 
+        if (way == 4) used_items += full_area = ITEMS; // or the area has no room for more items
         lootshare_kill(M, 1);
         srand(way);
         n = rand();
         srand(way);
-        if (way == 4) used_items += full_area = ITEMS; // or the area has no room for more items
         expect("no share: no bag", lootshare_die(M), 0);
         used_items -= full_area;
         full_area = 0;
@@ -627,7 +661,7 @@ static void bags(void) {
 
 // Each member's chances, counted
 static void chances(void) {
-    int size, k, m, n, got[PARTY_MAX + 1], special, skulls, uneven, kills = 20000, rings;
+    int size, k, m, n, got[PARTY_MAX + 1], rings[PARTY_MAX + 1], gear[PARTY_MAX + 1], special, skulls, uneven, kills = 20000;
     double want, total, before = 0;
 
     for (size = 1; size <= PARTY_MAX; size++) {
@@ -637,9 +671,11 @@ static void chances(void) {
     }
     expect("alone it is what it was", lootshare_percent(1), 100);
 
-    for (size = 2; size <= PARTY_MAX; size += 2) {
+    for (size = 1; size <= PARTY_MAX; size += size == 1 ? 1 : 2) {
         memset(got, 0, sizeof(got));
-        special = skulls = uneven = rings = 0;
+        memset(rings, 0, sizeof(rings));
+        memset(gear, 0, sizeof(gear));
+        special = skulls = uneven = 0;
         for (k = 0; k < kills; k++) {
             scene(size, 1);
             table.item[0] = T_STONE, table.prob[0] = 1100;
@@ -650,12 +686,13 @@ static void chances(void) {
             if (RANDOM(10000) < 1100) carry(30, T_STONE, LOOT_ROLLED);
             if (RANDOM(10000) < 4000) carry(31, T_SKULL, LOOT_ROLLED);
             if (RANDOM(10000) < 2000) carry(32, T_RING, LOOT_ROLLED);
-            if (RANDOM(10) == 0) carry(33, T_SPECIAL, LOOT_SPECIAL);
+            if (RANDOM(10) == 0) RANDOM(LOOT_GEAR) ? carry(33, T_SPECIAL, LOOT_SPECIAL) : carry(33, T_GEAR, LOOT_RARE);
             slay(1);
             for (m = 1; m <= size; m++) {
                 got[m] += finds(m, T_STONE);
                 special += finds(m, T_SPECIAL);
-                rings += finds(m, T_RING);
+                rings[m] += finds(m, T_RING);
+                gear[m] += finds(m, T_GEAR);
                 skulls += finds(m, T_SKULL);
                 if (finds(m, T_SKULL) != finds(1, T_SKULL)) uneven++;
             }
@@ -664,8 +701,11 @@ static void chances(void) {
         for (m = 1; m <= size; m++) near_to("a stone for each member, the killer like the others", (double)got[m] / kills, want, 0.011);
         for (m = n = 0; m <= size; m++) n += got[m];
         near_to("stones in all", (double)n / kills, want * size, 0.02);
-        near_to("special items in all", (double)special / kills, 0.10 * size * lootshare_percent(size) / 100, 0.02);
-        near_to("rings in all", (double)rings / kills, 0.20 * size * lootshare_percent(size) / 100, 0.03);
+        near_to("potions in all", (double)special / kills, 0.08 * size * lootshare_percent(size) / 100, 0.02);
+        for (m = 1; m <= size; m++) { // no luck in these: the chances add up, give or take one
+            near_to("rings for each", rings[m], 0.20 * kills * lootshare_percent(size) / 100, 1.3);
+            near_to("gear for each", gear[m], 0.02 * kills * lootshare_percent(size) / 100, 1.3);
+        }
         near_to("quest items: the usual chance", (double)skulls / kills / size, 0.40, 0.015);
         expect("and then for everybody", uneven, 0);
     }
@@ -713,7 +753,7 @@ static void income(void) {
 
 // A group of demons drops as much as one: its first by the odds of dense pents, the others nothing.
 static void groups(void) {
-    int k, m, kills = 20000, special = 0, any = 0, armor = 0;
+    int k, m, kills = 20000, gear[4] = {0}, any[4] = {0}, armor[4] = {0};
 
     for (k = 0; k < 1000; k++) {
         scene(3, 1);
@@ -727,16 +767,19 @@ static void groups(void) {
         scene(3, 1);
         table.special_prob = 5;
         loot_source(M, LOOTSRC_DENSE);
+        if (k & 1) carry(30, T_GEAR, LOOT_RARE); // what he was made with doesn't count
         slay(1);
-        for (m = 2; m <= 3; m++) {
-            special += finds(m, T_SPECIAL);
-            any += finds(m, T_HEAD);
-            armor += finds(m, T_CAP);
+        for (m = 1; m <= 3; m++) {
+            gear[m] += finds(m, T_GEAR);
+            any[m] += finds(m, T_ANY);
+            armor[m] += finds(m, T_ARMOR);
         }
     }
-    near_to("magic items as from the template", special / (2.0 * kills), 0.82 / 5 * 3 / 4, 0.006);
-    near_to("of any slot", any / (2.0 * kills), 0.82 / 5 / 4, 0.004);
-    near_to("demon armor", armor / (2.0 * kills), 0.82 / 20, 0.004);
+    for (m = 1; m <= 3; m++) { // the killer like the others, give or take one
+        near_to("magic items as from the template", gear[m], kills * 0.82 / 5 / LOOT_GEAR * (DENSE_ANYSLOT - 1) / DENSE_ANYSLOT, 1.3);
+        near_to("of any slot", any[m], kills * 0.82 / 5 / LOOT_GEAR / DENSE_ANYSLOT, 1.3);
+        near_to("demon armor", armor[m], kills * 0.82 / DENSE_GEAR, 1.3);
+    }
 
     // the next monster with this number is an ordinary one
     scene(2, 1);
@@ -751,6 +794,60 @@ static void groups(void) {
         map[SPOT].it = 0;
     }
     expect("another monster since", m > 25, 1);
+}
+
+// Rare things and who killed it, on a body and on the ground.
+static void rare(void) {
+    int k, n, in, dry = 0, longest = 0, got = 0, kills = 200000;
+
+    // no player: what it was made with
+    scene(1, 0);
+    in = carry(30, T_GEAR, LOOT_RARE);
+    ch[1].flags &= ~CF_PLAYER;
+    slay(1);
+    expect("killed by no player: its own gear", con[it[body()].content].item[0], in);
+    accounted("killed by no player");
+
+    // a player: his own luck, and none of what it carried
+    for (k = 0; k < kills; k++) {
+        scene(1, 0);
+        table.special_prob = 20;
+        if (k % 3 == 0) carry(30, T_GEAR, LOOT_RARE);
+        slay(1);
+        n = finds(1, T_GEAR);
+        got += n;
+        dry = n ? 0 : dry + 1;
+        longest = max(longest, dry);
+    }
+    near_to("1 in 100", got, kills / 100.0, 1.3);
+    expect("never 200 kills without", longest < 200, 1);
+    expect("but not like clockwork", longest > 150, 1);
+
+    // one thing on the ground, for everybody as before
+    for (k = got = 0; k < 20000; k++) {
+        scene(1, 0);
+        table.item[0] = T_RING, table.prob[0] = 200;
+        if (k % 3 == 0) carry(30, T_RING, LOOT_ROLLED);
+        ch[M].flags |= CF_NOBODY;
+        loot_on_ground(M);
+        slay(1);
+        if (!body()) continue;
+        expect("the ring itself", it[body()].dummy[0], T_RING);
+        got++;
+    }
+    near_to("rings on the ground", got, 400, 1.3);
+    accounted("rings on the ground");
+
+    // something else has the only place: no roll, and no luck used up
+    scene(1, 0);
+    table.item[0] = T_RING, table.prob[0] = 9999;
+    in = carry(30, T_KEY, LOOT_FIXED);
+    ch[M].flags |= CF_NOBODY;
+    loot_on_ground(M);
+    k = luck[1].track[RARE_ROLLED].pos;
+    slay(1);
+    expect("the key keeps its place", body(), in);
+    expect("and the luck is kept", luck[1].track[RARE_ROLLED].pos, k);
 }
 
 // The lord of a mission for 500 demons, dying the way the server lets him: 10 stones for each member, the essence for the hunted alone.
@@ -835,6 +932,7 @@ int main(void) {
     chances();
     income();
     groups();
+    rare();
     for (size = 1; size <= PARTY_MAX; size++) demon_lord(size, 1), demon_lord(size, size);
     for (size = 1; size <= PARTY_MAX; size++) pulse(size, 50), pulse(size, 100);
 

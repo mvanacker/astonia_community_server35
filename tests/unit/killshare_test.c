@@ -78,7 +78,9 @@ void player_reset_map_cache(int nr) {
 }
 
 int char_dist(int cn, int co) {
-    return abs(ch[cn].x - ch[co].x) + abs(ch[cn].y - ch[co].y);
+    int dx = abs(ch[cn].x - ch[co].x), dy = abs(ch[cn].y - ch[co].y); // as in drvlib.c
+
+    return 2 * max(dx, dy) + min(dx, dy);
 }
 
 void give_exp_bonus(int cn, int val) {
@@ -102,8 +104,14 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     int cn, cnt = 0;
 
     for (cn = 1; cn < TESTCHARS && cnt < PARTY_MAX; cn++)
-        if (party[cn] == ID && !idle[cn] && char_dist(cn, co) <= KILLSHARE_RANGE) who[cnt++] = cn;
+        if (party[cn] == ID && !idle[cn] && killshare_party_near(co, cn)) who[cnt++] = cn;
     return cnt;
+}
+
+static int wall; // between everybody and everything
+
+int los_can_see(int cn, int xc, int yc, int tx, int ty, int maxdist) {
+    return !wall && abs(xc - tx) < maxdist && abs(yc - ty) < maxdist;
 }
 
 static unsigned int turn[TESTCHARS], turns;
@@ -140,6 +148,7 @@ static void reset(void) {
     memset(idle, 0, sizeof(idle));
     memset(turn, 0, sizeof(turn));
     ticker = 100000;
+    wall = 0;
 }
 
 static void make(int cn, int player, int level, int x) {
@@ -322,6 +331,69 @@ static void loot(void) {
     ch[PD].level = 35;
     ch[PA].level = 60;
     expect("a strong friend's kill", looters(PA), 1 << PA);
+}
+
+// ----- how near -----
+
+static int wants_all(int cn, int victim) {
+    return 1;
+}
+
+// Everything a kill is worth at once: does PB, who stands dx and dy tiles from it, have a part in it?
+static void stands_at(const char *what, int dx, int dy, int part) {
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[PB].x = 10 + dx;
+    ch[PB].y = 10 + dy;
+    turn[PA] = 1; // it is his turn
+    killshare_record(M, PA, 5000);
+    expect(what, looters(PA), part ? 1 << PA | 1 << PB : 1 << PA);
+    expect(what, killshare_mission(M, PA, wants_all), part ? PB : PA);
+    killshare_award(M, PA);
+    expect(what, exp_got[PB], part ? 25 : 0);
+    expect(what, exp_got[PA], part ? 25 : 40);
+}
+
+static void ranges(void) {
+    stands_at("20 tiles straight", 20, 0, 1);
+    stands_at("21 tiles", 21, 0, 0);
+    stands_at("13 tiles each way", 13, 13, 1);
+    stands_at("14 tiles each way", 14, 14, 0);
+
+    // behind a wall only what was near before there was a longer range
+    for (int n = 0; n <= 20; n++) {
+        scene();
+        party[PB] = 7;
+        ch[PB].x = 10 + n;
+        wall = 1;
+        expect("behind a wall", killshare_party_near(M, PB), n <= 8);
+        wall = 0;
+        expect("in sight", killshare_party_near(M, PB), 1);
+    }
+
+    // who fought counts from 20 tiles in a party, in sight or not, and from 8 without one
+    for (int n = 0; n < 3; n++) {
+        scene();
+        if (n) party[PA] = party[PB] = 7;
+        ch[PB].x = 10 + (n == 2 ? 21 : 20);
+        wall = 1;
+        killshare_record(M, PA, 4000);
+        killshare_record(M, PB, 6000);
+        expect("a fighter far off", killshare_most(M, PA), n == 1 ? PB : PA);
+        killshare_award(M, PA);
+        expect("his share", exp_got[PB], n == 1 ? 25 : 0);
+        expect("and the other's", exp_got[PA], n == 1 ? 25 : 40);
+    }
+
+    // a stranger's range is what it was, also beside a party
+    scene();
+    party[PA] = party[PB] = 7;
+    ch[S].x = 10 + 9;
+    killshare_record(M, PA, 5000);
+    killshare_record(M, S, 5000);
+    killshare_award(M, PA);
+    expect("a stranger 9 tiles off", exp_got[S], 0);
+    expect("the party", exp_got[PB], 25);
 }
 
 // ----- governor's missions go round in a party -----
@@ -596,6 +668,7 @@ int main(void) {
 
     parties();
     loot();
+    ranges();
     mission_turns();
     groups_and_turns();
 

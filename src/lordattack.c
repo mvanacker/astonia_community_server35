@@ -187,6 +187,19 @@ int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall
     return s.cnt;
 }
 
+int lord_first_hit(struct lord_once *o, int tick, int cn) {
+    int n;
+
+    if (o->tick != tick) {
+        o->tick = tick;
+        o->cnt = 0;
+    }
+    for (n = 0; n < o->cnt; n++)
+        if (o->cn[n] == cn) return 0;
+    if (o->cnt < LORD_ONCE) o->cn[o->cnt++] = cn;
+    return 1;
+}
+
 int lord_pack(unsigned char *buf, const struct lord_mark *m, int cnt, int x, int y) {
     unsigned char *p = buf;
     int n;

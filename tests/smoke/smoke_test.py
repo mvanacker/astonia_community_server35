@@ -1418,6 +1418,14 @@ def mission_lord():
     check(i["kind"] == "earth rain" and i["ticks"] == 48 and i["danger"] == 2, "the first bytes say it to old clients too: %r" % i)
     check(i["marks"][0] == {"x1": i["x"], "y1": i["y"], "x2": i["x"], "y2": i["y"], "radius": 1, "ticks": 48, "stay": 96, "kind": "earth rain"}, "acid rain where the player stands: %r" % i["marks"])
 
+    g.say("/lords plain")
+    check(g.wait_for(lambda: heard("Demon lords here only strike"), 5), "a god can turn his big attacks off")
+    before = len(marked())
+    g.pump(10)  # he marks every 7 seconds (LORD_PAUSE)
+    check(len(marked()) == before, "then he marks nothing (%d -> %d)" % (before, len(marked())))
+    g.say("/lords mark")
+    check(g.wait_for(lambda: heard("Demon lords here mark the ground"), 5), "and on again")
+
     exp = g.exp
     end = time.time() + 180
     while not heard("You have slain the demon lord") and time.time() < end:
