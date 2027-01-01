@@ -104,6 +104,10 @@ What it costs, measured with 40 items in every backpack, 80 in the depot and 4 K
 
 A save takes 0.4 to 0.5 ms of a tick's 41.7 ms. What is written depends on how much the database can put together: about 50 KB a save when many come close to each other, 310 KB (whole pages, each written twice) when every save is flushed on its own.
 
+## Areas that were closed
+
+Somebody may still be saved in an area that is gone. `save_open_area()` and `save_leave_closed()` (`src/save.c`) bring those of the Long Tunnel (33) to the hut in the swamp (15: 225,61): the area in the row, the position and the rest point in the character. Nothing else of the save changes, so this needs no version. The swamp's server also frees at its start what the closed area's server would have freed after a crash: who was online there, depots in use, bodies.
+
 ## Not covered yet
 
 - `db_rescue_char` (the admin rescue command) still checks only the blob size.

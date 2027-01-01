@@ -36,4 +36,15 @@ struct save_blobs {
 
 const char *save_load_check(int version, struct save_blobs *b);
 
+// The Long Tunnel (docs/long_tunnel.md) is gone, but characters may still be
+// saved in it. They come back in the hut its entrance was in.
+#define CLOSED_AREA 33
+#define CLOSED_AREA_TO 15
+#define CLOSED_AREA_X 225
+#define CLOSED_AREA_Y 61
+
+struct character;
+int save_open_area(int area); // the area somebody saved in this one belongs to now
+void save_leave_closed(struct character *c, int was_in); // was_in: the area his row named
+
 #endif

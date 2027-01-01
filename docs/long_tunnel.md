@@ -1,4 +1,12 @@
-# Long Tunnel
+# Long Tunnel (closed)
+
+Area 33 is no longer part of the game. Its military points were the quick way to a rank, so everybody had to run it again at every level, and nobody liked it. The governor's missions pay for that now (docs/missions.md).
+
+- **In the game**: the hut in Clara's camp in the swamp (area 15) still has the sign and the shaft. The sign says that the roof came down, the shaft is choked with rock (`sign()` in `src/base.c`, `tunnel_sign` and `tunnel_shaft` in `zones/15/swamp.itm`). `/goto tunnel`, the rules for areas without healing, and the area's server are gone. There are 29 area servers.
+- **Who was saved in it** comes back in that hut, at 225,61, with everything he had. A rest point in the tunnel moves there as well (`save_leave_closed()` in `src/save.c`). His record of tunnels done (`DRD_TUNNEL_PPD`) stays in his save, unread.
+- **The material** is in `retired/long_tunnel/`: the driver `tunnel.c`, the map, the monsters and the items. Nothing builds or loads it. To use the look elsewhere, for example as a kind of random dungeon, take `tunnel.map` and `tunnel.pre` from there. To open the area again, move `tunnel.c` to `src/` and the rest to `zones/33/`, and take back the commit that closed it. Driver numbers, item IDs and the area's number stay reserved.
+
+## As it was
 
 Starts at level 10, becomes usable at level 15+, but is really meant for level 25 upwards. HP do not regenerate here, healing, healing potions and Magic Shield are disabled.
 
