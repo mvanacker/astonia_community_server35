@@ -47,7 +47,8 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | Kill exp capped at your own level + 5 | add `--cap 5` |
 | 3.5's pentagrams against dense ones, with the swings per demon, and one fight with each group | `python exprate.py kinds --level 25` (1 to 5 minutes a level) |
 | Warriors against mages without and with Pulse in dense pents, and the lord after 100 demons | `python exprate.py pulse --level 50` (1 to 3 minutes a level) |
-| Who lives in Hell (docs/hell.md) and at the end of the ice, alone and as one of a party of three, and what it pays | `python exprate.py hell --level 110 --gear max` (2 minutes, levels 100, 110 and 120; the only command that counts the heavy blow of the ice's big demons, `ICE_SMASHES`) |
+| Who lives in Hell (docs/hell.md) and at the end of the ice, for characters without a limit on raised skills: all classes, alone and groups of 2, 3 and 5, and what it pays | `python hell.py groups --level 110 --gear max` (2 to 5 minutes, levels 100, 110 and 118) |
+| How strong Astonia 3's characters were with its caps and Super Max, against its Hell and ours | `python hell.py v3` |
 | Stones per hour with either, and the chance per group that keeps 3.5's number | `python exprate.py stones` (reads `exprate.json`) |
 | Mages against warriors from level 75 on, played by /autopulse and played well | `python ../meta/pentwatch.py` (2 to 5 minutes a level) |
 | New builds | `python exprate_builds.py` (about 45 minutes, writes `pent_builds.json`; `missing` only adds what is not in it) |
