@@ -117,6 +117,9 @@ def worth(b, p, n, seed, rule, flask=True):
     return x['win'] + 0.3 * (1 - x['left']) * (1 - x['win'])
 
 
+BALL = e.POLICY.index('ball')
+
+
 def choices(b): return [(n, v) for n, v in bld.choices(b) if n != 'hold']
 
 
@@ -152,14 +155,20 @@ def breed(cls, level, rule, rng, seconds, on):
     import itertools
     import time
     until, pool = time.time() + seconds, []
-    extra = dict(warrior='immunity attack parry tactics warcry rage', mage='fire lightning freeze heal immunity magicshield', seyan='immunity attack parry tactics freeze lightning fire heal warcry')[cls].split()
+    def start(b):  # the usual orders, and with Lightning also those of a mage who throws balls past her
+        p = bld.usual(b)
+        ways = [p] + ([p[:BALL] + (3,) + p[BALL + 1:]] if b.f['lightning'] else [])
+        ways += [tuple(1 if n in ('flash', 'swing') else 2 if n == 'dist' else v for n, v in zip(e.POLICY, w)) for w in ways[1:]]
+        return max(((worth(b, w, 40, 3, rule), -i, w) for i, w in enumerate(ways)))
+    extra = dict(warrior='immunity attack parry tactics warcry rage', mage='fire lightning lightning mana meditate freeze heal immunity magicshield', seyan='immunity attack parry tactics freeze lightning lightning mana meditate fire heal warcry')[cls].split()
     while len(pool) < 24 and time.time() < until - seconds * 0.6:
         main, picks = rng.sample(extra, rng.choice((2, 3))), None
         if on:
             picks = ()
             for side in ('warrior', 'mage') if cls == 'seyan' else (cls,): picks += tuple(rng.sample(bld.POOL[side], 2))
         b = bld.sketch(cls, level, main + list((picks or ())[:1]), rng, picks=picks)
-        pool.append((worth(b, bld.usual(b), 40, 3, rule), len(pool), b, bld.usual(b)))
+        w, _, p = start(b)
+        pool.append((w, len(pool), b, p))
     top = [[x[0], x[2], tune(x[2], x[3], rule, rng, 1)] for x in sorted(pool, key=lambda x: (-x[0], x[1]))[:3]]
     for x, k in zip(itertools.cycle(top), itertools.count()):
         if time.time() > until: break
@@ -175,11 +184,12 @@ def breed(cls, level, rule, rng, seconds, on):
 
 
 LEVELS = (100, 75, 90, 80, 85, 70, 65)
-PACK = 35  # of the 40 places in the pack (server.h INVENTORYSIZE less what is worn and the spells); potions don't stack
-AMOUNTS = (0, 10, PACK, 400)  # 400: how many she takes if the pack had no end
+PACK = 39  # and a recall scroll in the 40 places of the pack (server.h INVENTORYSIZE less what is worn and the spells); potions don't stack
+PACK3 = 79  # in Astonia 3, with 80 places
+AMOUNTS = (0, 10, PACK, PACK3, 400)  # 400: how many she takes if the pack had no end
 
 
-def weigh(b, p, on, flask, n=400):
+def weigh(b, p, on, flask, n=200):
     """The result with each number of potions."""
     out = {}
     for k in AMOUNTS:
@@ -194,7 +204,7 @@ def frail(hp, stat='hp'):
     return e.ints(hp if i % k == e.STATS.index(stat) else x for i, x in enumerate(HER))
 
 
-def levers(b, p, on, flask, n=400):
+def levers(b, p, on, flask, n=200):
     """What moves the result, with a full pack: win rate and what she has left."""
     out = {}
     for name, rule, she, sip in (('potions of 64 at once', 64, None, flask), ('potions of 32 at once', 32, None, flask), ('no brew', 0, None, False), ('she has no Heal', 0, frail(0, 'heal'), flask), ('her hp 800', 0, frail(800), flask), ('her hp 600', 0, frail(600), flask), ('her hp 400', 0, frail(400), flask)):
@@ -207,14 +217,13 @@ def run(levels, classes, seconds, seed, out):
     data = json.load(open(out)) if os.path.exists(out) else {}
     for level in levels:
         for cls in classes:
-            for on in (False, True):
-                rng, rule = random.Random(seed * 1000 + level), rules(PACK, class_skills=int(on))
-                for who, gear in (('everyday', 'typical'), ('bred', 'max')):
-                    wear(level, gear)
-                    b, p = everyday(cls, level, rule, rng, on) if who == 'everyday' else breed(cls, level, rule, rng, seconds, on)
-                    x = weigh(b, p, on, who == 'bred')
-                    data[f'{cls} {level} {who} {"on" if on else "off"}'] = dict(result=x, levers=levers(b, p, on, who == 'bred'), build=b.show(), orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed)
-                    print(cls, level, who, 'class picks' if on else '', *(f'| {k}: {100 * v["win"]:.0f}% left {100 * v["left"]:.0f}% {v["seconds"]:.0f}s {v["potions"]:.0f} drunk' for k, v in x.items()), flush=True)
+            for who, pack, on in (('bred', PACK, False), ('bred', PACK3, False), ('everyday', PACK, False), ('bred', PACK, True), ('everyday', PACK, True)):
+                rng, rule = random.Random(f'{seed} {level} {cls} {who} {pack} {on}'), rules(pack, class_skills=int(on))
+                wear(level, 'max' if who == 'bred' else 'typical')
+                b, p = everyday(cls, level, rule, rng, on) if who == 'everyday' else breed(cls, level, rule, rng, seconds, on)
+                x = weigh(b, p, on, who == 'bred')
+                data[f'{cls} {level} {who} {pack} {"on" if on else "off"}'] = dict(result=x, levers=levers(b, p, on, who == 'bred'), build=b.show(), orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed)
+                print(cls, level, who, f'for {pack}', 'class picks' if on else '', *(f'| {k}: {100 * v["win"]:.0f}% left {100 * v["left"]:.0f}% {v["seconds"]:.0f}s {v["potions"]:.0f} drunk' for k, v in x.items()), '| balls', p[BALL], flush=True)
                 json.dump(data, open(out, 'w'), indent=0)
 
 

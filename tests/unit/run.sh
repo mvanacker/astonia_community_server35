@@ -476,6 +476,10 @@ if command -v python3 > /dev/null; then
         echo "FAIL group fight simulator: make tools/meta/group.c follow the rule change"
         exit 1
     fi
+    if ! CC=$CC python3 tools/meta/ball_test.py; then
+        echo "FAIL Lightning Balls in the simulator: make tools/meta/fight.c follow the change in src/effect.c"
+        exit 1
+    fi
     if ! CC=$CC python3 tools/meta/islena_test.py; then
         echo "FAIL Islena simulator: make tools/meta/islena.c follow the rule change"
         exit 1

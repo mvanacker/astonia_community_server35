@@ -241,6 +241,13 @@ static int from_all(const Group *g, int i, int t, int arg) { // away from every 
     return s;
 }
 
+static int off_line(const Group *g, int i, int t, int j) { // off the four tiles beside any enemy, near the target: do.c do_ball
+    int s = 3 * imax(0, imax(iabs(t % GW - g->f.c[j].x), iabs(t / GW - g->f.c[j].y)) - 2);
+    for (int k = 0; k < g->f.n; k++)
+        if (enemy(&g->f, i, k) && iabs(t % GW - g->f.c[k].x) + iabs(t / GW - g->f.c[k].y) == 1) s += 50;
+    return s;
+}
+
 // ----- shots -----
 /* Where a shot from tile a at tile b ends: the tile, or -1 when it flies out
  * its range. last: the tile before. effect.c ef_fireball; 24 tiles */
@@ -362,6 +369,50 @@ static void fly(Group *g) {
         g->f.flying |= s->on;
         if (s->on && s->ball == 1) lightning(g, s->owner, tile(s->x >> 10, s->y >> 10), s->str, &s->near);
     }
+}
+
+/* As fight.c ball_ticks and ball_past, with walls and sight. others: whoever
+ * stands in the way now stops it too */
+static int ball_time(const Group *g, int i, int from, int dx, int dy, int to, int others) {
+    int m = imax(iabs(dx), iabs(dy)), x = (from % GW) * 1024 + 512, y = (from / GW) * 1024 + 512, n = 0;
+    dx = dx * 128 / m, dy = dy * 128 / m;
+    for (int k = 0; k < 5 * TICKS - 1; k++) {
+        x += dx, y += dy;
+        int t = tile(x >> 10, y >> 10);
+        if (t == to || (others && g->at[t] && g->at[t] != i + 1) || (g->room->flag[t] & M_MOVE && !(g->room->flag[t] & M_FIRETHRU))) break;
+        n += lit(g, t, to, g->f.strike);
+    }
+    return n;
+}
+
+typedef struct { signed char known, x, y; unsigned char n; } Aim;
+static int throw_past(const Group *g, int i, int from, int to, int *aim) {
+    static Aim *kept;
+    static unsigned long long which;
+    unsigned long long key = 1469598103934665603ull + g->f.strike;
+    int dx = to % GW - from % GW, dy = to / GW - from / GW;
+    if (imax(iabs(dx), iabs(dy)) > 9 || from == to) return 0;
+    for (int t = 0; t < NT; t++) key = (key ^ g->room->flag[t]) * 1099511628211ull;
+    if (!kept) kept = calloc(NT * 19 * 19, sizeof(Aim));
+    if (!kept) return 0;
+    if (key != which) memset(kept, 0, NT * 19 * 19 * sizeof(Aim)), which = key;
+    Aim *a = &kept[(from * 19 + dx + 9) * 19 + dy + 9];
+    for (int others = 0; others < 2; others++) {
+        Aim best = {1, 0, 0, 0};
+        if (!others && a->known) best = *a;
+        else
+            for (int k = 0; k < 8 * AIM; k++) {
+                int s = k % (2 * AIM) - AIM, x = k < 2 * AIM ? s : k < 4 * AIM ? AIM : k < 6 * AIM ? -s : -AIM, y = k < 2 * AIM ? -AIM : k < 4 * AIM ? s : k < 6 * AIM ? AIM : -s;
+                int n = ball_time(g, i, from, x, y, to, others);
+                if (n > best.n) best = (Aim){1, x, y, n};
+            }
+        if (!others) *a = best;
+        if (!best.n) return 0;
+        int n = ball_time(g, i, from, best.x, best.y, to, 1);
+        *aim = (best.x + 128) * 256 + best.y + 128;
+        if (others || n * 10 >= best.n * 7) return n;
+    }
+    return 0;
 }
 
 // ----- how a member plays -----
@@ -669,6 +720,14 @@ static void choose(Group *g, int i) {
         if (sight_t && d <= 8) best = t;
         for (int j = 0; best < 0 && j < g->f.n; j++)
             if (enemy(&g->f, i, j) && cheb(c, &g->f.c[j]) <= 8 && sees(g, i, j)) best = j;
+        int far;
+        if (best >= 0 && p[P_BALL] > 1 && throw_past(g, i, spot_of(c), going(&g->f.c[best]), &far) >= 12) {
+            act(g, i, BALL1, 6, 250, 1);
+            c->mana -= r[R_FLASHCOST];
+            c->ax = c->x + far / 256 - 128, c->ay = c->y + far % 256 - 128;
+            stats(&g->f, i)[S_BALL]++;
+            return;
+        }
         if (best >= 0) {
             int aim = spot_of(&g->f.c[best]), end = trace(g, i, aim, 15, &last, &passed);
             if (passed || (end >= 0 && iabs(end % GW - aim % GW) <= 2 && iabs(end / GW - aim / GW) <= 2)) {
@@ -680,6 +739,8 @@ static void choose(Group *g, int i) {
             }
         }
     }
+
+    if (f[FLASH] && p[P_BALL] > 2 && touched && c->ball_block <= now + 12 && spare >= r[R_FLASHCOST] && step(g, i, off_line, t, 0)) return;
 
     // the feet
     if (mine && carry(g, i, at_spot)) return;
