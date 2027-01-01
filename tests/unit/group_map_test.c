@@ -61,11 +61,11 @@ int main(void) {
         for (int k = 0; k < 60; k++) {
             int x = 1 + rand() % (GW - 2), y = 1 + rand() % (GW - 2);
             sight(flag, x, y, out);
-            reset_los_for_char(0);
+            reset_los_for_char(1);
             for (int ty = 1; ty < GW - 1; ty++) {
                 for (int tx = 1; tx < GW - 1; tx++) {
-                    int far = los_can_see(0, x + OFF, y + OFF, tx + OFF, ty + OFF, DISTMAX) != 0, mine = out[tx + ty * GW] != 0;
-                    int near = los_can_see(0, x + OFF, y + OFF, tx + OFF, ty + OFF, 5) != 0; // lightning
+                    int far = los_can_see(1, x + OFF, y + OFF, tx + OFF, ty + OFF, DISTMAX) != 0, mine = out[tx + ty * GW] != 0;
+                    int near = los_can_see(1, x + OFF, y + OFF, tx + OFF, ty + OFF, 5) != 0; // lightning
                     int dx = abs(tx - x), dy = abs(ty - y);
                     wrong += far != mine;
                     wrong += near != (mine && dx <= 3 && dy <= 3); // fight.c STRIKE

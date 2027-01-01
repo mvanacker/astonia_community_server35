@@ -3,7 +3,7 @@
  * room. The formulas are fight.c's; what is new here is the map (walls, line
  * of sight, bodies in the way), spells on several targets, healing friends,
  * the jewel rules and how a team plays. Loaded by group.py, simplifications
- * are listed in README.md. Coordinates are 1..GW-2 inside the room's frame.
+ * are listed in GROUPS.md. Coordinates are 1..GW-2 inside the room's frame.
  */
 #include "fight.c"
 
