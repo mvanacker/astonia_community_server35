@@ -520,7 +520,6 @@ struct effect {
     int x, y; // current position of effect
     int lx, ly; // last position of effect
     int number_of_enemies; // number of enemies hit by effect last tick
-    int number_of_monsters; // of them, for a lightning ball
 
     int base_sprite; // for explosion: sprite number
     int show; // only to look at: flies on and hurts nobody (missionlord.c)

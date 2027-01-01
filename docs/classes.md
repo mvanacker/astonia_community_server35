@@ -32,27 +32,29 @@ Everything else (weapon skills, Attack, Parry, Immunity, Tactics, Magic Shield, 
 Lightning balls and Frostbolts of players, since January 2027 (`shot_ends()` in `src/effect.c`, `tests/unit/piercing_test.c`):
 
 - **Monsters don't stop them**, demon lords included. A ball strikes those within 3 tiles all along its 15 tiles, a bolt hits everybody it flies over once and flies its whole 10 tiles. Whoever stands in front of somebody else takes nothing from it.
-- **All monsters a ball strikes at once share its damage** (`BALL_SHARE` in `src/effect.h`, 100%): three get a third each. Before, and still with Flash, each of two gets 90%, of three 80%, of four 70%, and from five on they share 280%. Without this balls would be the best attack on groups at a distance. Players are struck as in 3.5, by the number of everybody struck, and so is whoever a monster's ball strikes. One target alone always gets all of it.
 - **Opponents do**, and in an arena or a clan area every player does, so one can stand in front of another. Elsewhere companions and bystanders don't.
 - **Walls and closed doors do.** So do two walls that meet at a corner, for a shot that would pass exactly between them. One wall beside such a shot doesn't.
 - **All directions are alike.** Straight left and right on the screen are diagonals of the map, which used to cross a tile beside the line first, so that an opponent there stopped the shot; straight up and down did not.
-- **What monsters throw** flies as in 3.5 and ends at the first character, or demon casters would hit players over the heads of those in front. Fireballs are as they were, for everybody.
+- **Players' fireballs** fly by the same rules for directions and corners since then, but go through nobody: they burst at the first character or wall in their way, as ever. Somebody beside the mage used to make a fireball vanish when it was thrown straight left or right. At a closed corner it bursts on the near side.
+- **What monsters throw** flies as in 3.5 and ends at the first character, or demon casters would hit players over the heads of those in front.
 
 What a cast does to a whole group in dense pentagrams, in points for each mana: a mage with typical gear and his best skill against demons of his level, who stand still, everything aimed as well as possible. Each cast takes about 1.3 seconds (Fire Ring 1.6), but a Flash works for nearly 6 and only one burns at a time. Damage beyond a demon's life is counted too. Real places are the earth pentagrams, filled with groups as they come.
 
 | Level | Where | Ball | Frostbolt | Fireball | Flash | Fire Ring |
 |---|---|---|---|---|---|---|
 | 50 | one demon, 6 tiles away | 2.7 | 0.9 | 1.9 | - | - |
-| 50 | three, 6 tiles away | 3.4 | 2.3 | 5.5 | - | - |
-| 50 | eight, 6 tiles away | 3.9 | 5.4 | 10.7 | - | - |
+| 50 | three, 6 tiles away | 6.7 | 2.3 | 5.5 | - | - |
+| 50 | eight, 6 tiles away | 9.6 | 5.4 | 10.7 | - | - |
 | 50 | one beside him | 1.5 | 0.9 | - | 6.6 | 1.9 |
-| 50 | three around him | 1.5 | 2.2 | - | 15.8 | 5.6 |
-| 50 | eight around him | 1.4 | 4.6 | - | 18.4 | 14.9 |
-| 100 | three, 6 tiles away | 1.9 | 1.3 | 6.0 | - | - |
-| 100 | eight around him | 0.8 | 2.6 | - | 10.4 | 16.4 |
-| 50 | real places, groups at rest | 3.9 (4.2 before) | 3.0 (2.3) | 4.6 | - | - |
+| 50 | three around him | 3.3 | 2.2 | - | 15.8 | 5.6 |
+| 50 | eight around him | 3.8 | 4.6 | - | 18.4 | 14.9 |
+| 100 | three, 6 tiles away | 3.8 | 1.3 | 6.0 | - | - |
+| 100 | eight around him | 2.2 | 2.6 | - | 10.4 | 16.4 |
+| 50 | real places, groups at rest | 7.8 (4.2 before) | 3.0 (2.3) | 4.6 | - | - |
 
 A Frostbolt typically reaches 3 to 5 demons at rest (2 hit, the rest chilled) and 6 to 10 when they are around the mage (2 or 3 hit).
+
+**Why balls keep their damage** although the table puts them ahead of a Fireball on groups at a distance: the table lets the mage stand still. In pentagrams nobody wants to, he runs from one to the next, and what a spell costs there is the time he stands still to cast it. So balls have hardly ever mattered there (the user, January 2027), and sharing their damage among the targets was tried and taken out again.
 
 For the Frostbolt's tooltip in the Astonia 4 client, instead of "A bolt of ice at one enemy": "A bolt of ice that flies 10 steps, through monsters, and hits each one in its way. An opponent stops it. It slows a little, and up to 3 add up. Enemies it passes within 2 steps feel it too, half as hard."
 

@@ -1,6 +1,6 @@
 /*
- * How lightning balls and Frostbolts fly (shot_ends() in src/effect.c): those
- * of players go through monsters and alike in all directions, those of
+ * How lightning balls, Frostbolts and fireballs fly (src/effect.c): those of
+ * players alike in all directions, balls and bolts through monsters, those of
  * monsters as in 3.5. The real effect.c, los.c and lordbody.c and the bolt cut
  * out of classfight.c, on an empty map.
  */
@@ -11,7 +11,6 @@
 #include <strings.h>
 
 #include "server.h"
-#include "drvlib.h"
 #include "effect.h"
 #include "los.h"
 #include "lordbody.h"
@@ -54,7 +53,10 @@ void prof_stop(int task, unsigned long long cycle) {}
 void add_effect_light(int fn) {}
 void remove_effect_light(int fn) {}
 void set_sector(int x, int y) {}
-void sound_area(int x, int y, int type) {}
+static int burst[2], bursts; // the tile a fireball came from when it burst
+void sound_area(int x, int y, int type) {
+    if (type == 6) burst[0] = x, burst[1] = y, bursts++;
+}
 void update_char(int cn) {}
 void destroy_item(int in) {}
 int edemon_reduction(int cn, int str) { return str; }
@@ -326,46 +328,94 @@ static int share(int cn) { return (least[cn] * 600 + 50000) / 100000; }
 
 static void test_shares(void) {
     static const int at[8] = {0, 1, -1, 2, -2, 3, -3, 0}; // all in reach at the same time
-    static const int old[9] = {100, 100, 90, 80, 70, 56, 46, 40, 35};
-    int n, k, with;
+    static const int percent[9] = {100, 100, 90, 80, 70, 56, 46, 40, 35};
+    int n, k;
 
     for (n = 1; n <= 8; n++) {
         clear();
         for (k = 0; k < n; k++) put(DEMON + k, X + 8 + k / 7, Y + at[k]);
         ball(12, 0);
-        for (k = 0; k < n; k++) expect("monsters share the damage of a player's ball", share(DEMON + k), 100 / n);
-
-        // Flash as in 3.5
-        for (k = 0; k < n; k++) put(DEMON + k, X + 2 - k / 7, Y + at[k]);
-        ticker += 24 - ticker % 24;
-        fly(create_flash(MAGE, 50, 30));
-        for (k = 0; k < n; k++) expect("Flash as ever", share(DEMON + k), old[n]);
+        for (k = 0; k < n; k++) expect("a ball does as much to each of so many as in 3.5", share(DEMON + k), percent[n]);
     }
+}
 
-    for (with = 0; with < 4; with++) { // an opponent among monsters
+static int fire_of(int cn, int dx, int dy) {
+    bursts = 0;
+    return fly(create_fireball(cn, ch[cn].x, ch[cn].y, ch[cn].x + dx, ch[cn].y + dy, 50));
+}
+
+static int everybody(int cn, int co) { return cn != co; }
+
+// the same walls and demons turned and mirrored: a fireball bursts at the mirrored place and hits the same. Where nothing is
+// uneven it does what it always did, and what monsters throw is as it was everywhere
+static void test_fireballs(void) {
+    int what[24][3], n, i, k, x, y, dx, dy, ex, ey, cnt = 0, same = 0, total, first[CHARS], from[2] = {0, 0}, ticks = 0, t, alike, corner = 0;
+
+    srand(7);
+    for (k = 0; k < 3000; k++) {
+        dx = rand() % 9, dy = rand() % 9;
+        if (max(dx, dy) < 2) continue;
+        for (i = 0; i < 24; i++) what[i][0] = rand() % 19 - 9, what[i][1] = rand() % 19 - 9, what[i][2] = i < 12 ? DEMON + i : 0;
+        for (n = 0; n < 8; n++) {
+            clear();
+            for (i = 0; i < 24; i++) {
+                image(n, what[i][0], what[i][1], &x, &y);
+                if (map[X + x + (Y + y) * MAXMAP].ch || (map[X + x + (Y + y) * MAXMAP].flags & MF_MOVEBLOCK)) continue;
+                if (what[i][2]) put(what[i][2], X + x, Y + y);
+                else wall(X + x, Y + y);
+            }
+            image(n, dx, dy, &ex, &ey);
+            t = fire_of(MAGE, ex, ey);
+            for (i = total = 0; i < CHARS; i++) total += hits[i];
+            if (!n) memcpy(first, hits, sizeof(hits)), from[0] = bursts ? burst[0] - X : 99, from[1] = bursts ? burst[1] - Y : 99, ticks = t, cnt += bursts;
+            image(n, from[0], from[1], &x, &y);
+            holds("a fireball flies alike in all directions", ex, ey, t == ticks && !memcmp(first, hits, sizeof(hits)) && bursts == (from[0] != 99));
+            if (bursts) holds("and bursts alike", ex, ey, burst[0] == X + x && burst[1] == Y + y);
+            if (bursts) holds("as its driver knows, who does not look for walls around it", ex, ey, ishit_fireball(MAGE, X, Y, X + ex, Y + ey, everybody) >= total);
+            if (n) continue;
+
+            // towards higher x and y nothing was wrong but the corners
+            ch[MAGE].flags &= ~CF_PLAYER;
+            t = fire_of(MAGE, ex, ey);
+            alike = t == ticks && !memcmp(first, hits, sizeof(hits));
+            same += alike;
+            corner += !alike;
+            holds("only a corner makes it differ from before", ex, ey, alike || dx == dy || t >= ticks);
+        }
+    }
+    holds("many burst", cnt, 0, cnt > 1000);
+    holds("and nearly all as before", same, corner, same > 2000 && corner < same / 20);
+
+    for (n = 0; n < 8; n++) { // who stands beside the mage or beside its way is no obstacle
+        for (i = 0; i < 8; i++) {
+            for (k = 1; k < 7; k += 5) {
+                if (i == n || (k > 1 && i == (n + 4) % 8)) continue;
+                clear();
+                put(DEMON, X + dir[n][0] * (k - 1) + dir[i][0], Y + dir[n][1] * (k - 1) + dir[i][1]);
+                put(DEMON + 1, X + dir[n][0] * 10, Y + dir[n][1] * 10);
+                put(DEMON + 2, X + dir[n][0] * 12, Y + dir[n][1] * 12);
+                fire_of(MAGE, dir[n][0] * 5, dir[n][1] * 5);
+                holds("past somebody beside its way", n * 10 + i, k, hits[DEMON + 1] == 1 && !hits[DEMON]);
+                holds("and no further than the first it meets", n * 10 + i, k, !hits[DEMON + 2]);
+                holds("the burst is where he stands", n * 10 + i, k, burst[0] == X + dir[n][0] * 9 && burst[1] == Y + dir[n][1] * 9);
+            }
+        }
+        if (!dir[n][0] || !dir[n][1]) continue;
+        clear(); // two walls that meet at a corner: it bursts before them
+        wall(X + dir[n][0] * 5, Y + dir[n][1] * 4);
+        wall(X + dir[n][0] * 4, Y + dir[n][1] * 5);
+        put(DEMON, X + dir[n][0] * 7, Y + dir[n][1] * 7);
+        put(DEMON + 1, X + dir[n][0] * 3, Y + dir[n][1] * 4);
+        fire_of(MAGE, dir[n][0] * 8, dir[n][1] * 8);
+        expect("not through a closed corner", hits[DEMON], 0);
+        expect("its blast is on this side", hits[DEMON + 1], 1);
         clear();
-        put(FOE, X + 8, Y + 1);
-        for (k = 0; k < with; k++) put(DEMON + k, X + 8, Y + (k ? -k : 2));
-        ball(12, 0);
-        expect("a player is struck as in 3.5, and monsters beside him count", share(FOE), old[with + 1]);
-        for (k = 0; k < with; k++) expect("he doesn't count for them", share(DEMON + k), 100 / with);
+        put(LORD, X + dir[n][0] * 7, Y + dir[n][1] * 7);
+        lordbody_add(LORD);
+        fire_of(MAGE, dir[n][0] * 8, dir[n][1] * 8);
+        expect("a lord is hit", hits[LORD], 1);
+        expect("at the edge of his body", burst[0], X + dir[n][0] * 5);
     }
-
-    clear();
-    put(DEMON, X + 8, Y + 1);
-    ch[DEMON].driver = CDR_BANNER;
-    put(DEMON + 1, X + 8, Y - 1);
-    ball(12, 0);
-    expect("a battle standard is struck as its owner would be", share(DEMON), 90);
-    expect("and the monster has it all", share(DEMON + 1), 100);
-    ch[DEMON].driver = 0;
-
-    clear();
-    put(MAGE, 0, 0);
-    put(CASTER, X, Y);
-    for (k = 0; k < 3; k++) put(DEMON + k, X + 8, Y + 1 + k);
-    ball_of(CASTER, 12, 0);
-    for (k = 0; k < 3; k++) expect("a monster's ball as in 3.5", share(DEMON + k), 80);
 }
 
 static int runner_x;
@@ -496,6 +546,8 @@ static void test_casters(void) {
         holds("a monster's ball flies as in 3.5", dx, dy, ball_of(CASTER, dx, dy) == want);
         ends += want < BALL_TICKS - 1;
         holds("and its driver counts as in 3.5", dx, dy, calc_steps_ball(CASTER, X, Y, X + dx, Y + dy) == old_flight(CASTER, dx, dy, 512, BALL_TICKS / 4));
+        i = fire_of(CASTER, dx, dy);
+        holds("its fireball too", dx, dy, i == old_flight(CASTER, dx, dy, 512, 46) / 2);
         holds("its bolt too", dx, dy, bolt_of(CASTER, dx, dy) == old_flight(CASTER, dx, dy, 512, FROST_RANGE * 2) / 2);
     }
     holds("most of them met something", ends, 0, ends > 2000);
@@ -534,6 +586,7 @@ int main(void) {
     test_walls();
     test_monsters();
     test_shares();
+    test_fireballs();
     test_runner();
     test_players();
     test_lords();

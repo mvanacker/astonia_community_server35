@@ -41,12 +41,11 @@ int create_fireball(int cn, int frx, int fry, int tox, int toy, int str);
 int create_ball(int cn, int frx, int fry, int tox, int toy, int str);
 int create_show_effect(int type, int cn, int start, int stop, int light, int strength);
 int create_flash(int cn, int str, int duration);
-#define BALL_SHARE 100 // percent of its damage that all monsters a player's ball strikes at once share
 #define STRIKE_RANGE 3 // tiles that lightning balls and Flash reach, on all sides
 
 int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(int, int));
 int create_show_missile(int type, int cn, int frx, int fry, int tox, int toy, int ticks);
-int shot_pierces(int cn); // do cn's lightning balls and frostbolts go through monsters? See effect.c
+int shot_by_player(int cn); // do cn's shots fly alike in all directions, and his balls and bolts through monsters? See effect.c
 int shot_tile(int cn, int fr, int pos);
 int shot_ends(int cn, int ox, int oy, int x, int y, int *what);
 int calc_steps_ball(int cn, int frx, int fry, int tox, int toy);

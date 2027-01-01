@@ -58,7 +58,7 @@ SPELLS
   resist_raw(strength, immunity) -> int            100..900
   fireball_raw(fire, immunity, pent=0) / strike_raw(flash, immunity) -> int  before armor
   fireball_hit(fire, immunity, armor, ring=False, pent=0) -> float points (pent: level of a dense pentagram demon)
-  strike_multi(targets, ball) -> int percent
+  strike_multi(targets) -> int percent
   strike_pulse_raw(flash, immunity, targets=1, walking=False) -> int one of 6/s
   lightning_dps(flash, immunity, armor, targets=1, walking=False) -> float
   flash_seconds(duration=0) / flash_damage(flash, immunity, armor, duration=0, targets=1)
@@ -448,10 +448,8 @@ def fireball_hit(fire, immunity, armor, ring=False, pent=0):
     return hurt_raw(fireball_raw(fire, immunity, pent), armor, 0, 'firering' if ring else 'fireball')[0] / POWERSCALE
 
 
-def strike_multi(targets, ball=False):
-    """effect.c strike_percent: percent per target, by the number in range one tick earlier.
-    ball: a player's lightning ball, whose monsters share BALL_SHARE; targets counts only them."""
-    if ball: return max(1, 100 // max(1, targets))
+def strike_multi(targets):
+    """effect.c add_strike: percent per target, by the number in range one tick earlier."""
     targets = min(280, max(1, targets))
     return {1: 100, 2: 90, 3: 80, 4: 70}.get(targets, 280 // targets)
 
