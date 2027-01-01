@@ -936,7 +936,12 @@ def force_weld():
         g.pump(0.3)
         return " ".join(g.text[n:])
 
+    def empty_hand():  # Carlos nearby hands out a key
+        if g.citem:
+            stow(free_slot(g))
+
     def create(name):
+        empty_hand()
         g.say("/create " + name)
         return g.wait_for(lambda: g.citem is not None, 5)
 
@@ -950,8 +955,6 @@ def force_weld():
         return g.wait_for(lambda: g.citem is None, 5)
 
     def ring(slot, stat, plus):
-        if g.citem:  # Carlos nearby hands out a key
-            stow(free_slot(g))
         create("plain_gold_ring")
         g.say("/itemmod 0 %s %d" % (stat, plus))
         g.pump(0.5)
@@ -967,8 +970,17 @@ def force_weld():
     if g.citem:
         stow(free_slot(g))
 
+    # a demon lord of an earlier test may have left one: the smith would count it, too
+    for slot in sorted(s for s in g.items if s >= 30):
+        if "Demon Essence" in look(slot):
+            empty_hand()
+            g.swap(slot)
+            g.wait_for(lambda: g.citem is not None, 5)
+            g.junk()
+            g.wait_for(lambda: g.citem is None, 5)
+
     # two essences, put together
-    pile = free_slot(g)
+    pile = next(s for s in range(DONOR + 1, 110) if s not in g.items)
     create("essence")
     stow(pile)
     create("essence")
@@ -1226,6 +1238,91 @@ def armory():
     god.pump(0.5)
     logout(god)
     logout(other)
+
+
+def armory_window():
+    """The same armory as the client's window sees it (EXT_CL_ARMORY, docs/armory.md)."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        print("SKIP armory window: needs a clan, which only run.sh can make")
+        return
+
+    def enter(name, x, y):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        c.say("/goto %d %d 1" % (x, y))
+        c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 1, 30)
+        c.pump(0.5)
+        if c.citem:
+            c.swap(free_slot(c))
+            c.pump(0.5)
+        return c
+
+    def ask(c, *what):
+        """Returns what the window is told next; c.armory_lists() has the list that follows."""
+        for x in (god, other):
+            x.pump(0.6)
+        said, lists = len(c.armory_says()), len(c.armory_lists())
+        c.armory(*what)
+        c.wait_for(lambda: len(c.armory_says()) > said, 8)
+        said = (c.armory_says()[said:] or ["nothing"])[0]
+        if said is not None:
+            c.wait_for(lambda: len(c.armory_lists()) > lists, 5)
+        return said
+
+    def shown(c):
+        """The item in a new list, as a dict."""
+        c.pump(1.1)
+        lists = len(c.armory_lists())
+        c.armory(0)
+        c.wait_for(lambda: len(c.armory_lists()) > lists, 5)
+        return next((i for i in c.armory_lists()[-1][2] if i["nr"] == nr), {})
+
+    god, other = enter("Godtest", 126, 178), enter("Othertest", 126, 180)
+    nr = 0
+    god.armory(0)
+    check(god.wait_for(lambda: god.armory_lists(), 5) and god.armory_lists()[-1][0] == 1, "without a clan there is no armory")
+    check(ask(god, 1, 0) == "You are not in a clan.", "and nothing to give it to")
+    for c in (god, other):
+        c.say("/joinclan 1")
+        c.pump(0.5)
+
+    check("cursor" in ask(god, 1, 0), "nothing on the cursor, nothing to give")
+    god.say("/create plain_gold_ring")
+    god.wait_for(lambda: god.citem is not None, 5)
+    god.say("/itemmod 0 Attack 3")
+    god.pump(0.5)
+    text = len(god.text)
+    check(ask(god, 1, 0) is None and god.citem is not None, "the window asks first")
+    said = ask(god, 1, 1)
+    found = re.search(r"#(\d+) in the armory", said or "")
+    if not check(found and god.citem is None, "the clan has it (%r)" % said):
+        return
+    nr = int(found.group(1))
+    check(not any("armory" in t for t in god.text[text:]), "the chat stays quiet (%r)" % god.text[text:])
+    item = shown(other)
+    check(item.get("name") == "Ring" and item["stats"] == "Attack +3" and item["who"] == 0 and item["sprite"], "the list shows it (%r)" % item)
+
+    n = len(other.text)
+    other.armory(6, nr, 7)
+    other.wait_for(lambda: any("Base Value" in t for t in other.text[n:]), 5)
+    check(any("ITEMDESC5007" in t for t in other.text[n:]) and any("Attack +3" in t for t in other.text[n:]), "and describes it (%r)" % other.text[n:])
+
+    other.say("/goto 126 186 1")
+    other.pump(1.0)
+    if check("blue square" in ask(other, 2, nr), "not away from a blue square"):
+        other.say("/goto 126 180 1")
+        other.pump(1.0)
+    check("You borrow" in ask(other, 2, nr), "borrowed")
+    mine, lent = other.armory_lists()[-1][2], shown(god)
+    check(any(i["nr"] == nr and i["who"] == 1 for i in mine) and lent.get("who") == 2 and lent["borrower"] == "Othertest", "one sees it is his, the other who has it (%r, %r)" % (mine, lent))
+    check("isn't free" in ask(god, 2, nr), "no second one")
+    check("back in the armory" in ask(other, 3, nr), "given back")
+    check("isn't in" in ask(god, 5, 999999) and "gone for good" in ask(god, 5, nr) and not shown(god), "the leader throws it away, asked by his client")
+    for c in (god, other):
+        c.say("/joinclan 0")
+        c.pump(0.5)
+        logout(c)
 
 
 def parties():
@@ -2079,7 +2176,7 @@ def demon_kinds():
     # who is more than 13 levels above them, so he is level 22 again before they see him.
     for skill in ("Sword", "Attack"):
         g.say("/setskill Godtest %s 100" % skill)
-    end = time.time() + 240
+    end = time.time() + 480  # most runs need a quarter of it
     while time.time() < end and not ball:
         spot = spots[n % len(spots)]
         n += 1
@@ -2282,7 +2379,7 @@ def pulse():
     demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
     casts = gains = 0
     seen = set()
-    exp, end, n = m.exp, time.time() + 150, 0
+    exp, end, n = m.exp, time.time() + 400, 0  # lightning and luck: most runs need under 2 minutes
     while time.time() < end and gains < 3:
         x, y = spots[n % len(spots)]
         n += 1
@@ -3082,6 +3179,7 @@ def main():
     force_weld()
     gear_caps()
     armory()
+    armory_window()
     parties()
     party_missions()
     group_loot()

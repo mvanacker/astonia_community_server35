@@ -4,6 +4,8 @@
  * Clan armories (Astonia 4), see armoryrule.h.
  */
 
+#include <string.h>
+
 #include "server.h"
 #include "armoryrule.h"
 #include "bondrule.h"
@@ -14,6 +16,52 @@
 int armory_accepts(const struct item *in, unsigned int account) {
     if (in->armory || (in->flags & ON_LOAN)) return GEAR_SPECIAL;
     return gear_normal(in, account);
+}
+
+const char *armory_refusal(int code) {
+    switch (code) {
+    case GEAR_LEFT_HAND:
+        return "The armory takes no shields or other things for the left hand.";
+    case GEAR_NOT_YOURS:
+        return "That item is bound to another account.";
+    default:
+        return "The armory only takes normal gear: no quest items, no tools, nothing borrowed.";
+    }
+}
+
+int armory_rights(int rank) {
+    return (rank >= ARMORY_RANK_BORROW ? ARMORY_MAY_BORROW : 0) | (rank >= ARMORY_RANK_RECALL ? ARMORY_MAY_RECALL : 0) | (rank >= ARMORY_RANK_DESTROY ? ARMORY_MAY_DESTROY : 0);
+}
+
+static unsigned char *put32(unsigned char *p, unsigned int v) {
+    p[0] = v & 255;
+    p[1] = (v >> 8) & 255;
+    p[2] = (v >> 16) & 255;
+    p[3] = v >> 24;
+    return p + 4;
+}
+
+static unsigned char *put_text(unsigned char *p, const char *text, size_t size) {
+    size_t len = strnlen(text, size - 1);
+
+    *p = len;
+    memcpy(p + 1, text, len);
+    return p + 1 + len;
+}
+
+int armory_pack(unsigned char *buf, const struct armory_entry *e) {
+    unsigned char *p = buf;
+
+    p = put32(p, e->nr);
+    p = put32(p, e->sprite);
+    *p++ = min(max(e->level, 0), 255);
+    *p++ = e->who;
+    p = put32(p, e->since);
+    p = put_text(p, e->name, sizeof(e->name));
+    p = put_text(p, e->stats, sizeof(e->stats));
+    p = put_text(p, e->borrower, sizeof(e->borrower));
+
+    return p - buf;
 }
 
 void armory_keep(struct item *in) {
