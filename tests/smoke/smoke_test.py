@@ -3125,7 +3125,7 @@ def hell():
 
     def strong(value):
         """His fighting skills; above 110 he is over the level for these pentagrams, and /setlevel can't hold him."""
-        for skill in ("Agility", "Strength", "Sword", "Attack"):
+        for skill in ("Intuition", "Agility", "Strength", "Sword", "Attack", "Tactics"):
             g.say("/setskill Godtest %s %d" % (skill, value))
         g.say("/setlevel 110")
         g.pump(0.5)
@@ -3155,7 +3155,7 @@ def hell():
         if says: g.send_ext(ac.EXT_CL_KINDS, says)
         seen = lambda: {c["sprite"] for c in g.characters() if c["cn"] in group and c["health"]}
         check(g.wait_for(lambda: seen() == {sprite}, 5), "a client that says %r sees them as %d (%r)" % (says, sprite, seen()))
-    strong(350)  # or this takes minutes
+    strong(250)  # or this takes minutes
     end = time.time() + 180
     while not heard("You solved your mission") and time.time() < end:
         foes = [cn for cn in demons_at(g, g.x, g.y, 12, 104)]
@@ -3214,7 +3214,7 @@ def hell():
     g.say("end")
     g.pump(1.0)
     g.say("/immortal")
-    for skill in ("Hitpoints", "Agility", "Strength", "Sword", "Attack", "Parry"):
+    for skill in ("Hitpoints", "Intuition", "Agility", "Strength", "Sword", "Attack", "Tactics", "Parry"):
         g.say("/setskill Godtest %s 10" % skill)
     g.say("/setlevel 30")
     g.say("/goto 128 179 1")
