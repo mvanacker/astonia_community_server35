@@ -1892,6 +1892,7 @@ def party_missions():
             for c in (a, b):
                 c.say("/goto %d %d 4" % beside_pentagram(4, "pents.map", x, y))
             until(lambda: all(c.login_done and abs(c.x - x) + abs(c.y - y) <= 6 for c in (a, b)), 30)
+            a.say("/pents party 0")  # one group is what this counts
             until(lambda: False, 0.5)
             group = call_group(a, x, y, 1, level, 3, until)
             if len(group) == 3:
@@ -1926,6 +1927,103 @@ def party_missions():
     for c in (b, a):
         c.say("/goto 126 179 1")  # a blue square
         until(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 2, 30)
+        c.say("/god " + c.name.decode())
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.say("/logout")
+    until(lambda: False, 1.0)
+    for c in clients:
+        c.close()
+
+
+def party_pents():
+    """More demons for a party (src/demonkind.h, src/pents.c): Fighttest and
+    Healtest touch a pentagram that calls three small demons, and it calls two
+    more groups for them, unless a stranger is near, they haven't fought for
+    30 seconds or it is switched off. The numbers are in
+    tests/unit/pents_test.c and tools/builds/partymore.py."""
+    god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
+    for c in clients:
+        c.connect(timeout=30)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in clients:
+                c.pump(0.03)
+        return bool(cond())
+
+    def heard(c, text):
+        return sum(text in t for t in c.text)
+
+    for name in ("Fighttest", "Healtest"):
+        god.say("/god " + name)
+        check(until(lambda: heard(god, "Set %s god to on" % name) or heard(god, "Set flag on %s to on" % name), 20), "%s may use god commands" % name)
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.text.clear()
+        c.say("/immortal")
+        until(lambda: heard(c, "Immortal is o"))
+        if heard(c, "Immortal is off"):
+            c.say("/immortal")
+        c.say("/invisible")  # nobody is fought here, they only count
+        check(until(lambda: heard(c, "Invisible is o")) and not heard(c, "Invisible is off"), "is invisible")
+    for c in (a, b):
+        c.say("/setlevel 20")
+    b.say("/invite Fighttest")
+    until(lambda: a.party_invites())
+    a.say("/accept")
+    check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party")
+
+    x, y = 175, 69  # no other pentagram within 7 tiles
+    spot = beside_pentagram(4, "pents.map", x, y)
+
+    def go(c, at, area):
+        c.say("/goto %d %d %d" % (*at, area))
+        return until(lambda: c.login_done and c.x is not None and max(abs(c.x - at[0]), abs(c.y - at[1])) <= 4, 30)
+
+    def arrive():
+        """By way of Cameron: whoever arrives in an area counts as fighting for a while."""
+        for c in (a, b):
+            go(c, (126, 179), 1)
+        check(go(a, spot, 4) and go(b, spot, 4), "both are at the pentagram")
+        until(lambda: False, 0.5)
+
+    def called(more):
+        """How many demons stand there once Fighttest has touched it."""
+        call_group(a, x, y, 1, 20, 3, until)
+        here = lambda: len(demons_at(a, x, y, 5, 20))
+        until(lambda: here() >= 3 + more, 4)
+        return here()
+
+    arrive()
+    n = called(6)
+    check(7 <= n <= 11, "two who fight together: three groups of three (%d demons)" % n)  # one may have walked off or come by
+    a.say("/pents party 0")
+    check(until(lambda: heard(a, "no more demons for parties")), "/pents party 0")
+    n = called(0)
+    check(3 <= n <= 5, "then it is one group (%d demons)" % n)
+    a.say("/pents party 1")
+    until(lambda: heard(a, "call more demons for parties"))
+    invisible(god, False)
+    go(god, (spot[0] - 4, spot[1]), 4)
+    arrive()
+    a.text.clear()
+    n = called(0)
+    check(3 <= n <= 5 and until(lambda: heard(a, "Somebody who isn't in your party is near"), 3), "and one with a stranger beside them (%d demons)" % n)
+    invisible(god, True)
+    go(god, (126, 179), 1)
+    until(lambda: False, 31)
+    n = called(0)
+    check(3 <= n <= 5, "one for a party that hasn't fought for half a minute (%d demons)" % n)
+
+    a.say("/party leave")
+    until(lambda: a.party() == {})
+    for c in clients:
+        c.say("/invisible")
+        c.say("/immortal")
+    for c in (b, a):
+        go(c, (126, 179), 1)  # a blue square
         c.say("/god " + c.name.decode())
     until(lambda: False, 0.5)
     for c in clients:
@@ -3702,7 +3800,7 @@ def by_the_clock():
 GROUPS = {
     "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
     # lose_connection() a few minutes before come_back()
-    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
+    "together": (grown_up, parties, party_missions, party_pents, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
     "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
 }

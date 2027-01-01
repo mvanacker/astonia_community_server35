@@ -227,6 +227,7 @@ int main(int argc, char *args[]) {
     if (!serverID) serverID = 1;
     new_dungeons = config_data.new_dungeons != 0;
     pents_dense = config_data.dense_pents != 0;
+    party_pents = config_data.party_pents != 0;
     lord_attacks = config_data.lord_attacks != 0;
     hardcore_on = config_data.hardcore != 0;
 
@@ -242,7 +243,7 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // aston
     case 4:
-        maxchars = 2048; // 652 pentagrams call 2.95 demons each (demonkind.c), and 32 from the map
+        maxchars = 2304; // 652 pentagrams call 2.95 demons each (demonkind.c), 32 from the map, and more for parties
         break; // epents
     case 5:
         maxchars = 768;
@@ -251,13 +252,13 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // earth UG
     case 7:
-        maxchars = 1760; // 535 pentagrams
+        maxchars = 2016; // 535 pentagrams
         break; // fire pents
     case 8:
         maxchars = 384;
         break; // fire UG
     case 9:
-        maxchars = 1600; // 486 pentagrams
+        maxchars = 1856; // 486 pentagrams
         break; // ice pents
     case 10:
         maxchars = 512;

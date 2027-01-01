@@ -28,6 +28,7 @@
 
 #include "database.h"
 #include "effect.h"
+#include "killshare.h"
 #include "los.h"
 #include "mem.h"
 #include "notify.h"
@@ -56,6 +57,21 @@ void __wrap_tel(const char *event, const char *format, ...) {
     if (strcmp(event, "pentitem")) return;
     if (strstr(format, "gear=1")) gear_told++;
     else item_told++;
+}
+
+// ----- parties: the real ones need a database -----
+static int party_of[4096], fought[4096]; // by character: his party, and the tick of his last blow
+
+int __wrap_party_id(int cn) {
+    return cn > 0 && cn < (int)ARRAYSIZE(party_of) ? party_of[cn] : 0;
+}
+
+int __wrap_party_fighting(int ID, int x, int y, int who[PARTY_MAX]) {
+    int cn, cnt = 0;
+
+    for (cn = getfirst_char(); cn && cnt < PARTY_MAX; cn = getnext_char(cn))
+        if ((ch[cn].flags & CF_PLAYER) && party_of[cn] == ID && ticker - fought[cn] <= PARTY_FIGHT_SECONDS * TICKS && killshare_place_near(x, y, cn)) who[cnt++] = cn;
+    return cnt;
 }
 
 // ----- the world -----
@@ -538,6 +554,180 @@ static void find_the_way(void) {
     check(!walled, "nobody ever stood in a wall");
 }
 
+// ----- more demons for a party -----
+
+static int hero[PARTY_MAX];
+
+static void fighters(int cnt) {
+    for (int n = 0; n < cnt; n++) {
+        hero[n] = spawn("Hero", 96 + n, 104, CF_PLAYER);
+        party_of[hero[n]] = 7;
+        fought[hero[n]] = ticker;
+    }
+}
+
+static void all_gone(void) {
+    for (int n = getfirst_char(), next; n; n = next) {
+        next = getnext_char(n);
+        if (!(ch[n].flags & CF_PLAYER)) remove_destroy_char(n);
+    }
+}
+
+static int base_here(int in) {
+    for (int n = 0; n < DEMONKIND_GROUP; n++)
+        if (pent_demon(in, n)) return 1;
+    return 0;
+}
+
+static int heads(void) {
+    int cnt = 0;
+
+    for (int n = getfirst_char(); n; n = getnext_char(n)) cnt += !(ch[n].flags & CF_PLAYER);
+    return cnt;
+}
+
+static void touch(int in, int cn) {
+    all_gone();
+    if (more_of && more_of[in]) memset(more_of[in], 0, sizeof(struct pent_more));
+    pent_call(in, 7, NULL);
+    more_touch(in, 7, cn, NULL);
+}
+
+// How many groups a touch brings in the end, when they fall one wave after the other.
+static int waves(int in, int cn, int members) {
+    int total = 1, n;
+
+    touch(in, cn);
+    check(base_here(in), "the usual group comes");
+    for (n = 0; n < 40; n++) {
+        total += more_groups(in);
+        if (1 + more_groups(in) > max(1, members * MORE_AT_ONCE / 100)) check(0, "too many groups at once");
+        all_gone();
+        for (int m = 0; m < members; m++) fought[hero[m]] = ticker;
+        ticker += TICKS * 5;
+        more_timer(in, 7);
+    }
+    return total;
+}
+
+static void more_demons(void) {
+    int in, n, m, size, stranger, counts, want, cnt;
+    long long total, sum;
+    static const int more[] = PARTY_MORE;
+
+    for (size = 1; size <= PARTY_MAX; size++) {
+        begin("more demons for a party");
+        memset(party_of, 0, sizeof(party_of));
+        in = pentagram(100, 100, 7);
+        fighters(size);
+        want = size < 2 ? 0 : more[size - 2];
+        for (n = 0, total = 0; n < 40; n++) total += waves(in, hero[0], size) - 1;
+        sum = total * 100 / 40;
+        check(between(sum, want - 30, want + 30), "a touch brings the groups of the table");
+        if (!between(sum, want - 30, want + 30)) printf("%d members: %lld, not %d\n", size, sum, want);
+    }
+
+    begin("who counts");
+    memset(party_of, 0, sizeof(party_of));
+    in = pentagram(100, 100, 7);
+    fighters(3);
+    touch(in, hero[0]);
+    check(more_groups(in) >= 1, "three who fight");
+    for (n = cnt = counts = 0; n < MORE_GROUPS; n++) { // every group is one for a mission, with its last demon
+        for (m = 0; m < DEMONKIND_GROUP; m++) {
+            int co = more_demon(more_of[in]->group + n, m);
+            if (!co) continue;
+            counts += demonkind_counts(co);
+            remove_destroy_char(co);
+        }
+        cnt += more_of[in]->group[n].cn[0] != 0;
+    }
+    check(cnt && counts == cnt, "each group counts once for a mission");
+
+    fought[hero[1]] = fought[hero[2]] = ticker - 31 * TICKS;
+    touch(in, hero[0]);
+    check(more_groups(in) == 0 && base_here(in), "nobody more for two who watch");
+    fought[hero[1]] = ticker;
+    more_timer(in, 7);
+    check(more_groups(in) >= 1, "but when one of them fights");
+    ch[hero[1]].level = 60;
+    ch[hero[2]].level = 60;
+    fought[hero[2]] = ticker;
+    touch(in, hero[0]);
+    check(more_groups(in) == 0, "nobody more for those who get no exp from them");
+    ch[hero[1]].level = ch[hero[2]].level = 20;
+    party_of[hero[1]] = party_of[hero[2]] = 8;
+    remove_destroy_char(hero[2]);
+    touch(in, hero[0]);
+    check(more_groups(in) == 0, "nor for somebody in another party");
+    party_of[hero[1]] = 7;
+
+    where = "strangers";
+    stranger = spawn("Stranger", 100, 94, CF_PLAYER);
+    touch(in, hero[0]);
+    check(more_groups(in) == 0 && base_here(in), "none come with a stranger beside them");
+    remove_char(stranger);
+    drop_char(stranger, 100, 80, 0);
+    more_timer(in, 7);
+    check(more_groups(in) >= 1, "they do once he has gone");
+    n = more_groups(in);
+    remove_char(stranger);
+    drop_char(stranger, 100, 94, 0);
+    fought[hero[0]] = fought[hero[1]] = ticker;
+    more_timer(in, 7);
+    check(more_groups(in) == n, "those who are there stay when he comes back");
+
+    where = "a party that leaves";
+    remove_destroy_char(stranger);
+    touch(in, hero[0]);
+    n = more_groups(in);
+    remove_destroy_char(hero[1]);
+    for (m = 0; m < 20; m++) {
+        ticker += TICKS * 5;
+        more_timer(in, 7);
+    }
+    check(n && more_groups(in) == n, "they stay while one is there");
+    remove_char(hero[0]);
+    drop_char(hero[0], 100, 150, 0);
+    for (m = 0; m < 5; m++) {
+        ticker += TICKS * 5;
+        more_timer(in, 7);
+    }
+    check(more_groups(in) == n, "and a while longer");
+    for (m = 0; m < 5; m++) {
+        ticker += TICKS * 5;
+        more_timer(in, 7);
+    }
+    check(more_groups(in) == 0 && base_here(in), "then only the usual group is left");
+
+    begin("a full area");
+    memset(party_of, 0, sizeof(party_of));
+    in = pentagram(100, 100, 7);
+    fighters(4);
+    touch(in, hero[0]);
+    all_gone();
+    cnt = maxchars - MORE_RESERVE - DEMONKIND_GROUP - used_chars;
+    used_chars += cnt;
+    pent_call(in, 7, NULL);
+    more_touch(in, 7, hero[0], NULL);
+    check(base_here(in) && more_groups(in) == 0, "the usual groups go first");
+    used_chars -= cnt;
+    more_timer(in, 7);
+    check(more_groups(in) >= 1, "the others come when there is room");
+
+    where = "the switches";
+    party_pents = 0;
+    touch(in, hero[0]);
+    check(more_groups(in) == 0, "party_pents 0");
+    party_pents = 1;
+    touch(in, hero[0]);
+    check(more_groups(in) >= 1, "party_pents 1");
+    pents_dense = 0;
+    check(pent_switch(in, 7) && more_groups(in) == 0 && heads() == 1, "/pents old: one demon");
+    pents_dense = 1;
+    memset(party_of, 0, sizeof(party_of));
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -555,6 +745,7 @@ int main(void) {
     side_step();
     drops();
     find_the_way();
+    more_demons();
 
     printf("dense pents: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

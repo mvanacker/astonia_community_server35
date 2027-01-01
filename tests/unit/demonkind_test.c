@@ -126,6 +126,18 @@ int main(void) {
     demonkind_choose(0, 20);
     expect("0 is as rolled", demonkind_chosen() == NULL && demonkind_chosen_template(7) == -1, 1);
 
+    // more for a party
+    expect("nobody brings more alone", demonkind_more(1, 0) + demonkind_more(0, 0), 0);
+    for (n = 2; n <= 6; n++) {
+        static const int more[] = PARTY_MORE;
+        int total = 0;
+
+        for (roll = 0; roll < 100; roll++) total += demonkind_more(n, roll);
+        expect("groups on top in a hundred touches", total, more[n - 2]);
+        if (n > 2) expect("more members, more demons", more[n - 2] >= more[n - 3], 1);
+    }
+    expect("more than six count as six", demonkind_more(9, 0), demonkind_more(6, 0));
+
     // what a pentagram calls on average, against one demon of 3.5
     for (level = 7; level <= 38; level++) {
         template(level, old);
@@ -151,10 +163,10 @@ int main(void) {
         within("exp of a pentagram", exp / 100 / level, 2.5, 3.0); // the exp per hour is in tools/builds
         within("hit points of a pentagram", hp / 100 / old[V_HP], 1.3, 1.6);
         within("mana for fireballs", mana / 100 / old[V_MANA], 0.3, 1.0);
-        // pentagrams, 32 demons from the map, maxchars (server.c), those kept for players
-        within("characters in the earth pentagrams", heads / 100 * 652 + 32, 1900, 2048 - DENSE_RESERVE);
-        within("characters in the fire pentagrams", heads / 100 * 535 + 32, 1500, 1760 - DENSE_RESERVE);
-        within("characters in the ice pentagrams", heads / 100 * 486 + 32, 1400, 1600 - DENSE_RESERVE);
+        // pentagrams, 32 demons from the map, maxchars (server.c), those kept for players, and room for what parties call
+        within("characters in the earth pentagrams", heads / 100 * 652 + 32, 1900, 2304 - DENSE_RESERVE - 256);
+        within("characters in the fire pentagrams", heads / 100 * 535 + 32, 1500, 2016 - DENSE_RESERVE - 256);
+        within("characters in the ice pentagrams", heads / 100 * 486 + 32, 1400, 1856 - DENSE_RESERVE - 256);
     }
 
     // kill exp of Astonia 3 by the killer's level, death.c there

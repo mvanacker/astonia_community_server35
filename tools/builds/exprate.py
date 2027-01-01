@@ -125,6 +125,7 @@ class Purse:
         """(exp without the solver's part, the solver's part) after the cap, and the uncapped sum"""
         own = sum(v // 5 for v, _, _ in self.top) + (self.sixth or 0) + self.bonus
         full = own + self.solver
+        if not full: return 0, 0, 0
         paid = min(level_value(level) // 6, full)
         return paid * own / full, paid * self.solver / full, full
 
@@ -424,14 +425,17 @@ def lord_fight(p, count, demon, rng, dodge, dense=False, marks=True):
 
 
 # ----- a stretch of penting -----
-def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False, rank=None):
+def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False, rank=None, size=1, more=0):
     """One player alone in the area of one pentagram level. missions: 'day' (3.5: one per game day of 2 h, 75 to
     200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
     limit, he picks the length and a demon level near his own, and is paid by rank: that of his level if it isn't given) or None. moving: hp and mana also
     come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5.
-    kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. Returns totals and the exp per hour of each source."""
+    kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. 
+    size: one of so many members of a party, all alike, who stay together and share every fight evenly (partymore.py); more: groups a
+    pentagram calls for them on top of its one when they touch it, 0.5 is one every other time. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
     stats = {'speed': 0, 'offense': 0, **stats}
+    a['online'] = size
     a.update(assume or {})
     st, rng = STYLES[style], random.Random(seed * 1000 + level)
     p, dist = Player(cls, stats, rng), pm.distances(pent)
@@ -468,9 +472,16 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         p.rage *= 0.96 ** (sec / 2)  # act.c reduce_rage: 1/25 per step and per idle action
         advance(sec)
 
+    def part(group):  # his part of a group: some of the demons, or some of the blows at one
+        n = len(group) / size
+        if n < 1: return [dict(d, hp=max(1, round(d['hp'] * n))) for d in rng.sample(group, 1)]
+        return rng.sample(group, int(n) + (rng.random() < n % 1))
+
     def battle(groups):  # [(demons, steps away)]
         nonlocal mission
-        foes = [Demon(x, approach(x, steps) if steps is not None else FAR if x['kind'] == CASTER else 12, x['level']) for g, steps in groups for x in g]
+        mine, pays = groups, (1 + 0.25 * (size - 1)) / size  # killshare.h KILLSHARE_BONUS
+        if size > 1: mine = [(part(g), steps) for g, steps in groups]
+        foes = [Demon(x, approach(x, steps) if steps is not None else FAR if x['kind'] == CASTER else 12, x['level']) for g, steps in mine for x in g]
         foes.sort(key=lambda d: d.near)
         sec = fight(p, foes, rng, a['dodge'], a['clear']) + a['loot'] * (len(groups) + 0.3 * (len(foes) - len(groups)))
         r['fight'] += sec
@@ -485,12 +496,12 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             r['deaths'] += 1
             p.hp = 0
             return
-        for d in foes: r['exp_kill'] += dm.kill_exp(d.kind, d.level, level) if d.kind else kill_exp(d.level, level, cap)
         for g, _ in groups:
+            r['exp_kill'] += pays * sum(dm.kill_exp(d['kind'], d['level'], level) if d['kind'] else kill_exp(d['level'], level, cap) for d in g)
             r['kills'] += 1  # a group counts as one
             r['demons'] += len(g)
             if mission and g[0]['level'] == mission[1]:  # death.c check_military_solve: that exact level, whatever your own is
-                mission[0] -= 1
+                mission[0] -= 1 / size  # one member's, they take turns
 
     while t < end:
         if missions and trip_due and (missions != 'day' or int(t // DAY) != day_solved):
@@ -529,7 +540,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             state[goal], active, done = 1, active + 1, done + 1
             if done >= n:  # the whole level is lit: it alone starts over
                 state, done, area_at = [2 if x == 1 else x for x in state], 0, t
-            purse.add(pent, goal + 1, color[goal], goal, active >= want)
+            if rng.randrange(size) == 0: purse.add(pent, goal + 1, color[goal], goal, active >= want)  # whoever touched it
             if active >= want:
                 own, solver, full = purse.solve(level)
                 r['solves'] += 1
@@ -541,7 +552,14 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
                 state, active, done, solved_at = [2 if x else 0 for x in state], 0, 0, t
                 purse, want = Purse(rng), solve_count(rng, a['online'], total)
             elif not guard[goal]:  # touching calls one demon
-                battle([(call(rng, pent, kinds), None)])
+                left = 1 + int(more) + (rng.random() < more % 1)
+                while left > 0 and p.hp:  # demonkind.h MORE_AT_ONCE, the others come when there is room
+                    if left < 1 + int(more):
+                        advance(2.5)
+                        r['wait'] += 2.5
+                        breathe()
+                    battle([(call(rng, pent, kinds), None) for _ in range(min(size * 3 // 2, left))])
+                    left -= size * 3 // 2
         if mission and mission[0] <= 0 and not trip_due: 
             trip_due, day_solved = True, taken
             r['missions'] += 1  # handed in on the next trip

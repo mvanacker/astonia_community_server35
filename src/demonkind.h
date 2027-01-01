@@ -35,6 +35,18 @@
 #define CLASSIC_REFILL 35 // 3.5
 #define DENSE_ANYSLOT 4 // one magic item in so many is of any slot, armor and weapons included (3.5: jewellery, belt, boots)
 #define DENSE_GEAR 2000 // one group in so many carries a piece of demon armor
+// ----- more demons for parties (party.h) -----
+// Groups a pentagram calls on top of its own one when a member of a party touches it, in percent for 2 to 6 members who are near and
+// fighting: 250 is two, and a third every other time. The demons themselves never change. tools/builds/partymore.py says what comes of it.
+#define PARTY_MORE {200, 300, 400, 500, 600}
+#define MORE_AT_ONCE 150 // percent of the members who fight: so many groups at once, its own included, the others follow when there is room
+#define MORE_GROUPS (PARTY_MAX * MORE_AT_ONCE / 100) // so many at most, with party.h
+#define MORE_RESERVE 128 // characters kept free: the usual groups come first
+#define MORE_STRANGER 26 // nobody else may be this near (a straight tile is 2): demons notice players at 20 and come 3 tiles from the pentagram
+#define MORE_WAIT (30 * TICKS) // those still to come don't any more when all have been dead this long
+#define MORE_LEAVE (30 * TICKS) // and those who came for a party leave when no player has been within MORE_ALONE this long
+#define MORE_ALONE 40 // as far as demons follow somebody
+
 #define DENSE_RESERVE 64 // characters kept free for players and their company: no groups are called beyond that
 
 // 3.5's demon, and what clients see that didn't say they know the kinds
@@ -81,6 +93,9 @@ int demonkind_chosen_template(int pentagram); // the number in penter<nr>, -1: a
 
 #define PENTER_LEVEL 5 // the level of a demon penter<nr> is nr and this
 
+// How many groups on top for so many members, roll 0 to 99.
+int demonkind_more(int members, int roll);
+
 // Change raised values (ch.value[1]) of a template demon to those of a kind.
 void demonkind_values(int kind, short *value);
 
@@ -120,6 +135,7 @@ int demonkind_may_backoff(int *from, int now);
 
 // ----- the game's side, demonkind_hook.c -----
 extern int pents_dense; // the switch
+extern int party_pents; // more demons for parties. Config party_pents, env AS35_PARTY_PENTS
 int pents_dense_here(void); // on, and this is a pentagram area
 
 struct demonkind_data { // DRD_DEMONKIND, on the demon
@@ -146,6 +162,7 @@ void demonkind_knows(int nr, const unsigned char *data, int len); // EXT_CL_KIND
 // Telemetry, one line a minute in the pentagram areas while demons die: docs/telemetry.md "pents"
 void pentstat_swing(int cn, int co, int dam, int direct); // cn swung at co
 void pentstat_kill(int cn, int killer); // before the exp is given out
+void pentstat_more(void); // a group came for a party
 void pentstat_flush(void); // write it now
 void pentstat_tick(void);
 
