@@ -45,6 +45,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 10 | `EXT_SV_PARTY`: the party's members and invitations | |
 | 12 | `EXT_SV_LOOTSHARE`: bodies in which the player has a share of his party's kill (see docs/looting.md, "Group loot") | |
 | 12 | | `EXT_CL_CLASS`: class skills: pick, change, use |
+| 11 | | `EXT_CL_ARMORY`: the clan armory (docs/armory.md, "Messages") |
+| 14 | `EXT_SV_ARMORY`: the clan armory: list, answers (docs/armory.md, "Messages") | |
 | 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.

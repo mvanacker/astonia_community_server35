@@ -120,10 +120,12 @@ static void test_orb(void) {
     orb_apply(&in, V_PARRY);
     expect("at +1", gear_plus(&in), 1);
     expect("as good as found", in.quality == 275 && in.complexity == 250 && in.value == 2750, 1);
-    in = gear(RING, 10, V_ATTACK, V_PARRY, -1);
+    in = gear(RING, 2, V_ATTACK, V_PARRY, -1);
+    expect("not above +1", orb_check(&in, V_IMMUNITY, ME), GEAR_TOO_STRONG);
+    in = gear(RING, 1, V_ATTACK, V_PARRY, -1);
     expect("a third", orb_check(&in, V_IMMUNITY, ME), GEAR_OK);
     orb_apply(&in, V_IMMUNITY);
-    expect("the others stay", in.mod_value[0] == 10 && in.mod_value[1] == 10 && in.mod_value[2] == 1, 1);
+    expect("the others stay", in.mod_value[0] == 1 && in.mod_value[1] == 1 && in.mod_value[2] == 1, 1);
     expect("no fourth", orb_check(&in, V_TACTICS, ME), GEAR_FULL);
     expect("no second time", orb_check(&in, V_PARRY, ME), GEAR_HAS_IT);
 }

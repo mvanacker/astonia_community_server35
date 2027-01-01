@@ -147,9 +147,8 @@ static void test_use(void) {
     check(!strcmp(it[o].name, "Orb of Parry") && !strcmp(it[o].description, "Adds +1 Parry to an item without it."), "its name: %s, %s", it[o].name, it[o].description);
     says(use(o), "Take the item");
 
-    in = hold(RINGS, V_ATTACK, 10, 0, 0);
-    says(use(o), "Attack +10, Parry +1");
-    says(heard, "arches only");
+    in = hold(RINGS, V_ATTACK, 1, 0, 0);
+    says(use(o), "Attack +1, Parry +1");
     says(heard, "bound to your account");
     check(!destroyed && it[in].mod_value[1] == 0 && !(it[in].flags & IF_BONDACCOUNT), "only shown");
     use(o);
@@ -157,14 +156,14 @@ static void test_use(void) {
     later();
     use(o);
     check(destroyed == 1 && !ch[CN].item[30], "the orb is used up");
-    check(it[in].mod_index[1] == V_PARRY && it[in].mod_value[1] == 1 && it[in].mod_value[0] == 10, "one new stat, the old one as it was");
+    check(it[in].mod_index[1] == V_PARRY && it[in].mod_value[1] == 1 && it[in].mod_value[0] == 1, "one new stat, the old one as it was");
     check((it[in].flags & IF_BONDACCOUNT) && it[in].bond_account == 7, "bound");
     check(ch[CN].citem == in, "still in his hand");
 
     // for this orb
     start();
     o = orb(V_PARRY, 30), o2 = orb(V_PARRY, 31);
-    in = hold(RINGS, V_ATTACK, 5, 0, 0);
+    in = hold(RINGS, V_ATTACK, 1, 0, 0);
     use(o), later();
     says(use(o2), "would have");
     check(!destroyed, "another orb of the same kind asks again");
@@ -174,13 +173,13 @@ static void test_use(void) {
     // for this item
     start();
     o = orb(V_PARRY, 30);
-    hold(RINGS, V_ATTACK, 5, 0, 0);
+    hold(RINGS, V_ATTACK, 1, 0, 0);
     use(o), later();
-    in = hold(RINGS, V_ATTACK, 5, 0, 0);
+    in = hold(RINGS, V_ATTACK, 1, 0, 0);
     use(o);
     check(!destroyed, "another ring like it asks again");
-    it[in].mod_value[0] = 6, later();
-    says(use(o), "Attack +6, Parry +1");
+    it[in].mod_index[0] = V_TACTICS, later();
+    says(use(o), "Tactics +1, Parry +1");
     check(!destroyed, "so does the same one changed");
     realtime += SKILLORB_TIME + 1, later();
     use(o);
@@ -215,6 +214,7 @@ static void test_refusals(void) {
 
     refused(V_PARRY, RINGS, V_PARRY, 3, 0, 0, "has Parry already");
     refused(V_BLESS, RINGS, V_ATTACK, 3, 0, 0, "No item like this can have Bless");
+    refused(V_PARRY, RINGS, V_ATTACK, 2, 0, 0, "enhanced too far (Attack +2)");
     refused(V_TWOHAND, IF_WNRHAND | IF_SWORD, V_WEAPON, 60, 0, 0, "can't be put on a weapon of this kind");
     refused(V_PARRY, IF_WNLHAND, V_ATTACK, 3, 0, 0, "left hand");
     refused(V_PARRY, RINGS | IF_NOENHANCE, V_ATTACK, 3, 0, 0, "resists");
@@ -231,7 +231,7 @@ static void test_refusals(void) {
     bond_item(it + in, 8);
     says(use(o), "another account");
     start();
-    o = orb(V_PARRY, 30), in = hold(RINGS, V_ATTACK, 3, 0, 0);
+    o = orb(V_PARRY, 30), in = hold(RINGS, V_ATTACK, 1, 0, 0);
     bond_item(it + in, 7);
     use(o);
     check(strstr(heard, "Parry +1") && !strstr(heard, "bound to your account"), "no word about binding if it is bound already");
