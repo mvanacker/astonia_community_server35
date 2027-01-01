@@ -7,9 +7,11 @@ Which teams win a clan spawner, and with which builds? Two teams of up to 8 figh
 | Is the engine still right? | `python tools/meta/group_test.py` (20 s, also in `tests/unit/run.sh`) |
 | What does a room look like? | `python tools/meta/group.py 46` |
 | Which teams win at level 46, 4 a side? | `python tools/meta/teams.py run --level 46 --size 4 --seed 1 --minutes 60` (goes on where it stopped) |
+| Search until no style beats the mix any more | `teams.py settle --level 46 --seed 1 --minutes 20 --rounds 4` (hours); the result is the file ending in `_settled.json` |
 | Show a result | `python tools/meta/teams.py show tools/meta/teams/46_4_1.json` |
 | How good is a team that must have 1, 2 or 4 pure fire mages, freezers, ...? | `teams.py styles FILE --counts 1,2 --minutes 5 --only "mage fire"` |
 | Do two searches agree? Does a team also win in another room or with potions? | `teams.py cross A B --room 48 --set potions=10` |
+| Is there one best team or a circle? | `teams.py cycles FILE` plays the best teams against each other and counts circles (A beats B beats C beats A) |
 | How much depends on how they play? | `teams.py roles FILE` |
 | And with the class picks (`docs/classes.md`)? | `--set class_skills=1` on any of these: everybody chooses 2 of 4 class skills, and Frostbolt, the 4 seconds of resistance after a stun or Freeze, the new Heal, Whirlwind, Charge and Battle Standard work by the numbers in `src/classskill.h` |
 | Other rules | `--set name=value`, the names are `RULES` in `engine.py` and `GRULES` in `group.py` |

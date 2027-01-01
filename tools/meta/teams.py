@@ -397,9 +397,41 @@ def cross(d1, d2, rule, where):
     return sum(w * v * g.battle(where, a.m, b.m, 600, seed(), rule) for w, a in mix_of(d1) for v, b in mix_of(d2))
 
 
+def cycles(d, rule, where, top=14, n=400, log=print):
+    """Does the metagame go round in circles or has it one best team? The mix and the best of the rest all play each other. A pair is clear when
+    it is more than two standard errors from even; a triple of clear pairs is a cycle when each beats the next. A pure ranking has none, and
+    with coin flips as results a quarter of the triples would be cycles."""
+    mix = mix_of(d)
+    names, teams = [], []
+    rest = sorted([load(x) for x in d['pool']], key=lambda t: -against(where, t, mix, 100, seed(), rule))
+    for t in [t for _, t in mix] + rest:
+        key = str(sorted((b.key, p) for b, p in t.m))
+        if key not in names and len(teams) < top: names.append(key), teams.append(t)
+    k, sure = len(teams), 2 * 0.5 / n ** 0.5
+    w = np.full((k, k), 0.5)
+    for i, j in itertools.combinations(range(k), 2): w[i, j] = g.battle(where, teams[i].m, teams[j].m, n, seed(), rule); w[j, i] = 1 - w[i, j]
+    clear, found = 0, []
+    for i, j, x in itertools.combinations(range(k), 3):
+        if min(abs(w[i, j] - 0.5), abs(w[j, x] - 0.5), abs(w[i, x] - 0.5)) <= sure: continue
+        clear += 1
+        for a, b, c in ((i, j, x), (i, x, j)):
+            if min(w[a, b], w[b, c], w[c, a]) > 0.5: found.append((min(w[a, b], w[b, c], w[c, a]), a, b, c))
+    log(f'level {d["level"]}: {k} teams, {clear} clear triples, {len(found)} of them cycles')
+    if found:
+        low, a, b, c = max(found)
+        log(f'strongest cycle: A beats B {100 * w[a, b]:.0f}%, B beats C {100 * w[b, c]:.0f}%, C beats A {100 * w[c, a]:.0f}%')
+        for x, i in zip('ABC', (a, b, c)): log(f'  {x}: {teams[i].name()}')
+    for i, (share, t) in enumerate(mix):
+        j = int(np.argmin(w[i]))
+        log(f'mix {100 * share:3.0f}% {t.name()}: worst case {100 * w[i, j]:.0f}% against {teams[j].name()}')
+    q = int(np.argmax(w.min(axis=1)))
+    log(f'safest single team: never below {100 * w[q].min():.0f}%: {teams[q].name()}')
+    return dict(clear=clear, cycles=len(found), wins=w.round(3).tolist(), teams=[t.name() for t in teams])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('run', 'settle', 'show', 'styles', 'cross', 'roles'))
+    ap.add_argument('what', choices=('run', 'settle', 'show', 'styles', 'cross', 'roles', 'cycles'))
     ap.add_argument('files', nargs='*')
     ap.add_argument('--level', type=int)
     ap.add_argument('--size', type=int, default=4)
@@ -430,6 +462,7 @@ def main():
     for f, d in zip(a.files, data):
         rule = g.rules(**changed_rules) if a.set else e.ints(d['rules'])
         if a.what == 'show': show(d, g.room(a.room or d.get('room', d['level'])))
+        if a.what == 'cycles': json.dump(cycles(d, rule, g.room(a.room or d.get('room', d['level'])), log=say), open(f.replace('.json', f'_cycles{note}.json'), 'w'))
         if a.what == 'roles': roles(d, rule, random.Random(a.seed), say)
         if a.what == 'styles':
             got = styles(d, rule, random.Random(a.seed), a.minutes, a.only, [int(x) for x in a.counts.split(',')], say)
