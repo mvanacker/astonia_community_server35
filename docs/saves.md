@@ -33,6 +33,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 | 2 | `struct military_ppd`: one mission with a count instead of seven daily offers. Points stay, a running mission goes on with the demons slain or the silver found so far |
 | 3 | weapons get the values and skill requirements of Astonia 3 (`weaponrule_convert()` in `src/weaponrule.c`): the inventory, the character's depot and the list of destroyed items |
 | 4 | items can be bound to an account (`bond_account`, `armory` and `loan`, three of the four spare numbers of `struct item`, and `IF_BONDACCOUNT`; docs/binding.md, docs/armory.md). Everything saved before comes out unbound: the inventory, the character's depot and the list of destroyed items |
+| 5 | earrings take the place of capes (`earrings_convert()` in `src/earrings.c`, docs/earrings.md): name, description and picture of every cape in the inventory, the character's depot and the list of destroyed items. Nothing else of an item changes, and each stays where it is |
 
 The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
 
@@ -46,7 +47,7 @@ A character saved by a newer version cannot log in on an older server, so going 
 
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
-The account depot (`depot` table) has no version, so `load_depot()` converts its weapons every time; converting a converted weapon does nothing. Weapons in the `graves` table are converted on delivery.
+The account depot (`depot` table) has no version, so `load_depot()` converts its weapons and capes every time; converting a converted item does nothing. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
 
 Item IDs are the same kind of change. Two key parts once had the ID of another quest's item (Homden's ring and the palace chest's key parts, the dictionary and the first part of the golems' key), so one NPC could take the other's item. The key parts have IDs of their own now. `update_fix_item()` (`src/tool.c`) tells the old ones by their driver and gives them the new ID: when a character loads, and when something is taken out of a depot. It can run as often as it likes. An ID must never be used twice; `tests/unit/item_ids_test.py` checks `src/item_id.h`.
 

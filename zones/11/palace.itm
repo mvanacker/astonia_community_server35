@@ -182,8 +182,8 @@ driver=53
 arg="0C"
 ;
 
-ice_cape3_spawn:
-sprite=50506
+ice_earrings3_spawn:
+sprite=10335
 flag=IF_USE
 driver=53
 arg="0D"
@@ -222,13 +222,13 @@ driver=54
 arg="01"        # no teleport scroll
 ;
 
-ice_cape3:
-name="Ice Cape"
-sprite=50506
+ice_earrings3:
+name="Ice Earrings"
+sprite=10335
 value=12
 flag=IF_TAKE
 flag=IF_QUEST
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 flag=IF_NOENHANCE
 mod_index=V_ARMOR
 mod_value=30

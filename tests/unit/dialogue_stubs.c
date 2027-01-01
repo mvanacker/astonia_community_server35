@@ -13,6 +13,15 @@
         exit(1);                                                                                                                           \
     }
 
+// nobody in these tests is hardcore
+__attribute__((weak)) int is_hardcore(int cn) {
+    return 0;
+}
+
+__attribute__((weak)) int hardcore_no_save(int cn) {
+    return 0;
+}
+
 NOT_CALLED(change_area)
 NOT_CALLED(check_levelup)
 NOT_CALLED(do_use)

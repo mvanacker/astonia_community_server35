@@ -179,7 +179,6 @@ description="A masterpiece of weaving. It's one of the important contrabands."
 sprite=10455
 flag=IF_TAKE
 flag=IF_QUEST
-flag=IF_WNCLOAK
 ID=06000008
 ;
 

@@ -48,6 +48,7 @@
 #include "classfight.h"
 #include "econ.h"
 #include "exchange.h"
+#include "hardcore.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -2130,13 +2131,13 @@ void xmastree(int in, int cn) {
         in2 = create_item("ad_necklace2");
         break;
     case 9:
-        in2 = create_item("ad_cape1");
+        in2 = create_item("ad_earrings1");
         break;
     case 10:
-        in2 = create_item("ad_cape2");
+        in2 = create_item("ad_earrings2");
         break;
     case 11:
-        in2 = create_item("ad_cape3");
+        in2 = create_item("ad_earrings3");
         break;
     case 12:
         in2 = create_item("ad_boots1");
@@ -2633,6 +2634,7 @@ void special_potion(int in, int cn) {
         free_item(in);
         return;
     case 5:
+        if (hardcore_no_save(cn)) return;
         if (ch[cn].saves < 3) {
             ch[cn].saves++;
             log_char(cn, LOG_SYSTEM, 0, "You feel secure.");

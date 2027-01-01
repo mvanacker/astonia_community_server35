@@ -18,25 +18,25 @@ mod_value=60
 flag=IF_TAKE
 flag=IF_WNHEAD
 ;
-brown_cape:
-name="Cape"
-description="A brown cape."
+brass_earrings:
+name="Earrings"
+description="A pair of brass earrings."
 value=5
-sprite=50124
+sprite=10335
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 ;
-blue_cape:
-name="Cape"
-description="A blue cape."
+copper_earrings:
+name="Earrings"
+description="A pair of copper earrings."
 value=5
-sprite=50125
+sprite=10335
 mod_index=V_ARMOR
 mod_value=30
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 ;
 belt:
 name="Belt"

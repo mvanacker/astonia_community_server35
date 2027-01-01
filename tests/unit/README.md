@@ -23,6 +23,10 @@ Checks the governor's missions (`src/mission.c`): however the same demons are sp
 
 Every marked attack of the demon lords (`src/lordattack.c`) against a player on each of the 360 tiles around him: the first wave marks the player, everything fits the message, lines end at walls, and somebody who needs half a second to react and then walks slower than any character, without diagonal steps, can always get out unharmed.
 
+## hardcore_test.c
+
+Checks the rules of hardcore characters (`src/hardcore.c`, docs/hardcore.md): the loss at every level against the real `death_loss()`, dying on and on, the bonus for kills, who may choose it, and the two questions. `killshare_test.c` checks that it changes nobody else's share, `economy_test.c` plays it in the real server: which deaths cost what, no saves, the command, the mark.
+
 ## party_test.c and killshare_test.c
 
 The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is. Who is near enough: 20 tiles in sight for a member, 8 behind a wall and for strangers, the same for exp, loot and missions.
@@ -59,6 +63,10 @@ The extra fire damage against pentagram demons (`src/pentfire.c`): Astonia 3's f
 
 Checks the weapon tables in `zones/` against the values and skill requirements of the Astonia 3 server, the conversion of weapons made by 3.5 (`src/weaponrule.c`), bare hands, and who may put a weapon on or keep it on at login (cut out of `src/tool.c`). `save_test.c` runs the conversion through whole saves.
 
+## earrings_test.c
+
+Earrings instead of capes (docs/earrings.md), in the real server like `pents_test.c`: every item that was a cape has its old price, ID, flags, stats and requirements, one from an old save becomes exactly what is made today and only once, enchanted ones keep their text, nothing else is touched. Who may wear them, the Leopard Cloak, the daemon that looks for Elias, drop chances, welds and orbs, and that only an arch has the body with a cape. `save_test.c` converts whole saves, `exchange_test.c` the account depot, the grave keeper's items and the clan armory. `earrings_test.sh` fails if a zone file has a new item called a cape.
+
 ## impact_test.c
 
 Checks the expected damage per second behind the item-impact tooltip (`src/impact.c`): hand-checked hit chances, average 3d6 hits after armor, swing speed, duels and packs with position bonuses and surround hits, and monotonicity (more weapon, offense or speed never lowers damage dealt; more armor or defense never raises damage taken; a bigger pack never hurts less).
@@ -87,6 +95,10 @@ Places where gold or items were once doubled or lost (docs/economy.md), in the r
 Exchanges and crashes (docs/saves.md, "Exchanges"), in the real server like `economy_test.c`, but with a small database that keeps its rows and knows transactions. Every exchange in the list `scenario[]` is played again and again, each time in a process of its own that is killed one point later, with somebody else saved in between and with a database thread that lags behind. Afterwards every item and every coin in the database is counted. The same with a lost connection and a deadlock at every query of a save. Takes about a minute. A new way to hand something over needs one entry: a function that sets it up, one that plays it with `step()` between any two steps.
 
 It also lets three players online be saved in turn for 20 minutes, two of them always sharing something, and stops the database for a while; and it drops their connections: whoever loses his is saved at once and keeps his turn until his character leaves. `tests/unit/exchange_test.sh bench 200 queries.sql` measures instead what an hour of saves costs with 200 players and writes the queries of the first 2 minutes to a file (docs/saves.md, "How often").
+
+## smoke_groups_test.py
+
+Every check of the smoke test is in one of its groups (`GROUPS` in `tests/smoke/smoke_test.py`), and `tests/smoke/run.sh` and both smoke jobs of the workflow know the same groups. It also spoils copies of these files in five ways and must notice each. Needs only Python: `python tests/unit/smoke_groups_test.py`.
 
 ## savepace_test.c
 

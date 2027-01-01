@@ -26,6 +26,7 @@
 #include "item_id.h"
 #include "libload.h"
 #include "econ.h"
+#include "hardcore.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -317,7 +318,7 @@ void warpbonus_driver(int in, int cn) {
                 log_char(cn, LOG_SYSTEM, 0, "You received experience.");
                 break;
             case 2:
-                if (ch[cn].saves < 3) {
+                if (!hardcore_no_save(cn) && ch[cn].saves < 3) {
                     ch[cn].saves++;
                     log_char(cn, LOG_SYSTEM, 0, "You received a save.");
                 }

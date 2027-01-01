@@ -66,6 +66,10 @@ void config_set_name(char *name, char *value) {
         config_data.class_picks = atoi(value);
         return;
     }
+    if (!strcmp(name, "hardcore")) {
+        config_data.hardcore = atoi(value);
+        return;
+    }
     fprintf(stderr, "config_set: unknown name '%s'.\n", name);
     exit(1);
 }
@@ -160,4 +164,5 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_LORD_ATTACKS"))) config_data.lord_attacks = atoi(tmp);
     if ((tmp = getenv("AS35_MIRROR_CAP"))) config_data.mirror_cap = atoi(tmp);
     if ((tmp = getenv("AS35_CLASS_PICKS"))) config_data.class_picks = atoi(tmp);
+    if ((tmp = getenv("AS35_HARDCORE"))) config_data.hardcore = atoi(tmp);
 }

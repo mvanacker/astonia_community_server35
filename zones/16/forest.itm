@@ -48,7 +48,7 @@ name="steptrap"
 sprite=0
 flag=IF_STEPACTION
 driver=10
-arg="54007200110001"   # x=84, y=114, a=17, quiet=1
+arg="5D008700110001"   # x=93, y=135, a=17, quiet=1
 ;
 
 forest_sign:

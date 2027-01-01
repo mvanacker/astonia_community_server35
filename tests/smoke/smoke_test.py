@@ -115,6 +115,57 @@ def worn_items():
     logout(watcher)
 
 
+def earrings():
+    """Earrings took the place of capes (src/earrings.c, docs/earrings.md): a
+    worn cape in a save of before is a pair of earrings at the next login."""
+    EARRINGS, SPRITE, V_ARMOR = 2, 10335, 7  # server.h, earrings.h
+    armor = lambda: g.totals.get(V_ARMOR, 0)  # with gear; values has only what was bought
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    if g.citem:  # worn_items() leaves its breastplate on the cursor
+        g.swap(free_slot(g))
+        g.pump(0.5)
+    bare = armor()
+    g.say("/create copper_earrings")
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.swap(EARRINGS)
+    check(g.wait_for(lambda: g.items.get(EARRINGS, (0,))[0] == SPRITE and armor() > bare, 5), "earrings go where the cloak was (%r, armor %r to %r)" % (g.items.get(EARRINGS), bare, armor()))
+    worn = armor()
+    logout(g)
+
+    if os.environ.get("SMOKE_DB_CMD"):
+        end = time.time() + 20
+        while db_value("select current_area from chars where name='Godtest'") != "0" and time.time() < end:
+            time.sleep(0.5)
+        data = bytes.fromhex(db_value("select hex(item) from chars where name='Godtest'"))
+        if data[:4] == struct.pack("<I", 0x84736251):  # compressed by the server
+            data = zlib.decompressobj().decompress(data[12:])
+        size, new, old = 252, (b"Earrings", b"A pair of copper earrings."), (b"Cape", b"A blue cape.")  # SAVE_ITEM_SIZE
+        item = next((data[n:n + size] for n in range(0, len(data), size) if data[n + 8:n + 17] == new[0] + b"\0"), b"")
+        sprites = [struct.pack("<i", n) for n in (SPRITE, 50125)]
+        check(item.count(sprites[0]) == 1 and item[48:].startswith(new[1] + b"\0"), "the save has the earrings")
+        if item:
+            cape = item[:8] + old[0].ljust(40, b"\0") + old[1].ljust(80, b"\0") + item[128:].replace(*sprites)
+            data = data.replace(item, cape)
+            z = zlib.compressobj(1)
+            packed = z.compress(data) + z.flush(zlib.Z_SYNC_FLUSH)
+            blob = struct.pack("<III", 0x84736251, len(data), len(packed)) + packed
+            db_value("update chars set save_version=4, item=X'%s' where name='Godtest'" % blob.hex())
+
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    check(g.items.get(EARRINGS, (0,))[0] == SPRITE and armor() == worn, "the cape of an old save is a worn pair of earrings, with its armor (%r, armor %r)" % (g.items.get(EARRINGS), armor()))
+    n = len(g.text)
+    g.look_inv(EARRINGS)
+    check(g.wait_for(lambda: any("A pair of copper earrings." in t for t in g.text[n:]), 5), "and is called that (%r)" % g.text[n:])
+    g.swap(EARRINGS)
+    g.wait_for(lambda: g.citem is not None, 5)
+    check(EARRINGS not in g.items and drop_beside(g), "they come off again")  # not the bin: recovery() counts what is in it
+    logout(g)
+
+
 def old_mission(name, points, level, total, left):
     """Give a logged-out character the save of a 3.5 server: a Second Lieutenant's
     military record with a running mission (save version 1, src/save.c)."""
@@ -726,7 +777,7 @@ def looting(g):
         check(g.wait_for(lambda: said("Tooth", n) and len(g.items) > len(bag), 5), "auto looting picks the tooth up (%r)" % g.text[n:])
         check(g.loot_answers(3), "and says from where (%r)" % g.loot_answers(3))
     next_body(g, near, fight, switches)
-    g.say("/goto 126 179 1")  # away from the bodies, whatever became of the fight; main() looks for this switch in Aston
+    g.say("/goto 126 179 1")  # away from the bodies, whatever became of the fight; fight_and_loot() looks for this switch in Aston
     g.wait_for(lambda: abs(g.x - 126) + abs(g.y - 179) <= 4, 10)
     switches(ac.LOOT_AUTO)
     g.say("/immortal")
@@ -1396,7 +1447,7 @@ def parties():
 
     # a kill: Fighttest fights, Healtest stands beside, Oldtest is far away.
     # By day (at night one sees too little), and again if the Wolf walked off
-    god.say("/dlight 255")  # daylight(0) in main() ends it
+    god.say("/dlight 255")  # by_the_clock() ends it
     for skill, value in (("Attack", 25), ("Sword", 25), ("Parry", 25)):
         god.say("/setskill Fighttest %s %d" % (skill, value))
         until(lambda: False, 0.3)
@@ -1586,9 +1637,17 @@ def mission_lord():
 
     exp = g.exp
     end = time.time() + 180
+    life, changed = None, time.time()
     while not heard("You have slain the demon lord") and time.time() < end:
         if lord():
-            g.attack(lord()["cn"])
+            if lord()["health"] != life:
+                life, changed = lord()["health"], time.time()
+            elif time.time() > changed + 10:  # lord_is_big() may have left him in a cell from which they see but never reach each other
+                g.say("/goto %d %d 4" % (lord()["x"], lord()["y"]))
+                g.pump(1)
+                changed = time.time()
+            if lord():
+                g.attack(lord()["cn"])
         g.wait_for(lambda: heard("You have slain the demon lord"), 3)
     require(heard("You have slain the demon lord"), "the lord is slain (got %r)" % g.text[-5:])
     bodies = lambda: [t for y in range(g.y - 20, g.y + 21) for x in range(g.x - 20, g.x + 21) for t in [g.tile(x, y)] if t and t["isprite"] // 1000 == 809]
@@ -2342,10 +2401,10 @@ def dense_pents():
         g.say("/pents " + name)
         return g.wait_for(lambda: any("Pentagrams here are %s" % name in t for t in g.text), 5)
 
-    def hunt(seconds):
+    def hunt(seconds, enough=lambda: False):
         """Goes from pentagram to pentagram, uses it and slays whoever is near. The most demons in view at once."""
         end, n, most = time.time() + seconds, 0, 0
-        while time.time() < end:
+        while time.time() < end and not enough():
             x, y = spots[n % len(spots)]
             n += 1
             visit(x, y)
@@ -2391,6 +2450,8 @@ def dense_pents():
         g.send_ext(ac.EXT_CL_KINDS, b"\x01")
         exp = g.exp
         hunt(45)
+        if g.exp == exp:  # a 3.5 demon takes about 20 seconds: usually two in this time, now and then none
+            hunt(180, lambda: g.exp > exp)
         check(g.exp > exp, "slays 3.5's demons after the switch (%d exp)" % (g.exp - exp))
         # demons follow him for 20 tiles, from a dozen pentagrams: count away from where the hunt ended, and not next door each time
         quiet, seen, groups = [(g.x, g.y)], [], set()
@@ -2518,10 +2579,12 @@ def pulse():
 def lose_connection():
     """Somebody whose connection drops away from a blue square stays in the
     game for 5 minutes. He is saved at once, and then in turn like everybody
-    (backup_players(), docs/saves.md). Returns what come_back() needs, which
+    (backup_players(), docs/saves.md). Keeps what come_back() needs, which
     looks at the rest a few minutes and tests later."""
+    global gone
+    gone = None
     if not (os.environ.get("SMOKE_LOG_CMD") and os.environ.get("SMOKE_DB_CMD")):
-        return None
+        return
     saved = lambda: db_value("select md5(concat(chr,item,ppd)) from chars where name='Othertest'")
     c = ac.Client(HOST, "Othertest", PASSWORD, log=log)
     c.connect(timeout=30)
@@ -2539,10 +2602,10 @@ def lose_connection():
         time.sleep(0.5)
     check(saved() != before, "whoever loses his connection is saved at once (%.1f s)" % (time.time() - dropped))
     check(db_value("select current_area from chars where name='Othertest'") == "1", "and is still in the game")
-    return dropped, at
+    gone = dropped, at
 
 
-def come_back(gone):
+def come_back():
     if not gone:
         return
     dropped, at = gone
@@ -2618,6 +2681,74 @@ def death():
         check(told and float(told[-1]["mins"]) > 0 and int(told[-1]["lvl"]) >= 10, "with his level and the minutes it costs him")
     g.say("/goto 128 179 1")
     g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)
+    logout(g)
+
+
+def hardcore():
+    """Hardcore characters (src/hardcore.h, docs/hardcore.md), which are off
+    unless switched on: a new character chooses it, answers twice, is still
+    one after a new login, and a death at level 50 costs him 500,000 exp."""
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    def ask(c, words, answer, what):
+        c.text.clear()
+        c.say(words)
+        return check(c.wait_for(lambda: any(answer in t for t in c.text), 5), "%s (%r)" % (what, c.text[-3:]))
+
+    g = enter("Godtest")
+    g.say("/goto 128 179 1")
+    g.wait_for(lambda: g.login_done and (g.x, g.y) == (128, 179), 30)
+    g.pump(1.0)
+    ask(g, "/hardcore switch", "Hardcore characters are off in area 1", "nobody is hardcore unless the server says so")
+    ask(g, "/hardcore switch on", "Hardcore characters are on in area 1", "a god switches it on in Cameron")  # AS35_HARDCORE sets all areas
+
+    h = enter("Hardtest")
+    check(h.wait_for(lambda: any("New characters may choose it" in t for t in h.text), 5), "a new character hears of it")
+    ask(h, "/hardcore join", "/hardcore yes", "is asked once")
+    ask(h, "/hardcore yes", "/hardcore sure", "and twice")
+    ask(h, "/hardcore sure", "Thou art a hardcore character now", "becomes hardcore")
+    logout(h)
+    h = enter("Hardtest")
+    ask(h, "/hardcore", "Thou art a hardcore character", "is still one after a new login")
+    ask(g, "/who", "Hardtest (W1, hardcore)", "others see it in /who")
+
+    ask(g, "/exp Hardtest 6250000", "Gave Hardtest", "level 50 for him")
+    check(h.wait_for(lambda: h.exp >= 6250000 and any("get no saves" in t for t in h.text), 10), "new levels bring no saves (exp %s)" % h.exp)
+    invisible(g, True)
+    had, end, refused = h.exp, time.time() + 90, False
+    died = lambda: any("Thou died" in t for t in h.text)
+    while not died() and time.time() < end:
+        g.say("/goto 151 60")  # the Mad Knights
+        g.pump(1.0)
+        g.say("/summon Hardtest")
+        if not refused:
+            h.say("/hardcore leave")
+            refused = h.wait_for(lambda: any("blue square" in t for t in h.text), 3)
+        stay = time.time() + 20
+        while not died() and time.time() < stay:
+            g.pump(0.1)
+            had = max(had, h.exp)  # he may slay somebody first
+            h.pump(0.1)
+    if check(died(), "dies among the Mad Knights (%r)" % h.text[-3:]):
+        check(h.wait_for(lambda: h.exp == had - 500000, 10), "which costs 25 times as much as usual (%d -> %d)" % (had, h.exp))
+    check(refused and not any("/hardcore yes" in t for t in h.text), "can't leave hardcore among them, and is told where he can")
+    h.text.clear()
+    end, calm = time.time() + 30, False
+    while not calm and time.time() < end:  # the fight is over a few seconds after the last blow
+        h.say("/hardcore leave")
+        calm = h.wait_for(lambda: any("/hardcore yes" in t for t in h.text), 2)
+    check(calm, "on the blue square where he wakes he can, once the fight is over (%r)" % h.text[-3:])
+    ask(h, "/hardcore yes", "/hardcore sure", "asked twice again")
+    ask(h, "/hardcore sure", "Thou art a normal character now", "leaves for good")
+    logout(h)
+    invisible(g, False)
+    ask(g, "/hardcore switch off", "Hardcore characters are off in area 1", "switched off again")
+    g.say("/goto 126 179")
+    g.wait_for(lambda: (g.x, g.y) == (126, 179), 10)
     logout(g)
 
 
@@ -2710,6 +2841,7 @@ def open_borders():
             (3, (196, 88), (194, 85, 197, 85), 3, (196, 85), 15, (251, 253, 254, 253), 4, (57, 168)),
             (15, (184, 9), (184, 4, 185, 4), 3, (184, 4), 16, (247, 254, 248, 254), 4, (63, 250)),
             (17, (5, 124), (1, 123, 1, 125), 1, (1, 124), 19, (253, 251, 253, 253), 2, (252, 128)),
+            (17, (94, 133), (83, 139, 103, 139), 4, (92, 139), 16, (110, 1, 130, 1), 3, (27, -138)),
             (10, (222, 70), (218, 63, 218, 69), 1, (218, 66), 11, (240, 236, 240, 242), 2, (22, 173))):
         if here == 10:  # an ice demon there may hold him beside the border for as long as he likes ("You cannot escape!")
             g.say("/invisible")
@@ -2860,6 +2992,8 @@ def crash():
     """Exchanges and a crash (src/exchange.c, docs/saves.md): the god gives
     Fighttest gold and a sword and logs out, then the area server is killed
     on the spot. Nothing may be there twice or be gone after it is back."""
+    if not os.environ.get("SMOKE_SERVER_CMD"):
+        return
     names = ("Godtest", "Fighttest")
 
     def enter(name, wait=30):
@@ -2961,9 +3095,9 @@ def crash():
         logout(c)
 
 
-def main():
-    print("Astonia smoke test against %s as %s" % (HOST, NAME))
-
+def basics():
+    """A new character logs in, walks, drops a thing and has everything saved;
+    who may not log in is refused; the grave keeper."""
     # 1. Log in
     c = login()
     require(c.login_done, "login completes (SV_LOGINDONE)")
@@ -3100,7 +3234,10 @@ def main():
         c.pump(2.0)
         c.close()
 
-    # ----- the map, a mid-game area change and Maren (cheap respec) -----
+
+def fight_and_loot():
+    """The map, raising a skill, item impact, the Wolf, looting, a mid-game
+    area change, Maren (cheap respec) and a /goto into a wall."""
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
     g.pump(1.5)
@@ -3165,7 +3302,7 @@ def main():
     # a fight runs the hit rolls (fair randomness bags, src/luck.c); the
     # village is a peace zone, so go to the Wolf in the woods, by day: at
     # night one doesn't see far enough to find the animals
-    g.say("/dlight 255")  # until daylight(0) at the end
+    g.say("/dlight 255")  # until by_the_clock()
     g.say("/goto Wolf")
     g.pump(2.0)
     wolves = [c for c in g.characters() if c["name"] == "Wolf" and max(abs(c["x"] - g.x), abs(c["y"] - g.y)) <= 3]
@@ -3250,36 +3387,60 @@ def main():
     except ac.LoginRefused as e:
         check(False, "after a /goto into a wall the character logs in again (refused: %s)" % e)
 
-    missions()
-    mission_lord()
-    worn_items()
-    dialogue()
-    quest_log()
-    dialogues_elsewhere()
-    recovery()
-    binding()
-    force_weld()
-    gear_caps()
-    armory()
-    armory_window()
-    parties()
-    party_missions()
-    group_loot()
+
+def grown_up():
+    """What the group "play" leaves behind and the other groups build on:
+    Godtest with exp, gold, a trained sword arm and auto looting, and
+    Othertest as a god of level 25 (run.sh makes him a plain new player)."""
+    god, other = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Othertest")]
+    for c in clients:
+        c.connect(timeout=30)
+        c.pump(1.0)
+    god.say("/exp 200000")
+    god.say("/ggold 50")
+    for skill in ("Sword", "Attack"):
+        god.say("/setskill Godtest %s 60" % skill)
+    god.loot(0, bytes([ac.LOOT_AUTO]))
+    god.say("/god Othertest")
+    check(god.wait_for(lambda: any("Othertest" in t and "to on" in t for t in god.text), 10), "Othertest may use god commands (%r)" % god.text[-3:])
+    check(god.wait_for(lambda: god.exp >= 200000 and god.values.get(16) == 60, 5), "Godtest has exp and can fight (exp %s, Sword %s)" % (god.exp, god.values.get(16)))
+    other.pump(1.0)
+    other.say("/setlevel 25")
+    other.say("/setskill Othertest Attack 40")
+    other.pump(1.0)
+    for c in clients:
+        logout(c)
+
+
+def by_day():
     daylight(255)
-    regeneration()
-    gone = lose_connection()
-    demon_kinds()
-    preconnect()
-    border()
-    open_borders()
-    class_picks()
+
+
+def by_the_clock():
     daylight(0)
-    come_back(gone)
-    pulse()
-    dense_pents()  # late: Godtest is of a high level afterwards
-    death()
-    if os.environ.get("SMOKE_SERVER_CMD"):
-        crash()  # last: it takes an area server down
+
+
+# Every check is in one of these groups, in this order; CI plays each on a server of its own, run.sh alone plays all of them on one.
+# A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
+# tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
+GROUPS = {
+    "play": (basics, fight_and_loot, missions, mission_lord, worn_items, earrings, dialogue, quest_log, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
+    # lose_connection() a few minutes before come_back()
+    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
+    # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
+    "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
+}
+
+
+def main(names):
+    print("Astonia smoke test against %s as %s: %s" % (HOST, NAME, ", ".join(names)))
+    for name in names:
+        for step in GROUPS[name]:
+            if step is grown_up and "play" in names:
+                continue
+            started = time.time()
+            step()
+            print("    %s: %s took %d s" % (name, step.__name__, time.time() - started))
 
     print()
     if failures:
@@ -3290,7 +3451,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        main(os.environ.get("SMOKE_GROUPS", " ".join(GROUPS)).split())
     except (ac.ProtocolError, ac.LoginRefused, TimeoutError, OSError) as e:
         print("FAIL %s: %s" % (type(e).__name__, e))
         sys.exit(1)

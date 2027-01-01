@@ -341,7 +341,7 @@
 #define IDR_LAB3_PLANT 193 // lab3: plant (and berry) driver
 #define IDR_LAB2_REGENERATE 194 // lab2: graves throwing out enemies
 #define IDR_LAB2_STEPACTION 195 // lab2: water, dish and altar driver
-#define IDR_LAB2_WATER 196 // lab2: hat, cape, boots, belt and amulet driver
+#define IDR_LAB2_WATER 196 // lab2: hat, earrings, boots, belt and amulet driver
 #define IDR_LAB2_GRAVE 197 // lab2: the regenerate spell item
 #define IDR_DEATHFIBRIN 198 // lab1: staff
 #define IDR_LABTORCH 199 // lab1: torch

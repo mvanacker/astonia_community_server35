@@ -33,6 +33,8 @@ LINES = {
     'mine.c': [f'if (!RANDOM({minerate.SILVER_ONE_IN})) {{', f'if (!RANDOM({minerate.MINER_ONE_IN})) {{', 'amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];',
                f'if (it[in].drdata[3] == {minerate.DIGS}) {{', 'ch[cn].endurance -= POWERSCALE / 4'],
     'demonkind.c': ['return blow * (250 + level * 2) / 100;', 'return max(1, percent((level * per + 99) / 100, demonkind_rule[kind].worth));', '{95, 90, 85, 80, 75, 70, 65, 60, 40, 20}', 'value[V_HP] = max(3, percent(value[V_HP], r->hp));'],
+    'hardcore.h': [f'#define HARDCORE_DEATH {e.HARDCORE_DEATH} ', f'#define HARDCORE_KILL_EXP {e.HARDCORE_KILL_EXP} ', f'#define HARDCORE_LEVEL {e.HARDCORE_LEVEL} '],
+    'hardcore.c': ['death_loss(level, INT_MAX, 0) * HARDCORE_DEATH', 'return min(loss, exp - 1);'],
     'date.c': ['#define DAYLEN (60 * 60 * 2)'],
     'combat.c': ['loss = DEATH_FACTOR * min(level, 70) * min(level, 60);'],
     'tool.c': ['return pow(level + 1, 4) - pow(level, 4);'],

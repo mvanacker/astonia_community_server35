@@ -30,6 +30,7 @@
 #include "questlog.h"
 #include "arkhata.h"
 #include "dialogue.h"
+#include "hardcore.h"
 
 #define BRANFO_EXP_BASE 10000
 #define BRAN_EXP_BASE 15000 //(gives out base*19 = 285,000 exp)
@@ -1113,7 +1114,7 @@ void spirit_brannington_driver(int cn, int ret, int lastact) {
                     quiet_say(cn, "The Branningtons owe you much great hero. I give thee Ishtar's blessings... May your journeys be full of adventure and glory, %s!", ch[co].name);
                     tmp = questlog_done(co, 44);
                     destroy_item_byID(co, IID_STAFF_HOLYRELIC);
-                    if (tmp == 1 && ch[co].saves < 3) {
+                    if (tmp == 1 && !hardcore_no_save(co) && ch[co].saves < 3) {
                         ch[co].saves++;
                         log_char(co, LOG_SYSTEM, 0, "You received one save.");
                     }

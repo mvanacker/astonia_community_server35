@@ -236,7 +236,7 @@ static int is_one_of(int in, const int *list, int cnt) {
     return 0;
 }
 
-// not one of 3.5's rings, capes, belts, amulets and boots
+// not one of 3.5's rings, earrings, belts, amulets and boots
 static int other_slot(int in) {
     return (it[in].flags & (IF_WNHEAD | IF_WNARMS | IF_WNLHAND | IF_WNRHAND | IF_WNBODY | IF_WNLEGS)) && !(it[in].flags & (IF_WNRRING | IF_WNLRING));
 }
@@ -308,7 +308,7 @@ static int pent_gear(int level) {
 }
 
 static void drops(void) {
-    static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "cape", "boots"};
+    static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "earrings", "boots"};
     static const char *const weapon[] = {"sword", "twohanded", "dagger", "staff"}, *const metal[] = {"sleeves", "leggings", "helmet", "armor"};
     static const int levels[] = {7, 9, 10, 38, 39, 66, 70, 71, 102}, sets[] = {1, 1, 1, 1, 2, 2, 2, 3, 3}, tiers[] = {1, 1, 2, 6, 6, 10, 10, 10, 10};
     char name[200];
