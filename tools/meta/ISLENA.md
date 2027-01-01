@@ -13,57 +13,60 @@
 - Values (`zones/11/palace.chr`, `create.c`): level 101, 1000 hitpoints and mana, attack and parry totals 884 and 875, Immunity 303, Lightning 303, Freeze 273, Heal 68, armor 440, weapon 821. Her demon value of 17 does nothing, since she isn't flagged as an earth demon. Her rings add nothing to Bless and Magic Shield, which she hasn't raised: she has neither, nor Fire.
 - Behaviour (`palace.c` `palace_islena`, `drvlib.c` `fight_driver_attack_enemy`): she waits until she is struck or frozen, then Freeze, Heal below half, Lightning, Warcry or a blow, by the game's own scores and dice. She is restored in full if she is struck while she has nothing to do; that hardly ever happened. Her Heals, about 15 of 34 points for her 1000 mana, count for a lot against somebody who does little damage.
 - Room: 7 by 5 tiles with one corner walled off, no way to keep away from her. Potions work (only areas 13 and 33 forbid them).
-- Potions: the big combo potion, 64 points over 8 seconds, drunk when the last one is finished. They don't stack and the empty bottles stay, so 35 is a full pack.
+- Potions: the big combo potion, 64 points over 8 seconds, drunk when the last one is finished. They don't stack. 39 and a recall fill our pack of 40; Astonia 3's pack of 80 took 79, which the tables show for comparison.
+- Lightning Balls: a mage may throw them past her, towards the tile that keeps the ball near her longest within the real walls (`fight.c` `ball_past`; `ball_test.py` runs the same throws through the code of `src/effect.c`: no difference, also with five balls and a Flash at once). In her small room that is about 9 strikes a ball instead of 4. Since 3.5 `do.c` `do_ball` refuses a ball while an enemy stands on one of the four tiles straight beside the caster; Astonia 3 had no such rule.
 - Weapons count as in 3.5 here: the Astonia 3 values are for pents only.
 - Good player: the best gear the level allows, the best brew (+18 on three skills) and a build and orders bred against her. Ordinary player: gear at 70% of the best mods, the middle one of nine to twelve usual builds, no brew.
 
 ## Results, class picks off
 
-400 fights each. The fights are so long that luck evens out: nearly every row is 0% or 100%, so what counts is how many potions it takes. "No" means a full pack isn't enough.
+200 fights each. The fights are so long that luck evens out: nearly every row is 0% or 100%, so what counts is how many potions it takes. The number is what a win takes when nothing limits it, from builds bred for 39 and for 79 potions, the better one.
 
-| Level | Warrior, good | Seyan'Du, good | Mage, good | Ordinary player, any class |
-|---|---|---|---|---|
-| 65 | no | no | no | no |
-| 70 | no (would take 63) | no (66) | no (109) | no |
-| 75 | wins, 33 potions, 8.5 minutes | no (41) | no (103) | no (123 or more) |
-| 80 | wins, 35 | no (41) | no (87) | no (89 or more) |
-| 85 | wins, 35 | wins, 34 | no (76) | no (77 or more) |
-| 90 | wins, 31 | wins, 35 | no (82) | no (77 or more) |
-| 100 | wins, 30, 7.5 minutes | wins, 35 | no (88) | no (74 or more) |
+| Level | Warrior, good | Seyan'Du, good | Mage, good | Warrior, ordinary | Seyan'Du, ordinary | Mage, ordinary |
+|---|---|---|---|---|---|---|
+| 65 | 68 | no | no | no | no | no |
+| 70 | 42 | 49 | no | no | no | no |
+| 75 | **37** | 42 | 85 | 123 | no | no |
+| 80 | **39** | **38** | 80 | 89 | 116 | no |
+| 85 | **38** | **39** | 85 | 77 | 93 | no |
+| 90 | **36** | **39** | 78 | 77 | 86 | no |
+| 100 | **35** | **38** | 76 | 74 | 83 | no |
 
+Bold: wins with the 39 our pack holds. Up to 79 would do with Astonia 3's pack. "No": not within 20 minutes either.
+
+- Class picks on, wins with 39: good warrior and, from 75, good Seyan'Du from 70; mages never (82 or more). With 79: ordinary warriors from 70 (94%) or 75, ordinary Seyan'Du from 65, good Seyan'Du from 65.
+- Balls past her make a mage's fight 10 to 20% shorter but save hardly any potions: the same builds at 90 took 78 potions without balls, 82 thrown at her, 79 past her, 78 past her with a step aside, 76 if balls were allowed beside her. In ours a ball costs 6 mana, as much as a Fireball, and that mana is missing for the shield and Heal. Builds heavy on Lightning, mana and Meditate were tried and didn't do better.
 - Without potions, or with 10, nobody wins at any level: without them the fight lasts less than a minute.
-- A second seed at 70, 75, 80 and 90 gave the same for the warrior and the mage; the Seyan'Du won 14% at 80 and all at 90.
-- Class picks on (one seed): good warriors and Seyan'Du win from 70 on, mages never; ordinary players still don't win by 100 (47 potions for a warrior).
 - From 85 on a level adds little: the raise cap is 100 and the best gear hardly grows, so she never becomes easy.
 
 What moves it most, with a full pack:
 
-- The gear and build: the good warrior at 75 wins, the ordinary one at 100 has her at 55% when the pack is empty.
+- The gear and build: the good warrior at 75 wins with 37 potions, the ordinary one at 100 has her at 51% after 39.
 - Her skills. 20 points off each (attack, parry, weapon skill, Immunity, spells) take the good warrior at 75 from 34 potions to 13.
 - Her hitpoints: 600 instead of 1000 take about 8 potions off, but don't help the ordinary player.
 - The brew decides the closer cases. Her Heal is worth about 3 potions.
-- Potions that work at once would be worse for the player here, because a pack of 35 would be gone sooner: 64 points at once gives no win for anybody, 32 points even less.
+- Potions that work at once would be worse for the player here, because the pack would be gone sooner: 64 points at once gives no win for anybody, 32 points even less.
 
 ## Astonia 3
 
-`islena3.py` is an average, kind to the player: Bless at its cap, she only strikes, no potion comes late. Potions needed (32 points, at once) by how much of the 50% mod cap (72.5% for a Seyan'Du) the items fill:
+`islena3.py` is an average, kind to the player: Bless at its cap, she only strikes, no potion comes late. One ball a second is thrown past her (9 strikes, 3 mana), and the mana of a combo potion goes into the shield, two points for one. Potions needed (32 hitpoints and 32 mana, at once; 79 fit the pack) by how much of the 50% mod cap (72.5% for a Seyan'Du) the items fill:
 
-| Level | Warrior, all of it | Warrior, 80% | Mage, all | Mage, 80% | Seyan'Du, all | Seyan'Du, 80% |
-|---|---|---|---|---|---|---|
-| 65 | 1529 | 1593 | 2521 | 2509 | 182 | 1523 |
-| 70 | 926 | 1512 | 34 | 52 | 0 | 51 |
-| 75 | 328 | 1096 | 0 | 47 | 0 | 16 |
-| 80 | 16 | 722 | 0 | 18 | 0 | 42 |
-| 85 | 0 | 294 | 0 | 7 | 0 | 0 |
-| 90 | 0 | 290 | 0 | 5 | 0 | 0 |
+| Level | Warrior 100% | 80% | Mage 100% | 80% | 60% | Seyan'Du 100% | 80% | 60% |
+|---|---|---|---|---|---|---|---|---|
+| 65 | 1529 | 1593 | 44 | 71 | 948 | 67 | 552 | 593 |
+| 70 | 926 | 1512 | 24 | 37 | 79 | 0 | 42 | 529 |
+| 75 | 328 | 1096 | 11 | 26 | 48 | 0 | 0 | 97 |
+| 80 | 16 | 722 | 0 | 20 | 45 | 0 | 31 | 92 |
+| 85 | 0 | 294 | 0 | 11 | 44 | 0 | 0 | 49 |
+| 90 | 0 | 290 | 0 | 9 | 44 | 0 | 0 | 42 |
 
-So a mage or Seyan'Du with near perfect gear could do it at 70 to 75, and at 90 it was over in under half a minute. That fits the memory of the first titles at 75 and an easy fight at 90. She had 120 hitpoints behind a shield of 286 then, with attack and parry around 936: whoever reached those totals won quickly, whoever didn't had no chance. Ours has 1000 hitpoints and lower totals, which turns it into a long fight that potions decide.
+So a mage with a full pack could do it from about 70 to 75 even with middling items, and at 90 in a minute. That fits the memory of the first titles at 75 and an easy fight at 90. Before balls and the potions' mana were counted, this sum gave a mage two to three times as many potions. She had 120 hitpoints behind a shield of 286 then. Ours has 1000 hitpoints, potions work slowly, balls cost double and aren't allowed beside her: our fight is a long one that potions decide, and the mage lost most.
 
 Not in the Astonia 3 sum: her spells, a limit on the number of good items, temporary boni. She was also once open to several people: `drvlib.h` notes the door that lets in one at a time as an addition, and "Power of Two" exists against helpers. Early titles may come from before that; the source doesn't say when it changed.
 
 ## If she should be easier
 
-Tried on builds bred against her as she is, 300 fights each, full pack:
+Tried before balls were thrown past her and with 35 potions, on builds bred against her as she is, 300 fights each:
 
 | Change | Good warrior 65 | Good warrior 75 | Ordinary warrior 75 | Ordinary warrior 90 | Ordinary Seyan'Du 90 | Good mage 90 |
 |---|---|---|---|---|---|---|
@@ -76,4 +79,4 @@ Anything that lets an ordinary player win at 90 lets the best warriors win at 65
 
 ## Unknown
 
-Real players' gear and reactions, whether ours ever gave a potion up for a better moment, and mages: the search found no good mage build against her, which doesn't prove there is none. No fight was compared with one on the server.
+Real players' gear and reactions, whether ours ever gave a potion up for a better moment, and mages: the search found no mage build that wins with 39, which doesn't prove there is none; two runs for the same level differ by up to 10 potions. No fight was compared with one on the server.

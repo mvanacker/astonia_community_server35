@@ -1,6 +1,6 @@
 """The same fight by Astonia 3's formulas (astonia_server_v3: create.c update_char, act.c sub_attack, death.c hurt,
 tool.c get_attack_skill, skill.c raise_cost), as averages and kinder to the player than the game: Bless is at its
-cap, she never casts Lightning, Freeze, Fire or Heal, each potion is drunk in time and costs none.
+cap, she never casts Lightning, Freeze, Fire or Heal, each potion (32 hp and 32 mana) is drunk in time and costs none.
 
     python islena3.py
 """
@@ -14,7 +14,7 @@ BASE = dict(weapon=('int', 'agi', 'str'), hand=('agi', 'str', 'str'), armorskill
 BASE.update({s: ('int', 'int', 'wis') for s in SPELLS}, **{s: ('int', 'agi', 'str') for s in WARRIOR if s not in ('weapon', 'armorskill')})
 LADDER = ((-146, 10), (-128, 11), (-112, 12), (-96, 13), (-80, 14), (-72, 15), (-64, 16), (-56, 17), (-48, 18), (-40, 19), (-36, 20), (-32, 22), (-28, 24), (-24, 26), (-20, 28), (-18, 30), (-16, 32), (-14, 34), (-12, 36), (-10, 38), (-8, 40),
           (-6, 42), (-4, 44), (-2, 46), (0, 48), (1, 50), (2, 52), (4, 54), (6, 56), (8, 58), (10, 60), (12, 62), (14, 64), (16, 66), (18, 68), (20, 70), (24, 72), (28, 74), (32, 76), (36, 78), (40, 80), (44, 81), (48, 82), (52, 83), (56, 84), (60, 85), (64, 86), (68, 87), (72, 89))
-POTION = 32
+STRIKES = 9  # of a ball thrown past her in her room, each 4 ticks: fight.c ball_past, mean over all pairs of places
 
 
 def chance(diff):
@@ -85,13 +85,26 @@ def player(cls, r, level, gear=1.0):
 
 
 def duel(p):
-    """(seconds he needs, hp a second he loses, potions he needs)"""
+    """(seconds he needs, hp a second he loses, potions he needs). One ball a second thrown past her, the rest of his
+    actions on fire or swings and on the shield, which takes two points for each mana"""
     pool = HER['hp'] + HER['magicshield'] + 2 * HER['mana']  # all her mana goes into the shield
-    harm = max(blow(p, HER), bolt(p['fire'], HER)) * p['rate']
-    lose = blow(HER, p) * HER['rate']
-    if harm <= 0: return 1e9, lose, 1e9
-    t = pool / harm
-    return t, lose, max(0, t * lose - p['hp'] - p['magicshield'] - 2 * p['mana'] * (p['magicshield'] > 0)) / POTION
+    lose, out, mana = blow(HER, p) * HER['rate'], (1e9, 0, 1e9), p['mana']
+    strike = 5 * max(0, 1 + (p['flash'] - HER['imm']) / 20 + p['flash'] / 100) / 12
+    ball = max(strike * 0.7, strike - HER['av'] / 20 / 120) * STRIKES * (p['flash'] > 0)
+    fire = bolt(p['fire'], HER) * (p['fire'] > 0)
+    for balls in (0, 0.5, 1):
+        for cast in (0, 1):
+            other, spend = (fire, 3) if cast else (blow(p, HER), 0)
+            free = p['rate'] - balls - (lose * 0.6 / p['magicshield'] if p['magicshield'] else 0)
+            free = min(1, free) if cast else free  # fire waits a second too
+            harm = ball * balls + other * free
+            if free < 0 or harm <= 0: continue
+            t = pool / harm
+            used, hurt = t * (3 * balls + spend * free), t * lose
+            if p['magicshield']: n = max(0, (hurt + 2 * used - p['hp'] - p['magicshield'] - 2 * mana) / 96, (used - mana) / 32)
+            else: n = max(0, (hurt - p['hp']) / 32, (used - mana) / 32)
+            out = min(out, (t, lose, n), key=lambda x: (x[2], x[0]))
+    return out
 
 
 def best(cls, level, rng, tries=4000, gear=1.0):

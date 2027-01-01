@@ -557,7 +557,8 @@ static void decide(Fight *g, int i) {
         return;
     }
     // ball 1: at him. 2: past him. 3: past him, and a step aside for it. do.c do_ball: not with an enemy beside one
-    if (f[FLASH] && p[P_BALL] && !beside && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+    // 4: past him, and beside him too, as in Astonia 3; only to compare
+    if (f[FLASH] && p[P_BALL] && (!beside || p[P_BALL] > 3) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
         int ex = e->act == WALK ? e->tox : e->x, ey = e->act == WALK ? e->toy : e->y;
         begin(g, c, BALL1, 6, 250, 1);
         c->mana -= r[R_FLASHCOST];
@@ -566,7 +567,7 @@ static void decide(Fight *g, int i) {
         stats(g, i)[S_BALL]++;
         return;
     }
-    if (f[FLASH] && p[P_BALL] > 2 && spare >= r[R_FLASHCOST]) {
+    if (f[FLASH] && p[P_BALL] == 3 && spare >= r[R_FLASHCOST]) {
         if (beside && c->ball_block <= now + 12 && sidestep(g, i, e)) return;
         if (!beside && d <= 2) goto idle; // wait for the next ball here
     }
