@@ -47,6 +47,14 @@ int lord_mark_hits(const struct lord_mark *m, int x, int y);
 // in a wall are left out. Fills m[LORD_MARKS] and returns how many.
 int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m);
 
+// Marks cross each other, but one wave hits somebody once. True if cn was not
+// hit yet at this tick, and remembers him. Start with a zeroed struct.
+#define LORD_ONCE 32
+struct lord_once {
+    int tick, cnt, cn[LORD_ONCE];
+};
+int lord_first_hit(struct lord_once *o, int tick, int cn);
+
 // Append the marks to an EXT_SV_INTENT payload, relative to its target tile:
 // count, then 8 bytes each (docs/protocol.md). Returns the bytes written.
 #define LORD_MARK_LEN 8

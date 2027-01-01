@@ -137,7 +137,7 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     for (cn = getfirst_char(); cn && cnt < PARTY_MAX; cn = getnext_char(cn)) {
         if (cn == co || !(e = entry(cn)) || e->party != ID) continue;
         if ((ch[cn].flags & CF_DEAD) || !ch[cn].player || ch[cn].driver == CDR_LOSTCON) continue;
-        if (char_dist(co, cn) > KILLSHARE_RANGE) continue;
+        if (!killshare_party_near(co, cn)) continue;
         if (ticker - e->helped > PARTY_HELP_SECONDS * TICKS) {
             if (!e->told) log_char(cn, LOG_SYSTEM, 0, "You get no share of your party's kills, for you haven't helped for %d minutes. A blow, a spell against an enemy or a heal for a member will do.", PARTY_HELP_SECONDS / 60);
             e->told = 1;

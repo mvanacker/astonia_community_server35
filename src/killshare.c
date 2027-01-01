@@ -10,6 +10,7 @@
 #include "drdata.h"
 #include "death.h"
 #include "tool.h"
+#include "los.h"
 #include "drvlib.h"
 #include "party.h"
 #include "killshare.h"
@@ -49,13 +50,25 @@ void killshare_record(int victim, int attacker, int dam) {
     ks->hit[slot].tick = ticker;
 }
 
+// Every rule for members who did no or little damage asks this (party_near()):
+// exp, loot, quests, turns of missions, and whether somebody hears that he
+// hasn't helped. Without the line of sight somebody could wait safely behind a
+// wall, or six could hunt in six rooms and share.
+int killshare_party_near(int victim, int cn) {
+    int dist = char_dist(victim, cn);
+
+    if (dist <= KILLSHARE_RANGE) return 1;
+    if (dist > KILLSHARE_PARTY_RANGE) return 0;
+    return los_can_see(cn, ch[cn].x, ch[cn].y, ch[victim].x, ch[victim].y, DISTMAX) != 0;
+}
+
 static int still_here(int victim, struct killshare_hit *h) {
     int cn = h->cn;
 
     if (!cn || !ch[cn].flags || ch[cn].serial != h->serial) return 0;
     if (!(ch[cn].flags & CF_PLAYER) || (ch[cn].flags & CF_DEAD)) return 0;
     if (ticker - h->tick > KILLSHARE_MEMORY) return 0;
-    if (char_dist(victim, cn) > KILLSHARE_RANGE) return 0;
+    if (char_dist(victim, cn) > (party_id(cn) ? KILLSHARE_PARTY_RANGE : KILLSHARE_RANGE)) return 0; // he struck it, so he needn't see it now
 
     return 1;
 }

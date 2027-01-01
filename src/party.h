@@ -107,8 +107,8 @@ int party_encode_invite(unsigned char *buf, int cID, int seconds, const char *na
 int party_id(int cn); // the party player cn is in, 0: none
 
 // Which members of a party are near character co (a kill), take part and may
-// share in it: online in this area, alive, connected, has helped lately, within
-// KILLSHARE_RANGE. Fills who[] with character numbers, returns how many.
+// share in it: online in this area, alive, connected, has helped lately, near
+// by killshare_party_near(). Fills who[] with character numbers, returns how many.
 int party_near(int ID, int co, int who[PARTY_MAX]);
 
 // Player cn struck at co, hit or miss, cast something at him or healed him.
