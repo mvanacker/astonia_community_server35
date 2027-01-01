@@ -60,7 +60,7 @@ What moves it most, with a full pack:
 | 85 | 0 | 294 | 0 | 11 | 44 | 0 | 0 | 49 |
 | 90 | 0 | 290 | 0 | 9 | 44 | 0 | 0 | 42 |
 
-So a mage with a full pack could do it from about 70 to 75 even with middling items, and at 90 in a minute. That fits the memory of the first titles at 75 and an easy fight at 90. Before balls and the potions' mana were counted, this sum gave a mage two to three times as many potions. She had 120 hitpoints behind a shield of 286 then. Ours has 1000 hitpoints, potions work slowly, balls cost double and aren't allowed beside her: our fight is a long one that potions decide, and the mage lost most.
+So a mage with a full pack could do it from about 70 to 75 even with middling items, and at 90 in a minute. That fits the memory of the first titles at 75 and an easy fight at 90. Without balls and without the mana that spells cost and potions bring, the sum gave about the same from 70 on (47 potions at 75 with 80%), but put a mage at 65 out of reach (2500). She had 120 hitpoints behind a shield of 286 then. Ours has 1000 hitpoints, potions work slowly, balls cost double and aren't allowed beside her: our fight is a long one that potions decide, and the mage lost most.
 
 Not in the Astonia 3 sum: her spells, a limit on the number of good items, temporary boni. She was also once open to several people: `drvlib.h` notes the door that lets in one at a time as an addition, and "Power of Two" exists against helpers. Early titles may come from before that; the source doesn't say when it changed.
 
