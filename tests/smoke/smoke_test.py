@@ -473,7 +473,7 @@ def missions():
     def group_of_three():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
-        for x, y in ((175, 69), (132, 77), (132, 113)):  # no other pentagram within 7 tiles
+        for x, y in ((175, 69), (132, 77), (132, 113)) * 2:  # no other pentagram within 7 tiles, and whoever walks by has gone the second time
             goto(x, y, 4)
             g.send_ext(ac.EXT_CL_KINDS, b"\x01")
             g.pump(0.3)
@@ -2768,7 +2768,7 @@ def pulse():
     check(m.values.get(V_PULSE) == 1, "gets it at the next login (%r)" % m.values.get(V_PULSE))
 
     # his first exp gives him the level these are worth, and the level 39 demons run from whoever is more than 13 levels above them
-    for skill, value in (("Mana", 100), ("Wisdom", 60), ("Intuition", 60), ("Lightning", 45), ("Pulse", 90)):
+    for skill, value in (("Mana", 85), ("Wisdom", 45), ("Intuition", 50), ("Lightning", 45), ("Pulse", 110)):
         m.say("/setskill Pulsetest %s %d" % (skill, value))
         m.pump(0.1)
     m.say("/heal")
@@ -2781,7 +2781,7 @@ def pulse():
     m.text.clear()
     m.self_spell(ac.CL_PULSE)
     check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5) and m.mana >= full, "Pulse is refused in Cameron and costs nothing (mana %s of %s)" % (m.mana, full))
-    check(m.wait_for(lambda: m.mana >= 90, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
+    check(m.wait_for(lambda: m.mana >= 75, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
     m.say("/immortal")
     m.wait_for(lambda: told("Immortal is"), 5)
     if told("Immortal is off"):
@@ -2810,7 +2810,7 @@ def pulse():
             if not near:
                 break
             weak = [c for c in demons(2) if c["health"] <= 70]
-            if weak and m.mana and m.mana > 14:  # it costs 13.75
+            if weak and m.mana and m.mana > 16:  # it costs 16
                 before, m.effects[:] = m.mana, []
                 m.self_spell(ac.CL_PULSE)
                 m.wait_for(lambda: 21 in m.effects, 2)
