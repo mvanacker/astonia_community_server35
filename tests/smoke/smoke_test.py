@@ -2179,7 +2179,7 @@ def dialogues_elsewhere():
     g.connect(timeout=30)
     g.pump(1.0)
 
-    slot = next(n for n in range(30, 110) if n not in g.items)
+    slot = next(n for n in range(30, 70) if n not in g.items)
     held = g.citem is not None
     if held:  # left over from the tests before: the papers need his hand
         g.swap(slot)
@@ -3527,6 +3527,51 @@ def by_day():
     daylight(255)
 
 
+def no_limit():
+    """Without the limit on skills and items (src/nolimit.h, docs/skill-limit.md),
+    which is off unless switched on: the client is told, and magic stones have
+    a strength only and go into an orb all at once."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and (g.x, g.y) == (126, 179), 30)
+    g.pump(1.0)
+    limits = lambda: [struct.unpack_from("<HH", p) for sub, p in g.ext if sub == ac.EXT_SV_LIMITS]
+    check(limits() and limits()[-1] == (100, 20), "the client is told that skills end at 100 and items at +20 (%r)" % limits())
+
+    def pack(what):
+        g.say("/create " + what)
+        g.wait_for(lambda: g.citem is not None, 5)
+        slot = next(n for n in range(30, 70) if n not in g.items)
+        g.swap(slot)
+        g.wait_for(lambda: g.citem is None and slot in g.items, 5)
+        return slot
+
+    def after(act, answer, what):
+        g.text.clear()
+        act()
+        return check(g.wait_for(lambda: any(answer in t for t in g.text), 5), "%s (%r)" % (what, g.text[-4:]))
+
+    if g.citem is not None:
+        g.junk()
+        g.wait_for(lambda: g.citem is None, 5)
+    after(lambda: g.say("/nolimit on"), "no limit in area 1", "a god switches the limits off in Cameron")  # AS35_NO_SKILL_LIMIT does in all areas
+    check(g.wait_for(lambda: limits()[-1] == (0, 0), 5), "and the client hears of it (%r)" % limits())
+    orb, earth, ice = pack("orb1000"), pack("alc_stone1"), pack("alc_stone3")
+    after(lambda: g.look_inv(ice), "Strength: 500", "an ice stone has 500 strength")
+    check(not any("Complexity" in t for t in g.text), "and nothing else")
+    after(lambda: g.use_inv(orb), "magic stones in your backpack", "the orb used with an empty hand asks")
+    check(earth in g.items and ice in g.items, "and takes nothing yet")
+    after(lambda: g.use_inv(orb), "New Strength", "used again it takes them all")
+    check(g.wait_for(lambda: earth not in g.items and ice not in g.items, 5), "and they are gone")
+    g.swap(orb)
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.junk()
+    after(lambda: g.say("/nolimit off"), "limits in area 1", "switched back")
+    check(g.wait_for(lambda: limits()[-1] == (100, 20), 5), "which the client hears, too")
+    logout(g)
+
+
 def by_the_clock():
     daylight(0)
 
@@ -3537,7 +3582,7 @@ def by_the_clock():
 GROUPS = {
     "play": (basics, fight_and_loot, missions, mission_lord, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
     # lose_connection() a few minutes before come_back()
-    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
+    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, no_limit, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
     "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
 }

@@ -29,6 +29,23 @@ int item_level_of(int plus) {
     return nolimit_on ? (plus - 1) * 10 / 3 : 76;
 }
 
+int stone_strength(int kind, int level) {
+    static const struct {
+        int kind, strength, first; // first: level of the weakest demons who have it (zones/*/*pents.chr)
+    } stone[] = {
+        {0x17, 100, 7}, // earth
+        {0x15, 250, 39}, // fire
+        {0x16, 500, 71}, // ice
+        {0x18, 1000, 103}, // hell
+    };
+    int n;
+
+    for (n = 0; n < 4; n++)
+        if (stone[n].kind == kind) return stone[n].strength * (100 + STONE_STEP * max(0, level - stone[n].first)) / 100;
+
+    return 0;
+}
+
 static int difference(int a, int b, int scale) {
     int both = a + b, diff = a - b;
 

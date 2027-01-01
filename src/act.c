@@ -1657,7 +1657,7 @@ void hurt_item(int in, int cn, int divi) {
 
     if (!it[in].complexity) return;
 
-    dam = it[in].complexity / 250000.0 / divi;
+    dam = item_full(it + in) / 250000.0 / divi;
 
     pv = 0.5 - clan_preservation_bonus(cn) / 100.0;
     dam = dam * pv;

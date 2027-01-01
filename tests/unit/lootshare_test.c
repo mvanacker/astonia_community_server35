@@ -129,6 +129,10 @@ void free_item(int in) {
 const struct item *item_template(int tmp) { return template + tmp; }
 void char_loot_table(int tmp, struct loot_table *t) { *t = table; }
 int create_item(char *name) { return create_item_nr(strncmp(name, "alc_stone", 9) ? T_BODY : T_STONE); }
+int item_full(const struct item *in) { return in->complexity; }
+void stone_from(int in, int level) {
+    (void)in, (void)level;
+}
 int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_GEAR); }
 int create_special_potion(int strength) { return create_item_nr(T_SPECIAL); }
 int demonkind_score(int cn, int score, int killer) { return score; }

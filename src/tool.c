@@ -59,7 +59,7 @@
 #include "special_item.h"
 #include "hardcore.h"
 
-int _get_complexity_cost(struct item *in);
+int _get_complexity_cost(const struct item *in);
 
 // compare the ending of two strings
 int endcmp(char *a, char *b) {
@@ -760,7 +760,7 @@ int look_item(int cn, struct item *in, int slot) {
     if (in->description[0]) log_char(cn, LOG_SYSTEM, 0, "%s", in->description);
     if (in->ID == IID_HARDKILL) log_char(cn, LOG_SYSTEM, 0, "This is a level %d holy weapon.", in->drdata[37]);
 
-    if (in->complexity > 0) effectivity = (double)in->quality / in->complexity;
+    if (in->complexity > 0) effectivity = (double)in->quality / item_full(in);
     else effectivity = 1.0;
 
     for (n = 0; n < MAXMOD; n++) {
@@ -834,7 +834,10 @@ int look_item(int cn, struct item *in, int slot) {
                  ((*(unsigned short *)(in->drdata + 5)) * 2) / 60 / 60, (((*(unsigned short *)(in->drdata + 5)) * 2) / 60) % 60, ((*(unsigned short *)(in->drdata + 5)) * 2) % 60);
     }
 
-    if (in->complexity) {
+    if (in->complexity && nolimit_on) {
+        if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) log_char(cn, LOG_SYSTEM, 0, "\260c5Strength: %s", bignumber(in->quality));
+        else log_char(cn, LOG_SYSTEM, 0, "\260c5Condition: %.0f%%", min(120.0, effectivity * 100.0));
+    } else if (in->complexity) {
         if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) {
             log_char(cn, LOG_SYSTEM, 0, "\260c5Magical Structure:");
             log_char(cn, LOG_SYSTEM, 0, "Strength: %s, Complexity: %s, (Quality: %.0f%%)", bignumber(in->quality), bignumber(in->complexity), in->quality * 100.0 / in->complexity);
@@ -1944,7 +1947,7 @@ int count_enhancements(int in) {
     return cnt;
 }
 
-int _get_complexity_cost(struct item *in) {
+int _get_complexity_cost(const struct item *in) {
     int m, v, cost, cnt = 0;
 
     for (m = cost = 0; m < MAXMOD; m++) {
@@ -1979,6 +1982,38 @@ int get_complexity_cost(int in) {
     return _get_complexity_cost(it + in);
 }
 
+// Things from before the switch keep what they have, and the reading that is
+// better for the owner counts. complexity stays in the item out of sight for
+// welds, which make more of less strength (gearrule.c).
+int item_full(const struct item *in) {
+    int cost;
+
+    if (!nolimit_on || in->complexity <= 0) return in->complexity;
+    if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) cost = in->quality;
+    else cost = _get_complexity_cost(in);
+
+    return cost > 0 ? min(in->complexity, cost) : in->complexity;
+}
+
+void stone_from(int in, int level) {
+    int strength;
+
+    if (!nolimit_on || it[in].ID != IID_ALCHEMY_INGREDIENT || !(strength = stone_strength(it[in].drdata[0], level))) return;
+    it[in].quality = it[in].complexity = strength;
+}
+
+// A stone or an orb from before the switch. Doing it twice changes nothing.
+static void strength_convert(int in) {
+    int best = max(it[in].quality, it[in].complexity);
+
+    if (!nolimit_on) return;
+    if (it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0)) it[in].quality = it[in].complexity = max(best, stone_strength(it[in].drdata[0], 0));
+    else if (it[in].driver == IDR_ENCHANTITEM && it[in].quality < best) {
+        it[in].quality = best;
+        it[in].value = it[in].quality * 10;
+    }
+}
+
 int calculate_complexity(int in) {
     int cost;
 
@@ -1995,6 +2030,7 @@ int calculate_complexity(int in) {
 // changes nothing.
 void update_fix_item(int in, int cn) {
     earrings_convert(it + in);
+    strength_convert(in);
 
     // two kinds of key parts had the ID of another quest's item
     if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;

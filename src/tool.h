@@ -129,6 +129,8 @@ int count_enhancements(int in);
 int calculate_complexity(int in);
 double round(double);
 char *bignumber(int val);
+int item_full(const struct item *in); // the strength that is 100% for a stone, orb or item
+void stone_from(int in, int level); // a stone a demon of this level had
 void item_requirements(struct item *in); // level and class it needs, from its stats
 int get_complexity_cost(int in);
 int set_item_name(int in);

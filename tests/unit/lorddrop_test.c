@@ -74,6 +74,10 @@ void *get_data(int cn, int ID, int size) {
     return set_data(cn, ID, size);
 }
 
+void stone_from(int in, int level) {
+    (void)in, (void)level;
+}
+
 int create_item(char *name) {
     int in = ++items;
 

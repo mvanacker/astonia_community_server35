@@ -24,6 +24,7 @@
 #include "create.h"
 #include "drvlib.h"
 #include "player.h"
+#include "nolimit.h"
 #include "clan.h"
 #include "lookup.h"
 #include "command.h"
@@ -922,8 +923,8 @@ int sort_cmp(const void *a, const void *b) {
         it[*(int *)(b)].ID == IID_ALCHEMY_INGREDIENT &&
         it[*(int *)(a)].complexity > 0 &&
         it[*(int *)(b)].complexity > 0) {
-        qual_a = it[*(int *)(a)].quality * 100 / it[*(int *)(a)].complexity;
-        qual_b = it[*(int *)(b)].quality * 100 / it[*(int *)(b)].complexity;
+        qual_a = it[*(int *)(a)].quality * 100 / item_full(it + *(int *)(a));
+        qual_b = it[*(int *)(b)].quality * 100 / item_full(it + *(int *)(b));
 
         if (qual_b < qual_a) return -1;
         if (qual_b > qual_a) return 1;
@@ -2296,6 +2297,17 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
 
     // the switch for the demon lords' marked attacks, for this area until the server restarts
+    if ((len = cmdcmp(ptr, "nolimit", 7)) && (ch[cn].flags & CF_GOD)) {
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+
+        if (!strncasecmp(ptr, "on", 2)) nolimit_on = 1;
+        else if (!strncasecmp(ptr, "off", 3)) nolimit_on = 0;
+        player_limits();
+        log_char(cn, LOG_SYSTEM, 0, "Skills and items have %s in area %d. Change with /nolimit on or /nolimit off.", nolimit_on ? "no limit" : "limits", areaID);
+        return 1;
+    }
+
     if ((len = cmdcmp(ptr, "lords", 5)) && (ch[cn].flags & CF_GOD)) {
         ptr += len;
         while (isspace(*ptr)) ptr++;

@@ -82,10 +82,24 @@ static void differences(void) {
     expect("nothing overflows", 0, skill_difference(30000, 0), 500);
 }
 
+static void stones(void) {
+    expect("earth", 7, stone_strength(0x17, 7), 100);
+    expect("earth of 38", 38, stone_strength(0x17, 38), 131);
+    expect("fire", 39, stone_strength(0x15, 39), 250);
+    expect("fire of 70", 70, stone_strength(0x15, 70), 327);
+    expect("ice", 71, stone_strength(0x16, 71), 500);
+    expect("ice of 102", 102, stone_strength(0x16, 102), 655);
+    expect("hell", 103, stone_strength(0x18, 103), 1000);
+    expect("hell of 118", 118, stone_strength(0x18, 118), 1150);
+    expect("no demon", 0, stone_strength(0x18, 0), 1000);
+    expect("no stone", 50, stone_strength(0x14, 50), 0);
+}
+
 int main(void) {
     raising();
     items();
     differences();
+    stones();
     printf("nolimit: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;
 }

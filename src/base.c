@@ -2226,6 +2226,54 @@ void food_driver(int in, int cn) {
     destroy_item(in);
 }
 
+#define ORB_ASK 30 // seconds to use the orb again
+
+static int is_stone(int in) {
+    return it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0);
+}
+
+// The orb used with an empty hand: every magic stone of the backpack goes in.
+// The first time only says what would happen, some want to brew with them.
+static void orb_all_stones(int in, int cn) {
+    static struct {
+        int cn, serial, item_serial, cnt, time;
+    } asked[MAXPLAYER];
+    double more = (1.0 + get_support_prof(cn, P_ENHANCER) / 100.0) * (1.0 + clan_enhance_bonus(cn) / 100.0);
+    int n, in2, cnt = 0, add = 0, nr = ch[cn].player;
+
+    if (nr < 1 || nr >= MAXPLAYER) return;
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (!(in2 = ch[cn].item[n]) || !is_stone(in2)) continue;
+        add += it[in2].quality * more;
+        cnt++;
+    }
+    if (!cnt) {
+        log_char(cn, LOG_SYSTEM, 0, "Use another item on the orb, or carry magic stones in your backpack.");
+        return;
+    }
+    if (asked[nr].cn != cn || asked[nr].serial != ch[cn].serial || asked[nr].item_serial != it[in].serial || asked[nr].cnt != cnt || realtime - asked[nr].time > ORB_ASK) {
+        asked[nr].cn = cn;
+        asked[nr].serial = ch[cn].serial;
+        asked[nr].item_serial = it[in].serial;
+        asked[nr].cnt = cnt;
+        asked[nr].time = realtime;
+        log_char(cn, LOG_SYSTEM, 0, "\260c3This would add the %d magic stones in your backpack to the orb, for %s strength. Use it again within %d seconds to go ahead.", cnt, bignumber(add), ORB_ASK);
+        return;
+    }
+    asked[nr].cn = 0;
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (!(in2 = ch[cn].item[n]) || !is_stone(in2)) continue;
+        it[in].complexity += item_full(it + in2) * more;
+        it[in].quality += it[in2].quality * more;
+        ch[cn].item[n] = 0;
+        destroy_item(in2);
+    }
+    it[in].value = it[in].quality * 10;
+    ch[cn].flags |= CF_ITEMS;
+    dlog(cn, in, "added %d magic stones", cnt);
+    log_char(cn, LOG_SYSTEM, 0, "You added %d stones to the orb. New Strength: %s.", cnt, bignumber(it[in].quality));
+}
+
 void enchant_item(int in, int cn) {
     int in2, n, v, cost = 0, cost2, cnt = 0;
     double fraction;
@@ -2234,7 +2282,8 @@ void enchant_item(int in, int cn) {
     if (!it[in].carried) return; // can only use if item is carried
 
     if (!(in2 = ch[cn].citem)) {
-        log_char(cn, LOG_SYSTEM, 0, "You have to use another item on this one.");
+        if (nolimit_on) orb_all_stones(in, cn);
+        else log_char(cn, LOG_SYSTEM, 0, "You have to use another item on this one.");
         return;
     }
     if (it[in2].ID == IID_ALCHEMY_INGREDIENT && it[in2].drdata[0] >= 0x15 && it[in2].drdata[0] <= 0x18) {
@@ -2243,14 +2292,15 @@ void enchant_item(int in, int cn) {
             (1.0 + get_support_prof(cn, P_ENHANCER) / 100.0) *
             (1.0 + clan_enhance_bonus(cn) / 100.0);
         it[in].complexity +=
-            it[in2].complexity *
+            item_full(it + in2) *
             (1.0 + get_support_prof(cn, P_ENHANCER) / 100.0) *
             (1.0 + clan_enhance_bonus(cn) / 100.0);
         ch[cn].citem = 0;
         it[in].value = it[in].quality * 10;
         destroy_item(in2);
         ch[cn].flags |= CF_ITEMS;
-        log_char(cn, LOG_SYSTEM, 0, "You added the stone to the orb. New Strength: %s, new Complexity: %s.", bignumber(it[in].quality), bignumber(it[in].complexity));
+        if (nolimit_on) log_char(cn, LOG_SYSTEM, 0, "You added the stone to the orb. New Strength: %s.", bignumber(it[in].quality));
+        else log_char(cn, LOG_SYSTEM, 0, "You added the stone to the orb. New Strength: %s, new Complexity: %s.", bignumber(it[in].quality), bignumber(it[in].complexity));
         return;
     }
     if (it[in2].driver == 83) {
@@ -2260,7 +2310,8 @@ void enchant_item(int in, int cn) {
         it[in].value = it[in].quality * 10;
         destroy_item(in2);
         ch[cn].flags |= CF_ITEMS;
-        log_char(cn, LOG_SYSTEM, 0, "You combined the two orbs. New Strength: %d, new Complexity: %d.", it[in].quality, it[in].complexity);
+        if (nolimit_on) log_char(cn, LOG_SYSTEM, 0, "You combined the two orbs. New Strength: %s.", bignumber(it[in].quality));
+        else log_char(cn, LOG_SYSTEM, 0, "You combined the two orbs. New Strength: %d, new Complexity: %d.", it[in].quality, it[in].complexity);
         return;
     }
     if (!(it[in2].flags & IF_WEAR)) {
@@ -2322,7 +2373,7 @@ void enchant_item(int in, int cn) {
     if (!bond_confirm(cn, in2, "Use the orb")) return;
 
     fraction = (double)cost / it[in].quality;
-    cost2 = fraction * it[in].complexity;
+    cost2 = fraction * item_full(it + in) + (nolimit_on ? 0.5 : 0); // rounded, or strength and complexity drift apart
     it[in].quality -= cost;
     it[in].complexity -= cost2;
     it[in2].quality += cost;

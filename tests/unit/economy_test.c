@@ -48,6 +48,7 @@
 #include "store.h"
 #include "timer.h"
 #include "tool.h"
+#include "nolimit.h"
 
 extern int maxchars, maxitem, maxeffect;
 extern struct clan clan[];
@@ -794,6 +795,117 @@ static void old_key_parts(void) {
     }
 }
 
+static int pack(int cn, const char *item) {
+    int in = create_item((char *)item), n;
+
+    for (n = 30; ch[cn].item[n]; n++);
+    ch[cn].item[n] = in;
+    it[in].carried = cn;
+    return in;
+}
+
+// An item as an orb wants it, with two stats at +plus
+static int ring(int cn, int plus, int strength, int complexity) {
+    int in = pack(cn, "torch"), n;
+
+    for (n = 0; n < MAXMOD; n++) it[in].mod_value[n] = 0;
+    it[in].mod_index[0] = V_WIS;
+    it[in].mod_index[1] = V_INT;
+    it[in].mod_value[0] = it[in].mod_value[1] = plus;
+    it[in].flags = (it[in].flags | IF_WEAR) & ~(IF_NOENHANCE | IF_WNLHAND);
+    it[in].driver = it[in].ID = 0;
+    it[in].quality = strength;
+    it[in].complexity = complexity;
+    return in;
+}
+
+static void exp_from_everything(void) {
+    int cn, co;
+
+    begin("35% more exp for hardcore");
+    hardcore_on = 1;
+    cn = player_at(30, 30);
+    co = player_at(31, 30);
+    ch[cn].flags |= CF_HARDCORE;
+    give_exp(cn, 10000);
+    give_exp(co, 10000);
+    check(ch[cn].exp == 213500 && ch[co].exp == 210000, "13,500 instead of 10,000");
+    give_exp_back(cn, 10000);
+    check(ch[cn].exp == 223500, "not for what he had before");
+    give_exp(cn, -1000);
+    check(ch[cn].exp == 222500, "nor does he lose more");
+    hardcore_on = 0;
+    give_exp(cn, 1000);
+    check(ch[cn].exp == 223500, "with the switch off he is like all others");
+}
+
+// Without the limit on skills: stones, orbs and items have a strength only
+static void strength_only(void) {
+    int cn, in, in2, orb;
+
+    begin("stones and orbs without complexity");
+    cn = player_at(30, 30);
+    nolimit_on = 0;
+    in = pack(cn, "alc_stone1"); // what 3.5 makes
+    check(it[in].quality < 75 && it[in].complexity < 75, "3.5's stone");
+    it[in].quality = 40;
+    it[in].complexity = 60;
+    update_fix_item(in, cn);
+    check(it[in].quality == 40 && it[in].complexity == 60, "nothing changes with the switch off");
+    nolimit_on = 1;
+    update_fix_item(in, cn);
+    update_fix_item(in, cn);
+    check(it[in].quality == 100 && it[in].complexity == 100, "an old stone is like a new one of its kind");
+    it[in].quality = it[in].complexity = 120;
+    update_fix_item(in, cn);
+    check(it[in].quality == 120, "and never gets weaker");
+    in2 = pack(cn, "alc_stone3");
+    check(it[in2].quality == 500, "an ice stone of no demon");
+    stone_from(in2, 91);
+    check(it[in2].quality == 600 && it[in2].complexity == 600, "and of one of level 91");
+
+    told_cnt = 0;
+    look_item(cn, it + in2, 30);
+    check(was_told("Strength: 600") && !was_told("Complexity"), "what one sees");
+
+    orb = pack(cn, "orb1000");
+    it[orb].quality = 800;
+    it[orb].complexity = 1000;
+    update_fix_item(orb, cn);
+    check(it[orb].quality == 1000, "the better reading of an old orb");
+    ch[cn].player = 1;
+    ch[cn].citem = 0;
+    told_cnt = 0;
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 1000 && it[in].flags && it[in2].flags, "an empty hand: asked first");
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 1720 && it[orb].complexity == 1720 && !it[in].flags && !it[in2].flags, "then all stones go in");
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 1720, "nothing twice");
+
+    in = ring(cn, 1, 900, 1000);
+    remove_item_char(in);
+    ch[cn].citem = in;
+    it[in].carried = cn;
+    it[orb].quality = it[orb].complexity = 3000;
+    item_driver(IDR_ENCHANTITEM, orb, cn); // asks first, it will be bound
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[in].mod_value[0] == 2 && it[in].quality == 2900 && it[in].complexity == 3000 && it[orb].quality == 1000 && it[orb].complexity == 1000, "an orb costs what it did and adds its strength");
+    told_cnt = 0;
+    look_item(cn, it + in, 30);
+    check(!was_told("Complexity"), "no complexity on an item");
+
+    in = ring(cn, 2, 3000, 4000); // its bonuses cost 3000
+    check(item_full(it + in) == 3000, "too much complexity doesn't count");
+    in = ring(cn, 2, 900, 1000);
+    check(item_full(it + in) == 1000, "little is kept, from a weld or a good old orb");
+    nolimit_on = 0;
+    check(item_full(it + in) == 1000, "3.5");
+    in = ring(cn, 2, 3000, 4000);
+    check(item_full(it + in) == 4000, "3.5, much complexity");
+    ch[cn].player = 0;
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -828,6 +940,8 @@ int main(void) {
     hardcore_deaths();
     hardcore_life();
     old_key_parts();
+    exp_from_everything();
+    strength_only();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

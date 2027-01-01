@@ -460,6 +460,7 @@ static void add_stones(int cn, int cnt) {
     for (n = 30; n < INVENTORYSIZE && cnt; n++) {
         if (ch[cn].item[n]) continue;
         if (!(in = create_item(stone[element()]))) return;
+        stone_from(in, ch[cn].level);
         ch[cn].item[n] = in;
         it[in].carried = cn;
         loot_mark(in, cn, LOOT_FIXED, 0); // promised, so in a party as many for each

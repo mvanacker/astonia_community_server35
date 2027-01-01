@@ -513,7 +513,7 @@ class Problem:
             if tries > PACK_TRIES: return False
             low = done
             for s in stats:
-                low += table[s][m[s] + left * after[i].get(s, 0)]
+                low += table[s][min(m[s] + left * after[i].get(s, 0), len(table[s]) - 1)]
             if low > budget: return False
             for j in range(i, len(types)):
                 t = types[j]

@@ -37,7 +37,7 @@ static int more(int val, int percent) {
 }
 
 int hardcore_exp(int val) {
-    return more(val, HARDCORE_EXP);
+    return val > 0 ? more(val, HARDCORE_EXP) : val;
 }
 
 int hardcore_chance(int num) {

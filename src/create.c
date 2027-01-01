@@ -856,6 +856,7 @@ int create_item_nr(int tmp) {
     it[n].serial = serin++;
 
     if (it[n].ID == IID_ALCHEMY_INGREDIENT) {
+        if (!it[n].complexity) stone_from(n, 0);
         if (it[n].drdata[0] == 0x17 && !it[n].complexity) {
             it[n].quality = 23 + die(2, 25);
             it[n].complexity = 23 + die(2, 25);
@@ -1003,6 +1004,7 @@ int create_char_nr(int ctmp, int tmpa) {
         if ((itmp = ch_temp[ctmp].rand_item[m]) && RANDOM(10000) < ch_temp[ctmp].rand_prob[m]) {
             in = create_item_nr(itmp);
             if (in) {
+                stone_from(in, ch[n].level);
                 for (f = 30; f < INVENTORYSIZE && ch[n].item[f]; f++);
                 if (f < INVENTORYSIZE) {
                     ch[n].item[f] = in;
@@ -1573,7 +1575,9 @@ void update_char(int cn) {
     for (n = 0; n < 30; n++) {
         if ((in = ch[cn].item[n])) {
             if (it[in].complexity > 0) {
-                if ((int)(it[in].complexity * 1.2) > it[in].quality) effectivity = (double)it[in].quality / it[in].complexity;
+                int full = item_full(it + in);
+
+                if ((int)(full * 1.2) > it[in].quality) effectivity = (double)it[in].quality / full;
                 else effectivity = 1.2;
             } else effectivity = 1.0;
 

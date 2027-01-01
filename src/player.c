@@ -235,6 +235,13 @@ static void nolimit_enter(int nr) {
     ext_send(nr, EXT_SV_LIMITS, buf, sizeof(buf));
 }
 
+void player_limits(void) {
+    int n;
+
+    for (n = 1; n < MAXPLAYER; n++)
+        if (player[n] && player[n]->state == ST_NORMAL) nolimit_enter(n);
+}
+
 static void read_login(int nr) {
     int cn, ret, mirror, area, ID, timeleft, magic;
     char password[MAXPASSWORD], name[sizeof(ch[0].name)], buf[16];

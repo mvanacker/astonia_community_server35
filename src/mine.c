@@ -285,8 +285,8 @@ void collect_item(int in, int cn) {
         int givesilver, givegold;
         int pv, val;
 
-        givesilver = maxsilver = (int)(it[in2].complexity * 1.0500001) - it[in2].quality;
-        givegold = maxgold = (int)(it[in2].complexity * 1.2000001) - it[in2].quality;
+        givesilver = maxsilver = (int)(item_full(it + in2) * 1.0500001) - it[in2].quality;
+        givegold = maxgold = (int)(item_full(it + in2) * 1.2000001) - it[in2].quality;
         base = it[in].value / (*(unsigned int *)(it[in].drdata + 1));
 
         pv = get_support_prof(cn, P_SMITH);
