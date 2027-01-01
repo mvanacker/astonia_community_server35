@@ -125,6 +125,7 @@ void dialogue_send_markers(int nr);
 // For the drivers: is NPC cn being played for player co right now? Then the
 // pauses between lines and "busy with someone else" don't apply.
 int dlg_talking(int cn, int co);
+int dlg_subject(int cn, int npc); // dlg_topic(), but while a window plays the one it opened with: telling a quest again sets its state back
 // For talk.c: cn says something. Returns 1 if it stays in the window.
 int dlg_capture(int cn, const char *text);
 // For talk.c: cn gets a system message.

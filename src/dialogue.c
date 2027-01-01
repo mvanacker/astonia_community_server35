@@ -109,6 +109,11 @@ static struct dlg_session *active; // whose NPC's driver is running right now
 
 // ---- called by the drivers and talk.c ----
 
+int dlg_subject(int cn, int npc) {
+    if (active && active->cn == cn && active->npc == npc) return active->topic;
+    return dlg_topic(cn, npc);
+}
+
 int dlg_talking(int cn, int co) {
     return active && active->npc == cn && active->cn == co;
 }
@@ -545,7 +550,7 @@ static void play(int nr) {
             return;
         }
         s->tell = tell;
-        if (s->len && dlg_topic(s->cn, s->npc) != driver) break; // one quest at a time
+        if (s->len && (s->heard < 0 || !statep || *statep >= s->heard) && dlg_topic(s->cn, s->npc) != driver) break; // one quest at a time
         if (s->heard >= 0 && msg == NT_CHAR && statep && *statep < before) s->heard = -1; // the NPC starts over: a tool is lost
 
         if (s->len != len || msg != NT_CHAR || (statep && *statep != before)) {

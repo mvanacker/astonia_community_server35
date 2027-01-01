@@ -2102,6 +2102,9 @@ def imperial_vault():
     ask()
     talk("Carlos", "Please report to Rouven")
     step(61, "Talk to Rouven", 26, 67, 225)
+    c.say("/invisible")  # who stays hears him begin with the staff, and who leaves then must still be able to hand over the scroll
+    check(c.wait_for(lambda: any("I have another mission for thee" in t for t in c.text), 30), "Carlos goes on with his other quest")
+    c.say("/invisible")
     goto(142, 172)
     c.use(142, 171)
     check(c.wait_for(lambda: c.find_character("Rouven"), 20), "the stairs next door lead to Rouven")

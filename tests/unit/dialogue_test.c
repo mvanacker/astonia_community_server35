@@ -595,6 +595,34 @@ static void test_carlos(void) {
     p = open_npc(PC);
     check(p->quest.qnr == 61, "the ritual is left");
 
+    // he went on with the staff aloud, and the player left in the middle of it: that window is no dead end
+    for (n = 1; n < 5; n++) {
+        setup(CDR_CARLOS);
+        vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+        staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+        vault->carlos_state = 4;
+        staff->carlos_state = n;
+        quest_of(PC)[61].flags = quest_of(PC)[20].flags = QF_OPEN;
+        give(PC, IID_VAULT_RITUAL);
+        p = open_npc(PC);
+        check(find_choice(p, "Hand over the scroll") >= 0 && staff->carlos_state == n, "%d lines of the staff heard, the scroll goes first: %s", n, p->text);
+        choose_label(PC, "Hand over the scroll");
+        check(quest_of(PC)[61].done == 1, "and is taken");
+        p = open_npc(PC);
+        check(staff->carlos_state == 5 && p->quest.qnr == 20 && strstr(p->text, "strange noise") && strstr(p->text, "below the crypt and find out"), "then he tells all of the staff: %s", p->text);
+
+        setup(CDR_CARLOS); // the same before the ritual was told, as somebody who came at level 25
+        vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));
+        staff = set_data(PC, DRD_STAFFER_PPD, sizeof(struct staffer_ppd));
+        vault->carlos_state = 0;
+        staff->carlos_state = n;
+        quest_of(PC)[20].flags = QF_OPEN;
+        p = open_npc(PC);
+        check(staff->carlos_state == 5 && !vault->carlos_state && p->quest.qnr == 20 && strstr(p->text, "strange noise") && strstr(p->text, "below the crypt and find out") && !strstr(p->text, "ritual"), "%d lines heard, the staff to its end: %s", n, p->text);
+        p = open_npc(PC);
+        check(vault->carlos_state == 4 && p->quest.qnr == 61, "then the ritual: %s", p->text);
+    }
+
     // without a window: "repeat" starts neither quest again by mistake
     setup(CDR_CARLOS);
     vault = set_data(PC, DRD_VAULT_PPD, sizeof(struct vault_ppd));

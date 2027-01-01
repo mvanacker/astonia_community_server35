@@ -280,9 +280,10 @@ static int carlos_topic(int cn) {
     struct vault_ppd *vault = set_data(cn, DRD_VAULT_PPD, sizeof(struct vault_ppd));
 
     if (!staff || !vault || vault->carlos_state > 4) return CDR_CARLOS;
+    if (!vault->carlos_state && ch[cn].level < VAULT_LEVEL) return CDR_CARLOS;
+    if (dlg_carries(cn, IID_VAULT_RITUAL)) return DLG_RITUAL; // whatever else he was telling
     if (staff->carlos_state > 0 && staff->carlos_state < 5) return CDR_CARLOS;
-    if (vault->carlos_state < 4) return vault->carlos_state || ch[cn].level >= VAULT_LEVEL ? DLG_RITUAL : CDR_CARLOS;
-    if (dlg_carries(cn, IID_VAULT_RITUAL)) return DLG_RITUAL;
+    if (vault->carlos_state < 4) return DLG_RITUAL;
     if (!staff->carlos_state) return CDR_CARLOS;
     if (staff->carlos_state == 5 && dlg_carries(cn, IID_STAFF_DRAGONSTAFF)) return CDR_CARLOS;
     return DLG_RITUAL;

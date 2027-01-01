@@ -1466,7 +1466,7 @@ void carlos_driver(int cn, int ret, int lastact) {
 
             vault = set_data(co, DRD_VAULT_PPD, sizeof(struct vault_ppd));
 
-            if (ppd && vault && dlg_topic(co, cn) == DLG_RITUAL) {
+            if (ppd && vault && dlg_subject(co, cn) == DLG_RITUAL) {
                 switch (vault->carlos_state) {
                 case 0:
                     if (ppd->carlos_state) quiet_say(cn, "Hello again, %s. I have another mission for thee.", ch[co].name);
