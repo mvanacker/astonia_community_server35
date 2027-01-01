@@ -57,9 +57,14 @@ WN_BODY=armor1q1
 WN_LEGS=leggings1q1
 WN_ARMS=sleeves1q1
 WN_HEAD=helmet1q1
+WN_EARRINGS=copper_earrings
+WN_BELT=belt
+WN_FEET=boots
 
 item=torch
 item=torch
+item=healing_potion1
+item=healing_potion1
 item=healing_potion1
 item=recall_scroll2
 ;
@@ -122,9 +127,14 @@ WN_BODY=armor1q1
 WN_LEGS=leggings1q1
 WN_ARMS=sleeves1q1
 WN_HEAD=helmet1q1
+WN_EARRINGS=copper_earrings
+WN_BELT=belt
+WN_FEET=boots
 
 item=torch
 item=torch
+item=healing_potion1
+item=healing_potion1
 item=healing_potion1
 item=recall_scroll2
 ;
@@ -187,10 +197,15 @@ WN_BODY=vest
 WN_LEGS=trousers
 WN_ARMS=bracelet
 WN_HEAD=green_hat
+WN_EARRINGS=copper_earrings
+WN_BELT=belt
+WN_FEET=boots
 
 item=torch
 item=torch
 item=mana_potion1
+item=mana_potion1
+item=healing_potion1
 item=recall_scroll2
 ;
 
@@ -252,10 +267,15 @@ WN_BODY=vest
 WN_LEGS=trousers
 WN_ARMS=bracelet
 WN_HEAD=green_hat
+WN_EARRINGS=copper_earrings
+WN_BELT=belt
+WN_FEET=boots
 
 item=torch
 item=torch
 item=mana_potion1
+item=mana_potion1
+item=healing_potion1
 item=recall_scroll2
 ;
 
@@ -315,10 +335,16 @@ WN_BODY=armor1q1
 WN_LEGS=leggings1q1
 WN_ARMS=sleeves1q1
 WN_HEAD=helmet1q1
+WN_LHAND=torch
+WN_EARRINGS=copper_earrings
+WN_BELT=belt
+WN_FEET=boots
 
 item=torch
 item=torch
 item=healing_potion1
+item=healing_potion1
+item=mana_potion1
 item=recall_scroll2
 ;
 
@@ -378,10 +404,16 @@ WN_BODY=armor1q1
 WN_LEGS=leggings1q1
 WN_ARMS=sleeves1q1
 WN_HEAD=helmet1q1
+WN_LHAND=torch
+WN_EARRINGS=copper_earrings
+WN_BELT=belt
+WN_FEET=boots
 
 item=torch
 item=torch
 item=healing_potion1
+item=healing_potion1
+item=mana_potion1
 item=recall_scroll2
 ;
 

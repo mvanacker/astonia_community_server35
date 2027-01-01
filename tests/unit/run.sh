@@ -137,6 +137,13 @@ if ! "$out/hardcore_test"; then
 fi
 echo "PASS hardcore rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/starter_test" tests/unit/starter_test.c src/starter.c src/bondrule.c src/gearrule.c src/special_item.c -lm
+if ! "$out/starter_test"; then
+    echo "FAIL gear for new characters"
+    exit 1
+fi
+echo "PASS gear for new characters"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lootrule_test" tests/unit/lootrule_test.c src/lootrule.c
 if ! "$out/lootrule_test"; then
     echo "FAIL looting rules"

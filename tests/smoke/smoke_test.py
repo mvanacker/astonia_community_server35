@@ -3688,6 +3688,62 @@ def grown_up():
         logout(c)
 
 
+def starter_gear():
+    """Gear for new characters (src/starter.h, docs/starter-gear.md): a new
+    warrior, mage and Seyan'Du start with a full set, wear what comes at
+    levels 3, 5, 10, 15 and 20, and get nothing twice."""
+    RINGS, CLOTHES, WEAPON = {0, 9, 11}, {1, 2, 3, 4, 5, 7, 8, 10}, 6  # WN_ in src/server.h
+    V_ATTACK, V_PARRY, V_MAGICSHIELD, V_FLASH = 18, 19, 30, 31
+
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    worn = lambda c: {s: i[0] for s, i in c.items.items() if s < 12}
+    gifts = lambda c: sum("sends thee gifts" in t for t in c.text)
+
+    god = enter("Godtest")
+    for name, skill in (("Newwarrior", (V_ATTACK, V_PARRY)), ("Newmage", (V_FLASH, V_MAGICSHIELD)), ("Newseyan", (V_ATTACK, V_PARRY))):
+        c = enter(name)
+        check(set(worn(c)) == CLOTHES | {WEAPON}, "%s starts with a full set, rings and amulet come later (wears %r)" % (name, sorted(worn(c))))
+        start = worn(c)
+        c.pump(2.0)
+        check(not gifts(c), "%s gets nothing more at once" % name)
+
+        exp = c.exp
+        for nr, level in enumerate((3, 5, 10, 15, 20), 1):
+            before = worn(c)
+            god.say("/exp %s %d" % (name, level ** 4 - exp))
+            exp = level ** 4
+            god.pump(0.2)
+            check(c.wait_for(lambda: gifts(c) == nr, 15), "%s gets his gift at level %d (exp %s, %r)" % (name, level, c.exp, c.text[-3:]))
+            c.pump(0.5)
+            check(set(worn(c)) == CLOTHES | {WEAPON} | RINGS, "and wears something everywhere (%r)" % sorted(worn(c)))
+            bonus = [c.totals.get(v, 0) for v in skill]
+            log("%s at level %d: totals of %r are %r, %d things in the backpack" % (name, level, skill, bonus, sum(s >= BACKPACK_FIRST_SLOT for s in c.items)))
+            if level == 5:
+                changed = {s for s in before if worn(c).get(s) != before[s]}
+                check(changed == ({WEAPON} if name == "Newmage" else {1, 3, 4, 6, 7}), "steel at level 5 (%r)" % sorted(changed))
+        check(worn(c)[8] == start[8], "the torch is still there")
+
+        n = len(c.text)
+        c.look_inv(9)
+        check(c.wait_for(lambda: any("Bound to your account" in t for t in c.text[n:]) and any("a gift of Ishtar" in t for t in c.text[n:]), 5), "the ring is bound and says where it is from (%r)" % c.text[n:])
+
+        had = dict(c.items)
+        logout(c)
+        c = enter(name)
+        god.say("/exp %s %d" % (name, 21 ** 4 - exp))
+        god.pump(0.2)
+        c.wait_for(lambda: c.exp >= 21 ** 4, 10)
+        c.pump(3.0)
+        check(not gifts(c) and c.items == had, "%s gets nothing twice after a new login and at level 21" % name)
+        logout(c)
+    logout(god)
+
+
 def by_day():
     daylight(255)
 
@@ -3704,7 +3760,7 @@ GROUPS = {
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
-    "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
+    "pentagrams": (grown_up, starter_gear, demon_kinds, pulse, dense_pents, death, crash),
 }
 
 

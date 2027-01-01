@@ -14,6 +14,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `death` | a player dies without a save | `id lvl x y saves killer klvl kplayer` |
 | `deathloss` | what it cost, right after `death` (or `saved` just before a shutdown) and not when a player killed him | `id lvl loss mins` (minutes of typical play to earn it back, by the model of `tools/builds/exprate.py`), `debt` (exp he was behind already), `hardcore` (0 or 1, docs/hardcore.md) |
 | `hardcore` | a player becomes a hardcore character or gives it up | `id lvl`, `what` (join, leave), `deaths` |
+| `starter` | a character gets one of the gifts for new characters (docs/starter-gear.md) | `id lvl`, `tier` (the level the gift is for), `worn packed` (pieces put on, things in the backpack), `spare` (pieces he had as good, not given) |
 | `saved` | a save keeps a player alive | same as `death`, no killer |
 | `move_wait` | a player's walk starts after a move command | `id ticks` (ticks the command waited for the previous action, usually the 4-tick idle, to end) |
 | `bot_suspect` | a player shows signs of a bot (botcheck.c), at most every 10 minutes unless a new sign appears | `id timing path marathon` (0/1 each), `gap_mean` (ticks), `gap_cv` (spread of the gaps, permille of the mean), `distinct` (permille of the last 256 moves that went to a new tile), `active_min`. Staff see the same with `/suspects`. Nobody is punished automatically |

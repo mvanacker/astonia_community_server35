@@ -209,6 +209,7 @@
 #define DRD_VAULT_PPD MAKE_DRD(DEV_ID_A4, 19 | PERSISTENT_PLAYER_DATA) // the Imperial Vault (vault_ppd.h)
 #define DRD_DUNGEON_PPD MAKE_DRD(DEV_ID_A4, 20 | PERSISTENT_PLAYER_DATA) // random dungeons: levels paid the first time (dungeon.h)
 #define DRD_DUNGEONMOB MAKE_DRD(DEV_ID_A4, 21) // on their monsters
+#define DRD_STARTER_PPD MAKE_DRD(DEV_ID_A4, 22 | PERSISTENT_PLAYER_DATA) // gear for new characters (starter.h)
 #define DRD_RARELUCK_PPD MAKE_DRD(DEV_ID_A4, 16 | PERSISTENT_PLAYER_DATA) // luck with rare drops (rareluck.h)
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn

@@ -314,6 +314,7 @@ void player_store(int cn, int nr, int flag, int fast) {
     if (flag) {
         if (ch[cn].citem) {
             price = buy(co, cn);
+            if (!price && !ch[cn].citem) log_char(cn, LOG_SYSTEM, 0, "That was worth nothing.");
             if (price) {
                 if (price < 100) log_char(cn, LOG_SYSTEM, 0, "Sold for %dS", price);
                 else log_char(cn, LOG_SYSTEM, 0, "Sold for %dG %dS", price / 100, price % 100);
