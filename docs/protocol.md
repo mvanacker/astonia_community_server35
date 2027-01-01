@@ -267,7 +267,7 @@ The models (all in `src/itemimpact.c`, one function each so they can be tuned): 
 
 ### Limits (`EXT_SV_LIMITS` 18)
 
-Right after a login, and again when a god changes it: how far skills can be raised and items enhanced (docs/skill-limit.md). Payload, little-endian: u16 highest raised value of an arch character (100), u16 highest + on an item (20). **0 means there is no end**; only the price, the item level table and the exp end it then. The limits before arch (50) and of professions don't change. A server that doesn't send it has 100 and 20.
+Right after a login, and again when a god changes it: how far skills can be raised and items enhanced (docs/skill-limit.md). Payload, little-endian: u16 highest raised value of this character once he is an arch (100, or 120), u16 highest + on an item (20). **0 means there is no end**; only the price, the item level table and the exp end it then. The limits before arch (50) and of professions don't change. A server that doesn't send it has 100 and 20.
 
 ### Dialogue window and markers (`EXT_CL_DIALOG` 4, `EXT_SV_MARKER` 8, `EXT_SV_DIALOG` 9)
 

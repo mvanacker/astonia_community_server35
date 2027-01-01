@@ -108,7 +108,7 @@ check([e.mission_demon(50, p) for p in (17, 18, 27, 28)] == [40, 42, 60, None], 
 check(e.mission_demon(120, 48) == 102 and e.mission_demon(120, 47) is None, 'above the last demons only those of level 102')
 c = e.simulate('mage', stats, 50, 18, 'normal', 4.0, 'linear')
 check(c['exp_mission'] > a['exp_mission'] and abs(c['points'] - c['exp_mission'] / e.mission_exp(42, e.normal_rank(50)) * 0.14) < 1e-6, 'missions now: no limit, points per demon')
-check([round(e.mission_exp(d, r)) for d, r in ((50, 0), (50, 9), (30, 20), (100, 19))] == [50, 384, 100, 3318], 'exp per demon by rank')
+check([round(e.mission_exp(d, r)) for d, r in ((50, 0), (50, 9), (30, 20), (100, 19))] == ([50, 384, 100, 3318] if e.MISSION_EXP_WORTH == 16 else [50, 312, 81, 2696]), 'exp per demon by rank')
 low = e.simulate('mage', stats, 50, 18, 'normal', 4.0, 'linear', rank=0)
 check(low['points'] == c['points'] and round(low['exp_mission'] / low['points'] * 0.14) == 42, 'the lowest rank gets the level of the demon, and as many points')
 check(e.simulate('mage', stats, 50, 10, 'normal', 1.0, 'linear')['exp_mission'] == 0, 'no mission for demons far below')

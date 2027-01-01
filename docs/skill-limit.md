@@ -24,13 +24,13 @@ Astonia 3.5 stops raised skills at 100, which everything that matters reaches ar
 | A dungeon's shrine of enhancement | 60% of the stones of the same time, 3.5's | the same with the new ones |
 | Essences in a demon lord's rare drop | 1 | 1 (`LORD_ESSENCES`), 3 is prepared, see "Open" |
 | What merchants see in strength | 10 silver pieces a point | 1 in orbs; 10 for the first 275 in gear, a tenth above |
-| `MISSION_EXP_WORTH` | 16 | @WORTH@ (docs/missions.md) |
+| `MISSION_EXP_WORTH` | 16 | 13 (docs/missions.md) |
 
 Every number is in `src/nolimit.h`, except the two that stand beside the numbers they go with (`WELD_PARTS` in `src/gearrule.h`, `MISSION_EXP_WORTH_NOLIMIT` in `src/mission.h`).
 
 ### Why differences count in proportion
 
-Exp for a level grows with its fourth power and the price of a point with the third, so raised skills grow evenly with the level, and so does gear. Everybody is twice as strong at 100 as at 50, and so is every difference: what one item, one level or one better choice is worth in points. But 3.5's table for hits and resists ends 62 points from even. So without a correction the same advantage decides more and more, until all fights between builds are 90% or 10%.
+Exp for a level grows with its fourth power and the price of a point with the third, so raised skills grow evenly with the level, and so does gear. Without a limit everybody is twice as strong at 100 as at 50, and so is every difference: what one item, one level or one better choice is worth in points. But 3.5's table for hits and resists ends 62 points from even. So without a correction the same advantage decides more and more, until all fights between builds are 90% or 10%.
 
 `skill_difference()` is the one rule for it: up to an average of 250 (750 for offense and defense, which are made of three skills) a difference counts as it is, above it is scaled down to what it would be there. 250 is what the best builds have at level 50. **Two skills that are 250 or less on average fight exactly as in 3.5**, `nolimit_test.c` tries every pair; so nothing changes up to about level 50, and above it a fight at 100 is a fight at 50 with larger numbers. It is used for hits, spells against Immunity, Freeze, Warcry and Pulse, and it is meant for everybody: demons and their lords, Islena, the bosses of dungeons and every other monster fight by it too, since it stands in the formulas and asks nobody who he is.
 
@@ -39,10 +39,12 @@ What one item (of eleven) more is worth between two attack/parry warriors, from 
 | Level | Chance to hit, even | One item more | The other needs so much longer to kill: one item | typical against the best gear | only dropped gear against the best |
 |---|---|---|---|---|---|
 | 50 | 49% | 60% | 1.6 | 1.6 | 2.4 |
-| 100, as they are | 49% | 63% | 1.8 | 2.0 | 5.5 |
-| 100, in proportion | 49% | 61% | 1.7 | 1.7 | 3.1 |
-| 118, as they are | 49% | 64% | 1.9 | 2.1 | 9.9 |
-| 118, in proportion | 49% | 61% | 1.7 | 1.7 | 3.3 |
+| 100, as they are | 49% | 62% | 1.7 | 1.7 | 4.8 |
+| 100, in proportion | 49% | 61% | 1.7 | 1.7 | 3.5 |
+| 118, limit lifted, as they are | 49% | 64% | 1.9 | 2.1 | 9.9 |
+| 118, limit lifted, in proportion | 49% | 61% | 1.7 | 1.7 | 3.3 |
+
+With skills at 120 at most the averages end at 331 and the rule changes little; it is there for who has his limit lifted, and for gear far apart.
 
 Speed, Magic Shield, Bless, Tactics, Duration, regeneration and hp grow with the level like the damage they answer, and the strength of Freeze and Warcry follows the difference, so none of them got a correction of its own.
 
@@ -82,7 +84,7 @@ How much of the strongest goal comes from gear, in the best gear, in typical gea
 
 Warrior, offense and defense. The others are within a few points (Lightning and Freeze 34 / 32 / 27%, one skill 34 / 34 / 32%, offense and Immunity 34 / 31 / 24% at 118). The share can't be more than a third: gear adds at most half of what is raised. Once raised skills stand still at 120, gear counts up to 60 on each, so better gear than +20 is worth little for a build of one or two goals (1 to 6 points in a hundred) and something for broad ones. It is what goes on growing for who has his skills at 120, until the limit is lifted.
 
-**Gear found** in 3.5 is +1 from every monster (`enchant_new()` in `src/tool.c` was never finished). Without the limits it has 70% of the best + that somebody of the monster's level could wear with so many stats: a single stat +11 from a monster of 50, +21 from one of 100, three stats +7 and +13. That is the "dropped" of the table, for who finds or trades the right stats: most finds have one stat out of about 33, and the pentagrams' rolls give about one piece an hour. Who can fight the monster can wear it, and orbs make more at the same level. Merchants' own magic things stay +1. Finds are not bound, so good singles will be traded for welding. That shortens the way to a set for who buys them and should be watched (telemetry `raredrop`).
+**Gear found** in 3.5 is +1 from every monster (`enchant_new()` in `src/tool.c` was never finished). With the switch on it has 70% of the best + that somebody of the monster's level could wear with so many stats: a single stat +11 from a monster of 50, +21 from one of 100, three stats +7 and +13. That is the "dropped" of the table, for who finds or trades the right stats: most finds have one stat out of about 33, and the pentagrams' rolls give about one piece an hour. Who can fight the monster can wear it, and orbs make more at the same level. Merchants' own magic things stay +1. Finds are not bound, so good singles will be traded for welding. That shortens the way to a set for who buys them and should be watched (telemetry `raredrop`).
 
 ## Stones, orbs and condition
 
@@ -131,6 +133,27 @@ Eleven items with three equal bonuses, the highest the level can wear, for one c
 - **Silver and gold** go by the strength in an item, which grew, because the cheapest way with strong stones welds earlier and puts in more: 1.5 times as much at 50, 2 at 76, 2.3 at 100, 3.1 at 118, in typical gear 1.8, 2.5, 2.5 and 2.9. So a unit counts 2.5 times. 5 times would have made it half to a third of today's hours.
 - **Wear** goes by the same strength, and the same number keeps it where it is. Each blow or spell takes a 500,000th of an item, so a set loses about half a percent an hour. To make that good costs hours in the mine at the top, today and then: the last columns. A Smith needs less.
 
+## Pentagrams, and hours to 100
+
+Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=120 python tools/builds/exprate.py missions`. Mages throw Lightning Balls or Fireballs, whichever pays more.
+
+| Level | Warrior hunts | exp an hour | Mage hunts | exp an hour | The same in 3.5: warrior, mage |
+|---|---|---|---|---|---|
+| 60 | 66 | 129,000 | 66 | 157,000 | 139,000, 173,000 |
+| 70 | 72 | 184,000 | 74 | 206,000 | 217,000, 219,000 |
+| 80 | 80 | 243,000 | 90 | 274,000 | 266,000, 235,000 |
+| 90 | 90 | 322,000 | 94 | 356,000 | 290,000, dies |
+| 100 | 102 | 331,000 | 98 | 400,000 | 258,000, dies |
+| 110 | 102 | 303,000 | 102 | 343,000 | - |
+| 118, 120 | 102 | 256,000 | 102 | 285,000 | - |
+
+- **Level 100 after 438 hours** (50: 91, 76: 233, 92: 362), in 3.5's rules 439 (85, 217, 345). That is what 13 instead of 16 for missions is for: with 16 it would be 397. Hardcore about 324. Up to 80 it goes 6 to 9% slower than without the switch, above 85 faster.
+- From 90 on nobody is stuck with the demons of 90 any more, and mages can hunt alone up to the last ice demons. Before the change of Lightning Balls warriors only.
+- From 105 on the last ice demons (102) are more than 10 levels below at some point; that is where Hell takes over. An earlier run, without balls and without an end at 120: in the best gear a warrior of 100 alone to demons of 110 and one of 110 to 118, mages 4 levels less.
+- **A death** costs a normal character 7, 10, 9 and 6 minutes at 25, 50, 75 and 100 (3.5's rules 7, 10, 8, 8), a hardcore one 2.2, 3.2, 2.8 and 1.9 hours with his bonus. Both only from the exp an hour; the loss itself is unchanged.
+
+**Groups** earn less each than somebody alone. With 3.5's rules, exp an hour for each, alone / 2 / 3 / 5: level 50 warriors 96 / 88 / 82 / 73 thousand, mages 125 / 95 / 83 / 77; level 76 warriors 224 / 180 / 152 / 128, mages 194 / 146 / 124 / 106; level 100 warriors 254 / 180 / 157 / 140, mages 125 / 145 / 115 / 104. Kill exp isn't the reason, the 25% more for each member keep a share about as large as alone. Missions are: a demon counts for one member only, and two, three or five together clear only 1.5, 1.5 to 2 and 1.9 to 2 times as many groups as one, because they walk more. What members do for each other (healing, freezing) isn't in the model. Nothing was changed.
+
 ## Switching it on, and off again
 
 **On**, for somebody who has reached the limits: nothing he has is taken or recalculated. Raised skills stay, and what he could not spend at 100 is exp he still has and can spend at once. His level, hp and gear stay; the fights above an average of 250 follow the new rule from the first blow. Stones and orbs become at least what new ones are (above), items show their condition. Gear at +20 can be enhanced further if the next + is not above his reach, orbs work on it as before.
@@ -152,10 +175,10 @@ Left as they are: the Gatekeeper and his trial (made for level 50), monsters (th
 
 ### For the clients
 
-- `EXT_SV_LIMITS` (docs/protocol.md) says how far skills and items go. The Unreal client has the 100 in `FAstoniaConnection::RaiseLimit()` (`AstoniaConnection.cpp`) and must take it from there, 0 being no end. The community client asks the server when raising.
+- `EXT_SV_LIMITS` (docs/protocol.md) says how far skills and items go: (120, 0) with the switch on. The Unreal client has the 100 in `FAstoniaConnection::RaiseLimit()` (`AstoniaConnection.cpp`) and must take it from there, 0 being no end. The community client asks the server when raising.
 - The look text of a stone or orb is now one line, `Strength: 500`, and of an item `Condition: 104%`, in place of the heading "Magical Structure:" with "Strength, Complexity, Quality, Effectivity" below it. `AstoniaInterface.cpp` has that heading in its list. Nothing else in either client reads these words.
 - Item names may start with "Mythical".
 
 ## Tests
 
-`tests/unit/nolimit_test.c` (limits, level table, differences, stones), `tests/unit/economy_test.c` (old and new stones and orbs, what an item shows, 35% for hardcore), the calculator and the duel engine against the C code with and without the limits (`tests/unit/run.sh`), `no_limit()` in `tests/smoke/smoke_test.py`.
+`tests/unit/nolimit_test.c` (limits, level table, differences, stones), `tests/unit/economy_test.c` (old and new stones and orbs, what an item shows, 35% for hardcore), the calculator and the duel engine against the C code with and without the limits (`tests/unit/run.sh`), `tests/unit/skillorb_test.c` and `gearrule_test.c` (the price of a skill orb on enhanced gear), `no_limit()` in `tests/smoke/smoke_test.py`. `tests/smoke/switch_test.py`: a character plays without the switch, the area servers restart with it on, then with it off, and nothing he has is lost.
