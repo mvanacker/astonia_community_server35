@@ -29,15 +29,15 @@
 
 static int failures = 0, checks = 0;
 
-#define check(ok, ...)                      \
-    do {                                    \
-        checks++;                           \
-        if (!(ok)) {                        \
-            failures++;                     \
-            printf("FAIL %d: ", __LINE__);  \
-            printf(__VA_ARGS__);            \
-            printf("\n");                   \
-        }                                   \
+#define check(ok, ...)                     \
+    do {                                   \
+        checks++;                          \
+        if (!(ok)) {                       \
+            failures++;                    \
+            printf("FAIL %d: ", __LINE__); \
+            printf(__VA_ARGS__);           \
+            printf("\n");                  \
+        }                                  \
     } while (0)
 
 // ----- the world -----
@@ -277,7 +277,9 @@ static void test_unbind(void) {
 }
 
 static void test_shrine(void) {
+    unsigned char users[IT_DR_SIZE];
     const char *t;
+    int n;
     struct item *stone = it + 20;
 
     start();
@@ -314,6 +316,21 @@ static void test_shrine(void) {
     command(" parry");
     shrines.used[2] = 1u << (77 - 64);
     check(has(command(" confirm"), "only work once") && untouched(), "used in between");
+
+    // in the new dungeons each shrine remembers who has used it
+    for (n = 0; n < 3; n++) {
+        start();
+        ch[CN].ID = 700 + n / 2;
+        stone->flags = IF_USED, stone->serial = ++serials, stone->x = stone->y = 101;
+        if (n) memcpy(stone->drdata, users, sizeof(users));
+        gearsmith_shrine(CN, 20, GEARSMITH_HERE);
+        command(" parry");
+        t = command(" confirm");
+        memcpy(users, stone->drdata, sizeof(users));
+        if (n == 1) check(has(t, "only work once") && untouched(), "the second weld of the same player: %s", t);
+        else check(has(t, "It is done") && gearsmith_shrine_used(20, ch[CN].ID), "player %d: %s", ch[CN].ID, t);
+    }
+    check(!gearsmith_shrine_used(20, 702) && !(shrines.used[2] >> (GEARSMITH_HERE - 64) & 1), "nobody else, and not in his save");
 }
 
 static void test_orb(void) {

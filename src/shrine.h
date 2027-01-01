@@ -2,6 +2,9 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
+#ifndef SHRINE_H
+#define SHRINE_H
+
 #define MAXSHRINE 256
 
 #define DEATH_SHRINE (51)
@@ -12,3 +15,5 @@ struct shrine_ppd {
     unsigned int used[MAXSHRINE / 32];
     unsigned char continuity;
 };
+
+#endif

@@ -35,6 +35,7 @@
 #define EXT_SV_ARMORY 14 // the clan armory (armoryrule.h)
 #define EXT_SV_CLASS 15 // class picks and the skills that came with them (classpick.h)
 #define EXT_SV_QUESTS 16 // the open quests with their steps, places and the way there (questtrack.h)
+#define EXT_SV_DUNGEON 17 // the random dungeon the player is in: explored parts, marks, state (docs/random-dungeons.md)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
