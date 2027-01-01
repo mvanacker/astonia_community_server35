@@ -4,7 +4,7 @@
  * How big a demon lord (missionlord.h) is for spells, docs/pentagram_quest.md.
  * He walks, blocks, strikes and is struck on one tile, but is drawn several
  * tiles big, and spells go by what one sees: his body stops what flies (but not
- * what goes through monsters, see shot_pierces() in effect.c), and what reaches an area reaches him when it reaches a tile of his hitbox.
+ * what goes through monsters, see shot_by_player() in effect.c), and what reaches an area reaches him when it reaches a tile of his hitbox.
  *
  * A tile of his counts only if nothing that blocks sight is between it and his
  * own tile, so he can't be hit through a wall he stands beside.

@@ -2747,6 +2747,68 @@ def dense_pents():
     logout(g)
 
 
+def piercing():
+    """A player's Frostbolt and lightning ball go through a demon and hurt the one
+    behind it (shot_ends() in src/effect.c; directions, walls and players are in
+    tests/unit/piercing_test.c). The two stand 3 tiles apart or more: neither the
+    bolt's aura nor lightning would reach the second if the shot ended at the first."""
+    V_FREEZE = 29
+    m = ac.Client(HOST, "Pulsetest", PASSWORD, log=log)
+    m.connect(timeout=30)
+    m.pump(1.0)
+    for skill, value in (("Mana", 100), ("Wisdom", 60), ("Intuition", 60), ("Lightning", 60), ("Freeze", 60)):
+        m.say("/setskill Pulsetest %s %d" % (skill, value))
+        m.pump(0.1)
+    invisible(m, True)  # so they stay where they are
+    demons = lambda: {c["cn"]: c for c in m.characters() if c["name"] == "Demon" and c["health"]}
+    spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41)]
+    done, tries, end, n = {}, 0, time.time() + 300, 0
+    while time.time() < end and len(done) < 2:
+        x, y = spots[n % len(spots)]
+        n += 1
+        m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
+        if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
+            break
+        m.say("/classpicks on")  # for the bolt
+        m.say("/pents group 4")  # five small ones
+        m.pump(0.3)
+        m.use(x, y)
+        m.pump(1.0)
+        pairs = [(a, b) for a in demons().values() for b in demons().values() if 3 <= max(abs(a["x"] - b["x"]), abs(a["y"] - b["y"])) <= 5]
+        # as far before the first as the second is behind it: a throw at the second crosses the first
+        before = lambda a, b: (2 * a["x"] - b["x"], 2 * a["y"] - b["y"])
+        shut = not_floor(7, "fire_pents.map", [before(a, b) for a, b in pairs]) + [(c["x"], c["y"]) for c in m.characters()]
+        for a, b in [(a, b) for a, b in pairs if before(a, b) not in shut]:
+            x, y = before(a, b)
+            m.say("/goto %d %d" % (x, y))
+            if not m.wait_for(lambda: (m.x, m.y) == (x, y), 1):
+                continue
+            m.pump(0.3)
+            was, place = demons(), lambda c: (c["x"], c["y"])
+            if any(d["cn"] not in was or place(was[d["cn"]]) != place(d) for d in (a, b)) or not m.mana or m.mana < 6:
+                continue
+            what = "ball" if "bolt" in done else "bolt"
+            if what == "bolt":
+                m.send_ext(ac.EXT_CL_CLASS, struct.pack("<BBH", 4, V_FREEZE, b["cn"]))
+            else:
+                m.send(struct.pack("<BHH", ac.CL_BALL, b["x"], b["y"]))
+            tries += 1
+            hurt = lambda d: d["cn"] in demons() and place(demons()[d["cn"]]) == place(d) and demons()[d["cn"]]["health"] < was[d["cn"]]["health"]
+            first = m.wait_for(lambda: hurt(a) or a["cn"] not in demons(), 4)
+            if m.wait_for(lambda: hurt(b), 4) and first:
+                done[what] = (place(a), place(b))
+            if len(done) == 2 or time.time() > end:
+                break
+    check("bolt" in done, "a Frostbolt goes through a demon and hits the one behind it (%r, %d throws)" % (done.get("bolt"), tries))
+    check("ball" in done, "and so does a lightning ball (%r)" % (done.get("ball"),))
+    m.say("/pents group 0")
+    m.say("/classpicks off")
+    invisible(m, False)
+    m.say("/goto 126 179 1")
+    m.wait_for(lambda: m.login_done and (m.x, m.y) == (126, 179), 30)
+    logout(m)
+
+
 def pulse():
     """Pulse (src/pulse.h): every mage has it, also one made before it came
     back; outside dense pentagrams it is refused and costs nothing; in them it
@@ -3704,7 +3766,7 @@ GROUPS = {
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
-    "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
+    "pentagrams": (grown_up, demon_kinds, pulse, piercing, dense_pents, death, crash),
 }
 
 

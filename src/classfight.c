@@ -785,7 +785,7 @@ void ef_frostbolt(int fn) {
     }
 
     a = aura_of(fn);
-    pierces = a && shot_pierces(cn); // without its list it wouldn't know whom it has hit
+    pierces = a && shot_by_player(cn); // without its list it wouldn't know whom it has hit
 
     for (n = 0; n < 2; n++) {
         oldx = shot_tile(cn, ef[fn].frx, ef[fn].x);
