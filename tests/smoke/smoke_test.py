@@ -974,6 +974,99 @@ def binding():
         leave(c)
 
 
+def crafts():
+    """Crafts (docs/crafts.md), switched on for this area only: recipes from a
+    book and a professor's price list, a masterwork sword out of silver, the
+    mastery of the account, and that all of it is still there after a login."""
+    SWORD, FLASH = 64 + 4, 0
+    g = None
+
+    def enter():
+        c = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        c.send_ext(ac.EXT_CL_CRAFT, b"\0\1")
+        return c
+
+    def messages(kind):
+        return [m for m in (ac.parse_craft(p) for sub, p in g.ext if sub == ac.EXT_SV_CRAFT) if m["kind"] == kind]
+
+    def state():
+        return (messages("state") or [{"on": None, "here": None, "knows": set(), "mastery": None}])[-1]
+
+    def craft(words, answer):
+        """What the window sends. The answer comes as a reply message."""
+        n = len(messages("reply"))
+        g.send_ext(ac.EXT_CL_CRAFT, b"\1" + words.encode())
+        g.wait_for(lambda: any(answer in m["text"] for m in messages("reply")[n:]), 5)
+        said = [m["text"] for m in messages("reply")[n:]]
+        return check(any(answer in t for t in said), "/craft %s: %r" % (words, said))
+
+    def create(name, count=1):
+        slot = None
+        for _ in range(count):
+            if g.citem:
+                g.swap(free_slot(g))
+                g.wait_for(lambda: g.citem is None, 5)
+            g.say("/create " + name)
+            g.wait_for(lambda: g.citem is not None, 5)
+            slot = free_slot(g)
+            g.swap(slot)
+            g.wait_for(lambda: g.citem is None and slot in g.items, 5)
+        return slot
+
+    g = enter()
+    check(g.wait_for(lambda: messages("recipes") and messages("state"), 5) and not state()["on"], "crafts are off until somebody switches them on")
+    g.say("/crafts on")
+    check(g.wait_for(lambda: state()["on"] and state()["here"], 10), "crafts are on and the account's knowledge is here (%r)" % state())
+    recipes = messages("recipes")[-1]["recipes"]
+    check(recipes.get(SWORD, ("",))[0] == "Sword" and len(recipes) > 40 and not any("Claw" in r[0] or "Glove" in r[0] for r in recipes.values()), "%d recipes to know" % len(recipes))
+
+    create("silver1000")
+    if SWORD not in state()["knows"]:
+        craft("sword 1", "dost not know")
+    slot = create("sword1q3")
+    g.swap(slot)  # study works on what the hand holds
+    g.wait_for(lambda: g.citem is not None, 5)
+    craft("study", "")
+    check(g.wait_for(lambda: SWORD in state()["knows"], 5), "he learns the sword by studying one")
+    if g.citem:
+        g.swap(free_slot(g))
+        g.pump(0.5)
+
+    before = set(g.items)
+    craft("sword 1 x2", "")
+    check(g.wait_for(lambda: len(set(g.items) - before) == 2, 5), "1000 silver make two swords of tier 1 (%r)" % sorted(set(g.items) - before))
+    for s in sorted(set(g.items) - before)[:1]:
+        n = len(g.text)
+        g.look_inv(s)
+        check(g.wait_for(lambda: any("Forged by Godtest" in t for t in g.text[n:]), 5), "signed by the smith (%r)" % g.text[n:])
+
+    book = create("craft_book")
+    g.use_inv(book)
+    check(g.wait_for(lambda: FLASH in state()["knows"] and book not in g.items, 5), "a book teaches %s and is gone" % recipes[FLASH][0])
+
+    me = g.find_character("Godtest")
+    if me and me["level"] < 20:
+        craft("mastery smith", "level 20")
+        g.say("/setlevel 20")
+        g.wait_for(lambda: (g.find_character("Godtest") or me)["level"] >= 20, 5)
+    craft("mastery smith", "again")
+    if state()["mastery"] == 0:
+        craft("mastery smith", "")
+    check(g.wait_for(lambda: state()["mastery"] == 2, 5), "a master smith (%r)" % state())
+    craft("orb parry into immunity", "Nobody knows")
+    knows = state()["knows"]
+
+    logout(g)
+    g = enter()
+    check(g.wait_for(lambda: state()["here"], 10) and state()["knows"] == knows and state()["mastery"] == 2, "all of it is there after a login (%r)" % state())
+    check(g.wait_for(lambda: any(m["craft"] == 2 for m in messages("sign")), 5), "his sign is over his head (%r)" % messages("sign"))
+    g.say("/crafts off")
+    check(g.wait_for(lambda: not state()["on"], 5), "crafts are off again")
+    logout(g)
+
+
 def force_weld():
     """Brundar, the smith in Aston (src/gearsmith.c, docs/forceweld.md): moves
     a stat between two rings and unbinds the result again. An offer is
@@ -3701,7 +3794,7 @@ def by_the_clock():
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
+    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, crafts, force_weld, gear_caps, dungeons, armory, armory_window),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down

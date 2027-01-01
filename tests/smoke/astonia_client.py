@@ -96,6 +96,8 @@ EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
 EXT_CL_QUESTS = 13
 EXT_SV_DUNGEON = 17  # the random dungeon we are in (docs/random-dungeons.md)
 
+EXT_SV_CRAFT = 19  # crafts (docs/crafts.md)
+EXT_CL_CRAFT = 14
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -202,6 +204,41 @@ def parse_quests(p: bytes) -> dict:
     if pos != len(p):
         raise ValueError("EXT_SV_QUESTS with %d bytes, %d parsed" % (len(p), pos))
     return out
+
+
+def parse_craft(p: bytes) -> dict:
+    """EXT_SV_CRAFT: one message about the crafts (docs/protocol.md)."""
+    def text(at):
+        end = at + 1 + p[at]
+        if end > len(p):
+            raise ValueError("EXT_SV_CRAFT string past the end")
+        return p[at + 1:end].decode("latin-1"), end
+
+    if p[0] == 0:
+        flags, mastery, changes, mining, dug, *bits = struct.unpack("<4BI3I", p[1:])
+        return {"kind": "state", "on": flags & 1, "here": flags >> 1 & 1, "orbs": flags >> 2 & 1, "mastery": mastery, "changes": changes, "mining": mining, "dug": dug,
+                "knows": {n for n in range(96) if bits[n // 32] >> n % 32 & 1}}
+    if p[0] == 1:
+        recipes, at = {}, 2
+        for _ in range(p[1]):
+            nr, craft = p[at], p[at + 1]
+            name, end = text(at + 11)
+            recipes[nr] = (name, craft, p[at + 2:at + 11])
+            at = end
+        if at != len(p):
+            raise ValueError("EXT_SV_CRAFT recipes: %d bytes, %d parsed" % (len(p), at))
+        return {"kind": "recipes", "recipes": recipes}
+    if p[0] == 2:
+        skies = [struct.unpack_from("<HB6B", p, 4 + 9 * n) for n in range(p[3])]
+        if len(p) != 4 + 9 * p[3]:
+            raise ValueError("EXT_SV_CRAFT preview of %d bytes" % len(p))
+        return {"kind": "preview", "recipe": p[1], "tier": p[2], "skies": skies}
+    if p[0] == 3:
+        return {"kind": "reply", "text": text(1)[0]}
+    if p[0] == 4:
+        cn, craft = struct.unpack("<HB", p[1:])
+        return {"kind": "sign", "cn": cn, "craft": craft}
+    raise ValueError("EXT_SV_CRAFT of kind %d" % p[0])
 
 
 def parse_dungeon(p: bytes) -> dict:

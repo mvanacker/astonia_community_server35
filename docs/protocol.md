@@ -153,6 +153,25 @@ Which class skills a character chose and may choose (`docs/classes.md`). Nothing
 
 The answers in words come as normal text. All of it can also be typed (`/class`, `/whirlwind`, ...), so older clients can play. Such a client sees the actions it knows: Whirlwind and Charge as blows, planting as using, a Frostbolt as a fireball.
 
+### Crafts (`EXT_SV_CRAFT` 19, `EXT_CL_CRAFT` 14)
+
+The crafting window and the signs over masters' heads (`docs/crafts.md`, `src/craftnet.c`). Nothing is sent before the client subscribes. Little-endian; the first byte is the kind, text is a length byte and that many bytes.
+
+| `EXT_CL_CRAFT` kind | Payload after the kind |
+|---|---|
+| 0 subscribe | u8: 1 on, 0 off. Again after every area change |
+| 1 command | the text that would follow `/craft `, up to 99 bytes: `sword 3 x2`, `show fire edyak azmey`, `study`, `mastery smith` |
+
+| `EXT_SV_CRAFT` kind | Payload after the kind |
+|---|---|
+| 0 state | flags u8 (1: crafts are on, 2: the account's knowledge is here, 4: orbs can be combined), mastery u8 (0 none, 1 alchemist, 2 smith, 3 enhancer), changes of it left u8, mining level u8, walls dug u32, known recipes 3 x u32 (bit n of the 96 is recipe n). When something changes |
+| 1 recipes | count u8, then each: number u8, craft u8, 9 bytes, name. From 64 on it is gear: tiers u8, silver per tier u16, hides u16, demon parts u16, more parts per tier u16. Below it is a potion: flowers of the 7 kinds u8 each, 2 unused. Once, after subscribing |
+| 2 preview | recipe u8, tier u8, number of skies u8 (0 for gear, 4 for potions: now, full moon, equinox, solstice), then for each: power u16, minutes u8, three times skill u8 (255: none) and + u8. Answers `show` |
+| 3 reply | text: what came of a command. It comes as normal text too |
+| 4 sign | character u16 as in the map, craft u8 (0: none). When a character comes into view or changes |
+
+What lies in the backpack the client sees itself: silver, hides and demon parts have their number in the description.
+
 ### `EXT_SV_INTENT` (2): enemy intent
 
 Sent when a monster starts an attack or offensive spell aimed at a player, to every player who can see the monster (`src/intent.c` for the rules, `src/intent_hook.c` for the hook on the first tick of each action in `tick_char()`). It exposes what already happens: no wind-up is added and monster behaviour is unchanged. Actions that resolve in fewer than `INTENT_MIN_TICKS` (4) ticks are not sent, and attacks by players are not sent (`INTENT_TELEGRAPH_PLAYERS` 0). Only dangerous attacks are sent: plain melee swings never (no auto attack is telegraphed), spells only from danger high up (`INTENT_MIN_DANGER`). Telegraphs are meant for designed boss attacks that can be dodged; melee stays in the kind list for those. A tile or area spell is only sent if a player it can hurt is in its area.

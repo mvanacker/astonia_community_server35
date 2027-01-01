@@ -22,6 +22,13 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `skillorb` | an orb of one skill (docs/skillorbs.md) | `what` (found or used), `id lvl`, `skill` (number of `src/server.h`); found: `lord` (his level); used: `plus` (the highest on the item), `stats` (how many it has now) |
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
+| `craft` | gear or potions are made (docs/crafts.md) | `id lvl what` (recipe: potions from 0, gear from 64), `tier n`, `master` (who lent his mastery, 0: nobody), `silver hide part` (used) |
+| `craftlearn` | an account learns a recipe | `id what how` (study, book, teacher, try) |
+| `craftmaster` | an account chooses or changes its mastery | `id lvl craft was` (1 alchemist, 2 smith, 3 enhancer), `n` (essences paid) |
+| `craftorb` | three orbs become one (switched off) | `id from to` |
+| `craftdrop` | a monster leaves a hide, a demon part or a recipe book | `id lvl mob what` |
+| `craftmine` | an account's mining level goes up | `id lvl mining` |
+| `craftstart` | a character's professions of 3.5 become crafts at login | `id lvl prof` (points that went), `miner` (his skill), `exp` (given back) |
 | `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `dungeon` | random dungeons (docs/random-dungeons.md) | `what`, `nr` (the same for all lines of a dungeon), `depth size` (players). `open`: `id lvl seed tries monsters`, `rare` (added up: 1 welding, 2 old shrine, 4 gate). `boss`, a line for each member: `id lvl secs slain of pay` (percent), `first exp pts gear orb`, and another with `later=1` if monsters slain afterwards brought him the first time, an item or an orb. `shrine`: `id lvl shrine` (1 exp, 2 military, 3 enhancement, 4 welding, 5 old), `pay amount`. `closed`: `why` (done or empty), `secs slain of done kept` (things for the grave keeper) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |

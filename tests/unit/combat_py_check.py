@@ -143,6 +143,7 @@ def escape(a, got):
 
 SPELL = {'resist_raw': c.resist_raw, 'fireball_raw': c.fireball_raw, 'strike_raw': c.strike_raw}
 WANT = {
+    'staff': lambda a: [x + int(x * c.staff_percent(*a[:3]) // 100) for x in (c.fireball_raw(a[3], a[4]), c.strike_raw(a[3], a[4]))],
     'pentfire_raw': lambda a: [c.fireball_raw(*a)],
     'weapon_against': weapon_against, 'melee_values': melee_values, 'melee_diff': melee_diff, 'melee_dps': dps, 'death': death, 'warcry': warcry,
     'freeze': freeze, 'pulse': pulse, 'reach': reach, 'firering': firering, 'heal': heal, 'magicshield': magicshield, 'action': action,

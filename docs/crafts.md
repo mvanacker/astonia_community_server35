@@ -8,10 +8,10 @@ Off by default: `crafts=1` in a config file, `AS35_CRAFTS=1`, or a god says `/cr
 
 | | Smith | Enhancer | Alchemist |
 |---|---|---|---|
-| Makes | helmet, armor, sleeves, leggings, sword, two-handed sword, dagger, claws | hat, vest, trousers, bracelet, staff, gloves, amulet, earrings, belt, boots, ring | potions |
+| Makes | helmet, armor, sleeves, leggings, sword, two-handed sword, dagger | hat, vest, trousers, bracelet, staff, amulet, earrings, belt, boots, ring | potions |
 | Out of | silver (Mine) | hides (animals), demon parts (demons) | flowers, mushrooms, berries, stones |
 | Everybody can | make the bases | make the bases | brew, as 3.5 without the profession |
-| Only with a master | gold brings items above 105% and repairs cost 25% less metal, a weld takes 25% fewer essences, and it can be done anywhere | stones give orbs 25% more, three orbs of a skill become one of your choice, unbinding loses 15% instead of 25% and can be done anywhere | +12 power, pairs of mushrooms always work, the moon counts as a solstice |
+| Only with a master | gold brings items above 105% and repairs cost 25% less metal, a weld takes 25% fewer essences, and it can be done anywhere | stones give orbs 25% more, unbinding loses 15% instead of 25% and can be done anywhere | +12 power, pairs of mushrooms always work, the moon counts as a solstice |
 
 **A master lends his mastery** to everybody within 3 tiles who sees him, himself included. Nothing has to be switched on. `/support` is only needed for Traders now. The smith in Aston welds and unbinds at the normal price for everybody, so nobody is stuck without a master.
 
@@ -19,9 +19,8 @@ Off by default: `crafts=1` in a config file, `AS35_CRAFTS=1`, or a god says `/cr
 
 Mithril values of their tier, so as strong as the best a shop sells and no stronger, and **no stats**. They wear half as fast for good, also after orbs and welds, and say "Forged by X." (or "Made by X."): X is the master who stood there, else who made it. Drops stay worth having because they come with stats.
 
-Tiers 1 to 10 for metal armor and weapons, staves, claws and gloves, and one kind of each piece of cloth and jewellery (they have no tiers in 3.5).
+Tiers 1 to 10 for metal armor, weapons and staves, and one kind of each piece of cloth and jewellery (they have no tiers in 3.5).
 
-- **Claws** (warriors, Seyan'Du) and **gloves** (mages) fight with Hand to Hand and have a weapon value of their own: a dagger's. Bare hands stay as they are (`docs/weapons.md`).
 - They sell for next to nothing (a tenth of what the material is worth), so making things is no income.
 
 ### Prices
@@ -35,11 +34,10 @@ Every price is one row in `src/craftrule.c`. n is the tier.
 | Sleeves, leggings | 100n each | | Trousers | 25 | |
 | Sword | 200n | | Boots | 30 | |
 | Two-handed sword | 250n | | Belt | 20 | |
-| Dagger, claws | 120n each | | Bracelet | | 20 |
+| Dagger | 120n | | Bracelet | | 20 |
 | | | | Amulet, earrings | | 30 each |
 | | | | Ring | | 25 |
 | | | | Staff | | 10 + 5n |
-| | | | Gloves | 2n | 3n |
 
 Hides come from wolves, bears, beasts and harpies, 1 in 4, whatever your level: there are few animals for high levels, and what hides make has no tiers. Demon parts come from demons that still give you experience, 1 in 10.
 
@@ -90,7 +88,7 @@ As in 3.5, but Miner belongs to the account and grows by digging: level n after 
 
 ## Data
 
-40 bytes in the account's depot record (`struct depot_ppd`, `craft`, before: `dummy[10]`, always 0), so no new save format. It is saved in one transaction with the character and his backpack: after a crash either both the material is gone and the piece there, or neither. Only one character of an account holds it at a time, the others are told so and can't craft meanwhile.
+40 bytes in the account's depot record (`struct depot_ppd`, `craft`, before: `dummy[10]`, always 0), so no new save format. It is saved in one transaction with the character and his backpack: after a crash either both the material is gone and the piece there, or neither. Only one character of an account holds it at a time. It comes to whoever needs it: a second character types his command, waits a moment and it is done, and the first one fetches it back the same way. If it can't come (3 seconds of trying), he is told which character has it, and nothing is done or lost. Without it he lends no mastery. Logging out frees it; after a crash the area's start does.
 
 | Field | |
 |---|---|
@@ -101,12 +99,14 @@ As in 3.5, but Miner belongs to the account and grows by digging: level n after 
 
 Everything is done in one go in one tick: checked, paid, made. Nothing is used up if there is no room.
 
+## Three orbs for one
+
+An enhancer could turn three orbs of one skill into one of another (`/craft orb parry into immunity`). It is written and switched off (`CRAFT_ORBS` in `src/craftrule.h`) until the list of orbs is settled.
+
 ## Staves
 
-A percentage on the damage of attack spells for mages who hold a staff: see `docs/weapons.md`. Starting value 1% per tier, one row in `src/craftrule.c`. Seyan'Du have no Staff skill and get nothing.
+STAVES_TEXT
 
-## Hand to hand: ideas, not built
+## Tests
 
-1. **Fast hands**: each blow in a row on the same target adds to Speed for 3 seconds, lost on a miss. Good against one enemy, bad against groups, the other way round from two-handed swords.
-2. **Open palm** (mages): a blow puts back some mana, so a mage in melee range has a reason to be there.
-3. **Free hands**: claws and gloves leave the left hand free for a torch or shield and can't be parried in full. The plainest one: a small bonus to hit.
+`tests/unit/craftrule_test.c` (prices, names, recipes, and 4.9 million potion mixes against the checksum of 3.5's code), the scenarios "crafts" in `tests/unit/exchange_test.c` (a crash after every single write while two characters of an account craft, trade and log out: nothing twice, nothing lost), the staff bonus in `tests/unit/combat_py_test.c`, and `crafts()` in the smoke test.

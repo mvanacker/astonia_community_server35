@@ -49,6 +49,7 @@ Moved, not made: bank (`bank.c:285`), purse and cursor (`player.c:827`), graves 
 
 - **In:** worn and carried things of monsters, random items (`create.c:967`), special items 1 in `special_prob` (mostly 100; four of five are potions), chests, quest rewards, merchants (always-stock is without limit), mining, plants once a day each, clan jewels, recovery.
 - **Out:** merchants, trash bin, trash rule when looting, decay on the ground, use (potions, scrolls, orbs, materials), refining mistakes, quest hand-overs. Worn items stay on at death; the backpack goes to the body and then to the grave keeper, so dying destroys nothing.
+- With crafts on (docs/crafts.md): hides, demon parts and recipe books in from monsters; silver, hides and parts out into gear without stats that sells for a tenth of its material; recipes cost 50G to 200G at the professors.
 - Items worth 100G or more drop once in several thousand kills. Valuable gear is made by players (silver, gold, orbs), not found.
 
 ## Experience per hour
