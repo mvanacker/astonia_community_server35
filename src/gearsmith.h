@@ -26,5 +26,6 @@ void gearsmith_command(int cn, const char *args);
 
 // cn used a shrine of enhancement: 1 if it helped an orb
 int gearsmith_orb_shrine(int cn, int depth);
+int gearsmith_orb_add(int cn, int depth, int add); // the same with any strength: to the orb on the cursor or the first in the backpack, 0: he has none
 
 #endif

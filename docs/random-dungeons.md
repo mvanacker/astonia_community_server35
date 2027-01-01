@@ -18,6 +18,8 @@ The messages go only to players who are **inside** a dungeon. All numbers are li
 
 **Order.** On every way in (opening, coming back after death, logging in inside) the client gets 1, then 2 with everything the group has explored so far, then 3 and 4. After that 2, 3 and 4 come when something changes, at most once a second each. 5 comes when the player leaves or the dungeon is gone.
 
+**Same tick.** 1 and the 2 with what is explored are sent in the same tick as the teleport into the dungeon, and 5 in the same tick as the teleport out of it. On a login inside they come with the first map tick. So the client never has a tick in which the character is in the dungeon without its map, or outside with it.
+
 **Positions.** The left and top edge in kind 1 are map positions of area 14, the same numbers the client uses for the character (`EXT_SV_PARTY` sends the members' places the same way). All `x` and `y` in kinds 2 and 3 count from that edge, 0 to width - 1 and 0 to height - 1. Width and height are 40 today and can differ by type: take them from the message. The next dungeon may lie at the same place, so throw everything away at each kind 1.
 
 **1 start.** `number` is different for every dungeon until the area server restarts: the same number means the same dungeon as before. `flags`: 1 this player gets the reward for the first time at this level. `type name` is for the title, such as "Crypt".

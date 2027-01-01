@@ -253,6 +253,19 @@ else
     echo "SKIP dense pents: no finished build here, run make first"
 fi
 
+if make -q server35 runtime/14/random.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/dungeonlive_test.sh; then
+        echo "FAIL random dungeons in the game"
+        exit 1
+    fi
+    echo "PASS random dungeons in the game"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL random dungeons in the game: run make first"
+    exit 1
+else
+    echo "SKIP random dungeons in the game: no finished build here, run make first"
+fi
+
 if make -q server35 runtime/generic/base.dll 2> /dev/null; then
     if ! CC=$CC tests/unit/earrings_test.sh; then
         echo "FAIL earrings instead of capes"
@@ -337,6 +350,15 @@ if ! "$out/lorddrop_test"; then
     exit 1
 fi
 echo "PASS what a demon lord leaves"
+
+# 3,000 layouts of random dungeons and the numbers of their rewards
+$CC -m32 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers -Wshadow -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc \
+    -o "$out/dungeon_test" tests/unit/dungeon_test.c src/dungeongen.c src/dungeonrule.c
+if ! "$out/dungeon_test"; then
+    echo "FAIL random dungeons: layouts or rewards"
+    exit 1
+fi
+echo "PASS random dungeons: layouts and rewards"
 
 $CC -m32 -O2 -Wall -Werror -Isrc -o "$out/lordattack_test" tests/unit/lordattack_test.c src/lordattack.c -lm
 if ! "$out/lordattack_test"; then

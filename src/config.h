@@ -7,6 +7,7 @@ struct config_data {
     char *chathost;
     char *svrkey;
     int min_client_version; // older clients are refused at login
+    int new_dungeons; // 1: random dungeons with rooms and a boss (dungeon.h), 0: 3.5's mazes
     int dense_pents; // 1: groups of weaker demons at every pentagram (demonkind.h), 0: 3.5's one demon
     int lord_attacks; // 1: demon lords mark the ground for big attacks (lordattack.h), 0: they only strike
     int mirror_cap; // players per area mirror before the next mirror takes new arrivals

@@ -39,6 +39,8 @@
 #include "gearsmith.h"
 #include "econ.h"
 #include "hardcore.h"
+#include "dungeon.h"
+#include "dungeonlive.h"
 
 int warrior_tab[] = {
     0,
@@ -198,6 +200,9 @@ int driver(int type, int nr, int obj, int ret, int lastact) {
         return ch_died_driver(nr, obj, ret);
     case CDT_RESPAWN:
         return ch_respawn_driver(nr, obj);
+    case CDT_PLAYER:
+        dungeon_player(obj);
+        return 1;
     default:
         return 0;
     }
@@ -1375,6 +1380,12 @@ void randommaster(int cn, int ret, int lastact) {
                 continue;
             }
 
+            if (new_dungeons) {
+                dungeon_talk(cn, co, analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, co), (char *)msg->dat2);
+                remove_message(cn, msg);
+                continue;
+            }
+
             switch (analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, co)) {
             case 2:
                 say(cn, "Use: 'create <nr>' to create a dungeon of level <nr>, 'enter <nr>' to enter dungeon <nr>, 'list' to get a listing of all dungeons or 'destroy <nr>' to destroy the dungeon <nr> you have created.");
@@ -1758,6 +1769,11 @@ void randomshrine(int in, int cn) {
         }
     }
 
+    random_shrine_use(in, cn, ppd);
+}
+
+// drdata: [0] which shrine, [1] the level of its dungeon. Used by the new dungeons too (dungeonlive.c).
+void random_shrine_use(int in, int cn, struct shrine_ppd *ppd) {
     switch (it[in].drdata[0]) {
     case 0:
     case 1:
@@ -2213,7 +2229,14 @@ void gastrap(int in, int cn) {
 int ch_driver(int nr, int cn, int ret, int lastact) {
     switch (nr) {
     case CDR_RANDOMMASTER:
+        if (new_dungeons) dungeon_tick();
         randommaster(cn, ret, lastact);
+        return 1;
+    case CDR_DUNGEONMOB:
+        dungeon_mob(cn, ret, lastact);
+        return 1;
+    case CDR_DUNGEONBOSS:
+        dungeon_boss(cn, ret, lastact);
         return 1;
 
     default:
@@ -2235,6 +2258,9 @@ int it_driver(int nr, int in, int cn) {
     case IDR_GASTRAP:
         gastrap(in, cn);
         return 1;
+    case IDR_DUNGEON:
+        dungeon_item(in, cn);
+        return 1;
 
     default:
         return 0;
@@ -2245,6 +2271,10 @@ int ch_died_driver(int nr, int cn, int co) {
     switch (nr) {
     case CDR_RANDOMMASTER:
         immortal_dead(cn, co);
+        return 1;
+    case CDR_DUNGEONMOB:
+    case CDR_DUNGEONBOSS:
+        dungeon_died(cn, co);
         return 1;
 
     default:

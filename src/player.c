@@ -55,6 +55,7 @@
 #include "shrine.h"
 #include "spell.h"
 #include "config.h"
+#include "dungeon.h"
 #include "telemetry.h"
 #include "exchange.h"
 #include "mem.h"
@@ -2851,6 +2852,8 @@ void tick_player(void) {
                 if (player[n]) check_command(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) dialogue_tick(n);
+                if (player[n] && player[n]->state != ST_NORMAL) break;
+                if (player[n] && areaID == 14 && new_dungeons && ch[player[n]->cn].x) char_driver(CDR_RANDOMMASTER, CDT_PLAYER, player[n]->cn, 0, 0);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) gearcap_tick(player[n]->cn);
                 if (player[n]) check_lag(n);

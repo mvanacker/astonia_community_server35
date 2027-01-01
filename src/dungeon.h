@@ -1,0 +1,258 @@
+/*
+ * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
+ *
+ * Random dungeons of Astonia 4, docs/random-dungeons.md. Rooms instead of
+ * 3.5's maze, a boss at the end, for the group that opened it only.
+ *
+ * Everything to tune is here and in dungeonrule.c (rewards, monsters, old
+ * shrines) and dungeongen.c (types, groups of monsters, room shapes). Those
+ * two are pure, plain numbers in and out (tests/unit/dungeon_test.c, and
+ * tools/builds/dungeonrate.py reads the numbers). dungeonlive.c and
+ * dungeonmob.c are the game's side, part of runtime/14/random.dll. The
+ * dungeons of 3.5 (random.c) are still there: config new_dungeons 0.
+ */
+
+#ifndef DUNGEON_H
+#define DUNGEON_H
+
+#include "party.h"
+
+extern int new_dungeons; // server.c, from the config: 0 leaves area 14 to random.c as it was in 3.5
+
+// ---- size ----
+#define DUN_SIZE 34 // tiles a side, walls included
+#define DUN_COLS 7 // dungeons in a row, and rows, in area 14
+#define DUN_EDGE 2 // the first one starts at this x and y
+#define DUN_SLOTS (DUN_COLS * DUN_COLS)
+
+// ---- levels ----
+#define DUN_LOWEST 10
+#define DUN_HIGHEST 99
+
+// ---- time, in seconds ----
+#define DUN_EMPTY_TIME 600 // nobody inside for so long: it collapses
+#define DUN_DONE_TIME 60 // after all rewards are taken
+#define DUN_WAIT_TIME 300 // a member who was in there gets so long to come back for his rewards
+
+// ---- pay ----
+#define DUN_RUN_TIME 480 // seconds a run is paid for, what tools/builds/dungeonrate.py says one takes
+#define DUN_FULL_PAY 90 // percent of the monsters slain that pay everything
+#define DUN_FIRST_EXP 200 // percent of a run's exp the boss pays the first time, if that is more than the shrine of continuity's
+#define DUN_SHRINE_LEAST 30 // percent of a run's exp the shrine of experience pays at least
+#define DUN_WORTH_BELOW 5 // levels a dungeon may be below one's own and still pay points, strength and orbs in full
+#define DUN_WORTH_LESS 5 // percent less for each level below that, so nobody races through easy ones for them
+#define DUN_PAY_ABOVE 5 // paid as if the dungeon were at most so many levels above one's own
+#define DUN_ORB_RUNS 100 // the boss leaves an orb of one skill once in so many runs
+#define DUN_STONES_PERCENT 60 // of the worth of the stones found in the same time in pentagrams
+#define DUN_WELD_RUNS 250 // a shrine of welding in one dungeon of so many
+#define DUN_WELD_DEPTH 40 // only from this level on
+#define DUN_OLD_RUNS 8 // one of 3.5's shrines in one dungeon of so many
+
+// ---- the layout ----
+#define DUN_ROOMS 32
+#define DUN_PACKS 48
+#define DUN_MONSTERS 224 // of one dungeon, with the largest group
+#define DUN_PACK_SIZE 14
+#define DUN_MARKS 8
+#define DUN_DECOS 64
+
+enum { DUN_WALL,
+       DUN_FLOOR,
+       DUN_DOOR };
+
+// what a mark is, as sent to clients
+enum {
+    DUNM_EXP = 1,
+    DUNM_MILITARY,
+    DUNM_ORB,
+    DUNM_WELD,
+    DUNM_OLD,
+    DUNM_EXIT,
+    DUNM_BOSS,
+    DUNM_GATE
+};
+
+// kinds of monsters, the rows of dun_kind[]
+enum { DUNK_NONE,
+       DUNK_SWARM,
+       DUNK_PLAIN,
+       DUNK_BRUTE,
+       DUNK_CASTER,
+       DUNK_BOSS,
+       DUNK_KINDS };
+
+enum { DUND_SKULL1,
+       DUND_SKULL2,
+       DUND_CANDLE };
+
+struct dun_room {
+    unsigned char x1, y1, x2, y2; // inside the walls
+    unsigned char doors, shape;
+    unsigned char boss, entrance;
+};
+
+struct dun_pack {
+    unsigned char room, cnt;
+    struct {
+        unsigned char x, y, kind;
+    } m[DUN_PACK_SIZE];
+};
+
+struct dun_mark {
+    unsigned char x, y, what;
+};
+
+struct dun_layout {
+    int type, size; // size: players it is for
+    unsigned int seed; // the one that made it, after those that were refused
+    int tries; // layouts refused before this one
+    unsigned char tile[DUN_SIZE][DUN_SIZE]; // [y][x]
+    int rooms, packs, marks, decos;
+    struct dun_room room[DUN_ROOMS];
+    struct dun_pack pack[DUN_PACKS];
+    struct dun_mark mark[DUN_MARKS]; // the exit and the boss first
+    struct {
+        unsigned char x, y, what;
+    } deco[DUN_DECOS];
+    int monsters; // without the boss
+    int start_x, start_y; // where players arrive
+};
+
+// What a type of dungeon is: everything a new one needs, apart from art.
+struct dun_type {
+    const char *name; // for players
+    const char *boss; // the template of its boss, and his name
+    const char *boss_name;
+    int boss_element; // LORD_*: whose marked attacks he makes (lordattack.h)
+    int wall, walls; // sprites: the first of so many
+    int floor; // the first of 9
+    int min_room, max_room; // tiles a side
+    const struct dun_group *group;
+    int groups;
+    const char *monster[DUNK_KINDS]; // template of each kind, zones/14
+};
+
+struct dun_group {
+    int weight; // of 100
+    int kind[6]; // DUNK_NONE: nobody
+};
+
+extern const struct dun_type dun_type[];
+extern const int dun_types;
+
+// extra marks
+#define DUNX_WELD 1
+#define DUNX_OLD 2
+#define DUNX_GATE 4
+
+// Why a layout was refused, 0: it is good.
+enum {
+    DUNC_GOOD,
+    DUNC_ROOMS, // too few or too many rooms
+    DUNC_BOSS, // no fitting room for the boss
+    DUNC_CLOSED, // a tile, a shrine or a monster can't be reached
+    DUNC_NEAR, // the boss is too near to the entrance
+    DUNC_DEADEND, // a long way for nothing
+    DUNC_MONSTERS, // too few or too many
+    DUNC_EMPTY, // a room without monsters
+    DUNC_WAY, // too few of them on the way to the boss
+    DUNC_START, // one of them too near to the entrance
+    DUNC_SHRINES, // too near to each other or to the entrance
+    DUNC_TIGHT, // too little room to fight the boss
+    DUNC_CNT
+};
+extern const char *const dun_check_name[DUNC_CNT];
+
+// ---- what a good layout is ----
+#define DUNG_ROOMS_MIN 11
+#define DUNG_ROOMS_MAX 26
+#define DUNG_BOSS_WAY 40 // steps from the entrance to the boss at least
+#define DUNG_DEADEND 10 // steps into a dead end without a shrine at most, and it is one room
+#define DUNG_MONSTERS_MIN 60 // for one player
+#define DUNG_MONSTERS_MAX 90
+#define DUNG_WAY_PACKS 4 // rooms with monsters on the shortest way to the boss
+#define DUNG_START_STEPS 8 // nobody waits closer to the entrance
+#define DUNG_SHRINE_STEPS 12 // from one shrine to the next, and to the entrance
+#define DUNG_BOSS_TILES 42 // free tiles in his room
+
+// Makes a layout until one is good. refused[DUNC_CNT] (or NULL) counts the others by reason. 0: none in DUN_TRIES.
+#define DUN_TRIES 2000
+int dun_generate(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int *refused);
+int dun_make(struct dun_layout *l, int type, unsigned int seed, int size, int extra); // one try, without the check: a DUNC_*
+int dun_check(const struct dun_layout *l); // knows nothing of how it was made
+int dun_steps(const struct dun_layout *l, int x, int y, short dist[DUN_SIZE][DUN_SIZE]); // walking distances from a tile, -1: none; returns the largest
+
+// ---- dungeonrule.c: monsters ----
+struct dun_kind {
+    int hp; // percent
+    int mana; // percent, 0: casts nothing
+    int armor, weapon, speed; // added, 20 are one point of armor and weapon
+    int attack; // percent
+};
+extern const struct dun_kind dun_kind[DUNK_KINDS];
+extern const int dun_size_count[PARTY_MAX + 1], dun_size_hp[PARTY_MAX + 1]; // percent for so many players
+
+// Raised values (ch.value[1], only what is in the table) of a monster of this kind, level and group size.
+void dun_monster_values(int kind, int level, int size, short *value);
+
+// ---- pay ----
+int dun_rate(int level); // exp an hour of pentagrams gives at this level
+int dun_pay_level(int depth, int level);
+int dun_percent(int slain, int monsters); // of the full pay
+int dun_run_exp(int depth, int level); // a whole run
+int dun_shrine_exp(int depth, int level, int monsters); // the part of the shrine of experience, 100 percent
+int dun_first_exp(int depth, int level); // what the boss pays once
+int dun_worth(int depth, int level); // percent, see DUN_WORTH_BELOW
+int dun_military(int depth, int level); // points of the shrine of the army, in hundredths
+int dun_first_military(int depth, int level); // points the boss gives once
+int dun_orb_strength(int depth, int level); // what the shrine of enhancement adds
+int dun_level_value(int level);
+
+// ---- old shrines ----
+struct dun_old {
+    int depth, nr, sprite;
+    const char *name;
+};
+extern const struct dun_old dun_old[];
+extern const int dun_olds;
+// One of those up to this depth that used (struct shrine_ppd) doesn't have, NULL: none left. roll: any number
+const struct dun_old *dun_old_pick(int depth, const unsigned int *used, unsigned int roll);
+
+// ---- who may do what ----
+// The level after which a character is, from the continuity of the shrines (shrine.h): 10 .. 100
+int dun_next_level(int continuity);
+int dun_may_open(int depth, int continuity);
+int dun_unlock(int depth, int continuity); // the new continuity after the boss of depth
+
+struct dungeon_ppd { // DRD_DUNGEON_PPD, saved: changing it needs a migration, see save.h
+    unsigned int paid[4]; // levels whose first time is paid, a bit each
+    unsigned char seen; // continuity when we last looked: what came since is from 3.5's shrines
+    unsigned char unused[3];
+    int runs; // bosses slain
+};
+void dun_sync(struct dungeon_ppd *p, int continuity); // call before looking at paid
+int dun_is_paid(const struct dungeon_ppd *p, int depth);
+void dun_set_paid(struct dungeon_ppd *p, int depth);
+
+// When an open dungeon closes. All times are ticks of the server.
+struct dun_clock {
+    int now, tps; // ticks a second
+    int empty_since; // 0: somebody is inside
+    int done_since; // the boss is dead and there is nothing left to wait for, 0: there is
+};
+int dun_closes_at(const struct dun_clock *c); // 0: no time set
+
+// ---- messages, docs/random-dungeons.md ----
+#define DUNMSG_MAX 1400
+int dun_msg_start(unsigned char *b, unsigned int number, int first, int level, int x, int y, int players, int type);
+// Tiles with a bit in known[y] (x counts from the lowest bit); 0 bytes if there are none
+int dun_msg_tiles(unsigned char *b, const struct dun_layout *l, const unsigned long long *known);
+struct dun_mark_state {
+    int id, x, y, what, flags;
+    const char *name;
+};
+int dun_msg_marks(unsigned char *b, const struct dun_mark_state *m, int cnt);
+int dun_msg_state(unsigned char *b, int state, int slain, int monsters, int pay, int seconds, int left);
+int dun_msg_end(unsigned char *b, int reason);
+
+#endif

@@ -344,8 +344,10 @@ void gearsmith_command(int cn, const char *args) {
     log_char(cn, LOG_SYSTEM, 0, "%s", reply);
 }
 
-int gearsmith_orb_shrine(int cn, int depth) {
-    int n, in = ch[cn].citem, add = shrine_orb_strength(depth);
+int gearsmith_orb_shrine(int cn, int depth) { return gearsmith_orb_add(cn, depth, shrine_orb_strength(depth)); }
+
+int gearsmith_orb_add(int cn, int depth, int add) {
+    int n, in = ch[cn].citem;
 
     if (!in || it[in].driver != IDR_ENCHANTITEM) {
         for (n = 30; n < INVENTORYSIZE && (!(in = ch[cn].item[n]) || it[in].driver != IDR_ENCHANTITEM); n++);
