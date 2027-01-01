@@ -1,0 +1,87 @@
+# What the governor's missions pay
+
+Missions are the way to an army rank, and the rank is what makes them pay. Everything is paid demon by demon, so it never matters how the demons are split over missions. Code: `src/mission.h` (the numbers) and `src/mission.c`. How missions are taken and what the demon lord does: docs/pentagram_quest.md. All tables are modelled (`python tools/builds/exprate.py missions`), not measured: a normal player alone, typical gear, dense pentagrams, missions of 400, lords included.
+
+## The rules
+
+- **Experience for 100 demons**: 16 x (r + 5)^4 / 16, but at least 100 x the demon's level.
+- **r** is the army rank with its fraction (the cube root of the military points), but at most (demon level - 5) / 5, and at most 24 (Warlord).
+- **Military points for 100 demons**: a third of the demon's level, but at least 8.
+- **Silver** worth a demon pays as that demon. A lord pays his share of the same, and in dense pentagrams at least his share of 2.5 times the demons' level.
+
+The first 16 is `MISSION_EXP_WORTH`, the third and the 8 are `MISSION_POINTS_DIV` and `MISSION_POINTS_MIN`.
+
+| Exp per demon | no rank | rank 5 | rank 7 | rank 9 | rank 11 | rank 13 | rank 15 | rank 17 | rank 19 | rank 21 | rank 24 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| level 20 | 20 | 41 | 41 | 41 | 41 | 41 | 41 | 41 | 41 | 41 | 41 |
+| level 30 | 30 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| level 50 | 50 | 100 | 207 | 384 | 384 | 384 | 384 | 384 | 384 | 384 | 384 |
+| level 70 | 70 | 100 | 207 | 384 | 655 | 1,050 | 1,050 | 1,050 | 1,050 | 1,050 | 1,050 |
+| level 90 | 90 | 100 | 207 | 384 | 655 | 1,050 | 1,600 | 2,343 | 2,343 | 2,343 | 2,343 |
+| level 118 | 118 | 118 | 207 | 384 | 655 | 1,050 | 1,600 | 2,343 | 3,318 | 4,570 | 5,803 |
+
+## Why like this
+
+- **Astonia 3's curve.** Its governor paid (rank + 5)^4 / 16 exp for a point's worth of work, 7 to 13 of them per mission, and sent rank n against demons of level 5n + 5. The shape is that one, unchanged. A demon is worth about twice as much of it, which is what brings level 100 to 450 hours.
+- **A high rank can't be milked on weak demons.** A rank counts only as far as it goes with the demons, as the old governor chose them. A Warlord gets for level 30 what somebody of rank 5 gets, and not more. Stronger demons don't help either: there the own rank is the limit, and the governor gives nothing beyond 10 levels.
+- **A low rank loses nothing.** The demon's level is what everybody got before ranks counted.
+- **Short missions don't pay more.** Points earned on the way count from the next demon on, whether that is in this mission or in the next one.
+
+## Fair military points per hour
+
+What an hour in the pentagrams with missions brings at each level. **Other content that is meant as an equal choice to pentagrams should pay this much per hour at its level, and not more.** Someone who spends half of his time on it, or on pentagrams, and the rest on things without points holds the normal rank. Content that only comes on top of pentagrams is better at half of it.
+
+| Level | Points per hour | Exp per hour, all together, at the normal rank | Exp per hour before ranks counted |
+|---|---|---|---|
+| 10 | 13 | 17,000 | 17,000 |
+| 20 | 13 | 32,000 | 29,000 |
+| 30 | 15 | 50,000 | 39,000 |
+| 40 | 21 | 78,000 | 52,000 |
+| 50 | 25 | 120,000 | 72,000 |
+| 60 | 29 | 164,000 | 78,000 |
+| 70 | 33 | 229,000 | 89,000 |
+| 80 | 34 | 290,000 | 93,000 |
+| 90 | 34 | 312,000 | 84,000 |
+| 100 | 34 | 289,000 | 43,000 |
+| 110 | 36 | 397,000 | 44,000 |
+| 118 | 40 | 505,000 | 45,000 |
+
+Smoothed between 80 and 100, where the model has 32 to 34. Above 90 the model is weak: its player at 100 hunts demons too low for kill exp, and above 100 it only goes on as at 100 with higher demons.
+
+## Rank against level
+
+The normal rank of Astonia 3 is (level - 5) / 5. Hours are from level 10 and count everything; the time outside of the pentagrams is taken to pay as much exp and no points.
+
+| Level | Normal rank | Half the time in pentagrams | Always | A quarter of the time | Hours, half the time | Hours before |
+|---|---|---|---|---|---|---|
+| 20 | 3 | 3.4 | 4.3 | 2.8 | 6 | 6 |
+| 30 | 5 | 5.2 | 6.6 | 4.3 | 21 | 24 |
+| 50 | 9 | 9.3 | 11.6 | 7.8 | 87 | 123 |
+| 70 | 13 | 13.2 | 16.4 | 11.3 | 192 | 345 |
+| 90 | 17 | 16.8 | 21.0 | 14.6 | 340 | 810 |
+| 100 | 19 | 18.8 | 23.5 | 16.2 | 453 | 1,364 |
+| 110 | 21 | 20.8 | 26.1 | 17.8 | 592 | 2,438 |
+| 125 | 24 | 23.5 | 29.5 | 20.1 | 799 | 4,626 |
+
+## What else pays military points
+
+None of it can be repeated without end except the Ice Army Caves.
+
+| Source | Points | Exp with it | Code |
+|---|---|---|---|
+| Seymour, Aston: Loisan's house, the silver skull | 2, 1 (and rank 1 by enrolling) | 1 each | `src/aston.c` |
+| Kelly, Aston: shrines, Clara, the creeper | 2 for each shrine, 3, 4 | by the shrine, 1, 1 | `src/aston.c` |
+| Clara, swamp | 4, 8 | the quest's, 1 | `src/swamp.c` |
+| Sanwyn, Exkordon: three notes | 15 each | a fifth of a level, at most 15,000 | `src/exkordon.c` |
+| Fire demon area, from rank 3: eight missions, 29 or more Defense Stations | 2, 2, 2, 4, 4, 5, 5, 5, and 2 each | at most a fifth of a level | `src/fdemon.c` |
+| First kill of each of 56 kinds of monster, with a rank | a third of its level, at most 10 | 15 times the kill | `src/death.c` |
+| Rodney's warped world: a level step finished with the military key | the level, at most 80% of one's own | none | `src/warped.c` |
+| Ice Army Caves, from rank 8 and level 30 | 10, 25 or 50 for a win, if taken as points, otherwise a fifth of it and exp: win x (rank + 5)^4 / 24, capped | | `src/strategy.c` |
+
+Killing players, the arena and the captain in Arkhata pay none. The Long Tunnel paid up to 145 a level and is closed (docs/long_tunnel.md).
+
+Ranks also decide: which demons' missions pay how much (above), who gets the quests of the fire demon area and the Ice Army Caves, and how high the ranks of one's soldiers in the fire demon area go.
+
+## Tests
+
+`tests/unit/mission_test.c` (the curve at every demon level and rank, its limits, every split pays the same), `tests/unit/exprate_test.py` (the model has the server's numbers), `missions()` in `tests/smoke/smoke_test.py` (one mission paid at two ranks).
