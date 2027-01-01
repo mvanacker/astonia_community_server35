@@ -1,6 +1,94 @@
 # Random dungeons
 
-Status: being built on branch `random-dungeons`. The messages below are settled, the client can be built against them.
+Area 14. The Apprentice opens one for a player and his group: rooms full of undead, the Skelly Lord at the end, shrines that pay for the monsters slain. Every dungeon is new. The mazes of 3.5 are still in the code, see "The switch".
+
+Code: `src/dungeon.h` (every number there is to tune), `src/dungeongen.c` (layouts and their checker, types), `src/dungeonrule.c` (monsters, pay, who may what, messages), `src/dungeonlive.c` (the dungeons on the map), `src/dungeonmob.c` (monsters and boss), `zones/14/dungeon.itm` and `dungeon.chr`. 3.5's: `src/random.c`.
+
+## For players
+
+Said to the Apprentice: `create 20` (or `open`; without a number the highest level he may), `enter`, `list`, `help`.
+
+- **Who may enter:** the opener and those of his group who stand in the Apprentice's hall at that moment, as long as the dungeon exists, whatever becomes of the group. Nobody else, by no way: others are put out at once. So a shrine of welding can't be sold.
+- **One at a time:** nobody opens another while he, or anybody in his group, belongs to one whose boss lives. There is no starting anew. An unfinished one is given up by staying out of it until it collapses.
+- **Coming back** is allowed, after death too: `enter`.
+- **It collapses** when nobody has been inside for 10 minutes, or 1 minute after the boss is dead and everybody has taken his rewards. Those inside are told at 60, 30 and 10 seconds and then stand in the hall, so nobody needs a recall. Bodies of players go to the grave keeper. Whatever else lies on the ground is gone. A rare shrine still unused gives 4 more minutes, and a member who left or died less than 5 minutes ago is waited for while he has rewards left.
+- **Levels** 10 to 99. The dead boss opens the next one, for everybody inside (or back before it collapses) for whom he was at most one level above what they could open. What was reached in the old mazes counts. The shrines of continuity are gone, their exp is part of what the boss pays. Behind the boss of 99 the gate opens that the shrine of 99 opened: the hall with the Wizard of Yendor. (The Warped World was never behind it, it is open from the hall.)
+
+## Pay
+
+Every shrine and the boss pay by the share of monsters slain **while that player was inside**: 90% of them (`DUN_FULL_PAY`) pay everything. With less, a shrine says what it would pay and wants a second touch. The rare shrines need the full share. So running past everything to the boss opens the next level, and pays next to nothing until the others are slain too.
+
+| | Once at each level | Every time |
+|---|---|---|
+| Boss | exp: a sixth of that level, as the shrine of continuity, at least twice a run's; 5 + level / 3 military points; an item for any slot | such an item in 1 of 6 runs; an orb of one skill (docs/skillorbs.md) in 1 of 100 |
+| Shrine of Experience | | what is missing from the monsters' exp to the same time's pay in the pentagrams, at least 30% of it. Finding it shows the group where the other shrines are |
+| Shrine of the Army | | 1 or 2 military points (1.13 on average) |
+| Shrine of Enhancement | | strength for the orb in the backpack: 60% of the stones found in the pentagrams in the same time |
+| Shrine of Welding | | in 1 of 250 dungeons, from level 40 on |
+| One of 3.5's other shrines | each works once per character | in 1 of 8, one that the opener hasn't used: saves, military, bribes and so on (`dun_old[]`) |
+
+Points, strength, orbs of one skill and welding shrines count in full down to 5 levels below oneself and 5% less for each level below that, so nobody races through easy dungeons for them. Exp is paid as if the dungeon were at most 5 levels above oneself.
+
+**What military points are worth:** rank n takes n x n x n points, and rank is all they give. Missions don't look at it (`src/mission.c`: the player picks the demons and is paid for each). It counts in these places: rank 1 for the points of first kills, 1, 5 and 7 for the soldiers of the fire demon front and 3 (27 points) for its commander's missions, 8 (512 points) with level 30 for the war against Islena's lieutenants, and there the exp of a mission grows with (rank + 5) to the 4th, up to a fifth of a level a mission and up to rank 24 (13,824 points). Above that it is a title. So the repeated 1.13 points, as many as the same time of missions, are small change; the first runs of all levels together give 2,055, which is rank 12 by themselves.
+
+**Beside the pentagrams**, for a run of 8 minutes at one's own level (`DUN_RUN_TIME`):
+
+| Level | Pentagrams, exp in 8 minutes | Dungeon again | Dungeon, first time, on top |
+|---|---|---|---|
+| 10 | 2,240 | 2,240 | 4,480 |
+| 20 | 3,706 | 3,706 | 7,412 |
+| 30 | 5,240 | 5,240 | 18,920 |
+| 40 | 6,866 | 6,866 | 44,293 |
+| 50 | 9,253 | 9,253 | 85,866 |
+| 60 | 10,013 | 10,013 | 147,640 |
+| 70 | 12,373 | 12,373 | 233,613 |
+| 80 | 13,333 | 13,333 | 347,786 |
+| 90 | 11,250 | 13,333 | 494,160 |
+
+The pentagrams' numbers are those of `tools/builds/exprate.py`, missions included. They end with the demons of level 102: above 80 its hunters find no better ones and their exp an hour falls, while the dungeons stay at what 80 pays. Hell pentagrams (level 103 to 118) are not in them. With those in the game, run it again and set `rate[]` in `src/dungeonrule.c` from 80 up. A group shares the exp of its kills as everywhere, and each member has his own shrines.
+
+`python tools/builds/dungeonrate.py` plays runs with the same model. Normal players in typical gear take 290 to 430 seconds at their own level, so about 8 minutes with the breaks between two runs. Warriors live at every level up to 90. Mages live up to 60 and in 83% to 92% of the runs from 70 to 90; five levels above oneself they die in 8% to 50%. A model, not measured with players: watch `ev=dungeon` (docs/telemetry.md) and set `DUN_RUN_TIME`.
+
+**To level 100** the model counts 1,117 hours with pentagrams only, and 929 with every dungeon done once on the way. So the dungeons save a sixth of it and don't bring the 400 to 500 hours that are the aim; the pentagrams' own rate would have to rise for that.
+
+## Groups
+
+Monsters for 1 to 6 players: 100, 130, 155, 175, 190, 200% as many, with 100, 135, 170, 210, 250, 290% of the hitpoints (`dun_size_count`, `dun_size_hp`). It goes by how many were there at the opening.
+
+## Layouts
+
+34 x 34 tiles, cut into rooms again and again, a tree of doors and a few more, eight shapes of rooms, groups of monsters with one always in the way out of a room, shrines spread over it. `dun_check()` refuses what isn't good, and the next seed is tried:
+
+| Refused because | of 42,219 |
+|---|---|
+| no room fit for the boss | 24.2% |
+| the boss less than 40 steps from the entrance | 13.3% |
+| fewer than 60 or more than 90 monsters (one player) | 7.1% |
+| fewer than 4 groups on the way to the boss | 3.4% |
+| a dead end of 10 steps or more with nothing in it | 3.2% |
+| shrines less than 12 steps apart | 1.4% |
+| together | 52.6% |
+
+It also wants everything reachable, no spot that blocks the way, no empty rooms, and nobody within 8 steps of the entrance; the generator never failed those. At most 15 were refused in a row.
+
+## On the map
+
+49 at once in one process of area 14 (7 x 7). Monsters are made when a player sees their group within 14 tiles or comes within 6, and go back into the layout when nobody has been near for 20 seconds and they are unhurt. Measured with all 49 open and a player fighting in the middle of each: 2 to 7 ms of work a tick (41.7 ms is all there is), 1,300 to 1,550 of the area's 2,048 characters, up to 9,600 items. Opening takes up to 13 ms. Beyond four fifths of the characters the Apprentice opens no more. For more players, run a mirror of area 14.
+
+In a dungeon worn items give at most what is reasonable for its level (docs/binding.md).
+
+## A new type
+
+An entry in `dun_type[]` (`src/dungeongen.c`): name, boss with his template and the kind of his marked attacks, wall and floor sprites, size of the rooms, table of groups, and the template of each kind of monster in `zones/14`. `RANDOM(dun_types)` picks one at the opening. `tests/unit/dungeon_test.c` checks every type in the table.
+
+## The switch
+
+`new_dungeons 0` in the config, or `AS35_NEW_DUNGEONS=0`, and a restart of the servers: the mazes of 3.5 are back, with shrines of continuity, and demon lords leave orbs of one skill again.
+
+- The level reached stays, both ways: it is the same record. A level skipped with a group stays skipped.
+- Shrines of 3.5 that were used stay used, in both.
+- Levels done in the mazes don't pay the first time again in the new dungeons. What the new ones have paid is kept for when they are switched on again (`struct dungeon_ppd`).
+- Dungeons open at a restart are gone.
 
 ## Messages to the client: `EXT_SV_DUNGEON` (17)
 
@@ -18,13 +106,13 @@ The messages go only to players who are **inside** a dungeon. All numbers are li
 
 **Order.** On every way in (opening, coming back after death, logging in inside) the client gets 1, then 2 with everything the group has explored so far, then 3 and 4. After that 2, 3 and 4 come when something changes, at most once a second each. 5 comes when the player leaves or the dungeon is gone.
 
-**Same tick.** 1 and the 2 with what is explored are sent in the same tick as the teleport into the dungeon, and 5 in the same tick as the teleport out of it. On a login inside they come with the first map tick. So the client never has a tick in which the character is in the dungeon without its map, or outside with it.
+**Same tick.** 1 and the 2 with what is explored are sent in the same tick as the teleport into the dungeon, and 5 in the same tick as the teleport out of it. On a login inside, also one that takes over a character whose connection was lost, they come with the first map tick. Going straight to another area (recall, or waking up after death) ends the connection to this server without a 5: what a connection said about a dungeon ends with it. So the client never has a tick in which the character is in the dungeon without its map, or outside with it.
 
-**Positions.** The left and top edge in kind 1 are map positions of area 14, the same numbers the client uses for the character (`EXT_SV_PARTY` sends the members' places the same way). All `x` and `y` in kinds 2 and 3 count from that edge, 0 to width - 1 and 0 to height - 1. Width and height are 40 today and can differ by type: take them from the message. The next dungeon may lie at the same place, so throw everything away at each kind 1.
+**Positions.** The left and top edge in kind 1 are map positions of area 14, the same numbers the client uses for the character (`EXT_SV_PARTY` sends the members' places the same way). All `x` and `y` in kinds 2 and 3 count from that edge, 0 to width - 1 and 0 to height - 1. Width and height are 34 today and can differ by type: take them from the message. The next dungeon may lie at the same place, so throw everything away at each kind 1.
 
 **1 start.** `number` is different for every dungeon until the area server restarts: the same number means the same dungeon as before. `flags`: 1 this player gets the reward for the first time at this level. `type name` is for the title, such as "Crypt".
 
-**2 tiles.** What the group knows, whoever of them saw it. 0 not explored, 1 floor, 2 wall, 3 door. A tile with 0 inside a run means "nothing new", leave what is there. A tile can come again with another value (a door that was broken), the last one counts. Nothing is ever sent about unexplored tiles, so there is nothing to hide on the client's side. The whole map fits in one message, at most 530 bytes at 40 x 40.
+**2 tiles.** What the group knows, whoever of them saw it. 0 not explored, 1 floor, 2 wall, 3 door. A tile with 0 inside a run means "nothing new", leave what is there. A tile can come again with another value (a door that was broken), the last one counts. Nothing is ever sent about unexplored tiles, so there is nothing to hide on the client's side. The whole map fits in one message, at most 450 bytes at 34 x 34.
 
 **3 marks.** Always the complete list, it replaces the one before. `id` stays the same for a mark as long as the dungeon lives. `what`:
 
@@ -41,4 +129,4 @@ An unknown `what` gets a neutral mark with its name. `flags`: 1 explored, somebo
 
 **5 end.** 0 the player is outside (he may come back while it is open), 1 the dungeon is closed. Put the map and the panel away for both.
 
-**Sprites.** The crypt uses the tiles the old dungeons had, all of them in the 3D client's `tiles.csv`: walls 15246 to 15249, floor 15237 to 15245, skulls 15279 and 15280, chest 20088, steel door 20124 as the way out. The gate behind the last boss is 15541. New in use, each with a model already: 59391 experience (the shrine of continuity's, which the new dungeons don't have), 59396 military, 59402 welding (until now it looked like enhancement, 59394). The old shrines keep theirs, so a sprite tells the kind of shrine without any message.
+**Sprites.** The crypt uses the tiles the old dungeons had, all of them in the 3D client's `tiles.csv`: walls 15246 to 15249, floor 15237 to 15245, skulls 15279 and 15280, steel door 20124 as the way out. The gate behind the last boss is 15541. New in use, each with a model already: 59391 experience (the shrine of continuity's, which the new dungeons don't have), 59396 military, 59402 welding (until now it looked like enhancement, 59394). The old shrines keep theirs, so a sprite tells the kind of shrine without any message.

@@ -2833,6 +2833,16 @@ void write_scrollback(int nr, int cn, char *reason, char *namea, char *nameb) {
     sendmail("complaint@astonia.com", sub, buf, "auto@astonia.com", 0);
 }
 
+// The area's driver looks after each player (CDT_PLAYER), before the map goes out.
+static void area_tick(int nr) {
+    int first = !player[nr]->area_told, cn = player[nr]->cn;
+
+    if (areaID != 14 || !new_dungeons || !cn || !ch[cn].x) return;
+
+    player[nr]->area_told = 1;
+    char_driver(CDR_RANDOMMASTER, CDT_PLAYER, cn, first, 0);
+}
+
 void tick_player(void) {
     int n;
 
@@ -2842,6 +2852,7 @@ void tick_player(void) {
             switch (player[n]->state) {
             case ST_CONNECT:
                 if (player[n]) read_login(n);
+                if (player[n] && player[n]->state == ST_NORMAL) area_tick(n); // he gets his first map in this tick
                 if (player[n]) check_idle(n);
                 break;
 
@@ -2853,7 +2864,7 @@ void tick_player(void) {
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) dialogue_tick(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
-                if (player[n] && areaID == 14 && new_dungeons && ch[player[n]->cn].x) char_driver(CDR_RANDOMMASTER, CDT_PLAYER, player[n]->cn, 0, 0);
+                if (player[n]) area_tick(n);
                 if (player[n] && player[n]->state != ST_NORMAL) break;
                 if (player[n]) gearcap_tick(player[n]->cn);
                 if (player[n]) check_lag(n);

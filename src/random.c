@@ -201,7 +201,7 @@ int driver(int type, int nr, int obj, int ret, int lastact) {
     case CDT_RESPAWN:
         return ch_respawn_driver(nr, obj);
     case CDT_PLAYER:
-        dungeon_player(obj);
+        dungeon_player(obj, ret);
         return 1;
     default:
         return 0;

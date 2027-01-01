@@ -589,7 +589,7 @@ static struct member *inside(int cn, struct dungeon **dp) { // as which member h
     return NULL;
 }
 
-void dungeon_player(int cn) {
+void dungeon_player(int cn, int first) {
     struct dungeon *d = NULL, *here = NULL;
     struct member *m;
     int slot;
@@ -599,6 +599,10 @@ void dungeon_player(int cn) {
     slot = slot_at(ch[cn].x, ch[cn].y);
     if (slot >= 0 && dungeon[slot].number) here = dungeon + slot;
     m = inside(cn, &d);
+    if (m && first) { // the old connection was lost, this one knows nothing yet
+        m->cn = 0;
+        m = NULL;
+    }
     if (m && d != here) {
         leave(m, 0);
         m = NULL;

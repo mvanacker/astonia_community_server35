@@ -1226,11 +1226,24 @@ def dungeons():
         c.say("/goto %d %d 14" % (x, y))
         return until(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 6, 30)
 
-    a, b = both = [enter("Godtest"), enter("Othertest")]  # gear_caps() made both gods
+    a, b = both = [enter("Godtest"), enter("Typetest")]  # both gods; Othertest still has the one of gear_caps() open
     for c, x in ((a, 248), (b, 251)):
         check(goto(c, x, 247), "at the Apprentice (%s)" % ((c.x, c.y),))
         c.in_area_14 = True
-    a.say("/invite Othertest")
+    def immortal(c, on):  # a toggle that stays on across logins
+        for _ in range(2):
+            del c.text[:]
+            c.say("/immortal")
+            until(lambda: heard(c, "Immortal is o"))
+            if heard(c, "Immortal is " + ("on" if on else "off")):
+                return
+
+    for c in both:
+        immortal(c, True)
+    a.say("/party leave")  # a party left over from a run that failed
+    b.say("/party leave")
+    until(lambda: not a.party() and not b.party())
+    a.say("/invite Typetest")
     until(lambda: b.party_invites())
     b.say("/accept")
     check(until(lambda: len(a.party() or {}) == 2), "a party of two (%s)" % a.party())
@@ -1261,11 +1274,13 @@ def dungeons():
     b.connect(timeout=30)
     check(until(lambda: b.map is not None and b.map["tiles"]), "a login inside brings the map (at %s)" % ((b.x, b.y),))
 
+    until(lambda: False, 2)
     both_seen = min(c.seen for c in both)
     check(both_seen > 20 and not a.wrong and not b.wrong, "never in there without the map, never outside with it (%d ticks, %s, %s)" % (both_seen, a.wrong[:3], b.wrong[:3]))
-    b.say("/leave")
+    b.say("/party leave")
     for c in both:
         c.in_area_14 = False
+        immortal(c, False)
         c.say("/goto 126 179 1")
         until(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 4, 30)
         logout(c)

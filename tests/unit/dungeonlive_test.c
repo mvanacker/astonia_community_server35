@@ -296,6 +296,11 @@ static void opening(void) {
     tick(1);
     CHECK(in_it(a, d), "back in");
 
+    // the connection is lost and a new one takes the character over, which never left
+    sents = 0;
+    driver(CDT_PLAYER, CDR_RANDOMMASTER, a, 1, 0);
+    CHECK(in_it(a, d) && sents >= 4 && sent[0].kind == 1 && sent[1].kind == 2, "a new connection inside, %d messages", sents);
+
     // logging out and in inside
     slot = d->slot;
     n = ch[a].ID;

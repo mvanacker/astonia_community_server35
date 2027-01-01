@@ -26,7 +26,7 @@ struct dungeon_mob_data { // DRD_DUNGEONMOB, on monsters and the boss
 
 // called from random.c
 void dungeon_tick(void); // about twice a second, by the Apprentice
-void dungeon_player(int cn); // once a tick for every player in the area
+void dungeon_player(int cn, int first); // once a tick for every player in the area
 void dungeon_talk(int cn, int co, int code, char *text); // co said something to the Apprentice cn
 void dungeon_item(int in, int cn);
 void dungeon_mob(int cn, int ret, int lastact);
