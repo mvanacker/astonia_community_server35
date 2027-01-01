@@ -1,7 +1,7 @@
 """At which level does a player beat Islena alone? See ISLENA.md.
 
     python islena.py her                       # what the server makes of her
-    python islena.py run [--level 75] [--class warrior] [--seconds 120]   # everything: two hours
+    python islena.py run [--level 75] [--class warrior] [--seconds 120]   # everything: an hour
 """
 
 import argparse
