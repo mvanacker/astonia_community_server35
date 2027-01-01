@@ -15,4 +15,5 @@ int raise_cost(int v, int n);
 int raise_value(int cn, int v);
 int calc_exp(int cn);
 int lower_value(int cn, int v);
+int forget_hands(int cn);
 int raise_value_exp(int cn, int v);
