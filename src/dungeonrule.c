@@ -84,10 +84,10 @@ void dun_monster_values(int kind, int level, int size, short *value) {
 // ---- pay ----
 
 // What an hour in the pentagrams gives a normal player with typical gear and the normal
-// rank, missions included: the table of docs/missions.md. Its dip at 100 is the model's.
+// rank, missions included: the table of docs/missions.md.
 static const struct {
     int level, exp;
-} rate[] = {{1, 3000}, {10, 17000}, {20, 32000}, {30, 50000}, {40, 78000}, {50, 120000}, {60, 164000}, {70, 229000}, {80, 290000}, {90, 312000}, {100, 312000}};
+} rate[] = {{1, 3000}, {10, 17000}, {20, 32000}, {30, 50000}, {40, 78000}, {50, 120000}, {60, 164000}, {70, 229000}, {80, 290000}, {90, 312000}, {100, 289000}};
 
 int dun_rate(int level) {
     int n;

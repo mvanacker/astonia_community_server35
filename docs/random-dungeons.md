@@ -45,11 +45,21 @@ Points, strength, orbs of one skill and welding shrines count in full down to 5 
 | 80 | 38,666 | 38,666 | 208,672 | 4.53, 4.53, 31 |
 | 90 | 41,600 | 41,600 | 296,496 | 4.53, 4.53, 35 |
 
-The pentagrams' numbers are the table of docs/missions.md (a normal player with the normal rank, missions included; a model), written into `rate[]` and `point_rate[]` in `src/dungeonrule.c`. They hold only with missions that pay by rank: on a server without those, dungeons pay up to three times what pentagrams do. Above 90 they stay at what 90 pays; the hell pentagrams (level 103 to 118) pay more than any dungeon, which ends at 99. A group shares the exp of its kills as everywhere, and each member has his own shrines.
+The pentagrams' numbers are the table of docs/missions.md (a normal player with the normal rank, missions included; a model), written into `rate[]` and `point_rate[]` in `src/dungeonrule.c`. They hold only with missions that pay by rank: on a server without those, dungeons pay up to three times what pentagrams do. Its numbers from 80 to 100 are about 30% uncertain. The hell pentagrams (level 103 to 118) pay more than any dungeon, which ends at 99. A group shares the exp of its kills as everywhere, and each member has his own shrines.
 
 `python tools/builds/dungeonrate.py` plays runs with the same model. Normal players in typical gear take 290 to 430 seconds at their own level, so about 8 minutes with the breaks between two runs. Warriors live at every level up to 90. Mages live up to 60 and in 83% to 92% of the runs from 70 to 90; five levels above oneself they die in 8% to 50%. A model, not measured with players: watch `ev=dungeon` (docs/telemetry.md) and set `DUN_RUN_TIME`.
 
-**To level 100** the model counts 450 hours with pentagrams only and 402 with every dungeon done once on the way, so the first runs fit the aim of 400 to 500. With the sixth of a level that 3.5's shrine of continuity paid it would be 373: `DUN_FIRST_LEVEL` is that number.
+**Levels 90 to 99 alone**, 30 runs of the same model for each, the best of the builds (so a little too kind), for players of level 90 and 100:
+
+| Lives through a run | Level 90 dungeon | 93 | 96 | 99 |
+|---|---|---|---|---|
+| Warrior, typical or best gear | 100% | 100% | 100% | 100% |
+| Mage, typical gear | 77% | 60% | 57 to 60% | 40 to 43% |
+| Mage, best gear | 83 to 87% | 67 to 100% | 73 to 87% | 43 to 87% |
+
+All deaths were on the way, none at the boss. Whoever dies may come back and go on. Warriors manage here what they don't against the demons of the pentagrams, since the monsters' values grow more slowly above 55 (`dun_value[]`). If mages should do as well, weaken `CASTER` or the last lines of that table.
+
+**To level 100** the model counts 454 hours with pentagrams only and 405 with every dungeon done once on the way, so the first runs fit the aim of 400 to 500. With the sixth of a level that 3.5's shrine of continuity paid it would be 373: `DUN_FIRST_LEVEL` is that number.
 
 ## Groups
 
