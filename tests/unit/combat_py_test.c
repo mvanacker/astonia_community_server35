@@ -714,7 +714,7 @@ static void test_actions(void) {
         ACTION("fireball", do_fireball(ME, 110, 100));
         ACTION("firering", do_fireball(ME, 100, 100));
         ACTION("flash", do_flash(ME));
-        ACTION("ball", (map[101 + 100 * MAXMAP].ch = 0, do_ball(ME, 110, 100))); // refused next to an enemy
+        ACTION("ball", do_ball(ME, 100, 110)); // with an enemy right beside him, past whom it flies
         ACTION("warcry", do_warcry(ME));
         dense = 1;
         ACTION("pulse", (ch[ME].value[0][V_PULSE] = 50, do_pulse(ME)));

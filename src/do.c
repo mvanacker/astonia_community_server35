@@ -971,7 +971,7 @@ int do_earthmud(int cn, int x, int y, int strength) {
 }
 
 int do_ball(int cn, int x, int y) {
-    int dir, co, m;
+    int dir;
 
     if (cn < 1 || cn >= MAXCHARS) {
         error = ERR_ILLEGAL_CHARNO;
@@ -1010,24 +1010,6 @@ int do_ball(int cn, int x, int y) {
 
     if (!may_add_spell(cn, IDR_FLASHY)) {
         error = ERR_ALREADY_WORKING;
-        return 0;
-    }
-
-    m = ch[cn].x + ch[cn].y * MAXMAP;
-    if ((co = map[m + 1].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
-        error = ERR_ILLEGAL_COORDS;
-        return 0;
-    }
-    if ((co = map[m - 1].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
-        error = ERR_ILLEGAL_COORDS;
-        return 0;
-    }
-    if ((co = map[m + MAXMAP].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
-        error = ERR_ILLEGAL_COORDS;
-        return 0;
-    }
-    if ((co = map[m - MAXMAP].ch) && can_attack(cn, co) && !party_spares(cn, co)) {
-        error = ERR_ILLEGAL_COORDS;
         return 0;
     }
 
