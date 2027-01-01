@@ -22,7 +22,7 @@ if grep -nE '\| *grep -[A-Za-z]*q' tests/smoke/run.sh; then
     exit 1
 fi
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/save_test" tests/unit/save_test.c src/save.c src/mission.c src/weaponrule.c src/bondrule.c src/earrings.c
 if ! "$out/save_test"; then
     echo "FAIL save format checks"
     exit 1
@@ -214,6 +214,19 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 else
     echo "SKIP dense pents: no finished build here, run make first"
+fi
+
+if make -q server35 runtime/generic/base.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/earrings_test.sh; then
+        echo "FAIL earrings instead of capes"
+        exit 1
+    fi
+    echo "PASS earrings instead of capes"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL earrings instead of capes: run make first"
+    exit 1
+else
+    echo "SKIP earrings instead of capes: no finished build here, run make first"
 fi
 
 if make -q server35 runtime/generic/clubmaster.dll runtime/generic/clanmaster.dll runtime/19/nomad.dll 2> /dev/null; then

@@ -51,7 +51,7 @@ Add new sub-codes at the end of the lists in `ext.h` and here, and describe each
 
 ### `EXT_SV_WORN` (5): what others wear
 
-The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Also for the client's own character (for the enchants; its items come with `SV_SETITEM`). Never for monsters and NPCs, so getting the message also says "this is a player". Neck and rings are left out. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).
+The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Also for the client's own character (for the enchants; its items come with `SV_SETITEM`). Never for monsters and NPCs, so getting the message also says "this is a player". Neck, earrings (slot 2, where 3.5 had the cloak) and rings are left out: bit 2 of the mask is never set any more. The cape of an arch comes from the body sprite, see docs/earrings.md. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).
 
 Payload, 4 bytes plus 5 per item, little-endian:
 

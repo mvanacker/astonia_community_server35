@@ -58,8 +58,8 @@ static void test_check(void) {
     expect("no stat on the kept one", try(gear(RING, 0, -1, -1, -1), par, V_PARRY, 0), GEAR_NO_STATS);
     expect("nor at a shrine", try(gear(IF_WNHEAD, 0, -1, -1, -1), par, V_PARRY, 1), GEAR_NO_STATS);
     expect("no such combination", try(att, gear(RING, 10, V_BLESS, -1, -1), V_BLESS, 0), GEAR_COMBINATION);
-    expect("another slot", try(gear(IF_WNCLOAK, 10, V_ATTACK, -1, -1), par, V_PARRY, 0), GEAR_SLOT);
-    expect("another slot at a shrine", try(gear(IF_WNCLOAK, 10, V_ATTACK, -1, -1), par, V_PARRY, 1), GEAR_OK);
+    expect("another slot", try(gear(IF_WNEARRINGS, 10, V_ATTACK, -1, -1), par, V_PARRY, 0), GEAR_SLOT);
+    expect("another slot at a shrine", try(gear(IF_WNEARRINGS, 10, V_ATTACK, -1, -1), par, V_PARRY, 1), GEAR_OK);
     expect("a third stat", try(gear(RING, 10, V_ATTACK, V_PARRY, -1), gear(RING, 10, V_IMMUNITY, -1, -1), V_IMMUNITY, 0), GEAR_OK);
     expect("a fourth", try(gear(RING, 10, V_ATTACK, V_PARRY, V_IMMUNITY), gear(RING, 10, V_TACTICS, -1, -1), V_TACTICS, 0), GEAR_FULL);
 

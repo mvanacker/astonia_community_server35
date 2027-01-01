@@ -11,12 +11,12 @@ flag=IF_QUEST
 ID=02000001             # developer 2, ID 0x01
 ;
 
-lab2_elias_cape:
-name="Elias Cape"
+lab2_elias_earrings:
+name="Elias Earrings"
 description="This is a part of Elias heritage."
-sprite=10432
+sprite=10335
 flag=IF_TAKE
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 flag=IF_LABITEM
 flag=IF_QUEST
 ID=02000002             # developer 2, ID 0x02

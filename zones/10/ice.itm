@@ -228,8 +228,8 @@ driver=53
 arg="01"
 ;
 
-ice_cape1_spawn:
-sprite=50506
+ice_earrings1_spawn:
+sprite=10335
 flag=IF_USE
 driver=53
 arg="02"
@@ -263,8 +263,8 @@ driver=53
 arg="07"
 ;
 
-ice_cape2_spawn:
-sprite=50506
+ice_earrings2_spawn:
+sprite=10335
 flag=IF_USE
 driver=53
 arg="08"
@@ -303,12 +303,12 @@ driver=54
 ;
 
 # --- ice equipment ---
-ice_cape1:
-name="Ice Cape"
-sprite=50506
+ice_earrings1:
+name="Ice Earrings"
+sprite=10335
 flag=IF_TAKE
 flag=IF_QUEST
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 mod_index=V_ARMOR
 mod_value=30
 req_index=V_DEMON
@@ -391,12 +391,12 @@ mod_index=V_COLD
 mod_value=2
 ;
 
-ice_cape2:
-name="Ice Cape"
-sprite=50506
+ice_earrings2:
+name="Ice Earrings"
+sprite=10335
 flag=IF_TAKE
 flag=IF_QUEST
-flag=IF_WNCLOAK
+flag=IF_WNEARRINGS
 mod_index=V_ARMOR
 mod_value=30
 req_index=V_DEMON

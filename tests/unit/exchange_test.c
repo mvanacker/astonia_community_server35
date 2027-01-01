@@ -39,6 +39,7 @@
 #include "do.h"
 #include "drdata.h"
 #include "drvlib.h"
+#include "earrings.h"
 #include "effect.h"
 #include "exchange.h"
 #include "libload.h"
@@ -261,6 +262,8 @@ static void execute(const char *q) {
         r->ID = ++work.next_kept;
         if (sscanf(strstr(q, "values ("), "values (%d,%d,%d,", &r->clan, &r->serial, &r->donor) != 3) unknown(q);
         unhex(strchr(q, '\'') + 1, (unsigned char *)&r->item, sizeof(r->item));
+    } else if (!strncmp(q, "select count(*) from clan_armory where borrower=", 48)) {
+        num(now.rows++, 0, 0);
     } else if (!strncmp(q, "select ID from clan_armory ", 27) || !strncmp(q, "select count(*) from clan_armory ", 33)) {
         int serial = 0, cnt = 0;
 
@@ -313,6 +316,14 @@ static void execute(const char *q) {
             num(now.rows, 0, r->ID);
             col(now.rows, 1, &r->item, sizeof(r->item));
             num(now.rows++, 2, r->version);
+        }
+    } else if (!strncmp(q, "update clan_armory set borrower=", 32)) affected = 1;
+    else if (!strncmp(q, "select ID,save_version,item,loan from clan_armory ", 50)) {
+        number_after(where, "ID=", &ID);
+        for (n = 0; n < KEPT; n++) {
+            if (work.kept[n].ID != ID) continue;
+            num(0, 0, ID), text(0, 1, "4"), col(0, 2, &work.kept[n].item, sizeof(struct item)), text(0, 3, "1");
+            now.rows = 1;
         }
     } else if (!strncmp(q, "select data,area,mirror,cID from depot", 38) || !strncmp(q, "select data from depot", 22)) {
         struct depot_row *r;
@@ -1171,6 +1182,78 @@ static void refused(void) {
     printf("FAIL refused save: %d\n", WEXITSTATUS(status));
 }
 
+// ----- capes from before there were earrings -----
+
+static struct item old_cape(int strength) {
+    int in = create_item("copper_earrings");
+    struct item tmp = it[in];
+
+    destroy_item(in);
+    memset(tmp.description, 0, sizeof(tmp.description));
+    strcpy(tmp.name, "Cape");
+    strcpy(tmp.description, "Cape of Attack.");
+    tmp.sprite = 50125;
+    tmp.mod_index[1] = V_ATTACK, tmp.mod_value[1] = strength;
+    return tmp;
+}
+
+static int is_pair(const struct item *in, int strength) {
+    return !strcmp(in->name, "Earrings") && !strcmp(in->description, "Earrings of Attack.") && in->sprite == EARRINGS_SPRITE && in->mod_index[1] == V_ATTACK && in->mod_value[1] == strength && (in->flags & IF_WNEARRINGS);
+}
+
+// In the tables without a save version: the depot of the account, what the
+// grave keeper has and the clan armory.
+static void old_capes_play(void) {
+    struct depot_ppd *depot;
+    int n, slot, pairs;
+
+    next_tag = 0;
+    two_players();
+    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+    depot->itm[0] = old_cape(4), depot->itm[MAXDEPOT - 1] = old_cape(5);
+    depot->changes++;
+    leaves(&A);
+    tick_login();
+    for (n = 0; n < 2; n++) {
+        work.grave[n].ID = ++work.next_grave;
+        work.grave[n].cID = work.chars[0].ID;
+        work.grave[n].item = old_cape(6 + n);
+        work.grave[n].version = n ? 4 : 1;
+    }
+    to_disk();
+    comes_back();
+    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+    if (!is_pair(depot->itm, 4) || !is_pair(depot->itm + MAXDEPOT - 1, 5)) _exit(1);
+    for (n = pairs = 0; n < MAXDEPOT; n++) pairs += is_pair(depot->itm + n, 6) || is_pair(depot->itm + n, 7);
+    if (pairs != 2 || in_graves(ch[A].ID)) _exit(2);
+
+    member(B);
+    work.kept[0].ID = ++work.next_kept;
+    work.kept[0].clan = CLAN;
+    work.kept[0].serial = 7;
+    work.kept[0].item = old_cape(8);
+    to_disk();
+    ticker += TICKS;
+    armory_command(B, "borrow 1");
+    tick_login();
+    armory_tick();
+    for (slot = 30; slot < INVENTORYSIZE; slot++)
+        if (ch[B].item[slot] && is_pair(it + ch[B].item[slot], 8)) _exit(0);
+    _exit(3);
+}
+
+static void old_capes(void) {
+    int status;
+
+    fflush(stdout);
+    if (!fork()) old_capes_play();
+    wait(&status);
+    checks++;
+    if (!status) return;
+    failures++;
+    printf("FAIL old capes become earrings: %d\n", status);
+}
+
 // ----- everybody's turn (backup_players) -----
 
 static void online_as(int nr, int cn) {
@@ -1403,6 +1486,7 @@ int main(int argc, char *argv[]) {
 
     for (n = 0; n < ARRAYSIZE(scenario); n++) all_faults(scenario + n);
     refused();
+    old_capes();
     turns();
     lagged();
 

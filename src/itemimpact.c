@@ -78,7 +78,7 @@ static void fighter_now(int cn, int full, struct impact_fighter *f) {
 static const unsigned long long wear_flag[12] = {
     [WN_NECK] = IF_WNNECK,
     [WN_HEAD] = IF_WNHEAD,
-    [WN_CLOAK] = IF_WNCLOAK,
+    [WN_EARRINGS] = IF_WNEARRINGS,
     [WN_ARMS] = IF_WNARMS,
     [WN_BODY] = IF_WNBODY,
     [WN_BELT] = IF_WNBELT,

@@ -27712,7 +27712,7 @@ flag=MF_INDOORS
 field="43,19"
 gsprite=1419727742
 fsprite=21662
-it=ice_cape1_spawn
+it=ice_earrings1_spawn
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 
@@ -204854,7 +204854,7 @@ flag=MF_INDOORS
 field="124,153"
 gsprite=1419727739
 fsprite=21662
-it=ice_cape2_spawn
+it=ice_earrings2_spawn
 flag=MF_MOVEBLOCK
 flag=MF_INDOORS
 

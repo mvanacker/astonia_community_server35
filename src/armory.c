@@ -34,6 +34,7 @@
 #include "date.h"
 #include "drdata.h"
 #include "drvlib.h"
+#include "earrings.h"
 #include "exchange.h"
 #include "gearrule.h"
 #include "log.h"
@@ -191,6 +192,7 @@ static int read_item(struct item *in, MYSQL_RES *res, MYSQL_ROW row, int c) {
     }
     memcpy(in, row[c + 1], sizeof(*in));
     in->name[sizeof(in->name) - 1] = in->description[sizeof(in->description) - 1] = 0;
+    earrings_convert(in);
 
     return 1;
 }

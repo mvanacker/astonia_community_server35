@@ -20,6 +20,7 @@
 #include "mirror.h"
 #include "save.h"
 #include "weaponrule.h"
+#include "earrings.h"
 #include "log.h"
 #include "create.h"
 #include "tool.h"
@@ -887,6 +888,12 @@ static void run_batch(const char *text) {
     }
 }
 
+// What the save migrations do with items, for tables without a version
+static void convert_old_item(struct item *in) {
+    weaponrule_convert(in);
+    earrings_convert(in);
+}
+
 static void reload_depot(int sID, struct depot_ppd *depot) {
     char query[80];
     MYSQL_RES *result;
@@ -897,7 +904,7 @@ static void reload_depot(int sID, struct depot_ppd *depot) {
     if (mysql_query_con(&mysql, query) || !(result = mysql_store_result_cnt(&mysql))) return;
     if ((row = mysql_fetch_row(result)) && row[0] && uncompress_string((unsigned char *)depot, row[0], sizeof(struct depot_ppd))) depot->loaded = 1;
     mysql_free_result_cnt(result);
-    for (n = 0; n < MAXDEPOT; n++) weaponrule_convert(depot->itm + n); // as load_depot()
+    for (n = 0; n < MAXDEPOT; n++) convert_old_item(depot->itm + n); // as load_depot()
 }
 
 // Move items the grave keeper kept for character cID into the depot, as
@@ -929,6 +936,7 @@ static int deliver_graves(int sID, int cID, struct depot_ppd *depot) {
         }
         memcpy(&tmp, row[1], sizeof(tmp));
         if (atoi(row[2]) < 3) weaponrule_convert(&tmp);
+        earrings_convert(&tmp);
 
         if (!(tmp.flags & IF_MONEY)) {
             while (slot < MAXDEPOT && tmp_depot.itm[slot].flags) slot++;
@@ -2469,7 +2477,7 @@ int load_depot(int sID, int cID, struct depot_ppd *dest) {
 
     bzero(dest, sizeof(login.depot));
     if (row[0]) uncompress_string((unsigned char *)dest, row[0], sizeof(struct depot_ppd));
-    for (n = 0; n < MAXDEPOT; n++) weaponrule_convert(dest->itm + n); // this table has no save version, and converting twice does nothing
+    for (n = 0; n < MAXDEPOT; n++) convert_old_item(dest->itm + n); // this table has no save version, and converting twice does nothing
 
     mysql_free_result_cnt(result);
     snprintf(query, sizeof(query), "update depot set area=%d, mirror=%d, cID=%d where ID=%d", areaID, areaM, cID, sID);

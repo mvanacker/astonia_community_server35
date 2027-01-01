@@ -51,6 +51,10 @@ The extra fire damage against pentagram demons (`src/pentfire.c`): Astonia 3's f
 
 Checks the weapon tables in `zones/` against the values and skill requirements of the Astonia 3 server, the conversion of weapons made by 3.5 (`src/weaponrule.c`), bare hands, and who may put a weapon on or keep it on at login (cut out of `src/tool.c`). `save_test.c` runs the conversion through whole saves.
 
+## earrings_test.c
+
+Earrings instead of capes (docs/earrings.md), in the real server like `pents_test.c`: every item that was a cape has its old price, ID, flags, stats and requirements, one from an old save becomes exactly what is made today and only once, enchanted ones keep their text, nothing else is touched. Who may wear them, the Leopard Cloak, the daemon that looks for Elias, drop chances, welds and orbs, and that only an arch has the body with a cape. `save_test.c` converts whole saves, `exchange_test.c` the account depot, the grave keeper's items and the clan armory. `earrings_test.sh` fails if a zone file has a new item called a cape.
+
 ## impact_test.c
 
 Checks the expected damage per second behind the item-impact tooltip (`src/impact.c`): hand-checked hit chances, average 3d6 hits after armor, swing speed, duels and packs with position bonuses and surround hits, and monotonicity (more weapon, offense or speed never lowers damage dealt; more armor or defense never raises damage taken; a bigger pack never hurts less).

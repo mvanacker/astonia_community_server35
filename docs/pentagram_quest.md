@@ -146,7 +146,7 @@ Exp per hour of a mage with Pulse as a share of a warrior's in the same gear, an
 ### Drops
 | What | How often |
 |---|---|
-| Any slot | 1 in 4 of the magic items demons carry is made from the 21 kinds of Astonia 3, armor, helmets and weapons included. The tier of armor and weapons goes by the demon's level: 1 up to 9, then one more every 7 levels, 10 from 66 on. The others are 3.5's ring, cape, belt, amulet or boots |
+| Any slot | 1 in 4 of the magic items demons carry is made from the 21 kinds of Astonia 3, armor, helmets and weapons included. The tier of armor and weapons goes by the demon's level: 1 up to 9, then one more every 7 levels, 10 from 66 on. The others are 3.5's ring, earrings (its cape), belt, amulet or boots |
 | Demon armor | 1 group in 2,000 carries a piece of Astonia 3's demon armor: `zones/generic/demonskin.itm`, three sets (earth, fire, ice). The metal pieces protect like tier 5, 8 and 10, the cloth ones like cloth, none can be enhanced |
 
 #### Stones per hour (open, the user decides)

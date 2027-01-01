@@ -360,7 +360,7 @@ int lab2_deamon_is_elias(int co) // 0=no 1=yes -1=partially
     int part = 0;
 
     if (it[ch[co].item[WN_HEAD]].ID == IID_LAB2_ELIASHAT) part++;
-    if (it[ch[co].item[WN_CLOAK]].ID == IID_LAB2_ELIASCAPE) part++;
+    if (it[ch[co].item[WN_EARRINGS]].ID == IID_LAB2_ELIASEARRINGS) part++;
     if (it[ch[co].item[WN_BELT]].ID == IID_LAB2_ELIASBELT) part++;
     if (it[ch[co].item[WN_FEET]].ID == IID_LAB2_ELIASBOOTS) part++;
 
@@ -469,7 +469,7 @@ void lab2_deamon_driver(int cn, int ret, int lastact) {
 
     case 4:
         if (ticker < dat->talkticker) break;
-        say(cn, "My eyes tricked me again. Thou art not Elias. I remember excatly his black hat and cape, and also his belt and boots. So, again, go away or I will kill thee!");
+        say(cn, "My eyes tricked me again. Thou art not Elias. I remember excatly his black hat and golden earrings, and also his belt and boots. So, again, go away or I will kill thee!");
         if (ch[dat->co].player) player_driver_halt(ch[dat->co].player);
         dat->talkstep = 255;
         break;
@@ -645,7 +645,7 @@ struct lab2_undead_driver_data {
 };
 
 struct lab2_grave_data {
-    char item; // grave leads to an item (0=no, 1=hat, 2=cape, 3=boots, 4=belt, 5=amulet (elias), 6=ring (arathas)
+    char item; // grave leads to an item (0=no, 1=hat, 2=earrings, 3=boots, 4=belt, 5=amulet (elias), 6=ring (arathas)
     char dummy[3];
     int co; // 0 = grave closed, otherwise grave open and undead still walking around // short2int
     int serial; // short2int
@@ -1174,7 +1174,7 @@ void lab2_grave(int in, int cn) {
                     in2 = create_item("lab2_elias_hat");
                     break;
                 case 2:
-                    in2 = create_item("lab2_elias_cape");
+                    in2 = create_item("lab2_elias_earrings");
                     break;
                 case 3:
                     in2 = create_item("lab2_elias_boots");

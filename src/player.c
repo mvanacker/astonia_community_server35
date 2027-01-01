@@ -2381,7 +2381,7 @@ static int player_stats_items(int cn, int nr) {
             if ((in = ch[cn].item[n])) {
 
                 sprite = it[in].sprite;
-                flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNCLOAK | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
+                flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
                 price = 0;
 
                 if (it[in].flags & IF_FORCEUPDATE) {
@@ -2402,7 +2402,7 @@ static int player_stats_items(int cn, int nr) {
 
         if ((in = ch[cn].citem)) {
             sprite = it[in].sprite;
-            flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNCLOAK | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
+            flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
 
             if (it[in].flags & IF_FORCEUPDATE) {
                 it[in].flags &= ~IF_FORCEUPDATE;

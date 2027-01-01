@@ -13,7 +13,7 @@ trap 'rm -rf "$dir"' EXIT
 
 FLAGS="-m32 -O2 -w -fno-strict-aliasing -Isrc -ffunction-sections -fdata-sections"
 $CC $FLAGS -c -o "$dir/combat_py_test.o" tests/unit/combat_py_test.c
-for f in balance combat create do effect escape hitchance see skill terrain tool death impact luck timer regen regen_hook weaponrule pulse pentfire; do
+for f in balance combat create do effect escape hitchance see skill terrain tool death impact luck timer regen regen_hook weaponrule earrings pulse pentfire; do
     $CC $FLAGS -c -o "$dir/$f.o" "src/$f.c"
 done
 # Whatever the tests don't reach stays unresolved on purpose; calling it crashes.
