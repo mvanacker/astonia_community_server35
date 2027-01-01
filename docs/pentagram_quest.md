@@ -99,13 +99,38 @@ Mages and Seyan'Du have Astonia 3's Pulse again, with its numbers (`src/pulse.h`
 | 50 | 66,200 | 106% | 125% (185) | 37 s | 89 s |
 | 60 | 76,500 | 95% | 114% (213) | 35 s | 89 s |
 | 70 | 96,200 | 86% | 99% (250) | 39 s | 106 s |
-| 80 | 99,300 | 50% | 84% (219) | 50 s | 151 s |
-| 90 | 85,100 | 0% | 51% (248) | 76 s | 266 s |
-| 100 | 39,700 | 0% | 0% (248) | 164 s | 437 s |
+| 80 | 99,300 | 77% | 90% (219) | 50 s | 125 s |
+| 90 | 85,100 | 0% | 56% (248) | 76 s | 175 s |
+| 100 | 39,700 | 0% | 0% (248) | 164 s | 234 s |
 
 - Differences below about 10% mean little: the choice of build and place is that noisy. At 20 and 25 Pulse isn't worth its exp yet, a mage leaves it alone there. 0% means that he survives only where demons are too low to pay him.
+- From level 80 on the table includes the extra fire damage below; without it a mage with Pulse has 84%, 51% and 0%.
 - **Up to level 70 mages keep up with warriors, from 80 on Pulse alone is not enough.** Demons gain Immunity faster than a mage can gain fire, so his fireballs hardly weaken them to the 75% that Pulse needs. Against the lord Pulse does next to nothing: he is alone, and it takes only his last bit of life.
 - What would close the gap, tried in the model only and not built (one run each): half as much damage again from fire brings level 80 to 99% but level 90 only to 61%. Astonia 3's own fireball damage against these demons, as warriors have its weapon values, gives 137% at 70, 129% at 80, 115% at 90 and 104% at 100, so it is too much below 80.
+
+### Extra fire damage
+From demon level 75 on, Fireball and Fire Ring do more damage to the demons of dense pents, demon lords included. All numbers are in `src/pentfire.h`.
+
+- **How much**: half of what Astonia 3's formula gives more than ours (`PENTFIRE_PERCENT` 50, 0 switches it off). Nothing up to demon level 75, a quarter of the difference at 85, the full half from 95 on (`PENTFIRE_FROM`, `PENTFIRE_FULL`), evenly between. Before armor, a mage whose Fire equals the demon's Immunity of 200 does 6 points without it and 10.5 against a demon of level 95. Where Astonia 3's formula gives less, nothing changes.
+- **Where**: whom Pulse works on, so only demons of dense pents. Other monsters, players, and `/pents old` are as before, and so are Lightning and the lord's own attacks.
+- **Who**: whoever casts Fire, so Seyan'Du as well.
+
+Exp per hour of a mage with Pulse as a share of a warrior's in the same gear, and the time for the lord after 100 demons of his own level; each pair is without / with the extra damage. "Auto" plays by the rule of `/autopulse`, "well" sets off a Flash in the group first and never makes a mistake, so real players are between the two.
+
+| Level | Gear | Warrior | Mage, auto | Mage, well | Lord: warrior | Lord: mage, well |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 75 | typical | 101,157 | 82% / 85% | 106% / 115% | 42 s | 121 s / 121 s |
+| 80 | typical | 99,198 | 84% / 91% | 99% / 109% | 51 s | 91 s / 104 s |
+| 90 | typical | 88,495 | 49% / 49% | 55% / 91% | 70 s | 274 s / 133 s |
+| 95 | typical | 76,216 | 0% / 40% | 0% / 62% | 85 s | 499 s / 163 s |
+| 100 | typical | 50,282 | 0% / 0% | 74% / 99% | 124 s | 297 s / 185 s |
+| 75 | max | 110,689 | 114% / 118% | 115% / 120% | 37 s | 112 s / 106 s |
+| 80 | max | 107,174 | 103% / 113% | 113% / 123% | 44 s | 77 s / 115 s |
+| 90 | max | 97,353 | 64% / 115% | 116% / 129% | 60 s | 133 s / 101 s |
+| 95 | max | 91,964 | 46% / 99% | 87% / 119% | 69 s | 188 s / 130 s |
+| 100 | max | 78,716 | 0% / 68% | 65% / 72% | 81 s | 260 s / 173 s |
+
+**To watch it**: after every change to pents, gear or mage skills run `python tools/meta/pentwatch.py` (about 5 minutes a level; `--gear max`, `--level 90`, `--extra 0 50 100` for other values of `PENTFIRE_PERCENT`) and compare with this table. If gear, skills or demons changed, solve the builds again first (`python tools/builds/exprate_builds.py mage 90`, the same for `warrior`). Differences below 10 points mean little. "Level" is the player's: at 75 he already fights demons of level 76 to 80. The lord is timed with the build that earns the most exp, so his time can go up when another build takes over (80 in max gear). Here warriors may pick builds of up to 20 levels before, so at 90 and 100 they earn more than in the table of Pulse. It is a model: no play by people is in it.
 
 ### Drops
 | What | How often |
