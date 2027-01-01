@@ -22,6 +22,7 @@ void questlog_close(int cn, int qnr);
 
 // for the dialogue window and the markers
 char *questlog_name(int qnr);
+char *questlog_giver(int qnr);
 void questlog_levels(int qnr, int *minlevel, int *maxlevel);
 int questlog_isopen(int cn, int qnr);
 int questlog_exp(int cn, int qnr); // what finishing it now would give

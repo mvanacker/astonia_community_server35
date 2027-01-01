@@ -67,6 +67,7 @@
 #include "worn.h"
 #include "demonkind.h"
 #include "dialogue.h"
+#include "questtrack.h"
 #include "gearcap.h"
 #include "regen.h"
 #include "preconnect.h"
@@ -2882,6 +2883,7 @@ void tick_player(void) {
                 if (player[n]) player_map(n);
                 if (player[n]) worn_send(n);
                 if (player[n]) dialogue_send_markers(n);
+                if (player[n]) questtrack_tick(n);
                 if (player[n]) regen_send(n);
                 if (player[n]) player_stats(n);
                 if (player[n]) player_act(n);
