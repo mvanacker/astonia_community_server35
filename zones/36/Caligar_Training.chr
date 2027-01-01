@@ -346,7 +346,6 @@ V_REGENERATE=0
 V_MEDITATE=1
 V_IMMUNITY=90
 
-WN_RHAND=gloves
 spell=weapon_spell_low
 WN_BODY=armor4q1
 WN_HEAD=helmet4q1
