@@ -38,7 +38,7 @@ class Setup:
         self.gear_name = gear
         pick = lambda k, d: d if g.get(k) is None else g[k]
         self.gear = Gear(level, self.arch, pick('slots', slots), pick('strength', share), pick('eff', eff),
-                         vmax=pick('item_max', 20), any_combo=bool(g.get('any_combo')))
+                         vmax=pick('item_max', None), any_combo=bool(g.get('any_combo')))
         self.weapon = weapon or ('dagger' if cls == 'mage' else 'sword')
         if cls not in c.WEAPON_CLASS.get(self.weapon, (cls,)): raise ValueError(f'a {cls} cannot use a {self.weapon}')
         self.armor = armor or ('cloth' if cls == 'mage' else 'plate')

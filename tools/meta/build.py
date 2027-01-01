@@ -34,7 +34,7 @@ class Gear:
     """Maxed gear for the level (the user's rule for alts): 11 items with mods, as high as the
     level may wear, all improved to 1.2. gives[k] = what each stat gets from an item with k mods."""
 
-    def __init__(self, level, arch, slots=11, eff=1.2, vmax=20):
+    def __init__(self, level, arch, slots=11, eff=1.2, vmax=None):
         self.slots, self.gives = slots, {}
         for k in (1, 2, 3):
             v = c.best_mod(level, k, arch, vmax)

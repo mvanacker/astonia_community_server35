@@ -16,7 +16,7 @@ Which spread of experience and item mods gives the most of what you want? Plain 
 | My own build: next useful raise, wasted points | `python builds.py check --class mage --level 50 --goal fire --raised wis=75,int=82,bless=55,fire=99 --mods wis=40,int=30,fire=60,bless=20` |
 | Which build is strong at which level | `python builds.py rank --levels 20,50,90`, or `--levels spawner --exp end` (minutes) |
 
-`--limit none` (or a number) on any of them answers the same without the limit of 100 on raised skills, which is docs/skill-limit.md; `SKILL_LIMIT=none` in the environment does it for every tool here and in `tools/meta`.
+`--limit none` (or a number) on any of them answers the same without the limit of 100 on raised skills, which is docs/skill-limit.md; `SKILL_LIMIT=none` in the environment does it for every tool here and in `tools/meta`. That is the server with `no_skill_limit`: the + of items goes on too, and differences between high skills count in proportion (`SKILL_SCALE=0` leaves that out, another number tries another point where it begins). `exprate.py` and `exprate_builds.py` then use `pent_builds_nolimit.json` and `exprate_nolimit.json`.
 
 `--json` gives the same as data. Goals separated by commas are kept level (the lowest is maximized); `offense` is weapon skill + 2 x Attack, `defense` weapon skill + 2 x Parry (Magic Shield for mages), as the game counts them.
 
@@ -51,6 +51,7 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | 3.5's pentagrams against dense ones, with the swings per demon, and one fight with each group | `python exprate.py kinds --level 25` (1 to 5 minutes a level) |
 | Warriors against mages without and with Pulse in dense pents, and the lord after 100 demons | `python exprate.py pulse --level 50` (1 to 3 minutes a level) |
 | Stones per hour with either, and the chance per group that keeps 3.5's number | `python exprate.py stones` (reads `exprate.json`) |
+| Hours for a full set of the best gear by level, with 3.5's stones and those without complexity (docs/skill-limit.md) | `python gearcost.py`, `--share 0.7` for typical gear, `--kind hell` for stones handed down |
 | Mages against warriors from level 75 on, played by /autopulse and played well | `python ../meta/pentwatch.py` (2 to 5 minutes a level) |
 | New builds | `python exprate_builds.py` (about 45 minutes, writes `pent_builds.json`; `missing` only adds what is not in it) |
 

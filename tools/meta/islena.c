@@ -71,7 +71,7 @@ void islena(const Fighter *f, const int32_t *p, const Fighter *her, const int32_
     for (int k = 0; k < n; k++) {
         Fight g;
         memset(&g, 0, sizeof(g));
-        g.r = r, g.strike = r[R_STRIKE], g.n = 2, g.stat = out + O_STATS;
+        scale = r[R_SCALE], g.r = r, g.strike = r[R_STRIKE], g.n = 2, g.stat = out + O_STATS;
         g.rng = (seed + 1 + (uint64_t)k) * 0x9E3779B97F4A7C15ull;
         for (int i = 0; i < 4; i++) rnd(&g, 2);
         g.tick = 1000 + rnd(&g, 8);

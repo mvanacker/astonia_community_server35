@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
 MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 102  # mission.h
-MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 16  # mission.h
+MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 13 if c.NO_LIMIT_FILE else 16  # mission.h, MISSION_EXP_WORTH_NOLIMIT without the limit
 RANK_RULES = 24  # mission.h ARMY_RANK_RULES
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
 RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
@@ -57,6 +57,7 @@ STYLES = {  # pull: guards within so many steps join; rest: hp, mana share befor
 }
 
 
+BALL_MANA = float(os.environ.get('BALL_MANA', 0))  # share of his mana a mage with Lightning keeps for Flash instead of Lightning Balls; 9 throws none
 PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 is what /autopulse does, 6 brings mages up to a tenth more exp
 PULSE_KINDS = [f'{p} {x}' for p in ('pulse-', 'pulse', 'pulse+') for x in ('safe-8', 'safe-4', 'safe', 'bold', 'tough')]  # exprate_builds.py
 
@@ -252,6 +253,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
     highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows."""
     s, now, pnext, pact, pblock, last, flash, sip = p.s, 0, 0, None, 0, 0, 0, 0
     armor = s['armor']
+    balls = []  # Lightning Balls on their way: when thrown, at whom
     roll = lambda: rng.randint(1, 6) + rng.randint(1, 6) + rng.randint(1, 6)
     foes = list(foes)
     aim = None
@@ -265,6 +267,12 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
         skill, imm = int(att * 1.8) + rage, s.get('immunity', 0) + rage  # a point off every attribute is 0.6 off each skill
         lit = [d for d in foes if d.near <= now + TICKS] if flash > last else []
         for d in lit: d.hp -= k.lightning_dps(s['lightning'], d.s['immunity'], d.s['armor'], len(lit)) * (min(now, flash) - last) / TICKS
+        for b in balls:  # they fly through demons: 1.5 s in reach of who stands beside him, 2.3 s of the others, 6 strikes a second
+            there = [d for d in b[1] if d.hp >= 0.5]
+            for d in there:
+                end = b[0] + int(k.ball_seconds_in_range(1 if d.near <= b[0] else 4) * TICKS)
+                if last < end: d.hp -= k.lightning_dps(s['lightning'], d.s['immunity'], d.s['armor'], len(there)) * (min(now, end) - max(last, b[0])) / TICKS
+        balls = [b for b in balls if b[0] + 3 * TICKS > now]
         if sip > last: p.hp = min(p.maxhp, p.hp + p.potion * 31 / 32 * (min(now, sip) - last) / k.HEAL_TICKS)
         for d in foes:  # what runs: lightning on him, heal on them
             if d.flash > last:
@@ -275,7 +283,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             if d.next > now: continue
             raw, ball, ring, _ = spells_on(imm, armor, d.s.get('fire', 0), 0)
             if d.act == 'hit':
-                diff = d.s['offense'] - s['defense'] - skill
+                diff = k.melee_difference(d.s['offense'], s['defense'] + skill)
                 if rng.randrange(100) < k.hit_percent(diff): p.hurt(hit(d.s['weapon'], roll(), armor), 90)
             elif d.act == 'smash':
                 if not d.dodged: p.hurt(smash_hit(d.s['weapon'], d.level, armor), 90)
@@ -322,13 +330,16 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             for n, d in enumerate([aim] + [x for x in close if x is not aim][:3]):
                 off = (s['offense'] if not n else p.surround) + skill
                 if n and not s.get('surround'): break
-                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
+                if rng.randrange(100) < k.hit_percent(k.melee_difference(off, d.s['defense'])): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
         elif pact == 'ring':
             for d in close: d.hp -= burn(s['fire'], d, True)
             pblock = now + TICKS
         elif pact == 'ball':  # 3x3 at the impact: half of the others stand in it
             dam = [d for n, d in enumerate(foes) if d is aim or rng.random() < 0.5]
             for d in dam: d.hp -= burn(s['fire'], d)
+            pblock = now + TICKS - 6
+        elif pact == 'light':  # a Lightning Ball: casters stand further back, half of them out of its way
+            balls.append((now, [d for d in foes if d.near < FAR or d is aim or rng.random() < 0.5]))
             pblock = now + TICKS - 6
         elif pact == 'pulse':
             for d in pulse_reach(s, cast, foes, now, 0.75, 1):
@@ -356,10 +367,14 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
                 spare = p.mana - (0 if p.shield > p.maxshield * 0.6 else 6)  # enough left for the shield
                 if spare >= 6 and flash <= now and sum(d.hp for d in here) > 12: pact, base = 'flash', 12
                 elif spare >= 6 and pblock <= now and foes and not p.bolt: pact, base, aim = 'ring' if close else 'ball', 12, foes[0]
+                elif spare >= max(6, p.maxmana * BALL_MANA) and pblock <= now and foes and p.bolt and sum(d.hp for d in foes) > 12: pact, base, aim = 'light', 12, foes[0]
                 if pact: p.mana -= 6
             elif p.bolt:
                 if p.mana >= 6 and flash <= now and any(d.near <= now + TICKS for d in foes):
                     pact, base = 'flash', 12
+                    p.mana -= 6
+                elif p.mana >= max(6, p.maxmana * BALL_MANA) and pblock <= now and foes:
+                    pact, base, aim = 'light', 12, foes[0]
                     p.mana -= 6
             elif p.mana >= 6 and pblock <= now and foes:
                 pact, base = ('ring' if close else 'ball'), 12
@@ -565,7 +580,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
 
 
 # ----- the best place for a style -----
-BUILDS = json.load(open(f'{HERE}/pent_builds.json')) if os.path.exists(f'{HERE}/pent_builds.json') else {}
+BUILDS = json.load(open(f'{HERE}/pent_builds{c.NO_LIMIT_FILE}.json')) if os.path.exists(f'{HERE}/pent_builds{c.NO_LIMIT_FILE}.json') else {}
 
 
 def allowed(style, r):
@@ -737,7 +752,7 @@ def show(data):
     ceilings()
 
 
-HARDCORE_DEATH, HARDCORE_KILL_EXP, HARDCORE_LEVEL = 25, 35, 5  # hardcore.h
+HARDCORE_DEATH, HARDCORE_EXP, HARDCORE_LEVEL = 25, 35, 5  # hardcore.h
 
 
 def hardcore_loss(level, exp):
@@ -752,8 +767,8 @@ def hardcore(data, levels=(10, 25, 50, 75, 100)):
     for level in levels:
         get = lambda at, x: mean(data, at, 'normal', 'typical', lambda r: r['dense'][x] if r['dense'] else 0)
         near = [level] if get(level, 'exp') is not None else [level - 5, level + 5]  # 75 isn't simulated
-        e, kill = (sum(get(at, x) for at in near) / len(near) for x in ('exp', 'exp_kill'))
-        bonus = kill * HARDCORE_KILL_EXP / 100
+        e = sum(get(at, 'exp') for at in near) / len(near)
+        bonus = e * HARDCORE_EXP / 100
         loss, hard = k.death_loss(level, level ** 4), hardcore_loss(level, level ** 4)
         rows.append([level, f'{loss:,}', f'{e:,.0f}', t(loss / e), f'{hard:,}', f'{hard / level ** 4 * 100:.1f}%', f'{e + bonus:,.0f}', t(hard / (e + bonus)), f'{bonus / e * 100:.0f}%', t((hard - loss) / bonus) if bonus else 'never'])
     table(['level', 'loss', 'exp/h', 'one death', 'hardcore loss', 'of all exp', 'exp/h', 'one death', 'faster', 'pays if he dies less than once in'], rows)
@@ -935,7 +950,7 @@ def lord_hits(style, gear, runs=40):
                 p, d = Player(cls, build, random.Random(1)), dm.of_level(demon, LORD)
                 life = p.maxhp + p.maxshield
                 blow = sum(hit(d['weapon'], r, build['armor']) for r in range(3, 19) for _ in range(ROLLS[r])) / 216
-                blows = blow * max(0, k.hit_percent(d['offense'] - build['defense'])) / 100 * TICKS / ticks(d['speed'], False, 12)
+                blows = blow * max(0, k.hit_percent(k.melee_difference(d['offense'], build['defense']))) / 100 * TICKS / ticks(d['speed'], False, 12)
                 one, earth = lord_hit(p, demon), dm.of_level(demon)['level'] <= 38
                 all_ = one * 2  # earth: 4 s in the rain instead of 2; fire and ice: two waves
                 row = [level, cls, demon, round(life), f'{blows:.1f}', f'{one:.0f} ({one / life * 100:.0f}%)', f'{all_:.0f} ({all_ / life * 100:.0f}%)']
@@ -1066,7 +1081,7 @@ def main():
     ap.add_argument('--cap', type=int, help='kill exp at most your own level + this (not in 3.5)')
     ap.add_argument('--regen', choices=('standing', 'short', 'full'), default='standing', help="for one: 3.5's rule or Astonia 4's (src/regen.h)")
     ap.add_argument('--set', action='append', default=[], metavar='NAME=N', help='another value for one of ' + ', '.join(ASSUME))
-    ap.add_argument('--file', default=f'{HERE}/exprate.json')
+    ap.add_argument('--file', default=f'{HERE}/exprate{c.NO_LIMIT_FILE}.json')
     a = ap.parse_args()
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
