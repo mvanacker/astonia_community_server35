@@ -634,8 +634,12 @@ static void test_spells(void) {
         printf("flash %d %d %d %d %d = %d %d %d %d %d %d\n", pwr, imm, m, walking, duration, dur, cnt, pulse, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
     }
 
-    for (n = 2; n <= 12; n++) { // a ball flying at a target n tiles away: how many pulses
+    for (k = 2; k <= 25; k++) { // a ball flying at a target n tiles away: how many pulses, a player's and a monster's
+        int stops = k > 13;
+
+        n = stops ? k - 12 : k;
         reset();
+        if (stops) ch[ME].flags &= ~CF_PLAYER, ch[ME].group = 1;
         ch[ME].value[0][V_FLASH] = 100;
         map[101 + 100 * MAXMAP].ch = 0;
         map[101 + 100 * MAXMAP].flags = 0;
@@ -644,7 +648,7 @@ static void test_spells(void) {
         ch[ME].act2 = 100;
         act_ball(ME);
         tick(130);
-        printf("ball %d = %d\n", n, hits);
+        printf("ball %d %d = %d\n", n, stops, hits);
     }
 
     for (n = 0; n < 1000; n++) { // bless: strength and time
@@ -714,7 +718,7 @@ static void test_actions(void) {
         ACTION("fireball", do_fireball(ME, 110, 100));
         ACTION("firering", do_fireball(ME, 100, 100));
         ACTION("flash", do_flash(ME));
-        ACTION("ball", (map[101 + 100 * MAXMAP].ch = 0, do_ball(ME, 110, 100))); // refused next to an enemy
+        ACTION("ball", do_ball(ME, 100, 110)); // with an enemy right beside him, past whom it flies
         ACTION("warcry", do_warcry(ME));
         dense = 1;
         ACTION("pulse", (ch[ME].value[0][V_PULSE] = 50, do_pulse(ME)));

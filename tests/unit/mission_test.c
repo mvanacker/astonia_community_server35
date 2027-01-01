@@ -1,9 +1,11 @@
 /*
  * Unit test for src/mission.c: the governor's missions pay strictly per
- * demon and per unit of silver, however the work is split over missions, which
+ * demon and per unit of silver, however the work is split over missions, the
+ * exp by rank and where it ends, which
  * levels a character may ask for, what players can type, and the army ranks.
  */
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -19,6 +21,7 @@ static void expect(const char *what, int got, int want) {
 }
 
 struct purse {
+    int have; // military points he starts with
     struct mission_rest rest;
     struct mission_reward sum;
 };
@@ -26,7 +29,7 @@ struct purse {
 static void hand_in(struct purse *p, const struct mission *m, int mercenary) {
     struct mission_reward r;
 
-    mission_pay(m, mercenary, &p->rest, &r);
+    mission_pay(m, p->have + p->sum.points, mercenary, &p->rest, &r);
     p->sum.exp += r.exp;
     p->sum.points += r.points;
     p->sum.pay += r.pay;
@@ -34,7 +37,7 @@ static void hand_in(struct purse *p, const struct mission *m, int mercenary) {
 
 // Take a mission for count demons, slay done of them, hand it in.
 static void play(struct purse *p, int count, int done, int level, int mercenary) {
-    struct mission m = {.count = count, .level = level, .points = MISSION_POINTS};
+    struct mission m = {.count = count, .level = level, .points = mission_points_for(level)};
     int n;
 
     for (n = 0; n < done; n++) mission_kill(&m, level);
@@ -43,7 +46,7 @@ static void play(struct purse *p, int count, int done, int level, int mercenary)
 
 // The same for silver, dug in one go.
 static void dig(struct purse *p, int count, int done, int depth, int mercenary) {
-    struct mission m = {.count = count, .level = depth, .points = MISSION_POINTS, .type = MISSION_DIG, .per = mission_silver[depth / 10 - 1]};
+    struct mission m = {.count = count, .level = depth, .points = mission_points_for(depth), .type = MISSION_DIG, .per = mission_silver[depth / 10 - 1]};
 
     expect("everything dug counts", mission_dig(&m, depth, done), done);
     hand_in(p, &m, mercenary);
@@ -65,11 +68,10 @@ static void same(const char *what, const struct purse *a, const struct purse *b)
 static void test_linear(void) {
     int level, merc, n;
 
-    // the rewards players are told about, at the table's starting values
     struct purse hundred = {0};
     play(&hundred, 100, 100, 50, 0);
-    expect("100 level 50 demons: exp", hundred.sum.exp, 5000);
-    expect("100 level 50 demons: points", hundred.sum.points, 8);
+    expect("100 level 50 demons, no rank: exp", hundred.sum.exp, 5000);
+    expect("100 level 50 demons: points", hundred.sum.points, 16);
     expect("no Mercenary, no money", hundred.sum.pay, 0);
     struct purse paid = {0};
     play(&paid, 100, 100, 50, 25);
@@ -77,7 +79,8 @@ static void test_linear(void) {
 
     for (level = MISSION_MIN_LEVEL; level <= MISSION_MAX_LEVEL; level++) {
         for (merc = 0; merc <= 25; merc++) {
-            struct purse one = {0}, two = {0}, eight = {0}, early = {0}, single = {0};
+            int have = merc * 550; // from nothing to Warlord; most gain ranks on the way
+            struct purse one = {have}, two = {have}, eight = {have}, early = {have}, single = {have};
 
             play(&one, 400, 400, level, merc);
             play(&two, 200, 200, level, merc), play(&two, 200, 200, level, merc);
@@ -89,7 +92,7 @@ static void test_linear(void) {
             same("ended early and 400", &early, &one);
             same("400 x one demon and 400", &single, &one);
 
-            struct purse a = {0}, b = {0};
+            struct purse a = {have}, b = {have};
             play(&a, 100, 100, level, merc), play(&a, 100, 100, level, merc);
             play(&b, 200, 200, level, merc);
             same("2 x 100 and 200", &a, &b);
@@ -108,7 +111,8 @@ static void test_silver(void) {
         expect("MISSION_SILVER divides MISSION_PARTS", MISSION_PARTS % per, 0);
         expect("half the shortest mission is a length nobody offers", mission_valid_length(mission_length[0] * per / 2, per), 0);
         for (merc = 0; merc <= 25; merc += 5) {
-            struct purse demon = {0}, one = {0}, eight = {0}, early = {0}, single = {0};
+            int have = merc * 550;
+            struct purse demon = {have}, one = {have}, eight = {have}, early = {have}, single = {have};
 
             play(&demon, 400, 400, depth, merc);
             dig(&one, 400 * per, 400 * per, depth, merc);
@@ -146,6 +150,57 @@ static void test_silver(void) {
     for (n = 1; n <= 200; n++) {
         expect("there is always a part to offer", mission_depth_low(n) <= mission_depth_high(n), 1);
         expect("and the default one is a part", mission_depth_clamp(n / 10 * 10, n) % 10, 0);
+    }
+}
+
+// What Astonia 3 paid for a point's worth of work, in exp per 100 demons here
+static double by_rank(double rank) {
+    return MISSION_EXP_WORTH * pow(rank + 5, 4) / 16;
+}
+
+static void test_rank(void) {
+    int demon, have, rank, exp, last;
+
+    expect("no rank: the demon's level", mission_exp_for(50, 0), 5000);
+    expect("rank 9 at level 50", mission_exp_for(50, 9 * 9 * 9), by_rank(9));
+    expect("rank 13 at 70", mission_exp_for(70, 13 * 13 * 13), by_rank(13));
+    expect("rank 19 at 100", mission_exp_for(100, 19 * 19 * 19), by_rank(19));
+    expect("rank 22.6 at 118, the strongest there are", mission_exp_for(118, 13824), by_rank(22.6));
+    expect("a Warlord gets no more for level 30 than rank 5", mission_exp_for(30, 13824), mission_exp_for(30, 125));
+    expect("and that is what rank 5 is paid", mission_exp_for(30, 125), by_rank(5));
+    expect("nor do titles count", mission_exp_for(200, 97336), by_rank(ARMY_RANK_RULES));
+    expect("the weakest demons", mission_exp_for(7, 13824) >= 700, 1);
+    expect("negative points are none", mission_exp_for(50, -5), 5000);
+
+    for (demon = MISSION_MIN_LEVEL; demon <= 118; demon++) {
+        double most = by_rank((demon - 5) / 5.0);
+
+        last = 0;
+        for (have = 0; have <= 16000; have += 7) {
+            double want = by_rank(fmin(fmin(cbrt(have), ARMY_RANK_RULES), (demon - 5) / 5.0));
+
+            exp = mission_exp_for(demon, have);
+            if (want < demon * 100) want = demon * 100;
+            expect("Astonia 3's curve", fabs(exp - want) <= want * 0.01 + 1, 1);
+            expect("never less than before ranks counted", exp >= demon * 100, 1);
+            expect("never more than the rank that goes with the demons", exp <= fmax(most + 1, demon * 100), 1);
+            expect("never less for more points", exp >= last, 1);
+            if (demon > MISSION_MIN_LEVEL) expect("nor for stronger demons", exp >= mission_exp_for(demon - 1, have), 1);
+            last = exp;
+        }
+        expect("more points for stronger demons", mission_points_for(demon) >= mission_points_for(demon - 1), 1);
+        expect("never fewer than before", mission_points_for(demon) >= MISSION_POINTS_MIN, 1);
+    }
+
+    // a rank gained half way counts from the demon on that earned it
+    for (rank = 1; rank < 12; rank++) {
+        struct purse one = {rank * rank * rank - 1}, r = {rank * rank * rank};
+
+        play(&one, 400, 400, 60, 0);
+        play(&r, 400, 400, 60, 0);
+        expect("more than at the rank he started with", one.sum.exp >= 400LL * mission_exp_for(60, one.have) / 100, 1);
+        expect("no more than at the rank he ended with", one.sum.exp <= 400LL * mission_exp_for(60, one.have + one.sum.points) / 100, 1);
+        expect("and a point more at the start is never worse", r.sum.exp >= one.sum.exp, 1);
     }
 }
 
@@ -256,7 +311,7 @@ static void test_rank_names(void) {
     expect("below the first", army_rank_name(-1) == army_rank_name(0), 1);
 }
 
-static int dense = 0;
+static int dense = 0, have = 0;
 
 static void lords(int times, int count, int demon, int level, struct mission_reward *sum) {
     struct mission_rest rest = {0, 0, 0};
@@ -264,7 +319,7 @@ static void lords(int times, int count, int demon, int level, struct mission_rew
 
     memset(sum, 0, sizeof(*sum));
     while (times--) {
-        mission_lord_pay(count, demon, MISSION_POINTS, level, 30, dense, &rest, &r);
+        mission_lord_pay(count, demon, mission_points_for(demon), have, level, 30, dense, &rest, &r);
         sum->exp += r.exp;
         sum->points += r.points;
         sum->pay += r.pay;
@@ -276,6 +331,7 @@ static void test_lord(void) {
     int n, level, demon, hp;
 
     for (level = 10; level <= 120; level += 5) {
+        have = level * 110;
         for (demon = mission_low(level); demon <= mission_high(level); demon++) {
             for (n = 1; n < MISSION_LENGTH_CNT; n++) {
                 // the same demons in shorter missions
@@ -297,16 +353,21 @@ static void test_lord(void) {
             }
         }
     }
-    // nothing is rounded away: a lord of 50 pays 62 permille of 50 * 33 = 102.3 exp and 0.248 points
+    have = 0;
+    // nothing is rounded away: a lord of 50 pays 62 permille of 50 * 33 = 102.3 exp and of 50 * 0.11 = 0.341 points
     lords(1000, 50, 33, 40, &a);
     expect("exp of 1000 lords", a.exp, 102300);
-    expect("points of 1000 lords", a.points, 248);
+    expect("points of 1000 lords", a.points, 341);
 
     dense = 1;
     lords(1000, 50, 33, 40, &b);
     expect("exp in dense pents", b.exp, 102300 * LORD_EXP_DENSE / 100);
     expect("points are the same there", b.points, a.points);
     expect("and money", b.pay, a.pay);
+    have = 13824;
+    lords(100, 400, 90, 90, &b);
+    expect("his share of what the mission pays by rank", b.exp, 100 * 400 * 0.15 * mission_exp_for(90, have) / 100);
+    have = 0;
     dense = 0;
     expect("more health there", mission_lord_health(100, 400, 1), LORD_HEALTH_DENSE * 400);
 
@@ -345,6 +406,7 @@ static void test_lord(void) {
 
 int main(void) {
     test_linear();
+    test_rank();
     test_silver();
     test_kills();
     test_levels();

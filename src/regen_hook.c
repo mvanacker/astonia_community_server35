@@ -109,7 +109,7 @@ void regen_tick(int cn) {
     if (map[m].flags & MF_NOREGEN) return;
 
     full = ch[cn].value[0][V_HP] * POWERSCALE;
-    if (ch[cn].hp < full && areaID != 33) {
+    if (ch[cn].hp < full) {
         ch[cn].hp = min(full, ch[cn].hp + regen_per_tick(ch[cn].value[0][V_REGENERATE]));
         ch[cn].flags |= CF_SMALLUPDATE;
     }

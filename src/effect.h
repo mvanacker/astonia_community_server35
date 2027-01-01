@@ -45,6 +45,9 @@ int create_flash(int cn, int str, int duration);
 
 int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(int, int));
 int create_show_missile(int type, int cn, int frx, int fry, int tox, int toy, int ticks);
+int shot_pierces(int cn); // do cn's lightning balls and frostbolts go through monsters? See effect.c
+int shot_tile(int cn, int fr, int pos);
+int shot_ends(int cn, int ox, int oy, int x, int y, int *what);
 int calc_steps_ball(int cn, int frx, int fry, int tox, int toy);
 int create_explosion(int maxage, int base);
 int add_explosion(int fn, int x, int y);
