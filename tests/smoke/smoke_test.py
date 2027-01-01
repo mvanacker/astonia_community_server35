@@ -3732,6 +3732,7 @@ def no_limit():
     g.swap(orb)
     g.wait_for(lambda: g.citem is not None, 5)
     g.junk()
+    g.wait_for(lambda: g.citem is None, 5)
 
     # an orb of one skill on a ring that is above +1 (docs/skillorbs.md): magic stones pay the difference
     parry = pack("skillorb")
