@@ -215,7 +215,7 @@ static void pay(void) {
     CHECK(dun_percent(0, 70) == 0 && dun_percent(1, 70) == 1 && dun_percent(63, 70) == 100 && dun_percent(70, 70) == 100 && dun_percent(62, 70) < 100, "share slain");
     for (n = 1; n <= 70; n++) CHECK(dun_percent(n, 70) >= dun_percent(n - 1, 70), "more slain, less pay");
     for (n = DUN_LOWEST; n <= DUN_HIGHEST; n++) {
-        CHECK(dun_first_exp(n, n) >= dun_level_value(n) / 6, "less than the shrine of continuity at %d", n);
+        CHECK(dun_first_exp(n, n) >= dun_level_value(n) / DUN_FIRST_LEVEL && dun_first_exp(n, n) >= 2 * dun_run_exp(n, n) - 2, "the first time pays too little at %d", n);
         CHECK(dun_first_exp(n, n) > dun_run_exp(n, n) * 3 / 2, "the first time must be worth it at %d", n);
         CHECK(dun_shrine_exp(n, n, 70) + n * 70 >= dun_run_exp(n, n), "a run pays less than its time in pents at %d", n);
         CHECK(dun_shrine_exp(n, n, 70) + n * 70 <= dun_run_exp(n, n) * 130 / 100, "a run pays too much at %d", n);

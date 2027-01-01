@@ -398,7 +398,7 @@ static void rewards(void) {
     pts = mil->military_pts;
     touch(d, a, DUNM_MILITARY);
     touch(d, a, DUNM_MILITARY);
-    CHECK(mil->military_pts - pts >= 1 && mil->military_pts - pts <= 2, "shrine of the army: %d", mil->military_pts - pts);
+    CHECK(mil->military_pts - pts >= dun_military(30, 30) / 100 && mil->military_pts - pts <= dun_military(30, 30) / 100 + 1, "shrine of the army: %d", mil->military_pts - pts);
     CHECK(waits_for(d, d->m, 0) == 1, "one left");
     tick(TICKS * 90);
     CHECK(d->number && d->state == 1, "a shrine is left, it stays open");

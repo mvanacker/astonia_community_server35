@@ -83,11 +83,11 @@ void dun_monster_values(int kind, int level, int size, short *value) {
 
 // ---- pay ----
 
-// What an hour in the pentagrams gives a normal player with typical gear, missions
-// included: docs/economy.md, docs/pentagram_quest.md, tools/builds/exprate.py
+// What an hour in the pentagrams gives a normal player with typical gear and the normal
+// rank, missions included: the table of docs/missions.md. Its dip at 100 is the model's.
 static const struct {
     int level, exp;
-} rate[] = {{1, 3000}, {10, 16800}, {20, 27800}, {25, 37100}, {30, 39300}, {40, 51500}, {50, 69400}, {60, 75100}, {70, 92800}, {80, 100000}, {100, 100000}};
+} rate[] = {{1, 3000}, {10, 17000}, {20, 32000}, {30, 50000}, {40, 78000}, {50, 120000}, {60, 164000}, {70, 229000}, {80, 290000}, {90, 312000}, {100, 312000}};
 
 int dun_rate(int level) {
     int n;
@@ -115,17 +115,15 @@ int dun_shrine_exp(int depth, int level, int monsters) {
 
 int dun_level_value(int level) { return (level + 1) * (level + 1) * (level + 1) * (level + 1) - level * level * level * level; }
 
-// the shrine of continuity paid a sixth of a level
 int dun_first_exp(int depth, int level) {
-    return max(dun_level_value(dun_pay_level(depth, level)) / 6, dun_run_exp(depth, level) * DUN_FIRST_EXP / 100);
+    return max(dun_level_value(dun_pay_level(depth, level)) / DUN_FIRST_LEVEL, dun_run_exp(depth, level) * DUN_FIRST_EXP / 100);
 }
 
-// Military points an hour, in hundredths, by level of the dungeon: as many as missions pay
-// in the same time. Filled from tools/builds/exprate.py "points" (8 to 12 at every level).
-// When the missions change (docs/missions.md), this table is all there is to change here.
+// Fair military points an hour, in hundredths, by level of the dungeon: the table of
+// docs/missions.md. When that changes, these two tables are all there is to change here.
 static const struct {
     int level, points;
-} point_rate[] = {{10, 850}, {20, 850}, {30, 850}, {40, 850}, {50, 850}, {60, 850}, {70, 850}, {80, 850}, {90, 850}, {100, 850}};
+} point_rate[] = {{10, 1300}, {20, 1300}, {30, 1500}, {40, 2100}, {50, 2500}, {60, 2900}, {70, 3300}, {80, 3400}, {90, 3400}, {100, 3400}};
 
 static int run_points(int level) {
     int n;

@@ -165,7 +165,7 @@ def hours():
         while exp < 100 ** 4:
             level = int(exp ** 0.25)
             if factor and d <= min(99, level):
-                exp += max(level_value(d) / 6, rate(d) * t * DEF['DUN_FIRST_EXP'] / 100) * factor + rate(d) * t
+                exp += max(level_value(d) / DEF['DUN_FIRST_LEVEL'], rate(d) * t * DEF['DUN_FIRST_EXP'] / 100) * factor + rate(d) * t
                 h, d, runs = h + t, d + 1, runs + 1
             else: exp, h = exp + rate(level) * 0.05, h + 0.05
         print(f'{name}: {h:,.0f} hours, {runs} dungeons')
