@@ -449,6 +449,9 @@ def missions():
     ask("end", "30 of 150 demons slain: that is 1200 experience and 2 military points")
     goto(126, 179, 1)
     logout(g)
+    end = time.time() + 20
+    while db_value("select current_area from chars where name='Godtest'") != "0" and time.time() < end:  # his save would overwrite it
+        time.sleep(0.5)
     old_mission("Godtest", points=1000, level=40, total=150, left=120)
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
