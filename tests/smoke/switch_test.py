@@ -38,12 +38,12 @@ def ask(act, wait=1.5):
 
 
 def pack(what, *more):
-    """/create, and into the first free place of the backpack"""
+    """/create, and into the first free place from 60 on, away from what a new character has"""
     g.say("/create " + what)
     g.wait_for(lambda: g.citem is not None, 5)
     for line in more: g.say(line)
     g.pump(0.5)
-    slot = next(n for n in range(30, 70) if n not in g.items)
+    slot = next(n for n in range(60, 70) if n not in g.items)
     g.swap(slot)
     g.wait_for(lambda: g.citem is None and slot in g.items, 5)
     return slot
@@ -63,13 +63,13 @@ if PART == "before":
     g.pump(1.0)
     check(limits[-1:] == [(100, 20)], "off: the client is told 100 and +20 (%r)" % limits)
     check(raised() == 100, "off: Attack ends at 100 (%r)" % g.values.get(V_ATTACK))
-    check([pack("alc_stone1"), pack("alc_stone3"), pack("orb1000"), pack("plain_gold_ring", "/itemmod 0 Attack 20")] == [30, 31, 32, 33], "two stones, an orb and a ring at +20 in the backpack (%r)" % sorted(g.items))
-    said = ask(lambda: g.look_inv(31))
+    check([pack("alc_stone1"), pack("alc_stone3"), pack("orb1000"), pack("plain_gold_ring", "/itemmod 0 Attack 20")] == [60, 61, 62, 63], "two stones, an orb and a ring at +20 in the backpack (%r)" % sorted(g.items))
+    said = ask(lambda: g.look_inv(61))
     check("Complexity" in said, "off: a stone has a complexity (%r)" % said)
 elif PART == "on":
     check(limits[-1:] == [(120, 0)], "on: the client is told 120 and no end (%r)" % limits)
     check(g.values.get(V_ATTACK) == 100, "on: what was raised is there (%r)" % g.values.get(V_ATTACK))
-    for slot, name, want in ((30, "the earth stone", "Strength: 100"), (31, "the ice stone", "Strength: 500"), (32, "the orb", "Strength: 1,"), (33, "the ring", "Attack +20")):
+    for slot, name, want in ((60, "the earth stone", "Strength: 100"), (61, "the ice stone", "Strength: 500"), (62, "the orb", "Strength: 1,"), (63, "the ring", "Attack +20")):
         said = ask(lambda: g.look_inv(slot))
         check(want in said and "Complexity" not in said, "on: %s has come along (%r)" % (name, said))
     check(raised(25) == 120, "on: Attack goes to 120 and no further (%r)" % g.values.get(V_ATTACK))
@@ -78,15 +78,15 @@ elif PART == "on":
     limits = [struct.unpack_from("<HH", p) for sub, p in g.ext if sub == ac.EXT_SV_LIMITS]
     check(limits[-1:] == [(0, 0)] and raised(1) == 121, "on: and beyond for who has his limit lifted (%r, %r)" % (limits, g.values.get(V_ATTACK)))
     g.say("/limitless Switchtest")
-    ask(lambda: g.use_inv(32))
-    said = ask(lambda: g.use_inv(32))
-    check("New Strength" in said and 30 not in g.items and 31 not in g.items, "on: the stones go into the orb (%r)" % said)
+    ask(lambda: g.use_inv(62))
+    said = ask(lambda: g.use_inv(62))
+    check("New Strength" in said and 60 not in g.items and 61 not in g.items, "on: the stones go into the orb (%r)" % said)
 else:
     check(limits[-1:] == [(100, 20)], "off again: 100 and +20 (%r)" % limits)
     check(raised() == 121, "off again: what was raised stays, and goes no further (%r)" % g.values.get(V_ATTACK))
-    check(32 in g.items and 33 in g.items, "off again: orb and ring are there (%r)" % sorted(g.items))
+    check(62 in g.items and 63 in g.items, "off again: orb and ring are there (%r)" % sorted(g.items))
 
-if PART != "before": print("    " + ask(lambda: g.look_inv(33)))
+if PART != "before": print("    " + ask(lambda: g.look_inv(63)))
 g.say("/goto 126 179 1")
 g.wait_for(lambda: g.login_done and abs(g.x - 126) + abs(g.y - 179) <= 2, 30)
 g.say("/logout")
