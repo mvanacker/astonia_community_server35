@@ -156,7 +156,7 @@ def everyday(cls, level, rule, rng, on):
     return found[len(found) // 2][2:]
 
 
-def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0):
+def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0, seeds=()):
     """The best build found for her: many sketches, then small changes of builds and orders.
     mains: only these skills to start from; freeze: the least it must end at, and then it casts it."""
     at = e.STATS.index('freeze')
@@ -173,6 +173,10 @@ def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0):
         ways += [tuple(1 if n in ('flash', 'swing') else 0 if n == 'dist' else v for n, v in zip(e.POLICY, w)) for w in ways[1:]]
         return max(((good(b, w, 40, 3), -i, w) for i, w in enumerate(ways)))
     extra = dict(warrior='immunity attack parry tactics warcry rage', mage='fire lightning lightning mana meditate freeze heal immunity magicshield', seyan='immunity attack parry tactics freeze lightning lightning mana meditate fire heal warcry')[cls].split()
+    for b in seeds:  # builds to go on from
+        b.without = without
+        w, _, p = start(b)
+        pool.append((w + 1, len(pool), b, p))
     while len(pool) < 24 and time.time() < until - seconds * 0.6:
         main, picks = mains[len(pool) % len(mains)].split() if mains else rng.sample(extra, rng.choice((2, 3))), None
         if on:
