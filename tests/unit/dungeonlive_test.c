@@ -238,7 +238,9 @@ static struct dungeon *open_it(int cn, int level) {
 
 static int mate[PARTY_MAX], mates; // those who walk with him
 
-// Visit every room so that all monsters are made, and slay so many of them.
+// Visit every room so that all monsters are made, and slay so many of them, an elite counts as several.
+static int who_falls; // 0 all, 1 elites only, 2 all but elites
+
 static int slay(struct dungeon *d, int cn, int many) {
     int n, k, done = 0;
 
@@ -248,20 +250,34 @@ static int slay(struct dungeon *d, int cn, int many) {
         look_around(d, member_of(d, ch[cn].ID));
         for (k = 0; k < mates; k++) teleport_char_driver_extended(mate[k], ch[cn].x, ch[cn].y, 3);
         for (k = 0; k < d->l.pack[n].cnt && done < many; k++) {
-            if (d->dead[n] >> k & 1) continue;
-            if (!lives(d->cn[n][k], d->serial[n][k])) mend_packs(d); // somebody stood in his place
+            int elite = dun_is_elite(d->l.pack[n].m[k].kind);
+
+            if ((d->dead[n] >> k & 1) || dun_weight(d->l.pack[n].m[k].kind) > many - done || (who_falls && elite != (who_falls == 1))) continue;
+            if (!lives(d->cn[n][k], d->serial[n][k])) { // they stand in his place
+                int x = ch[cn].x, y = ch[cn].y;
+
+                teleport_char_driver_extended(cn, edge_x(d->slot) + d->l.start_x, edge_y(d->slot) + d->l.start_y, 4);
+                for (int i = 0; i < mates; i++) teleport_char_driver_extended(mate[i], ch[cn].x, ch[cn].y, 5);
+                for (int i = 0; i < 20 && !lives(d->cn[n][k], d->serial[n][k]); i++) { // or the others of his group do
+                    mend_packs(d);
+                    d->near[n] = ticker;
+                    if (i) tick(TICKS);
+                }
+                teleport_char_driver_extended(cn, x, y, 5);
+                for (int i = 0; i < mates; i++) teleport_char_driver_extended(mate[i], x, y, 3);
+            }
             CHECK(lives(d->cn[n][k], d->serial[n][k]), "monster %d of group %d is not there", k, n);
             if (!lives(d->cn[n][k], d->serial[n][k])) continue;
             CHECK(ch[d->cn[n][k]].level == d->depth, "level %d", ch[d->cn[n][k]].level);
             kill_char(d->cn[n][k], cn);
-            done++;
+            done += dun_weight(d->l.pack[n].m[k].kind);
         }
         tick(1);
     }
     return done;
 }
 
-static int to_go(const struct dungeon *d) { return dun_need(d->l.monsters) - d->slain; } // until the boss's door opens
+static int to_go(const struct dungeon *d) { return dun_need(d->l.units) - d->slain; } // until the boss's door opens
 
 static void slay_boss(struct dungeon *d, int cn) {
     int k;
@@ -495,7 +511,9 @@ static void sealed(void) {
     for (y = 0; y < DUN_SIZE; y++)
         for (x = 0; x < DUN_SIZE; x++)
             if (!(row[y] >> x & 1) && !map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].ch) map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].flags &= ~MF_TMOVEBLOCK;
-    CHECK(d->slain == before + d->l.pack[n].cnt && d->m[0].slain == d->slain, "%d of %d that have no place count as slain", d->slain - before, d->l.pack[n].cnt);
+    for (k = x = 0; k < d->l.pack[n].cnt; k++) // a monster that walks away makes room for one
+        if (!lives(d->cn[n][k], d->serial[n][k])) x += dun_weight(d->l.pack[n].m[k].kind);
+    CHECK(x && d->slain == before + x && d->m[0].slain == d->slain, "%d of %d that have no place count as slain", d->slain - before, x);
 
     // the last but one, and the last
     slay(d, a, to_go(d) - 1);
@@ -536,7 +554,7 @@ static void rewards(void) {
     CHECK(d != NULL, "opens");
     if (!d) return;
     mil = set_data(a, DRD_MILITARY_PPD, sizeof(struct military_ppd));
-    pot = dun_pot(30, 30, total(d), 1);
+    pot = dun_boss_exp(pot_of(d, 30), 100);
 
     // all monsters near the entrance come out of the layout, sleep and come back
     k = to_go(d) / 2;
@@ -599,7 +617,7 @@ static void rewards(void) {
     exp = ch[a].exp;
     slay_boss(d, a);
     n = ch[a].exp - exp;
-    k = dun_pot(30, 30, total(d), 1);
+    k = dun_boss_exp(pot_of(d, 30), 100);
     CHECK(!d->m[0].is_first && n >= k && n < k + 300, "the second time the boss pays %d, not %d", n, k);
     CHECK(shrines(a)->continuity == 31, "31 stays");
     empty(a);
@@ -681,6 +699,50 @@ static void together(void) {
     gone(a);
     gone(b);
     gone(c);
+}
+
+// Each elite pays those who helped to slay him, the first three more, and the boss does not pay it again.
+static void elites(void) {
+    int a, b, n, k, cn, exp, other, nth = 0, own, near, nears = 0;
+    struct dungeon *d;
+
+    where = "elites";
+    a = player_new("Olga", 40);
+    b = player_new("Paul", 40);
+    shrines(a)->continuity = 40;
+    group_cnt = 2;
+    group[0] = ch[a].ID;
+    group[1] = ch[b].ID;
+    d = open_it(a, 40);
+    say_to(b, "enter");
+    tick(1);
+    for (n = 0; n < d->l.packs; n++) {
+        if (!dun_is_elite(d->l.pack[n].m[0].kind)) continue;
+        teleport_char_driver_extended(a, edge_x(d->slot) + d->l.pack[n].m[0].x, edge_y(d->slot) + d->l.pack[n].m[0].y, 5);
+        look_around(d, d->m);
+        cn = d->cn[n][0];
+        k = d->l.pack[n].m[0].kind;
+        CHECK(lives(cn, d->serial[n][0]) && ch[cn].sprite >= ELITE_SPRITE && ch[cn].sprite < ELITE_SPRITE + ELITE_SPRITES && ch[cn].hp > 10 * POWERSCALE, "elite %d is %s, sprite %d", k, ch[cn].name, ch[cn].sprite);
+        CHECK((ch[cn].value[1][V_FIRE] > 1) == (k == DUNK_FIRE) && (ch[cn].value[1][V_FLASH] > 1) == (k == DUNK_STORM) && (ch[cn].value[1][V_FREEZE] > 1) == (k == DUNK_FROST), "%s casts something else", ch[cn].name);
+        exp = ch[a].exp;
+        other = ch[b].exp;
+        own = d->slain;
+        near = killshare_party_near(cn, b) ? 1 : 0;
+        nth++;
+        kill_char(cn, a);
+        tick(1);
+        k = dun_elite_exp(pot_of(d, 40), nth);
+        CHECK(ch[a].exp - exp >= k && ch[a].exp - exp < k + 300, "elite %d pays %d, not %d", nth, ch[a].exp - exp, k);
+        nears += near;
+        CHECK((ch[b].exp - other > 300) == near && d->slain == own + DUN_ELITE_WEIGHT, "Paul, %s, has %d, and %d slain", near ? "near" : "not near", ch[b].exp - other, d->slain - own);
+        CHECK(a == d->m[0].cn && d->m[0].elites == nth && d->m[1].elites == nears, "%d and %d counted", d->m[0].elites, d->m[1].elites);
+    }
+    CHECK(nth == DUNG_ELITES, "%d elites", nth);
+    close_dungeon(d, "test");
+    group_cnt = 0;
+    tick(1);
+    gone(a);
+    gone(b);
 }
 
 static int carries(int cn, const char *name) { // NULL: anything
@@ -812,7 +874,7 @@ static void small_part(void) {
     d = open_it(p[0], 50);
     say_to(p[2], "enter");
     tick(1);
-    slay(d, p[0], dun_need(d->l.monsters) / 3);
+    slay(d, p[0], dun_need(d->l.units) / 3);
     teleport_char_driver_extended(p[2], 250, 250, 6); // he died early
     tick(1);
     slay(d, p[0], to_go(d));
@@ -835,10 +897,10 @@ static void small_part(void) {
     exp = ch[p[2]].exp;
     teleport_char_driver_extended(p[1], 250, 250, 6);
     tick(1);
-    slay(d, p[0], dun_need(d->l.monsters) / 4);
+    slay(d, p[0], dun_need(d->l.units) / 4);
     say_to(p[1], "enter");
     tick(1);
-    slay(d, p[0], dun_need(d->l.monsters) / 4);
+    slay(d, p[0], dun_need(d->l.units) / 4);
     mine = percent_of(d, m);
     CHECK(mine >= DUN_FIRST_SHARE && m->is_first && dun_is_paid(paid(p[2]), 50) && m->first_paid == mine, "now it counts, at %d percent", mine);
     CHECK(ch[p[2]].exp - exp >= (long long)dun_first_exp(50, 50) * mine / 100 && carries(p[2], NULL), "and is paid: %d", ch[p[2]].exp - exp);
@@ -881,7 +943,11 @@ static void fair_groups(void) {
                 was[mates + 1] = ch[p[mates + 1]].exp;
             }
             tick(1);
-            slay(d, p[0], total(d) * DUN_USUAL / 100);
+            who_falls = 1;
+            slay(d, p[0], DUN_ELITES_FULL * DUN_ELITE_WEIGHT);
+            who_falls = 2;
+            slay(d, p[0], total(d) * DUN_USUAL / 100 - d->slain);
+            who_falls = 0;
             slay_boss(d, p[0]);
             for (n = 0; n < size; n++) {
                 got = ch[p[n]].exp - was[n];
@@ -889,6 +955,7 @@ static void fair_groups(void) {
                     alone = got;
                     CHECK(got >= dun_run_exp(level[k], level[k]) * 95 / 100, "alone at %d: %d of %d", level[k], got, dun_run_exp(level[k], level[k]));
                 }
+                if (d->m[n].elites < DUN_ELITES_FULL) continue; // he stood behind a wall, where kill exp is not shared either
                 CHECK(got >= alone * 92 / 100 && got <= alone * 108 / 100, "level %d, member %d of %d: %d, alone %d", level[k], n + 1, size, got, alone);
                 if (n == size - 1) printf("pay: level %d, group of %d: %d percent of one alone\n", level[k], size, got * 100 / alone);
             }
@@ -917,7 +984,7 @@ static void gate(void) {
         y0 = d->l.mark[m].y;
         teleport_char_driver_extended(a, edge_x(d->slot) + d->l.mark[1].x + 1, edge_y(d->slot) + d->l.mark[1].y, 3);
         look_around(d, d->m); // the boss comes
-        teleport_char_driver_extended(a, edge_x(d->slot) + x0 + 2, edge_y(d->slot) + y0, 3);
+        teleport_char_driver_extended(a, edge_x(d->slot) + d->l.start_x, edge_y(d->slot) + d->l.start_y, 3);
         if (n == 1) CHECK(teleport_char_driver(a, edge_x(d->slot) + x0, edge_y(d->slot) + y0), "can't stand there");
         if (n == 2) // no room at all
             for (y = max(0, y0 - GATE_BESIDE); y <= min(DUN_SIZE - 1, y0 + GATE_BESIDE); y++)
@@ -998,7 +1065,9 @@ static void left_behind(void) {
         ID[n] = ch[p[n]].ID;
     }
     party_of(p, 2);
+    wanted = DUNM_MILITARY; // it waits for somebody to use it
     d = open_it(p[0], 50);
+    wanted = -1;
     say_to(p[1], "enter");
     tick(1);
     slay(d, p[0], 1000);
@@ -1176,6 +1245,10 @@ static void boss_fight(void) {
     CHECK(ch[a].hp < hurt_at, "does not hurt");
     low = ch[d->boss].value[0][V_HP] * POWERSCALE;
     hurt(d->boss, low / 2 + POWERSCALE, a, 1, 0, 0);
+    for (n = 0; n < TICKS * 8 && !dat->called; n++) tick(1);
+    CHECK(dat->called == 1, "calls nobody");
+    for (n = getfirst_char(); n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB && ch[n].class == 0;
+    CHECK(!helpers, "%d helpers without a warning", helpers);
     tick(TICKS * 10);
     for (n = getfirst_char(); n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB && ch[n].class == 0;
     CHECK(helpers >= 2, "%d helpers", helpers);
@@ -1296,6 +1369,7 @@ int main(void) {
     sealed();
     rewards();
     together();
+    elites();
     rare();
     boss_fight();
     hunted();

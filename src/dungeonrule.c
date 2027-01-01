@@ -18,13 +18,19 @@
 
 // tools/builds/dungeonrate.py reads this and the next table, one line per entry
 const struct dun_kind dun_kind[DUNK_KINDS] = {
-    // hp, mana, armor, weapon, speed, attack; armor -440: none, they all have armor_spell_med
-    {100, 0, 0, 0, 0, 100}, // NONE
-    {40, 0, -440, -200, 170, 100}, // SWARM, a small demon
-    {100, 0, -440, -60, 40, 100}, // PLAIN
-    {147, 0, -440, 0, -100, 100}, // BRUTE, a big demon with his heavy blow
-    {40, 160, -440, 0, -50, 0}, // CASTER
-    {700, 100, -440, 0, 0, 100}, // BOSS, he casts only what he marks on the ground
+    // hp, mana, armor, weapon, speed, attack, parry, immunity, fire, flash, freeze; armor -440: none, they all have armor_spell_med
+    {100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0}, // NONE
+    {40, 0, -440, -200, 170, 100, 100, 100, 0, 0, 0}, // SWARM, a small demon
+    {100, 0, -440, -60, 40, 100, 100, 100, 0, 0, 0}, // PLAIN
+    {147, 0, -440, 0, -100, 100, 100, 100, 0, 0, 0}, // BRUTE, a big demon with his heavy blow
+    {40, 160, -440, 0, -50, 0, 100, 100, 100, 0, 0}, // CASTER
+    {600, 100, -440, 0, 0, 100, 100, 92, 100, 100, 0}, // BOSS, he casts only what he marks on the ground
+    {220, 0, -440, -60, 250, 100, 100, 100, 0, 0, 0}, // FAST
+    {220, 0, -440, 0, 0, 100, 170, 100, 0, 0, 0}, // KNIGHT
+    {220, 0, -440, 0, 0, 100, 100, 120, 0, 0, 0}, // WARDED
+    {130, 200, -440, 0, -50, 0, 100, 100, 145, 0, 0}, // FIRE
+    {180, 200, -440, 0, 0, 90, 100, 100, 0, 145, 0}, // STORM
+    {180, 200, -440, 0, 0, 100, 100, 100, 0, 0, 150}, // FROST
 };
 
 // Monsters for so many players, percent. Together they make a group of any size take about as long as one.
@@ -79,15 +85,22 @@ void dun_monster_values(int kind, int level, int size, short *value) {
     value[V_MANA] = percent(VAL(mana), k->mana);
     value[V_WIS] = VAL(wis);
     value[V_INT] = value[V_AGI] = value[V_STR] = VAL(body);
-    value[V_HAND] = value[V_PARRY] = value[V_IMMUNITY] = VAL(fight);
+    value[V_HAND] = VAL(fight);
     value[V_ATTACK] = percent(VAL(fight), k->attack);
-    value[V_FIRE] = k->mana ? VAL(fight) : 0;
-    value[V_FLASH] = kind == DUNK_BOSS ? VAL(fight) : 0;
+    value[V_PARRY] = percent(VAL(fight), k->parry);
+    value[V_IMMUNITY] = percent(VAL(fight), k->immunity);
+    value[V_FIRE] = percent(VAL(fight), k->fire);
+    value[V_FLASH] = percent(VAL(fight), k->flash);
+    value[V_FREEZE] = percent(VAL(fight), k->freeze);
     value[V_TACTICS] = VAL(tactics);
     value[V_SURROUND] = value[V_PERCEPT] = VAL(side);
     value[V_REGENERATE] = value[V_MEDITATE] = 1;
 #undef VAL
 }
+
+int dun_is_elite(int kind) { return kind >= DUNK_FAST && kind < DUNK_KINDS; }
+
+int dun_weight(int kind) { return dun_is_elite(kind) ? DUN_ELITE_WEIGHT : 1; }
 
 int dun_class(int level) { return level <= 100 ? 500 + level : 600 + level; }
 
@@ -130,7 +143,11 @@ int dun_pot(int depth, int level, int monsters, int players) {
     return max(all * DUN_POT_LEAST / 100, all - dun_kill_part(depth, level, monsters * DUN_USUAL / 100, players));
 }
 
-int dun_boss_exp(int pot, int percent) { return (long long)pot * percent / 100; }
+int dun_boss_exp(int pot, int percent) { return (long long)pot * DUN_BOSS_SHARE * percent / 10000; }
+
+int dun_elite_rare(int nth) { return nth <= DUN_ELITES_FULL ? DUN_ELITES_FULL : DUN_ELITES_FULL * DUN_ELITES_LATER; }
+
+int dun_elite_exp(int pot, int nth) { return (long long)pot * (100 - DUN_BOSS_SHARE) / (100 * dun_elite_rare(nth)); }
 
 int dun_level_value(int level) { return ((4 * level + 6) * level + 4) * level + 1; } // (level + 1)^4 - level^4, which an int can't hold from 215 on
 

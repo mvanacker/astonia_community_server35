@@ -41,7 +41,7 @@ static void show(const struct dun_layout *l) {
     }
     for (n = 0; n < l->decos; n++) pic[l->deco[n].y][l->deco[n].x] = l->deco[n].what == DUND_CANDLE ? '*' : ',';
     for (n = 0; n < l->packs; n++)
-        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc"[l->pack[n].m[m].kind];
+        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc?FKWRLI"[l->pack[n].m[m].kind];
     for (n = 0; n < l->seals; n++) pic[l->seal_y[n]][l->seal_x[n]] = '+';
     for (n = 0; n < l->marks; n++) pic[l->mark[n].y][l->mark[n].x] = "  MOWoEBG"[l->mark[n].what];
     pic[l->start_y][l->start_x] = '@';
@@ -159,6 +159,7 @@ static void good(const struct dun_layout *l, int extra) {
             }
         }
     for (n = 0; n < l->decos; n++) CHECK(b.tile[l->deco[n].y][l->deco[n].x] == DUN_FLOOR, "seed %u: a candle in the boss's door", l->seed);
+    for (n = 0; n < l->decos * l->marks; n++) CHECK(l->deco[n / l->marks].x != l->mark[n % l->marks].x || l->deco[n / l->marks].y != l->mark[n % l->marks].y, "seed %u: a candle where a shrine or the gate is to stand", l->seed);
     sweep(l, l->start_x, l->start_y, d);
     for (n = 0; n < l->packs; n++) {
         CHECK(l->pack[n].cnt > 0, "seed %u: empty group", l->seed);
@@ -166,7 +167,7 @@ static void good(const struct dun_layout *l, int extra) {
             int way = d[l->pack[n].m[m].y][l->pack[n].m[m].x];
 
             CHECK(way >= DUNG_START_STEPS && way < 9999, "seed %u: monster at %d steps", l->seed, way);
-            CHECK(l->pack[n].m[m].kind > DUNK_NONE && l->pack[n].m[m].kind < DUNK_BOSS, "seed %u: kind", l->seed);
+            CHECK(l->pack[n].m[m].kind > DUNK_NONE && l->pack[n].m[m].kind != DUNK_BOSS && l->pack[n].m[m].kind < DUNK_KINDS, "seed %u: kind", l->seed);
         }
     }
     for (y = 0; y < DUN_SIZE; y++)
@@ -317,6 +318,13 @@ static void pay(void) {
 
     CHECK(dun_need(70) == 42 && dun_need(1) == 1 && dun_need(0) == 1, "the boss's door");
     for (n = 1; n <= 300; n++) CHECK(dun_percent(dun_need(n) + 1, n + 1) == 100 && dun_percent(dun_need(n), n + 1) < 100, "who was there from the first of %d to the boss", n);
+    for (n = 1000; n < 60000; n += 777) { // the boss and the three elites of an ordinary run: all of it
+        int all = dun_boss_exp(n, 100);
+
+        for (k = 1; k <= 3; k++) all += dun_elite_exp(n, k);
+        CHECK(all <= n && all > n - 5 && dun_elite_exp(n, 1) == n / 6 && dun_elite_exp(n, 4) == n / 18 && dun_elite_exp(n, 6) == n / 18, "%d of %d", all, n);
+    }
+    CHECK(DUN_ORB_RUNS == 200 && DUN_ORB_RUNS * dun_elite_rare(3) == 600 && DUN_ORB_RUNS * dun_elite_rare(4) == 1800, "orbs of one skill");
     CHECK(dun_percent(0, 70) == 0 && dun_percent(1, 70) == 2, "share slain");
     for (n = 1; n <= 70; n++) CHECK(dun_percent(n, 70) >= dun_percent(n - 1, 70), "more slain, less pay");
     for (n = DUN_LOWEST; n <= DUN_TOP; n++) {
@@ -384,8 +392,8 @@ static void monsters(void) {
         for (level = DUN_LOWEST; level <= DUN_TOP; level++) {
             memset(b, 0, sizeof(b));
             dun_monster_values(kind, level, 1, b);
-            for (n = 0; n < V_MAX; n++) CHECK(b[n] >= a[n] && b[n] < 3000, "kind %d level %d value %d: %d after %d", kind, level, n, b[n], a[n]);
-            if (level > 102 && level % 4 == 0 && kind != DUNK_CASTER) CHECK(b[V_ATTACK] > a[V_ATTACK], "no stronger at %d", level);
+            for (n = 0; n < V_MAX; n++) CHECK(b[n] >= a[n] && b[n] < 5000, "kind %d level %d value %d: %d after %d", kind, level, n, b[n], a[n]);
+            if (level > 102 && level % 4 == 0 && dun_kind[kind].attack) CHECK(b[V_ATTACK] > a[V_ATTACK], "no stronger at %d", level);
             memcpy(a, b, sizeof(a));
         }
     }

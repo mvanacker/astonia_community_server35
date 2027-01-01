@@ -45,6 +45,7 @@
 #define BOSS_FIRST (TICKS * 3)
 #define BOSS_HEAL (TICKS * 12) // so long without a fight: he is as good as new
 #define BOSS_HELP 3 // monsters he calls for one player, at two thirds and at one third of his life
+#define BOSS_RISE (TICKS * 3 / 2) // from the marks where they will stand until they do
 #define MOB_POTION 60 // a group in so many has something on it, as in the pentagrams (special_prob)
 
 int balance_tab(int level); // create.c
@@ -142,7 +143,7 @@ void dungeon_mob(int cn, int ret, int lastact) {
     }
     messages(cn);
 
-    if ((dat->kind == DUNK_BRUTE || dat->kind == DUNK_CASTER) && demonkind_fight(cn, dat->kind == DUNK_BRUTE, &dat->smashed, &dat->backoff)) return;
+    if ((dat->kind == DUNK_BRUTE || dat->kind == DUNK_CASTER || dat->kind == DUNK_FIRE) && demonkind_fight(cn, dat->kind == DUNK_BRUTE, &dat->smashed, &dat->backoff)) return;
     fight_driver_update(cn);
     if (fight_driver_attack_visible(cn, 0)) return;
     if (fight_driver_follow_invisible(cn)) return;
@@ -247,25 +248,45 @@ static int mark_ground(int cn, int co, struct dungeon_mob_data *dat) {
     return 1;
 }
 
-static void call_help(int cn, int co, struct dungeon_mob_data *dat) {
-    struct dungeon_mob_data *new;
-    int want = BOSS_HELP * dun_size_count[dungeon_players(dat)] / 100, tries, x, y, in;
+static void rise(int cn, int serial, int where, int co, int coserial) { // one servant, where the mark was or beside it
+    struct dungeon_mob_data *dat, *new;
+    int in, x = where & 255, y = where >> 8 & 255, n;
 
-    for (tries = 0; want && tries < 60; tries++) {
+    if (!(dat = alive(cn, serial))) return;
+    for (n = in = 0; n < 9 && !in; n++) { // the first of these is the tile itself
+        int tx = x + (n + 4) % 9 % 3 - 1, ty = y + (n + 4) % 9 / 3 - 1;
+
+        if (wall(tx, ty) || map[tx + ty * MAXMAP].ch) continue;
+        if ((in = dungeon_mob_create(dungeon_type(dat), DUNK_SWARM, ch[cn].level, 1, tx, ty))) create_mist(tx, ty);
+    }
+    if (!in) return;
+    new = get_data(in, DRD_DUNGEONMOB, sizeof(struct dungeon_mob_data));
+    new->number = dat->number;
+    new->slot = dat->slot;
+    new->pack = DUNGEON_NOT_COUNTED;
+    ch[in].class = 0;
+    if (ch[co].flags && ch[co].serial == coserial && !(ch[co].flags & CF_DEAD)) fight_driver_add_enemy(in, co, 1, 1);
+}
+
+// He stands still and shows where his servants will rise: time to step out of their middle.
+static void call_help(int cn, int co, struct dungeon_mob_data *dat) {
+    struct lord_mark m[LORD_MARKS];
+    int want = BOSS_HELP * dun_size_count[dungeon_players(dat)] / 100, tries, x, y, n, cnt = 0;
+
+    for (tries = 0; cnt < want && cnt < LORD_MARKS && tries < 60; tries++) {
         x = ch[cn].x + RANDOM(7) - 3;
         y = ch[cn].y + RANDOM(7) - 3;
         if (wall(x, y) || map[x + y * MAXMAP].ch || !los_can_see(cn, ch[cn].x, ch[cn].y, x, y, 6)) continue;
-        if (!(in = dungeon_mob_create(dungeon_type(dat), DUNK_SWARM, ch[cn].level, 1, x, y))) continue;
-        new = get_data(in, DRD_DUNGEONMOB, sizeof(struct dungeon_mob_data));
-        new->number = dat->number;
-        new->slot = dat->slot;
-        new->pack = DUNGEON_NOT_COUNTED;
-        ch[in].class = 0;
-        fight_driver_add_enemy(in, co, 1, 1);
-        create_mist(x, y);
-        want--;
+        for (n = 0; n < cnt && (m[n].x1 != x || m[n].y1 != y); n++);
+        if (n < cnt) continue;
+        m[cnt++] = (struct lord_mark){.x1 = x, .y1 = y, .x2 = x, .y2 = y, .ticks = BOSS_RISE, .kind = INTENT_CALL};
+        set_timer(ticker + BOSS_RISE, rise, cn, ch[cn].serial, coords(x, y, x, y), co, ch[co].serial);
     }
     say(cn, "Rise, my servants!");
+    intent_send_marks(cn, co, ch[co].x, ch[co].y, m, cnt);
+    dat->over = ticker + BOSS_RISE;
+    dat->next = max(dat->next, dat->over + BOSS_FIRST); // not both at once
+    do_idle(cn, BOSS_RISE);
 }
 
 void dungeon_boss(int cn, int ret, int lastact) {
@@ -290,6 +311,7 @@ void dungeon_boss(int cn, int ret, int lastact) {
         if (dat->called < 2 && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE / 3 * (2 - dat->called)) {
             dat->called++;
             call_help(cn, co, dat);
+            return;
         }
         dist = max(abs(ch[cn].x - ch[co].x), abs(ch[cn].y - ch[co].y));
         if (lord_attacks && dist <= LORD_REACH && ticker >= dat->next && can_attack(cn, co) && mark_ground(cn, co, dat)) return;

@@ -64,7 +64,6 @@ extern int used_chars, maxchars; // create.c, server.c
 #define WAKE_CLOSE 6 // or so near, behind a wall or not
 #define SLEEP_TILES 16 // and put away when nobody has been nearer for SLEEP_TIME, if they are unhurt
 #define SLEEP_TIME (TICKS * 20)
-#define GEAR_RUNS 6 // the boss leaves an item of any slot once in so many runs, and always the first time
 #define RARE_TIME 240 // seconds longer, when a rare shrine is still unused, or somebody went to get an orb
 #define GATE_BESIDE 6 // the gate stands at most so many tiles from its place
 #define NO_MARK 255 // it[].drdata[2] of the sealed door, others have the number of their mark there
@@ -77,7 +76,8 @@ struct member {
     unsigned int serial;
     int ever, left; // was inside at all; ticker when he left
     int x, y; // where he looked around last
-    int slain; // monsters that died while he was inside
+    int slain; // monsters that died while he was inside, an elite is several
+    int elites; // he helped to slay
     int credited, shared; // the boss is dead and he has seen it, and at how many percent he was paid for it last
     int is_first, first, first_points; // the reward for the first time is his: all of it, exp and military points
     int first_paid; // percent of it
@@ -104,7 +104,7 @@ struct dungeon {
     int near[DUN_PACKS]; // ticker when a player was last near them
     int lacks[DUN_PACKS]; // since when one of them can't be made, 0: all there
     int boss, boss_serial;
-    int slain;
+    int slain; // as dun_weight() counts them
     int item[DUN_MARKS];
     struct {
         int in, ID;
@@ -130,7 +130,9 @@ static int slot_at(int x, int y) { // -1: no place for dungeons
     return x / DUN_SIZE + y / DUN_SIZE * DUN_COLS;
 }
 
-static int total(const struct dungeon *d) { return d->l.monsters + 1; }
+static int total(const struct dungeon *d) { return d->l.units + 1; }
+
+static int pot_of(const struct dungeon *d, int level) { return dun_pot(d->depth, level, d->l.monsters + 1, d->members); }
 
 static struct member *member_of(struct dungeon *d, int ID) {
     int n;
@@ -484,14 +486,14 @@ static void open_door(struct dungeon *d) {
     tel("dungeon", "what=door nr=%u secs=%d slain=%d of=%d", d->number, (ticker - d->opened) / TICKS, d->slain, total(d));
 }
 
-static void count(struct dungeon *d, int pack, int nr) { // one is dead
-    int n;
+static void count(struct dungeon *d, int pack, int nr) { // one is dead, pack -1: the boss
+    int n, units = pack < 0 ? 1 : dun_weight(d->l.pack[pack].m[nr].kind);
 
     if (pack >= 0) d->dead[pack] |= 1 << nr;
-    d->slain++;
+    d->slain += units;
     for (n = 0; n < d->members; n++)
-        if (d->m[n].cn) d->m[n].slain++;
-    if (d->slain >= dun_need(d->l.monsters)) open_door(d);
+        if (d->m[n].cn) d->m[n].slain += units;
+    if (d->slain >= dun_need(d->l.units)) open_door(d);
 }
 
 // Every monster that is not dead must be there to be slain, or the boss's door
@@ -537,6 +539,11 @@ static void lays(struct dungeon *d, int in, int ID) {
     d->laid[n].ID = ID;
 }
 
+// For who finds it when the boss dies, or an elite: at so many of so many chances an item of any slot, and an orb of one skill.
+static int find_gear(int cn, int depth, int num, int den) { return rare_roll(cn, RARE_ANYSLOT + demonkind_tier(depth) - 1, num, den * DUN_GEAR_RUNS) ? demonkind_anyslot(depth) : 0; }
+
+static int find_orb(int cn, int num, int den) { return rare_roll(cn, RARE_SKILLORB, num, den * DUN_ORB_RUNS) ? skillorb_create(skillorb_stats[RANDOM(skillorb_cnt)]) : 0; }
+
 static void give_thing(struct dungeon *d, int cn, int in) {
     if (!in) return;
     log_char(cn, LOG_SYSTEM, 0, "\260c3You take %s from his remains.", it[in].name);
@@ -554,6 +561,36 @@ static void give_thing(struct dungeon *d, int cn, int in) {
     destroy_item(in);
 }
 
+static void give_orb(struct dungeon *d, int cn, int orb) {
+    if (!orb) return;
+    tel("skillorb", "what=found id=%d lvl=%d lord=%d skill=%d", ch[cn].ID, ch[cn].level, d->depth, it[orb].drdata[0]);
+    give_thing(d, cn, orb);
+}
+
+// Everybody who helped to slay an elite gets his part of the run's reward at once, whoever had the last blow.
+static void pay_elite(struct dungeon *d, int victim, int killer, int kind) {
+    int who[PARTY_MAX], cnt, n, cn, level, exp, rare, gear, orb;
+    struct member *m;
+
+    if (!killer) return;
+    cnt = killshare_looters(victim, killer, who);
+    for (n = 0; n < cnt; n++) {
+        cn = who[n];
+        if (!(ch[cn].flags & CF_PLAYER) || !(m = member_of(d, ch[cn].ID)) || m->cn != cn) continue;
+        level = ch[cn].level;
+        m->elites++;
+        exp = dun_elite_exp(pot_of(d, level), m->elites);
+        rare = dun_elite_rare(m->elites);
+        gear = find_gear(cn, d->depth, 1, rare);
+        orb = find_orb(cn, dun_worth(d->depth, level), rare * 100);
+        log_char(cn, LOG_SYSTEM, 0, "\260c3%s is dead! Your reward: %d experience.", ch[victim].name, exp);
+        if (exp) give_exp_bonus(cn, exp);
+        give_thing(d, cn, gear);
+        give_orb(d, cn, orb);
+        tel("dungeon", "what=elite nr=%u id=%d lvl=%d depth=%d size=%d secs=%d kind=%d nth=%d exp=%d gear=%d orb=%d", d->number, ch[cn].ID, level, d->depth, d->members, (ticker - d->opened) / TICKS, kind, m->elites, exp, gear ? 1 : 0, orb ? 1 : 0);
+    }
+}
+
 // What the dead boss is worth to somebody by now. It grows with every monster
 // he slays later. The first time at a level counts from DUN_FIRST_SHARE on.
 static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he has just heard of his death
@@ -563,7 +600,7 @@ static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he 
 
     if (!m->credited || !(p = paid(cn)) || (per <= was && !now)) return;
     m->shared = per;
-    exp = max(0, dun_boss_exp(dun_pot(depth, level, total(d), d->members), per) - m->boss_paid);
+    exp = max(0, dun_boss_exp(pot_of(d, level), per) - m->boss_paid);
     m->boss_paid += exp;
 
     if (!m->is_first && per >= DUN_FIRST_SHARE && !dun_is_paid(p, depth)) {
@@ -577,18 +614,15 @@ static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he 
         exp += (long long)m->first * per / 100 - (long long)m->first * m->first_paid / 100;
         points = m->first_points * per / 100 - m->first_points * m->first_paid / 100;
         m->first_paid = per;
-    } else if (rare_roll(cn, RARE_ANYSLOT + demonkind_tier(depth) - 1, per - was, GEAR_RUNS * 100)) gear = demonkind_anyslot(depth);
-    if (rare_roll(cn, RARE_SKILLORB, per * worth / 100 - was * worth / 100, DUN_ORB_RUNS * 100)) orb = skillorb_create(skillorb_stats[RANDOM(skillorb_cnt)]);
+    } else gear = find_gear(cn, depth, per - was, 100);
+    orb = find_orb(cn, per * worth / 100 - was * worth / 100, 100);
 
     if (begins) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience and %d military points, for your first time at level %d.", exp, points, depth);
     else if (now && exp) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience.", exp);
     if (points) give_military_pts_no_npc(cn, points, 0);
     if (exp) give_exp_bonus(cn, exp);
     give_thing(d, cn, gear);
-    if (orb) {
-        tel("skillorb", "what=found id=%d lvl=%d lord=%d skill=%d", ch[cn].ID, ch[cn].level, depth, it[orb].drdata[0]);
-        give_thing(d, cn, orb);
-    }
+    give_orb(d, cn, orb);
     if (now || begins || gear || orb) {
         tel("dungeon", "what=boss nr=%u id=%d lvl=%d depth=%d size=%d secs=%d slain=%d of=%d pay=%d first=%d exp=%d pts=%d gear=%d orb=%d later=%d", d->number, ch[cn].ID, level, depth, d->members,
             (ticker - d->opened) / TICKS, d->slain, total(d), per, m->is_first, exp, points, gear ? 1 : 0, orb ? 1 : 0, !now);
@@ -661,6 +695,7 @@ void dungeon_slain(int cn, int co, struct dungeon_mob_data *dat) {
     if (!d) return;
     if (dat->kind == DUNK_BOSS ? d->state : d->dead[dat->pack] >> dat->nr & 1) return;
     count(d, dat->kind == DUNK_BOSS ? -1 : dat->pack, dat->nr);
+    if (dun_is_elite(dat->kind)) pay_elite(d, cn, co, dat->kind);
 
     if (dat->kind == DUNK_BOSS) {
         d->state = 1;
@@ -1025,7 +1060,7 @@ static void open_dungeon(int cn, int co, int depth) {
         for (who = getfirst_char(); who; who = getnext_char(who))
             if ((ch[who].flags & CF_PLAYER) && ch[who].ID == d->m[n].ID) log_char(who, LOG_SYSTEM, 0, "\260c3%s has opened a %s of level %d for your group. Say \"enter\" to the Apprentice to go in.", ch[co].name, dun_type[d->l.type].name, depth);
     }
-    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d seed=%u tries=%d monsters=%d shrine=%d", d->number, ch[co].ID, ch[co].level, depth, d->members, d->l.seed, d->l.tries, total(d), extra & 15);
+    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d seed=%u tries=%d monsters=%d of=%d shrine=%d", d->number, ch[co].ID, ch[co].level, depth, d->members, d->l.seed, d->l.tries, d->l.monsters + 1, total(d), extra & 15);
     dlog(co, 0, "opened a level %d dungeon (%d players, seed %u, tick %d)", depth, d->members, d->l.seed, start);
     go_in(cn, co, d);
 }
