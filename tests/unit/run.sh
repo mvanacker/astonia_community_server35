@@ -288,7 +288,7 @@ echo "PASS orbs of one skill"
 # what a demon lord leaves, with the real missionlord.c, essence.c and skillorb.c. What
 # the test doesn't reach stays unresolved on purpose; calling it crashes.
 $CC -m32 -no-pie -O2 -Wall -Werror -Wno-pointer-sign -Isrc -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all \
-    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/essence.c src/skillorb.c src/gearrule.c src/special_item.c src/bondrule.c src/rareluck.c src/luck.c src/skill.c src/mission.c -lm
+    -o "$out/lorddrop_test" tests/unit/lorddrop_test.c src/missionlord.c src/lordbody.c src/essence.c src/skillorb.c src/gearrule.c src/special_item.c src/bondrule.c src/rareluck.c src/luck.c src/skill.c src/mission.c -lm
 if ! "$out/lorddrop_test"; then
     echo "FAIL what a demon lord leaves"
     exit 1

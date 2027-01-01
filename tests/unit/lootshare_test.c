@@ -883,6 +883,9 @@ int demonkind_of(int cn) { return 1; }
 int can_attack(int cn, int co) { return cn != co && !party_spares(cn, co); }
 int party_spares(int cn, int co) { return party_id(cn) && party_id(cn) == party_id(co); }
 int char_see_char(int cn, int co) { return 1; }
+int char_see_char_nolos(int cn, int co) { return 1; }
+int los_can_see(int cn, int xc, int yc, int tx, int ty, int maxdist) { return 1; }
+#include "lordbody.h"
 int get_lifeshield_max(int cn) { return 0; }
 void regen_fight(int cn, int co) {}
 int create_show_effect(int type, int cn, int start, int stop, int light, int strength) { return 0; }
