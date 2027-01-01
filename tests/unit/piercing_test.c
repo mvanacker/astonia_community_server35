@@ -11,6 +11,7 @@
 #include <strings.h>
 
 #include "server.h"
+#include "drvlib.h"
 #include "effect.h"
 #include "los.h"
 #include "lordbody.h"
@@ -37,7 +38,7 @@ struct effect *ef;
 struct item *it;
 int maxchars = CHARS, maxeffect = EFFECTS, ticker = 1000, areaID = 4;
 int mem_usage;
-static int hits[CHARS], lost[CHARS], slows[CHARS], failed, checks;
+static int hits[CHARS], lost[CHARS], least[CHARS], slows[CHARS], failed, checks;
 #undef calloc // server.h forbids it
 
 int init_effect(void);
@@ -75,6 +76,7 @@ int strike_damage(int cn, int co, int str) { return 100000; }
 int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
     hits[cn]++;
     lost[cn] += dam;
+    if (!least[cn] || dam < least[cn]) least[cn] = dam;
     return 0;
 }
 
@@ -136,6 +138,7 @@ static int fly(int fn) {
 
     memset(hits, 0, sizeof(hits));
     memset(lost, 0, sizeof(lost));
+    memset(least, 0, sizeof(least));
     memset(slows, 0, sizeof(slows));
     memset(path, 0, sizeof(path));
     for (t = 0; t <= BALL_TICKS; t++) {
@@ -318,6 +321,53 @@ static void test_monsters(void) {
     expect("one that walks into its way is hit, once", got(DEMON), 2);
 }
 
+// percent of its damage that a strike did to him when it struck most at once
+static int share(int cn) { return (least[cn] * 600 + 50000) / 100000; }
+
+static void test_shares(void) {
+    static const int at[8] = {0, 1, -1, 2, -2, 3, -3, 0}; // all in reach at the same time
+    static const int old[9] = {100, 100, 90, 80, 70, 56, 46, 40, 35};
+    int n, k, with;
+
+    for (n = 1; n <= 8; n++) {
+        clear();
+        for (k = 0; k < n; k++) put(DEMON + k, X + 8 + k / 7, Y + at[k]);
+        ball(12, 0);
+        for (k = 0; k < n; k++) expect("monsters share the damage of a player's ball", share(DEMON + k), 100 / n);
+
+        // Flash as in 3.5
+        for (k = 0; k < n; k++) put(DEMON + k, X + 2 - k / 7, Y + at[k]);
+        ticker += 24 - ticker % 24;
+        fly(create_flash(MAGE, 50, 30));
+        for (k = 0; k < n; k++) expect("Flash as ever", share(DEMON + k), old[n]);
+    }
+
+    for (with = 0; with < 4; with++) { // an opponent among monsters
+        clear();
+        put(FOE, X + 8, Y + 1);
+        for (k = 0; k < with; k++) put(DEMON + k, X + 8, Y + (k ? -k : 2));
+        ball(12, 0);
+        expect("a player is struck as in 3.5, and monsters beside him count", share(FOE), old[with + 1]);
+        for (k = 0; k < with; k++) expect("he doesn't count for them", share(DEMON + k), 100 / with);
+    }
+
+    clear();
+    put(DEMON, X + 8, Y + 1);
+    ch[DEMON].driver = CDR_BANNER;
+    put(DEMON + 1, X + 8, Y - 1);
+    ball(12, 0);
+    expect("a battle standard is struck as its owner would be", share(DEMON), 90);
+    expect("and the monster has it all", share(DEMON + 1), 100);
+    ch[DEMON].driver = 0;
+
+    clear();
+    put(MAGE, 0, 0);
+    put(CASTER, X, Y);
+    for (k = 0; k < 3; k++) put(DEMON + k, X + 8, Y + 1 + k);
+    ball_of(CASTER, 12, 0);
+    for (k = 0; k < 3; k++) expect("a monster's ball as in 3.5", share(DEMON + k), 80);
+}
+
 static int runner_x;
 static void runs(int fn) { // a demon as fast as the bolt: on its tile after every tick
     int x = ef[fn].m[0] % MAXMAP;
@@ -483,6 +533,7 @@ int main(void) {
     test_beside();
     test_walls();
     test_monsters();
+    test_shares();
     test_runner();
     test_players();
     test_lords();

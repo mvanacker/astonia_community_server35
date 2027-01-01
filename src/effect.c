@@ -574,8 +574,29 @@ static void ef_strike(int fn) {
     }
 }
 
-static void add_strike(int xc, int yc, int str, int cn, int cc, int cnt) {
-    int n, dam, cnt_multi, fn;
+// percent of its damage that lightning does to each of cnt, as in 3.5
+static int strike_percent(int cnt) {
+    if (cnt > 280) return 1;
+    if (cnt > 4) return 280 / cnt;
+
+    return cnt < 2 ? 100 : 110 - cnt * 10;
+}
+
+// a player, or a battle standard, which stands for one
+static int is_player_side(int cn) {
+    return (ch[cn].flags & CF_PLAYER) || ch[cn].driver == CDR_BANNER;
+}
+
+// The monsters a player's ball strikes share BALL_SHARE percent of its damage, or balls would be the best attack on groups now
+// that they fly through them. Players are struck as in 3.5, where everybody struck counts.
+static int ball_percent(int fn, int co) {
+    if (ef[fn].type != EF_BALL || !shot_pierces(ef[fn].cn) || is_player_side(co)) return strike_percent(ef[fn].number_of_enemies);
+
+    return max(1, BALL_SHARE / max(1, ef[fn].number_of_monsters));
+}
+
+static void add_strike(int xc, int yc, int str, int cn, int cc, int cnt_multi) {
+    int n, dam, fn;
 
     for (n = 0; n < 4; n++) {
         if ((fn = ch[cn].ef[n]) &&
@@ -601,27 +622,6 @@ static void add_strike(int xc, int yc, int str, int cn, int cc, int cnt) {
 
     ef[fn].stop = ticker + 2;
 
-    if (cnt < 1) cnt = 1;
-    if (cnt > 280) cnt = 280;
-
-    switch (cnt) {
-    case 1:
-        cnt_multi = 100;
-        break;
-    case 2:
-        cnt_multi = 90;
-        break;
-    case 3:
-        cnt_multi = 80;
-        break;
-    case 4:
-        cnt_multi = 70;
-        break;
-    default:
-        cnt_multi = 280 / cnt;
-        break;
-    }
-
     if (cc && ch[cc].action == AC_WALK) cnt_multi = (cnt_multi * 75) / 100;
 
     if ((ticker & 3) == 0) {
@@ -639,25 +639,28 @@ static int may_strike(int cn, int co) {
 
 // 3.5 looked from 5 tiles on one side to 4 on the other, but los_can_see() with 5 says yes up to 3
 static void check_strike_near(int fn, int xc, int yc) {
-    int x, y, n = 0, co, cn = ef[fn].cn, cnt = 0;
+    int x, y, n = 0, co, cn = ef[fn].cn, cnt = 0, monsters = 0;
 
     for (y = max(1, yc - STRIKE_RANGE); y <= min(MAXMAP - 2, yc + STRIKE_RANGE); y++) {
         for (x = max(1, xc - STRIKE_RANGE); x <= min(MAXMAP - 2, xc + STRIKE_RANGE); x++) {
             if (!(co = map[x + y * MAXMAP].ch) || lordbody_is(co) || !may_strike(cn, co)) continue;
             if (!los_can_see(0, xc, yc, x, y, STRIKE_RANGE + 2)) continue; // not through walls
 
-            add_strike(xc, yc, ef[fn].strength, co, cn, ef[fn].number_of_enemies);
+            monsters += !is_player_side(co); // before the blow, he may be gone after it
+            add_strike(xc, yc, ef[fn].strength, co, cn, ball_percent(fn, co));
             cnt++;
         }
     }
     while ((co = lordbody_next(&n))) {
         if (!may_strike(cn, co) || !lordbody_reached(co, xc, yc, STRIKE_RANGE)) continue;
 
-        add_strike(xc, yc, ef[fn].strength, co, cn, ef[fn].number_of_enemies);
+        monsters += !is_player_side(co); // before the blow, he may be gone after it
+        add_strike(xc, yc, ef[fn].strength, co, cn, ball_percent(fn, co));
         cnt++;
     }
     if (cnt && (ticker & 7) == 0) sound_area(ch[cn].x, ch[cn].y, 30);
     ef[fn].number_of_enemies = cnt;
+    ef[fn].number_of_monsters = monsters;
 }
 
 static int ball_ends(int cn, int frx, int fry, int ox, int oy, int x, int y) {
@@ -774,6 +777,7 @@ int create_ball(int cn, int frx, int fry, int tox, int toy, int str) {
     ef[n].field_cnt = 0;
     ef[n].stop = ticker + TICKS * 5;
     ef[n].number_of_enemies = 0;
+    ef[n].number_of_monsters = 0;
 
     ef[n].x = ef[n].frx * 1024 + 512;
     ef[n].y = ef[n].fry * 1024 + 512;

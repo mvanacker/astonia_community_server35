@@ -41,6 +41,7 @@ int create_fireball(int cn, int frx, int fry, int tox, int toy, int str);
 int create_ball(int cn, int frx, int fry, int tox, int toy, int str);
 int create_show_effect(int type, int cn, int start, int stop, int light, int strength);
 int create_flash(int cn, int str, int duration);
+#define BALL_SHARE 100 // percent of its damage that all monsters a player's ball strikes at once share
 #define STRIKE_RANGE 3 // tiles that lightning balls and Flash reach, on all sides
 
 int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(int, int));
