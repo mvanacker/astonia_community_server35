@@ -8,8 +8,9 @@
 
 The cheapest way is always the same: orbs on items with one stat, two force welds (src/gearrule.c) at some +, and orbs on
 the finished item, which cost four times as much there. Stones and essences come in during the same hours, so the longer of
-the two counts. Groups and demons an hour are those of exprate.py (normal player, typical gear), rounded. Left out: the
-gold and silver that bring gear from 100% to 120%, orbs from dungeons and chests, and what clans and friends add."""
+the two counts. Groups and demons an hour are those of exprate.py (normal player, typical gear), rounded. "to 120%" are the
+hours in the mine for the silver (to 105%) and gold that follow, without Smith or Miner: 5% and 15% of the strength that is
+in the items. Left out: orbs from dungeons and chests, and what clans and friends add."""
 
 import argparse
 import os
@@ -23,6 +24,7 @@ NEW = {'earth': (100, 7), 'fire': (250, 39), 'ice': (500, 71), 'hell': (1000, 10
 CHANCE = {'earth': 0.07, 'fire': 0.09, 'ice': 0.11, 'hell': 0.13}  # zones/*/*pents.chr rprob: per group of a dense pentagram
 LORD_STONES, LORD_ESSENCE = 50, 0.002  # src/mission.h: a stone of the area per so many demons, essences per demon
 ENHANCER = 1.25  # the profession at 25 (or a friend's), base.c enchant_item
+SILVER, GOLD = 3300, 2000  # units an hour in the deepest walls: minerate.py and zones/12, half or more of it from the golems
 WELDS = [(3, 1), (6, 2), (9, 3), (12, 5), (15, 8), (18, 12), (20, 16)]  # gearrule.c weld_price
 # level: kind of stone, demon, groups and demons an hour
 PLACE = {20: ('earth', 20, 250, 700), 35: ('earth', 35, 230, 660), 40: ('fire', 42, 220, 650), 50: ('fire', 56, 215, 640), 68: ('fire', 70, 240, 700),
@@ -56,6 +58,11 @@ def cheapest(level, new, essence=1.0, share=1.0, kind=None, slots=11):
     return min((max(slots * s / a, slots * n / b), plus, w, slots * s, slots * n) for w in range(1, plus + 1) for s, n in [item(plus, w)])
 
 
+def mine(strength):
+    """Hours for the metal: a weld adds the strength of each item (weld_apply), so all of it stays in the item"""
+    return strength * 0.05 / SILVER + strength * 0.15 / GOLD
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--share', type=float, default=1.0)
@@ -68,9 +75,9 @@ def main():
             n, s, ess = income(level, new, a.essence, a.kind)
             h, plus, weld, strength, need = cheapest(level, new, a.essence, a.share, a.kind)
             alone = item(plus, 1)[0]
-            rows.append([level, a.kind or PLACE[level][0], f'{n:.0f}', f'{s:,.0f}', f'{ess:.1f}', f'+{plus}', f'+{weld}', f'{strength:,.0f}', need, f'{h:.0f}', f'{h / 11:.0f}', f'{11 * alone / s:.0f}', f'{alone / s:.0f}'])
+            rows.append([level, a.kind or PLACE[level][0], f'{n:.0f}', f'{s:,.0f}', f'{ess:.1f}', f'+{plus}', f'+{weld}', f'{strength:,.0f}', need, f'{h:.0f}', f'{h / 11:.0f}', f'{11 * alone / s:.0f}', f'{alone / s:.0f}', f'{mine(strength):.0f}'])
         print(f'\n{name}')
-        e.table('level|stones|an hour|strength/h|essences/h|best +|weld at|strength a set|essences|hours a set|an item|a set by orbs alone|an item'.split('|'), rows)
+        e.table('level|stones|an hour|strength/h|essences/h|best +|weld at|strength a set|essences|hours a set|an item|a set by orbs alone|an item|to 120%'.split('|'), rows)
 
 
 if __name__ == '__main__':

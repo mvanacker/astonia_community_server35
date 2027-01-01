@@ -24,7 +24,7 @@ What was shown holds for exactly this orb and this item: another item, another o
 
 The item asks for the level and class it always would with these stats.
 
-**Only while no stat is above +1** (the user's rule, 2027-01-01, `GEAR_TOO_STRONG`): so the orb is for blank items and for freshly found +1 ones, and the stats are complete before the enhancing starts. An Orb of Enhancement raises all stats of the item by one and asks twice the price with two stats and four times with three. Without this rule somebody could bring one stat to +20, add the next and raise that one at the price of a single one, since stats at +20 no longer count: a quarter of the price for three stats. Force welds stay the way to add a stat to strong gear (docs/forceweld.md).
+**Only while no stat is above +1** (the user's rule, 2027-01-01, `GEAR_TOO_STRONG`): so the orb is for blank items and for freshly found +1 ones, and the stats are complete before the enhancing starts. An Orb of Enhancement raises all stats of the item by one and asks twice the price with two stats and four times with three. Without this rule somebody could bring one stat to +20, add the next and raise that one at the price of a single one, since stats at +20 no longer count: a quarter of the price for three stats. (Without the limit on items, docs/skill-limit.md, no stat ever stops counting; the rule stays.) Force welds stay the way to add a stat to strong gear (docs/forceweld.md).
 
 The item gains the worth of a +1 alone (27.5G), nothing for the second or third stat, so nobody earns gold this way.
 

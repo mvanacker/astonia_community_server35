@@ -9,7 +9,7 @@ Missions are the way to an army rank, and the rank is what makes them pay. Every
 - **Military points for 100 demons**: a third of the demon's level, but at least 8.
 - **Silver** worth a demon pays as that demon. A lord pays his share of the same, and in dense pentagrams at least his share of 2.5 times the demons' level.
 
-The first 16 is `MISSION_EXP_WORTH`, the third and the 8 are `MISSION_POINTS_DIV` and `MISSION_POINTS_MIN`.
+The first 16 is `MISSION_EXP_WORTH` (`MISSION_EXP_WORTH_NOLIMIT` on a server without the limit of raised skills, docs/skill-limit.md), the third and the 8 are `MISSION_POINTS_DIV` and `MISSION_POINTS_MIN`.
 
 | Exp per demon | no rank | rank 5 | rank 7 | rank 9 | rank 11 | rank 13 | rank 15 | rank 17 | rank 19 | rank 21 | rank 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -64,7 +64,7 @@ When something changes how fast characters kill, above all the limit of raised s
 
 1. Bring the rule change into the model (`character.py`, `combat.py`), make new builds with `python exprate_builds.py` and simulate with `python exprate.py run`.
 2. `python exprate.py missions` prints the hours from level 10 under "now". The aim is 400 to 500 at level 100.
-3. Change `MISSION_EXP_WORTH` in `exprate.py` and repeat step 2, which takes a second. Hours don't fall in proportion, since missions are only a fifth of the experience at 20 and about three quarters at 90.
+3. Change `MISSION_EXP_WORTH` in `exprate.py` (there are two, the one without the limit goes with `SKILL_LIMIT=none` in front of every command here) and repeat step 2, which takes a second. Hours don't fall in proportion, since missions are only a fifth of the experience at 20 and about three quarters at 90.
 4. Put the same number into `src/mission.h` (`tests/unit/exprate_test.py` fails while they differ) and do `run` once more, as another pay can make other demons the best ones.
 5. Look at the rank against the level in the same output. Faster levelling means fewer points per level: if half the time in pentagrams no longer holds the normal rank, lower `MISSION_POINTS_DIV`. Then `python minerate.py` for the silver (`MISSION_SILVER`), and the tables here, in docs/economy.md and docs/hardcore.md, with `per_hour` in `src/combat.c`.
 
