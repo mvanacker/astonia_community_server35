@@ -29,21 +29,21 @@ Every shrine and the boss pay by the share of monsters slain **while that player
 
 Points, strength, orbs of one skill and welding shrines count in full down to 5 levels below oneself and 5% less for each level below that, so nobody races through easy dungeons for them. Exp is paid as if the dungeon were at most 5 levels above oneself.
 
-**What military points are worth:** rank n takes n x n x n points, and rank is all they give. Missions don't look at it (`src/mission.c`: the player picks the demons and is paid for each). It counts in these places: rank 1 for the points of first kills, 1, 5 and 7 for the soldiers of the fire demon front and 3 (27 points) for its commander's missions, 8 (512 points) with level 30 for the war against Islena's lieutenants, and there the exp of a mission grows with (rank + 5) to the 4th, up to a fifth of a level a mission and up to rank 24 (13,824 points). Above that it is a title. So the repeated 1.13 points, as many as the same time of missions, are small change; the first runs of all levels together give 2,055, which is rank 12 by themselves.
+**Military points** are part of what a run is worth, beside exp, strength for orbs and items: as many as the governor's missions pay in the same time, by the level of the dungeon (`point_rate[]` in `src/dungeonrule.c`, one table). Today that is 8.5 an hour at every level, 1.13 a run. Rank n takes n x n x n points. It is going to matter more: the exp of missions will grow with rank again, as in version 3, and missions will pay more points in place of the Long Tunnel. Fill the table from docs/missions.md then, and `rate[]` with the pentagrams' new exp an hour, since missions are part of it. The first runs of all levels together give 2,055 points, rank 12 by themselves.
 
 **Beside the pentagrams**, for a run of 8 minutes at one's own level (`DUN_RUN_TIME`):
 
-| Level | Pentagrams, exp in 8 minutes | Dungeon again | Dungeon, first time, on top |
-|---|---|---|---|
-| 10 | 2,240 | 2,240 | 4,480 |
-| 20 | 3,706 | 3,706 | 7,412 |
-| 30 | 5,240 | 5,240 | 18,920 |
-| 40 | 6,866 | 6,866 | 44,293 |
-| 50 | 9,253 | 9,253 | 85,866 |
-| 60 | 10,013 | 10,013 | 147,640 |
-| 70 | 12,373 | 12,373 | 233,613 |
-| 80 | 13,333 | 13,333 | 347,786 |
-| 90 | 11,250 | 13,333 | 494,160 |
+| Level | Pentagrams, exp in 8 minutes | Dungeon again | Dungeon, first time, on top | Points: pentagrams, again, first time |
+|---|---|---|---|---|
+| 10 | 2,240 | 2,240 | 4,480 | 1.13, 1.13, 8 |
+| 20 | 3,706 | 3,706 | 7,412 | 1.13, 1.13, 11 |
+| 30 | 5,240 | 5,240 | 18,920 | 1.13, 1.13, 15 |
+| 40 | 6,866 | 6,866 | 44,293 | 1.13, 1.13, 18 |
+| 50 | 9,253 | 9,253 | 85,866 | 1.13, 1.13, 21 |
+| 60 | 10,013 | 10,013 | 147,640 | 1.13, 1.13, 25 |
+| 70 | 12,373 | 12,373 | 233,613 | 1.13, 1.13, 28 |
+| 80 | 13,333 | 13,333 | 347,786 | 1.13, 1.13, 31 |
+| 90 | 11,250 | 13,333 | 494,160 | 1.13, 1.13, 35 |
 
 The pentagrams' numbers are those of `tools/builds/exprate.py`, missions included. They end with the demons of level 102: above 80 its hunters find no better ones and their exp an hour falls, while the dungeons stay at what 80 pays. Hell pentagrams (level 103 to 118) are not in them. With those in the game, run it again and set `rate[]` in `src/dungeonrule.c` from 80 up. A group shares the exp of its kills as everywhere, and each member has his own shrines.
 

@@ -37,7 +37,7 @@ extern int new_dungeons; // server.c, from the config: 0 leaves area 14 to rando
 // ---- pay ----
 #define DUN_RUN_TIME 480 // seconds a run is paid for, what tools/builds/dungeonrate.py says one takes
 #define DUN_FULL_PAY 90 // percent of the monsters slain that pay everything
-#define DUN_FIRST_EXP 200 // percent of a run's exp the boss pays the first time, if that is more than the shrine of continuity's
+#define DUN_FIRST_EXP 200 // percent of a run's exp and points the boss pays the first time, if that is more than the shrine of continuity's exp and 5 + level / 3 points
 #define DUN_SHRINE_LEAST 30 // percent of a run's exp the shrine of experience pays at least
 #define DUN_WORTH_BELOW 5 // levels a dungeon may be below one's own and still pay points, strength and orbs in full
 #define DUN_WORTH_LESS 5 // percent less for each level below that, so nobody races through easy ones for them

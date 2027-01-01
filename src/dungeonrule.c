@@ -120,14 +120,30 @@ int dun_first_exp(int depth, int level) {
     return max(dun_level_value(dun_pay_level(depth, level)) / 6, dun_run_exp(depth, level) * DUN_FIRST_EXP / 100);
 }
 
-// Military points the governor's missions give in an hour of pentagrams, tools/builds/exprate.py "points": 8 to 12
-#define POINTS_AN_HOUR 850 // hundredths
+// Military points an hour, in hundredths, by level of the dungeon: as many as missions pay
+// in the same time. Filled from tools/builds/exprate.py "points" (8 to 12 at every level).
+// When the missions change (docs/missions.md), this table is all there is to change here.
+static const struct {
+    int level, points;
+} point_rate[] = {{10, 850}, {20, 850}, {30, 850}, {40, 850}, {50, 850}, {60, 850}, {70, 850}, {80, 850}, {90, 850}, {100, 850}};
+
+static int run_points(int level) {
+    int n;
+
+    for (n = 0; n < LENGTH(point_rate) - 2 && level > point_rate[n + 1].level; n++);
+    return between(level, point_rate[n].level, point_rate[n].points, point_rate[n + 1].level, point_rate[n + 1].points) * DUN_RUN_TIME / 3600;
+}
 
 int dun_worth(int depth, int level) { return max(0, min(100, 100 - (level - DUN_WORTH_BELOW - depth) * DUN_WORTH_LESS)); }
 
-int dun_military(int depth, int level) { return POINTS_AN_HOUR * DUN_RUN_TIME / 3600 * dun_pay_level(depth, level) / max(1, depth) * dun_worth(depth, level) / 100; }
+int dun_military(int depth, int level) { return run_points(dun_pay_level(depth, level)) * dun_worth(depth, level) / 100; }
 
-int dun_first_military(int depth, int level) { return 5 + dun_pay_level(depth, level) / 3; }
+// the first time like its exp: so many runs' worth, and not less than this
+int dun_first_military(int depth, int level) {
+    int pay = dun_pay_level(depth, level);
+
+    return max(5 + pay / 3, run_points(pay) * DUN_FIRST_EXP / 10000);
+}
 
 // Stones found in the pentagrams in an hour, and the strength of one: earth, fire, ice (create.c)
 #define STONES_AN_HOUR 20
