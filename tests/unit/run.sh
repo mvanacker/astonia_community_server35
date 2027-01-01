@@ -253,7 +253,7 @@ else
     echo "SKIP dense pents: no finished build here, run make first"
 fi
 
-if make -q server35 runtime/14/random.dll 2> /dev/null; then
+if make -q server35 runtime/14/random.dll runtime/3/gatekeeper.dll 2> /dev/null; then
     if ! CC=$CC tests/unit/dungeonlive_test.sh; then
         echo "FAIL random dungeons in the game"
         exit 1

@@ -50,6 +50,11 @@ void exchange_take(int deal, int cn, const int *item, int cnt);
 // the grave keeper, for these characters, together with what was handed out
 void exchange_end(int deal1, int cID1, int deal2, int cID2);
 
+// Things of character cID that are about to vanish somewhere else than in his
+// body: the grave keeper gets them, at once. The caller destroys the items.
+// Saves whoever put them down a moment ago with it, so nothing is there twice.
+void exchange_grave(int cID, const int *item, int cnt);
+
 // Save cn and everybody he shared something with. area: as in save_char(),
 // for cn only. depot: 1 the account's depot leaves cn, he stays.
 int exchange_save(int cn, int area, int depot);

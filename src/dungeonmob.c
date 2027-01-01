@@ -310,5 +310,5 @@ void dungeon_died(int cn, int co) {
 
     if (!dat || dat->pack == DUNGEON_NOT_COUNTED) return;
     if (dat->kind != DUNK_BOSS && !dat->nr && co && (ch[co].flags & CF_PLAYER)) luck(cn);
-    dungeon_slain(cn, dat);
+    dungeon_slain(cn, co, dat);
 }

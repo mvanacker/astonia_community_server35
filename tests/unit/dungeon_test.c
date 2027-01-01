@@ -210,15 +210,20 @@ static void levels(void) {
 static void pay(void) {
     unsigned int used[8] = {0};
     const struct dun_old *o;
-    int n;
+    int n, k;
 
     CHECK(dun_percent(0, 70) == 0 && dun_percent(1, 70) == 1 && dun_percent(63, 70) == 100 && dun_percent(70, 70) == 100 && dun_percent(62, 70) < 100, "share slain");
     for (n = 1; n <= 70; n++) CHECK(dun_percent(n, 70) >= dun_percent(n - 1, 70), "more slain, less pay");
     for (n = DUN_LOWEST; n <= DUN_HIGHEST; n++) {
         CHECK(dun_first_exp(n, n) >= dun_level_value(n) / DUN_FIRST_LEVEL && dun_first_exp(n, n) >= 2 * dun_run_exp(n, n) - 2, "the first time pays too little at %d", n);
         CHECK(dun_first_exp(n, n) > dun_run_exp(n, n) * 3 / 2, "the first time must be worth it at %d", n);
-        CHECK(dun_shrine_exp(n, n, 70) + n * 70 >= dun_run_exp(n, n), "a run pays less than its time in pents at %d", n);
-        CHECK(dun_shrine_exp(n, n, 70) + n * 70 <= dun_run_exp(n, n) * 130 / 100, "a run pays too much at %d", n);
+        for (k = 1; k <= PARTY_MAX; k++) { // with more monsters, and the exp of each shared
+            int monsters = 70 * dun_size_count[k] / 100, own = dun_kill_part(n, n, monsters, k);
+
+            CHECK(dun_shrine_exp(n, n, 100, own) + own >= dun_run_exp(n, n), "a run pays less than its time in pents at %d, group of %d", n, k);
+            CHECK(dun_shrine_exp(n, n, 100, own) + own <= dun_run_exp(n, n) * 130 / 100, "a run pays too much at %d, group of %d", n, k);
+        }
+        CHECK(dun_shrine_exp(n, n, 50, 0) == dun_run_exp(n, n) / 2, "half the pay at %d", n);
         CHECK(dun_run_exp(n, 20) <= dun_run_exp(25, 20), "a dungeon far above his level pays more");
         CHECK(dun_military(n, n) > 0 && dun_orb_strength(n, n) > 0, "nothing at %d", n);
         CHECK(dun_military(n, n + 5) == dun_military(n, n) && dun_military(n, n + 15) * 2 <= dun_military(n, n) + 2, "level %d, points far below oneself", n);

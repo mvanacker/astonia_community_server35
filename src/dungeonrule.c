@@ -10,6 +10,7 @@
 
 #include "server.h"
 #include "dungeon.h"
+#include "killshare.h"
 
 #define LENGTH(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -107,10 +108,15 @@ int dun_percent(int slain, int monsters) {
 
 int dun_run_exp(int depth, int level) { return (long long)dun_rate(dun_pay_level(depth, level)) * DUN_RUN_TIME / 3600; }
 
-int dun_shrine_exp(int depth, int level, int monsters) {
-    int all = dun_run_exp(depth, level), kills = depth + 10 < level ? 0 : depth * monsters; // death.c kill_score_level()
+int dun_kill_part(int depth, int level, int monsters, int players) {
+    if (depth + 10 < level) return 0; // death.c kill_score_level()
+    return monsters * depth * (100 + KILLSHARE_BONUS * (players - 1)) / (100 * players); // combat.c killshare_split()
+}
 
-    return max(all * DUN_SHRINE_LEAST / 100, all - kills);
+int dun_shrine_exp(int depth, int level, int percent, int own) {
+    int all = dun_run_exp(depth, level) * percent / 100;
+
+    return max(all * DUN_SHRINE_LEAST / 100, all - own);
 }
 
 int dun_level_value(int level) { return (level + 1) * (level + 1) * (level + 1) * (level + 1) - level * level * level * level; }

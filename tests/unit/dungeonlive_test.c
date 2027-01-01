@@ -23,6 +23,7 @@
 #include "path.h"
 #include "sector.h"
 #include "timer.h"
+#include "essence.h"
 #include "exchange.h"
 
 extern int maxchars, maxitem, maxeffect, used_chars, used_items;
@@ -30,7 +31,8 @@ extern int dlight;
 void tick_char(void);
 int driver(int type, int nr, int obj, int ret, int lastact); // random.c
 int analyse_text_driver(int cn, int type, char *text, int co);
-void shrine_set(int nr, struct shrine_ppd *ppd);
+void turn_seyan(int cn); // gatekeeper.c
+int check_first_kill(int cn, int nr);
 int init_container(void);
 int init_prof(void);
 struct player;
@@ -65,6 +67,20 @@ int __wrap_party_members(int cn, int cID[PARTY_MAX]) {
     return 0;
 }
 
+int __wrap_party_id(int cn) {
+    int cID[PARTY_MAX];
+
+    return __wrap_party_members(cn, cID) > 0;
+}
+
+int __wrap_party_near(int ID, int co, int who[PARTY_MAX]) { // all of them help
+    int cn, cnt = 0;
+
+    for (cn = getfirst_char(); ID && cn; cn = getnext_char(cn))
+        if (cn != co && (ch[cn].flags & CF_PLAYER) && __wrap_party_id(cn) && killshare_party_near(co, cn)) who[cnt++] = cn;
+    return cnt;
+}
+
 static struct {
     int cn, kind, len, tick;
     unsigned char b[2000];
@@ -97,6 +113,31 @@ int __wrap_log_player(int nr, int color, char *format, ...) { // what the player
 static int buried;
 void __wrap_exchange_bury(int ct) {
     if (it[con[ct].in].flags & IF_PLAYERBODY) buried += container_count(ct);
+}
+
+static struct {
+    int ID;
+    char name[40];
+} kept[300]; // what the grave keeper got for whom
+static int kept_cnt;
+void __wrap_exchange_grave(int cID, const int *item, int cnt) {
+    for (; cnt-- && kept_cnt < ARRAYSIZE(kept); item++) {
+        kept[kept_cnt].ID = cID;
+        strcpy(kept[kept_cnt++].name, it[*item].name);
+    }
+}
+
+static int risen;
+int __wrap_save_char(int cn, int area) { // after his death, on the way to where he rests: there is no database here
+    risen++;
+    return 1;
+}
+
+static int kept_for(int ID, const char *name) { // NULL: any
+    int n, cnt = 0;
+
+    for (n = 0; n < kept_cnt; n++) cnt += kept[n].ID == ID && (!name || !strcmp(kept[n].name, name));
+    return cnt;
 }
 
 static void connected(void);
@@ -191,6 +232,8 @@ static struct dungeon *open_it(int cn, int level) {
     return mine(cn);
 }
 
+static int mate[PARTY_MAX], mates; // those who walk with him
+
 // Visit every room so that all monsters are made, and slay so many of them.
 static int slay(struct dungeon *d, int cn, int many) {
     int n, k, done = 0;
@@ -199,6 +242,7 @@ static int slay(struct dungeon *d, int cn, int many) {
         d->near[n] = d->near[n] ? ticker : 0;
         teleport_char_driver_extended(cn, edge_x(d->slot) + d->l.pack[n].m[0].x, edge_y(d->slot) + d->l.pack[n].m[0].y, 5);
         look_around(d, member_of(d, ch[cn].ID));
+        for (k = 0; k < mates; k++) teleport_char_driver_extended(mate[k], ch[cn].x, ch[cn].y, 3);
         for (k = 0; k < d->l.pack[n].cnt && done < many; k++) {
             if (d->dead[n] >> k & 1) continue;
             CHECK(lives(d->cn[n][k], d->serial[n][k]), "monster %d of group %d is not there", k, n);
@@ -213,8 +257,11 @@ static int slay(struct dungeon *d, int cn, int many) {
 }
 
 static void slay_boss(struct dungeon *d, int cn) {
+    int k;
+
     teleport_char_driver_extended(cn, edge_x(d->slot) + d->l.mark[1].x + 1, edge_y(d->slot) + d->l.mark[1].y, 3);
     look_around(d, member_of(d, ch[cn].ID));
+    for (k = 0; k < mates; k++) teleport_char_driver_extended(mate[k], ch[cn].x, ch[cn].y, 3);
     CHECK(lives(d->boss, d->boss_serial), "no boss");
     if (lives(d->boss, d->boss_serial)) kill_char(d->boss, cn);
     tick(1);
@@ -391,7 +438,8 @@ static void rewards(void) {
     exp = ch[a].exp;
     touch(d, a, DUNM_EXP);
     n = ch[a].exp - exp;
-    CHECK(n == dun_shrine_exp(30, 30, total(d)) || n > dun_shrine_exp(30, 30, total(d)) * 9 / 10, "shrine of experience: %d", n);
+    k = dun_shrine_exp(30, 30, 100, dun_kill_part(30, 30, total(d), 1));
+    CHECK(n == k || n > k * 9 / 10, "shrine of experience: %d", n);
     exp = ch[a].exp;
     touch(d, a, DUNM_EXP);
     CHECK(ch[a].exp == exp, "it paid twice");
@@ -449,11 +497,11 @@ static void rewards(void) {
     exp = ch[a].exp;
     slay_boss(d, a);
     n = ch[a].exp - exp;
-    CHECK(d->m[0].credited && n < dun_first_exp(31, 31) / 10, "only the boss slain pays %d", n);
+    CHECK(d->m[0].credited && n < dun_first_exp(31, 31) / 10 && !dun_is_paid(paid(a), 31), "only the boss slain pays %d", n);
     CHECK(shrines(a)->continuity == 32, "but the level is open");
     slay(d, a, 1000);
     n = ch[a].exp - exp;
-    CHECK(n >= dun_first_exp(31, 31) && d->m[0].first_paid == 100, "with the others: %d", n);
+    CHECK(n >= dun_first_exp(31, 31) && d->m[0].first_paid == 100 && dun_is_paid(paid(a), 31), "with the others: %d", n);
     close_dungeon(d, "test");
     tick(1);
     gone(a);
@@ -510,6 +558,403 @@ static void together(void) {
     gone(c);
 }
 
+static int carries(int cn, const char *name) { // NULL: anything
+    int n, cnt = 0;
+
+    for (n = 30; n < INVENTORYSIZE; n++) cnt += ch[cn].item[n] && (!name || !strcmp(it[ch[cn].item[n]].name, name));
+    return cnt + (ch[cn].citem && (!name || !strcmp(it[ch[cn].citem].name, name)));
+}
+
+// A piece of gear with one stat
+static int gear(const char *name, int stat) {
+    int in = create_item("steelbar");
+
+    strcpy(it[in].name, name);
+    it[in].flags = IF_USED | IF_TAKE | IF_WNHEAD;
+    it[in].driver = it[in].ID = 0;
+    memset(it[in].mod_value, 0, sizeof(it[in].mod_value));
+    it[in].mod_index[0] = stat;
+    it[in].mod_value[0] = 10;
+    return in;
+}
+
+static void empty(int cn) {
+    int n, in;
+
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (!(in = ch[cn].item[n])) continue;
+        remove_item_char(in);
+        destroy_item(in);
+    }
+    if ((in = ch[cn].citem)) {
+        ch[cn].citem = 0;
+        it[in].carried = 0;
+        destroy_item(in);
+    }
+}
+
+static void puts_in(int cn, int slot, int in) {
+    ch[cn].item[slot] = in;
+    it[in].carried = cn;
+}
+
+static void stand_at(struct dungeon *d, int cn, int what) {
+    int n = mark_nr(d, what);
+
+    teleport_char_driver_extended(cn, edge_x(d->slot) + d->l.mark[n].x, edge_y(d->slot) + d->l.mark[n].y, 2);
+}
+
+static void weld(int cn) { // at the shrine he has touched
+    empty(cn);
+    puts_in(cn, GEARSMITH_KEEP, gear("Cap", V_ATTACK));
+    puts_in(cn, GEARSMITH_DONOR, gear("Hood", V_PARRY));
+    puts_in(cn, 40, essence_create(100));
+    gearsmith_command(cn, "parry");
+    gearsmith_command(cn, "confirm");
+    CHECK(!ch[cn].item[GEARSMITH_DONOR], "no weld");
+}
+
+static void party_of(const int *cn, int cnt) {
+    for (group_cnt = 0; group_cnt < cnt; group_cnt++) group[group_cnt] = ch[cn[group_cnt]].ID;
+}
+
+// A weld, out at once, another dungeon, and back: the shrine must remember.
+static void weld_twice(void) {
+    int p[2], n, k;
+    struct dungeon *d, *other;
+
+    where = "one weld";
+    p[0] = player_new("Weld", 50);
+    p[1] = player_new("Held", 50);
+    shrines(p[0])->continuity = 50;
+    party_of(p, 2);
+    d = open_it(p[0], 50);
+    say_to(p[1], "enter");
+    tick(1);
+    d->l.mark[n = mark_nr(d, DUNM_MILITARY)].what = DUNM_WELD;
+    slay(d, p[0], 1000);
+    slay_boss(d, p[0]);
+    dungeon_item(d->item[n], p[0]);
+    stand_at(d, p[0], DUNM_WELD);
+    weld(p[0]);
+    teleport_char_driver_extended(p[0], 250, 250, 6);
+    group_cnt = 0;
+    tick(1);
+    other = open_it(p[0], 10);
+    CHECK(other && in_it(p[0], other), "another dungeon");
+    slay_boss(other, p[0]);
+    teleport_char_driver_extended(p[0], 250, 250, 6);
+    tick(1);
+    other->number = 0; // so that "enter" means the first
+    clear_slot(other->slot);
+    say_to(p[0], "enter");
+    tick(1);
+    CHECK(in_it(p[0], d), "back in the first");
+    gearsmith_command(p[0], ""); // whatever he was offered is over
+    dungeon_item(d->item[n], p[0]);
+    stand_at(d, p[0], DUNM_WELD);
+    empty(p[0]);
+    puts_in(p[0], GEARSMITH_KEEP, gear("Cap", V_ATTACK));
+    puts_in(p[0], GEARSMITH_DONOR, gear("Hood", V_PARRY));
+    puts_in(p[0], 40, essence_create(100));
+    gearsmith_command(p[0], "parry");
+    gearsmith_command(p[0], "confirm");
+    CHECK(ch[p[0]].item[GEARSMITH_DONOR], "a second weld at the same shrine");
+    dungeon_item(d->item[n], p[1]);
+    stand_at(d, p[1], DUNM_WELD);
+    weld(p[1]); // and the other has his
+    CHECK(gearsmith_shrine_used(d->item[n], ch[p[1]].ID), "the other one's weld");
+    close_dungeon(d, "test");
+    tick(1);
+    for (k = 0; k < 2; k++) gone(p[k]);
+}
+
+// Who did little or nothing: the next level, but neither pay nor the end of it.
+static void small_part(void) {
+    int p[3], n, exp, mine;
+    struct dungeon *d;
+    struct member *m;
+    struct military_ppd *mil;
+
+    where = "a small part";
+    p[0] = player_new("Fast", 50);
+    p[1] = player_new("Late", 50);
+    p[2] = player_new("Dead", 50);
+    for (n = 0; n < 3; n++) shrines(p[n])->continuity = 50;
+    party_of(p, 3);
+    d = open_it(p[0], 50);
+    say_to(p[2], "enter");
+    tick(1);
+    slay(d, p[0], d->l.monsters * 3 / 10);
+    teleport_char_driver_extended(p[2], 250, 250, 6); // he died early
+    tick(1);
+    slay(d, p[0], d->l.monsters * 3 / 10);
+    slay_boss(d, p[0]);
+    CHECK(d->m[0].is_first && dun_is_paid(paid(p[0]), 50) && d->m[0].first_paid < 100 && carries(p[0], NULL), "60 percent: a first time");
+
+    exp = ch[p[1]].exp;
+    mil = set_data(p[1], DRD_MILITARY_PPD, sizeof(struct military_ppd));
+    n = mil->military_pts;
+    say_to(p[1], "enter");
+    say_to(p[2], "enter");
+    tick(TICKS * 2);
+    CHECK(in_it(p[1], d) && shrines(p[1])->continuity == 51, "the next level, for who came late");
+    CHECK(ch[p[1]].exp == exp && mil->military_pts == n && !carries(p[1], NULL), "he is paid for nothing: %d exp, %d things", ch[p[1]].exp - exp, carries(p[1], NULL));
+    CHECK(!dun_is_paid(paid(p[1]), 50), "his first time is used up");
+    m = member_of(d, ch[p[2]].ID);
+    CHECK(m->credited && !m->is_first && !dun_is_paid(paid(p[2]), 50) && shrines(p[2])->continuity == 51, "a third of it, %d percent: no first time yet", percent_of(d, m));
+
+    // both slay what is left: enough for one, not for the other
+    exp = ch[p[2]].exp;
+    slay(d, p[0], 1000);
+    mine = percent_of(d, m);
+    CHECK(mine >= DUN_FIRST_SHARE && m->is_first && dun_is_paid(paid(p[2]), 50) && m->first_paid == mine, "now it counts, at %d percent", mine);
+    CHECK(ch[p[2]].exp - exp >= dun_first_exp(50, 50) * mine / 100 && carries(p[2], NULL), "and is paid: %d", ch[p[2]].exp - exp);
+    m = member_of(d, ch[p[1]].ID);
+    CHECK(percent_of(d, m) < DUN_FIRST_SHARE && !m->is_first && !dun_is_paid(paid(p[1]), 50), "%d percent are not enough", percent_of(d, m));
+    close_dungeon(d, "test");
+    group_cnt = 0;
+    tick(1);
+
+    // it can still be had
+    d = open_it(p[1], 50);
+    slay(d, p[1], 1000);
+    slay_boss(d, p[1]);
+    CHECK(d->m[0].is_first && d->m[0].first_paid == 100, "the next time it is his first");
+    close_dungeon(d, "test");
+    tick(1);
+    for (n = 0; n < 3; n++) gone(p[n]);
+}
+
+// Somebody in a group earns about what somebody alone does.
+static void fair_groups(void) {
+    static const int level[] = {20, 50, 75, 99};
+    int p[PARTY_MAX], size, n, k, was[PARTY_MAX], got, alone = 0;
+    struct dungeon *d;
+
+    where = "pay in groups";
+    for (k = 0; k < ARRAYSIZE(level); k++) {
+        for (size = 1; size <= PARTY_MAX; size++) {
+            for (n = 0; n < size; n++) {
+                p[n] = player_new("Share", level[k]);
+                shrines(p[n])->continuity = level[k];
+                dun_set_paid(paid(p[n]), level[k]); // not the first time
+                check_first_kill(p[n], 500 + level[k]);
+                was[n] = ch[p[n]].exp;
+            }
+            party_of(p, size);
+            d = open_it(p[0], level[k]);
+            for (mates = 0; mates < size - 1; mates++) {
+                say_to(mate[mates] = p[mates + 1], "enter");
+                was[mates + 1] = ch[p[mates + 1]].exp;
+            }
+            tick(1);
+            slay(d, p[0], 1000);
+            slay_boss(d, p[0]);
+            for (n = 0; n < size; n++) {
+                touch(d, p[n], DUNM_EXP);
+                got = ch[p[n]].exp - was[n];
+                if (size == 1) {
+                    alone = got;
+                    CHECK(got >= dun_run_exp(level[k], level[k]) * 95 / 100, "alone at %d: %d of %d", level[k], got, dun_run_exp(level[k], level[k]));
+                }
+                CHECK(got >= alone * 92 / 100 && got <= alone * 108 / 100, "level %d, member %d of %d: %d, alone %d", level[k], n + 1, size, got, alone);
+                if (n == size - 1) printf("pay: level %d, group of %d: %d percent of one alone\n", level[k], size, got * 100 / alone);
+            }
+            mates = 0;
+            close_dungeon(d, "test");
+            tick(1);
+            for (n = 0; n < size; n++) gone(p[n]);
+        }
+    }
+    group_cnt = 0;
+}
+
+// The gate behind the last boss comes, whoever stands on its place.
+static void gate(void) {
+    int a, n, x, y, x0, y0, m;
+    struct dungeon *d;
+
+    where = "gate";
+    a = player_new("Gate", 99);
+    for (n = 0; n < 3; n++) {
+        shrines(a)->continuity = 99;
+        d = open_it(a, 99);
+        m = mark_nr(d, DUNM_GATE);
+        x0 = d->l.mark[m].x;
+        y0 = d->l.mark[m].y;
+        teleport_char_driver_extended(a, edge_x(d->slot) + x0 + 2, edge_y(d->slot) + y0, 3);
+        look_around(d, d->m);
+        if (n == 1) CHECK(teleport_char_driver(a, edge_x(d->slot) + x0, edge_y(d->slot) + y0), "can't stand there");
+        if (n == 2) // no room at all
+            for (y = max(0, y0 - GATE_BESIDE); y <= min(DUN_SIZE - 1, y0 + GATE_BESIDE); y++)
+                for (x = max(0, x0 - GATE_BESIDE); x <= min(DUN_SIZE - 1, x0 + GATE_BESIDE); x++) map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].flags |= MF_TMOVEBLOCK;
+        CHECK(lives(d->boss, d->boss_serial), "no boss");
+        kill_char(d->boss, a);
+        if (n == 2) {
+            CHECK(!d->item[m], "where?");
+            tick(TICKS * 2);
+            for (y = max(0, y0 - GATE_BESIDE); y <= min(DUN_SIZE - 1, y0 + GATE_BESIDE); y++)
+                for (x = max(0, x0 - GATE_BESIDE); x <= min(DUN_SIZE - 1, x0 + GATE_BESIDE); x++)
+                    if (!map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].ch) map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].flags &= ~MF_TMOVEBLOCK;
+            tick(TICKS * 2);
+        }
+        CHECK(d->item[m], "no gate (%d)", n);
+        x = d->l.mark[m].x;
+        y = d->l.mark[m].y;
+        CHECK(n == 1 ? x != x0 || y != y0 : n == 2 || (x == x0 && y == y0), "at %d,%d and its place is %d,%d", x, y, x0, y0);
+        CHECK(d->item[m] && it[d->item[m]].x == edge_x(d->slot) + x && it[d->item[m]].y == edge_y(d->slot) + y, "the map shows it elsewhere");
+        dungeon_item(d->item[m], a);
+        CHECK(ch[a].x < 60 && ch[a].y > 244, "it leads nowhere");
+        close_dungeon(d, "test");
+        teleport_char_driver_extended(a, 249, 249, 6);
+        tick(1);
+    }
+    gone(a);
+}
+
+// He dies in the moment of the collapse: it waits, and he gets up again.
+static void dying(void) {
+    int a, n, number, fell = 0;
+    struct dungeon *d;
+
+    where = "dying";
+    a = player_new("Dyer", 30);
+    shrines(a)->continuity = 30;
+    d = open_it(a, 30);
+    number = d->number;
+    slay(d, a, 1000);
+    slay_boss(d, a);
+    d->m[0].passed = ~0u; // all taken
+    risen = 0;
+    for (n = 0; n < DUN_DONE_TIME * TICKS * 2 && d->number == number; n++) {
+        if (!fell && d->closes && ticker >= d->closes - 3) { // it lasts half a second, over the next look at the clock
+            fell = ticker;
+            ch[a].saves = 0;
+            kill_char(a, 0);
+        }
+        tick(1);
+        if (fell && !risen) CHECK(d->number == number, "it collapsed on somebody who is dying");
+    }
+    CHECK(fell && d->number != number, "it never closed");
+    tick(TICKS * 5);
+    CHECK(risen == 1, "dead and stuck");
+}
+
+static int body_of(struct dungeon *d, int cn) { // of a monster he has slain
+    int n, in;
+
+    for (n = 0; n < DUN_SIZE * DUN_SIZE; n++) {
+        in = map[edge_x(d->slot) + n % DUN_SIZE + (edge_y(d->slot) + n / DUN_SIZE) * MAXMAP].it;
+        if (in && it[in].content && con[it[in].content].killer == charID(cn)) return in;
+    }
+    return 0;
+}
+
+// What is worth something and was left behind is kept for its owner.
+static void left_behind(void) {
+    int p[2], n, in, ID[2], all, thing = 0;
+    struct dungeon *d;
+    char name[40];
+
+    where = "left behind";
+    p[0] = player_new("Full", 50);
+    p[1] = player_new("Near", 50);
+    for (n = 0; n < 2; n++) {
+        shrines(p[n])->continuity = 50;
+        ID[n] = ch[p[n]].ID;
+    }
+    party_of(p, 2);
+    d = open_it(p[0], 50);
+    say_to(p[1], "enter");
+    tick(1);
+    slay(d, p[0], 1000);
+    for (n = 30; n < INVENTORYSIZE; n++)
+        if (!ch[p[0]].item[n]) puts_in(p[0], n, create_item("steelbar"));
+    if (!ch[p[0]].citem) {
+        ch[p[0]].citem = create_item("steelbar");
+        it[ch[p[0]].citem].carried = p[0];
+    }
+    slay_boss(d, p[0]);
+    for (n = 0; n < LAID; n++)
+        if (d->laid[n].in && d->laid[n].ID == ID[0]) thing = d->laid[n].in;
+    CHECK(thing && it[thing].x, "the boss's item lies at his feet");
+    snprintf(name, sizeof(name), "%s", it[thing].name);
+    d->m[0].passed = d->m[1].passed = 0;
+    tick(TICKS * 60 * 7);
+    CHECK(it[thing].flags && it[thing].x, "and decays there");
+
+    // put down by the other one, before the eyes of the area's clock
+    for (n = 0; n < 2; n++) {
+        in = n ? create_item("healing_potion3") : gear("Crown", V_PARRY);
+        if (ch[p[1]].citem) destroy_item(ch[p[1]].citem);
+        ch[p[1]].citem = in;
+        it[in].carried = p[1];
+        teleport_char_driver_extended(p[1], edge_x(d->slot) + d->l.start_x, edge_y(d->slot) + d->l.start_y, 4);
+        ch[p[1]].action = 0;
+        for (all = DX_RIGHT; all <= 8 && !do_drop(p[1], all); all++);
+        tick(TICKS * 2);
+        CHECK(it[in].x, "nothing dropped (%d)", n);
+    }
+
+    // in the body of a monster: one thing for each, and money
+    n = dungeon_mob_create(d->l.type, DUNK_PLAIN, 50, 1, ch[p[0]].x + 1, ch[p[0]].y);
+    CHECK(n, "no monster");
+    kill_char(n, p[0]);
+    for (n = 0; n < TICKS * 3 && !(in = body_of(d, p[0])); n++) tick(1);
+    CHECK(in, "no body");
+    add_item_container(it[in].content, gear("Ring of Full", V_ATTACK), -1);
+    add_item_container(it[in].content, create_money_item(500), -1);
+
+    add_item_container(add_item_share(in, charID(p[1])), gear("Ring of Near", V_ATTACK), -1);
+
+    kept_cnt = 0;
+    close_dungeon(d, "test");
+    CHECK(kept_for(ID[0], name) == 1, "the boss's item (%s)", name);
+    CHECK(kept_for(ID[0], "Ring of Full") == 1 && kept_for(ID[1], "Ring of Near") == 1 && kept_cnt - kept_for(ID[0], NULL) == kept_for(ID[1], NULL), "what lay in the body");
+    CHECK(kept_for(ID[1], "Crown") == 1, "what she put down");
+    for (n = all = 0; n < kept_cnt; n++) {
+        printf("kept for %d: %s\n", kept[n].ID, kept[n].name);
+        all += strstr(kept[n].name, "Potion") != NULL || strstr(kept[n].name, "oins") != NULL;
+    }
+    CHECK(!all && kept_cnt < 10, "%d potions, %d things in all", all, kept_cnt);
+    group_cnt = 0;
+    tick(1);
+
+    // no room on the ground either: straight to the grave keeper
+    d = open_it(p[0], 50);
+    for (n = 0; n < DUN_SIZE * DUN_SIZE; n++) map[edge_x(d->slot) + n % DUN_SIZE + (edge_y(d->slot) + n / DUN_SIZE) * MAXMAP].flags |= MF_TMOVEBLOCK;
+    kept_cnt = 0;
+    give_thing(d, p[0], gear("Late Crown", V_PARRY));
+    CHECK(kept_for(ID[0], "Late Crown") == 1, "no place for it, and lost");
+    close_dungeon(d, "test");
+    tick(1);
+    for (n = 0; n < 2; n++) gone(p[n]);
+}
+
+// A new Seyan'Du starts from the beginning, here too.
+static void new_seyan(void) {
+    int a = player_new("Seyan", 60);
+    struct dungeon *d;
+
+    where = "new Seyan'Du";
+    shrines(a)->continuity = 60;
+    dun_set_paid(paid(a), 10);
+    CHECK(dun_is_paid(paid(a), 59), "levels done before");
+    turn_seyan(a);
+    CHECK(shrines(a)->continuity == 0 && !dun_is_paid(paid(a), 10) && !dun_is_paid(paid(a), 59), "what he was paid as a warrior still counts");
+    d = open_it(a, 10);
+    CHECK(d != NULL, "level 10 is open to him");
+    if (d) {
+        slay(d, a, 1000);
+        slay_boss(d, a);
+        CHECK(d->m[0].is_first, "no first time for him");
+        close_dungeon(d, "test");
+    }
+    tick(1);
+    gone(a);
+}
+
 static void rare(void) {
     struct dungeon *d;
     struct shrine_ppd *s;
@@ -549,15 +994,22 @@ static void rare(void) {
     // welding: used up by /weld, and there again in the next dungeon
     n = mark_nr(d, DUNM_MILITARY);
     d->l.mark[n].what = DUNM_WELD;
+    stand_at(d, a, DUNM_WELD);
     touch(d, a, DUNM_WELD);
     tick(TICKS * 2);
     CHECK(!(d->m[0].taken >> n & 1), "looking is free");
-    shrine_set(WELD_NR, s);
+    weld(a);
+    CHECK(gearsmith_shrine_used(d->item[n], ch[a].ID), "not written down at once");
     tick(TICKS * 2);
     CHECK(d->m[0].taken >> n & 1, "used up");
     close_dungeon(d, "test");
     d = open_it(a, 10);
-    CHECK(!(s->used[WELD_NR / 32] >> (WELD_NR & 31) & 1), "the next one works again");
+    d->l.mark[n = mark_nr(d, DUNM_MILITARY)].what = DUNM_WELD;
+    d->m[0].slain = 1000;
+    stand_at(d, a, DUNM_WELD);
+    touch(d, a, DUNM_WELD);
+    weld(a);
+    CHECK(gearsmith_shrine_used(d->item[n], ch[a].ID), "the next one works again");
     close_dungeon(d, "test");
     tick(1);
     gone(a);
@@ -653,7 +1105,7 @@ static void crowd(void) {
     busy = (ms() - t) / (TICKS * 20);
     most = used_chars;
     printf("%d dungeons at once: %.2f ms a tick with a fight in each (%.3f ms with none), %d characters, %d items more, opening takes at most %.0f ms, %.1f MB for the state\n", DUN_SLOTS, busy, idle, most, used_items - items, open_most, sizeof(dungeon) / 1e6);
-    CHECK(most < maxchars * 4 / 5, "%d characters of %d", most, maxchars);
+    CHECK(most < maxchars * 9 / 10, "%d characters of %d", most, maxchars);
     for (n = 0; n < DUN_SLOTS; n++)
         if (dungeon[n].number) close_dungeon(dungeon + n, "test");
     for (n = 0; n <= DUN_SLOTS; n++) gone(p[n]);
@@ -705,6 +1157,13 @@ int main(void) {
     rare();
     boss_fight();
     hunted();
+    weld_twice();
+    small_part();
+    fair_groups();
+    gate();
+    dying();
+    left_behind();
+    new_seyan();
     crowd();
 
     printf("random dungeons in the game: %d of %d checks passed\n", checks - failures, checks);

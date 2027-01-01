@@ -20,8 +20,12 @@
 int gearsmith_hears(int cn, const char *line, char *reply, size_t size);
 
 // cn used a shrine of welding (which one: nr). The rest goes through the
-// command /weld, as a shrine has no ears.
+// command /weld, as a shrine has no ears. A weld uses up number nr of his
+// struct shrine_ppd, or with GEARSMITH_HERE this one shrine: who has used it
+// is written down in the item, and every other one still works for him.
+#define GEARSMITH_HERE 90 // free in 3.5
 void gearsmith_shrine(int cn, int in, int nr);
+int gearsmith_shrine_used(int in, int cID); // has character cID welded at this one?
 void gearsmith_command(int cn, const char *args);
 
 // cn used a shrine of enhancement: 1 if it helped an orb

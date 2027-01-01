@@ -30,6 +30,7 @@
 #include "map.h"
 #include "player.h"
 #include "shrine.h"
+#include "party.h"
 #include "skill.h"
 #include "talk.h"
 #include "telemetry.h"
@@ -199,6 +200,33 @@ static void offer_unbind(int cn, struct offer *o, char *reply, size_t size) {
              in->name, stats_text(in), stats_text(&result), result.min_level, cost, cost == 1 ? "" : "s", essence_count(cn), how(o, "confirm unbind"));
 }
 
+#define SHRINE_USERS 4 // in drdata: IDs of those who have used it, as many as a group has
+
+int gearsmith_shrine_used(int in, int cID) {
+    const int *ID = (const int *)(it[in].drdata + SHRINE_USERS);
+    int n;
+
+    for (n = 0; n < PARTY_MAX; n++)
+        if (ID[n] == cID) return 1;
+    return 0;
+}
+
+static int shrine_used(const struct offer *o, const struct shrine_ppd *ppd, int cn) {
+    if (o->shrine_nr == GEARSMITH_HERE) return gearsmith_shrine_used(o->shrine, ch[cn].ID);
+    return ppd->used[o->shrine_nr / 32] >> (o->shrine_nr & 31) & 1;
+}
+
+static void use_shrine(const struct offer *o, struct shrine_ppd *ppd, int cn) {
+    int *ID = (int *)(it[o->shrine].drdata + SHRINE_USERS), n;
+
+    if (o->shrine_nr != GEARSMITH_HERE) {
+        ppd->used[o->shrine_nr / 32] |= 1u << (o->shrine_nr & 31);
+        return;
+    }
+    for (n = 0; n < PARTY_MAX - 1 && ID[n]; n++);
+    ID[n] = ch[cn].ID;
+}
+
 static void changed(int cn, int in) {
     set_item_requirements(in);
     set_item_name(in);
@@ -231,7 +259,7 @@ static void confirm(int cn, struct offer *o, int what, char *reply, size_t size)
     }
     if (o->shrine) {
         ppd = set_data(cn, DRD_RANDOMSHRINE_PPD, sizeof(struct shrine_ppd));
-        if (!ppd || o->shrine_nr < 0 || o->shrine_nr >= MAXSHRINE || (ppd->used[o->shrine_nr / 32] & (1u << (o->shrine_nr & 31)))) {
+        if (!ppd || o->shrine_nr < 0 || o->shrine_nr >= MAXSHRINE || shrine_used(o, ppd, cn)) {
             snprintf(reply, size, "The magic of this place will only work once.");
             return;
         }
@@ -251,7 +279,7 @@ static void confirm(int cn, struct offer *o, int what, char *reply, size_t size)
         remove_item_char(in2);
         destroy_item(in2);
         if (ppd) {
-            ppd->used[o->shrine_nr / 32] |= 1u << (o->shrine_nr & 31);
+            use_shrine(o, ppd, cn);
             sendquestlog(cn, ch[cn].player);
         }
         changed(cn, in);

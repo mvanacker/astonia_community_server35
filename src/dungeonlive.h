@@ -36,7 +36,7 @@ void random_shrine_use(int in, int cn, struct shrine_ppd *ppd); // random.c: 3.5
 
 // between the two files
 int dungeon_mob_create(int type, int kind, int level, int size, int x, int y); // 0: no room
-void dungeon_slain(int cn, struct dungeon_mob_data *dat); // a monster of a dungeon died
+void dungeon_slain(int cn, int co, struct dungeon_mob_data *dat); // a monster of a dungeon died by co
 int dungeon_players(const struct dungeon_mob_data *dat); // how many it was made for
 int dungeon_type(const struct dungeon_mob_data *dat);
 

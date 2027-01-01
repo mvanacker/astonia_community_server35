@@ -11,20 +11,24 @@ Said to the Apprentice: `create 20` (or `open`; without a number the highest lev
 - **Who may enter:** the opener and those of his group who stand in the Apprentice's hall at that moment, as long as the dungeon exists, whatever becomes of the group. Nobody else, by no way: others are put out at once. So a shrine of welding can't be sold.
 - **One at a time:** nobody opens another while he, or anybody in his group, belongs to one whose boss lives. There is no starting anew. An unfinished one is given up by staying out of it until it collapses.
 - **Coming back** is allowed, after death too: `enter`.
-- **It collapses** when nobody has been inside for 10 minutes, or 1 minute after the boss is dead and everybody has taken his rewards. Those inside are told at 60, 30 and 10 seconds and then stand in the hall, so nobody needs a recall. Bodies of players go to the grave keeper. Whatever else lies on the ground is gone. A rare shrine still unused gives 4 more minutes, and a member who left or died less than 5 minutes ago is waited for while he has rewards left.
-- **Levels** 10 to 99. The dead boss opens the next one, for everybody inside (or back before it collapses) for whom he was at most one level above what they could open. What was reached in the old mazes counts. The shrines of continuity are gone, their exp is part of what the boss pays. Behind the boss of 99 the gate opens that the shrine of 99 opened: the hall with the Wizard of Yendor. (The Warped World was never behind it, it is open from the hall.)
+- **It collapses** when nobody has been inside for 10 minutes, or 1 minute after the boss is dead and everybody has taken his rewards. Those inside are told at 60, 30 and 10 seconds and then stand in the hall, so nobody needs a recall. It waits while a player in there is dying. What is left behind: see "Left behind". A rare shrine still unused gives 4 more minutes, and a member who left or died less than 5 minutes ago is waited for while he has rewards left.
+- **Levels** 10 to 99. The dead boss opens the next one, for everybody inside (or there before it collapses, whether he slew anything or not) for whom he was at most one level above what they could open. What was reached in the old mazes counts. The shrines of continuity are gone, their exp is part of what the boss pays. Behind the boss of 99 the gate opens that the shrine of 99 opened: the hall with the Wizard of Yendor. If somebody or something is on its place, it opens on a free tile beside it, and if there is none, as soon as there is. (The Warped World was never behind it, it is open from the hall.)
+
+**Left behind.** What somebody left in the dungeon goes to the grave keeper when it collapses and is in his depot at his next login: everything in the bodies of players, and of the rest what is worth something, also what lay at his feet because his backpack was full. On the ground whoever put it down counts as the owner (if that isn't known, the opener), in the body of a monster each member gets his own share back. Money, potions and what the looting rules call trash (`src/lootrule.h`) go with the dungeon, and so does what has decayed before, 5 minutes after the kill or the drop as everywhere. Only what the boss gave doesn't decay. `keep_things()` in `src/dungeonlive.c`, `exchange_grave()` in `src/exchange.c`.
 
 ## Pay
 
 Every shrine and the boss pay by the share of monsters slain **while that player was inside**: 90% of them (`DUN_FULL_PAY`) pay everything. With less, a shrine says what it would pay and wants a second touch. The rare shrines need the full share. So running past everything to the boss opens the next level, and pays next to nothing until the others are slain too.
 
+**The first time at a level counts from 50% of the full pay on** (`DUN_FIRST_SHARE`, so 45% of the monsters). Below that the boss gives neither its exp and points nor the item, and the level isn't marked as paid: it can be had in full another day. At 50% or more it is marked, pays by the share, and grows with every monster slain afterwards. That holds too for who died early or came in after the boss was dead: he may reach the 50% with the monsters that are left. Who has slain nothing gets the next level and nothing else. At a level that is paid already, the chances of the boss's item and orb are worth the share.
+
 | | Once at each level | Every time |
 |---|---|---|
 | Boss | exp: a tenth of that level (`DUN_FIRST_LEVEL`), at least twice a run's; 5 + level / 3 military points; an item for any slot | such an item in 1 of 6 runs; an orb of one skill (docs/skillorbs.md) in 1 of 100 |
-| Shrine of Experience | | what is missing from the monsters' exp to the same time's pay in the pentagrams, at least 30% of it. Finding it shows the group where the other shrines are |
+| Shrine of Experience | | what is missing from his own part of the monsters' exp to the same time's pay in the pentagrams, at least 30% of it. Finding it shows the group where the other shrines are |
 | Shrine of the Army | | military points, 1.73 on average at level 10 to 4.53 at 90 |
 | Shrine of Enhancement | | strength for the orb in the backpack: 60% of the stones found in the pentagrams in the same time |
-| Shrine of Welding | | in 1 of 250 dungeons, from level 40 on |
+| Shrine of Welding | | in 1 of 250 dungeons, from level 40 on. One weld for each member: the shrine itself remembers who had his (`GEARSMITH_HERE`) |
 | One of 3.5's other shrines | each works once per character | in 1 of 8, one that the opener hasn't used: saves, military, bribes and so on (`dun_old[]`) |
 
 Points, strength, orbs of one skill and welding shrines count in full down to 5 levels below oneself and 5% less for each level below that, so nobody races through easy dungeons for them. Exp is paid as if the dungeon were at most 5 levels above oneself.
@@ -45,7 +49,7 @@ Points, strength, orbs of one skill and welding shrines count in full down to 5 
 | 80 | 38,666 | 38,666 | 208,672 | 4.53, 4.53, 31 |
 | 90 | 41,600 | 41,600 | 296,496 | 4.53, 4.53, 35 |
 
-The pentagrams' numbers are the table of docs/missions.md (a normal player with the normal rank, missions included; a model), written into `rate[]` and `point_rate[]` in `src/dungeonrule.c`. They hold only with missions that pay by rank: on a server without those, dungeons pay up to three times what pentagrams do. Its numbers from 80 to 100 are about 30% uncertain. The hell pentagrams (level 103 to 118) pay more than any dungeon, which ends at 99. A group shares the exp of its kills as everywhere, and each member has his own shrines.
+The pentagrams' numbers are the table of docs/missions.md (a normal player with the normal rank, missions included; a model), written into `rate[]` and `point_rate[]` in `src/dungeonrule.c`. They hold only with missions that pay by rank: on a server without those, dungeons pay up to three times what pentagrams do. Its numbers from 80 to 100 are about 30% uncertain. The hell pentagrams (level 103 to 118) pay more than any dungeon, which ends at 99. A group shares the exp of its kills as everywhere, and each member has his own shrines. His shrine of experience takes off only the part of the kills he had himself, so a run brings each member of a group 95% to 98% of what it brings somebody alone (levels 20 to 99, 2 to 6 players, `tests/unit/dungeonlive_test.c`). Who stays away from the fights has at least the part of an even split taken off, and so earns less.
 
 `python tools/builds/dungeonrate.py` plays runs with the same model. Normal players in typical gear take 290 to 430 seconds at their own level, so about 8 minutes with the breaks between two runs. Warriors live at every level up to 90. Mages live up to 60 and in 83% to 92% of the runs from 70 to 90; five levels above oneself they die in 8% to 50%. A model, not measured with players: watch `ev=dungeon` (docs/telemetry.md) and set `DUN_RUN_TIME`.
 
@@ -83,7 +87,7 @@ It also wants everything reachable, no spot that blocks the way, no empty rooms,
 
 ## On the map
 
-49 at once in one process of area 14 (7 x 7). Monsters are made when a player sees their group within 14 tiles or comes within 6, and go back into the layout when nobody has been near for 20 seconds and they are unhurt. Measured with all 49 open and a player fighting in the middle of each: 2 to 7 ms of work a tick (41.7 ms is all there is), 1,300 to 1,550 of the area's 2,048 characters, up to 9,600 items. Opening takes up to 13 ms. Beyond four fifths of the characters the Apprentice opens no more. For more players, run a mirror of area 14.
+49 at once in one process of area 14 (7 x 7). Monsters are made when a player sees their group within 14 tiles or comes within 6, and go back into the layout when nobody has been near for 20 seconds and they are unhurt. Measured with all 49 open and a player fighting in the middle of each: 2 to 7 ms of work a tick (41.7 ms is all there is), 1,300 to 1,700 of the area's 2,048 characters, up to 9,600 items. Opening takes up to 13 ms. Beyond four fifths of the characters the Apprentice opens no more. For more players, run a mirror of area 14.
 
 In a dungeon worn items give at most what is reasonable for its level (docs/binding.md).
 
@@ -97,6 +101,7 @@ An entry in `dun_type[]` (`src/dungeongen.c`): name, boss with his template and 
 
 - The level reached stays, both ways: it is the same record. A level skipped with a group stays skipped.
 - Shrines of 3.5 that were used stay used, in both.
+- A new Seyan'Du starts from the beginning in both: the gatekeeper takes the level and what was paid.
 - Levels done in the mazes don't pay the first time again in the new dungeons. What the new ones have paid is kept for when they are switched on again (`struct dungeon_ppd`).
 - Dungeons open at a restart are gone.
 

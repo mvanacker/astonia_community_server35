@@ -42,6 +42,9 @@
 #include "gearsmith.h"
 #include "demonkind.h"
 #include "lootshare.h"
+#include "lootrule.h"
+#include "killshare.h"
+#include "exchange.h"
 #include "military.h"
 #include "rareluck.h"
 #include "skillorb.h"
@@ -64,7 +67,8 @@ extern int used_chars, maxchars; // create.c, server.c
 #define ASK_TIME (TICKS * 15) // a shrine that would pay less than everything wants to be touched twice
 #define GEAR_RUNS 6 // the boss leaves an item of any slot once in so many runs, and always the first time
 #define RARE_TIME 240 // seconds longer, when a rare shrine is still unused
-#define WELD_NR 90 // in struct shrine_ppd: free in 3.5, used again by every shrine of welding
+#define GATE_BESIDE 6 // the gate stands at most so many tiles from its place
+#define LAID 64 // things put down in a dungeon whose owner is remembered
 
 struct member {
     int ID;
@@ -74,9 +78,10 @@ struct member {
     int ever, left; // was inside at all; ticker when he left
     int x, y; // where he looked around last
     int slain; // monsters that died while he was inside
-    int first; // the reward for the first time is his: what of it the boss pays as exp
+    int own_exp; // what he had for them himself
+    int credited, shared; // the boss is dead and he has seen it, and at how many percent he was paid for it last
+    int is_first, first, first_points; // the reward for the first time is his: all of it, exp and military points
     int first_paid; // percent of it
-    int is_first, credited; // the boss is dead and he has seen it
     unsigned int taken, passed; // marks, a bit each: used; not for him, don't wait
     int ask, asked; // the mark he was asked about, and when
     int sent_tick;
@@ -101,6 +106,11 @@ struct dungeon {
     int boss, boss_serial;
     int slain;
     int item[DUN_MARKS];
+    struct {
+        int in, ID;
+        unsigned int serial;
+    } laid[LAID]; // things on the ground, and whose they are
+    int next_laid;
     const struct dun_old *old;
     struct dun_clock clock;
     int rare_since, closes, warned;
@@ -313,7 +323,7 @@ static int put_item(struct dungeon *d, int n, const char *name, int sprite) {
         it[in].drdata[0] = d->old->nr;
         it[in].drdata[1] = d->old->depth;
         snprintf(it[in].description, sizeof(it[in].description), "An ancient altar, fulfilling some purpose only known to the Wizard of Yendor");
-    } else if (what == DUNM_WELD) it[in].drdata[0] = WELD_NR;
+    }
     it[in].drdata[2] = n;
     if (!set_item_map(in, edge_x(d->slot) + d->l.mark[n].x, edge_y(d->slot) + d->l.mark[n].y)) {
         elog("dungeon %u: no room for %s", d->number, it[in].name);
@@ -440,36 +450,81 @@ static void count_lost(struct dungeon *d) {
 
 // ---- pay ----
 
-static void give_thing(int cn, int in) {
+// Who put this down, so that it can be kept for him when everything collapses.
+static void lays(struct dungeon *d, int in, int ID) {
+    int n;
+
+    for (n = 0; n < LAID && (d->laid[n].in != in || d->laid[n].serial != it[in].serial); n++);
+    if (n == LAID) n = d->next_laid++ % LAID;
+    d->laid[n].in = in;
+    d->laid[n].serial = it[in].serial;
+    d->laid[n].ID = ID;
+}
+
+static void give_thing(struct dungeon *d, int cn, int in) {
     if (!in) return;
     log_char(cn, LOG_SYSTEM, 0, "\260c3You take %s from his remains.", it[in].name);
     dlog(cn, in, "from the boss of a random dungeon");
     econ_item(cn, ECON_QUEST, in, 1);
     if (give_char_item(cn, in)) return;
-    log_char(cn, LOG_SYSTEM, 0, "You can't carry it, so it lies at your feet.");
-    if (!drop_item(in, ch[cn].x, ch[cn].y) && !drop_item_extended(in, ch[cn].x, ch[cn].y, 4)) destroy_item(in);
+    if (drop_item(in, ch[cn].x, ch[cn].y) || drop_item_extended(in, ch[cn].x, ch[cn].y, 4)) {
+        log_char(cn, LOG_SYSTEM, 0, "You can't carry it, so it lies at your feet.");
+        set_expire(in, TICKS * 60 * 60 * 24); // as long as the dungeon
+        lays(d, in, ch[cn].ID);
+        return;
+    }
+    log_char(cn, LOG_SYSTEM, 0, "You can't carry it. The grave keeper puts it into your depot, where you find it when you log in again.");
+    exchange_grave(ch[cn].ID, &in, 1);
+    destroy_item(in);
 }
 
-// The part of the first time's exp that is earned by now: it grows while he slays what he left behind.
-static void pay_first(struct dungeon *d, struct member *m) {
-    int per = percent_of(d, m), exp;
+// What the dead boss is worth to somebody by now. It grows with every monster
+// he slays later. The first time at a level counts from DUN_FIRST_SHARE on.
+static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he has just heard of his death
+    int cn = m->cn, per = percent_of(d, m), was = m->shared, depth = d->depth, level = ch[cn].level, worth = dun_worth(depth, level);
+    int begins = 0, exp = 0, points = 0, orb = 0, gear = 0;
+    struct dungeon_ppd *p;
 
-    if (!m->credited || !m->first || per <= m->first_paid) return;
-    exp = (long long)m->first * per / 100 - (long long)m->first * m->first_paid / 100;
-    m->first_paid = per;
-    give_exp_bonus(m->cn, exp);
-    if (per == 100) m->first = 0;
+    if (!m->credited || !(p = paid(cn)) || (per <= was && !now)) return;
+    m->shared = per;
+
+    if (!m->is_first && per >= DUN_FIRST_SHARE && !dun_is_paid(p, depth)) {
+        dun_set_paid(p, depth);
+        m->is_first = begins = 1;
+        m->first = dun_first_exp(depth, level);
+        m->first_points = dun_first_military(depth, level);
+        gear = demonkind_anyslot(depth);
+    }
+    if (m->is_first) {
+        exp = (long long)m->first * per / 100 - (long long)m->first * m->first_paid / 100;
+        points = m->first_points * per / 100 - m->first_points * m->first_paid / 100;
+        m->first_paid = per;
+    } else if (rare_roll(cn, RARE_ANYSLOT + demonkind_tier(depth) - 1, per - was, GEAR_RUNS * 100)) gear = demonkind_anyslot(depth);
+    if (rare_roll(cn, RARE_SKILLORB, per * worth / 100 - was * worth / 100, DUN_ORB_RUNS * 100)) orb = skillorb_create(skillorb_stats[RANDOM(skillorb_cnt)]);
+
+    if (begins) log_char(cn, LOG_SYSTEM, 0, "\260c3Your first time at level %d: %d experience and %d military points%s", depth, exp, points, per < 100 ? ", and more for every monster you slay yet." : ".");
+    if (points) give_military_pts_no_npc(cn, points, 0);
+    if (exp) give_exp_bonus(cn, exp);
+    give_thing(d, cn, gear);
+    if (orb) {
+        tel("skillorb", "what=found id=%d lvl=%d lord=%d skill=%d", ch[cn].ID, ch[cn].level, depth, it[orb].drdata[0]);
+        give_thing(d, cn, orb);
+    }
+    if (now || begins || gear || orb) {
+        tel("dungeon", "what=boss nr=%u id=%d lvl=%d depth=%d size=%d secs=%d slain=%d of=%d pay=%d first=%d exp=%d pts=%d gear=%d orb=%d later=%d", d->number, ch[cn].ID, level, depth, d->members,
+            (ticker - d->opened) / TICKS, d->slain, total(d), per, m->is_first, exp, points, gear ? 1 : 0, orb ? 1 : 0, !now);
+    }
 }
 
-// The boss is dead and this member is here.
+// The boss is dead and this member is here: the next level is open to him, whatever his part in it was.
 static void credit(struct dungeon *d, struct member *m) {
-    int cn = m->cn, per = percent_of(d, m), depth = d->depth, tier = demonkind_tier(depth), next, points = 0, orb = 0, gear = 0;
+    int cn = m->cn, per = percent_of(d, m), depth = d->depth, next;
     struct dungeon_ppd *p = paid(cn);
     struct shrine_ppd *s = shrines(cn);
 
     if (m->credited || !p || !s) return;
     m->credited = 1;
-    p->runs++;
+    if (per) p->runs++;
 
     log_char(cn, LOG_SYSTEM, 0, "\260c3%s is dead!", dun_type[d->l.type].boss_name);
     next = dun_unlock(depth, s->continuity);
@@ -479,27 +534,47 @@ static void credit(struct dungeon *d, struct member *m) {
         if (next <= DUN_HIGHEST) log_char(cn, LOG_SYSTEM, 0, "\260c3You may open dungeons of level %d now.", next);
         sendquestlog(cn, ch[cn].player);
     }
-    if ((m->is_first = !dun_is_paid(p, depth))) {
-        dun_set_paid(p, depth);
-        m->first = dun_first_exp(depth, ch[cn].level);
-        points = max(1, dun_first_military(depth, ch[cn].level) * per / 100);
-        log_char(cn, LOG_SYSTEM, 0, "\260c3Your first time at level %d: %d experience and %d military points%s", depth, (int)((long long)m->first * per / 100), points, per < 100 ? ", and more for every monster you slay yet." : ".");
-        give_military_pts_no_npc(cn, points, 0);
-    }
-    dlog(cn, 0, "boss of a level %d dungeon, %d percent slain, first=%d", depth, per, m->is_first);
-    pay_first(d, m);
-    if (m->is_first || rare_roll(cn, RARE_ANYSLOT + tier - 1, per, GEAR_RUNS * 100)) give_thing(cn, gear = demonkind_anyslot(depth));
-    if (rare_roll(cn, RARE_SKILLORB, per * dun_worth(depth, ch[cn].level) / 100, DUN_ORB_RUNS * 100) && (orb = skillorb_create(skillorb_stats[RANDOM(skillorb_cnt)]))) {
-        tel("skillorb", "what=found id=%d lvl=%d lord=%d skill=%d", ch[cn].ID, ch[cn].level, depth, it[orb].drdata[0]);
-        give_thing(cn, orb);
-    }
-    tel("dungeon", "what=boss nr=%u id=%d lvl=%d depth=%d size=%d secs=%d slain=%d of=%d pay=%d first=%d exp=%d pts=%d gear=%d orb=%d", d->number, ch[cn].ID, ch[cn].level, depth, d->members,
-        (ticker - d->opened) / TICKS, d->slain, total(d), per, m->is_first, m->is_first ? (int)((long long)dun_first_exp(depth, ch[cn].level) * per / 100) : 0, points, gear ? 1 : 0, orb ? 1 : 0);
+    dlog(cn, 0, "boss of a level %d dungeon, %d percent slain, first=%d", depth, per, !dun_is_paid(p, depth));
+    pay_boss(d, m, 1);
+    if (!dun_is_paid(p, depth)) log_char(cn, LOG_SYSTEM, 0, "Your part in this is %d percent. From %d percent on it counts as your first time at level %d: slay more of the monsters, or come again another day.", per, DUN_FIRST_SHARE, depth);
 }
 
-void dungeon_slain(int cn, struct dungeon_mob_data *dat) {
+// The gate to the Wizard of Yendor, behind the boss of the last level: at its
+// place, or beside it if somebody or something is there.
+static int gate_fits(const struct dungeon *d, int x, int y, int beside) { // in the layout
+    int m = edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP, n;
+
+    if (x < 1 || y < 1 || x > DUN_SIZE - 2 || y > DUN_SIZE - 2 || d->l.tile[y][x] != DUN_FLOOR) return 0;
+    if (map[m].it || map[m].ch || (map[m].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) return 0;
+    for (n = 0; n < 9 && beside; n++) // one can walk round it
+        if (d->l.tile[y + n / 3 - 1][x + n % 3 - 1] != DUN_FLOOR) return 0;
+    return 1;
+}
+
+static void place_gate(struct dungeon *d) {
+    int n, x, y, dist, x0, y0;
+
+    for (n = 0; n < d->l.marks && d->l.mark[n].what != DUNM_GATE; n++);
+    if (n == d->l.marks || d->item[n]) return;
+    x0 = d->l.mark[n].x;
+    y0 = d->l.mark[n].y;
+    for (dist = 0; dist <= GATE_BESIDE; dist++) {
+        for (y = y0 - dist; y <= y0 + dist; y++) {
+            for (x = x0 - dist; x <= x0 + dist; x++) {
+                if (max(abs(x - x0), abs(y - y0)) != dist || !gate_fits(d, x, y, dist)) continue;
+                d->l.mark[n].x = x;
+                d->l.mark[n].y = y;
+                if (put_item(d, n, "dungeon_gate", 0)) return;
+                d->l.mark[n].x = x0;
+                d->l.mark[n].y = y0;
+            }
+        }
+    }
+}
+
+void dungeon_slain(int cn, int co, struct dungeon_mob_data *dat) {
     struct dungeon *d = dungeon_of(dat);
-    int n;
+    int who[PARTY_MAX], n, k, cnt;
 
     if (!d) return;
     if (dat->kind != DUNK_BOSS) {
@@ -507,20 +582,24 @@ void dungeon_slain(int cn, struct dungeon_mob_data *dat) {
         d->dead[dat->pack] |= 1 << dat->nr;
     } else if (d->state) return;
     d->slain++;
-    for (n = 0; n < d->members; n++)
-        if (d->m[n].cn) d->m[n].slain++;
+    cnt = co && (ch[co].flags & CF_PLAYER) ? killshare_looters(cn, co, who) : 0; // who will share the exp (death.c)
+    for (n = 0; n < d->members; n++) {
+        if (!d->m[n].cn) continue;
+        d->m[n].slain++;
+        for (k = 0; k < cnt; k++)
+            if (who[k] == d->m[n].cn) d->m[n].own_exp += killshare_split(kill_score(cn, who[k]), cnt);
+    }
 
     if (dat->kind == DUNK_BOSS) {
         d->state = 1;
         d->died = ticker;
         d->boss = 0;
-        for (n = 0; n < d->l.marks; n++) // the gate to the Wizard of Yendor
-            if (d->l.mark[n].what == DUNM_GATE && !map[edge_x(d->slot) + d->l.mark[n].x + (edge_y(d->slot) + d->l.mark[n].y) * MAXMAP].ch) put_item(d, n, "dungeon_gate", 0);
+        place_gate(d);
     }
     for (n = 0; n < d->members; n++) {
         if (!d->m[n].cn) continue;
         if (d->state) credit(d, d->m + n);
-        pay_first(d, d->m + n);
+        pay_boss(d, d->m + n, 0);
     }
 }
 
@@ -548,9 +627,7 @@ static void look_around(struct dungeon *d, struct member *m) {
 static void enter(struct dungeon *d, struct member *m, int cn) {
     unsigned char b[64];
     struct dungeon_ppd *p = paid(cn);
-    struct shrine_ppd *s;
 
-    if (!m->ever && (s = shrines(cn))) s->used[WELD_NR / 32] &= ~(1u << (WELD_NR & 31)); // this dungeon's may be used, whatever he did in others
     m->cn = cn;
     m->serial = ch[cn].serial;
     m->ever = 1;
@@ -592,7 +669,7 @@ static struct member *inside(int cn, struct dungeon **dp) { // as which member h
 void dungeon_player(int cn, int first) {
     struct dungeon *d = NULL, *here = NULL;
     struct member *m;
-    int slot;
+    int slot, in;
 
     if (!ready || cn < 1 || cn >= MAXCHARS || !(ch[cn].flags & CF_PLAYER) || (ch[cn].flags & CF_DEAD) || ch[cn].action == AC_DIE) return;
 
@@ -618,6 +695,7 @@ void dungeon_player(int cn, int first) {
         if (to_lobby(cn)) log_char(cn, LOG_SYSTEM, 0, here ? "This dungeon belongs to others." : "The dungeon has collapsed.");
         return;
     }
+    if (ch[cn].action == AC_DROP && (in = ch[cn].citem) && ch[cn].act1 == in) lays(here, in, m->ID);
     if (m->x != ch[cn].x || m->y != ch[cn].y) look_around(here, m);
     if (ticker - m->sent_tick < TICKS) return;
     m->sent_tick = ticker;
@@ -627,10 +705,65 @@ void dungeon_player(int cn, int first) {
 
 // ---- closing ----
 
-static void close_dungeon(struct dungeon *d, const char *why) {
-    int n, x, y, cn, x0 = edge_x(d->slot), y0 = edge_y(d->slot);
+static int worth_keeping(int in) { // money, potions and junk go with the dungeon
+    if (!(it[in].flags & IF_TAKE) || (it[in].flags & (IF_MONEY | IF_LABITEM)) || it[in].driver == IDR_POTION) return 0;
+    return !loot_trash(it + in);
+}
 
-    tel("dungeon", "what=closed nr=%u why=%s depth=%d size=%d secs=%d slain=%d of=%d done=%d", d->number, why, d->depth, d->members, (ticker - d->opened) / TICKS, d->slain, total(d), d->state);
+// What lies there and was never taken, and is worth something: on the ground
+// whoever put it down gets it, in the body of a monster who had the right to
+// take it. Bodies of players are clear_tile()'s.
+static int keep_things(struct dungeon *d) {
+    static int list[DUN_SIZE * DUN_SIZE];
+    int n, k, x, y, in, ct, cn, cnt, all = 0;
+
+    for (n = 0; n < d->members; n++) {
+        unsigned int ID = d->m[n].ID;
+
+        cnt = 0;
+        for (y = 0; y < DUN_SIZE; y++) {
+            for (x = 0; x < DUN_SIZE; x++) {
+                if (!(in = map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].it) || (it[in].flags & IF_PLAYERBODY)) continue;
+                if (!it[in].content) {
+                    for (k = 0; k < LAID && (d->laid[k].in != in || d->laid[k].serial != it[in].serial); k++);
+                    if ((k < LAID ? d->laid[k].ID : d->m[0].ID) == ID && worth_keeping(in) && cnt < ARRAYSIZE(list)) list[cnt++] = in; // not known: the one who opened it
+                    continue;
+                }
+                for (ct = it[in].content; ct; ct = con[ct].next_share) {
+                    unsigned int whose = con[ct].owner & 0x80000000 ? con[ct].owner : con[ct].killer; // a share, or a monster's body
+
+                    if (whose != (ID | 0x80000000)) continue;
+                    for (k = 0; k < CONTAINERSIZE; k++)
+                        if (con[ct].item[k] && worth_keeping(con[ct].item[k]) && cnt < ARRAYSIZE(list)) list[cnt++] = con[ct].item[k];
+                }
+            }
+        }
+        if (!cnt) continue;
+        all += cnt;
+        for (k = 0; k < cnt; k++) ilog("random dungeon %u closes: %s (%u) goes to the grave keeper for character %u", d->number, it[list[k]].name, it[list[k]].serial, ID);
+        exchange_grave(ID, list, cnt);
+        for (cn = getfirst_char(); cn; cn = getnext_char(cn)) {
+            if (!(ch[cn].flags & CF_PLAYER) || ch[cn].ID != ID) continue;
+            if (cnt == 1) log_char(cn, LOG_SYSTEM, 0, "\260c3You left %s behind. The grave keeper puts it into your depot, where you find it when you log in again.", it[list[0]].name);
+            else log_char(cn, LOG_SYSTEM, 0, "\260c3You left %d things behind. The grave keeper puts them into your depot, where you find them when you log in again.", cnt);
+        }
+    }
+    return all;
+}
+
+static int somebody_dies(const struct dungeon *d) { // a player is falling: out of here only when he is done with it
+    int n, cn;
+
+    for (n = 0; n < DUN_SIZE * DUN_SIZE; n++) {
+        cn = map[edge_x(d->slot) + n % DUN_SIZE + (edge_y(d->slot) + n / DUN_SIZE) * MAXMAP].ch;
+        if (cn && (ch[cn].flags & CF_PLAYER) && ((ch[cn].flags & CF_DEAD) || ch[cn].action == AC_DIE)) return 1;
+    }
+    return 0;
+}
+
+static void close_dungeon(struct dungeon *d, const char *why) {
+    int n, x, y, cn, x0 = edge_x(d->slot), y0 = edge_y(d->slot), kept;
+
     for (y = 0; y < DUN_SIZE; y++) { // gods and those who lost their connection too
         for (x = 0; x < DUN_SIZE; x++) {
             if (!(cn = map[x0 + x + (y0 + y) * MAXMAP].ch) || !(ch[cn].flags & CF_PLAYER)) continue;
@@ -640,6 +773,8 @@ static void close_dungeon(struct dungeon *d, const char *why) {
             if (!to_lobby(cn)) exit_char(cn);
         }
     }
+    kept = keep_things(d);
+    tel("dungeon", "what=closed nr=%u why=%s depth=%d size=%d secs=%d slain=%d of=%d done=%d kept=%d", d->number, why, d->depth, d->members, (ticker - d->opened) / TICKS, d->slain, total(d), d->state, kept);
     d->number = 0;
     gearcap_dungeon(d->slot, 0);
     clear_slot(d->slot);
@@ -648,19 +783,18 @@ static void close_dungeon(struct dungeon *d, const char *why) {
 static void watch(struct dungeon *d) {
     static const int warn[] = {60, 30, 10};
     struct dun_clock *c = &d->clock;
-    int n, in = 0, wait = 0, rare = 0, left;
+    int n, k, in = 0, wait = 0, rare = 0, left;
+
+    if (d->state) place_gate(d); // if there was no room for it
 
     for (n = 0; n < d->members; n++) {
         struct member *m = d->m + n;
 
         if (m->cn && (!ch[m->cn].flags || ch[m->cn].serial != m->serial || slot_at(ch[m->cn].x, ch[m->cn].y) != d->slot)) leave(m, 0); // logged out or died, without a last tick of his own
+        for (k = 0; k < d->l.marks; k++) // the one that is used up elsewhere: /weld writes it down in the shrine itself
+            if (d->l.mark[k].what == DUNM_WELD && d->item[k] && gearsmith_shrine_used(d->item[k], m->ID)) m->taken |= 1u << k;
         if (m->cn) {
-            struct shrine_ppd *s = shrines(m->cn);
-            int k;
-
             in++;
-            for (k = 0; s && k < d->l.marks; k++) // the two that are used up elsewhere: /weld, and in random.c
-                if (d->l.mark[k].what == DUNM_WELD && s->used[WELD_NR / 32] >> (WELD_NR & 31) & 1) m->taken |= 1u << k;
             wait += waits_for(d, m, 0);
             rare += waits_for(d, m, 1);
         } else if (m->ever && (!m->credited || waits_for(d, m, 0)) && ticker - m->left < DUN_WAIT_TIME * TICKS) wait++;
@@ -694,7 +828,7 @@ static void watch(struct dungeon *d) {
             break;
         }
     }
-    if (ticker >= d->closes) close_dungeon(d, c->done_since && c->done_since + DUN_DONE_TIME * TICKS <= ticker ? "done" : "empty");
+    if (ticker >= d->closes && !somebody_dies(d)) close_dungeon(d, c->done_since && c->done_since + DUN_DONE_TIME * TICKS <= ticker ? "done" : "empty");
 }
 
 void dungeon_tick(void) {
@@ -888,7 +1022,7 @@ static void use_shrine(struct dungeon *d, struct member *m, int cn, int in, int 
     int what = d->l.mark[n].what, per = percent_of(d, m), v, depth = d->depth, level = ch[cn].level;
     struct shrine_ppd *s;
 
-    if (m->taken >> n & 1) {
+    if ((m->taken >> n & 1) || (what == DUNM_WELD && gearsmith_shrine_used(in, m->ID))) {
         log_char(cn, LOG_SYSTEM, 0, "You have used this shrine already.");
         return;
     }
@@ -907,7 +1041,7 @@ static void use_shrine(struct dungeon *d, struct member *m, int cn, int in, int 
 
     switch (what) {
     case DUNM_EXP:
-        v = max(1, (long long)dun_shrine_exp(depth, level, total(d)) * per / 100);
+        v = max(1, dun_shrine_exp(depth, level, per, max(m->own_exp, dun_kill_part(depth, level, total(d), d->members) * per / 100)));
         m->taken |= 1u << n;
         log_char(cn, LOG_SYSTEM, 0, "The shrine shows you every fight of this dungeon once more. You learn from them: %d experience.", v);
         give_exp_bonus(cn, v);
@@ -937,7 +1071,7 @@ static void use_shrine(struct dungeon *d, struct member *m, int cn, int in, int 
         break;
     case DUNM_WELD:
         if (needs_all(cn, d, per)) return;
-        gearsmith_shrine(cn, in, WELD_NR); // used up when he confirms the weld, watch() sees it
+        gearsmith_shrine(cn, in, GEARSMITH_HERE); // used up when he confirms the weld
         v = 1;
         break;
     default:

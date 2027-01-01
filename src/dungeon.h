@@ -39,6 +39,7 @@ extern int new_dungeons; // server.c, from the config: 0 leaves area 14 to rando
 #define DUN_FULL_PAY 90 // percent of the monsters slain that pay everything
 #define DUN_FIRST_LEVEL 10 // the boss pays this part of a level as exp the first time, 3.5's shrine of continuity paid a 6th
 #define DUN_FIRST_EXP 200 // percent of a run's exp and points the boss pays the first time, if that is more than that part of a level, and than 5 + level / 3 points
+#define DUN_FIRST_SHARE 50 // percent of the full pay from which on the first time counts: below that it pays nothing, and is still to be had
 #define DUN_SHRINE_LEAST 30 // percent of a run's exp the shrine of experience pays at least
 #define DUN_WORTH_BELOW 5 // levels a dungeon may be below one's own and still pay points, strength and orbs in full
 #define DUN_WORTH_LESS 5 // percent less for each level below that, so nobody races through easy ones for them
@@ -201,7 +202,8 @@ int dun_rate(int level); // exp an hour of pentagrams gives at this level
 int dun_pay_level(int depth, int level);
 int dun_percent(int slain, int monsters); // of the full pay
 int dun_run_exp(int depth, int level); // a whole run
-int dun_shrine_exp(int depth, int level, int monsters); // the part of the shrine of experience, 100 percent
+int dun_kill_part(int depth, int level, int monsters, int players); // exp a member gets for so many monsters, if so many share them
+int dun_shrine_exp(int depth, int level, int percent, int own); // the shrine of experience: a run, without the exp he had for the monsters himself
 int dun_first_exp(int depth, int level); // what the boss pays once
 int dun_worth(int depth, int level); // percent, see DUN_WORTH_BELOW
 int dun_military(int depth, int level); // points of the shrine of the army, in hundredths
