@@ -42,6 +42,7 @@
 #include "lostcon.h"
 #include "clan.h"
 #include "exchange.h"
+#include "hardcore.h"
 
 // respawn character tmp at tmpx,tmpy
 // if that place is occupied, try again in one second
@@ -441,7 +442,7 @@ int die_char(int cn, int co, int ispk) {
 
             dlog(cn, 0, "died through PK");
         } else {
-            int loss = death_loss(ch[cn].level, ch[cn].exp, ch[cn].exp_used);
+            int loss = player_death_loss(cn);
 
             if (loss) log_char(cn, LOG_SYSTEM, 0, "Thou died and lost some experience points.");
             else log_char(cn, LOG_SYSTEM, 0, "Thou died, but since thou art still a Newbie, thou did not lose any experience points.");
@@ -512,7 +513,7 @@ static int god_save_char(int cn) {
 }
 
 static int shutdown_save_char(int cn) {
-    int loss = death_loss(ch[cn].level, ch[cn].exp, ch[cn].exp_used);
+    int loss = player_death_loss(cn);
 
     log_player_death(cn, "shutdown save", 0);
 
@@ -660,7 +661,7 @@ int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
                     missionlord_won(cn);
                     if (cc && (ch[cn].flags & CF_PLAYER) && (ch[cc].flags & CF_PLAYER)) { // PK death, no saves
                         kill_char(cn, cc);
-                    } else if ((ch[cn].flags & CF_PLAYER) && ch[cn].saves > 0) god_save_char(cn);
+                    } else if ((ch[cn].flags & CF_PLAYER) && ch[cn].saves > 0 && !is_hardcore(cn)) god_save_char(cn);
                     else if ((ch[cn].flags & CF_PLAYER) && shutdown_at && realtime - shutdown_at < 30) shutdown_save_char(cn);
                     else {
                         kill_char(cn, cc);

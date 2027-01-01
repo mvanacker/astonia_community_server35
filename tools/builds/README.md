@@ -36,6 +36,7 @@ How much a player earns by killing demons in the pentagram areas, lighting penta
 | Question | Command |
 |---|---|
 | The tables, with the loss at death that costs 15, 45, 60 or 120 minutes | `python exprate.py show` (reads `exprate.json`) |
+| What a death costs in hours, normal and hardcore (docs/hardcore.md) | `python exprate.py hardcore` (reads `exprate.json`) |
 | Simulate everything again after a rule change | `python exprate.py run` (about 20 minutes on one core) |
 | One case | `python exprate.py one --class warrior --level 50 --style normal --gear max --missions linear` |
 | Another guess | add `--set walk=1.4 --set loot=2` (names in `ASSUME`) |

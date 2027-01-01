@@ -123,12 +123,19 @@ if ! "$out/mirror_test"; then
 fi
 echo "PASS mirror choice"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/combat.c src/demonkind.c src/demonkind_hook.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/killshare_test" tests/unit/killshare_test.c src/killshare.c src/hardcore.c src/combat.c src/demonkind.c src/demonkind_hook.c -lm
 if ! "$out/killshare_test"; then
     echo "FAIL shared kill exp"
     exit 1
 fi
 echo "PASS shared kill exp"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hardcore_test" tests/unit/hardcore_test.c src/hardcore.c src/combat.c -lm
+if ! "$out/hardcore_test"; then
+    echo "FAIL hardcore rules"
+    exit 1
+fi
+echo "PASS hardcore rules"
 
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lootrule_test" tests/unit/lootrule_test.c src/lootrule.c
 if ! "$out/lootrule_test"; then

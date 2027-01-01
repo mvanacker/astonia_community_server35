@@ -15,6 +15,7 @@
 #include "log.h"
 #include "client.h"
 #include "see.h"
+#include "hardcore.h"
 #define NEED_PLAYER_STRUCT
 #include "player.h"
 #include "date.h"
@@ -77,7 +78,7 @@ void tel_leave(int cn) {
 }
 
 void tel_levelup(int cn) {
-    tel("levelup", "id=%d lvl=%d exp=%u", ch[cn].ID, ch[cn].level, ch[cn].exp);
+    tel("levelup", "id=%d lvl=%d exp=%u hardcore=%d", ch[cn].ID, ch[cn].level, ch[cn].exp, is_hardcore(cn));
 }
 
 // kind: "death" (no save left), "saved" (a save was used) or "arena"
@@ -96,7 +97,7 @@ void tel_death(int cn, int co, const char *kind) {
 
 // What a death cost, before it is taken. debt: how far he was behind already
 void tel_death_loss(int cn, int loss) {
-    tel("deathloss", "id=%d lvl=%d loss=%d mins=%.1f debt=%d", ch[cn].ID, ch[cn].level, loss, death_minutes(ch[cn].level, loss), max(0, (int)(ch[cn].exp_used - ch[cn].exp)));
+    tel("deathloss", "id=%d lvl=%d loss=%d mins=%.1f debt=%d hardcore=%d", ch[cn].ID, ch[cn].level, loss, death_minutes(ch[cn].level, loss), max(0, (int)(ch[cn].exp_used - ch[cn].exp)), is_hardcore(cn));
 }
 
 // One command received from a player's client (not the keep-alive ticker).

@@ -23,6 +23,10 @@ Checks the governor's missions (`src/mission.c`): however the same demons are sp
 
 Every marked attack of the demon lords (`src/lordattack.c`) against a player on each of the 360 tiles around him: the first wave marks the player, everything fits the message, lines end at walls, and somebody who needs half a second to react and then walks slower than any character, without diagonal steps, can always get out unharmed.
 
+## hardcore_test.c
+
+Checks the rules of hardcore characters (`src/hardcore.c`, docs/hardcore.md): the loss at every level against the real `death_loss()`, dying on and on, the bonus for kills, who may choose it, and the two questions. `killshare_test.c` checks that it changes nobody else's share, `economy_test.c` plays it in the real server: which deaths cost what, no saves, the command, the mark.
+
 ## party_test.c and killshare_test.c
 
 The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is. Who is near enough: 20 tiles in sight for a member, 8 behind a wall and for strangers, the same for exp, loot and missions.

@@ -17,6 +17,7 @@
 #include "database.h"
 #include "create.h"
 #include "see.h"
+#include "hardcore.h"
 #define NEED_PLAYER_STRUCT
 #define NEED_PLAYER_DRIVER
 #include "player.h"
@@ -413,6 +414,7 @@ static void read_login(int nr) {
     tel_login(cn);
     grave_note(cn);
     classchoice_enter(cn);
+    hardcore_enter(cn);
 
     log_items(cn);
 

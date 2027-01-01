@@ -55,6 +55,7 @@
 #include "spell.h"
 #include "bond.h"
 #include "special_item.h"
+#include "hardcore.h"
 
 int _get_complexity_cost(struct item *in);
 
@@ -489,12 +490,12 @@ int check_levelup(int cn) {
         log_char(cn, LOG_SYSTEM, 0, "Thou gained a level! Thou art level %d now.", ch[cn].level);
         if (ch[cn].flags & CF_PLAYER) tel_levelup(cn);
 
-        if (ch[cn].saves < 3) {
+        if (ch[cn].saves < 3 && !is_hardcore(cn)) {
             ch[cn].saves++;
 
             log_char(cn, LOG_SYSTEM, 0, "Thy persistence has pleased Ishtar. He will save thee when thou art in need.");
             log_char(cn, LOG_SYSTEM, 0, "Thou hast %s saves now.", save_number(ch[cn].saves));
-        } else log_char(cn, LOG_SYSTEM, 0, "Thou already hast 3 saves. Thou cannot get any more.");
+        } else if (!hardcore_no_save(cn)) log_char(cn, LOG_SYSTEM, 0, "Thou already hast 3 saves. Thou cannot get any more.");
 
         if (ch[cn].level >= 20 && !ch[cn].value[1][V_PROFESSION]) {
             ch[cn].value[1][V_PROFESSION] = 1;
@@ -869,9 +870,11 @@ int look_char(int cn, int co) {
         len = 0;
         len = sapp(buf, ASIZE(buf), len, "#2%s ", ch[co].description);
         if (ch[co].flags & CF_PLAYER) {
+            if (is_hardcore(co)) len = sapp(buf, ASIZE(buf), len, "%s is a hardcore character. ", Hename(co));
             // how often somebody died is his own business (Astonia 4), and what he was saved from tells it as well
             if (cn == co || (ch[cn].flags & (CF_STAFF | CF_GOD))) {
-                len = sapp(buf, ASIZE(buf), len, "%s has %d saves, was saved %d times and died %d times. ", Hename(co), ch[co].saves, ch[co].got_saved, ch[co].deaths);
+                if (is_hardcore(co)) len = sapp(buf, ASIZE(buf), len, "%s died %d times. ", Hename(co), ch[co].deaths);
+                else len = sapp(buf, ASIZE(buf), len, "%s has %d saves, was saved %d times and died %d times. ", Hename(co), ch[co].saves, ch[co].got_saved, ch[co].deaths);
             }
             if ((cnt = count_solved_labs(co))) len = sapp(buf, ASIZE(buf), len, "%s solved %d parts of the labyrinth. ", ch[co].name, cnt);
 

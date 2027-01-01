@@ -2623,6 +2623,74 @@ def death():
     logout(g)
 
 
+def hardcore():
+    """Hardcore characters (src/hardcore.h, docs/hardcore.md), which are off
+    unless switched on: a new character chooses it, answers twice, is still
+    one after a new login, and a death at level 50 costs him 500,000 exp."""
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    def ask(c, words, answer, what):
+        c.text.clear()
+        c.say(words)
+        return check(c.wait_for(lambda: any(answer in t for t in c.text), 5), "%s (%r)" % (what, c.text[-3:]))
+
+    g = enter("Godtest")
+    g.say("/goto 128 179 1")
+    g.wait_for(lambda: g.login_done and (g.x, g.y) == (128, 179), 30)
+    g.pump(1.0)
+    ask(g, "/hardcore switch", "Hardcore characters are off in area 1", "nobody is hardcore unless the server says so")
+    ask(g, "/hardcore switch on", "Hardcore characters are on in area 1", "a god switches it on in Cameron")  # AS35_HARDCORE sets all areas
+
+    h = enter("Hardtest")
+    check(h.wait_for(lambda: any("New characters may choose it" in t for t in h.text), 5), "a new character hears of it")
+    ask(h, "/hardcore join", "/hardcore yes", "is asked once")
+    ask(h, "/hardcore yes", "/hardcore sure", "and twice")
+    ask(h, "/hardcore sure", "Thou art a hardcore character now", "becomes hardcore")
+    logout(h)
+    h = enter("Hardtest")
+    ask(h, "/hardcore", "Thou art a hardcore character", "is still one after a new login")
+    ask(g, "/who", "Hardtest (W1, hardcore)", "others see it in /who")
+
+    ask(g, "/exp Hardtest 6250000", "Gave Hardtest", "level 50 for him")
+    check(h.wait_for(lambda: h.exp >= 6250000 and any("get no saves" in t for t in h.text), 10), "new levels bring no saves (exp %s)" % h.exp)
+    invisible(g, True)
+    had, end, refused = h.exp, time.time() + 90, False
+    died = lambda: any("Thou died" in t for t in h.text)
+    while not died() and time.time() < end:
+        g.say("/goto 151 60")  # the Mad Knights
+        g.pump(1.0)
+        g.say("/summon Hardtest")
+        if not refused:
+            h.say("/hardcore leave")
+            refused = h.wait_for(lambda: any("blue square" in t for t in h.text), 3)
+        stay = time.time() + 20
+        while not died() and time.time() < stay:
+            g.pump(0.1)
+            had = max(had, h.exp)  # he may slay somebody first
+            h.pump(0.1)
+    if check(died(), "dies among the Mad Knights (%r)" % h.text[-3:]):
+        check(h.wait_for(lambda: h.exp == had - 500000, 10), "which costs 25 times as much as usual (%d -> %d)" % (had, h.exp))
+    check(refused and not any("/hardcore yes" in t for t in h.text), "can't leave hardcore among them, and is told where he can")
+    h.text.clear()
+    end, calm = time.time() + 30, False
+    while not calm and time.time() < end:  # the fight is over a few seconds after the last blow
+        h.say("/hardcore leave")
+        calm = h.wait_for(lambda: any("/hardcore yes" in t for t in h.text), 2)
+    check(calm, "on the blue square where he wakes he can, once the fight is over (%r)" % h.text[-3:])
+    ask(h, "/hardcore yes", "/hardcore sure", "asked twice again")
+    ask(h, "/hardcore sure", "Thou art a normal character now", "leaves for good")
+    logout(h)
+    invisible(g, False)
+    ask(g, "/hardcore switch off", "Hardcore characters are off in area 1", "switched off again")
+    g.say("/goto 126 179")
+    g.wait_for(lambda: (g.x, g.y) == (126, 179), 10)
+    logout(g)
+
+
 def daylight(level):
     """Pin the daylight in Aston and Cameron (0: back to the game clock).
     How many tiles are lit follows the clock, a day lasts 2 hours, and
@@ -3296,7 +3364,7 @@ def by_the_clock():
 GROUPS = {
     "play": (basics, fight_and_loot, missions, mission_lord, worn_items, dialogue, quest_log, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, armory, armory_window),
     # lose_connection() a few minutes before come_back()
-    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, by_the_clock, come_back),
+    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
     "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
 }

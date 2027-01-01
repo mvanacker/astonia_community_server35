@@ -708,6 +708,28 @@ def show(data):
     ceilings()
 
 
+HARDCORE_DEATH, HARDCORE_KILL_EXP, HARDCORE_LEVEL = 25, 35, 5  # hardcore.h
+
+
+def hardcore_loss(level, exp):
+    """hardcore.c hardcore_loss without debt: the multiple of the normal loss, but one point of exp stays"""
+    return max(0, min(HARDCORE_DEATH * k.death_loss(level, 10 ** 9), exp - 1))
+
+
+def hardcore(data, levels=(10, 25, 50, 75, 100)):
+    """What a death costs, docs/hardcore.md: dense pents and missions, normal, typical gear, warrior and mage averaged"""
+    t = lambda h: f'{h * 60:.0f} min' if h < 1 else f'{h:.1f} h'
+    rows = []
+    for level in levels:
+        get = lambda at, x: mean(data, at, 'normal', 'typical', lambda r: r['dense'][x] if r['dense'] else 0)
+        near = [level] if get(level, 'exp') is not None else [level - 5, level + 5]  # 75 isn't simulated
+        e, kill = (sum(get(at, x) for at in near) / len(near) for x in ('exp', 'exp_kill'))
+        bonus = kill * HARDCORE_KILL_EXP / 100
+        loss, hard = k.death_loss(level, level ** 4), hardcore_loss(level, level ** 4)
+        rows.append([level, f'{loss:,}', f'{e:,.0f}', t(loss / e), f'{hard:,}', f'{hard / level ** 4 * 100:.1f}%', f'{e + bonus:,.0f}', t(hard / (e + bonus)), f'{bonus / e * 100:.0f}%', t((hard - loss) / bonus) if bonus else 'never'])
+    table(['level', 'loss', 'exp/h', 'one death', 'hardcore loss', 'of all exp', 'exp/h', 'one death', 'faster', 'pays if he dies less than once in'], rows)
+
+
 def ceilings():
     print('What the areas allow: one blow each, no rest, Speed 200, 0.3 s per kill for looting')
     rows = []
@@ -955,7 +977,7 @@ def sweep(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'orbs', 'lordhits', 'pulse', 'stones'))
+    ap.add_argument('cmd', choices=('run', 'show', 'one', 'sweep', 'regen', 'kinds', 'lords', 'orbs', 'lordhits', 'pulse', 'stones', 'hardcore'))
     ap.add_argument('--class', dest='cls', choices=('warrior', 'mage'), default='warrior')
     ap.add_argument('--level', type=int, choices=(8,) + LEVELS)
     ap.add_argument('--style', choices=list(STYLES), default='normal')
@@ -968,6 +990,7 @@ def main():
     a = ap.parse_args()
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))
+    elif a.cmd == 'hardcore': hardcore(json.load(open(a.file)))
     elif a.cmd == 'lords': lords(json.load(open(a.file)), a.style, a.gear)
     elif a.cmd == 'orbs': orbs(json.load(open(a.file)))
     elif a.cmd == 'lordhits': lord_hits(a.style, a.gear)
