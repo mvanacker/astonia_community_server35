@@ -11,6 +11,8 @@
 
 #include "server.h"
 #include "bond.h"
+#include "craft.h"
+#include "craftrule.h"
 #include "date.h"
 #include "drdata.h"
 #include "drvlib.h"
@@ -52,6 +54,10 @@ struct skill skill[V_MAX];
 static struct shrine_ppd shrines;
 static int essences, destroyed;
 static char heard[2000];
+
+int crafts_on;
+static int master; // who stands there
+int craft_master(int cn, int craft) { return craft == master; }
 
 void *set_data(int cn, int ident, int size) {
     return ident == (int)DRD_RANDOMSHRINE_PPD ? &shrines : NULL;
@@ -333,6 +339,58 @@ static void test_shrine(void) {
     check(!gearsmith_shrine_used(20, 702) && !(shrines.used[2] >> (GEARSMITH_HERE - 64) & 1), "nobody else, and not in his save");
 }
 
+// beside a master of the crafts (docs/crafts.md)
+static void test_master(void) {
+    const char *t;
+
+    start();
+    crafts_on = 1;
+    check(has(command(" parry"), "Touch a shrine") && untouched(), "nobody is there");
+    master = CRAFT_ENHANCER;
+    check(has(command(" parry"), "Touch a shrine") && untouched(), "no smith");
+    master = CRAFT_SMITH;
+    t = command(" parry");
+    check(has(t, "4 Demon Essences, you have 5") && has(t, "/\260c4weld confirm"), "a smith needs less: %s", t);
+    master = CRAFT_NONE;
+    check(has(command(" confirm"), "Touch a shrine") && untouched(), "he has left");
+    master = CRAFT_SMITH;
+    check(has(command(" confirm"), "Tell me first") && untouched(), "and came back");
+    command(" parry");
+    t = tell("confirm weld");
+    check(has(t, "Tell me first") && untouched(), "the smith in Aston doesn't do it for that price: %s", t);
+    check(has(tell("weld parry"), "5 Demon Essences"), "his price is the normal one");
+    check(has(command(" confirm"), "Tell me first") && untouched(), "and his offer isn't the master's");
+    command(" parry");
+    t = command(" confirm");
+    check(has(t, "It is done") && essences == 1 && destroyed == 1, "welded in the field: %s", t);
+
+    start();
+    bond_item(it + 1, 7);
+    master = CRAFT_SMITH;
+    heard[0] = 0;
+    check(gearsmith_unbind(CN, "") && has(heard, "master enhancer first"), "a smith can't unbind: %s", heard);
+    master = CRAFT_ENHANCER;
+    heard[0] = 0;
+    gearsmith_unbind(CN, "");
+    check(has(heard, "Attack +8") && has(heard, "/\260c4unbind confirm"), "15%% instead of 25%%: %s", heard);
+    check(has(tell("confirm unbind"), "Tell me first") && it[1].mod_value[0] == 10, "not at the smith's");
+    gearsmith_unbind(CN, "");
+    gearsmith_unbind(CN, " confirm");
+    check(it[1].mod_value[0] == 8 && !(it[1].flags & IF_BONDACCOUNT) && essences == 3, "unbound");
+
+    // at a shrine with a smith, who leaves before it is done
+    start();
+    it[20].flags = IF_USED, it[20].serial = ++serials, it[20].x = it[20].y = 101;
+    master = CRAFT_SMITH;
+    gearsmith_shrine(CN, 20, 77);
+    check(has(command(" parry"), "4 Demon Essences"), "cheaper there too");
+    master = CRAFT_NONE;
+    check(has(command(" confirm"), "another one now") && untouched(), "the price is never another than the one shown");
+
+    crafts_on = 0;
+    check(!gearsmith_unbind(CN, ""), "no such command without the crafts");
+}
+
 static void test_orb(void) {
     start();
     check(!gearsmith_orb_shrine(CN, 12), "no orb");
@@ -355,6 +413,7 @@ int main(void) {
     test_between();
     test_unbind();
     test_shrine();
+    test_master();
     test_orb();
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

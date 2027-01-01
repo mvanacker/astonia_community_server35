@@ -40,6 +40,7 @@
 #include "clan.h"
 #include "prof.h"
 #include "depot.h"
+#include "craft.h"
 #include "note.h"
 #include "preconnect.h"
 #include "essence.h"
@@ -4105,6 +4106,9 @@ int it_driver(int nr, int in, int cn) {
         return 1;
     case IDR_ESSENCE:
         essence_driver(in, cn);
+        return 1;
+    case IDR_CRAFT:
+        craft_driver(in, cn);
         return 1;
     case IDR_SKILLORB:
         skillorb_driver(in, cn);

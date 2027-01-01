@@ -335,6 +335,7 @@
 #define IDR_ESSENCE 160 // essence of a demon lord: pays for the force weld (essence.c)
 #define IDR_DUNGEON 162 // random dungeons: shrines, exit and gate (dungeonlive.c)
 #define IDR_SKILLORB 161 // orb of one skill, adds it to an item (skillorb.c)
+#define IDR_CRAFT 163 // hides, demon parts and recipe books (craft.c)
 #define IDR_DOUBLE_DOOR 187 // double door driver (in base.c)
 #define IDR_SALTMINE_ITEM 188 // nomads plain (saltmine) items
 

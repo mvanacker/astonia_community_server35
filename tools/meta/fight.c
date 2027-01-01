@@ -19,13 +19,13 @@
 
 // finals of a fighter, one row each; the order is engine.STATS
 enum { HP, END, MANA, ARMOR, WEAPON, OFFENSE, DEFENSE, SPEED, IMMUNITY, SHIELD, FLASH, FIRE, FREEZE, WARCRY, HEAL,
-       DURATION, MEDITATE, REGEN, STEALTH, PERCEPT, RAGE, WHIRL, CHARGE, BANNER, FIGHT, SURROUND, NSTAT };
+       DURATION, MEDITATE, REGEN, STEALTH, PERCEPT, RAGE, WHIRL, CHARGE, BANNER, STAFF, FIGHT, SURROUND, NSTAT };
 // how a fighter plays; the order is engine.POLICY
 enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_DIST, P_RESERVE, P_FAST, P_SWING, P_HOLD, P_FROST, P_WHIRL, P_CHARGE, P_BANNER, NPOL };
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, R_STAFF, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
 enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, FROST1, FROST2, WHIRLC, CHARGEC, BANNERC, DEAD };
@@ -139,6 +139,9 @@ static void hurt(Fight *g, int i, int dam, int from, int div, int per, int shiel
     c->regen_from = c->fought = g->c[from].fought = g->tick;
 }
 
+// balance.c staff_damage, against players
+static int staffed(const Fight *g, int i, int dam) { return dam + (int)((int64_t)dam * row(&g->c[i])[STAFF] * g->r[R_STAFF] / 10000); }
+
 static int enemy(const Fight *g, int i, int j) { return g->c[i].team != g->c[j].team && g->c[j].act != DEAD; }
 static int cheb(const Char *a, const Char *b) { return imax(iabs(a->x - b->x), iabs(a->y - b->y)); }
 
@@ -166,7 +169,7 @@ static void strikes(Fight *g, int owner, int x, int y, int str, int *near) {
         Char *c = &g->c[j];
         if (!enemy(g, owner, j) || iabs(c->x - x) > g->strike || iabs(c->y - y) > g->strike) continue;
         if (!(g->tick & 3))
-            hurt(g, j, spell_raw(str, immunity(c), g->r[R_FLASHDMG]) * multi / (25 * TICKS), owner, 8, 60, 85);
+            hurt(g, j, staffed(g, owner, spell_raw(str, immunity(c), g->r[R_FLASHDMG])) * multi / (25 * TICKS), owner, 8, 60, 85);
         cnt++;
     }
     *near = cnt;
@@ -178,7 +181,7 @@ static void frost_hit(Fight *g, Shot *s, int j, int percent) {
     int imm = immunity(c), dam = frost_damage(s->str, imm, imin(imin(c->fslow, c->wslow), c->frslow)) * percent / 100, slow;
     if ((slow = frost_slow(s->str, imm, imin(FROST_STACKS, c->fstack + 1))) < 0)
         c->fstack = imin(FROST_STACKS, c->fstack + 1), c->frslow = imin(slow, c->frslow), c->frend = g->tick + FROST_TIME;
-    hurt(g, j, dam, s->owner, 10, 60, 85);
+    hurt(g, j, staffed(g, s->owner, dam), s->owner, 10, 60, 85);
 }
 
 // classfight.c aura_passes, aura_chills: whom the bolt has left, at its end everybody
@@ -235,7 +238,7 @@ static void shots(Fight *g) {
             for (int j = 0; j < g->n; j++) {
                 Char *c = &g->c[j];
                 if (enemy(g, s->owner, j) && iabs(c->x - x) <= 1 && iabs(c->y - y) <= 1)
-                    hurt(g, j, spell_raw(s->str, immunity(c), g->r[R_FIREDMG]), s->owner, 10, 60, 85);
+                    hurt(g, j, staffed(g, s->owner, spell_raw(s->str, immunity(c), g->r[R_FIREDMG])), s->owner, 10, 60, 85);
             }
         }
         g->flying |= s->on;
@@ -587,7 +590,7 @@ static void finish(Fight *g, int i) {
         c->fire_block = now + TICKS;
         for (int j = 0; j < g->n; j++)
             if (enemy(g, i, j) && cheb(c, &g->c[j]) <= 1)
-                hurt(g, j, spell_raw(f[FIRE], immunity(&g->c[j]), r[R_FIREDMG]), i, 10, 50, 80);
+                hurt(g, j, staffed(g, i, spell_raw(f[FIRE], immunity(&g->c[j]), r[R_FIREDMG])), i, 10, 50, 80);
         c->flash_end = 0;
         break;
     case FLASHC:

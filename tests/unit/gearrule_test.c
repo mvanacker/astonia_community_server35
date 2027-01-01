@@ -139,7 +139,7 @@ static void test_unbind(void) {
     expect("bound to another", unbind_check(&in, 8), GEAR_NOT_YOURS);
     expect("mine", unbind_check(&in, ME), GEAR_OK);
     in.needs_class = 8 | 1;
-    unbind_apply(&in);
+    unbind_apply(&in, UNBIND_LOSS_PERCENT);
     expect("+10 becomes +7", gear_plus(&in), 7);
     expect("free", bond_allows(&in, 8) && !(in.flags & IF_BONDACCOUNT), 1);
     expect("not only for arches, still for warriors", in.needs_class, 1);
@@ -149,10 +149,10 @@ static void test_unbind(void) {
     in = gear(RING, 1, V_ATTACK, -1, -1);
     bond_item(&in, ME);
     expect("+1 has nothing to give", unbind_check(&in, ME), GEAR_TOO_WEAK);
-    expect("+2 to +1", unbind_plus(2), 1);
-    expect("+4 to +3", unbind_plus(4), 3);
-    expect("+5 to +3", unbind_plus(5), 3);
-    expect("+20 to +15", unbind_plus(20), 15);
+    expect("+2 to +1", unbind_plus(2, UNBIND_LOSS_PERCENT), 1);
+    expect("+4 to +3", unbind_plus(4, UNBIND_LOSS_PERCENT), 3);
+    expect("+5 to +3", unbind_plus(5, UNBIND_LOSS_PERCENT), 3);
+    expect("+20 to +15", unbind_plus(20, UNBIND_LOSS_PERCENT), 15);
 }
 
 static void test_numbers(void) {
@@ -162,7 +162,7 @@ static void test_numbers(void) {
         expect("a weld costs something", weld_essence(n) >= max(1, weld_essence(n - 1)), 1);
         expect("so does unbinding", unbind_essence(n) >= max(1, unbind_essence(n - 1)), 1);
         // unbinding and enhancing again must not be a way to more
-        expect("unbinding loses", n < 2 || (unbind_plus(n) < n && unbind_plus(n) > 0), 1);
+        expect("unbinding loses", n < 2 || (unbind_plus(n, UNBIND_LOSS_PERCENT) < n && unbind_plus(n, UNBIND_LOSS_PERCENT) > 0), 1);
     }
     expect("+10", weld_essence(10), 5);
     expect("+20", weld_essence(20), 16);

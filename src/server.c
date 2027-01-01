@@ -51,6 +51,7 @@
 #include "econ.h"
 #include "exchange.h"
 #include "hardcore.h"
+#include "craft.h"
 
 unsigned long long rdtsc(void);
 
@@ -229,6 +230,7 @@ int main(int argc, char *args[]) {
     pents_dense = config_data.dense_pents != 0;
     lord_attacks = config_data.lord_attacks != 0;
     hardcore_on = config_data.hardcore != 0;
+    crafts_on = config_data.crafts != 0;
 
     // set character number limit depending on area
     switch (areaID) {

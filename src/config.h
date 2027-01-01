@@ -12,6 +12,7 @@ struct config_data {
     int lord_attacks; // 1: demon lords mark the ground for big attacks (lordattack.h), 0: they only strike
     int mirror_cap; // players per area mirror before the next mirror takes new arrivals
     int class_picks; // 1: characters pick their defining skills (classpick.h), 0: the classes of 3.5
+    int crafts; // 1: the crafts belong to everybody (craftrule.h), 0: 3.5's professions
     int hardcore; // 1: new characters may become hardcore (hardcore.h), 0: nobody is
 };
 extern struct config_data config_data;

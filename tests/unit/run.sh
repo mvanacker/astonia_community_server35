@@ -103,6 +103,13 @@ if ! "$out/armoryrule_test"; then
 fi
 echo "PASS clan armory rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/craftrule_test" tests/unit/craftrule_test.c src/craftrule.c src/potionrule.c
+if ! "$out/craftrule_test"; then
+    echo "FAIL crafts and potions"
+    exit 1
+fi
+echo "PASS crafts and potions"
+
 GEAR="src/gearrule.c src/special_item.c src/bondrule.c"
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearrule_test" tests/unit/gearrule_test.c $GEAR
 if ! "$out/gearrule_test"; then

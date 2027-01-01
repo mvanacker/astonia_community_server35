@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <zlib.h>
 
 #include "server.h"
 #include "client.h"
@@ -49,8 +50,6 @@
 #define FETCH_TRIES 6 // half a second apart
 #define FETCH_TICKS (TICKS / 2)
 #define CONFIRM_TIME 30 // seconds
-
-int crafts_on = 0;
 
 static struct session {
     int cn, serial;
@@ -872,12 +871,12 @@ static int random_recipe(void) {
 }
 
 void craft_drops(int cn, int co) {
-    int animal, demon, in, slot, book;
+    int animal, from_demon, in, slot, book;
 
     if (!crafts_on || !co || !(ch[co].flags & CF_PLAYER) || (ch[cn].flags & CF_PLAYER)) return;
     animal = craft_is_animal(ch[cn].name);
-    demon = (ch[cn].flags & CF_DEMON) && kill_score(cn, co) > 0;
-    if (!animal && !demon) return;
+    from_demon = (ch[cn].flags & CF_DEMON) && kill_score(cn, co) > 0;
+    if (!animal && !from_demon) return;
 
     if (!RANDOM(animal ? CRAFT_BOOK_ANIMAL : CRAFT_BOOK_DEMON)) book = 1;
     else if (!RANDOM(animal ? CRAFT_HIDE : CRAFT_PART)) book = 0;

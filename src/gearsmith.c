@@ -18,6 +18,8 @@
 #include "server.h"
 #include "bond.h"
 #include "client.h"
+#include "craft.h"
+#include "craftrule.h"
 #include "create.h"
 #include "database.h"
 #include "date.h"
@@ -48,6 +50,8 @@ struct offer {
     int keep_serial, donor_serial;
     struct item keep, donor;
     int time;
+    int cost, loss; // essences, and for unbinding the percent he loses
+    int field; // neither: with the help of a master, by command
     int shrine, shrine_serial, shrine_nr; // the item, 0: at the smith
 };
 
@@ -88,11 +92,16 @@ static struct item *item_at(int cn, int slot) {
     return in ? it + in : NULL;
 }
 
+// The smith in Aston has his price, whoever stands beside him.
 static int essence_price(const struct offer *o, int plus) {
     int n = weld_essence(plus);
 
-    return o->shrine ? max(1, n * WELD_SHRINE_PERCENT / 100) : n;
+    if (o->shrine) n = max(1, n * WELD_SHRINE_PERCENT / 100);
+    if ((o->shrine || o->field) && craft_master(o->cn, CRAFT_SMITH)) n = max(1, (n * CRAFT_WELD_PERCENT + 99) / 100);
+    return n;
 }
+
+static int unbind_loss(const struct offer *o) { return o->field ? CRAFT_UNBIND_LOSS : UNBIND_LOSS_PERCENT; }
 
 // how to answer: to the smith by talking, at a shrine with a command
 static const char *how(const struct offer *o, const char *words) {
@@ -100,7 +109,7 @@ static const char *how(const struct offer *o, const char *words) {
     static int which;
     char *p = buf[which = (which + 1) % 4];
 
-    snprintf(p, sizeof(buf[0]), "%s\260c4%s\260c0", o->shrine ? "/" : "", words);
+    snprintf(p, sizeof(buf[0]), "%s\260c4%s\260c0", o->shrine || o->field ? "/" : "", words);
     return p;
 }
 
@@ -171,10 +180,11 @@ static void offer_weld(int cn, struct offer *o, const char *name, char *reply, s
     weld_apply(&result, donor, stat);
     item_requirements(&result);
     remember(o, WELD, stat, keep, donor);
+    o->cost = essence_price(o, gear_plus(donor));
 
     snprintf(reply, size, "Your %s would have %s, for level %d. The other item (%s, %s) is used up for good and the result is bound to your account. It takes %d Demon Essence%s, you have %d. %s to do it.",
              keep->name, stats_text(&result), result.min_level, donor->name, stats_text(donor),
-             essence_price(o, gear_plus(donor)), essence_price(o, gear_plus(donor)) == 1 ? "" : "s", essence_count(cn), how(o, o->shrine ? "weld confirm" : "confirm weld"));
+             o->cost, o->cost == 1 ? "" : "s", essence_count(cn), how(o, o->shrine || o->field ? "weld confirm" : "confirm weld"));
 }
 
 static void offer_unbind(int cn, struct offer *o, char *reply, size_t size) {
@@ -191,13 +201,14 @@ static void offer_unbind(int cn, struct offer *o, char *reply, size_t size) {
         return;
     }
     result = *in;
-    unbind_apply(&result);
+    unbind_apply(&result, unbind_loss(o));
     item_requirements(&result);
     remember(o, UNBIND, 0, in, NULL);
 
-    cost = unbind_essence(gear_highest(in));
+    o->loss = unbind_loss(o);
+    o->cost = cost = unbind_essence(gear_highest(in));
     snprintf(reply, size, "Your %s (%s) would be free to trade again, but only have %s, for level %d. It takes %d Demon Essence%s, you have %d. %s to do it.",
-             in->name, stats_text(in), stats_text(&result), result.min_level, cost, cost == 1 ? "" : "s", essence_count(cn), how(o, "confirm unbind"));
+             in->name, stats_text(in), stats_text(&result), result.min_level, cost, cost == 1 ? "" : "s", essence_count(cn), how(o, o->field ? "unbind confirm" : "confirm unbind"));
 }
 
 #define SHRINE_USERS 4 // in drdata: IDs of those who have used it, as many as a group has
@@ -257,6 +268,12 @@ static void confirm(int cn, struct offer *o, int what, char *reply, size_t size)
         snprintf(reply, size, "%s", gear_text(code));
         return;
     }
+    plus = gear_highest(what == WELD ? donor : keep);
+    cost = what == WELD ? essence_price(o, plus) : unbind_essence(plus);
+    if (cost != o->cost || (what == UNBIND && o->loss != unbind_loss(o))) { // a master came or went
+        snprintf(reply, size, "The price is another one now. Let us start over.");
+        return;
+    }
     if (o->shrine) {
         ppd = set_data(cn, DRD_RANDOMSHRINE_PPD, sizeof(struct shrine_ppd));
         if (!ppd || o->shrine_nr < 0 || o->shrine_nr >= MAXSHRINE || shrine_used(o, ppd, cn)) {
@@ -265,8 +282,6 @@ static void confirm(int cn, struct offer *o, int what, char *reply, size_t size)
         }
     }
 
-    plus = gear_highest(what == WELD ? donor : keep);
-    cost = what == WELD ? essence_price(o, plus) : unbind_essence(plus);
     if (!essence_pay(cn, cost)) {
         snprintf(reply, size, "That takes %d Demon Essence%s, and you have %d.", cost, cost == 1 ? "" : "s", essence_count(cn));
         return;
@@ -289,7 +304,7 @@ static void confirm(int cn, struct offer *o, int what, char *reply, size_t size)
         snprintf(reply, size, "It is done: %s, with %s.", keep->name, stats_text(keep));
         o->shrine = 0;
     } else {
-        unbind_apply(keep);
+        unbind_apply(keep, o->loss);
         changed(cn, in);
         dlog(cn, in, "unbound (%s), %d essences", stats_text(keep), cost);
         tel("unbind", "id=%d lvl=%d plus=%d n=%d", ch[cn].ID, ch[cn].level, plus, cost);
@@ -318,8 +333,8 @@ int gearsmith_hears(int cn, const char *line, char *reply, size_t size) {
     }
     if (strncasecmp(said, "weld", 4) && strcasecmp(said, "unbind") && strcasecmp(said, "confirm weld") && strcasecmp(said, "confirm unbind")) return 0;
 
-    if (o->shrine) { // the shrine is far away
-        o->shrine = 0;
+    if (o->shrine || o->field) { // that is far away
+        o->shrine = o->field = 0;
         o->what = NOTHING;
     }
     if (!strcasecmp(said, "weld")) {
@@ -339,6 +354,7 @@ void gearsmith_shrine(int cn, int in, int nr) {
     char reply[600];
 
     if (!o) return;
+    o->field = 0;
     o->shrine = in;
     o->shrine_serial = it[in].serial;
     o->shrine_nr = nr;
@@ -355,10 +371,13 @@ void gearsmith_command(int cn, const char *args) {
 
     if (!o) return;
     if (!o->shrine || it[o->shrine].serial != o->shrine_serial || !it[o->shrine].x || map_dist(ch[cn].x, ch[cn].y, it[o->shrine].x, it[o->shrine].y) > 3) {
+        if (o->shrine || !o->field) o->what = NOTHING;
         o->shrine = 0;
-        o->what = NOTHING;
-        log_char(cn, LOG_SYSTEM, 0, "Touch a shrine of welding first, deep in the random dungeons. The smith in Aston only needs to be told what to do.");
-        return;
+        if (!(o->field = craft_master(cn, CRAFT_SMITH) != 0)) {
+            o->what = NOTHING;
+            log_char(cn, LOG_SYSTEM, 0, "Touch a shrine of welding first, deep in the random dungeons%s. The smith in Aston only needs to be told what to do.", crafts_on ? ", or stand beside a master smith" : "");
+            return;
+        }
     }
     while (isspace((unsigned char)*args)) args++;
     snprintf(name, sizeof(name), "%s", args);
@@ -370,6 +389,27 @@ void gearsmith_command(int cn, const char *args) {
     } else if (!strcasecmp(name, "confirm")) confirm(cn, o, WELD, reply, sizeof(reply));
     else offer_weld(cn, o, name, reply, sizeof(reply));
     log_char(cn, LOG_SYSTEM, 0, "%s", reply);
+}
+
+// /unbind: with the help of a master enhancer, anywhere. 0: no such command
+int gearsmith_unbind(int cn, const char *args) {
+    struct offer *o = offer_of(cn);
+    char reply[600];
+
+    if (!o || !crafts_on) return 0;
+    while (isspace((unsigned char)*args)) args++;
+    if (o->shrine || !o->field) o->what = NOTHING;
+    o->shrine = 0;
+    if (!(o->field = craft_master(cn, CRAFT_ENHANCER) != 0)) {
+        o->what = NOTHING;
+        log_char(cn, LOG_SYSTEM, 0, "Stand beside a master enhancer first. The smith in Aston can unbind too, at a greater loss.");
+        return 1;
+    }
+    if (!strcasecmp(args, "confirm")) confirm(cn, o, UNBIND, reply, sizeof(reply));
+    else offer_unbind(cn, o, reply, sizeof(reply));
+    log_char(cn, LOG_SYSTEM, 0, "%s", reply);
+
+    return 1;
 }
 
 int gearsmith_orb_shrine(int cn, int depth) { return gearsmith_orb_add(cn, depth, shrine_orb_strength(depth)); }

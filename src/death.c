@@ -7,6 +7,7 @@
 #include "server.h"
 #include "killshare.h"
 #include "lootshare.h"
+#include "craft.h"
 #include "party.h"
 #include "demonkind.h"
 #include "regen.h"
@@ -223,6 +224,7 @@ int kill_char(int cn, int co) {
 
     ch[cn].flags |= CF_DEAD;
 
+    craft_drops(cn, missionlord_looter(cn, co));
     if (ch[cn].flags) lootshare_kill(cn, missionlord_looter(cn, co)); // before the exp, which may lift somebody a level
     if (co && ch[cn].flags) {
         pentstat_kill(cn, co);

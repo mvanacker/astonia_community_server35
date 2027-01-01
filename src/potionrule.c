@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "server.h"
+#include "tool.h"
 #include "error.h"
 #include "log.h"
 #include "potionrule.h"

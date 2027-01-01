@@ -17,6 +17,7 @@
 #include "database.h"
 #include "map.h"
 #include "create.h"
+#include "craft.h"
 #include "drvlib.h"
 #include "killshare.h"
 #include "tool.h"
@@ -262,7 +263,7 @@ void staffer_mine(int in, int cn) {
             player_driver_dig_off(cn);
             return;
         }
-        ch[cn].endurance -= POWERSCALE / 4 - (ch[cn].prof[P_MINER] * POWERSCALE / (4 * 25));
+        ch[cn].endurance -= POWERSCALE / 4 - (craft_miner(cn) * POWERSCALE / (4 * 25));
 
         it[in].drdata[3]++;
         it[in].drdata[5] = 0;

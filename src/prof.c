@@ -6,6 +6,7 @@
 #include "server.h"
 #include "tool.h"
 #include "prof.h"
+#include "craft.h"
 
 struct prof prof[P_MAX] = {
     {"Smith", 5, 25, 5}, // 0
@@ -58,6 +59,7 @@ int get_support_prof(int cn, int p) {
     int co;
 
     if (p < 0 || p >= P_MAX) return 0;
+    if (crafts_on && p <= P_ENHANCER) return craft_prof(cn, p);
 
     if (!(co = ch[cn].supported)) return ch[cn].prof[p];
     if (!(ch[co].flags & CF_PLAYER)) return ch[cn].prof[p];

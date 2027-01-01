@@ -31,6 +31,7 @@
 #include "clan.h"
 #include "club.h"
 #include "container.h"
+#include "craft.h"
 #include "create.h"
 #include "database.h"
 #include "date.h"
@@ -42,6 +43,7 @@
 #include "drvlib.h"
 #include "earrings.h"
 #include "effect.h"
+#include "essence.h"
 #include "exchange.h"
 #include "libload.h"
 #include "log.h"
@@ -51,6 +53,7 @@
 #include "misc_ppd.h"
 #include "notify.h"
 #include "path.h"
+#include "prof.h"
 #define NEED_PLAYER_STRUCT
 #include "player.h"
 #undef NEED_PLAYER_STRUCT
@@ -335,6 +338,13 @@ static void execute(const char *q) {
         col(0, 0, r->data.len ? r->data.data : NULL, r->data.len);
         num(0, 1, r->area), num(0, 2, r->mirror), num(0, 3, r->cID);
         now.rows = 1;
+    } else if (!strncmp(q, "select chars.name from depot", 28)) { // who has it
+        struct depot_row *r;
+
+        number_after(where, "depot.ID=", &ID);
+        if (!(r = depot_row(ID)) || r->cID < 1) return;
+        text(0, 0, "Holder");
+        now.rows = 1;
     } else if (!strncmp(q, "select sID,chr", 14)) { // who logs in is always the first one
         struct char_row *r = work.chars;
 
@@ -471,11 +481,15 @@ int __wrap_argon2id_verify_password(const char *stored, const char *pass, const 
 struct total {
     int item[TAGS];
     int gold;
+    int silver, essences; // metal and what was made of it, essences and what they paid for
 };
 
 static void count_item(struct total *t, const struct item *in) {
     if (!in->flags) return;
     if (in->flags & IF_MONEY) t->gold += in->value;
+    else if (in->driver == IDR_ENHANCE && in->drdata[0] == 1) t->silver += *(unsigned int *)(in->drdata + 1);
+    else if (in->flags & IF_MASTERWORK) t->silver += craft_gear[0].silver;
+    else if (in->driver == IDR_ESSENCE) t->essences += *(int *)in->drdata;
     else if (!strncmp(in->description, "tag ", 4)) t->item[atoi(in->description + 4)]++;
 }
 
@@ -497,6 +511,8 @@ static void count(struct total *t, const struct db *db) {
         if (d->ID && d->data.len) {
             uncompress_string(buf, (unsigned char *)d->data.data, sizeof(buf));
             t->gold += depot->gold;
+            t->essences += depot->craft.changes * CRAFT_CHANGE_ESSENCE;
+            if (craft_knows(&depot->craft, CRAFT_GEAR)) t->gold += CRAFT_LESSON_GEAR * 100; // what the lesson cost
             for (m = 0; m < MAXDEPOT; m++) count_item(t, depot->itm + m);
         }
     }
@@ -1043,6 +1059,59 @@ static void cleared_play(void) {
     step();
 }
 
+static int silver(int units) {
+    int in = create_item("silver");
+
+    it[in].value *= units;
+    *(unsigned int *)(it[in].drdata + 1) = units;
+    return in;
+}
+
+static void carries(int cn, int in) {
+    if (!in || !give_char_item(cn, in)) stop();
+    if (ch[cn].citem) store_citem(cn);
+}
+
+static void online_as(int nr, int cn);
+
+static void craft_start(void) {
+    two_players();
+    crafts_on = 1;
+    carries(A, silver(400));
+    carries(A, silver(300));
+    carries(A, essence_create(25));
+}
+
+// A lesson, two mastery choices (the second for essences) and three helmets
+static void craft_play(void) {
+    char reply[900];
+
+    online_as(1, A);
+    needs(craft_of(A) != NULL, "her account's record is here");
+    needs(craft_teacher(A, P_SMITH, "Anna says: \"learn helmet\"", reply, sizeof(reply)) && craft_knows(craft_of(A), CRAFT_GEAR), "she learns to make helmets");
+    step();
+    craft_command(A, "mastery smith");
+    needs(craft_of(A)->mastery == CRAFT_NONE, "she is asked first");
+    craft_command(A, "mastery smith");
+    needs(craft_of(A)->mastery == CRAFT_SMITH, "she is a smith");
+    craft_command(A, "helmet 1 x2");
+    needs(craft_has(A, MAT_SILVER) == 700 - 240, "two helmets are paid");
+    step();
+    craft_command(A, "mastery enhancer");
+    craft_command(A, "mastery enhancer");
+    needs(craft_of(A)->mastery == CRAFT_ENHANCER && essence_count(A) == 5, "she changed it once");
+    step();
+    craft_command(A, "mastery smith");
+    craft_command(A, "mastery smith");
+    needs(craft_of(A)->mastery == CRAFT_ENHANCER, "and not twice");
+    craft_command(A, "helmet 1");
+    step();
+    player[1] = NULL;
+    ch[A].player = 0;
+    leaves(&A);
+    step();
+}
+
 #define MAY_VANISH 1 // the first item: lies on the ground, or was sold
 #define NO_GOLD 2 // gold is made and destroyed
 
@@ -1072,6 +1141,7 @@ static struct scenario {
     {"clan armory, save refused", armory_start, armory_refused_play, 0},
     {"clan armory, back from before", armory_back_start, armory_back_play, 0},
     {"server shutdown", two_players, shutdown_play, 0},
+    {"crafts", craft_start, craft_play, 0},
 };
 
 // Plays s in a process of its own. Returns its exit code: 0 it got to the end, 9 killed
@@ -1118,6 +1188,10 @@ static int right(struct scenario *s, const struct total *was, char *why, int siz
     }
     if (is.gold != was->gold && !(s->flags & NO_GOLD)) {
         snprintf(why, size, "%d coins became %d", was->gold, is.gold);
+        return 0;
+    }
+    if (is.silver != was->silver || is.essences != was->essences) {
+        snprintf(why, size, "%d silver became %d, %d essences %d", was->silver, is.silver, was->essences, is.essences);
         return 0;
     }
     return 1;
@@ -1359,6 +1433,123 @@ static void old_hands(void) {
     printf("FAIL Hand to Hand comes back as experience: %d\n", status);
 }
 
+// ----- two characters of one account and its crafts -----
+
+static int count_made(int cn) {
+    int n, cnt = 0;
+
+    for (n = 30; n < INVENTORYSIZE; n++) cnt += ch[cn].item[n] && (it[ch[cn].item[n]].flags & IF_MASTERWORK);
+    return cnt;
+}
+
+static void ticks(int cnt) {
+    for (; cnt > 0; cnt--, ticker++) {
+        craft_tick(1);
+        craft_tick(2);
+        tick_login();
+    }
+}
+
+static void craft_account_play(void) {
+    struct depot_ppd *depot;
+    char *const line = "helmet 1";
+    int level, old, used;
+
+    next_tag = 0;
+    crafts_on = 1;
+    two_players();
+    online_as(1, A), online_as(2, B);
+    carries(A, silver(1000)), carries(B, silver(1000));
+    // B is another character of A's account: there is one depot, and A has it
+    ch[B].sID = work.chars[1].sID = ch[A].sID;
+    work.depot[1].ID = 0;
+    bzero(set_data(B, DRD_DEPOT_PPD, sizeof(struct depot_ppd)), sizeof(struct depot_ppd));
+    craft_learn(craft_of(A), CRAFT_GEAR);
+    craft_of(A)->mastery = CRAFT_SMITH;
+    ((struct depot_ppd *)get_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd)))->changes++;
+    save_char(A, 0);
+    tick_login();
+    to_disk();
+
+    // A lends what she knows by standing there, B has nothing to lend
+    if (craft_master(B, CRAFT_SMITH) != A || craft_master(A, CRAFT_SMITH) != A) _exit(1);
+    if (get_support_prof(B, P_SMITH) != CRAFT_PROF || get_support_prof(B, P_ENHANCER)) _exit(2);
+
+    // B wants to make something: the record comes to him, and what he typed happens by itself
+    craft_command(B, line);
+    if (craft_of(B) || count_made(B)) _exit(3);
+    ticks(TICKS * 4);
+    if (!craft_of(B) || count_made(B) != 1 || craft_has(B, MAT_SILVER) != 880) _exit(5);
+    if (craft_of(A) || craft_master(A, CRAFT_ENHANCER) || craft_master(A, CRAFT_SMITH) != B) _exit(6); // now he is the smith
+
+    // he logs out: she has it again with the next thing she wants
+    player[2] = NULL, ch[B].player = 0;
+    leaves(&B);
+    tick_login();
+    craft_command(A, line);
+    ticks(TICKS);
+    if (!craft_of(A) || count_made(A) != 1) _exit(7);
+
+    // the server of the one who has it crashed: free as soon as that area starts again
+    release_depot(ch[A].sID, 1);
+    tick_login();
+    work.depot[0].area = areaID + 7, work.depot[0].mirror = 1, work.depot[0].cID = 77;
+    to_disk();
+    old = craft_has(A, MAT_SILVER);
+    craft_command(A, line);
+    ticks(TICKS * 10);
+    if (craft_of(A) || craft_miner(A) || count_made(A) != 1 || craft_has(A, MAT_SILVER) != old) _exit(8); // she is told who has it, and can ask again
+    work.depot[0].area = work.depot[0].mirror = work.depot[0].cID = -1; // as init_database() does
+    to_disk();
+    craft_command(A, line);
+    ticks(TICKS);
+    if (!craft_of(A) || count_made(A) != 2) _exit(9);
+
+    // points of 3.5 come back as experience, once, and a Miner keeps what he found in the mines
+    ch[A].value[1][V_PROFESSION] = max(1, ch[A].value[1][V_PROFESSION]);
+    for (level = 0; level < 30; level++) {
+        ch[A].exp += raise_cost(V_PROFESSION, ch[A].value[1][V_PROFESSION]);
+        raise_value(A, V_PROFESSION);
+    }
+    old = ch[A].value[1][V_PROFESSION];
+    used = ch[A].exp_used;
+    ch[A].prof[P_MINER] = 15;
+    ch[A].prof[P_TRADER] = 10;
+    ticks(10);
+    if (ch[A].prof[P_MINER] || ch[A].prof[P_TRADER] != 10 || ch[A].value[1][V_PROFESSION] != old - 15 || ch[A].exp_used >= used) _exit(10);
+    if (craft_miner(A) != 15) _exit(11);
+    used = ch[A].exp_used;
+    ticks(10);
+    if (ch[A].exp_used != used || ch[A].value[1][V_PROFESSION] != old - 15) _exit(12);
+
+    // no room, no silver, an unknown recipe: nothing is used up
+    depot = get_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+    old = craft_has(A, MAT_SILVER);
+    craft_command(A, "sword 1");
+    craft_command(A, "helmet 10");
+    craft_command(A, "helmet 11");
+    craft_command(A, "helmet 1 x0");
+    craft_command(A, "helmet 1 x51");
+    craft_command(A, "helmet -1");
+    for (level = 30; level < INVENTORYSIZE; level++)
+        if (!ch[A].item[level]) carries(A, create_item("torch"));
+    craft_command(A, line);
+    if (craft_has(A, MAT_SILVER) != old || count_made(A) != 2 || !depot->loaded) _exit(13);
+    _exit(0);
+}
+
+static void craft_account(void) {
+    int status;
+
+    fflush(stdout);
+    if (!fork()) craft_account_play();
+    wait(&status);
+    checks++;
+    if (!status) return;
+    failures++;
+    printf("FAIL crafts of an account: %d\n", WIFEXITED(status) ? WEXITSTATUS(status) : -status);
+}
+
 // ----- everybody's turn (backup_players) -----
 
 static void online_as(int nr, int cn) {
@@ -1593,6 +1784,7 @@ int main(int argc, char *argv[]) {
     refused();
     old_capes();
     old_hands();
+    craft_account();
     turns();
     lagged();
 

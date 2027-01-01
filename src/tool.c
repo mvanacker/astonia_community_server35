@@ -46,6 +46,7 @@
 #include "statistics.h"
 #include "area.h"
 #include "depot.h"
+#include "balance.h"
 #include "lab.h"
 #include "database.h"
 #include "sector.h"
@@ -738,6 +739,7 @@ char *bignumber(int val) {
 int look_item(int cn, struct item *in, int slot) {
     int n, v, m = 0, r = 0, s, ve, cnt = 0;
     double effectivity;
+    char made[80];
 
     if (!in->name[0]) return 1; // no name means we dont display anything
 
@@ -746,6 +748,7 @@ int look_item(int cn, struct item *in, int slot) {
 
     log_char(cn, LOG_SYSTEM, 0, "\260c5%s:", in->name);
     if (in->description[0]) log_char(cn, LOG_SYSTEM, 0, "%s", in->description);
+    if (craft_signature(in, made, sizeof(made))) log_char(cn, LOG_SYSTEM, 0, "%s It wears half as fast.", made);
     if (in->ID == IID_HARDKILL) log_char(cn, LOG_SYSTEM, 0, "This is a level %d holy weapon.", in->drdata[37]);
 
     if (in->complexity > 0) effectivity = (double)in->quality / in->complexity;
@@ -1834,7 +1837,7 @@ int pulse_target(int cn, int co) {
 
 // What a Pulse of this strength (pulse_strength) takes from co
 int pulse_damage(int cn, int co, int strength) {
-    return pulse_power(ch[cn].value[0][V_PULSE], strength, ch[co].value[0][V_IMMUNITY]);
+    return staff_damage(cn, co, pulse_power(ch[cn].value[0][V_PULSE], strength, ch[co].value[0][V_IMMUNITY]));
 }
 
 void bondtake_item(int in, int cn) {

@@ -1,0 +1,36 @@
+# What the crafts need, see docs/crafts.md. The number of them is in the first 4 bytes.
+craft_hide:
+name="Hide"
+description="1 Hide."
+value=20
+sprite=50125
+flag=IF_TAKE
+flag=IF_USE
+driver=163
+arg="01000000"
+ID=14000003             # Astonia 4, ID 3
+;
+
+craft_part:
+name="Demon Part"
+description="1 Demon Part."
+value=50
+sprite=11169
+flag=IF_TAKE
+flag=IF_USE
+driver=163
+arg="01000000"
+ID=14000004             # Astonia 4, ID 4
+;
+
+craft_book:
+name="Recipe Book"
+description="How to make something."
+value=1000
+sprite=50118
+flag=IF_TAKE
+flag=IF_USE
+driver=163
+arg="00"                # the recipe, craftrule.h
+ID=14000005             # Astonia 4, ID 5
+;

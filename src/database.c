@@ -45,6 +45,7 @@
 #include "club.h"
 #include "badip.h"
 #include "depot.h"
+#include "craft.h"
 #include "container.h"
 #include "note.h"
 #include "argon.h"
@@ -4281,8 +4282,22 @@ void db_update_global(void) {
     update_global_online();
 }
 
+// The character of the account who has its depot now, "" if nobody or if it can't be told
+static void depot_holder(int sID, char *name, int size) {
+    char query[160];
+    MYSQL_RES *result;
+    MYSQL_ROW row;
+
+    name[0] = 0;
+    snprintf(query, sizeof(query), "select chars.name from depot, chars where depot.ID=%d and chars.ID=depot.cID", sID);
+    if (mysql_query_con(&mysql, query) || !(result = mysql_store_result_cnt(&mysql))) return;
+    if ((row = mysql_fetch_row(result)) && row[0]) snprintf(name, size, "%s", row[0]);
+    mysql_free_result_cnt(result);
+}
+
 void db_load_depot_for_char(int cID, int sID) {
     struct depot_ppd *ppd;
+    char holder[40];
     int co;
 
     lock_server();
@@ -4306,6 +4321,8 @@ void db_load_depot_for_char(int cID, int sID) {
         ppd->loaded = 1;
     } else {
         xlog("Could not load depot for %s (sID=%d, this is not an error)", ch[co].name, sID);
+        depot_holder(sID, holder, sizeof(holder));
+        craft_held(co, holder);
     }
 
     unlock_server();

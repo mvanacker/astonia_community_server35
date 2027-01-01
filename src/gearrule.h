@@ -18,7 +18,7 @@ struct item;
 #define WELD_MAX_STATS 3 // on one item
 #define WELD_SHRINE_PERCENT 100 // what a weld at a shrine costs, compared to the smith
 #define WELD_SHRINE_DEPTH 52 // welding shrines from this depth on weld, the ones above enhance an orb
-#define UNBIND_LOSS_PERCENT 25 // of the + of every stat, rounded up
+#define UNBIND_LOSS_PERCENT 25 // of the + of every stat, rounded up; less with a master enhancer (craftrule.h)
 #define UNBIND_PLUS_PER_ESSENCE 5 // one essence per 5 of the +, rounded up
 #define ORB_SHRINE_PER_DEPTH 100 // strength an orb gains per depth of the shrine
 
@@ -33,7 +33,7 @@ int cap_in_lab(int level);
 
 int weld_essence(int plus); // Demon Essences for a weld of items at this +
 int unbind_essence(int plus);
-int unbind_plus(int plus); // what is left of a stat
+int unbind_plus(int plus, int loss); // what is left of a stat
 int shrine_orb_strength(int depth);
 
 // ---- the rules ----
@@ -75,6 +75,6 @@ int orb_check(const struct item *in, int stat, int account);
 void orb_apply(struct item *in, int stat); // binding, name and level come after
 
 int unbind_check(const struct item *in, int account);
-void unbind_apply(struct item *in); // name and level come after
+void unbind_apply(struct item *in, int loss); // name and level come after
 
 #endif

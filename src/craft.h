@@ -14,6 +14,7 @@
 struct craft_record;
 struct depot_ppd;
 struct potion;
+struct potion_sky;
 
 extern int crafts_on; // config: crafts. 0: 3.5's professions
 

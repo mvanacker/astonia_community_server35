@@ -27,6 +27,7 @@ int gearsmith_hears(int cn, const char *line, char *reply, size_t size);
 void gearsmith_shrine(int cn, int in, int nr);
 int gearsmith_shrine_used(int in, int cID); // has character cID welded at this one?
 void gearsmith_command(int cn, const char *args);
+int gearsmith_unbind(int cn, const char *args); // 0: no such command, there are no crafts
 
 // cn used a shrine of enhancement: 1 if it helped an orb
 int gearsmith_orb_shrine(int cn, int depth);
