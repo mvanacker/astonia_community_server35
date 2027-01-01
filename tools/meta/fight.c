@@ -484,8 +484,7 @@ static void heal_slot(Fight *g, Char *c, int *left, int *next, int h, int m, int
     *next += 6;
 }
 
-static void finish(Fight *g, int i) {
-    Char *c = &g->c[i];
+static void recover(Fight *g, Char *c) { // what the action that ends now gives back
     const int32_t *f = row(c), *r = g->r;
     int now = g->tick;
     if (c->act != IDLE && c->act != SHIELDC && c->act != HEALC) {
@@ -499,6 +498,13 @@ static void finish(Fight *g, int i) {
             c->mana = imin(f[MANA] * 1000, c->mana + n * (f[MEDITATE] ? f[MEDITATE] : 7) * 15);
         }
     }
+}
+
+static void finish(Fight *g, int i) {
+    Char *c = &g->c[i];
+    const int32_t *f = row(c), *r = g->r;
+    int now = g->tick;
+    recover(g, c);
     switch (c->act) {
     case IDLE: // act.c act_idle
         if (now > c->regen_from + 4 * TICKS) {

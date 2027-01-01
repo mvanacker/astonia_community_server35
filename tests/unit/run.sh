@@ -365,6 +365,15 @@ else
     echo "SKIP build calculator characters and search: no python3 here, see tests/unit/README.md"
 fi
 
+# tools/meta/group.c (its group fights): sight and Warcry's reach against src/los.c and src/path.c
+$CC -O2 -Wall -Werror -Wno-unused-function -c -o "$out/group.o" tools/meta/group.c
+$CC -O2 -Wall -Wno-pointer-sign -Wno-unused-variable -Isrc -o "$out/group_map_test" tests/unit/group_map_test.c "$out/group.o" src/los.c src/path.c -lm
+if ! "$out/group_map_test"; then
+    echo "FAIL group fight sight: make tools/meta/group.c follow src/los.c and src/path.c"
+    exit 1
+fi
+echo "PASS group fight sight"
+
 # tools/meta/fight.c (the metagame simulator's fights) against tools/builds/combat.py, support.c (parties) against worked examples
 if command -v python3 > /dev/null; then
     if ! CC=$CC python3 tools/meta/meta_test.py; then
@@ -373,6 +382,10 @@ if command -v python3 > /dev/null; then
     fi
     if ! CC=$CC python3 tools/meta/support_test.py; then
         echo "FAIL party simulator: make tools/meta/support.c follow the rule change"
+        exit 1
+    fi
+    if ! CC=$CC python3 tools/meta/group_test.py; then
+        echo "FAIL group fight simulator: make tools/meta/group.c follow the rule change"
         exit 1
     fi
     echo "PASS fight simulator"
