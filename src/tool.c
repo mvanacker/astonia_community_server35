@@ -1343,33 +1343,28 @@ static int enchant_new(char *base, int maxchance) {
     return in;
 }
 
+// A healing, mana or combo potion, bigger with more strength.
+int create_special_potion(int strength) {
+    static char *kind[] = {"healing_potion", "mana_potion", "combo_potion"};
+    char buf[256];
+    int n;
+
+    strength += RANDOM(4);
+    if (strength < 6) n = 1;
+    else if (strength < 9) n = 2;
+    else n = 3;
+
+    snprintf(buf, sizeof(buf), "%s%d", kind[RANDOM(3)], n);
+    return create_item(buf);
+}
+
 // potionprob: 1 (0%), 2(50%), 10(90%), ...
 // maxchance: 10000 (normal), 1000 (no junk), 250 (better), 50 (good), 10 (real good), 1 (absolutely cool)
 int create_special_item(int strength, int potionprob, int maxchance) {
-    int in, n;
     char buf[256];
     int type;
 
-    if (RANDOM(potionprob)) {
-        strength += RANDOM(4);
-        if (strength < 6) n = 1;
-        else if (strength < 9) n = 2;
-        else n = 3;
-
-        switch (RANDOM(3)) {
-        case 0:
-            snprintf(buf, sizeof(buf), "healing_potion%d", n);
-            break;
-        case 1:
-            snprintf(buf, sizeof(buf), "mana_potion%d", n);
-            break;
-        case 2:
-            snprintf(buf, sizeof(buf), "combo_potion%d", n);
-            break;
-        }
-        in = create_item(buf);
-        return in;
-    }
+    if (RANDOM(potionprob)) return create_special_potion(strength);
 
     type = RANDOM(6);
 
