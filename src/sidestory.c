@@ -362,11 +362,17 @@ int give_story(int cn, int co, struct sidestory_ppd *ppd, struct story_npc *me, 
     return 0;
 }
 
+// The weapons of Ruby's collection. He had gloves, too, when there was a skill
+// for bare hands: whoever was talking about them starts again.
+static int ruby_weapon(int skl) {
+    return skl >= V_DAGGER && skl <= V_TWOHAND && skl != V_HAND;
+}
+
 static int find_weapon(int cn, int *pskill, int *plevel) {
     int n, best, skl;
 
     for (best = skl = 0, n = V_DAGGER; n <= V_TWOHAND; n++) {
-        if (ch[cn].value[1][n] > best) {
+        if (ruby_weapon(n) && ch[cn].value[1][n] > best) {
             skl = n;
             best = ch[cn].value[1][n];
         }
@@ -417,13 +423,6 @@ int ruby_create_item(struct ruby_aston_npc *me) {
         name = "Staff";
         desc = "staff";
         break;
-    case V_HAND:
-        sprite = 51616;
-        dam = 0;
-        flags = 0;
-        name = "Gloves";
-        desc = "pair of gloves";
-        break;
     default:
         return 0;
     }
@@ -433,13 +432,11 @@ int ruby_create_item(struct ruby_aston_npc *me) {
 
     it[in].sprite = sprite;
 
-    if (me->skl != V_HAND) { // gloves have no weapon value, the hands in them do
-        it[in].mod_index[0] = V_WEAPON;
-        it[in].mod_value[0] = (10 + (me->level / 10) * 10 + 4 + dam) * WEAPON_POINT;
+    it[in].mod_index[0] = V_WEAPON;
+    it[in].mod_value[0] = (10 + (me->level / 10) * 10 + 4 + dam) * WEAPON_POINT;
 
-        it[in].mod_index[1] = -me->skl;
-        it[in].mod_value[1] = me->level;
-    }
+    it[in].mod_index[1] = -me->skl;
+    it[in].mod_value[1] = me->level;
 
     it[in].flags |= flags | IF_WNRHAND | IF_NOENHANCE;
 
@@ -540,18 +537,17 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
         }
         break;
     case 5:
-        if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) {
+        if (!ruby_weapon(ppd->ruby3.skl)) {
             ppd->ruby3.state = 0;
             break;
         }
-        if (ppd->ruby3.skl == V_HAND) quiet_say(cn, "I guess I have some Gloves somewhere.");
-        else if (ppd->ruby3.skl == V_TWOHAND) quiet_say(cn, "I guess I have some two-handed weapons somewhere.");
+        if (ppd->ruby3.skl == V_TWOHAND) quiet_say(cn, "I guess I have some two-handed weapons somewhere.");
         else quiet_say(cn, "I guess I have some %ss somewhere.", skill[ppd->ruby3.skl].name);
         ppd->ruby3.state++;
         didsay = 1;
         break;
     case 6:
-        if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) {
+        if (!ruby_weapon(ppd->ruby3.skl)) {
             ppd->ruby3.state = 0;
             break;
         }
@@ -560,13 +556,13 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
         didsay = 1;
         break;
     case 7:
-        if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) {
+        if (!ruby_weapon(ppd->ruby3.skl)) {
             ppd->ruby3.state = 0;
             break;
         }
         break;
     case 8:
-        if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) {
+        if (!ruby_weapon(ppd->ruby3.skl)) {
             ppd->ruby3.state = 0;
             break;
         }
@@ -579,7 +575,7 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
         didsay = 1;
         break;
     case 9:
-        if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) {
+        if (!ruby_weapon(ppd->ruby3.skl)) {
             ppd->ruby3.state = 0;
             break;
         }
@@ -589,7 +585,7 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
         }
         break;
     case 10:
-        if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) {
+        if (!ruby_weapon(ppd->ruby3.skl)) {
             ppd->ruby3.state = 0;
             break;
         }
@@ -605,7 +601,7 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
         ppd->ruby3.state++;
         break;
     case 11:
-        if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) {
+        if (!ruby_weapon(ppd->ruby3.skl)) {
             ppd->ruby3.state = 0;
             break;
         }
@@ -640,8 +636,7 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
 
         ppd->ruby3.add = min(val, bitvalue * 20 / 260);
 
-        if (ppd->ruby3.skl == V_HAND) quiet_say(cn, "I have a pair of gloves, with %s+%d and %s+%d. [ \260c4That'd be great!\260c0 / \260c4Uh, no, but thanks anyway.\260c0 ]", skill[ppd->ruby3.mod1].name, ppd->ruby3.add, skill[ppd->ruby3.mod2].name, ppd->ruby3.add);
-        else if (ppd->ruby3.skl == V_TWOHAND) quiet_say(cn, "I have a two-handed sword with %s+%d and %s+%d. [ \260c4That'd be great!\260c0 / \260c4Uh, no, but thanks anyway.\260c0 ]", skill[ppd->ruby3.mod1].name, ppd->ruby3.add, skill[ppd->ruby3.mod2].name, ppd->ruby3.add);
+        if (ppd->ruby3.skl == V_TWOHAND) quiet_say(cn, "I have a two-handed sword with %s+%d and %s+%d. [ \260c4That'd be great!\260c0 / \260c4Uh, no, but thanks anyway.\260c0 ]", skill[ppd->ruby3.mod1].name, ppd->ruby3.add, skill[ppd->ruby3.mod2].name, ppd->ruby3.add);
         else quiet_say(cn, "I have a %s with with %s+%d and %s+%d. [ \260c4That'd be great!\260c0 / \260c4Uh, no, but thanks anyway.\260c0 ]", skill[ppd->ruby3.skl].name, skill[ppd->ruby3.mod1].name, ppd->ruby3.add, skill[ppd->ruby3.mod2].name, ppd->ruby3.add);
         ppd->ruby3.state++;
         didsay = 1;
@@ -656,6 +651,10 @@ int ruby_aston_char(int cn, int co, struct sidestory_ppd *ppd) {
     case 14:
         break;
     case 15:
+        if (!ruby_weapon(ppd->ruby3.skl)) {
+            ppd->ruby3.state = 0;
+            break;
+        }
         quiet_say(cn, "Here you go...");
         in = ruby_create_item(&ppd->ruby3);
         if (!in) {
@@ -706,7 +705,7 @@ void ruby_aston_text(int cn, int co, struct sidestory_ppd *ppd, char *ptr) {
         return;
     }
 
-    if (ppd->ruby3.skl < V_DAGGER || ppd->ruby3.skl > V_TWOHAND) return;
+    if (!ruby_weapon(ppd->ruby3.skl)) return;
 
     if (ppd->ruby3.state == 7 && strcasestr(ptr, "tactics")) {
         ppd->ruby3.mod1 = V_TACTICS;

@@ -67,7 +67,7 @@ static int index_of(const char *s) {
     static const struct {
         char *name;
         int v;
-    } v[] = {{"V_WEAPON", V_WEAPON}, {"V_DEFENSE", V_DEFENSE}, {"V_DAGGER", V_DAGGER}, {"V_HAND", V_HAND}, {"V_STAFF", V_STAFF}, {"V_SWORD", V_SWORD}, {"V_TWOHAND", V_TWOHAND}};
+    } v[] = {{"V_WEAPON", V_WEAPON}, {"V_DEFENSE", V_DEFENSE}, {"V_DAGGER", V_DAGGER}, {"V_STAFF", V_STAFF}, {"V_SWORD", V_SWORD}, {"V_TWOHAND", V_TWOHAND}};
     int n;
 
     for (n = 0; n < (int)ARRAYSIZE(v); n++)
@@ -97,7 +97,6 @@ static struct item template(const char *file, const char *name) {
         else if (inside && !strncmp(word, "sprite=", 7)) in.sprite = atoi(word + 7);
         else if (inside && !strcmp(word, "flag=IF_WNRHAND")) in.flags |= IF_WNRHAND;
         else if (inside && !strcmp(word, "flag=IF_DAGGER")) in.flags |= IF_DAGGER;
-        else if (inside && !strcmp(word, "flag=IF_HAND")) in.flags |= IF_HAND;
         else if (inside && !strcmp(word, "flag=IF_STAFF")) in.flags |= IF_STAFF;
         else if (inside && !strcmp(word, "flag=IF_SWORD")) in.flags |= IF_SWORD;
         else if (inside && !strcmp(word, "flag=IF_TWOHAND")) in.flags |= IF_TWOHAND;
@@ -152,7 +151,7 @@ static void test_tables(void) {
         {"zones/2/below2_generic.itm", "treasure_53", 5, V_DAGGER, 1, 398, -1},
         {"zones/15/swamp.itm", "hardsword", 84, V_SWORD, 70, 0, 0},
         {"zones/16/forest.itm", "holy_dagger", 61, V_DAGGER, 50, 0, 0},
-        {"zones/22/lab5.itm", "lab5_manslayer", 24, V_HAND, 1, 0, 0},
+        {"zones/22/lab5.itm", "lab5_manslayer", 24, V_DAGGER, 1, 0, 0},
         {"zones/22/lab5.itm", "lab5_sword", 34, V_SWORD, 1, 0, 0},
         // not in Astonia 3: worth a sword of their tier
         {"zones/36/Caligar_Weapons.itm", "spear5q1", 48, V_TWOHAND, 40, 444, -9},
@@ -193,9 +192,6 @@ static void test_tables(void) {
         expect(special[n].name, "3.5's is converted", weaponrule_convert(&in), 1);
         same_weapon(special[n].name, &in, special[n].points, special[n].skill, special[n].need);
     }
-
-    in = template("zones/generic/cloth.itm", "gloves");
-    expect("gloves", "weapon value", mod(&in, V_WEAPON), 0);
 }
 
 static void test_convert(void) {
@@ -232,7 +228,7 @@ static void test_convert(void) {
     same_weapon("Ruby's sword", &in, 34, V_SWORD, 20);
     expect("Ruby's sword", "keeps its mod", mod(&in, V_TACTICS), 12);
 
-    // gloves lose their value, the hands have one now
+    // gloves lose their value of 3.5; weaponrule_handless() does the rest
     memset(&in, 0, sizeof(in));
     in.flags = IF_USED | IF_WNRHAND;
     in.sprite = 51617;
@@ -255,8 +251,104 @@ static void test_convert(void) {
     expect("trained fists", "elsewhere", weaponrule_elsewhere(1800, 1), 486);
 
     expect("fists", "untrained", weaponrule_fists(0), 0);
-    expect("fists", "Hand to Hand 81", weaponrule_fists(81), 40 * 20);
+    expect("fists", "81", weaponrule_fists(81), 40 * 20);
     expect("fists", "at most 90", weaponrule_fists(250), 90 * 20);
+}
+
+// ----- Hand to Hand is gone (docs/no-hand-to-hand.md) -----
+
+static struct item gloves(const char *name, const char *description, int level, int sprite) {
+    struct item in;
+
+    memset(&in, 0, sizeof(in));
+    in.flags = IF_USED | IF_TAKE | IF_WNRHAND;
+    in.sprite = sprite;
+    in.min_level = level;
+    strcpy(in.name, name);
+    strcpy(in.description, description);
+    return in;
+}
+
+static void text_is(const char *name, const char *got, const char *want) {
+    checks++;
+    if (!strcmp(got, want)) return;
+    failures++;
+    printf("FAIL %s: '%s', not '%s'\n", name, got, want);
+}
+
+static void test_handless(void) {
+    struct item in, was;
+    char name[60];
+    int level, tier;
+
+    in = gloves("Pair of Gloves", "A pair of gloves.", 0, 51617);
+    expect("plain gloves", "are converted", weaponrule_handless(&in), 1);
+    same_weapon("plain gloves", &in, 7, V_DAGGER, 1);
+    expect("plain gloves", "picture", in.sprite, 10180);
+    expect("plain gloves", "a dagger", (in.flags & IF_WEAPON) == IF_DAGGER, 1);
+    text_is("plain gloves", in.name, "Dagger");
+    text_is("plain gloves", in.description, "A dagger.");
+    expect("plain gloves", "only once", weaponrule_handless(&in), 0);
+
+    // found ones, of every level: the tier never asks for more than the level, and the numbers are those of a dagger made today
+    for (level = 0; level < 130; level++) {
+        in = gloves("Pair of Gloves", "Strong Pair of Gloves of Parry.", level, 51617);
+        in.mod_index[0] = V_PARRY, in.mod_value[0] = 9;
+        in.quality = 900, in.complexity = 800, in.value = 77;
+        was = in;
+        expect("gloves", "are converted", weaponrule_handless(&in), 1);
+        tier = min(10, level / 10 + 1);
+        snprintf(name, sizeof(name), "dagger%dq2", tier);
+        was = template("zones/generic/weapons.itm", name);
+        same_weapon(name, &in, mod(&was, V_WEAPON) / WEAPON_POINT, V_DAGGER, mod(&was, -V_DAGGER));
+        expect(name, "picture", in.sprite, was.sprite);
+        expect(name, "no more than the level", mod(&in, -V_DAGGER) <= max(1, level), 1);
+        expect(name, "keeps the stat", mod(&in, V_PARRY), 9);
+        expect(name, "keeps what it is worth", in.quality == 900 && in.complexity == 800 && in.value == 77 && in.min_level == level, 1);
+        text_is(name, in.description, "Strong Dagger of Parry.");
+    }
+
+    // Ruby's
+    in = gloves("Gloves", "A pair of gloves, bearing the inscription 'Ruby'.", 25, 51616);
+    in.mod_index[2] = V_HAND, in.mod_value[2] = 7;
+    in.mod_index[3] = V_STR, in.mod_value[3] = 7;
+    expect("Ruby's gloves", "are converted", weaponrule_handless(&in), 1);
+    same_weapon("Ruby's gloves", &in, 27, V_DAGGER, 20);
+    expect("Ruby's gloves", "Hand to Hand", mod(&in, V_HAND), 0);
+    expect("Ruby's gloves", "Dagger", mod(&in, V_DAGGER), 7);
+    expect("Ruby's gloves", "Strength", mod(&in, V_STR), 7);
+    text_is("Ruby's gloves", in.name, "Dagger");
+    text_is("Ruby's gloves", in.description, "A dagger, bearing the inscription 'Ruby'.");
+
+    // the stat on other things
+    memset(&in, 0, sizeof(in));
+    in.flags = IF_USED | IF_TAKE | IF_WNRRING | IF_WNLRING;
+    in.mod_index[0] = V_HAND, in.mod_value[0] = 12;
+    strcpy(in.name, "Ring");
+    strcpy(in.description, "Strong Ring of Hand to Hand.");
+    was = in;
+    expect("ring", "is converted", weaponrule_handless(&in), 1);
+    expect("ring", "Attack", mod(&in, V_ATTACK), 12);
+    text_is("ring", in.description, "Strong Ring of Attack.");
+    expect("ring", "only once", weaponrule_handless(&in), 0);
+    in = was;
+    in.mod_index[1] = V_ATTACK, in.mod_value[1] = 5;
+    expect("ring with Attack", "is converted", weaponrule_handless(&in), 1);
+    expect("ring with Attack", "Parry", mod(&in, V_PARRY) == 12 && mod(&in, V_ATTACK) == 5, 1);
+
+    in = template("zones/generic/weapons.itm", "sword3q2");
+    in.mod_index[2] = V_HAND, in.mod_value[2] = 4;
+    expect("sword", "is converted", weaponrule_handless(&in), 1);
+    expect("sword", "Sword", mod(&in, V_SWORD), 4);
+    expect("sword", "stays what it is", in.sprite == template("zones/generic/weapons.itm", "sword3q2").sprite && mod(&in, -V_SWORD) == 20, 1);
+
+    // spells of monsters, and everything without the skill
+    memset(&in, 0, sizeof(in));
+    in.flags = IF_USED;
+    in.mod_index[0] = V_HAND, in.mod_value[0] = 30;
+    expect("equipment spell", "stays", weaponrule_handless(&in), 0);
+    in = was = template("zones/generic/weapons.itm", "twohanded5q3");
+    expect("two-handed sword", "stays", weaponrule_handless(&in) == 0 && !memcmp(&in, &was, sizeof(in)), 1);
 }
 
 static void test_wear(void) {
@@ -289,6 +381,7 @@ static void test_wear(void) {
 int main(void) {
     test_tables();
     test_convert();
+    test_handless();
     test_wear();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);

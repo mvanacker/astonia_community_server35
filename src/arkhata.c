@@ -90,8 +90,6 @@ struct qa qa[] = {
     {{"raise", "agility", NULL}, NULL, V_AGI + 100},
     {{"raise", "strength", NULL}, NULL, V_STR + 100},
     {{"raise", "dagger", NULL}, NULL, V_DAGGER + 100},
-    {{"raise", "hand", NULL}, NULL, V_HAND + 100},
-    {{"raise", "hand", "to", "hand", NULL}, NULL, V_HAND + 100},
     {{"raise", "sword", NULL}, NULL, V_SWORD + 100},
     {{"raise", "staff", NULL}, NULL, V_STAFF + 100},
     {{"raise", "twohanded", NULL}, NULL, V_TWOHAND + 100},

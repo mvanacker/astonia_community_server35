@@ -313,7 +313,7 @@ static void test_values(void) {
     reset();
     for (n = 0; n < 4000; n++) {
         ch[ME].level = l = rnd(1, 120);
-        f = skill_in(ME, V_HAND, 1, 250); // no weapon in hand: Hand to Hand
+        f = skill_in(ME, V_HAND, 1, 250); // no weapon in hand: what a monster has
         a = skill_in(ME, V_ATTACK, rnd(0, 1), 250);
         p = skill_in(ME, V_PARRY, rnd(0, 1), 250);
         s = skill_in(ME, V_SURROUND, rnd(0, 1), 250);
@@ -335,7 +335,7 @@ static void test_values(void) {
         ch[ME].value[1][V_AGI] = rnd(1, 200);
         ch[ME].value[1][V_SPEEDSKILL] = rnd(0, 120);
         __real_update_char(ME);
-        printf("weapon_value %d %d = %d\n", ch[ME].value[1][V_WEAPON], ch[ME].value[0][V_STR], ch[ME].value[0][V_WEAPON]);
+        printf("weapon_value %d %d = %d\n", ch[ME].value[1][V_WEAPON], ch[ME].value[0][V_STR], ch[ME].value[0][V_WEAPON] - fist_weapon_value(ME)); // she holds nothing
         printf("speed_total %d %d %d = %d\n", ch[ME].value[0][V_AGI], ch[ME].value[0][V_STR], ch[ME].value[0][V_SPEEDSKILL],
                ch[ME].value[0][V_SPEED]);
     }
@@ -402,6 +402,7 @@ static void test_melee(void) {
 
     reset(); // surround: three neighbours, no position bonus, the surround value
     ch[ME].value[0][V_HAND] = 60;
+    ch[ME].value[1][V_HAND] = 1;
     ch[ME].value[1][V_SURROUND] = 1;
     ch[ME].value[0][V_SURROUND] = 400;
     ch[ME].value[0][V_WEAPON] = 100;

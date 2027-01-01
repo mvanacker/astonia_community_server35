@@ -23,7 +23,6 @@ struct special_item special_item[] = {
     {"Endurance", {V_ENDURANCE, -1, -1}, SP_MANY, 0, 0},
 
     {"Dagger", {V_DAGGER, -1, -1}, SP_SOME, IF_DAGGER, 0},
-    {"Hand to Hand", {V_HAND, -1, -1}, SP_SOME, 0, 0},
     {"Staff", {V_STAFF, -1, -1}, SP_SOME, IF_STAFF, 0},
     {"Sword", {V_SWORD, -1, -1}, SP_SOME, IF_SWORD, 0},
     {"Two-Handed", {V_TWOHAND, -1, -1}, SP_SOME, IF_TWOHAND, 0},
