@@ -17,6 +17,8 @@
 
 struct mission;
 
+extern int lord_attacks; // 0: he marks no ground and only strikes. Config lord_attacks, env AS35_LORD_ATTACKS, /lords
+
 void missionlord_owe(int cn, const struct mission *m); // cn has finished this mission in the pentagrams
 void missionlord_again(int cn, int level); // cn has slain a demon of this level there
 void missionlord_won(int cn); // player cn is about to die or to need a save

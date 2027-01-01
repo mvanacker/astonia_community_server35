@@ -18,6 +18,7 @@ struct config_data config_data = {
     .svrkey = "4242",
     .min_client_version = 3,
     .dense_pents = 1,
+    .lord_attacks = 1,
     .mirror_cap = 200};
 
 void config_set_name(char *name, char *value) {
@@ -51,6 +52,10 @@ void config_set_name(char *name, char *value) {
     }
     if (!strcmp(name, "dense_pents")) {
         config_data.dense_pents = atoi(value);
+        return;
+    }
+    if (!strcmp(name, "lord_attacks")) {
+        config_data.lord_attacks = atoi(value);
         return;
     }
     if (!strcmp(name, "mirror_cap")) {
@@ -152,6 +157,7 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_SVRKEY"))) config_data.svrkey = tmp;
     if ((tmp = getenv("AS35_MIN_CLIENT_VERSION"))) config_data.min_client_version = atoi(tmp);
     if ((tmp = getenv("AS35_DENSE_PENTS"))) config_data.dense_pents = atoi(tmp);
+    if ((tmp = getenv("AS35_LORD_ATTACKS"))) config_data.lord_attacks = atoi(tmp);
     if ((tmp = getenv("AS35_MIRROR_CAP"))) config_data.mirror_cap = atoi(tmp);
     if ((tmp = getenv("AS35_CLASS_PICKS"))) config_data.class_picks = atoi(tmp);
 }
