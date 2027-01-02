@@ -469,21 +469,22 @@ static void condition(void) {
     char text[40];
 
     begin("condition");
-    in = ch[me[0].cn].item[30 + 1];
+    in = ch[me[0].cn].item[36];
+    check(in, "he has something there");
     it[in].quality = 1100;
     it[in].complexity = 1000;
     nolimit_on = 0;
     opens(0, 1);
-    offers(0, 31, 1);
+    offers(0, 36, 1);
     ticks(1);
     check(!strcmp(me[1].side[1].note[0], "Magic strength 1100 of 1000") && !strength_text(text, sizeof(text), it + in), "with the limits of 3.5 the strength");
-    offers(0, 31, 0);
+    offers(0, 36, 0);
     nolimit_on = 1;
-    offers(0, 31, 1);
+    offers(0, 36, 1);
     ticks(1);
     check(strength_text(text, sizeof(text), it + in) && !strncmp(text, "Condition: ", 11), "without them its condition");
     check(!strcmp(me[1].side[1].note[0], text) && !strcmp(me[0].side[0].note[0], text), "which both see");
-    offers(0, 31, 0);
+    offers(0, 36, 0);
     nolimit_on = old;
     it[in].quality = it[in].complexity = 0;
 }
