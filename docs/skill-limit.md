@@ -147,7 +147,14 @@ Duels between the best builds found, best gear, alone, `SKILL_LIMIT=120 python t
 
 So with the limit of 120 Immunity as second skill does its work, and **nothing has to be corrected**. Fire ends at 324 while Immunity goes on to 331 by 105. Fireballs a fighter of his own level takes from a fire mage, attack and parry first or attack and Immunity first: 8 / 8 at 50, 9 / 14 at 76, 10 / 24 at 84, 12 / 49 at 100, 14 / 57 at 118. In 3.5 attack and Immunity takes 40 at 76 already. Somebody whose limit is lifted brings the old question back.
 
-@WINS@
+**Everybody against everybody:**
+
+- **76**: mages with Lightning, Immunity and Magic Shield (56 to 85% of what was found) and fighters with attack, Immunity and parry (15 to 44%). Seyan'Du with attack and Immunity are close behind, 48 to 49% against the mixes. Two searches, neither settled, and 51 to 98% of the fights run out of time.
+- **100**: three searches. Two found half warriors, half the same mages. The third settled on one warrior, two-handed with attack, parry and Immunity all at 331, who beats the other two mixes 81 and 86%; the best mage found against him wins 22%.
+- **118**: the same warrior, 88% against the other search's mix, the best mage against him 32%.
+- **A mage with Fire alone** is in no mix, as in 3.5. He loses to the fighters above and, from 100 on, 87 to 94% to that warrior. With Fire as second attack spell beside Lightning he wins 42 to 45% at 100.
+
+So fighters who bring everything to the limit are ahead from about 100 on, in the open, one against one, without potions. In 3.5 it was even above 92. Whether that is a fault of the limit, of the search (mages need more skill to play) or none at all in groups should be seen in play first; raising the limit moves it the other way (without one, 99% of what was found at 100 was mages, and every fight ran out of time).
 
 ## Pentagrams, and hours to 100
 
