@@ -261,7 +261,8 @@ int killshare_most(int victim, int killer) {
     return best;
 }
 
-// Whose governor's mission the kill counts for: always one player, so a
+// Whose governor's mission the kill counts for outside dense pents (there:
+// killshare_fighters()): always one player, so a
 // party finishes no more missions than its kills are worth. If the one who
 // did most of the damage is in a party, its members who get exp for the kill
 // and whose mission wants it take turns; the one whose last turn is longest

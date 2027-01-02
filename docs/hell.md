@@ -143,7 +143,7 @@ From the model (`tools/builds/hell.py`): dense pentagrams, missions running, 4 h
 - **The last section alone** is for the best gear of level 118, and for a mage in ordinary gear. Two warriors of 118 in ordinary gear do it, or two of any class of 110 in the best.
 - **Groups**: two in ordinary gear hold the first section at level 100 in every class, three of them as warriors or mages six sections.
 - **Exp**: most of it comes from missions, which pay by army rank (docs/missions.md; here everybody has the rank that goes with his level). The first section pays at level 100 what the last of the ice pays, the best section at 110 a tenth (warrior) to a fifth (mage) more. Who is drawn here comes for the Hell Stones, the bosses and the lord as well.
-- **In a group each earns less**, as a demon counts for one member's mission only (docs/groups.md). That holds in all pentagrams. Demons more than 10 levels above somebody are no mission, so from there on a section pays a fraction.
+- **In a group** pentagrams call more demons, and they count for the missions of all who fight (docs/groups.md, docs/pentagram_quest.md). Demons more than 10 levels above somebody are no mission, so from there on a section pays a fraction.
 - **Blows**: 5 to 9 swings a demon for a warrior or Seyan'Du who holds out alone, 4 to 5 at the end of the ice. The two blows of the lower pentagrams end before Hell, as decided.
 - **Mages earn about a half more than warriors**, in the ice as well as here. Without the limit their Fire grows faster than the demons' Immunity everywhere, which is a question for the whole game, not for Hell.
 

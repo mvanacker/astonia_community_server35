@@ -21,7 +21,7 @@ Instead of demons he can dig for silver in the Mine (say "silver"). So many unit
 
 Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) count in the rules, ranks 25 to 46 (97,336 points) are titles. All names stand in one table, `rankname` in `src/mission.c`.
 
-A demon counts for one mission only: that of the player who did most of the damage, or in his party that of the member whose turn it is (`docs/groups.md`).
+A demon counts for the player who did most of the damage. In dense pents a group of demons counts for every member of his party who fights, each with (100 + 25 a further member) / members of a demon, in 3.5's pents for the member whose turn it is (`docs/groups.md`).
 
 ## The demon lord
 When a player has slain the last demon of a governor's mission, the ground trembles, and five seconds later a demon lord comes to him: Earth, Fire, Ice or Hell, after the area. The mission itself is solved and paid as before; the lord is a fight on top. All numbers are in `src/mission.h` (`LORD_*`), the attacks in `src/lordattack.h`, the rest in `src/missionlord.c`.
@@ -92,7 +92,7 @@ A group drops as much as one demon did (its first carries it), and counts once f
 They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. `tests/unit/pents_test.c` plays groups that have to go round a fence, round a corner, through a shut door and through a gap. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 2,016, 1,856 and, in Hell, 1,024 characters. 2,048 is the most the server and the client can count, and Earth would need nearly all of it, so pentagrams nobody touches stop filling up while fewer than 256 characters are free: in Earth about one in ten stands empty until it is touched.
 
 ### More demons for a party
-A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each gets 63, 50, 44, 40 or 38% of it in a party of 2 to 6, and a group counts for one member's mission. Alone everybody earned more. So a pentagram calls more demons for a party. The demons themselves never change: same blows to kill, same Immunity, same exp. All numbers are in `src/demonkind.h` (`PARTY_MORE` and what follows it).
+A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each gets 63, 50, 44, 40 or 38% of it in a party of 2 to 6, and as much of a group counts for his mission. Alone everybody earned more. So a pentagram calls more demons for a party. The demons themselves never change: same blows to kill, same Immunity, same exp. All numbers are in `src/demonkind.h` (`PARTY_MORE` and what follows it).
 
 | Members who fight | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|
@@ -103,7 +103,7 @@ A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each ge
 - **Who counts**: members of the toucher's party who are near (`killshare_place_near()`: 8 tiles, or 20 in sight), have struck, cast at an enemy or healed a member within the last 30 seconds (`PARTY_FIGHT_SECONDS`), and would get exp for these demons. They are counted again for every group that is still to come.
 - **Strangers**: no demons are added while a player who isn't in the party is within 13 tiles of the pentagram, as far as a demon there could notice him. So nobody can be buried in demons by others. The party reads why once. Gods who are invisible don't count.
 - **When members leave**: the demons who are there stay. Once no player at all has been within 20 tiles for 30 seconds the added groups go, and whoever comes next finds the usual one.
-- **Missions, loot**: each added group is a group like any other: it counts once for a mission (members take turns), and its first demon carries loot. Drops of dense pents go by the same 25% a member as the exp, not by the higher percentages of docs/looting.md.
+- **Missions, loot**: each added group is a group like any other: it counts for the missions of all who fight (`docs/groups.md`), and its first demon carries loot. Drops of dense pents go by the same 25% a member as the exp, not by the higher percentages of docs/looting.md.
 - **Room**: added groups come only while 128 characters are free, the usual ones while 64 are. The 256 left free by untouched pentagrams are for them (`MORE_IDLE`).
 - **The switch**: `party_pents=0` in a config file or `AS35_PARTY_PENTS=0` for the whole server, or a god says `/pents party 0` and `/pents party 1` for one area until it restarts.
 
