@@ -2011,8 +2011,8 @@ def party_missions():
 def party_pents():
     """More demons for a party (src/demonkind.h, src/pents.c): Fighttest and
     Healtest touch a pentagram that calls three small demons, and it calls two
-    more groups for them, unless a stranger is near, they haven't fought for
-    30 seconds or it is switched off. The numbers are in
+    more groups for them at once, unless they haven't
+    fought for 30 seconds or it is switched off. The numbers are in
     tests/unit/pents_test.c and tools/builds/partymore.py."""
     god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
     for c in clients:
@@ -2063,11 +2063,11 @@ def party_pents():
 
     def called(more):
         """How many demons stand there once Fighttest has touched it."""
-        before = set(demons_at(a, x, y, 40, 20))  # whoever sees the stranger comes running: none of the pentagram's
+        before = set(demons_at(a, x, y, 40, 20))  # who stood there already
         group = set(call_group(a, x, y, 1, 20, 3, until))
         here = lambda: set(demons_at(a, x, y, 5, 20))
         if more:
-            until(lambda: len(here()) >= 3 + more, 10)  # those that don't come at once come after 2 to 7 seconds
+            until(lambda: len(here()) >= 3 + more, 5)
             return len(here())
         until(lambda: False, 1)  # most of a party's come at once
         return len(group | (here() - before))
@@ -2084,14 +2084,7 @@ def party_pents():
     a.text.clear()
     a.say("/pents party 1")
     check(until(lambda: heard(a, "call more demons for parties")), "/pents party 1 again")
-    invisible(god, False)
-    go(god, (spot[0] - 4, spot[1]), 4)
     arrive()
-    a.text.clear()
-    n = called(0)
-    check(3 <= n <= 5 and until(lambda: heard(a, "Somebody who isn't in your party is near"), 3), "and one with a stranger beside them (%d demons)" % n)
-    invisible(god, True)
-    go(god, (126, 179), 1)
     until(lambda: False, 31)
     n = called(0)
     check(3 <= n <= 5, "one for a party that hasn't fought for half a minute (%d demons)" % n)
