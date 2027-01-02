@@ -22,14 +22,14 @@ LINES = {
                 'ticker - lastsolve > TICKS * 60 || !RANDOM(10)', 'if (!RANDOM(50)) {', 'if (pents_dense_here()) {', 'group = chosen ? chosen : demonkind_pick(RANDOM(100));', 'nr = level * 2 + RANDOM(2);', '"penter%d", nr'],
     'mission.h': ['#define MISSION_LENGTHS {50, 100, 200, 400}', f'#define MISSION_BELOW {e.MISSION_BELOW} ', f'#define MISSION_ABOVE {e.MISSION_ABOVE} ',
                   f'#define MISSION_MIN_LEVEL {e.MISSION_MIN} ', f'#define MISSION_MAX_LEVEL {e.MISSION_MAX} ', '#define MISSION_EXP_PERCENT 100 ',
-                  f'#define MISSION_EXP_WORTH{c.NO_LIMIT_FILE.upper()} {e.MISSION_EXP_WORTH} ', f'#define MISSION_POINTS_MIN {e.MISSION_POINTS_MIN} ', f'#define MISSION_POINTS_DIV {e.MISSION_POINTS_DIV} ', f'#define ARMY_RANKS {e.RANKS} ', f'#define ARMY_RANK_RULES {e.RANK_RULES} ',
+                  f'#define MISSION_EXP_WORTH{c.NO_LIMIT_FILE.upper()} {e.MISSION_EXP_WORTH} ', f'#define MISSION_POINTS_MIN {e.MISSION_POINTS_MIN} ', f'#define MISSION_POINTS_DIV {e.MISSION_POINTS_DIV} ', f'#define ARMY_RANKS {e.RANKS} ',
                   f'#define LORD_HEALTH {e.LORD_HEALTH} ', f'#define LORD_HEALTH_DENSE {e.LORD_HEALTH_DENSE} ', f'#define LORD_EXP_DENSE {e.LORD_EXP_DENSE} ', f'#define LORD_SHARE {e.LORD_SHARE} ', f'#define LORD_SHARE_100 {e.LORD_SHARE_100} ',
                   f'#define LORD_SHARE_LEVEL {e.LORD_SHARE_LEVEL} ', f'#define LORD_POWER {round(e.LORD_POWER * 100)} ',
                   f'#define LORD_BREATH_HP {e.LORD_BREATH_HP} ', f'#define LORD_BREATH_MANA {e.LORD_BREATH_MANA} ',
                   '#define LORD_RAIN_BASE 4 ', '#define LORD_RAIN_LEVEL 4 '],
     'lordattack.h': [f'#define LORD_WINDUP {round(e.LORD_WINDUP * e.TICKS)} '],
     'missionlord.c': [f'#define LORD_PAUSE (TICKS * {round(e.LORD_PAUSE)}) '],
-    'mission.c': ['fits = demon * 20 - 100;', 'n = rank + 500;', 'int points = demon / MISSION_POINTS_DIV;', 'm->done < m->count && demon == m->level;', '(rank + 1) * (rank + 1) * (rank + 1) <= points'],
+    'mission.c': ['n = rank_hundredths(have) + 500;', 'int points = demon / MISSION_POINTS_DIV;', 'm->done < m->count && demon == m->level;', '(rank + 1) * (rank + 1) * (rank + 1) <= points'],
     'death.c': ['if (cclev && cclev <= cnlev + 10) return cnlev;', 'if (!mission_kill(&ppd->mis, ch[co].level)) return;'],
     'mine.c': [f'if (!RANDOM({minerate.SILVER_ONE_IN})) {{', f'if (!RANDOM({minerate.MINER_ONE_IN})) {{', 'amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];',
                f'if (it[in].drdata[3] == {minerate.DIGS}) {{', 'ch[cn].endurance -= POWERSCALE / 4'],
@@ -112,7 +112,7 @@ check([e.mission_demon(50, p) for p in (17, 18, 27, 28)] == [40, 42, 60, None], 
 check(e.mission_demon(112, 48) == 102 and e.mission_demon(120, 48) is None and [e.mission_demon(120, p) for p in (52, 56)] == [110, 118] and e.mission_demon(140, 56) == 118, 'above the last demons only those of level 118')
 c = e.simulate('mage', stats, 50, 18, 'normal', 4.0, 'linear')
 check(c['exp_mission'] > a['exp_mission'] and abs(c['points'] - c['exp_mission'] / e.mission_exp(42, e.normal_rank(50)) * 0.14) < 1e-6, 'missions now: no limit, points per demon')
-check([round(e.mission_exp(d, r)) for d, r in ((50, 0), (50, 9), (30, 20), (100, 19))] == ([50, 384, 100, 3318] if e.MISSION_EXP_WORTH == 16 else [50, 312, 81, 2696]), 'exp per demon by rank')
+check([round(e.mission_exp(d, r)) for d, r in ((50, 0), (50, 9), (30, 20), (100, 19))] == ([50, 384, 3906, 3318] if e.MISSION_EXP_WORTH == 16 else [50, 312, 3174, 2696]), 'exp per demon by rank')
 low = e.simulate('mage', stats, 50, 18, 'normal', 4.0, 'linear', rank=0)
 check(low['points'] == c['points'] and round(low['exp_mission'] / low['points'] * 0.14) == 42, 'the lowest rank gets the level of the demon, and as many points')
 check(e.simulate('mage', stats, 50, 10, 'normal', 1.0, 'linear')['exp_mission'] == 0, 'no mission for demons far below')
