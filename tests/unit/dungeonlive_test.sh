@@ -18,7 +18,7 @@ ld -m elf_i386 -r --force-group-allocation -o "$out/all.o" "$out/test.o" .dllobj
 # and the gatekeeper's for the one thing he has to forget
 ld -m elf_i386 -r --force-group-allocation -o "$out/gatekeeper.o" .dllobj/gatekeeper.o
 objcopy --keep-global-symbol=turn_seyan "$out/gatekeeper.o"
-wraps="char_driver item_driver ext_send party_members party_id party_near exchange_bury exchange_grave save_char log_player lord_pattern"
+wraps="char_driver item_driver ext_send party_members party_id party_near exchange_bury exchange_grave save_char log_player lord_pattern intent_check intent_send_marks"
 keep="--keep-global-symbol=main"
 wrapped=""
 for name in $wraps; do

@@ -36,7 +36,6 @@
 
 int walk_or_use_driver(int cn, int dir) {
     if (do_walk(cn, dir)) return 1;
-    if (error == ERR_CANNOT_ESCAPE) return 0;
 
     if (do_use(cn, dir, 0)) return 1;
 
