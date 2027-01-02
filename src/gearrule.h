@@ -60,6 +60,7 @@ enum {
     GEAR_NOT_BOUND,
     GEAR_TOO_WEAK,
     GEAR_TOO_STRONG, // enhanced before all its stats were there
+    GEAR_GIFT, // can't be unbound or lent
 };
 const char *gear_text(int code); // tells the player why not
 

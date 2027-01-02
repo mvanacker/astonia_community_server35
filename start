@@ -59,7 +59,8 @@ sleep 0.2
 sleep 0.2
 ./server35 -a 26 -d # Below Aston 2
 sleep 0.2
-#27 empty
+./server35 -a 27 -d # Hell Pents
+sleep 0.2
 ./server35 -a 28 -d # Brannington Forest + Robbers
 sleep 0.2
 ./server35 -a 29 -d # Brannington

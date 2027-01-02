@@ -12,11 +12,17 @@
 const int mission_length[MISSION_LENGTH_CNT] = MISSION_LENGTHS;
 const int mission_silver[MISSION_DEPTHS] = MISSION_SILVER;
 
+int hell_open = 0;
+
+static int last_level(void) {
+    return hell_open ? MISSION_MAX_LEVEL : MISSION_MAX_ICE;
+}
+
 int mission_low(int level) {
     int low = level - MISSION_BELOW;
 
     if (low < MISSION_MIN_LEVEL) return MISSION_MIN_LEVEL;
-    if (low > MISSION_MAX_LEVEL) return MISSION_MAX_LEVEL;
+    if (low > last_level()) return last_level();
     return low;
 }
 
@@ -24,7 +30,7 @@ int mission_high(int level) {
     int high = level + MISSION_ABOVE;
 
     if (high < MISSION_MIN_LEVEL) return MISSION_MIN_LEVEL;
-    if (high > MISSION_MAX_LEVEL) return MISSION_MAX_LEVEL;
+    if (high > last_level()) return last_level();
     return high;
 }
 

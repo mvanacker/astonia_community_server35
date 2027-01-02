@@ -19,4 +19,13 @@ void bond_item(struct item *in, unsigned int account);
 // before save version 4.
 void bond_clear(struct item *in);
 
+// Gifts for new characters (starter.h) have IF_GIFT, and so has whatever one of
+// them was welded into. It stays bound for good, can't be lent, and nobody pays
+// for it. Whoever works on gear sets value anew, so ask here what it is worth.
+int item_price(const struct item *in);
+
+// Somebody put something of his own into it: no later gift replaces it. Does
+// nothing to anything else.
+void gift_worked_on(struct item *in);
+
 #endif

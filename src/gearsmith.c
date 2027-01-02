@@ -182,8 +182,8 @@ static void offer_weld(int cn, struct offer *o, const char *name, char *reply, s
     remember(o, WELD, stat, keep, donor);
     o->cost = essence_price(o, gear_plus(donor));
 
-    snprintf(reply, size, "Your %s would have %s, for level %d. The other item (%s, %s) is used up for good and the result is bound to your account. It takes %d Demon Essence%s, you have %d. %s to do it.",
-             keep->name, stats_text(&result), result.min_level, donor->name, stats_text(donor),
+    snprintf(reply, size, "Your %s would have %s, for level %d. The other item (%s, %s) is used up for good and the result is bound to your account%s. It takes %d Demon Essence%s, you have %d. %s to do it.",
+             keep->name, stats_text(&result), result.min_level, donor->name, stats_text(donor), (result.flags & IF_GIFT) ? " and, with a gift of Ishtar in it, can never be unbound, lent or sold" : "",
              o->cost, o->cost == 1 ? "" : "s", essence_count(cn), how(o, o->shrine || o->field ? "weld confirm" : "confirm weld"));
 }
 

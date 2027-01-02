@@ -20,6 +20,7 @@ struct config_data config_data = {
     .new_dungeons = 1,
     .dense_pents = 1,
     .lord_attacks = 1,
+    .hell_pents = 0,
     .mirror_cap = 200};
 
 void config_set_name(char *name, char *value) {
@@ -61,6 +62,10 @@ void config_set_name(char *name, char *value) {
     }
     if (!strcmp(name, "lord_attacks")) {
         config_data.lord_attacks = atoi(value);
+        return;
+    }
+    if (!strcmp(name, "hell_pents")) {
+        config_data.hell_pents = atoi(value);
         return;
     }
     if (!strcmp(name, "mirror_cap")) {
@@ -172,6 +177,7 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_NEW_DUNGEONS"))) config_data.new_dungeons = atoi(tmp);
     if ((tmp = getenv("AS35_DENSE_PENTS"))) config_data.dense_pents = atoi(tmp);
     if ((tmp = getenv("AS35_LORD_ATTACKS"))) config_data.lord_attacks = atoi(tmp);
+    if ((tmp = getenv("AS35_HELL_PENTS"))) config_data.hell_pents = atoi(tmp);
     if ((tmp = getenv("AS35_MIRROR_CAP"))) config_data.mirror_cap = atoi(tmp);
     if ((tmp = getenv("AS35_CLASS_PICKS"))) config_data.class_picks = atoi(tmp);
     if ((tmp = getenv("AS35_CRAFTS"))) config_data.crafts = atoi(tmp);

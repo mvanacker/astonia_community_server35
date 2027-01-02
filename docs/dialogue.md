@@ -54,7 +54,7 @@ States are those of the giver. "Hand in" lists the states in which the driver ta
 | 8 The Recipe for Happiness | Guiwynn | 6-7 | 8 | 6-8: recipe | quest 7 | 900 exp, 5G |
 | 9 Knightly Troubles | Logain | 0-4 | 5 | 0-5: note | quest 8 | 1200 exp, 5.50G, key |
 | 17 The Unwanted Tenants | Reskin | 4-6 (0-3 ingredients) | 7 | 7, guild master killed: just talk | quest 9, Terion's story | 1250 exp, a recipe |
-| 10 Loisan's House | Seymour | 0-8 | 9 | 9: skull | | 850 exp, army rank |
+| 10 Loisan's House | Seymour 0-8, or Logain from level 8 opens it and sends them to him | 0-8 | 9 | 9: skull | | 850 exp, army rank |
 | 11 The Silver Skull | Seymour | 10 | 11 | 11: silver skull | quest 10 | 1000 exp, army points |
 | 12 Find Loisan | Seymour | 12-14 | 15 | 15: note | quest 11 | 1500 exp, army points |
 | 13 Jeepers Creepers | Kelly | 2-4 (0-1 greeting) | 5 | 0-5: head | quest 12 | 1850 exp, army points |

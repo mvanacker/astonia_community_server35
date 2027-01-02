@@ -376,6 +376,7 @@
 #define IDR_FLASHY 1021
 #define IDR_FROSTBOLT 1022 // Frostbolt: slowed a little (classfight.c)
 #define IDR_CLASSHEAL 1023 // the Heal of the class skills, beside a potion (classfight.c)
+#define IDR_STRENGTH 1030 // a monster's skills beyond its raised ones, not limited to half of them (zones/27/hell_strength.itm)
 
 #define IDR_ISSPELL(a) ((a) >= 1000 && (a) < 2000)
 #define IDR_DONTSAVE(a) ((a) == IDR_CURSE || (a) == IDR_MELTINGKEY || (a) == IDR_BACKTOFIRE || (a) == IDR_PALACEBOMB || (a) == IDR_PALACECAP || (a) == IDR_FLASHY || (a) == IDR_FIRE || (a) == IDR_FROSTBOLT)

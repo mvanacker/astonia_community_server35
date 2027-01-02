@@ -151,6 +151,27 @@ if ! "$out/hardcore_test"; then
 fi
 echo "PASS hardcore rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/hints_test" tests/unit/hints_test.c src/hints.c src/macro.c
+if ! "$out/hints_test"; then
+    echo "FAIL hints for newcomers and the Macro Daemon's rules"
+    exit 1
+fi
+echo "PASS hints for newcomers and the Macro Daemon's rules"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/options_test" tests/unit/options_test.c src/options.c
+if ! "$out/options_test"; then
+    echo "FAIL options of a player"
+    exit 1
+fi
+echo "PASS options of a player"
+
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/starter_test" tests/unit/starter_test.c src/starter.c src/bondrule.c src/gearrule.c src/special_item.c -lm
+if ! "$out/starter_test"; then
+    echo "FAIL gear for new characters"
+    exit 1
+fi
+echo "PASS gear for new characters"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lootrule_test" tests/unit/lootrule_test.c src/lootrule.c
 if ! "$out/lootrule_test"; then
     echo "FAIL looting rules"
@@ -435,6 +456,18 @@ if command -v python3 > /dev/null; then
     echo "PASS item IDs"
 elif [ -n "${CI:-}" ]; then
     echo "FAIL item IDs: python3 is missing"
+    exit 1
+fi
+
+# the map of Hell, and who has to know its area
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/hell_test.py; then
+        echo "FAIL Hell's map"
+        exit 1
+    fi
+    echo "PASS Hell's map"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL Hell's map: python3 is missing"
     exit 1
 fi
 

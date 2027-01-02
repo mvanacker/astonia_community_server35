@@ -71,6 +71,8 @@
 #include "demonkind.h"
 #include "dialogue.h"
 #include "questtrack.h"
+#include "options.h"
+#include "bondrule.h"
 #include "gearcap.h"
 #include "regen.h"
 #include "preconnect.h"
@@ -212,6 +214,7 @@ void player_client_exit(int nr, char *reason) {
     if (!player[nr]) return;
 
     player[nr]->state = ST_EXIT;
+    player[nr]->lastcmd = ticker; // or check_idle() cuts off who sat still, before he gets the reason
 }
 
 void decrypt(char *name, char *password) {
@@ -927,13 +930,13 @@ static void cl_junk_item(int nr) {
 
     if ((in = ch[cn].citem) && !(it[in].flags & IF_NOJUNK)) {
         // whatever could not come back: money on the cursor, a dear quest item
-        if (it[in].value > JUNK_MAXPAID && !recovery_keeps(it + in)) {
+        if (item_price(it + in) > JUNK_MAXPAID && !recovery_keeps(it + in)) {
             log_char(cn, LOG_SYSTEM, 0, "This is worth more than %dG and could not be recovered, so the trash bin doesn't take it.", JUNK_MAXPAID / 100);
             return;
         }
         // a third of the price, but never more than for 25G: the bin is no shop,
         // and recovering the item (recovery.c) means returning this
-        tmp = (int)(min(it[in].value, JUNK_MAXPAID) * 0.334);
+        tmp = (int)(min(item_price(it + in), JUNK_MAXPAID) * 0.334);
         dlog(cn, in, "junked %s (%s) for %.2fG", it[in].name, it[in].description, tmp / 100.0);
         if (tmp > 0) give_money_from(cn, tmp, "junk recycling", ECON_JUNK);
         econ_item(cn, ECON_JUNK, in, 0);
@@ -2903,6 +2906,7 @@ void tick_player(void) {
                 if (player[n]) dialogue_send_markers(n);
                 if (player[n]) questtrack_tick(n);
                 if (player[n]) craft_tick(n);
+                if (player[n]) options_tick(n);
                 if (player[n]) regen_send(n);
                 if (player[n]) player_stats(n);
                 if (player[n]) player_act(n);

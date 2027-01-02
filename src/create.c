@@ -368,7 +368,8 @@ static char *IF_tab[] =
         "IF_NOENHANCE",
         "IF_FORCEUPDATE",
         "IF_BONDACCOUNT",
-        "IF_MASTERWORK"};
+        "IF_MASTERWORK",
+        "IF_GIFT"};
 
 static int lookup_IF(char *name) {
     int n;
@@ -1557,7 +1558,7 @@ int init_create(void) {
 }
 
 void update_char(int cn) {
-    int mod[V_MAX], base[V_MAX], n, in, m, v1, v2, v3, oldlight, fn, bless[V_MAX], infrared = 0, newlight, nonomagic = 0, oxygen = 0;
+    int mod[V_MAX], base[V_MAX], n, in, m, v1, v2, v3, oldlight, fn, bless[V_MAX], strength[V_MAX], infrared = 0, newlight, nonomagic = 0, oxygen = 0;
     int spellspeed = 0, cnt, cap = gearcap(cn);
     double effectivity;
 
@@ -1568,6 +1569,7 @@ void update_char(int cn) {
     bzero(mod, sizeof(mod));
     bzero(base, sizeof(base));
     bzero(bless, sizeof(bless));
+    bzero(strength, sizeof(strength));
 
     // Add modifiers from items
     for (n = 0; n < 30; n++) {
@@ -1605,7 +1607,8 @@ void update_char(int cn) {
                         if (cap && n < 12 && v > cap) v = cap;
                     } else v = it[in].mod_value[m];
 
-                    if (!(ch[cn].flags & CF_WARRIOR) && it[in].driver == IDR_BLESS) bless[v1] += v;
+                    if (it[in].driver == IDR_STRENGTH && v1 != V_OFFENSE && v1 != V_DEFENSE) strength[v1] += v;
+                    else if (!(ch[cn].flags & CF_WARRIOR) && it[in].driver == IDR_BLESS) bless[v1] += v;
                     else if (v1 == V_SPEED && it[in].driver == IDR_WARCRY) spellspeed = min(spellspeed, it[in].mod_value[m]);
                     else if (v1 == V_SPEED && (it[in].driver == IDR_FREEZE || it[in].driver == IDR_FROSTBOLT)) spellspeed = min(spellspeed, it[in].mod_value[m]);
                     else mod[v1] += v;
@@ -1694,6 +1697,9 @@ void update_char(int cn) {
         if (ch[cn].value[1][V_PARRY]) ch[cn].value[0][V_PARRY] += n;
         if (ch[cn].value[1][V_IMMUNITY]) ch[cn].value[0][V_IMMUNITY] += n;
         if (ch[cn].value[1][V_MAGICSHIELD]) ch[cn].value[0][V_MAGICSHIELD] += n;
+    }
+    for (n = V_DAGGER; n < V_DEMON; n++) { // the demons of Hell, docs/hell.md: outside the limit, and never for players
+        if (strength[n] && ch[cn].value[1][n] && !(ch[cn].flags & CF_PLAYER)) ch[cn].value[0][n] += strength[n];
     }
 
     if (ch[cn].value[1][V_SPEEDSKILL]) ch[cn].value[0][V_SPEED] += ch[cn].value[0][V_SPEEDSKILL] / 2;

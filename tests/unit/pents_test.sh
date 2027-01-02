@@ -20,7 +20,8 @@ $CC -m32 -rdynamic -Wl,--wrap=char_driver -Wl,--wrap=tel -L/usr/lib/mysql -o "$o
 # not links: a 32-bit readdir() fails on the inode numbers of a Docker bind mount
 mkdir -p "$out/zones/99" "$out/runtime"
 cp -r zones/generic "$out/zones/generic"
-cp zones/4/pents.chr zones/4/pents.itm zones/7/fire_pents.chr zones/9/ice_pents.chr "$out/zones/99/" # demons of every level, no map
+cp zones/4/pents.chr zones/4/pents.itm zones/7/fire_pents.chr zones/9/ice_pents.chr zones/27/hell_pents.chr zones/27/hell_boss.chr zones/27/hell_strength.itm "$out/zones/99/" # demons of every level, no map
+find "$out/zones/generic" -name '*.chr' ! -name player.chr -delete # with the demons of four areas they would be more than MAXTCHARS
 cp -r runtime/generic "$out/runtime/generic"
 cd "$out"
 if ! ./pents_test > result.txt 2>&1; then

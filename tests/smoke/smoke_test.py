@@ -127,6 +127,12 @@ def earrings():
         g.swap(free_slot(g))
         g.pump(0.5)
     check(g.values.get(13) and not g.values.get(14), "Hand to Hand is no skill of players (Dagger %r, Hand to Hand %r)" % (g.values.get(13), g.values.get(14)))  # V_DAGGER, V_HAND
+    if EARRINGS in g.items:  # those he started with: bound to him, so into the backpack
+        g.swap(EARRINGS)
+        g.wait_for(lambda: g.citem is not None, 5)
+        g.swap(free_slot(g))
+        g.wait_for(lambda: g.citem is None and EARRINGS not in g.items, 5)
+    g.pump(0.5)  # the new totals
     bare = armor()
     g.say("/create copper_earrings")
     g.wait_for(lambda: g.citem is not None, 5)
@@ -378,7 +384,7 @@ def class_picks():
 
 def demons_at(c, x, y, size=3, level=None, sprite=None):
     """The living demons this near to a pentagram, by character number."""
-    return {d["cn"]: d for d in c.characters() if d["name"] == "Demon" and d["health"] and max(abs(d["x"] - x), abs(d["y"] - y)) <= size
+    return {d["cn"]: d for d in c.characters() if d["name"] in ("Demon", "Hell Demon") and d["health"] and max(abs(d["x"] - x), abs(d["y"] - y)) <= size
             and level in (None, d["level"]) and sprite in (None, d["sprite"])}
 
 
@@ -474,7 +480,7 @@ def missions():
     def group_of_three():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
-        for x, y in ((175, 69), (132, 77), (132, 113)):  # no other pentagram within 7 tiles
+        for x, y in ((175, 69), (132, 77), (132, 113)) * 2:  # no other pentagram within 7 tiles, and whoever walks by has gone the second time
             goto(x, y, 4)
             g.send_ext(ac.EXT_CL_KINDS, b"\x01")
             g.pump(0.3)
@@ -2316,6 +2322,46 @@ def quest_log():
     logout(c)
 
 
+def first_hour():
+    """What helps a newcomer (docs/starter-gear.md): hints, each once, the word
+    from Aston at level 8 and the blue square beside the road there."""
+    hints = lambda c, words: [t for t in c.text if t.startswith("#") and words in t]
+
+    def enter():
+        c = ac.Client(HOST, "Hinttest", PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        c.send_ext(ac.EXT_CL_QUESTS, bytes([1, 1]))
+        return c
+
+    c = enter()
+    check(c.wait_for(lambda: hints(c, "Welcome to Astonia 4, Hinttest"), 30), "a newcomer is welcomed (%r)" % c.text[-5:])
+    c.pump(7.0)  # none comes within five seconds of another, and he has killed both by then
+    c.say("/goto 79 161")
+    check(c.wait_for(lambda: hints(c, "two at once"), 30), "two thieves close together bring the hint about it (%r)" % c.text[-5:])
+
+    c.say("/exp Hinttest %d" % (8 ** 4 - c.exp))
+    c.pump(0.5)
+    c.say("/goto 131 91")
+    check(c.wait_for(lambda: "Aston" in c.quest_step(10).get("text", ""), 60), "Logain sends him to Aston at level 8 (%r)" % c.quest_step(10))
+    check([(p["area"], p["x"], p["y"]) for p in c.quest_step(10).get("places", [])] == [(3, 212, 240)], "the mark is on Seymour (%r)" % c.quest_step(10))
+    way = c.ask_way(10)
+    check(way and way["answer"] == 0 and way["points"], "and there is a way to him from the tavern (%r)" % way)
+
+    c.say("/goto 87 36")
+    check(c.wait_for(lambda: (c.x, c.y) == (87, 36), 10), "beside the road to Aston (%r,%r)" % (c.x, c.y))
+    check(walk(c, 83, 36) and c.wait_for(lambda: any("Rest area reached" in t for t in c.text), 5), "a blue square lies there (%r)" % c.text[-5:])
+    shown = [t for t in c.text if t.startswith("#") and not t[1:2].isdigit()]
+    check(len(shown) == len(set(shown)), "no hint came twice (%r)" % shown)
+    check(logout(c) is not None, "and he can log out on it")
+
+    c = enter()
+    c.pump(15.0)
+    check((c.x, c.y) == (83, 36), "he comes back there (%r,%r)" % (c.x, c.y))
+    check(not hints(c, "Welcome"), "the welcome does not come again")
+    logout(c)
+
+
 def imperial_vault():
     """The three quests of the Imperial Vault (docs/vault.md), one inside the other, unseen by the guards but for the officer with the key."""
     c = ac.Client(HOST, "Vaulttest", PASSWORD, log=log)
@@ -2926,7 +2972,7 @@ def pulse():
     check(m.values.get(V_PULSE) == 1, "gets it at the next login (%r)" % m.values.get(V_PULSE))
 
     # his first exp gives him the level these are worth, and the level 39 demons run from whoever is more than 13 levels above them
-    for skill, value in (("Mana", 100), ("Wisdom", 60), ("Intuition", 60), ("Lightning", 45), ("Pulse", 90)):
+    for skill, value in (("Mana", 85), ("Wisdom", 45), ("Intuition", 50), ("Lightning", 45), ("Pulse", 110)):
         m.say("/setskill Pulsetest %s %d" % (skill, value))
         m.pump(0.1)
     m.say("/heal")
@@ -2939,7 +2985,7 @@ def pulse():
     m.text.clear()
     m.self_spell(ac.CL_PULSE)
     check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5) and m.mana >= full, "Pulse is refused in Cameron and costs nothing (mana %s of %s)" % (m.mana, full))
-    check(m.wait_for(lambda: m.mana >= 90, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
+    check(m.wait_for(lambda: m.mana >= 75, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
     m.say("/immortal")
     m.wait_for(lambda: told("Immortal is"), 5)
     if told("Immortal is off"):
@@ -2968,7 +3014,7 @@ def pulse():
             if not near:
                 break
             weak = [c for c in demons(2) if c["health"] <= 70]
-            if weak and m.mana and m.mana > 14:  # it costs 13.75
+            if weak and m.mana and m.mana > 16:  # it costs 16
                 before, m.effects[:] = m.mana, []
                 m.self_spell(ac.CL_PULSE)
                 m.wait_for(lambda: 21 in m.effects, 2)
@@ -3422,6 +3468,162 @@ def preconnect():
     logout(g)
 
 
+def hell():
+    """Hell (zones/27, docs/hell.md): in by the door in Brannington and out again, a mission for a Hell demon and the lord it
+    brings, a pentagram lit, and a boss behind the door that opens for 30 seconds after a solve."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    gone = lambda: db_value("select current_area from chars where name='Godtest'") == "0"
+    if not gone():  # death() leaves him off the blue squares, so he is still in the game and his save would overwrite the mission
+        g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        g.connect(timeout=30)
+        g.pump(1.0)
+        g.say("/goto 126 179 1")
+        g.wait_for(lambda: (g.x, g.y) == (126, 179) and g.login_done, 30)
+        g.pump(0.5)
+        logout(g)
+        end = time.time() + 20
+        while not gone() and time.time() < end:
+            time.sleep(0.5)
+    require(gone(), "Godtest has left the game")
+    old_mission("Godtest", points=1000, level=104, total=50, left=1)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    heard = lambda what: any(what in t for t in g.text)
+    alive = lambda cn: [c for c in g.characters() if c["cn"] == cn and c["health"]]
+    near = lambda x, y, size=1: max(abs(g.x - x), abs(g.y - y)) <= size
+
+    def goto(x, y, area, size=4):
+        g.say("/goto %d %d %d" % (x, y, area))
+        there = g.wait_for(lambda: g.login_done and near(x, y, size), 30)
+        g.pump(0.5)
+        return there
+
+    def through(door, x, y, size=2):
+        changes = g.area_changes
+        g.use(*door)
+        return g.wait_for(lambda: g.area_changes > changes and g.login_done and near(x, y, size), 30)
+
+    def strong(value):
+        """His fighting skills; above 110 he is over the level for these pentagrams, and /setlevel can't hold him."""
+        for skill in ("Intuition", "Agility", "Strength", "Sword", "Attack", "Tactics"):
+            g.say("/setskill Godtest %s %d" % (skill, value))
+        g.say("/setlevel 110")
+        g.pump(0.5)
+
+    g.say("/setskill Godtest Hitpoints 100")
+    strong(110)
+    g.say("/immortal")
+    g.wait_for(lambda: heard("Immortal is"), 5)
+    if heard("Immortal is off"):
+        g.say("/immortal")
+
+    g.say("/infrared")  # Hell is dark: others would be seen from the next tile only
+    door = (223, 173)  # zones/29/wrforesttown.map
+    goto(door[0], door[1] + 1, 29)
+    check(through(door, 53, 3), "the door in Brannington leads to Hell (at %s)" % ((g.x, g.y),))
+    check(through((53, 2), 216, 164, 4), "and the one beside the way in leads back (at %s)" % ((g.x, g.y),))
+    goto(door[0], door[1] + 1, 29)
+    require(through(door, 53, 3), "in again (at %s)" % ((g.x, g.y),))
+
+    # a group of level 104, as three kinds of clients see it, and the last demon of a mission
+    invisible(g, True)
+    pent = next(iter(hell_pentagrams(1)))
+    goto(*beside_pentagram(27, "hell_pents.map", *pent), 27)
+    group = call_group(g, *pent, 1, 104, 3)
+    check(len(group) == 3 and {c["name"] for c in group.values()} == {"Hell Demon"}, "a pentagram of Hell calls three Hell Demons of level 104 (%r)" % group)
+    check(heard("Pentagram, value 24"), "and is lit: %r" % [t for t in g.text if "Pentagram, value" in t][-1:])
+    for says, sprite in ((None, 361), (b"\x02", 703), (b"\x03", 712)):
+        if says: g.send_ext(ac.EXT_CL_KINDS, says)
+        seen = lambda: {c["sprite"] for c in g.characters() if c["cn"] in group and c["health"]}
+        check(g.wait_for(lambda: seen() == {sprite}, 5), "a client that says %r sees them as %d (%r)" % (says, sprite, seen()))
+    strong(250)  # or this takes minutes
+    end, left = time.time() + 180, list(group)
+    while not heard("You solved your mission") and time.time() < end and left:
+        cn = left.pop(0)
+        if alive(cn):
+            g.attack(cn)
+            if not g.wait_for(lambda: heard("You solved your mission") or not alive(cn), 20):
+                left.append(cn)  # another one stands in the way
+        elif time.time() < end - 150:
+            left.append(cn)  # out of sight for now
+        g.pump(0.3)
+    invisible(g, False)  # his lord has to see him
+    require(heard("You solved your mission"), "a level 104 demon counts for the mission (got %r)" % g.text[-5:])
+
+    lord = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon Lord"), None)
+    if check(g.wait_for(lambda: lord() is not None, 60), "the lord of Hell comes"):
+        check(lord()["level"] == 104 and lord()["sprite"] == 715, "of the mission's level, with his own sprite (%r)" % lord())
+        marked = lambda: [i for i in g.intents() if i["marks"] and {"fireball", "lightning ball"} <= {m["kind"] for m in i["marks"]}]
+        check(g.wait_for(marked, 40), "and marks the ground for fire and lightning in one attack (%r)" % g.intents()[-1:])
+        end = time.time() + 240
+        while not heard("You have slain the demon lord") and time.time() < end:
+            if lord():
+                g.attack(lord()["cn"])
+            g.wait_for(lambda: heard("You have slain the demon lord"), 3)
+        check(heard("You have slain the demon lord"), "he is slain (got %r)" % g.text[-5:])
+
+    # the boss of the first section: shut before a solve, open after it, out at any time
+    invisible(g, True)
+    strong(110)
+    bossdoor, room = (26, 54), (26, 53)
+
+    def at_door():  # only from this tile, and now and then a demon stands there
+        for _ in range(5):
+            goto(26, 55, 27, 0)
+            if g.wait_for(lambda: (g.x, g.y) == (26, 55), 1):
+                break
+            there = next((c for c in g.characters() if (c["x"], c["y"]) == (26, 55) and "Demon" in c["name"]), None)
+            if there:
+                strong(250)  # quickly: the door stays open for 30 seconds
+                g.attack(there["cn"])
+                g.wait_for(lambda: not alive(there["cn"]), 10)
+                strong(110)
+        g.use(*bossdoor)
+
+    at_door()
+    check(g.wait_for(lambda: heard("accessible directly after a solve"), 5) and g.y == 55, "his door is shut (at %s)" % ((g.x, g.y),))
+    lit, end = 0, time.time() + 150
+    for spot in hell_pentagrams(1) + hell_pentagrams(2) + hell_pentagrams(3):
+        if heard("solved the pentagram quest") or time.time() > end:
+            break
+        goto(*beside_pentagram(27, "hell_pents.map", *spot), 27, 2)
+        told = len(g.text)
+        g.use(*spot)
+        lit += g.wait_for(lambda: any("Pentagram, value" in t or "solved the" in t for t in g.text[told:]), 4)
+    if check(heard("Godtest solved the pentagram quest"), "he solves the pentagrams of Hell (%d lit)" % lit):
+        at_door()
+        check(g.wait_for(lambda: (g.x, g.y) == room, 5), "then the door lets him in (at %s)" % ((g.x, g.y),))
+        boss = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon" and c["level"] == 104 and max(abs(c["x"] - 26), abs(c["y"] - 51)) <= 3), None)
+        check(g.wait_for(lambda: boss() and boss()["sprite"] == 713, 10), "where a big one waits (%r)" % boss())
+        g.use(*bossdoor)
+        check(g.wait_for(lambda: (g.x, g.y) == (26, 55), 5), "and out again (at %s)" % ((g.x, g.y),))
+
+    goto(169, 174, 3)
+    invisible(g, False)  # the governor answers nobody he can't see
+    g.wait_for(lambda: heard("50 of 50 demons slain"), 5)  # he pays the mission first
+    g.text.clear()
+    g.say("50 level 118")
+    check(g.wait_for(lambda: heard("slay 50 level 118 demons"), 10), "the governor sends a level 110 against demons of level 118 (got %r)" % g.text[-3:])
+    g.say("end")
+    g.pump(1.0)
+    g.say("/infrared")
+    g.say("/immortal")
+    for skill in ("Hitpoints", "Intuition", "Agility", "Strength", "Sword", "Attack", "Tactics", "Parry"):
+        g.say("/setskill Godtest %s 10" % skill)
+    g.say("/setlevel 30")
+    g.say("/goto 128 179 1")
+    g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)
+    logout(g)
+
+
+def hell_pentagrams(section):
+    """Where the pentagrams of a section of Hell are, 1 for the demons of level 103 and 104."""
+    fields = (Path(__file__).parent / "../../zones/27/hell_pents.map").read_text(encoding="latin-1").split('field="')[1:]
+    return [tuple(map(int, re.match(r"(\d+),(\d+)", f).groups())) for f in fields if "it=hell_pentlvl%d" % section in f]
+
+
 def crash():
     """Exchanges and a crash (src/exchange.c, docs/saves.md): the god gives
     Fighttest gold and a sword and logs out, then the area server is killed
@@ -3846,6 +4048,176 @@ def grown_up():
         logout(c)
 
 
+def starter_gear():
+    """Gear for new characters (src/starter.h, docs/starter-gear.md): a new
+    warrior, mage and Seyan'Du start with a full set, wear what comes at
+    levels 3, 5, 10, 15 and 20, and get nothing twice."""
+    RINGS, CLOTHES, WEAPON = {0, 9, 11}, {1, 2, 3, 4, 5, 7, 8, 10}, 6  # WN_ in src/server.h
+    V_ATTACK, V_PARRY, V_MAGICSHIELD, V_FLASH = 18, 19, 30, 31
+
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    worn = lambda c: {s: i[0] for s, i in c.items.items() if s < 12}
+    gifts = lambda c: sum("sends thee gifts" in t for t in c.text)
+
+    god = enter("Godtest")
+    for name, skill in (("Newwarrior", (V_ATTACK, V_PARRY)), ("Newmage", (V_FLASH, V_MAGICSHIELD)), ("Newseyan", (V_ATTACK, V_PARRY))):
+        c = enter(name)
+        check(set(worn(c)) == CLOTHES | {WEAPON}, "%s starts with a full set, rings and amulet come later (wears %r)" % (name, sorted(worn(c))))
+        start = worn(c)
+        c.pump(2.0)
+        check(not gifts(c), "%s gets nothing more at once" % name)
+
+        exp = c.exp
+        for nr, level in enumerate((3, 5, 10, 15, 20), 1):
+            before = worn(c)
+            god.say("/exp %s %d" % (name, level ** 4 - exp))
+            exp = level ** 4
+            god.pump(0.2)
+            check(c.wait_for(lambda: gifts(c) == nr, 15), "%s gets his gift at level %d (exp %s, %r)" % (name, level, c.exp, c.text[-3:]))
+            c.pump(0.5)
+            check(set(worn(c)) == CLOTHES | {WEAPON} | RINGS, "and wears something everywhere (%r)" % sorted(worn(c)))
+            bonus = [c.totals.get(v, 0) for v in skill]
+            log("%s at level %d: totals of %r are %r, %d things in the backpack" % (name, level, skill, bonus, sum(s >= BACKPACK_FIRST_SLOT for s in c.items)))
+            if level == 5:
+                changed = {s for s in before if worn(c).get(s) != before[s]}
+                check(changed == ({WEAPON} if name == "Newmage" else {1, 3, 4, 6, 7}), "steel at level 5 (%r)" % sorted(changed))
+        check(worn(c)[8] == start[8], "the torch is still there")
+
+        n = len(c.text)
+        c.look_inv(9)
+        check(c.wait_for(lambda: any("Bound to your account" in t for t in c.text[n:]) and any("a gift of Ishtar" in t for t in c.text[n:]), 5), "the ring is bound and says where it is from (%r)" % c.text[n:])
+
+        had = dict(c.items)
+        logout(c)
+        c = enter(name)
+        god.say("/exp %s %d" % (name, 21 ** 4 - exp))
+        god.pump(0.2)
+        c.wait_for(lambda: c.exp >= 21 ** 4, 10)
+        c.pump(3.0)
+        check(not gifts(c) and c.items == had, "%s gets nothing twice after a new login and at level 21" % name)
+        logout(c)
+    logout(god)
+
+
+def player_options():
+    """What a player can switch (src/options.h, docs/protocol.md "Options"), by
+    his client and by command, and gifts of Ishtar: off, on again, enhanced
+    and then his own."""
+    GIFTS, HINTS, MAXLAG, LIFE, PULSE, BLESS, FOLLOW = 1, 2, 3, 4, 10, 11, 14
+    RING = 9  # with Attack
+
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    god, c = enter("Godtest"), enter("Opttest")
+    gifts = lambda: sum("sends thee gifts" in t for t in c.text)
+    value = lambda nr: (c.options() or {}).get(nr, (None,))[0]
+    lists = lambda: sum(sub == ac.EXT_SV_OPTIONS for sub, _ in c.ext)
+
+    def both(cond, timeout=10):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            god.pump(0.03)
+            c.pump(0.03)
+        return bool(cond())
+
+    def put(nr, v):
+        """Set one and wait for the answer."""
+        n = lists()
+        c.set_option(nr, v)
+        both(lambda: lists() > n, 5)
+        return value(nr)
+
+    def level(n):
+        god.say("/exp Opttest %d" % (n ** 4 - c.exp))
+        return both(lambda: c.exp >= n ** 4)
+
+    def look(slot):
+        n = len(c.text)
+        c.look_inv(slot)
+        both(lambda: len(c.text) > n, 3)
+        both(lambda: False, 0.3)
+        return " ".join(c.text[n:])
+
+    both(lambda: False, 1.5)
+    check(c.options() is None, "nobody hears of options who didn't ask")
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([1]))
+    check(both(lambda: c.options() is not None, 5), "the options come when asked for")
+    have = c.options() or {}
+    check({GIFTS, HINTS, LIFE, FOLLOW} <= set(have) and all(have[n][0] == 1 for n in (GIFTS, HINTS, LIFE, FOLLOW)), "gifts, hints, potions and following are on (%r)" % have)
+    check(have.get(MAXLAG) == (10, 3, 20), "ten seconds of lag, 3 to 20 allowed (%r)" % (have.get(MAXLAG),))
+    check(PULSE not in have and BLESS not in have, "no spells for a warrior")
+
+    check(put(LIFE, 0) == 0 and put(FOLLOW, 0) == 0 and put(MAXLAG, 15) == 15, "three of them set (%r)" % c.options())
+    c.say("/status")
+    check(both(lambda: any("/NOLIFE]: On" in t for t in c.text) and any("/NOMOVE]: Yes" in t for t in c.text) and any("/MAXLAG]: 15" in t for t in c.text), 5), "and /status agrees")
+    check(put(MAXLAG, 99) == 15 and put(MAXLAG, -1) == 15 and put(LIFE, 2) == 0 and put(PULSE, 1) is None and put(200, 1) is None, "nonsense is answered with what is (%r)" % c.options())
+    c.send_ext(ac.EXT_CL_OPTIONS, b"")
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([2, LIFE]))
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([77, 1, 1, 1]))
+    c.say("/nolife")
+    check(both(lambda: value(LIFE) == 1, 5), "a typed command reaches the client by itself")
+
+    check(put(GIFTS, 0) == 0, "gifts off")
+    level(5)
+    both(lambda: False, 4)
+    check(not gifts(), "then none come at level 5")
+    logout(c)
+    c = enter("Opttest")
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([1]))
+    check(both(lambda: value(GIFTS) == 0, 5) and value(MAXLAG) == 15 and value(FOLLOW) == 0, "a new login keeps them (%r)" % c.options())
+    c.say("/gifts on")
+    check(both(lambda: gifts() == 1, 15) and value(GIFTS) == 1, "on again brings one")
+    both(lambda: False, 1.5)
+    check(gifts() == 1 and any("/gifts off" in t for t in c.text), "only one, and says how to switch it off")
+    check("Attack +2" in look(RING) and "no merchant pays" in look(RING) and "Base Value" not in look(RING), "it is the newest, and worth nothing (%r)" % look(RING))
+
+    # an orb: from then on it is his own
+    god.say("/goto %d %d 1" % (c.x, c.y))
+    both(lambda: god.find_character("Opttest"), 5)
+    god.say("/create orb100000")
+    both(lambda: god.citem is not None)
+    who = god.find_character("Opttest")
+    if who:
+        god.give(who["cn"])
+    if not check(both(lambda: c.citem is not None), "gets an orb"):
+        return
+    orb = free_slot(c)
+    c.swap(orb)
+    both(lambda: c.citem is None)
+    c.swap(RING)
+    both(lambda: c.citem is not None)
+    n = len(c.text)
+    c.use_inv(orb)
+    check(both(lambda: any("Attack +3" in t for t in c.text[n:]), 5), "a gift can be enhanced (%r)" % c.text[n:])
+    c.swap(RING)
+    both(lambda: c.citem is None)
+    check("Base Value" not in look(RING), "and is still worth nothing (%r)" % look(RING))
+
+    level(10)
+    check(both(lambda: gifts() == 2, 15), "the next gift comes")
+    both(lambda: False, 1.0)
+    check("Attack +3" in look(RING) and "a gift of Ishtar" not in look(RING), "and leaves the ring he enhanced on his finger (%r)" % look(RING))
+    other = [look(s) for s in (11, 0)]
+    check(all("+3" in t and "a gift of Ishtar" in t for t in other), "the others are replaced (%r)" % other)
+    given = lambda plus: any("Attack +%d" % plus in t and "a gift of Ishtar" in t for t in [look(s) for s in sorted(c.items) if s >= BACKPACK_FIRST_SLOT])
+    check(not given(3), "a ring no better than his is not given")
+    level(15)
+    check(both(lambda: gifts() == 3, 15), "and the one after that")
+    both(lambda: False, 1.0)
+    check("Attack +3" in look(RING) and given(4), "a better ring goes into the backpack, his own stays on")
+    logout(c)
+    logout(god)
+
+
 def by_day():
     daylight(255)
 
@@ -3858,11 +4230,11 @@ def by_the_clock():
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, imperial_vault, dialogues_elsewhere, recovery, binding, crafts, force_weld, gear_caps, dungeons, armory, armory_window),
+    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, crafts, force_weld, gear_caps, dungeons, armory, armory_window),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
-    "pentagrams": (grown_up, demon_kinds, pulse, piercing, dense_pents, death, crash),
+    "pentagrams": (grown_up, starter_gear, player_options, demon_kinds, pulse, piercing, dense_pents, death, hell, crash),
 }
 
 
