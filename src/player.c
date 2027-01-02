@@ -411,6 +411,7 @@ static void read_login(int nr) {
     player[nr]->client_version = 0;
     player[nr]->knows_kinds = 0;
     player[nr]->knows_trade = 0;
+    player[nr]->places = EFFECT_PLACES_OLD;
 
     // we use the old vendor field to transmit the client version
     if ((magic & 0xffffff00) == 0x8fd46100) player[nr]->client_version = magic & 0xff;
@@ -1753,7 +1754,65 @@ static int trans_light(int light) {
     return light;
 }
 
-#define MAXEF 64
+// A client that holds more than 64 effects at once says so (EXT_CL_EFFECTS).
+void player_effects_known(int nr, const unsigned char *data, int len) {
+    int places;
+
+    if (nr < 1 || nr >= MAXPLAYER || !player[nr] || len < 2) return;
+    places = min(data[0] | data[1] << 8, MAXEF);
+    if (places > player[nr]->places) player[nr]->places = places; // never less: what he has stays where it is
+}
+
+static struct effect_want wanted[EFFECT_WANTED];
+static int wanted_cnt;
+
+// Effect fn is on a tile or a character dist tiles away from the player.
+static void want_effect(int fn, int dist) {
+    static struct {
+        unsigned int round;
+        int at;
+    } *seen;
+    static unsigned int round;
+
+    if (!seen) seen = xcalloc(sizeof(*seen) * maxeffect, IM_BASE);
+    if (!fn) { // a new list
+        round++;
+        wanted_cnt = 0;
+        return;
+    }
+    if (!seen || fn < 0 || fn >= maxeffect) return;
+    if (seen[fn].round != round) {
+        if (wanted_cnt == EFFECT_WANTED) return;
+        seen[fn].round = round;
+        seen[fn].at = wanted_cnt;
+        wanted[wanted_cnt].nr = fn;
+        wanted[wanted_cnt++].score = dist;
+    } else if (wanted[seen[fn].at].score > dist) wanted[seen[fn].at].score = dist;
+}
+
+// More effects are in view than the client has places for: how much does he
+// need to see each?
+static void rank_effects(int nr) {
+    int n, i, fn, caster, hurts, cn = player[nr]->cn;
+    unsigned char shown[EFFECT_WANTED / 8];
+
+    bzero(shown, sizeof(shown));
+    for (n = 0; n < MAXEF; n++)
+        if (player[nr]->uf[n / 32] >> (n & 31) & 1) {
+            i = player[nr]->ceffect[n].generic.nr % EFFECT_WANTED;
+            shown[i / 8] |= 1 << (i & 7);
+        }
+
+    for (n = 0; n < wanted_cnt; n++) {
+        fn = wanted[n].nr;
+        caster = ef[fn].cn;
+        if (caster > 0 && caster < MAXCHARS && (!ch[caster].flags || ch[caster].serial != ef[fn].sercn)) caster = 0; // gone, his ball still flies
+        hurts = effect_hurts(ef[fn].type) && caster != cn && (caster <= 0 || caster >= MAXCHARS || can_attack(caster, cn));
+        i = fn % EFFECT_WANTED;
+        wanted[n].score = effect_score(ef[fn].type, hurts, ef[fn].efcn == cn, caster == cn, wanted[n].score, shown[i / 8] >> (i & 7) & 1);
+    }
+}
+
 static void player_map(int nr) {
     int xoff, yoff, x, y, m, c, in, co, xs, xe, light = 0, skipx, n, dark = 0;
     int isprite, flags, cn, sprite, action;
@@ -1764,8 +1823,9 @@ static void player_map(int nr) {
 
     int p01, p10, p11;
 
-    int needef[MAXEF], usedef[MAXEF];
-    int maxef = 0, fn, f, size, len;
+    int held[MAXEF], place[MAXEF], places;
+    unsigned char keep[MAXEF], usedef[MAXEF];
+    int maxef, fn, f, size, len;
     union ceffect cef;
 
     struct cmap *cmap;
@@ -1773,7 +1833,7 @@ static void player_map(int nr) {
 
     int redo = 0;
 
-    unsigned long long uf = 0;
+    unsigned int uf[MAXEF / 32];
 
 //#define CCYCLES
 #ifdef CCYCLES
@@ -1785,6 +1845,7 @@ static void player_map(int nr) {
 #endif
 
     cn = player[nr]->cn;
+    places = max(player[nr]->places, EFFECT_PLACES_OLD); // the view of a next area never logs in and never says
 
     // make sure los is current
     redo = update_los(cn, ch[cn].x, ch[cn].y, DISTMAX);
@@ -1804,6 +1865,7 @@ static void player_map(int nr) {
     yoff = ch[cn].y - DIST(nr);
 
     cmap = player[nr]->cmap;
+    want_effect(0, 0);
 
     for (y = 0; y <= DIST(nr) * 2; y++) {
 
@@ -1939,15 +2001,7 @@ static void player_map(int nr) {
                 for (n = 0; n < 4; n++) {
                     fn = ch[co].ef[n];
 
-                    // add effect to list
-                    if (fn) {
-                        for (f = 0; f < maxef; f++) {
-                            if (fn == needef[f]) break;
-                        }
-                        if (f == maxef && maxef < MAXEF) {
-                            needef[maxef++] = fn;
-                        }
-                    }
+                    if (fn) want_effect(fn, max(abs(x - DIST(nr)), abs(y - DIST(nr))));
                 }
             } else {
                 if (dark) {
@@ -1968,15 +2022,7 @@ static void player_map(int nr) {
                 for (n = 0; n < 4; n++) {
                     fn = map[m].ef[n];
 
-                    // add effect to list
-                    if (fn) {
-                        for (f = 0; f < maxef; f++) {
-                            if (fn == needef[f]) break;
-                        }
-                        if (f == maxef && maxef < MAXEF) {
-                            needef[maxef++] = fn;
-                        }
-                    }
+                    if (fn) want_effect(fn, max(abs(x - DIST(nr)), abs(y - DIST(nr))));
 
                     // transmit pointer if needed
                     if (fn && !trans_ceffect(fn)) fn = 0;
@@ -2209,63 +2255,24 @@ static void player_map(int nr) {
         }
     }
 
-    // transmit effects on client map
-    bzero(usedef, sizeof(usedef));
+    // the effects: each keeps the place the client has it in, new ones get a
+    // free one. Those that matter most if there are more than places.
+    if (wanted_cnt > places) rank_effects(nr);
+    maxef = effect_pick(wanted, wanted_cnt, places);
 
-    // try to use cached effects
-    for (f = 0; f < maxef; f++) {
-
-        fn = needef[f];
-
-        for (n = 0; n < MAXEF; n++) {
-            if (player[nr]->ceffect[n].generic.nr == fn) break;
-        }
-        if (n < MAXEF) {
-            needef[f] = 0;
-            usedef[n] = 1;
-
-            size = fill_ceffect(fn, &cef);
-
-            if (memcmp(&cef, player[nr]->ceffect + n, size)) {
-                buf[0] = SV_CEFFECT;
-                buf[1] = n;
-                memcpy(buf + 2, &cef, size);
-                psend(nr, buf, size + 2);
-                if (!player[nr]) return;
-
-                memcpy(player[nr]->ceffect + n, &cef, size);
-            }
-            player[nr]->seffect[n] = ef[fn].serial;
-        }
+    for (n = 0; n < places; n++) {
+        held[n] = fn = player[nr]->ceffect[n].generic.nr;
+        // lives on, but out of his sight now
+        keep[n] = fn && ef[fn].type && ef[fn].serial == player[nr]->seffect[n] && (!is_char_ceffect(player[nr]->ceffect[n].generic.type) || char_see_char(cn, player[nr]->ceffect[n].strike.cn));
     }
+    effect_place(wanted, maxef, held, keep, places, place, usedef);
 
-    // mark used effects
-    for (n = 0; n < MAXEF; n++) {
-        if (player[nr]->ceffect[n].generic.nr) {
-            if (!ef[player[nr]->ceffect[n].generic.nr].type) continue;
-            if (ef[player[nr]->ceffect[n].generic.nr].serial != player[nr]->seffect[n]) continue;
-
-            if (is_char_ceffect(player[nr]->ceffect[n].generic.type)) {
-                co = player[nr]->ceffect[n].strike.cn;
-                if (char_see_char(cn, co)) {
-                    usedef[n] = 1;
-                }
-            } else usedef[n] = 1;
-        }
-    }
-
-    // transmit those not found in cache
     for (f = 0; f < maxef; f++) {
-        if (!(fn = needef[f])) continue;
+        if ((n = place[f]) < 0) continue;
+        fn = wanted[f].nr;
 
-        for (n = 0; n < MAXEF; n++) {
-            if (!usedef[n]) break;
-        }
-        if (n < MAXEF) {
-            usedef[n] = 1;
-
-            size = fill_ceffect(fn, &cef);
-
+        size = fill_ceffect(fn, &cef);
+        if (held[n] != fn || memcmp(&cef, player[nr]->ceffect + n, size)) {
             buf[0] = SV_CEFFECT;
             buf[1] = n;
             memcpy(buf + 2, &cef, size);
@@ -2273,25 +2280,32 @@ static void player_map(int nr) {
             if (!player[nr]) return;
 
             memcpy(player[nr]->ceffect + n, &cef, size);
-
-            player[nr]->seffect[n] = ef[fn].serial;
         }
+        player[nr]->seffect[n] = ef[fn].serial;
     }
 
-    // build used effects flag
-    for (n = 0; n < MAXEF; n++) {
-        if (usedef[n]) {
-            uf |= 1ull << n;
-        }
-    }
+    // tell which places are in use: 64 in the old message, more in ours
+    bzero(uf, sizeof(uf));
+    for (n = 0; n < places; n++)
+        if (usedef[n]) uf[n / 32] |= 1u << (n & 31);
 
-    // send used effects flags
-    if (uf != player[nr]->uf) {
+    if (uf[0] != player[nr]->uf[0] || uf[1] != player[nr]->uf[1]) {
         buf[0] = SV_UEFFECT;
-        *(unsigned long long *)(buf + 1) = player[nr]->uf = uf;
+        memcpy(buf + 1, uf, 8);
         psend(nr, buf, 9);
         if (!player[nr]) return;
     }
+    for (n = 2, len = 0; n < MAXEF / 32; n++) {
+        if (uf[n] == player[nr]->uf[n]) continue;
+        buf[len] = n;
+        memcpy(buf + len + 1, uf + n, 4);
+        len += 5;
+    }
+    if (len) {
+        ext_send(nr, EXT_SV_EFFECTS, buf, len);
+        if (!player[nr]) return;
+    }
+    memcpy(player[nr]->uf, uf, sizeof(uf));
 
 #ifdef CCYCLES
     end = rdtsc();

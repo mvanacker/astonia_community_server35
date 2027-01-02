@@ -54,6 +54,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
 | 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
 | 24 | `EXT_SV_PULSE`: the demons in view that a Pulse would slay now | |
+| 25 | `EXT_SV_EFFECTS`: which effect places above the first 64 are in use | |
+| 19 | | `EXT_CL_EFFECTS`: how many effects this client can hold at once |
 | 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
 | 22 | `EXT_SV_MARKET`: the market (docs/marketplace.md, "Messages") | |
 | 17 | | `EXT_CL_MARKET`: the market (docs/marketplace.md, "Messages") |
@@ -117,6 +119,16 @@ Mages and Seyan'Du have the skill Pulse again (`src/pulse.h`, `docs/pentagram_qu
 | Settings | text commands `/autopulse` (cast by itself as soon as it would slay one demon) and `/nopulse` (not while the lost connection fights on) |
 
 Useful on the action bar: it reaches demons within 2 tiles (a square) that have at most 75% of their life left, and slays those with less than its power. Power in points of life = strength x (100 + 4 x (Pulse - Immunity)) / 1000, at least strength / 100, where strength is Pulse, or 8 x mana if that is less. It costs strength / 8 mana.
+
+### `EXT_CL_EFFECTS` (19) and `EXT_SV_EFFECTS` (25): more than 64 effects at once
+
+Balls, bolts, fire rings, rain, mud, shields, blessings and so on are sent with `SV_CEFFECT`: a place (1 byte) and the effect. `SV_UEFFECT` then says with 64 bits which places are in use, so a client was told of 64 effects at most, and in a big fight the rest was invisible. (The marks on the ground are `EXT_SV_INTENT` and were never limited by this.)
+
+A client that has room for more says so after every login, area changes included (`SV_LOGINDONE`): `EXT_CL_EFFECTS`, the number of places as u16, little-endian. The server uses at most 256, the most a byte can name, and never goes back to fewer on the same connection. From then on `SV_CEFFECT` may name places from 64 on. Which of those are in use comes in `EXT_SV_EFFECTS`, in the same tick and after the effects, only when it changed: 5 bytes for each changed group of 32 places, the group (u8, 2 to 7: places group * 32 and up) and its bits (u32). `SV_UEFFECT` goes on telling about the first 64. A client that says nothing, the community client for example, keeps 64, and so does the view of a next area (see "Area pre-connect").
+
+**More effects in view than places** (any client): what may hurt the player himself comes first (flying or burning, made by somebody who may attack him, or by nobody any more) together with the effects on him, then what he made, then other fights, then shields, blessings and the like, which last long and say little. Among equals the nearer one wins, and one that is already shown counts as 8 tiles nearer, so that two don't take each other's place every tick. Effects that live on out of his sight give their places up when there is no free one. Rules: `src/effectpick.h`, tests: `tests/unit/effectpick_test.c`.
+
+Measured 2027-01-02, one player among mages who each carry a Bless, everything he is sent: with 80 to 250 effects in view 2.8 to 3.1 KB a second with 64 places and 2.5 to 2.8 with 256. More places cost less: with 64, effects change places as people move, 30 to 40 messages a second, with 256 about 5. In the same runs no effect that could hurt him was ever left out.
 
 ### `EXT_SV_PULSE` (24): whom a Pulse would slay now
 

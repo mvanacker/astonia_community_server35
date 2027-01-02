@@ -3111,6 +3111,8 @@ def pulse():
     exp, end, n = m.exp, time.time() + 400, 0  # most runs need under 2 minutes
     m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", *spots[0]))
     m.wait_for(lambda: m.login_done and max(abs(m.x - spots[0][0]), abs(m.y - spots[0][1])) <= 4, 30)
+    most = twice = 0
+    m.hold_effects()  # again after every login: the server of another area knows nothing of it
     quiet(m, "on")  # only those he calls
     while time.time() < end and not byitself:
         x, y = spots[n % len(spots)]
@@ -3168,11 +3170,14 @@ def pulse():
             elif far(near[0]) > 1:
                 m.attack(near[0]["cn"])
             m.pump(0.2)
+            shown = m.shown_effects()
+            most, twice = max(most, len(shown)), twice or len(set(shown)) < len(shown)
     m.say("/autopulse")
     m.say("/pents group 0")
     quiet(m, "off")
     me = m.find_character("Pulsetest")
     log("he is level %s after %d pentagrams and %d potions, mana %s" % (me and me["level"], n, drunk, m.mana))
+    check(most and not twice, "a client with room for 256 effects has each in one place only (up to %d at once)" % most)
     check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
     check(byitself, "with /autopulse it is cast by itself")
     check(tooearly, "the server said that nobody was weak enough at first")
