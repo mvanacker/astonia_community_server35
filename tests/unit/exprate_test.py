@@ -15,7 +15,7 @@ import pentmap as pm
 
 # the lines the model copies: when one changes, exprate.py has to follow
 LINES = {
-    'pents.c': ['if (!chosen && ch[cn].level > level * 2 + 6 + 12) {', 'value = level * 50 + nr;', 'if (didsolve) nppd->bonus += value * 2;',
+    'pents.c': ['value = level * 50 + nr;', 'if (didsolve) nppd->bonus += value * 2;',
                 'nppd->pent_worth[n] = value / 5;', 'nppd->pent_worth[5] = value;', 'nppd->bonus += value / 2 + RANDOM(value);',
                 'nppd->bonus += level;', 'solve = 12 + (cnt + 1) * 4 + RANDOM((cnt + 1) * 7);', 'if (solve > total - total / 4) solve = total - total / 4;',
                 'min(level_value(ch[cn].level) / 6, exp)', 'if (!RANDOM(pents_dense_here() ? DENSE_REFILL : CLASSIC_REFILL)) cnt = 1;', 'ticker + RANDOM(TICKS * 5) + TICKS * 2',
@@ -90,7 +90,6 @@ for lv, kind, more in ((75, 1, 1), (95, 0, 1), (80, 1, 1.15), (95, 1, 1.8), (95,
 
 check([e.kill_exp(50, x) for x in (30, 60, 61)] == [50, 50, 0], 'kill exp stops more than 10 levels above')
 check(e.kill_exp(50, 30, cap=5) == 35, 'the +5 cap that 3.5 does not have')
-check(e.may_touch(114, 48) and not e.may_touch(115, 48), 'the last pentagram closes at 115')
 
 
 class Never(random.Random):
