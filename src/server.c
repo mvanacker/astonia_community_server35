@@ -24,6 +24,7 @@
 #include "preconnect.h"
 #include "party.h"
 #include "armory.h"
+#include "stash.h"
 #include "create.h"
 #include "los.h"
 #include "path.h"
@@ -158,6 +159,7 @@ void shutdown_save(void) {
     for (n = 1; n < MAXCHARS; n++) {
         if (ch[n].flags & CF_PLAYER) exit_char(n);
     }
+    stash_shutdown();
     clan_flush();
     econ_flush();
 }
@@ -441,6 +443,7 @@ int main(int argc, char *args[]) {
         preconnect_tick(); // Astonia 4: exit hints and viewers
         party_tick(); // Astonia 4: parties
         armory_tick(); // Astonia 4: clan armories
+        stash_tick(); // Astonia 4: depots and banks of accounts
         trade_tick(); // Astonia 4: trades between players, after all that may end or change one
         // logins first (an area change is a login): take in new connections
         // and a character the database thread loaded since the last tick,

@@ -14,7 +14,7 @@
 #include "see.h"
 #include "talk.h"
 #include "tool.h"
-#include "depot.h"
+#include "stash.h"
 #include "date.h"
 #include "libload.h"
 #include "drvlib.h"
@@ -168,8 +168,6 @@ struct bank_driver_data {
     int close;
 
     int memcleartimer;
-
-    int depot_load_retries;
 };
 
 void bank_driver_parse(int cn, struct bank_driver_data *dat) {
@@ -208,7 +206,7 @@ static int opening_time(int from, int to) {
 
 void bank_driver(int cn, int ret, int lastact) {
     struct bank_driver_data *dat;
-    struct depot_ppd *ppd;
+    struct stash *st;
     int co, in, val;
     struct msg *msg, *next;
     char *ptr;
@@ -250,15 +248,9 @@ void bank_driver(int cn, int ret, int lastact) {
                 continue;
             }
 
-            ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-            if (!ppd) {
-                remove_message(cn, msg);
-                continue;
-            }
-
-            if (!ppd->loaded)
-                ; // we don't talk about accounts if the depot isn't loaded
-            else if (!ppd->gold) quiet_say(cn, "Hello %s! Wouldst thou like to open an \260c4account\260c0 with the Imperial Bank?", ch[co].name);
+            st = stash_peek(co); // not worth fetching it for a greeting
+            if (!st) quiet_say(cn, "Hello %s! Wouldst thou like to see to thine \260c4account\260c0 with the Imperial Bank?", ch[co].name);
+            else if (!st->gold) quiet_say(cn, "Hello %s! Wouldst thou like to open an \260c4account\260c0 with the Imperial Bank?", ch[co].name);
             else quiet_say(cn, "Ah, welcome %s! Thy \260c4account\260c0 is in good hands with the Imperial Bank.", ch[co].name);
             mem_add_driver(cn, co, 7);
         }
@@ -268,51 +260,31 @@ void bank_driver(int cn, int ret, int lastact) {
             //analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, msg->dat3);  why do we even call this??
 
             if ((msg->dat1 == LOG_TALK || msg->dat1 == LOG_SHOUT) && (co = msg->dat3) != cn) { // talk, and not our talk
-                ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-
-                if (ppd && !ppd->loaded && (strcasestr((char *)msg->dat2, "deposit") || strcasestr((char *)msg->dat2, "withdraw") || strcasestr((char *)msg->dat2, "balance"))) {
-                    load_depot_for_char(ch[co].ID, ch[co].sID);
-                    if (dat->depot_load_retries < 4) {
-                        dat->depot_load_retries++;
-                        do_idle(cn, TICKS / 4);
-                        return; // we exit here so the message remains in the queue and gets processed again, hopefully with a loaded depot
-                    } else {
-                        quiet_say(cn, "Thy depot could not be loaded. Please try again later.");
+                st = NULL;
+                if ((ch[co].flags & CF_PLAYER) && (strcasestr((char *)msg->dat2, "deposit") || strcasestr((char *)msg->dat2, "withdraw") || strcasestr((char *)msg->dat2, "balance"))) {
+                    if (!(st = stash_get(co))) {
+                        if (stash_coming(co)) {
+                            do_idle(cn, 2);
+                            return; // the message remains in the queue and is looked at again, when his account is here
+                        }
+                        quiet_say(cn, "I cannot find thy account right now. Please try again in a moment.");
                     }
-                    ppd = NULL;
                 }
-                if (ppd) dat->depot_load_retries = 0;
 
-                if (ppd && (ptr = strcasestr((char *)msg->dat2, "deposit"))) {
+                if (st && (ptr = strcasestr((char *)msg->dat2, "deposit"))) {
                     val = atoi(ptr + 7) * 100;
                     if (val) {
-                        if (val > ch[co].gold || val < 0) {
-                            quiet_say(cn, "Thou dost not have that much gold.");
-                        } else {
-                            ch[co].gold -= val;
-                            ppd->gold += val;
-                            ppd->changes++;
-                            ch[co].flags |= CF_ITEMS;
-                            quiet_say(cn, "Thou hast deposited %s gold coins.", bignumber(val / 100));
-                            dlog(co, 0, "deposited %.2fG, new balance %.2fG (sID=%d).", val / 100.0, ppd->gold / 100.0, ch[co].sID);
-                        }
+                        if (val < 0 || !stash_gold(co, st, val)) quiet_say(cn, "Thou dost not have that much gold.");
+                        else quiet_say(cn, "Thou hast deposited %s gold coins.", bignumber(val / 100));
                     } else quiet_say(cn, "Thou must name an amount.");
-                } else if (ppd && (ptr = strcasestr((char *)msg->dat2, "withdraw"))) {
+                } else if (st && (ptr = strcasestr((char *)msg->dat2, "withdraw"))) {
                     val = atoi(ptr + 8) * 100;
                     if (val) {
-                        if (val > ppd->gold || val < 0) {
-                            quiet_say(cn, "Thou dost not have that much gold in thine account.");
-                        } else {
-                            ppd->gold -= val;
-                            ppd->changes++;
-                            ch[co].gold += val;
-                            ch[co].flags |= CF_ITEMS;
-                            quiet_say(cn, "Thou hast withdrawn %s gold coins.", bignumber(val / 100));
-                            dlog(co, 0, "withdrew %.2fG, balance left %.2fG (sID=%d).", val / 100.0, ppd->gold / 100.0, ch[co].sID);
-                        }
+                        if (val < 0 || !stash_gold(co, st, -val)) quiet_say(cn, "Thou dost not have that much gold in thine account.");
+                        else quiet_say(cn, "Thou hast withdrawn %s gold coins.", bignumber(val / 100));
                     } else quiet_say(cn, "Thou must name an amount.");
-                } else if (ppd && strcasestr((char *)msg->dat2, "balance")) {
-                    if (ppd->gold >= 100) quiet_say(cn, "Thou hast %s gold in thine account.", bignumber(ppd->gold / 100));
+                } else if (st && strcasestr((char *)msg->dat2, "balance")) {
+                    if (st->gold >= 100) quiet_say(cn, "Thou hast %s gold in thine account.", bignumber(st->gold / 100));
                     else quiet_say(cn, "Thou dost not have any money in thine account.");
                 }
             }

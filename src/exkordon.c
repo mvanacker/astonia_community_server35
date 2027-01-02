@@ -27,7 +27,7 @@
 #include "database.h"
 #include "los.h"
 #include "sector.h"
-#include "depot.h"
+#include "stash.h"
 #include "player_driver.h"
 #include "questlog.h"
 #include "exkordon.h"
@@ -255,7 +255,7 @@ void guard_parse(int cn, struct twoguard_data *dat) {
 void guard_driver(int cn, int ret, int lastact) {
     struct twoguard_data *dat;
     struct twocity_ppd *ppd;
-    struct depot_ppd *bank;
+    struct stash *bank;
     struct msg *msg, *next;
     int cc, co, dir, in, light, on = 0, off = 0, tlight, place;
 
@@ -416,20 +416,18 @@ void guard_driver(int cn, int ret, int lastact) {
                         ppd->legal_status = LS_CLEAN;
                         ppd->legal_fine = 0;
                     } else {
-                        bank = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-                        if (bank && !bank->loaded) bank = NULL;
+                        bank = stash_get(co);
+                        if (!bank && stash_coming(co)) return; // the message stays and is looked at again in the next tick
                         if (bank) {
                             int need;
 
                             need = ppd->legal_fine;
                             need -= ch[co].gold;
-                            if (need <= bank->gold) {
+                            if (stash_pay(co, bank, need)) {
 
                                 say(cn, "Wise choice, %s (took %.2fG from bank account).", ch[co].name, need / 100.0);
 
-                                bank->gold -= need;
                                 econ_gold(co, ECON_FEE, -ppd->legal_fine);
-                                bank->changes++;
                                 ch[co].gold = 0;
                                 ch[co].flags |= CF_ITEMS;
 
