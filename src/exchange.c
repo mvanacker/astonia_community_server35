@@ -57,6 +57,8 @@ struct node {
     int saved; // characters: when that was, 0: he has just come
     int stored; // bodies and deals: has rows in the database
     int bury; // and with the next save they go to the grave keeper
+    unsigned long long keep; // the number of those rows, 0: never had any
+    int after; // clans and clubs: the save before they started anew, plus 1. 0: none
 };
 
 struct deal { // things on their way to the grave keeper
@@ -85,13 +87,13 @@ static struct need {
 static int need_cnt, need_max;
 
 // What players put into the treasury of a clan or club, or took out
-#define MAXMOVE 256
 static struct move {
     struct exchange_tag tag;
     int cID, money, jewels;
     char name[40];
-} move[MAXMOVE];
-static int move_cnt;
+} *move; // every one whose save isn't written yet
+static int move_cnt, move_max;
+static volatile int *written; // by node: its latest save in the database, plus 1. By the database thread
 
 static int ready(void) {
     if (!node) {
@@ -99,8 +101,9 @@ static int ready(void) {
         left = xcalloc(sizeof(struct exchange_tag) * MAXITEM, IM_BASE);
         players = xcalloc(sizeof(int) * (MAXCHARS + 1), IM_BASE);
         place = xcalloc(sizeof(int) * MAXCHARS, IM_BASE);
+        written = xcalloc(sizeof(int) * NODES, IM_BASE);
     }
-    return node && left && players && place;
+    return node && left && players && place && written;
 }
 
 static int is_player(int cn) {
@@ -214,9 +217,18 @@ void exchange_got(int cn, int in) {
 
 static void treasury(int cn, int a, int money, int jewels) {
     struct move *m;
+    int n;
 
     join(cn, a);
-    m = move + move_cnt++ % MAXMOVE;
+    if (move_cnt == move_max) {
+        for (n = move_cnt = 0; n < move_max; n++) // what is written can't be taken back any more
+            if (written[move[n].tag.node] <= move[n].tag.save) move[move_cnt++] = move[n];
+        if (move_cnt >= move_max / 2 && !(move = xrealloc(move, sizeof(*move) * (move_max = move_max * 2 + 64), IM_BASE))) {
+            elog("memory low in %s!", __func__);
+            exit(1); // as in a crash, everybody is back at his last save
+        }
+    }
+    m = move + move_cnt++;
     m->tag = tag_of(a);
     m->money = money;
     m->jewels = jewels;
@@ -249,18 +261,20 @@ static void save_things(int a) {
         struct deal *d = deal + a - NODE_DEAL;
 
         cID = d->cID;
+        if (!node[a].stored) node[a].keep = batch_number();
         for (n = 0; n < d->cnt; n++) item[cnt++] = d->item[n];
     } else {
         int ct = a - NODE_BODY;
 
         cID = con[ct].owner & 0x7fffffff;
+        if (!node[a].stored) node[a].keep = batch_number();
         for (n = 0; n < CONTAINERSIZE; n++)
             if (con[ct].item[n]) item[cnt++] = con[ct].item[n];
     }
-    if (cnt || node[a].stored) batch_bury(a, 1); // if this is refused: what the database has of it, as after a crash
-    if (cnt || node[a].stored) node[a].stored = batch_things(a, cID, item, cnt, node[a].stored);
+    if (cnt || node[a].stored) batch_bury(node[a].keep, 1); // if this is refused: what the database has of it, as after a crash
+    if (cnt || node[a].stored) node[a].stored = batch_things(node[a].keep, cID, item, cnt, node[a].stored);
     if (node[a].bury) {
-        if (node[a].stored) batch_bury(a, 0);
+        if (node[a].stored) batch_bury(node[a].keep, 0);
         node[a].stored = node[a].bury = 0;
         node[a].ends = 1;
     }
@@ -301,6 +315,8 @@ static int save_ring(int a, int area, const char *gift, const char *const *step,
         if (nothing) continue; // the numbers are only for saves there are
         batch_node(n, node[n].save);
         if (node[n].save != node[n].born) batch_needs(n, node[n].save - 1);
+        else if (node[n].after) batch_needs(n, node[n].after - 1);
+        node[n].after = 0;
         for (k = 0; k < need_cnt; k++)
             if (need[k].a == n) batch_needs(need[k].tag.node, need[k].tag.save);
         needs_nothing(n);
@@ -419,6 +435,7 @@ void exchange_forget_body(int ct) {
 
     if (!node) return;
     starts_anew(a);
+    node[a].keep = 0;
 }
 
 void exchange_forget_stash(int nr) {
@@ -457,8 +474,17 @@ void exchange_refused(const char *nodes) {
 }
 
 static void add_gone(int a, int from, int to) {
-    struct gone *g = gone + gone_cnt++ % MAXGONE;
+    struct gone *g;
+    int n;
 
+    for (n = 0; n < gone_cnt && n < MAXGONE; n++) { // those in a row are one
+        g = gone + n;
+        if (g->node != a || from > g->to + 1 || to < g->from - 1) continue;
+        g->from = min(g->from, from);
+        g->to = max(g->to, to);
+        return;
+    }
+    g = gone + gone_cnt++ % MAXGONE;
     g->node = a;
     g->from = from;
     g->to = to;
@@ -479,8 +505,8 @@ static void send_out(int cn) {
 static void take_back_things(int a) {
     int n, ct, in;
 
-    batch_release_things(a);
-    node[a].stored = node[a].bury = 0;
+    if (node[a].keep) batch_release_things(node[a].keep);
+    node[a].stored = node[a].bury = node[a].keep = 0;
     if (a >= NODE_DEAL) {
         struct deal *d = deal + a - NODE_DEAL;
 
@@ -503,8 +529,9 @@ static void correct_treasuries(void) {
     char wrong[MAXCLUB] = {0};
     int n, a;
 
-    for (n = 0; n < MAXMOVE; n++) {
-        if (!(a = move[n].tag.node) || !is_gone(move[n].tag)) continue;
+    for (n = move_cnt - 1; n >= 0; n--) {
+        if (!is_gone(move[n].tag)) continue;
+        a = move[n].tag.node;
         if (a < NODE_CLUB) {
             extern struct clan clan[];
             extern int this_clan_changed[];
@@ -518,7 +545,7 @@ static void correct_treasuries(void) {
             club[a - NODE_CLUB].money -= move[n].money;
             wrong[a - NODE_CLUB] = 1;
         }
-        move[n].tag.node = 0;
+        move[n] = move[--move_cnt];
     }
     for (n = 1; n < MAXCLUB; n++) // not before all of it is right
         if (wrong[n]) save_ring(NODE_CLUB + n, 0, NULL, NULL, 0);
@@ -558,7 +585,11 @@ static void take_back(const char *nodes) {
         if (victim[a]) {
             last[a] = node[a].save > node[a].born ? node[a].save - 1 : -1;
             starts_anew(a);
+            // a treasury goes on: its next save may not overtake one of its own that waits
+            if (a >= NODE_CLAN && a < NODE_BODY && last[a] >= 0) node[a].after = last[a] + 1;
         }
+    for (a = NODE_CLAN; a < NODE_BODY; a++)
+        if (node[a].after && is_gone((struct exchange_tag){a, node[a].after - 1})) node[a].after = 0;
 
     for (a = 1; a < NODES; a++) {
         if (!victim[a]) continue;
@@ -579,6 +610,10 @@ static void take_back(const char *nodes) {
         if (it[in].contained || (it[in].carried ? !is_player(it[in].carried) : it[in].x)) take_item(in);
     }
     elog("a save was refused, %d go back to the last one: %.200s", cnt, nodes);
+}
+
+void exchange_written(int a, int save) {
+    if (written && a > 0 && a < NODES) written[a] = save + 1;
 }
 
 static volatile int *late; // by node: its latest save that waits, plus 1. Written by the database thread

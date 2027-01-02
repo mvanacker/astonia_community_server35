@@ -117,7 +117,8 @@ struct tab_row {
     struct blob items;
 };
 struct grave_row {
-    int ID, cID, area, mirror, keep, version;
+    int ID, cID, area, mirror, version;
+    unsigned long long keep;
     struct item item;
 };
 struct kept_row {
@@ -160,7 +161,9 @@ static struct shared {
 } *shared;
 static struct db work; // the same, and what the open transaction did
 static int in_trx, my_errno, affected, no_rows, last_ID;
-static int full; // the disk of the database. 1: for everybody, else only for the save of this character
+#define NOBODYS -1
+#define RELEASES -2
+static int full; // the disk of the database. 1: for everybody, NOBODYS: for what is saved without a character, RELEASES: for a stash that is let go after a refusal, else only for the save of this one
 static int trx_of, skipped; // whom the transaction is for; seconds that passed
 
 enum { KILL,
@@ -210,6 +213,12 @@ static int number_after(const char *q, const char *what, int *value) {
 
     if (p) *value = atoi(p + strlen(what));
     return p != NULL;
+}
+
+static unsigned long long keep_after(const char *q, const char *what) {
+    const char *p = strstr(q, what);
+
+    return p ? strtoull(p + strlen(what), NULL, 10) : 0;
 }
 
 // x'...' has hex digits, '...' what db_escape() made
@@ -409,7 +418,8 @@ static int market_query(const char *q) {
 }
 
 static void execute(const char *q) {
-    int n, ID = 0, area = 0, mirror = 0, cID = 0, keep = 0, value;
+    int n, ID = 0, area = 0, mirror = 0, cID = 0, value;
+    unsigned long long keep;
     const char *p, *where = NULL;
 
     affected = 0;
@@ -478,7 +488,7 @@ static void execute(const char *q) {
             if (r == work.grave + GRAVES - 1) unknown("so many graves");
         r->ID = ++work.next_grave;
         p = strstr(q, "values (");
-        if (sscanf(p, "values (%d,%d,%d,%d,%d,%d,'", &r->cID, &value, &r->version, &r->area, &r->mirror, &r->keep) != 6) unknown(q);
+        if (sscanf(p, "values (%d,%d,%d,%d,%d,%llu,'", &r->cID, &value, &r->version, &r->area, &r->mirror, &r->keep) != 6) unknown(q);
         unhex(strchr(p, '\'') + 1, (unsigned char *)&r->item, sizeof(r->item));
     } else if (!strncmp(q, "insert into clan_armory ", 24)) {
         struct kept_row *r;
@@ -507,7 +517,7 @@ static void execute(const char *q) {
         for (n = 0; n < GRAVES; n++)
             if (work.grave[n].ID == atoi(q + 28)) work.grave[n].ID = 0;
     } else if (!strncmp(q, "delete from graves", 18) || !strncmp(q, "update graves set area=0,mirror=0,keep=0", 40)) {
-        number_after(where, "area=", &area), number_after(where, "mirror=", &mirror), number_after(where, "keep=", &keep);
+        number_after(where, "area=", &area), number_after(where, "mirror=", &mirror), keep = keep_after(where, "keep=");
         for (n = 0; n < GRAVES; n++) {
             struct grave_row *r = work.grave + n;
 
@@ -635,7 +645,9 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
     }
 
     if (!strncmp(q, "select ID from chars", 20)) trx_of = atoi(strstr(q, " in (") + 5);
-    if (full && (full == 1 || full == trx_of) && strncmp(q, "select", 6) && strncmp(q, "start", 5) && strcmp(q, "commit") && strcmp(q, "rollback")) {
+    if (full && (full == 1 || (full == NOBODYS ? in_trx && !trx_of : full == RELEASES ? strstr(q, "set area=-1,mirror=-1,cID=-1 where") != NULL
+                                                                                      : in_trx && full == trx_of)) &&
+        strncmp(q, "select", 6) && strncmp(q, "start", 5) && strcmp(q, "commit") && strcmp(q, "rollback")) {
         my_errno = ER_RECORD_FILE_FULL;
         return 1;
     }
@@ -867,7 +879,7 @@ static void needs(int ok, const char *what) {
 
 // ----- the exchanges -----
 
-static int in1, in2;
+static int in1, in2, in3;
 
 static void two_players(void) {
     A = player_at(30, 30, "Anna");
@@ -1849,6 +1861,298 @@ static void full_refused_play(void) {
     needs(!A && !B && !work.chars[1].area, "both are sent out");
     step();
 }
+static int in_graves(int ID) {
+    int n, cnt = 0;
+
+    for (n = 0; n < GRAVES; n++) cnt += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
+    return cnt;
+}
+// Her body is gone and its save waits; his lies in the same container then
+static void decays(int ct) {
+    int in = con[ct].in;
+
+    remove_item(in);
+    destroy_item_container(in);
+    free_item(in);
+}
+static void late_body_start(void) {
+    two_players();
+    ch[A].gold = ch[B].gold = 0;
+    store_citem(A);
+}
+static void late_body_play(void) {
+    int ct1, ct2;
+
+    die_char(A, 0, 0);
+    A = 0;
+    ct1 = it[in1].contained;
+    full = 5000;
+    step();
+    settled();
+    full = NOBODYS;
+    decays(ct1);
+    settled();
+    die_char(B, 0, 0);
+    B = 0;
+    ct2 = it[in2].contained;
+    needs(ct1 == ct2, "the same number");
+    settled();
+    full = 0;
+    settled();
+    needs(!in_graves(5001), "his lies in his body");
+    decays(ct2);
+    settled();
+    needs(in_graves(5000) && in_graves(5001), "the grave keeper has both");
+}
+// The same after a refusal: what has to be done instead of it waits
+static void late_release_start(void) {
+    three_players();
+    ch[A].gold = ch[C].gold = 0;
+    store_citem(A);
+    in3 = give(C);
+    store_citem(C);
+}
+static void late_release_play(void) {
+    int cA = A, ct2;
+
+    die_char(A, B, 0);
+    if (!ch[cA].flags || ch[cA].ID != 5000) A = 0;
+    ct = it[in1].contained;
+    needs(ct && (body = con[ct].in), "her things lie in a body");
+    step();
+    settled();
+    stolen(&work.chars[1].area);
+    con[ct].killer = charID(B);
+    ch[B].dir = DX_LEFT;
+    ch[B].con_in = body;
+    for (n_slot = 0; con[ct].item[n_slot] != in1; n_slot++);
+    needs(container(B, n_slot, 1, 0) && ch[B].citem == in1, "Bert takes it");
+    full = NOBODYS;
+    save_char(B, 0);
+    settled();
+    needs(!B && !it[body].flags, "he and the body are gone");
+    die_char(C, 0, 0);
+    C = 0;
+    ct2 = it[in3].contained;
+    needs(ct == ct2, "the same number");
+    settled();
+    full = 0;
+    settled();
+    needs(in_graves(5000) && !in_graves(5002), "hers is with the grave keeper, his lies in his body");
+    decays(ct2);
+    settled();
+    needs(in_graves(5002) > 0, "now his is there too");
+}
+// Anna's deposit waits. Bert is sent out, so the club is corrected: that mustn't be written before hers
+static void late_club_play(void) {
+    full = 5000;
+    hears(npc, A, "deposit:300");
+    save_char(A, 0);
+    settled();
+    stolen(&work.chars[1].area);
+    save_char(B, 0);
+    ch[B].gold -= 20000;
+    club[CLUB].money += 20000;
+    exchange_club(B, CLUB, 20000);
+    settled();
+    needs(!B && club[CLUB].money == 130000, "only his is taken back");
+    needs(work.club == 100000, "hers isn't written, so the club has nothing either");
+    full = 0;
+    settled();
+    needs(work.club == 130000 && ((struct character *)work.chars[0].chr.data)->gold == 70000, "now both are");
+    step();
+}
+// The same with so many more after hers that nobody can count them on his fingers: all of them are taken back
+static void late_many_start(void) {
+    club_start();
+    C = player_at(32, 30, "Carl");
+}
+static void late_many_play(void) {
+    int n;
+
+    full = 5000;
+    hears(npc, A, "deposit:300");
+    save_char(A, 0);
+    settled();
+    for (n = 0; n < 700; n++) {
+        ch[C].gold -= 100;
+        club[CLUB].money += 100;
+        exchange_club(C, CLUB, 100);
+    }
+    save_char(C, 0);
+    settled();
+    needs(club[CLUB].money == 200000, "a lot of gold came in");
+    for (n = 1; n < 9; n++) late_command(npc, n), tick_login();
+    settled();
+    needs(!A && !C && club[CLUB].money == 100000, "all of it is taken back");
+    full = 0;
+    settled();
+    needs(work.club == 100000, "the database never had any of it");
+    step();
+}
+// Her stash is thrown away after a refusal, and it isn't let go yet: another one of the account must wait for it
+static void late_stash_play(void) {
+    needs(stash_of(A) != NULL, "her depot is here");
+    stash_container(A, 0, 1, 1);
+    stolen(&work.chars[0].area);
+    full = RELEASES;
+    save_char(A, 0);
+    settled();
+    needs(!A && B, "she is sent out, he isn't");
+    stash_get(B);
+    settled();
+    needs(!stash_get(B), "he can't have it yet");
+    full = 0;
+    ticker += TICKS * 60;
+    settled();
+    needs(stash_of(B) != NULL && stash_gold(B, stash_of(B), 700), "now he can");
+    save_char(B, 0);
+    settled();
+    needs(B && ch[B].gold == 99300 && work.depot[0].gold == 5700, "and is saved with it");
+}
+// The database thread hangs: the game sees it, by the age of the oldest save
+static void no_answer_play(void) {
+    int n;
+
+    needs(!late_alarm(), "all is well");
+    save_char(A, 0);
+    skipped += 100;
+    needs(!late_alarm(), "not yet");
+    skipped += 100;
+    needs(late_alarm(), "staff is told");
+    needs(!late_alarm(), "once");
+    for (n = 0; n < 3; n++) late_command(B, 0);
+    skipped += 200;
+    needs(late_alarm(), "and again after a while");
+    tick_login();
+    skipped += 200;
+    needs(!late_alarm(), "it is over");
+    area_alive(0); // no save at all: as long as this isn't through, nobody is saved
+    skipped += 200;
+    needs(late_alarm(), "the same when it hangs in something else");
+    settled();
+    full = 5000;
+    save_char(A, 0);
+    settled();
+    needs(late_alarm(), "the same when it is tried again and again");
+    full = 0;
+    settled();
+    step();
+}
+// Staff gives up Bert's, which never gets through: that is like a refusal
+static void give_up_play(void) {
+    full = 5001;
+    acts(A, AC_GIVE, B, DX_RIGHT);
+    save_char(C, 0);
+    exchange_save(B, 0);
+    settled();
+    exchange(B, A);
+    save_char(B, 0);
+    settled();
+    needs(in_game(5000) && in_game(5001), "both wait");
+    late_command(C, 0);
+    late_command(C, 77);
+    settled();
+    needs(in_game(5000) && in_game(5001), "looking changes nothing");
+    late_command(C, 2);
+    settled();
+    needs(in_game(5001), "the second one waits behind the first");
+    late_command(C, 1);
+    settled();
+    needs(!A && !B && C, "they go back, and nobody else");
+    full = 0;
+    settled();
+    needs(!work.chars[0].area && !work.chars[1].area, "and can log in");
+    step();
+}
+// The market's steps wait with the save they are in, and are given up with it
+static void gives_up_all(void) {
+    int n;
+
+    for (n = 1; n < 30; n++) late_command(npc, n), tick_login();
+    settled();
+    settle();
+}
+static void market_up_offer_play(void) {
+    full = 5001;
+    offers(B, metal, 100, 50);
+    settle();
+    needs(!work.offer[0].ID && units(B) == 200, "it waits");
+    gives_up_all();
+    full = 0;
+    settled();
+    settle();
+    needs(!B && !work.offer[0].ID && !work.pickup[0].ID && !work.chars[1].area, "he has them all again, and nothing is on offer");
+}
+static void market_up_buy_play(void) {
+    offers(B, metal, 100, 50);
+    settle();
+    full = 5000;
+    buys(A, 0, &metal_unit, 40, 2000);
+    settle();
+    needs(ch[A].gold == 98000 && work.offer[0].amount == 100, "she paid, and it waits");
+    gives_up_all();
+    full = 0;
+    settled();
+    settle();
+    needs(!A && work.offer[0].amount == 100 && !work.pickup[0].ID && !work.chars[0].area, "she never paid");
+}
+// She takes her gold, which waits, and more is sold meanwhile. Given up, or through at last
+static void market_up_start(void) {
+    market_start();
+    metal = silver(A, 100);
+}
+static void takes_late(void) {
+    int n;
+
+    offers(A, metal, 100, 50);
+    settle();
+    buys(B, 0, &metal_unit, 40, 2000);
+    settle();
+    needs(units(B) == 340, "he has forty");
+    full = 5000;
+    wants(A, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[A].gold == 101900, "she has her gold");
+    buys(C, 0, &metal_unit, 30, 1500);
+    for (n = 0; n < 5 && work.offer[0].amount != 30; n++) settle(); // the clock decides when hers is tried again in between
+    needs(work.offer[0].amount == 30, "and he thirty");
+    settle();
+    wants(A, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[A].gold == 103325, "and the rest");
+}
+static void market_up_take_play(void) {
+    static const unsigned char hello[2] = {MARKET_CL_HELLO, 1};
+
+    takes_late();
+    gives_up_all();
+    full = 0;
+    settled();
+    settle();
+    needs(!A && !work.chars[0].area && ((struct character *)work.chars[0].chr.data)->gold == 100000, "she goes back");
+    comes_back();
+    ch[A].x = 30, ch[A].y = 30;
+    exchange_enter(A);
+    market_receive(A, hello, sizeof(hello)); // as her client does
+    market_open(A, npc);
+    settle();
+    wants(A, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[A].gold == 103325, "and can take all of it again");
+    leaves(&A);
+    step();
+}
+static void market_late_take_play(void) {
+    takes_late();
+    leaves(&A);
+    settle();
+    needs(work.chars[0].area, "she can't come back yet");
+    full = 0;
+    settled();
+    settle();
+    needs(!work.chars[0].area && !work.pickup[0].gold && !work.pickup[1].gold && ((struct character *)work.chars[0].chr.data)->gold == 103325, "all of it is written, once");
+}
 // It leaves with a save that waits, and comes back only after it
 static void full_depot_play(void) {
     needs(stash_of(A) != NULL, "her depot is here");
@@ -2072,12 +2376,6 @@ static void armory_back_start(void) {
     two_players();
     member(A);
 }
-static int in_graves(int ID) {
-    int n, cnt = 0;
-
-    for (n = 0; n < GRAVES; n++) cnt += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
-    return cnt;
-}
 static int in_armory(void) {
     int n, cnt = 0;
 
@@ -2205,6 +2503,17 @@ static struct scenario {
     {"one that can't be saved", three_players, full_one_play, 0},
     {"refused behind one that waits", three_players, full_refused_play, 0},
     {"disk full, depot wanted", two_players, full_depot_play, 0},
+    {"waits after a refusal", late_release_start, late_release_play, 0},
+    {"waits, and the next body", late_body_start, late_body_play, 0},
+    {"waits, and the club", club_start, late_club_play, 0},
+    {"waits, and is given up", three_players, give_up_play, 0},
+    {"waits, and the club, 700 more", late_many_start, late_many_play, 0},
+    {"waits, and the stash", alts_start, late_stash_play, 0},
+    {"waits, no answer", two_players, no_answer_play, 0},
+    {"market, an offer given up", market_start, market_up_offer_play, 0},
+    {"market, a purchase given up", market_start, market_up_buy_play, 0},
+    {"market, a pickup given up", market_up_start, market_up_take_play, 0},
+    {"market, a pickup waits", market_up_start, market_late_take_play, 0},
 
     {"shutdown, depot on its way", two_players, shutdown_coming_play, 0},
     {"short depot of 3.5", short_start, short_play, 0},
