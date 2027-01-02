@@ -2616,6 +2616,15 @@ def dialogues_elsewhere():
     if check(page and page["kind"] == "page" and page["quests"] and page["quests"][0]["need"] == 21, "William tells of the bears (%r)" % page):
         page = g.choose(page, "Imp")
         check(page and page["kind"] == "page" and page["text"], "and of the imp, by a choice (%r)" % page)
+        # he stays while his window is open, wherever he should be at this hour (dlg_holds(), src/dialogue.c)
+        at = lambda: next(((c["x"], c["y"]) for c in g.characters() if c["cn"] == william), None)
+        quiet(g, "put %d %d %d" % (william, g.x, g.y + 2))
+        check(g.wait_for(lambda: at() == (g.x, g.y + 2), 5), "William is somewhere else (at %r)" % (at(),))
+        g.pump(5.0)
+        check(at() == (g.x, g.y + 2), "he stays while they talk (at %r)" % (at(),))
+        if page:
+            g.choose(page, "Farewell")
+        check(g.wait_for(lambda: at() != (g.x, g.y + 2), 45), "and goes to his place when they have finished (at %r)" % (at(),))
     check(g.wait_for(lambda: g.marker(william) == 3, 5), "then he waits (%d)" % g.marker(william))
 
     kalanur = visit("Kalanur", 230, 236, 19)
