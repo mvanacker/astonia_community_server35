@@ -359,11 +359,6 @@ int market_fill(const struct market_offer *offer, int cnt, int want, int *take, 
     return got;
 }
 
-int market_real_amount(int merchant_value) {
-    if (merchant_value < 1) return 2;
-    return max(2, (MARKET_REAL_SILVER + merchant_value - 1) / merchant_value);
-}
-
 static int by_price(const void *a, const void *b) {
     unsigned int pa = ((const struct market_sale *)a)->price, pb = ((const struct market_sale *)b)->price;
 
@@ -372,32 +367,15 @@ static int by_price(const void *a, const void *b) {
 
 int market_merchants(int value) { return value < 1 ? 0 : (int)(value * 95ll / 100); } // buyprice() in store.c
 
-unsigned int market_suggest(const struct market_sale *sale, int sales, int merchant_value) {
-    static __thread struct market_sale own[MARKET_SALES]; // what each of them bought, and the price it cost on average
-    int n, m, buyers = 0, sellers = 0, real = market_real_amount(merchant_value), part = (real + MARKET_BUYERS - 1) / MARKET_BUYERS;
-    long long amount = 0;
+unsigned int market_suggest(struct market_sale *sale, int sales) {
+    long long all = 0, got = 0;
+    int n;
 
-    sales = min(sales, MARKET_SALES);
+    for (n = 0; n < sales; n++) all += sale[n].amount;
+    qsort(sale, sales, sizeof(*sale), by_price);
     for (n = 0; n < sales; n++) {
-        long long units = 0;
-        double paid = 0;
-
-        sellers |= sale[n].seller[0] != sale[0].seller[0] || sale[n].seller[1] != sale[0].seller[0];
-        for (m = 0; m < buyers && own[m].buyer != sale[n].buyer; m++);
-        if (m < buyers) continue;
-        for (m = n; m < sales; m++) {
-            if (sale[m].buyer != sale[n].buyer) continue;
-            units += sale[m].amount;
-            paid += (double)sale[m].amount * sale[m].price;
-        }
-        if (units < 1) continue;
-        own[buyers].buyer = sale[n].buyer;
-        own[buyers++].price = (unsigned int)(paid / units);
-        amount += min(units, part); // or one who buys a lot would be enough, with some helpers
+        got += sale[n].amount;
+        if (got * 2 >= all) return sale[n].price;
     }
-    if (buyers < MARKET_BUYERS || !sellers || amount < real) return 0;
-
-    qsort(own, buyers, sizeof(*own), by_price);
-    n = (buyers - 1) / 2;
-    return own[n].price < (unsigned int)market_merchants(merchant_value) ? 0 : own[n].price;
+    return 0;
 }

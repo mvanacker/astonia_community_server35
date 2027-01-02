@@ -411,7 +411,7 @@ static int market_query(const char *q) {
         return 1;
     }
     if (strstr(q, "market_") || strstr(q, "pickup")) {
-        if (strncmp(q, "create", 6) && strncmp(q, "select buyer", 12) && strncmp(q, "select (select", 14) && strncmp(q, "delete from market_sale", 23)) unknown(q);
+        if (strncmp(q, "create", 6) && strncmp(q, "select price", 12) && strncmp(q, "select (select", 14) && strncmp(q, "delete from market_sale", 23)) unknown(q);
         return 1;
     }
     return 0;
