@@ -830,16 +830,18 @@ def helps(helper, name):
     helper.heal(((helper.party() or {}).get(name) or {}).get("cn", 0))
 
 
-def free_slot(c):
-    """An empty place in the backpack. In a full one (what monsters leave
+def free_slot(c, need=1):
+    """An empty place in the backpack, when it has so many. In a full one (what monsters leave
     varies from run to run) something it holds most of, teeth or stones, is
     dropped on the ground. What is on the cursor stays there."""
     bag = range(BACKPACK_FIRST_SLOT, 70)
-    empty = lambda: next((s for s in bag if s not in c.items), None)
+    free = lambda: [s for s in bag if s not in c.items]
+    empty = lambda: free()[0] if len(free()) >= need else None
     if empty() is not None:
         return empty()
-    sprites = [c.items[s][0] for s in bag]
-    for slot in sorted(bag, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:5]:
+    full = [s for s in bag if s in c.items]
+    sprites = [c.items[s][0] for s in full]
+    for slot in sorted(full, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:4 + need]:
         held = c.citem
         c.swap(slot)
         c.pump(0.5)
@@ -848,9 +850,6 @@ def free_slot(c):
             c.junk()
             dropped = c.wait_for(lambda: c.citem is None, 3)
         c.pump(0.5)
-        if not held and not dropped:  # things and people on all four tiles around
-            c.junk()
-            dropped = c.wait_for(lambda: c.citem is None, 3)
         if held or not dropped:  # back onto the cursor, or into its place
             c.swap(slot)
             c.pump(0.5)
@@ -2649,6 +2648,7 @@ def recovery():
         g.junk()
         g.wait_for(lambda: g.citem is None, 5)
         g.pump(0.5)
+    free_slot(g, 5)  # three come back at once
     bag, gold = dict(g.items), g.gold
     cheap = destroy("sword1q3")
     n = len(g.text)
