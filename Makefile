@@ -90,6 +90,7 @@ OBJS+=.obj/worn.o .obj/worn_net.o
 OBJS+=.obj/demonkind.o .obj/demonkind_hook.o .obj/demonkind_fight.o
 OBJS+=.obj/regen.o .obj/regen_hook.o .obj/pulse_hook.o
 OBJS+=.obj/savepace.o
+OBJS+=.obj/quiet.o
 OBJS+=.obj/looting.o .obj/lootrule.o .obj/lootshare.o .obj/rareluck.o
 OBJS+=.obj/dialogue.o .obj/dialogue_table.o
 OBJS+=.obj/queststep.o .obj/questtrack.o .obj/questway.o .obj/questway_data.o
