@@ -90,7 +90,6 @@ STEALTH
   perception_needed(stealth, distance, light=255) -> int
   stealth_needed(perception, distance, light=255) -> int
   spot_distance(perception, stealth, light=255) -> int tiles
-  escape_percent(stealth, perceptions, slowed=False) -> int per try, 1 try/s
 DEATH
   death_loss(level, exp, exp_used=None) -> int
   level_of(exp) -> int; exp_for(level) -> int
@@ -703,16 +702,6 @@ def spot_distance(perception, stealth, light=255):
     while far < 40 and sees(perception, stealth, far + 1, 0, light):
         far += 1
     return far
-
-
-def escape_percent(stealth, perceptions, slowed=False):
-    """escape.c char_can_flee: chance per second to walk away from those who swing
-    at you: the sum of their Perception counts; under warcry or freeze Stealth halves."""
-    total = sum(perceptions)
-    if total <= 0:
-        return 95
-    chance = _div((stealth // 2 if slowed else stealth) * 10, total)
-    return (min(18, max(0, chance)) + 1) * 5
 
 
 # ----- death -----

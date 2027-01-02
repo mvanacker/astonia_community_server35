@@ -27,6 +27,7 @@
 #include "drdata.h"
 #include "drvlib.h"
 #include "item_id.h"
+#include "keyname.h"
 #include "effect.h"
 #include "timer.h"
 #include "date.h"
@@ -2071,6 +2072,7 @@ void update_fix_item(int in, int cn) {
     // two kinds of key parts had the ID of another quest's item
     if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;
     if (it[in].ID == IID_ARKHATA_DICTIONARY && it[in].driver == IDR_ARKHATA) it[in].ID = IID_ARKHATA_AKEY1;
+    keyname_convert(it + in); // after their IDs are right
 
     if (it[in].ID != IID_CLANJEWEL) return;
     if (it[in].driver == IDR_CLANJEWEL) return;

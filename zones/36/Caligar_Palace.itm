@@ -74,7 +74,7 @@ driver=2
 arg="000500000A"
 ;
 caligar_palace_key1: #5
-name="Palace Key 1"
+name="Caligar Palace Level 1 Key"
 description="What a fancy looking key!"
 sprite=50006
 ID=0A000005
@@ -96,7 +96,7 @@ driver=2
 arg="000600000A"
 ;
 caligar_palace_key2: #6
-name="Palace Key 2"
+name="Caligar Palace Level 2 Key"
 description="What a fancy looking key!"
 sprite=50006
 value=25
@@ -149,7 +149,7 @@ arg="0000"
 ;
 
 caligar_palace_chest_keyp1:
-name="Chest Key Part 1"
+name="Caligar Palace Chest Key Part 1"
 sprite=13414
 value=25
 flag=IF_TAKE
@@ -161,7 +161,7 @@ arg="0A"
 ;
 
 caligar_palace_chest_keyp2:
-name="Chest Key Part 2"
+name="Caligar Palace Chest Key Part 2"
 sprite=13415
 value=25
 flag=IF_TAKE
@@ -173,7 +173,7 @@ arg="0A"
 ;
 
 caligar_palace_chest_keyp3:
-name="Chest Key Part 3"
+name="Caligar Palace Chest Key Part 3"
 sprite=13416
 value=25
 flag=IF_TAKE
@@ -186,7 +186,7 @@ arg="0A"
 
 #####################################################
 caligar_palace_chest_key: #24
-name="Palace Chest Key"
+name="Caligar Palace Chest Key"
 description="Chest Key 1 from Caligar Palace."
 sprite=13413
 value=25
@@ -225,7 +225,7 @@ driver=2
 arg="000C00000A"
 ;
 carmin_palace_vamp_key1: #12
-name="Caligar Palace Key"
+name="Caligar Palace Level 3 Key 1"
 description="Key 1 from level 3 of Caligar Palace."
 sprite=50006
 value=25
@@ -247,7 +247,7 @@ driver=2
 arg="000D00000A"
 ;
 carmin_palace_vamp_key2: #13
-name="Caligar Palace Key"
+name="Caligar Palace Level 3 Key 2"
 description="Key 2 from level 3 of Caligar Palace."
 sprite=50006
 value=25
@@ -269,7 +269,7 @@ driver=2
 arg="000E00000A"
 ;
 carmin_palace_vamp_key3: #14
-name="Caligar Palace Key"
+name="Caligar Palace Level 3 Key 3"
 description="Key 3 from level 3 of Caligar Palace."
 sprite=50006
 value=25

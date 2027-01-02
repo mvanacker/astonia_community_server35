@@ -9,7 +9,7 @@ driver=2
 arg="0003000008"
 ;
 WS_Robber_Quest_Key_1:
-name="Robber Quest Key 1"
+name="Robbers' Sewer Room Key 1"
 description="Robber Quest Key 1"
 sprite=50004
 ID=08000003             
@@ -28,7 +28,7 @@ driver=2
 arg="0004000008"
 ;
 WS_Robber_Quest_Key_2:
-name="Robber Quest Key 2"
+name="Robbers' Sewer Room Key 2"
 description="Robber Quest Key 2"
 sprite=50004
 ID=08000004             
@@ -47,7 +47,7 @@ driver=2
 arg="0005000008"
 ;
 WS_Robber_Quest_Key_3:
-name="Robber Quest Key 3"
+name="Robbers' Sewer Room Key 3"
 description="Robber Quest Key 3"
 sprite=50004
 ID=08000005             
@@ -66,7 +66,7 @@ driver=2
 arg="0006000008"
 ;
 WS_Robber_Quest_Key_4:
-name="Robber Quest Key 4"
+name="Robbers' Sewer Room Key 4"
 description="Robber Quest Key 4"
 sprite=50004
 ID=08000006             
@@ -85,7 +85,7 @@ driver=2
 arg="0007000008"
 ;
 WS_Robber_Quest_Key_5:
-name="Robber Quest Key 5"
+name="Robbers' Sewer Room Key 5"
 description="Robber Quest Key 5"
 sprite=50004
 ID=08000007             
@@ -104,7 +104,7 @@ driver=2
 arg="0008000008"
 ;
 WS_Robber_Quest_Key_6:
-name="Robber Quest Key 6"
+name="Robbers' Sewer Room Key 6"
 description="Robber Quest Key 6"
 sprite=50004
 ID=08000008             
@@ -123,7 +123,7 @@ driver=2
 arg="0009000008"
 ;
 WS_Robber_Quest_Key_7:
-name="Robber Quest Key 7"
+name="Robbers' Sewer Room Key 7"
 description="Robber Quest Key 7"
 sprite=50004
 ID=08000009             
@@ -142,7 +142,7 @@ driver=2
 arg="000A000008"
 ;
 WS_Robber_Quest_Key_8:
-name="Robber Quest Key 8"
+name="Robbers' Sewer Room Key 8"
 description="Robber Quest Key 8"
 sprite=50004
 ID=0800000A             
@@ -164,7 +164,7 @@ driver=2
 arg="000B000008"
 ;
 WS_Robber_Boss_Lair_Key:
-name="Boss Lair Key"
+name="Robber Boss's Lair Key"
 description="Robber Quest Boss Lair Key"
 sprite=50004
 ID=0800000B             
@@ -184,7 +184,7 @@ driver=2
 arg="000C000008"
 ;
 WS_Robber_Boss_Master_Key:
-name="Boss Master Key"
+name="Robber Boss's Master Key"
 description="Robber Quest Boss Master Key"
 sprite=11019
 ID=0800000C            

@@ -344,7 +344,7 @@ arg="0006000002"        # developer 2, ID 6 (0x06)
 ;
 
 lab2_adm_door_key:
-name="Key"
+name="Labyrinth Graveyard Office Key"
 description="The key to the graveyards administrative building."
 value=5
 sprite=11019
