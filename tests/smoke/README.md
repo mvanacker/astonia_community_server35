@@ -34,7 +34,7 @@ Pentagrams in the tests: what a pentagram calls is a roll, and most have a group
 
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
-Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it again at the next login, is refused it in Cameron and with `/pents old`, and in the fire pentagrams wears demons down with weak lightning until Pulse slays them, with both effects shown.
+Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it again at the next login, is refused it in Cameron and with `/pents old`, and in the fire pentagrams wears demons down with weak lightning until Pulse slays them, with both effects shown and their life as his mana. He plays as a player has to: a big demon must be much weaker than a small one before Pulse can finish it, a Pulse too early does nothing and costs all the same, and in a fight mana comes back only from Pulse and potions. Until January 2027 he cast it at every demon below 70%, and when a big one stood at the pentagram he was without mana after 5 casts and stood there until the time was up.
 
 Hell (docs/hell.md): Godtest goes in by the door in Brannington, out and in again, slays a group of level 104 that ends a mission, sees it as three kinds of clients do, and slays the lord it brings. Then he finds a boss's door shut, lights pentagrams until he solves, and goes in to the boss and out. Last, the governor must offer him demons of level 118. He fights with far better skills than his level has, or it would take minutes.
 
