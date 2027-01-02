@@ -3792,7 +3792,7 @@ def trading():
 
     def things():
         """Everything both have: sprites of the backpacks, and the gold."""
-        return sorted(v[0] for c in (god, other) for k, v in c.items.items() if k >= BACKPACK_FIRST_SLOT), god.gold + other.gold
+        return sorted(v[0] for c in (god, other) for k, v in c.items.items() if k >= BACKPACK_FIRST_SLOT), (god.gold or 0) + (other.gold or 0)
 
     def ask(a, b):
         """Invites until it may: after a login one counts as fighting for a while, and there are 5 seconds between two."""
@@ -3826,12 +3826,12 @@ def trading():
             press(c, kind)
 
     until(lambda: False, 1.0)
-    ring, sword = make(god, "plain_gold_ring", 3), make(other, "plain_gold_ring", 7)
+    ring, sword = make(god, "plain_gold_ring", 3), make(other, "plain_gold_ring", 4)
     spare = make(god, "torch")
     god.say("/ggold 20")
     until(lambda: False, 1.0)
     had = things()
-    purses = god.gold, other.gold
+    purses = god.gold or 0, other.gold or 0
 
     # asking
     check(god.trade_messages("asked") and other.trade_messages("asked"), "the server says that it has the trade window")
@@ -3855,7 +3855,7 @@ def trading():
     until(lambda: len(other.trade()["items"][1]) == 1 and len(god.trade()["items"][1]) == 1 and other.trade()["sides"][1]["gold"] == 500)
     seen = other.trade()["items"][1].get(0) or {}
     check(seen.get("name") == "Ring" and (1, "Attack +3") in seen.get("lines", ()) and other.trade()["sides"][1]["gold"] == 500, "each sees what the other offers (%r)" % seen)
-    check((1, "Attack +7") in god.trade()["items"][1][0]["lines"], "with all bonuses")
+    check((1, "Attack +4") in god.trade()["items"][1][0]["lines"], "with all bonuses")
     other.trade_say(9, "BB", 1, 0)
     check(until(lambda: any("ITEMDESC6012" in t for t in other.text) and any("Base Value" in t for t in other.text)), "and can read the full description (%r)" % other.text[-4:])
     god.swap(ring)
@@ -3893,7 +3893,7 @@ def trading():
     until(lambda: god.trade()["sides"][1]["ok"])
     god.trade_say(6)
     check(until(lambda: other.trade().get("stage") == 1 and not other.trade()["sides"][0]["ok"]), "back leads to the first one, and nothing is agreed")
-    check(things() == had and (god.gold, other.gold) == purses, "nothing has changed hands so far")
+    check(things() == had and (god.gold or 0, other.gold or 0) == purses, "nothing has changed hands so far")
 
     # the exchange
     both_press(5)
@@ -3901,7 +3901,7 @@ def trading():
     both_press(7)
     check(until(lambda: not god.trade() and not other.trade()) and god.trade_messages("end")[-1]["why"] == other.trade_messages("end")[-1]["why"] == 1, "both confirm: done (%r)" % god.trade_messages("end")[-1:])
     until(lambda: False, 0.5)
-    check((god.gold, other.gold) == (purses[0] - 500, purses[1] + 500) and things() == had, "the gold is paid, and nothing is doubled or lost (%r, %r)" % (purses, (god.gold, other.gold)))
+    check((god.gold or 0, other.gold or 0) == (purses[0] - 500, purses[1] + 500) and things() == had, "the gold is paid, and nothing is doubled or lost (%r, %r)" % (purses, (god.gold or 0, other.gold or 0)))
     check(heard(other, "Godtest gave you the Ring"), "the chat says what he got")
 
     def ring_of(c, attack):
@@ -3916,11 +3916,11 @@ def trading():
                 return slot
         return None
 
-    check(ring_of(god, 7) and ring_of(other, 3) and not ring_of(god, 3) and not ring_of(other, 7), "each has the other's ring")
+    check(ring_of(god, 4) and ring_of(other, 3) and not ring_of(god, 3) and not ring_of(other, 4), "each has the other's ring")
 
     # every other end
     def both_sure():
-        slot = ring_of(god, 7)
+        slot = ring_of(god, 4)
         if not slot or not start(god, other):
             return False
         offer(god, slot)
@@ -3963,7 +3963,7 @@ def trading():
     check(things() == had, "and when he is back nothing is doubled or lost")
 
     # a present
-    slot = ring_of(god, 7)
+    slot = ring_of(god, 4)
     if check(slot and start(god, other), "a last one"):
         offer(god, slot)
         until(lambda: len(other.trade()["items"][1]) == 1)
@@ -3976,7 +3976,7 @@ def trading():
         logout(c)
     god, other = clients = [enter("Godtest", 125, 180), enter("Othertest", 127, 180)]
     until(lambda: False, 1.0)
-    check(things() == had and ring_of(other, 7) and ring_of(other, 3), "after a logout both have what they agreed to")
+    check(things() == had and ring_of(other, 4) and ring_of(other, 3), "after a logout both have what they agreed to")
     for c in (god, other):
         logout(c)
 

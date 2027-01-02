@@ -104,3 +104,6 @@ void *classpick_of(int cn) {
 int classchoice_trainer(int cn, const char *line, char *reply, int size) {
     return 0;
 }
+
+// nobody trades here
+int trade_refuses(int cn, int in) { return 0; }
