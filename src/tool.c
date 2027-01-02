@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <string.h>
+#include <limits.h>
 #include <math.h>
 
 #include "server.h"
@@ -27,6 +28,7 @@
 #include "drdata.h"
 #include "drvlib.h"
 #include "item_id.h"
+#include "keyname.h"
 #include "effect.h"
 #include "timer.h"
 #include "date.h"
@@ -49,7 +51,7 @@
 #include "poison.h"
 #include "statistics.h"
 #include "area.h"
-#include "depot.h"
+#include "stash.h"
 #include "lab.h"
 #include "database.h"
 #include "sector.h"
@@ -528,7 +530,7 @@ int check_levelup(int cn) {
 // low level routine to give exp to a character
 // MUST USE
 static void add_exp(int cn, int val) {
-    if (ch[cn].exp < 200 * 200 * 200 * 200) ch[cn].exp += val;
+    if (ch[cn].exp < 200 * 200 * 200 * 200) ch[cn].exp = min((long long)ch[cn].exp + val, INT_MAX); // a level is counted in ints
 
     check_levelup(cn);
 }
@@ -957,13 +959,7 @@ int set_army_rank(int cn, int rank) {
     return 1;
 }
 
-// rank as the rules count it, at most ARMY_RANK_RULES
 int get_army_rank_int(int cn) {
-    return min(ARMY_RANK_RULES, get_army_rank_full(cn));
-}
-
-// rank with the titles above Warlord
-int get_army_rank_full(int cn) {
     struct rank_ppd *ppd;
 
     if (!(ppd = set_data(cn, DRD_RANK_PPD, sizeof(struct rank_ppd)))) return 0; // OOPS
@@ -972,7 +968,7 @@ int get_army_rank_full(int cn) {
 }
 
 char *get_army_rank_string(int cn) {
-    return (char *)army_rank_name(get_army_rank_full(cn));
+    return (char *)army_rank_name(get_army_rank_int(cn));
 }
 
 int bigdir(int dir) {
@@ -1452,7 +1448,7 @@ int store_item(int cn, int in) {
 void look_values_bg(int cnID, int coID) {
     int co, n;
     char buf[512];
-    struct depot_ppd *ppd;
+    struct stash *st;
 
     for (co = getfirst_char(); co; co = getnext_char(co)) {
         if (ch[co].ID == coID) break;
@@ -1473,9 +1469,8 @@ void look_values_bg(int cnID, int coID) {
     snprintf(buf, sizeof(buf), "Playing for %d hours.", stats_online_time(co) / 60);
     tell_chat(0, cnID, 1, "%s", buf);
 
-    ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    if (ppd && !ppd->loaded) ppd = NULL;
-    if (ppd) snprintf(buf, sizeof(buf), "Gold in hand: %.2fG, gold in bank: %.2fG", ch[co].gold / 100.0, ppd->gold / 100.0);
+    st = stash_peek(co);
+    if (st) snprintf(buf, sizeof(buf), "Gold in hand: %.2fG, gold in bank: %.2fG", ch[co].gold / 100.0, st->gold / 100.0);
     else snprintf(buf, sizeof(buf), "Gold in hand: %.2fG", ch[co].gold / 100.0);
     tell_chat(0, cnID, 1, "%s", buf);
 
@@ -1604,7 +1599,7 @@ void army_promotion(int cn, int co) {
     if (!(ppd = set_data(co, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
 
     rank = army_rank_for(ppd->military_pts);
-    if (rank <= get_army_rank_full(co)) return;
+    if (rank <= get_army_rank_int(co)) return;
 
     set_army_rank(co, rank);
     if (cn) say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(co), ch[co].name);
@@ -2071,6 +2066,7 @@ void update_fix_item(int in, int cn) {
     // two kinds of key parts had the ID of another quest's item
     if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;
     if (it[in].ID == IID_ARKHATA_DICTIONARY && it[in].driver == IDR_ARKHATA) it[in].ID = IID_ARKHATA_AKEY1;
+    keyname_convert(it + in); // after their IDs are right
 
     if (it[in].ID != IID_CLANJEWEL) return;
     if (it[in].driver == IDR_CLANJEWEL) return;

@@ -11,7 +11,7 @@ arg="001600000100"      # developer 1, ID 22, auto-close
 ;
 
 guild_key1:
-name="Guild-Key-1"
+name="Thieves' Guild Master's Key"
 description="The key to Thieves Guild Master's quarters in Cameron."
 value=25
 sprite=50004

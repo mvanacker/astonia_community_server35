@@ -13,11 +13,10 @@
  * make a whole one are kept for the next mission, never rounded away.
  *
  * What a demon pays in exp grows with the army rank, as in Astonia 3, whose
- * governor paid (rank + 5)^4 / 16 for a point's worth of work. He also chose
- * the demons, of level 5 x rank + 5. Here the player does, so a rank counts
- * only as far as it goes with the demons: nobody gets more for weak ones
- * than the soldier they were meant for. And nobody gets less than the
- * demon's level, whatever his rank. See docs/missions.md.
+ * governor paid (rank + 5)^4 / 16 for a point's worth of work. The rank counts
+ * in full, however high it is and whatever the demons: what he offers is
+ * the only limit. And nobody gets less than the demon's level, whatever his
+ * rank. See docs/missions.md.
  *
  * On top of that comes the demon lord who hunts whoever finished a mission
  * against demons (missionlord.c). He pays a share of what the mission pays,
@@ -73,8 +72,7 @@
 #define LORD_BREATH_HP 15 // percent of hp and mana the hunted gets back for every attack that misses him
 #define LORD_BREATH_MANA 60 //  (nothing regenerates in combat, and the longest fights take minutes)
 
-#define ARMY_RANKS 46 // ranks with a name, rank n takes n^3 points: 97,336 for the last
-#define ARMY_RANK_RULES 24 // Warlord: ranks above it are a title, no rule counts them
+#define ARMY_RANKS 46 // ranks with a name, rank n takes n^3 points: 97,336 for the last. Points count on above it, mission_exp_for()
 
 enum {
     MISSION_DEMONS, // demons of exactly that level
@@ -115,6 +113,12 @@ int mission_depth_clamp(int depth, int level); // the nearest of them
 int mission_mine_depth(int miner); // level of the golems of a wall, mine.itm drdata[2]
 int mission_wants(const struct mission *m, int demon); // would a demon of this level count
 int mission_kill(struct mission *m, int demon); // 1 if a demon of this level counted
+// In dense pents a party's demons count for the missions of all its fighters, each a part that grows as the exp does (killshare.h):
+// 25% more in all for each further member. 400 parts are a demon, so that parties of 2 to 6 get whole ones: 250, 200, 175, 160, 150.
+#define MISSION_DEMON_PARTS 400
+int mission_party_parts(int members);
+// The same as mission_kill() for so many parts; rest is what he has over from earlier ones, less than a demon.
+int mission_kill_parts(struct mission *m, int demon, int parts, int *rest);
 int mission_dig(struct mission *m, int depth, int amount); // units that counted
 int mission_solved(const struct mission *m);
 int mission_points_for(int demon); // military points per 100 demons

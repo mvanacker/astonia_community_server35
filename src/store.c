@@ -199,6 +199,21 @@ static void add_item_to_store(int s, int in, int co) {
     store[s]->ware[n].cnt++;
 }
 
+void store_take_back(int (*gone)(struct exchange_tag)) {
+    int s, n;
+
+    for (s = 1; s < MAXSTORE; s++) {
+        if (!store[s]) continue;
+        for (n = 0; n < STORESIZE; n++) {
+            struct ware *w = store[s]->ware + n;
+
+            if (!w->from.node || !gone(w->from)) continue;
+            w->from.node = 0;
+            if (!w->always) w->cnt = 0; // all of this kind: nobody knows how many of them were from him
+        }
+    }
+}
+
 int add_special_store(int cn) {
     int in, str, s;
 

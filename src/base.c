@@ -40,7 +40,7 @@
 #include "transport.h"
 #include "clan.h"
 #include "prof.h"
-#include "depot.h"
+#include "stash.h"
 #include "note.h"
 #include "preconnect.h"
 #include "essence.h"
@@ -2668,7 +2668,7 @@ void palace_key(int in, int cn) {
                 it[in].ID = IID_AREA11_PALACEKEY;
                 it[in].driver = 0;
                 it[in].flags &= ~(IF_USE);
-                strcpy(it[in].name, "Palace Key");
+                strcpy(it[in].name, "Ice Palace Key");
                 strcpy(it[in].description, "The key to the ice palace.");
             }
 
@@ -2984,8 +2984,7 @@ static void clear_up(int *deal, int *itm, int *cnt, char *name) {
 }
 
 void return_items(struct trader_data *dat, int switched) {
-    int c2, to[2] = {0, 0}, tokens = dat->c1token || dat->c2token;
-    struct depot_ppd *ppd;
+    int c2, to[2] = {0, 0};
 
     if (switched) c2 = find_char_byID(dat->c2ID);
     else c2 = find_char_byID(dat->c1ID);
@@ -2994,24 +2993,16 @@ void return_items(struct trader_data *dat, int switched) {
     hand_out(dat->deal1, c2, dat->c1itm, &dat->c1cnt);
 
     if (dat->c1token) {
-        if (c2 && (ppd = set_data(c2, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) && ppd->loaded) {
-            // TODO: figure out what happens to tokens. Not going to auto-load depot here since I expect them to be removed anyway.
-            ppd->payment_tokens += dat->c1token;
+        stash_give_tokens(switched ? dat->s2ID : dat->s1ID, dat->c1token, dat->deal1);
 
-            if (switched) {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c1token, dat->c2name, dat->c1name, ppd->payment_tokens);
-                add_note(dat->s1ID, NOTE_INFO, "%s gave %d token(s) to %s (sID=%d)", dat->c1name, dat->c1token, dat->c2name, dat->s2ID);
-                add_note(dat->s2ID, NOTE_INFO, "%s received %d token(s) from %s (sID=%d)", dat->c2name, dat->c1token, dat->c1name, dat->s1ID);
-                add_note(dat->s1ID, NOTE_NOTE, "%s gave %d payment token(s) to %s", dat->c1name, dat->c1token, dat->c2name);
-                add_note(dat->s2ID, NOTE_NOTE, "%s received %d payment token(s) from %s", dat->c2name, dat->c1token, dat->c1name);
-            } else {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c1token, dat->c1name, dat->c2name, ppd->payment_tokens);
-            }
-
-            ppd->changes++;
+        if (switched) {
+            xlog("trader gave %d payment tokens to %s from trade with %s", dat->c1token, dat->c2name, dat->c1name);
+            add_note(dat->s1ID, NOTE_INFO, "%s gave %d token(s) to %s (sID=%d)", dat->c1name, dat->c1token, dat->c2name, dat->s2ID);
+            add_note(dat->s2ID, NOTE_INFO, "%s received %d token(s) from %s (sID=%d)", dat->c2name, dat->c1token, dat->c1name, dat->s1ID);
+            add_note(dat->s1ID, NOTE_NOTE, "%s gave %d payment token(s) to %s", dat->c1name, dat->c1token, dat->c2name);
+            add_note(dat->s2ID, NOTE_NOTE, "%s received %d payment token(s) from %s", dat->c2name, dat->c1token, dat->c1name);
         } else {
-            if (switched) elog("%s: lost %d payment tokens in trade", dat->c2name, dat->c1token);
-            else elog("%s: lost %d payment tokens in trade", dat->c1name, dat->c1token);
+            xlog("trader gave %d payment tokens to %s from trade with %s", dat->c1token, dat->c1name, dat->c2name);
         }
         dat->c1token = 0;
     }
@@ -3023,23 +3014,16 @@ void return_items(struct trader_data *dat, int switched) {
     hand_out(dat->deal2, c2, dat->c2itm, &dat->c2cnt);
 
     if (dat->c2token) {
-        if (c2 && (ppd = set_data(c2, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) && ppd->loaded) {
-            ppd->payment_tokens += dat->c2token;
+        stash_give_tokens(switched ? dat->s1ID : dat->s2ID, dat->c2token, dat->deal2);
 
-            if (switched) {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c2token, dat->c1name, dat->c2name, ppd->payment_tokens);
-                add_note(dat->s2ID, NOTE_INFO, "%s gave %d token(s) to %s (sID=%d)", dat->c2name, dat->c2token, dat->c1name, dat->s1ID);
-                add_note(dat->s1ID, NOTE_INFO, "%s received %d token(s) from %s (sID=%d)", dat->c1name, dat->c2token, dat->c2name, dat->s2ID);
-                add_note(dat->s2ID, NOTE_NOTE, "%s gave %d payment token(s) to %s", dat->c2name, dat->c2token, dat->c1name);
-                add_note(dat->s1ID, NOTE_NOTE, "%s received %d payment token(s) from %s", dat->c1name, dat->c2token, dat->c2name);
-            } else {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c2token, dat->c2name, dat->c1name, ppd->payment_tokens);
-            }
-
-            ppd->changes++;
+        if (switched) {
+            xlog("trader gave %d payment tokens to %s from trade with %s", dat->c2token, dat->c1name, dat->c2name);
+            add_note(dat->s2ID, NOTE_INFO, "%s gave %d token(s) to %s (sID=%d)", dat->c2name, dat->c2token, dat->c1name, dat->s1ID);
+            add_note(dat->s1ID, NOTE_INFO, "%s received %d token(s) from %s (sID=%d)", dat->c1name, dat->c2token, dat->c2name, dat->s2ID);
+            add_note(dat->s2ID, NOTE_NOTE, "%s gave %d payment token(s) to %s", dat->c2name, dat->c2token, dat->c1name);
+            add_note(dat->s1ID, NOTE_NOTE, "%s received %d payment token(s) from %s", dat->c1name, dat->c2token, dat->c2name);
         } else {
-            if (switched) elog("%s: lost %d payment tokens in trade", dat->c1name, dat->c2token);
-            else elog("%s: lost %d payment tokens in trade", dat->c2name, dat->c2token);
+            xlog("trader gave %d payment tokens to %s from trade with %s", dat->c2token, dat->c2name, dat->c1name);
         }
         dat->c2token = 0;
     }
@@ -3047,10 +3031,29 @@ void return_items(struct trader_data *dat, int switched) {
     // both sides of the deal in one save
     if (switched) exchange(to[0], to[1]);
     exchange_end(dat->deal1, switched ? dat->c2ID : dat->c1ID, dat->deal2, switched ? dat->c1ID : dat->c2ID);
-    if (tokens && to[0]) save_char(to[0], 0);
-    if (tokens && to[1]) save_char(to[1], 0);
     clear_up(&dat->deal1, dat->c1itm, &dat->c1cnt, switched ? dat->c2name : dat->c1name);
     clear_up(&dat->deal2, dat->c2itm, &dat->c2cnt, switched ? dat->c1name : dat->c2name);
+}
+
+// tokens: all I have of his now. If this server shuts down he gets them back with his things
+static int hold_token(int *deal, int co, const int *itm, int cnt, int tokens) {
+    int nr = exchange_hold(*deal, co, itm, cnt, tokens);
+
+    if (!nr) return 0;
+    *deal = nr;
+    return 1;
+}
+
+// A save was refused and what one of them gave me is back where it was: the other one gets his things back
+static void lost_deals(int cn, struct trader_data *dat) {
+    int one = exchange_deal_lost(dat->deal1), two = exchange_deal_lost(dat->deal2);
+
+    if (!one && !two) return;
+    if (one) dat->deal1 = dat->c1cnt = dat->c1token = 0;
+    if (two) dat->deal2 = dat->c2cnt = dat->c2token = 0;
+    return_items(dat, 0);
+    quiet_say(cn, "The trade is cancelled.");
+    dat->state = dat->c1ok = dat->c2ok = 0;
 }
 
 void trader_driver(int cn, int ret, int lastact) {
@@ -3058,10 +3061,12 @@ void trader_driver(int cn, int ret, int lastact) {
     int co, c2, n, talkdir = 0;
     char *ptr, *text, name[40];
     struct msg *msg, *next;
-    struct depot_ppd *ppd;
+    struct stash *st;
 
     dat = set_data(cn, DRD_TRADERDRIVER, sizeof(struct trader_data));
     if (!dat) return; // oops...
+
+    lost_deals(cn, dat);
 
     // loop through our messages
     for (msg = ch[cn].msg; msg; msg = next) {
@@ -3247,13 +3252,17 @@ void trader_driver(int cn, int ret, int lastact) {
                     remove_message(cn, msg);
                     continue;
                 }
-                if (!(ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) || !ppd->loaded) {
-                    quiet_say(cn, "Sorry, it seems your depot was not loaded.");
+                if (!(st = stash_get(co))) {
+                    if (stash_coming(co)) {
+                        do_idle(cn, 2);
+                        return; // the message stays and is looked at again, when his account is here
+                    }
+                    quiet_say(cn, "Sorry, I cannot reach your account right now. Try again in a moment.");
                     talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
                     remove_message(cn, msg);
                     continue;
                 }
-                if (ppd->payment_tokens < 1) {
+                if (st->tokens < 1) {
                     quiet_say(cn, "Sorry, you do not have a payment token.");
                     talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
                     remove_message(cn, msg);
@@ -3265,8 +3274,15 @@ void trader_driver(int cn, int ret, int lastact) {
                     remove_message(cn, msg);
                     continue;
                 }
-                ppd->payment_tokens--;
-                ppd->changes++;
+                st->tokens--;
+                stash_changed(st, -1, co);
+
+                if (ch[co].ID == dat->c1ID ? !hold_token(&dat->deal1, co, dat->c1itm, dat->c1cnt, dat->c1token + 1) : !hold_token(&dat->deal2, co, dat->c2itm, dat->c2cnt, dat->c2token + 1)) {
+                    st->tokens++;
+                    quiet_say(cn, "Sorry, I have too much to look after right now.");
+                    remove_message(cn, msg);
+                    continue;
+                }
 
                 if (ch[co].ID == dat->c1ID) {
                     dat->c1token++;
@@ -3316,7 +3332,7 @@ void trader_driver(int cn, int ret, int lastact) {
                 } else {
                     dat->c1itm[dat->c1cnt++] = ch[cn].citem;
                     it[ch[cn].citem].flags |= IF_VOID;
-                    dat->deal1 = exchange_hold(dat->deal1, co, dat->c1itm, dat->c1cnt);
+                    dat->deal1 = exchange_hold(dat->deal1, co, dat->c1itm, dat->c1cnt, dat->c1token);
                     c2 = find_char_byID(dat->c2ID);
                     if (c2) {
                         log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);
@@ -3335,7 +3351,7 @@ void trader_driver(int cn, int ret, int lastact) {
                 } else {
                     dat->c2itm[dat->c2cnt++] = ch[cn].citem;
                     it[ch[cn].citem].flags |= IF_VOID;
-                    dat->deal2 = exchange_hold(dat->deal2, co, dat->c2itm, dat->c2cnt);
+                    dat->deal2 = exchange_hold(dat->deal2, co, dat->c2itm, dat->c2cnt, dat->c2token);
                     c2 = find_char_byID(dat->c1ID);
                     if (c2) {
                         log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);
@@ -3871,7 +3887,7 @@ void minegatewaykey(int in, int cn) {
         it[in].sprite = 52200;
         it[in].flags &= ~IF_USE;
         it[in].ID = IID_MINEGATEWAY;
-        strcpy(it[in].name, "Mine gateway key");
+        strcpy(it[in].name, "Mine Gateway Key");
         strcpy(it[in].description, "A fully assembled key.");
         break;
     }

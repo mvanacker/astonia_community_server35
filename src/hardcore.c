@@ -33,7 +33,9 @@ int hardcore_loss(int level, int exp, int exp_used) {
 }
 
 static int more(int val, int percent) {
-    return val + (int)(((long long)val * percent + 50) / 100);
+    long long sum = val + ((long long)val * percent + 50) / 100;
+
+    return sum > INT_MAX ? INT_MAX : sum;
 }
 
 int hardcore_exp(int val) {

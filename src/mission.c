@@ -4,9 +4,11 @@
  * Rules of the governor's missions and army ranks, see mission.h.
  */
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "killshare.h"
 #include "mission.h"
 #include "nolimit.h"
 
@@ -104,6 +106,19 @@ int mission_kill(struct mission *m, int demon) {
     return 1;
 }
 
+int mission_party_parts(int members) {
+    return members < 2 ? MISSION_DEMON_PARTS : MISSION_DEMON_PARTS * (100 + KILLSHARE_BONUS * (members - 1)) / 100 / members;
+}
+
+int mission_kill_parts(struct mission *m, int demon, int parts, int *rest) {
+    if (!mission_wants(m, demon)) return 0;
+
+    *rest += parts;
+    if (*rest < MISSION_DEMON_PARTS) return 0;
+    *rest -= MISSION_DEMON_PARTS;
+    return mission_kill(m, demon);
+}
+
 int mission_dig(struct mission *m, int depth, int amount) {
     if (m->type != MISSION_DIG_ANYWHERE && (m->type != MISSION_DIG || depth != m->level)) return 0;
 
@@ -121,7 +136,8 @@ int mission_solved(const struct mission *m) {
 static int whole(long long sum, int div, int *rest) {
     sum += *rest;
     *rest = sum % div;
-    return sum / div;
+    sum /= div;
+    return sum > INT_MAX ? INT_MAX : sum;
 }
 
 int mission_points_for(int demon) {
@@ -130,10 +146,9 @@ int mission_points_for(int demon) {
     return points > MISSION_POINTS_MIN ? points : MISSION_POINTS_MIN;
 }
 
-// The rank with its fraction, in hundredths: the cube root of the points, at
-// most the last rank that counts.
+// The rank with its fraction, in hundredths: the cube root of the points, as high as it goes.
 static int rank_hundredths(int points) {
-    int low = 0, high = ARMY_RANK_RULES * 100, mid;
+    int low = 0, high = 129100, mid; // more than an int of points is worth
 
     while (low < high) {
         mid = (low + high + 1) / 2;
@@ -143,20 +158,17 @@ static int rank_hundredths(int points) {
     return low;
 }
 
-// What the rank is worth against these demons. Astonia 3 sent rank n against
-// demons of level 5n + 5, so that is as much rank as they can use.
-static int exp_by_rank(int demon, int have) {
-    int rank = rank_hundredths(have), fits = demon * 20 - 100;
-    long long n;
+// Astonia 3's (rank + 5)^4 / 16. Ends where an int does, at rank 210 or so.
+static int exp_by_rank(int have) {
+    long long n = rank_hundredths(have) + 500;
 
-    if (rank > fits) rank = fits < 0 ? 0 : fits;
-    n = rank + 500;
-
-    return (nolimit_on ? MISSION_EXP_WORTH_NOLIMIT : MISSION_EXP_WORTH) * (n * n * n * n) / (16 * 100000000LL);
+    n = n * n / 100 * (n * n / 100); // hundredths^4 of an int of points wouldn't fit
+    n = n * (nolimit_on ? MISSION_EXP_WORTH_NOLIMIT : MISSION_EXP_WORTH) / 160000;
+    return n > INT_MAX ? INT_MAX : n;
 }
 
 static int exp_or(int least, int demon, int have) {
-    int exp = exp_by_rank(demon, have);
+    int exp = exp_by_rank(have);
 
     return exp > demon * least ? exp : demon * least;
 }
@@ -321,7 +333,7 @@ static const char *rankname[] = {
     "Baron of Astonia", //22
     "Earl of Astonia", //23
     "Warlord of Astonia", //24	lvl 125
-    // Astonia 4: titles only, no rule counts them (ARMY_RANK_RULES)
+    // Astonia 4
     "High Warlord of Astonia", //25	15,625 points
     "Demon Hunter", //26
     "Demon Slayer", //27

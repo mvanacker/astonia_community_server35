@@ -177,7 +177,7 @@ driver=5
 arg="5F000000000100"        # chest 95 (5F), no key (00000000), 1 hour respawn time (0100)
 ;
 treasure_95:
-name="The Sunken Tower key 1"
+name="Sunken Tower 3rd Floor Key 1"
 description="The first of four keys for the third floor of the Sunken Tower."
 value=18
 sprite=11103
@@ -197,7 +197,7 @@ driver=5
 arg="60000000000100"        # chest 96 (60), no key (00000000), 1 hour respawn time (0100)
 ;
 treasure_96:
-name="The Sunken Tower key 2"
+name="Sunken Tower 3rd Floor Key 2"
 description="The second of four keys for the third floor of the Sunken Tower."
 value=18
 sprite=11103
@@ -217,7 +217,7 @@ driver=5
 arg="61000000000100"        # chest 97 (61), no key (00000000), 1 hour respawn time (0100)
 ;
 treasure_97:
-name="The Sunken Tower key 3"
+name="Sunken Tower 3rd Floor Key 3"
 description="The third of four keys for the third floor of the Sunken Tower."
 value=18
 sprite=11103
@@ -237,7 +237,7 @@ driver=5
 arg="62000000000100"        # chest 98 (62), no key (00000000), 1 hour respawn time (0100)
 ;
 treasure_98:
-name="The Sunken Tower key 4"
+name="Sunken Tower 3rd Floor Key 4"
 description="The fourth of four keys for the third floor of the Sunken Tower."
 value=18
 sprite=11103
@@ -530,7 +530,7 @@ driver=5
 arg="63000000000100"        # chest 99 (63), no key (00000000), 1 hour respawn time (0100)
 ;
 treasure_99:
-name="The Sunken Tower key 5"
+name="Sunken Tower 6th Floor Key 1"
 description="The first key to the 6th floor of the sunken tower."
 value=18
 sprite=11103
@@ -550,7 +550,7 @@ driver=5
 arg="64000000000100"        # chest 100 (64), no key (00000000), 1 hour respawn time (0100)
 ;
 treasure_100:
-name="The Sunken Tower key 6"
+name="Sunken Tower 6th Floor Key 2"
 description="The second key to the 6th floor of the sunken tower."
 value=18
 sprite=11103

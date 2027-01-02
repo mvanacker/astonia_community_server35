@@ -94,9 +94,11 @@ void give_exp_bonus(int cn, int val) {
     exp_got[cn] += player_exp(cn, val); // as give_exp() in tool.c
 }
 
+static int noexp_above = 10; // levels above the monster from which there is no exp, 5 in dense pents (demonkind_exp())
+
 int kill_score(int cn, int cc) {
     if (ch[cn].flags & CF_PLAYER) return 0;
-    if (cc && ch[cc].level <= ch[cn].level + 10) return ch[cn].level;
+    if (cc && ch[cc].level <= ch[cn].level + noexp_above) return ch[cn].level;
     return 0;
 }
 
@@ -122,6 +124,12 @@ int los_can_see(int cn, int xc, int yc, int tx, int ty, int maxdist) {
 }
 
 static unsigned int turn[TESTCHARS], turns;
+
+static int rests[TESTCHARS]; // hasn't struck for 30 seconds
+
+int party_fights(int cn) {
+    return !rests[cn] && !idle[cn];
+}
 
 unsigned int party_last_turn(int cn) {
     return turn[cn];
@@ -599,6 +607,52 @@ static void groups_and_turns(void) {
     for (n = 1; n <= 3; n++) expect("three groups for each mission", done[n], 3);
 }
 
+// In dense pents a kill counts for every member who fights.
+static void fighters(void) {
+    int who[PARTY_MAX], n, cnt;
+
+    six();
+    make(M, 0, 40, 10);
+    killshare_record(M, 3, 5000);
+    expect("all six", killshare_fighters(M, 1, who), 6);
+    expect("who did most is the first", who[0], 3);
+    for (n = cnt = 0; n < 6; n++) cnt |= 1 << who[n];
+    expect("each once", cnt, 0x7e);
+    rests[2] = 1;
+    idle[4] = 1;
+    ch[5].x = 100;
+    ch[6].level = 60;
+    cnt = killshare_fighters(M, 1, who);
+    expect("not who rests, idles, walked off or is too strong", cnt, 2);
+    expect("those two", who[0] * 10 + who[1], 31);
+    rests[2] = idle[4] = 0;
+
+    six(); // whoever has outgrown the demons gets no exp, so no part, and takes none from the others
+    noexp_above = 5;
+    make(M, 0, 40, 10);
+    ch[1].level = 46;
+    for (n = 3; n <= 6; n++) party[n] = 0;
+    killshare_record(M, 1, 1000);
+    killshare_record(M, 2, 5000);
+    expect("6 levels above", killshare_fighters(M, 1, who) * 10 + who[0], 12);
+    ch[1].level = 45;
+    expect("5 levels above", killshare_fighters(M, 1, who), 2);
+    noexp_above = 10;
+
+    six(); // a strong one hunts far below himself: no exp, but his mission counts as alone
+    ch[1].level = 60;
+    make(M, 0, 40, 10);
+    killshare_record(M, 1, 5000);
+    expect("a strong one's own", killshare_fighters(M, 1, who) * 10 + who[0], 11);
+
+    six();
+    make(9, 1, 35, 11);
+    make(M, 0, 40, 10);
+    killshare_record(M, 9, 6000);
+    killshare_record(M, 1, 4000);
+    expect("a stranger who did most", killshare_fighters(M, 1, who) * 10 + who[0], 19);
+}
+
 int main(void) {
     enum { MON = 10,
            A = 1,
@@ -725,6 +779,7 @@ int main(void) {
     loot();
     ranges();
     mission_turns();
+    fighters();
     groups_and_turns();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);

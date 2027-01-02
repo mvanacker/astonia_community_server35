@@ -21,6 +21,7 @@ struct store {
 extern struct store **store;
 
 int init_store(void);
+void store_take_back(int (*gone)(struct exchange_tag)); // these sales never were (exchange.c)
 int salesprice(int cn, int co, int nr);
 int buyprice(int cn, int in);
 int sell(int cn, int co, int nr);

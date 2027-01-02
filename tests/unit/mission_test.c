@@ -1,10 +1,11 @@
 /*
  * Unit test for src/mission.c: the governor's missions pay strictly per
  * demon and per unit of silver, however the work is split over missions, the
- * exp by rank and where it ends, which
+ * exp by rank, which
  * levels a character may ask for, what players can type, and the army ranks.
  */
 
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -166,25 +167,24 @@ static void test_rank(void) {
     expect("rank 9 at level 50", mission_exp_for(50, 9 * 9 * 9), by_rank(9));
     expect("rank 13 at 70", mission_exp_for(70, 13 * 13 * 13), by_rank(13));
     expect("rank 19 at 100", mission_exp_for(100, 19 * 19 * 19), by_rank(19));
-    expect("rank 22.6 at 118, the strongest there are", mission_exp_for(118, 13824), by_rank(22.6));
-    expect("a Warlord gets no more for level 30 than rank 5", mission_exp_for(30, 13824), mission_exp_for(30, 125));
-    expect("and that is what rank 5 is paid", mission_exp_for(30, 125), by_rank(5));
-    expect("nor do titles count", mission_exp_for(200, 97336), by_rank(ARMY_RANK_RULES));
+    expect("rank 24 at 118", mission_exp_for(118, 13824), by_rank(24));
+    expect("a Warlord gets the same for level 30", mission_exp_for(30, 13824), by_rank(24));
+    expect("rank 5 there", mission_exp_for(30, 125), by_rank(5));
+    expect("the last rank with a name", mission_exp_for(100, 97336), by_rank(46));
+    expect("and points count on above it", mission_exp_for(100, 200 * 200 * 200), by_rank(200));
+    expect("until an int is full", mission_exp_for(100, INT_MAX), INT_MAX);
     expect("the weakest demons", mission_exp_for(7, 13824) >= 700, 1);
     expect("negative points are none", mission_exp_for(50, -5), 5000);
 
     for (demon = MISSION_MIN_LEVEL; demon <= 118; demon++) {
-        double most = by_rank((demon - 5) / 5.0);
-
         last = 0;
-        for (have = 0; have <= 16000; have += 7) {
-            double want = by_rank(fmin(fmin(cbrt(have), ARMY_RANK_RULES), (demon - 5) / 5.0));
+        for (have = 0; have <= 120000; have += have < 16000 ? 7 : 997) {
+            double want = by_rank(cbrt(have));
 
             exp = mission_exp_for(demon, have);
             if (want < demon * 100) want = demon * 100;
             expect("Astonia 3's curve", fabs(exp - want) <= want * 0.01 + 1, 1);
             expect("never less than before ranks counted", exp >= demon * 100, 1);
-            expect("never more than the rank that goes with the demons", exp <= fmax(most + 1, demon * 100), 1);
             expect("never less for more points", exp >= last, 1);
             if (demon > MISSION_MIN_LEVEL) expect("nor for stronger demons", exp >= mission_exp_for(demon - 1, have), 1);
             last = exp;
@@ -296,7 +296,7 @@ static void test_ranks(void) {
         expect("one point short of a rank", army_rank_for(n * n * n - 1), n - 1);
         expect("exactly the points of a rank", army_rank_for(n * n * n), n);
     }
-    expect("Warlord", army_rank_for(13824), ARMY_RANK_RULES);
+    expect("Warlord", army_rank_for(13824), 24);
     expect("the last rank", army_rank_for(97336), 46);
     expect("nothing above it", army_rank_for(2000000000), 46);
     expect("no points", army_rank_for(0), 0);
@@ -352,9 +352,10 @@ static void test_lord(void) {
             if (demon > mission_low(level)) {
                 lords(1, 200, demon - 1, level, &a);
                 lords(1, 200, demon, level, &b);
-                expect("stronger demons, better lord", b.exp > a.exp, 1);
-                // per level of the demons, which is what he is worth
-                expect("never less for what he is", (long long)b.exp * (demon - 1) >= (long long)a.exp * demon - 2 * demon, 1);
+                // the rank pays the same for all of them, and his share grows above the player
+                expect("stronger demons, no worse lord", b.exp >= a.exp, 1);
+                if (demon > level) expect("better above him", b.exp > a.exp, 1);
+                expect("and no fewer points", b.points >= a.points, 1);
             }
         }
     }
@@ -409,6 +410,33 @@ static void test_lord(void) {
     expect("stones after 400", mission_lord_stones(400), 8);
 }
 
+// A party's demons count in parts for everybody, and nothing is lost by it.
+static void test_party(void) {
+    static const int parts[] = {400, 400, 250, 200, 175, 160, 150};
+    int n, k, rest;
+
+    for (n = 1; n <= 6; n++) {
+        struct mission m = {.count = 400, .level = 50, .type = MISSION_DEMONS, .per = 1};
+
+        expect("parts of a demon", mission_party_parts(n), parts[n]);
+        expect("grow as the exp does", mission_party_parts(n) * n, 400 + 100 * (n - 1));
+        for (k = rest = 0; k < 400; k++) mission_kill_parts(&m, 50, mission_party_parts(n), &rest);
+        expect("400 groups", m.done, parts[n]);
+        expect("whole ones", rest, 0);
+    }
+    {
+        struct mission m = {.count = 50, .done = 49, .level = 50, .type = MISSION_DEMONS, .per = 1};
+
+        rest = 300;
+        expect("another level counts nothing", mission_kill_parts(&m, 51, 250, &rest), 0);
+        expect("and nothing is kept of it", rest, 300);
+        expect("the last one", mission_kill_parts(&m, 50, 250, &rest), 1);
+        expect("done", mission_solved(&m), 1);
+        expect("the rest is for the next mission", rest, 150);
+        expect("nothing more for this one", mission_kill_parts(&m, 50, 400, &rest) * 1000 + rest, 150);
+    }
+}
+
 int main(void) {
     test_linear();
     test_rank();
@@ -417,6 +445,7 @@ int main(void) {
     nolimit_on = 0;
     test_silver();
     test_kills();
+    test_party();
     test_levels();
     test_words();
     test_ranks();

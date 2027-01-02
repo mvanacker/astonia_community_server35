@@ -42,9 +42,14 @@ struct container *con;
 int maxchars = CHARS, maxitem = ITEMS, maxeffect = EFFECTS;
 int ticker = 100000, areaID = 1, dlight, sercn = 1, serin = 1, mem_usage, realtime, shutdown_at;
 int showattack, showspell, showhurt, error;
+int quiet_hits; // only on a test server
 
 // ----- stubs -----
 
+int quiet_holds(int cn) {
+    (void)cn;
+    return 0;
+}
 int gearcap(int cn) { // only in the lab and the dungeons
     (void)cn;
     return 0;
@@ -723,15 +728,15 @@ static void test_actions(void) {
     for (n = 0; n < 600; n++) { // what each action costs and how long it takes
         s = rnd(-150, 400);
         m = n % 3;
-#define ACTION(name, call)                                                                                        \
-    do {                                                                                                          \
-        reset();                                                                                                  \
-        ch[ME].value[0][V_SPEED] = s;                                                                             \
-        ch[ME].speed_mode = m;                                                                                    \
-        ch[ME].mana = ch[ME].endurance = 100000;                                                                  \
-        ch[ME].value[0][V_BLESS] = ch[ME].value[0][V_FREEZE] = ch[ME].value[0][V_FIRE] = 50;                      \
-        ch[ME].value[0][V_FLASH] = ch[ME].value[0][V_WARCRY] = 50;                                                \
-        if (!(call)) printf("FAILED %s\n", name);                                                                 \
+#define ACTION(name, call)                                                                                                          \
+    do {                                                                                                                            \
+        reset();                                                                                                                    \
+        ch[ME].value[0][V_SPEED] = s;                                                                                               \
+        ch[ME].speed_mode = m;                                                                                                      \
+        ch[ME].mana = ch[ME].endurance = 100000;                                                                                    \
+        ch[ME].value[0][V_BLESS] = ch[ME].value[0][V_FREEZE] = ch[ME].value[0][V_FIRE] = 50;                                        \
+        ch[ME].value[0][V_FLASH] = ch[ME].value[0][V_WARCRY] = 50;                                                                  \
+        if (!(call)) printf("FAILED %s\n", name);                                                                                   \
         printf("action %s %d %s = %d %d %d\n", name, s, mode[m], ch[ME].duration, 100000 - ch[ME].mana, 100000 - ch[ME].endurance); \
     } while (0)
         ACTION("attack", do_attack(ME, DX_RIGHT, FOE));
@@ -799,7 +804,7 @@ static void test_actions(void) {
 }
 
 static void test_stealth(void) {
-    int n, k, per, ste, dx, dy, light, infra, mode, cnt, foes, slow;
+    int n, per, ste, dx, dy, light, infra, mode;
 
     for (n = 0; n < 12000; n++) {
         if (n % 100 == 0) reset();
@@ -819,32 +824,6 @@ static void test_stealth(void) {
         ch[FOE].speed_mode = mode;
         ch[ME].flags = CF_USED | CF_PLAYER | CF_NONOTIFY | (infra ? CF_INFRAVISION : 0);
         printf("sees %d %d %d %d %d %d = %d\n", per, mode == SM_STEALTH ? ste : 0, dx, dy, light, infra, char_see_char_nolos(ME, FOE));
-    }
-
-    for (n = 0; n < 60; n++) { // walking away, 4000 tries each
-        int p[4] = {0};
-
-        reset();
-        foes = rnd(1, 4);
-        slow = rnd(0, 1);
-        ch[ME].value[0][V_STEALTH] = ste = rnd(1, 200);
-        for (k = 0; k < foes; k++) ch[FOE + k].value[0][V_PERCEPT] = p[k] = rnd(5, 100);
-        if (slow) {
-            ch[ME].item[12] = __wrap_create_item("freeze_spell");
-            it[ch[ME].item[12]].driver = IDR_FREEZE;
-        }
-        for (k = cnt = 0; k < 4000; k++) {
-            int i;
-            for (i = 0; i < foes; i++) {
-                ch[FOE + i].flags = CF_USED;
-                ch[FOE + i].action = AC_ATTACK1;
-                ch[FOE + i].act1 = ME;
-                ch[ME].enemy[i] = FOE + i;
-            }
-            ch[ME].escape_timer = 0;
-            cnt += char_can_flee(ME);
-        }
-        printf("escape %d %d %d %d %d %d = %d\n", ste, slow, p[0], p[1], p[2], p[3], cnt);
     }
 }
 

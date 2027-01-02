@@ -1,5 +1,5 @@
 warr_bluekey1:
-name="Part of Blue Key"
+name="Thief Mages' Blue Key Part"
 description="One part of a blue key."
 value=500
 sprite=51120
@@ -11,7 +11,7 @@ driver=29
 ;
 
 warr_bluekey2:
-name="Part of Blue Key"
+name="Thief Mages' Blue Key Part"
 description="One part of a blue key."
 value=500
 sprite=51121
@@ -23,7 +23,7 @@ driver=29
 ;
 
 warr_bluekey3:
-name="Part of Blue Key"
+name="Thief Mages' Blue Key Part"
 description="One part of a blue key."
 value=500
 sprite=51122
@@ -35,7 +35,7 @@ driver=29
 ;
 
 warr_bluekey12:
-name="Part of Blue Key"
+name="Thief Mages' Blue Key Part"
 description="One part of a blue key."
 value=500
 sprite=51123
@@ -47,7 +47,7 @@ driver=29
 ;
 
 warr_bluekey13:
-name="Part of Blue Key"
+name="Thief Mages' Blue Key Part"
 description="One part of a blue key."
 value=500
 sprite=51124
@@ -59,7 +59,7 @@ driver=29
 ;
 
 warr_bluekey23:
-name="Part of Blue Key"
+name="Thief Mages' Blue Key Part"
 description="One part of a blue key."
 value=500
 sprite=51125
@@ -71,7 +71,7 @@ driver=29
 ;
 
 warr_bluekey123:
-name="Blue Key"
+name="Thief Mages' Blue Key"
 description="A blue key."
 value=750
 sprite=51126
@@ -92,7 +92,7 @@ arg="0010000006"
 ;
 
 warr_greenkey1:
-name="Part of Green Key"
+name="Thief Mages' Green Key Part"
 description="One part of a green key."
 value=500
 sprite=51130
@@ -104,7 +104,7 @@ driver=29
 ;
 
 warr_greenkey2:
-name="Part of Green Key"
+name="Thief Mages' Green Key Part"
 description="One part of a green key."
 value=500
 sprite=51131
@@ -116,7 +116,7 @@ driver=29
 ;
 
 warr_greenkey3:
-name="Part of Green Key"
+name="Thief Mages' Green Key Part"
 description="One part of a green key."
 value=500
 sprite=51132
@@ -128,7 +128,7 @@ driver=29
 ;
 
 warr_greenkey12:
-name="Part of Green Key"
+name="Thief Mages' Green Key Part"
 description="One part of a green key."
 value=500
 sprite=51133
@@ -140,7 +140,7 @@ driver=29
 ;
 
 warr_greenkey13:
-name="Part of Green Key"
+name="Thief Mages' Green Key Part"
 description="One part of a green key."
 value=500
 sprite=51134
@@ -152,7 +152,7 @@ driver=29
 ;
 
 warr_greenkey23:
-name="Part of Green Key"
+name="Thief Mages' Green Key Part"
 description="One part of a green key."
 value=500
 sprite=51135
@@ -164,7 +164,7 @@ driver=29
 ;
 
 warr_greenkey123:
-name="Green Key"
+name="Thief Mages' Green Key"
 description="A green key."
 value=750
 sprite=51136
@@ -185,7 +185,7 @@ arg="0017000006"
 ;
 
 warr_redkey1:
-name="Part of Red Key"
+name="Thief Mages' Red Key Part"
 description="One part of a red key."
 value=500
 sprite=51140
@@ -197,7 +197,7 @@ driver=29
 ;
 
 warr_redkey2:
-name="Part of Red Key"
+name="Thief Mages' Red Key Part"
 description="One part of a red key."
 value=500
 sprite=51141
@@ -209,7 +209,7 @@ driver=29
 ;
 
 warr_redkey3:
-name="Part of Red Key"
+name="Thief Mages' Red Key Part"
 description="One part of a red key."
 value=500
 sprite=51142
@@ -221,7 +221,7 @@ driver=29
 ;
 
 warr_redkey12:
-name="Part of Red Key"
+name="Thief Mages' Red Key Part"
 description="One part of a red key."
 value=500
 sprite=51143
@@ -233,7 +233,7 @@ driver=29
 ;
 
 warr_redkey13:
-name="Part of Red Key"
+name="Thief Mages' Red Key Part"
 description="One part of a red key."
 value=500
 sprite=51144
@@ -245,7 +245,7 @@ driver=29
 ;
 
 warr_redkey23:
-name="Part of Red Key"
+name="Thief Mages' Red Key Part"
 description="One part of a red key."
 value=500
 sprite=51145
@@ -257,7 +257,7 @@ driver=29
 ;
 
 warr_redkey123:
-name="Red Key"
+name="Thief Mages' Red Key"
 description="A red key."
 value=750
 sprite=51146

@@ -194,7 +194,7 @@ int set_task(struct task_data *set, int (*proc)(void *, struct character *)) {
 
         xlog("set task: for ID=%d, task=%d", set->uID, set->tasknr);
 
-        mysql_real_escape_string(&mysql, data, (void *)&tmp, sizeof(struct character));
+        db_escape(data, (void *)&tmp, sizeof(struct character));
 
         snprintf(buf, sizeof(buf), "update chars set chr='%s',clan=%d,clan_rank=%d,experience=%d where ID=%d",
                  data,

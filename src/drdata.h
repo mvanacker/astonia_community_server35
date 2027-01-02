@@ -82,7 +82,7 @@
 #define DRD_GATE_WELCOME MAKE_DRD(DEV_ID_DB, 64)
 #define DRD_GATE_PPD MAKE_DRD(DEV_ID_DB, 65 | PERSISTENT_PLAYER_DATA)
 #define DRD_GATE_FIGHT MAKE_DRD(DEV_ID_DB, 66)
-#define DRD_DEPOT_PPD MAKE_DRD(DEV_ID_DB, 67 | PERSISTENT_PLAYER_DATA)
+// 67 was the depot of the account, which is the stash now (stash.h)
 #define DRD_DEMONSHRINE_PPD MAKE_DRD(DEV_ID_DB, 68 | PERSISTENT_PLAYER_DATA)
 #define DRD_CLANROBBERDRIVER MAKE_DRD(DEV_ID_DB, 69)
 #define DRD_MILITARY_PPD MAKE_DRD(DEV_ID_DB, 71 | PERSISTENT_PLAYER_DATA)
@@ -211,6 +211,7 @@
 #define DRD_DUNGEONMOB MAKE_DRD(DEV_ID_A4, 21) // on their monsters
 #define DRD_STARTER_PPD MAKE_DRD(DEV_ID_A4, 22 | PERSISTENT_PLAYER_DATA) // gear for new characters (starter.h)
 #define DRD_HINTS_PPD MAKE_DRD(DEV_ID_A4, 23 | PERSISTENT_PLAYER_DATA) // hints for newcomers (hints.h)
+#define DRD_MISSIONPART_PPD MAKE_DRD(DEV_ID_A4, 40 | PERSISTENT_PLAYER_DATA) // parts of a demon slain in a party (mission.h MISSION_DEMON_PARTS)
 #define DRD_RARELUCK_PPD MAKE_DRD(DEV_ID_A4, 16 | PERSISTENT_PLAYER_DATA) // luck with rare drops (rareluck.h)
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn

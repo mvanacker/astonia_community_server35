@@ -28,7 +28,7 @@ arg="000E000001"        # developer 1, ID 14
 ;
 
 robber_key1:
-name="Robber-Key-1"
+name="Robbers' Outpost Key"
 description="Key 1 from the robber place."
 value=25
 sprite=50004
