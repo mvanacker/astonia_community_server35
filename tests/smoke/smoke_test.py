@@ -2631,20 +2631,22 @@ def dialogues_elsewhere():
         check(page and page["kind"] == "page" and page["text"], "and of the imp, by a choice (%r)" % page)
         # he stays while his window is open, wherever he should be at this hour (dlg_holds(), src/dialogue.c)
         at = lambda: next(((c["x"], c["y"]) for c in g.characters() if c["cn"] == william), None)
+        infrared(g, True)  # it may be night
         spot = None
-        for dx, dy in ((0, 2), (2, 0), (0, -2), (-2, 0), (2, 2), (-2, 2), (2, -2), (-2, -2)):  # the first with room for him
+        for dx, dy in ((0, 2), (2, 0), (0, -2), (-2, 0), (2, 2), (-2, 2), (2, -2), (-2, -2)):  # the first with room for him and no wall between
             told = len(g.text)
             g.say("/quiet put %d %d %d" % (william, g.x + dx, g.y + dy))
             g.wait_for(lambda: any(t.startswith("Quiet: ") for t in g.text[told:]), 10)
-            if any("stands at" in t for t in g.text[told:]):
+            if any("stands at" in t for t in g.text[told:]) and g.wait_for(lambda: at() == (g.x + dx, g.y + dy), 2):
                 spot = (g.x + dx, g.y + dy)
                 break
-        check(spot and g.wait_for(lambda: at() == spot, 5), "William is somewhere else (at %r, not %r)" % (at(), spot))
+        check(spot, "William is somewhere else (at %r)" % (at(),))
         g.pump(5.0)
         check(at() == spot, "he stays while they talk (at %r)" % (at(),))
         if page:
             g.choose(page, "Farewell")
         check(g.wait_for(lambda: at() != spot, 45), "and goes to his place when they have finished (at %r)" % (at(),))
+        infrared(g, False)
     check(g.wait_for(lambda: g.marker(william) == 3, 5), "then he waits (%d)" % g.marker(william))
 
     kalanur = visit("Kalanur", 230, 236, 19)
