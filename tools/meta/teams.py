@@ -101,6 +101,9 @@ def habit(b, rng):
                   dist=1 if fighter else 3)
 
 
+ORDERS = (0,) + tuple(bld.reorder(bld.reorder(0, random.Random(x)), random.Random(x + 100)) for x in range(1, 24))  # lists of what he does first (fight.c decide)
+
+
 def options(b, p):
     """[(policy, values)] worth trying for him"""
     out = [(n, v) for n, v in bld.choices(b) if n not in ('hold', 'freeze', 'warcry', 'whirl')]
@@ -110,6 +113,7 @@ def options(b, p):
     out += [('role', (0, 1, 2, 3, 4) if b.f['heal'] else (0, 1, 2, 3)), ('version', (0, 1)), ('target', (0, 1, 2, 3)), ('retreat', (0, 25, 45)),
             ('carry', (0, 1, 2)), ('early', (0, 1))]
     if b.f['mana'] > 10: out.append(('rest', (0, 15, 35)))
+    if b.f['mana'] > 10 and max(b.f[s] for s in SPELLS) > 0: out += [('order', ORDERS), ('shmana', (0, 30, 60))] + ([('coldorder', ORDERS)] if b.f['freeze'] else [])
     return [(n, v) for n, v in out if n not in b.without]
 
 

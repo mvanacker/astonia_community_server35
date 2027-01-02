@@ -566,6 +566,109 @@ static int carry(Group *g, int i, int enemies_near) {
     return step(g, i, to_tile, t, 0);
 }
 
+/* As fight.c act_now, for a fighter in a group: one of his spells, if it can
+ * be cast and is ordered */
+static int spell_now(Group *g, int i, int what, int t, int d, int sight_t, int near, int touched, int spare) {
+    Char *c = &g->f.c[i];
+    const int32_t *p = c->p, *r = g->f.r, *f = row(c);
+    int now = g->f.tick;
+    switch (what) {
+    case A_FREEZE:
+        if (f[FREEZE] && p[P_FREEZE] && spare >= r[R_FREEZECOST]) {
+            int n = count_near(g, i, 3, FREEZE), alive = 0;
+            for (int j = 0; j < g->f.n; j++) alive += enemy(&g->f, i, j);
+            if (n && n >= imin(alive, p[P_FREEZE])) {
+                act(g, i, FREEZEC, 12, 250, 1);
+                c->mana -= r[R_FREEZECOST];
+                stats(&g->f, i)[S_FREEZE]++;
+                return 1;
+            }
+        }
+        return 0;
+    case A_WARCRY:
+        if (f[WARCRY] && p[P_WARCRY] && c->endu >= r[R_WARCRYCOST]) {
+            int n = count_near(g, i, 8, WARCRY), alive = 0;
+            for (int j = 0; j < g->f.n; j++) alive += enemy(&g->f, i, j);
+            if (n && n >= imin(alive, p[P_WARCRY])) {
+                act(g, i, WARCRYC, 12, 250, 1);
+                c->endu -= r[R_WARCRYCOST];
+                stats(&g->f, i)[S_WARCRY]++;
+                return 1;
+            }
+        }
+        if (f[CHARGE] && p[P_CHARGE] && sight_t && d <= CHARGE_RANGE && (d > 1 || p[P_CHARGE] > 1) && c->charge_at <= now && c->endu >= CHARGE_COST * 1000 && charge_to(g, i, t) >= 0) {
+            act(g, i, CHARGEC, 12, 500, 0);
+            c->endu -= CHARGE_COST * 1000, c->charge_at = now + CHARGE_WAIT;
+            stats(&g->f, i)[S_CHARGE]++;
+            return 1;
+        }
+        if (f[WHIRL] && p[P_WHIRL] && c->endu >= WHIRL_COST * 1000 && count_near(g, i, WHIRL_RANGE, WHIRL) >= p[P_WHIRL]) {
+            act(g, i, WHIRLC, 12, 500, 0);
+            c->endu -= WHIRL_COST * 1000, c->spins = whirl_spins(power_of(c, WHIRL));
+            return 1;
+        }
+        return 0;
+    case A_FLASH:
+        if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && near <= g->f.strike && spare >= r[R_FLASHCOST]) {
+            act(g, i, FLASHC, 12, 250, 1);
+            c->mana -= r[R_FLASHCOST];
+            stats(&g->f, i)[S_FLASH]++;
+            return 1;
+        }
+        return 0;
+    case A_FIRE:
+        if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST]) {
+            if (p[P_RING] && near == 1 && (c->flash_end <= now || p[P_RING] > 1)) {
+                act(g, i, RING, 12, 250, 1);
+                c->mana -= r[R_FIRECOST];
+                stats(&g->f, i)[S_RING]++;
+                return 1;
+            }
+            if (p[P_FIRE] && shoot_fire(g, i, 0)) {
+                act(g, i, FIRE1, 6, 250, 1);
+                c->mana -= r[R_FIRECOST];
+                stats(&g->f, i)[S_FIRE]++;
+                return 1;
+            }
+        }
+        return 0;
+    case A_BALL: {
+        if (r[R_CLASS] && f[FREEZE] && p[P_FROST] && c->fire_block <= now && spare >= FROST_COST * 1000 && shoot_fire(g, i, 1)) {
+            act(g, i, FROST1, 6, 250, 1);
+            c->mana -= FROST_COST * 1000;
+            stats(&g->f, i)[S_FROST]++;
+            return 1;
+        }
+        if (f[FLASH] && p[P_BALL] && (!touched || r[R_BALLBESIDE]) && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+            int last, passed, best = -1;
+            if (sight_t && d <= 8) best = t;
+            for (int j = 0; best < 0 && j < g->f.n; j++)
+                if (enemy(&g->f, i, j) && cheb(c, &g->f.c[j]) <= 8 && sees(g, i, j)) best = j;
+            int far;
+            if (best >= 0 && p[P_BALL] > 1 && throw_past(g, i, spot_of(c), going(&g->f.c[best]), &far) >= 12) {
+                act(g, i, BALL1, 6, 250, 1);
+                c->mana -= r[R_FLASHCOST];
+                c->ax = c->x + far / 256 - 128, c->ay = c->y + far % 256 - 128;
+                stats(&g->f, i)[S_BALL]++;
+                return 1;
+            }
+            if (best >= 0) {
+                int aim = spot_of(&g->f.c[best]), end = trace(g, i, aim, 15, &last, &passed);
+                if (passed || (end >= 0 && iabs(end % GW - aim % GW) <= 2 && iabs(end / GW - aim / GW) <= 2)) {
+                    act(g, i, BALL1, 6, 250, 1);
+                    c->mana -= r[R_FLASHCOST];
+                    c->ax = aim % GW, c->ay = aim / GW;
+                    stats(&g->f, i)[S_BALL]++;
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
+    }
+    return 0;
+}
+
 static void choose(Group *g, int i) {
     Char *c = &g->f.c[i];
     More *m = &g->m[i];
@@ -601,7 +704,7 @@ static void choose(Group *g, int i) {
             else c->hstr = r[R_POTHP] * 1000, c->mstr = r[R_POTMANA] * 1000, c->estr = r[R_POTEND] * 1000, c->hleft = 31, c->hnext = now + 6;
         }
     }
-    if (full && p[P_SHIELD] && c->mana >= 1000 && c->shield < full / 100 * p[P_SHIELD] && full - c->shield >= 1000) {
+    if (full && p[P_SHIELD] && c->mana >= imax(1000, full / 100 * p[P_SHMANA]) && c->shield < full / 100 * p[P_SHIELD] && full - c->shield >= 1000) {
         act(g, i, SHIELDC, 12, 250, 1);
         c->aim = imin(imin(full * 2, c->mana), full - c->shield);
         c->mana -= c->aim;
@@ -657,94 +760,18 @@ static void choose(Group *g, int i) {
         }
     }
 
-    // spells, in stage 1's order
-    if (f[FREEZE] && p[P_FREEZE] && spare >= r[R_FREEZECOST]) {
-        int n = count_near(g, i, 3, FREEZE), alive = 0;
-        for (int j = 0; j < g->f.n; j++) alive += enemy(&g->f, i, j);
-        if (n && n >= imin(alive, p[P_FREEZE])) {
-            act(g, i, FREEZEC, 12, 250, 1);
-            c->mana -= r[R_FREEZECOST];
-            stats(&g->f, i)[S_FREEZE]++;
-            return;
-        }
-    }
-    if (f[WARCRY] && p[P_WARCRY] && c->endu >= r[R_WARCRYCOST]) {
-        int n = count_near(g, i, 8, WARCRY), alive = 0;
-        for (int j = 0; j < g->f.n; j++) alive += enemy(&g->f, i, j);
-        if (n && n >= imin(alive, p[P_WARCRY])) {
-            act(g, i, WARCRYC, 12, 250, 1);
-            c->endu -= r[R_WARCRYCOST];
-            stats(&g->f, i)[S_WARCRY]++;
-            return;
-        }
-    }
-    if (f[CHARGE] && p[P_CHARGE] && sight_t && d <= CHARGE_RANGE && (d > 1 || p[P_CHARGE] > 1) && c->charge_at <= now && c->endu >= CHARGE_COST * 1000 && charge_to(g, i, t) >= 0) {
-        act(g, i, CHARGEC, 12, 500, 0);
-        c->endu -= CHARGE_COST * 1000, c->charge_at = now + CHARGE_WAIT;
-        stats(&g->f, i)[S_CHARGE]++;
-        return;
-    }
-    if (f[WHIRL] && p[P_WHIRL] && c->endu >= WHIRL_COST * 1000 && count_near(g, i, WHIRL_RANGE, WHIRL) >= p[P_WHIRL]) {
-        act(g, i, WHIRLC, 12, 500, 0);
-        c->endu -= WHIRL_COST * 1000, c->spins = whirl_spins(power_of(c, WHIRL));
-        return;
-    }
-    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && near <= g->f.strike && spare >= r[R_FLASHCOST]) {
-        act(g, i, FLASHC, 12, 250, 1);
-        c->mana -= r[R_FLASHCOST];
-        stats(&g->f, i)[S_FLASH]++;
-        return;
-    }
-    if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST]) {
-        if (p[P_RING] && near == 1 && (c->flash_end <= now || p[P_RING] > 1)) {
-            act(g, i, RING, 12, 250, 1);
-            c->mana -= r[R_FIRECOST];
-            stats(&g->f, i)[S_RING]++;
-            return;
-        }
-        if (p[P_FIRE] && shoot_fire(g, i, 0)) {
-            act(g, i, FIRE1, 6, 250, 1);
-            c->mana -= r[R_FIRECOST];
-            stats(&g->f, i)[S_FIRE]++;
-            return;
-        }
-    }
-    if (r[R_CLASS] && f[FREEZE] && p[P_FROST] && c->fire_block <= now && spare >= FROST_COST * 1000 && shoot_fire(g, i, 1)) {
-        act(g, i, FROST1, 6, 250, 1);
-        c->mana -= FROST_COST * 1000;
-        stats(&g->f, i)[S_FROST]++;
-        return;
-    }
-    if (f[FLASH] && p[P_BALL] && (!touched || r[R_BALLBESIDE]) && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
-        int last, passed, best = -1;
-        if (sight_t && d <= 8) best = t;
-        for (int j = 0; best < 0 && j < g->f.n; j++)
-            if (enemy(&g->f, i, j) && cheb(c, &g->f.c[j]) <= 8 && sees(g, i, j)) best = j;
-        int far;
-        if (best >= 0 && p[P_BALL] > 1 && throw_past(g, i, spot_of(c), going(&g->f.c[best]), &far) >= 12) {
-            act(g, i, BALL1, 6, 250, 1);
-            c->mana -= r[R_FLASHCOST];
-            c->ax = c->x + far / 256 - 128, c->ay = c->y + far % 256 - 128;
-            stats(&g->f, i)[S_BALL]++;
-            return;
-        }
-        if (best >= 0) {
-            int aim = spot_of(&g->f.c[best]), end = trace(g, i, aim, 15, &last, &passed);
-            if (passed || (end >= 0 && iabs(end % GW - aim % GW) <= 2 && iabs(end / GW - aim / GW) <= 2)) {
-                act(g, i, BALL1, 6, 250, 1);
-                c->mana -= r[R_FLASHCOST];
-                c->ax = aim % GW, c->ay = aim / GW;
-                stats(&g->f, i)[S_BALL]++;
-                return;
-            }
-        }
+    // spells, in his order (fight.c P_ORDER); shield and heal came first, a blow at its place and the feet after all
+    int order = e->fend > now && e->fslow && p[P_COLDORDER] ? p[P_COLDORDER] : p[P_ORDER] ? p[P_ORDER] : 123456789, close = beside || (e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1);
+    for (int k = 100000000; k; k /= 10) {
+        int what = order / k % 10;
+        if (what == A_SWING && k > 1 && p[P_SWING] && close) goto swing;
+        if (spell_now(g, i, what, t, d, sight_t, near, touched, spare)) return;
     }
 
     // the feet
     if (mine && carry(g, i, at_spot)) return;
     int stands = mine && ring(g, spot_of(c)) <= 2 && (g->owner == i + 1 || p[G_EARLY]); // he keeps the place
-    int next = beside || (e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1);
-    if (p[P_SWING] && next && (p[P_DIST] <= 1 || stands)) goto swing;
+    if (p[P_SWING] && close && (p[P_DIST] <= 1 || stands)) goto swing;
     if (stands) {
         idle(g, i);
         return;
@@ -788,10 +815,10 @@ static void choose(Group *g, int i) {
         if (p[P_DIST] > 1) {
             if (d < p[P_DIST] && sight_t && step(g, i, from_char, t, 0)) return;
             if ((d > p[P_DIST] || !sight_t) && step(g, i, to_char, t, 0)) return;
-        } else if (!next && step(g, i, to_char, t, 0)) return;
+        } else if (!close && step(g, i, to_char, t, 0)) return;
     }
 swing:
-    if (p[P_SWING] && next) {
+    if (p[P_SWING] && close) {
         act(g, i, ATTACK, 12, 500, 0);
         c->dx = beside ? e->x - c->x : e->tox - c->x, c->dy = beside ? e->y - c->y : e->toy - c->y;
         e->engaged |= 1 << i;
