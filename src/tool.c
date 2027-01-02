@@ -762,10 +762,18 @@ int item_effect(const struct item *in, int n) {
     return (int)round(v * ((double)in->quality / in->complexity));
 }
 
+int strength_text(char *to, int size, const struct item *in) {
+    if (!in->complexity || !nolimit_on) return 0;
+    if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) snprintf(to, size, "Strength: %s", bignumber(in->quality));
+    else snprintf(to, size, "Condition: %.0f%%", min(120.0, 100.0 * in->quality / item_full(in)));
+    return 1;
+}
+
 int look_item(int cn, struct item *in, int slot) {
     int n, v, m = 0, r = 0, s, ve, cnt = 0;
     double effectivity;
     char made[80];
+    char strength[40];
 
     if (!in->name[0]) return 1; // no name means we dont display anything
 
@@ -851,10 +859,8 @@ int look_item(int cn, struct item *in, int slot) {
                  ((*(unsigned short *)(in->drdata + 5)) * 2) / 60 / 60, (((*(unsigned short *)(in->drdata + 5)) * 2) / 60) % 60, ((*(unsigned short *)(in->drdata + 5)) * 2) % 60);
     }
 
-    if (in->complexity && nolimit_on) {
-        if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) log_char(cn, LOG_SYSTEM, 0, "\260c5Strength: %s", bignumber(in->quality));
-        else log_char(cn, LOG_SYSTEM, 0, "\260c5Condition: %.0f%%", min(120.0, effectivity * 100.0));
-    } else if (in->complexity) {
+    if (strength_text(strength, sizeof(strength), in)) log_char(cn, LOG_SYSTEM, 0, "\260c5%s", strength);
+    else if (in->complexity) {
         if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) {
             log_char(cn, LOG_SYSTEM, 0, "\260c5Magical Structure:");
             log_char(cn, LOG_SYSTEM, 0, "Strength: %s, Complexity: %s, (Quality: %.0f%%)", bignumber(in->quality), bignumber(in->complexity), in->quality * 100.0 / in->complexity);

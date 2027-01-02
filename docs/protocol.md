@@ -66,6 +66,18 @@ SV 19 and CL 14 belong to branches that aren't merged yet.
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
+### Item flags (`SV_SETITEM`, `SV_SETCITEM`)
+
+The flags say as in 3.5 if the item can be used (bit 4) and where it is worn (bits 5 to 17). Three bits more, 18 to 20, say what a use of it from the backpack really does, for the client's words; 3.5's client ignores them. `src/usehint.c`, unit test `tests/unit/usehint_test.c`.
+
+| Value | A use of it |
+|---|---|
+| 0 | does something by itself, if bit 4 is set; older servers always send this. Without bit 4 a right click puts on what can be worn, and does nothing else |
+| 1 | does nothing: many keys have bit 4 and are only looked at |
+| 2 | needs another item on the cursor: parts of keys, skill orbs, an empty flask, a single coin of a stack |
+| 3 | takes some off the stack |
+| 4 | an orb without limits (docs/skill-limit.md): adds the magic stones of the backpack, or goes onto the item on the cursor |
+
 ### `EXT_SV_WORN` (5): what others wear
 
 The map only carries a body sprite per character; a 3D client needs the items to dress it. Sent to every protocol 4 client for each player character its map shows (so line of sight, light and invisibility apply as they do there): in the tick the character comes into view, and again in the tick its visible gear changes, also when a worn torch is lit. Also for the client's own character (for the enchants; its items come with `SV_SETITEM`). Never for monsters and NPCs, so getting the message also says "this is a player". Neck, earrings (slot 2, where 3.5 had the cloak) and rings are left out: bit 2 of the mask is never set any more. The cape of an arch comes from the body sprite, see docs/earrings.md. `src/worn.c` (payload, unit test `tests/unit/worn_test.c`), `src/worn_net.c` (sending).

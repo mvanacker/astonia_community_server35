@@ -17,7 +17,7 @@ Code: `src/marketrule.c` (rules and arithmetic, no world state), `src/market.c` 
 
 **Alike things are sold by the unit, and two things are alike only if nothing a player can see or use differs** (`market_key()`): name, description, look, every bonus and requirement, level, class, strength and complexity, merchants' price, what it does and what is left in it, flags. So a potion that lasts 20 minutes never shares a line with one that lasts 30, nor an orb with a stronger one. An unfinished potion says what is in it. Left out is what says nothing: who had it last, the order of the bonuses, and which flowers a finished potion was made of.
 
-Silver, gold, Demon Essence and the keys of the warped world are stacks. One unit of a stack is the thing that is sold, so offers of 40 and 4,000 silver are in one line, and a pile from a chest is the same as what a miner digs. **A new kind of stack needs a line in `kinds[]` in `marketrule.c`**, or a stack of it is sold as one piece.
+Silver, gold, Demon Essence, the crafts' hides and demon parts and the keys of the warped world are stacks. One unit of a stack is the thing that is sold, so offers of 40 and 4,000 silver are in one line, and a pile from a chest is the same as what a miner digs. **A new kind of stack needs a line in `kinds[]` in `marketrule.c`**, or a stack of it is sold as one piece.
 
 **Gear (whatever can be worn) is sold piece by piece**, each in a line of its own with all its bonuses, requirements and its condition. Its key, used to find what the same piece was sold for, leaves out how worn it is.
 

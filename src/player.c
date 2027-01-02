@@ -70,6 +70,7 @@
 #include "looting.h"
 #include "recovery.h"
 #include "recoveryrule.h"
+#include "usehint.h"
 #include "worn.h"
 #include "demonkind.h"
 #include "dialogue.h"
@@ -2395,6 +2396,12 @@ static int player_stats_singles(int cn, int nr) {
     return 1;
 }
 
+// What a client hears of an item's flags: if it can be used or worn, and in
+// spare bits what using it does (usehint.h).
+static int client_flags(int in) {
+    return (it[in].flags & (IF_USE | IF_WEAR | IF_WNTWOHANDED)) | use_hint(it + in, nolimit_on) << USE_SHIFT;
+}
+
 static int player_stats_items(int cn, int nr) {
     unsigned char buf[256];
     int n, in, sprite, flags, price, force;
@@ -2404,7 +2411,7 @@ static int player_stats_items(int cn, int nr) {
             if ((in = ch[cn].item[n])) {
 
                 sprite = it[in].sprite;
-                flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
+                flags = client_flags(in);
                 price = 0;
 
                 if (it[in].flags & IF_FORCEUPDATE) {
@@ -2425,7 +2432,7 @@ static int player_stats_items(int cn, int nr) {
 
         if ((in = ch[cn].citem)) {
             sprite = it[in].sprite;
-            flags = it[in].flags & (IF_USE | IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING | IF_WNTWOHANDED);
+            flags = client_flags(in);
 
             if (it[in].flags & IF_FORCEUPDATE) {
                 it[in].flags &= ~IF_FORCEUPDATE;
