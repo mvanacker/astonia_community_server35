@@ -25,13 +25,13 @@ static int test_type(int roll) { return only >= 0 ? only : dun_draw_type(roll); 
 #include "../../src/dungeonlive.c"
 
 #include "direction.h"
+#include "error.h"
 #include "item_id.h"
 #include "mem.h"
 #include "path.h"
 #include "sector.h"
 #include "essence.h"
 #include "exchange.h"
-#include "escape.h"
 #include "lordattack.h"
 #include "intent.h"
 #include "do.h"
@@ -157,6 +157,54 @@ static void connected(void);
 // A player who strikes at his foe and leaves marked ground, half a second after he could see the marks.
 static int fighter, foe, saw;
 
+// The marks that will still hit, as the players are told of them.
+static struct {
+    struct lord_mark m; // ticks: when it hits
+    int cn, serial;
+} marks[256];
+static int mark_cnt;
+
+static int pending(int n) { return ticker < marks[n].m.ticks && ch[marks[n].cn].flags && ch[marks[n].cn].serial == marks[n].serial && !(ch[marks[n].cn].flags & CF_DEAD); }
+
+static void mark(int cn, const struct lord_mark *m, int cnt) {
+    int n, k;
+
+    for (n = k = 0; n < mark_cnt; n++)
+        if (pending(n)) marks[k++] = marks[n];
+    for (n = 0; n < cnt && k < ARRAYSIZE(marks); n++) {
+        if (m[n].kind == INTENT_CALL) continue; // hurts nobody
+        marks[k].m = m[n];
+        marks[k].m.ticks += ticker;
+        marks[k].cn = cn;
+        marks[k++].serial = ch[cn].serial;
+    }
+    mark_cnt = k;
+}
+
+static int marked(int x, int y) {
+    int n;
+
+    for (n = 0; n < mark_cnt; n++)
+        if (pending(n) && lord_mark_hits(&marks[n].m, x, y)) return 1;
+    return 0;
+}
+
+void __real_intent_send_marks(int cn, int co, int x, int y, const struct lord_mark *m, int cnt);
+void __wrap_intent_send_marks(int cn, int co, int x, int y, const struct lord_mark *m, int cnt) {
+    mark(cn, m, cnt);
+    __real_intent_send_marks(cn, co, x, y, m, cnt);
+}
+
+void __real_intent_check(int cn);
+void __wrap_intent_check(int cn) { // the heavy blow of a big one
+    if (intent_kind(ch[cn].action) == INTENT_SMASH) {
+        struct lord_mark m = {.x1 = ch[cn].act1 % MAXMAP, .y1 = ch[cn].act1 / MAXMAP, .x2 = ch[cn].act1 % MAXMAP, .y2 = ch[cn].act1 / MAXMAP, .radius = intent_radius(INTENT_SMASH), .ticks = intent_ticks_left(ch[cn].duration, ch[cn].step), .kind = INTENT_SMASH};
+
+        mark(cn, &m, 1);
+    }
+    __real_intent_check(cn);
+}
+
 static int way_out(int cn) { // the first step of the shortest way to a tile without a mark, 0: none
     static const int dirs[8] = {DX_RIGHT, DX_LEFT, DX_DOWN, DX_UP, DX_RIGHTDOWN, DX_LEFTUP, DX_RIGHTUP, DX_LEFTDOWN};
     int list[17 * 17], first[17 * 17] = {0}, cnt = 1, n, k, x, y, dx, dy, diag, m;
@@ -167,7 +215,7 @@ static int way_out(int cn) { // the first step of the shortest way to a tile wit
     for (n = 0; n < cnt; n++) {
         x = ch[cn].x + list[n] % 17 - 8;
         y = ch[cn].y + list[n] / 17 - 8;
-        if (n && !escape_marked(x, y)) return first[list[n]];
+        if (n && !marked(x, y)) return first[list[n]];
         for (k = 0; k < 8; k++) {
             dx2offset(dirs[k], &dx, &dy, &diag);
             m = list[n] + dx + dy * 17;
@@ -234,7 +282,7 @@ static void tick(int n) {
         dlight = 255;
         tick_timer();
         tick_char();
-        if (fighter && !escape_marked(ch[fighter].x, ch[fighter].y)) saw = 0;
+        if (fighter && !marked(ch[fighter].x, ch[fighter].y)) saw = 0;
         else if (fighter && !saw) saw = ticker;
         connected();
         tick_effect();
@@ -1457,77 +1505,81 @@ static void chief_fight(struct dungeon *d, int a, struct dungeon_mob_data *dat) 
     CHECK(!dat->sand && ch[dat->guard[0]].flags && ch[dat->guard[0]].serial == dat->guard_serial[0], "not as new for the second fight");
 }
 
-// Struck by three he can leave ground that will be hit, and only that.
-static int flees(int a, const int *by, int cnt, int tries) { // times of so many
-    int n, k, yes = 0;
+// Nobody is held by blows: he walks off whoever strikes him, monster or player, and so do monsters. Only bodies are in the way.
+static int walks(int cn, int dir) { // times of 200
+    int n, yes = 0;
 
-    for (n = 0; n < tries; n++) {
-        for (k = 0; k < 4; k++) ch[a].enemy[k] = k < cnt ? by[k] : 0;
-        ch[a].escape_timer = 0;
-        yes += char_can_flee(a);
+    for (n = 0; n < 200; n++) {
+        if (!do_walk(cn, dir)) continue;
+        yes++;
+        ch[cn].action = ch[cn].duration = ch[cn].step = 0;
+        map[ch[cn].tox + ch[cn].toy * MAXMAP].flags &= ~MF_TMOVEBLOCK;
+        ch[cn].tox = ch[cn].toy = 0;
     }
     return yes;
 }
 
 static void held(void) {
-    struct lord_mark m = {.radius = 1, .ticks = 36, .kind = INTENT_STRIKE};
+    static const int side[4][3] = {{1, 0, DX_LEFT}, {0, 1, DX_UP}, {0, -1, DX_DOWN}, {-1, 0, DX_RIGHT}};
     struct dungeon *d;
-    int a, b, n, k, by[3], serial;
+    int a, b, n, x, y, by[4], at = 0;
 
     where = "held";
     a = player_new("Karl", 50);
     b = player_new("Lutz", 50);
     shrines(a)->continuity = 50;
     d = open_it(a, 50);
-    teleport_char_driver_extended(a, edge_x(d->slot) + d->l.start_x, edge_y(d->slot) + d->l.start_y, 3);
-    for (n = k = 0; n < 9 && k < 3; n++)
-        if (n != 4 && (by[k] = dungeon_mob_create(d->l.type, DUNK_PLAIN, 50, 1, ch[a].x + n % 3 - 1, ch[a].y + n / 3 - 1))) k++;
-    CHECK(k == 3, "no room for three");
-    for (n = 0; n < k; n++) {
-        ch[by[n]].action = AC_ATTACK1;
-        ch[by[n]].act1 = a;
+    for (y = edge_y(d->slot) + 3; y < edge_y(d->slot) + DUN_SIZE - 3 && !at; y++) // a place with room around it
+        for (x = edge_x(d->slot) + 3; x < edge_x(d->slot) + DUN_SIZE - 3 && !at; x++) {
+            for (n = 0; n < 25; n++) {
+                int m = x + n % 5 - 2 + (y + n / 5 - 2) * MAXMAP;
+                if ((map[m].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK)) || map[m].ch || map[m].it || !map[m].gsprite) break;
+            }
+            if (n == 25) at = x + y * MAXMAP;
+        }
+    CHECK(at, "no room in the whole dungeon");
+    remove_char(a);
+    drop_char(a, at % MAXMAP, at / MAXMAP, 0);
+    CHECK(ch[a].x + ch[a].y * MAXMAP == at, "Karl isn't there");
+    for (n = 0; n < 4; n++) by[n] = dungeon_mob_create(d->l.type, DUNK_PLAIN, 50, 1, ch[a].x + side[n][0], ch[a].y + side[n][1]);
+    CHECK(by[0] && by[1] && by[2] && by[3], "no room for four");
+    ch[a].value[0][V_STEALTH] = 0;
+    for (n = 0; n < 4; n++) {
+        ch[by[n]].value[0][V_PERCEPT] = 200;
+        CHECK(do_attack(by[n], side[n][2], a), "no blow from %d, error %d", n, error);
     }
-    n = flees(a, by, 3, 2000);
-    CHECK(n > 40 && n < 200, "off the marks %d of 2000", n);
-    m.x1 = m.x2 = ch[a].x + 1;
-    m.y1 = m.y2 = ch[a].y + 1;
-    m.kind = INTENT_CALL;
-    escape_marks(by[0], &m, 1);
-    CHECK(!escape_marked(ch[a].x, ch[a].y), "a call hurts nobody");
-    m.kind = INTENT_STRIKE;
-    escape_marks(by[0], &m, 1);
-    CHECK(flees(a, by, 3, 500) == 500, "held on a mark");
-    for (k = 0; k < 3; k++) ch[a].enemy[k] = by[k];
-    ch[a].escape_timer = ticker + TICKS;
-    CHECK(char_can_flee(a), "held since he tried before the marks came");
-    CHECK(ch[a].enemy[0], "they let go of him");
-    ch[b].action = AC_ATTACK1;
-    ch[b].act1 = a;
-    k = by[2];
-    by[2] = b;
-    CHECK(flees(a, by, 3, 500) < 60, "a player doesn't hold him");
-    by[2] = k;
-    m.x1 = m.x2 = ch[a].x + 2;
-    serial = ch[by[0]].serial;
-    ch[by[0]].serial++; // the first one's mark is gone with him
-    escape_marks(by[1], &m, 1);
-    CHECK(flees(a, by, 3, 500) < 60, "beside the marks");
-    ch[by[0]].serial = serial;
-    escape_marks(by[1], &m, 0);
-    CHECK(flees(a, by, 3, 500) < 60, "his mark comes back");
-    m.x1 = m.x2 = ch[a].x;
-    escape_marks(by[1], &m, 1);
-    for (k = 0; k < 3; k++) ch[by[k]].enemy[0] = a;
+    CHECK(!walks(a, DX_LEFT) && error == ERR_BLOCKED, "walks through a body, error %d", error);
+    remove_destroy_char(by[3]);
+    CHECK((n = walks(a, DX_LEFT)) == 200, "held by three, walks %d of 200", n);
+    CHECK(do_attack(a, DX_RIGHT, by[0]), "doesn't strike back, error %d", error);
+    ch[a].action = ch[a].duration = ch[a].step = 0;
+    ch[by[0]].action = ch[by[0]].duration = ch[by[0]].step = 0;
     ch[a].action = AC_ATTACK1;
     ch[a].act1 = by[0];
-    CHECK(flees(by[0], by + 1, 0, 1) && !(ch[by[0]].enemy[0] = a, ch[by[0]].escape_timer = ticker, char_can_flee(by[0])), "the marks help a monster");
-    ticker += 36;
-    CHECK(!escape_marked(ch[a].x, ch[a].y) && flees(a, by, 3, 500) < 60, "it has hit already");
-    for (k = 0; k < 3; k++) remove_destroy_char(by[k]);
+    CHECK((n = walks(by[0], DX_RIGHT)) == 200, "a monster is held, walks %d of 200", n);
+    ch[a].action = ch[a].duration = ch[a].step = 0;
+    remove_destroy_char(by[1]);
+    remove_char(b);
+    drop_char(b, ch[a].x, ch[a].y + 1, 0);
+    CHECK(ch[b].x == ch[a].x && ch[b].y == ch[a].y + 1, "Lutz isn't beside him");
+    ch[b].action = AC_ATTACK1;
+    ch[b].act1 = a;
+    ch[b].duration = 12;
+    CHECK((n = walks(a, DX_LEFT)) == 200, "a player holds him, walks %d of 200", n);
+    ch[b].action = ch[b].duration = 0;
+    remove_destroy_char(by[0]);
+    remove_destroy_char(by[2]);
     close_dungeon(d, "test");
     tick(1);
     gone(a);
     gone(b);
+}
+
+static int strikes(int cn, int n) { // does whoever stands on that side of him strike him now?
+    static const int side[4] = {1, -1, MAXMAP, -MAXMAP};
+    int co = map[ch[cn].x + ch[cn].y * MAXMAP + side[n]].ch;
+
+    return co && ch[co].act1 == cn && (ch[co].action == AC_ATTACK1 || ch[co].action == AC_ATTACK2 || ch[co].action == AC_ATTACK3);
 }
 
 static int free_sides(int cn) {
@@ -1670,11 +1722,11 @@ static void surrounded(void) {
                 ch[d->boss].hp = ch[d->boss].value[0][V_HP] * POWERSCALE;
                 for (k = 0; k < 3; k++)
                     if (by[k]) ch[by[k]].hp = ch[by[k]].value[0][V_HP] * POWERSCALE;
-                if (!element && dat->marked && ticker == dat->marked + LORD_WINDUP - 1) hit = escape_marked(ch[a].x, ch[a].y); // rain, it falls on the ground
+                if (!element && dat->marked && ticker == dat->marked + LORD_WINDUP - 1) hit = marked(ch[a].x, ch[a].y); // rain, it falls on the ground
                 k = dat->marked;
                 tick(1);
                 if (!k && dat->marked) { // they stand around him, and maybe in every way
-                    for (k = c = 0; k < 4; k++) c += ch[a].enemy[k] != 0;
+                    for (k = c = 0; k < 4; k++) c += strikes(a, k);
                     struck += c > 1;
                     c = !way_out(a);
                 }

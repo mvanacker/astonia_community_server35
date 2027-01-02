@@ -1,5 +1,5 @@
 key1_13:
-name="Bandit Key 1"
+name="Bandit's Burrow Key 1"
 description="Seems to unlock something."
 value=5
 sprite=50006
@@ -20,7 +20,7 @@ arg="0001000013"        # developer 1, ID 24
 ;
 
 key2_13:
-name="Bandit Key 2"
+name="Bandit's Burrow Key 2"
 description="Seems to unlock something."
 value=5
 sprite=50004
@@ -41,7 +41,7 @@ arg="0002000013"
 ;
 
 key3_13:
-name="Bandit Key 3"
+name="Bandit's Burrow Key 3"
 description="Seems to unlock something."
 value=5
 sprite=50005

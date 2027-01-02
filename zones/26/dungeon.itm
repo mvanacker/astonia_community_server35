@@ -26,7 +26,7 @@ arg="8A00FA00030001"   # x=138, y=250, a=3, quiet=1
 ;
 
 smuggler_key1:
-name="Smuggler-Key-1"
+name="Smugglers' Chest Key 1"
 description="Key 1 from the smugglers."
 value=25
 sprite=50004
@@ -53,7 +53,7 @@ value=2000
 ;
 
 smuggler_key2:
-name="Smuggler-Key-2"
+name="Smugglers' Chest Key 2"
 description="Key 2 from the smugglers."
 value=25
 sprite=50004
@@ -80,7 +80,7 @@ value=2000
 ;
 
 smuggler_key3:
-name="Smuggler-Key-3"
+name="Smugglers' Chest Key 3"
 description="Key 3 from the smugglers."
 value=25
 sprite=50004
@@ -107,7 +107,7 @@ value=2000
 ;
 
 smuggler_key4:
-name="Smuggler-Key-4"
+name="Smugglers' Chest Key 4"
 description="Key 4 from the smugglers."
 value=25
 sprite=50004

@@ -9,7 +9,7 @@ driver=2
 ;
 
 key14_13_main:
-name="Fortress Key"
+name="Arkhata Fortress Key"
 description="Key to the Fortress."
 value=5
 sprite=11019
@@ -52,7 +52,7 @@ arg="0014000013"
 ;
 
 Forterss_quest_key1_20_13:
-name="A Key"
+name="Fortress Dungeon Key 1"
 description="Fortress Dungeon Key 1."
 value=5
 sprite=51075
@@ -73,7 +73,7 @@ arg="0020000013"
 ; 
 
 Forterss_quest_key2_21_13:
-name="A Key"
+name="Fortress Dungeon Key 2"
 description="Fortress Dungeon Key 2."
 value=5
 sprite=51074
@@ -94,7 +94,7 @@ arg="0021000013"
 ;
 
 Forterss_quest_key3_22_13:
-name="A Key"
+name="Fortress Dungeon Key 3"
 description="Fortress Dungeon Key 3."
 value=5
 sprite=51076

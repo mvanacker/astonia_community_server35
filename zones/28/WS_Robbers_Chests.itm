@@ -27,7 +27,7 @@ driver=5
 arg="560A0000080000"	# chest 48, devel 8, ID FF, 1 month respawn time
 ;
 treasure_86:
-name="Boss Lair Key"
+name="Robber Boss's Lair Key"
 description="Robber Quest Boss Lair Key"
 sprite=50004
 ID=0800000B             

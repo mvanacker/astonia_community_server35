@@ -18,7 +18,7 @@ ID=010000C0
 ;
 
 Spoon_chest_key:
-name="Chest-key"
+name="Frawd's Chest Key"
 description="A Chest key from a Frawd."
 value=25
 sprite=50006

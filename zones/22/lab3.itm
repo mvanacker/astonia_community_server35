@@ -239,7 +239,7 @@ arg="0007000002"        # developer 2, IID_LAB3_PRISONKEY (0x07)
 ;
 
 lab3_prison_door_key:
-name="Key"
+name="Labyrinth Prison Key"
 description="The prison key."
 value=5
 sprite=11075

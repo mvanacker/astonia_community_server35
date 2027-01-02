@@ -132,7 +132,7 @@ arg="0A"                # level 10
 ;
 
 rd100_key:
-name="Random-Key-1"
+name="Wizard of Yendor's Chest Key"
 description="A key belonging to the Wizard of Yendor"
 value=25
 sprite=50004
