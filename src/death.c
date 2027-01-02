@@ -192,23 +192,41 @@ static int military_wants(int cn, int co) {
     return ppd && mission_wants(&ppd->mis, ch[co].level);
 }
 
-// Count demon co for the governor's mission of cn.
-void check_military_solve(int cn, int co) {
+// Count demon co for the governor's mission of cn, or so many of its MISSION_DEMON_PARTS.
+static void check_military_solve(int cn, int co, int parts) {
     struct military_ppd *ppd;
-    int left;
+    int left, *rest;
 
     if (!(ch[cn].flags & CF_PLAYER)) return;
     if (!((ch[co].class >= 52 && ch[co].class <= 84) || (ch[co].class >= 107 && ch[co].class <= 170) || (ch[co].class >= 388 && ch[co].class <= 403))) return; // not a pent demon
 
     if (!(ppd = set_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
     missionlord_again(cn, ch[co].level);
-    if (!mission_kill(&ppd->mis, ch[co].level)) return;
+    if (parts == MISSION_DEMON_PARTS) {
+        if (!mission_kill(&ppd->mis, ch[co].level)) return;
+    } else {
+        if (!mission_wants(&ppd->mis, ch[co].level) || !(rest = set_data(cn, DRD_MISSIONPART_PPD, sizeof(int)))) return;
+        if (!mission_kill_parts(&ppd->mis, ch[co].level, parts, rest)) return;
+    }
 
     left = ppd->mis.count - ppd->mis.done;
     if (!left) {
         log_char(cn, LOG_SYSTEM, 0, "You solved your mission. Talk to the governor to claim your reward.");
         missionlord_owe(cn, &ppd->mis);
     } else if (ppd->mis.done == 1 || left < 10 || (left < 100 && left % 5 == 0) || left % 10 == 0) log_char(cn, LOG_SYSTEM, 0, "\260c1Mission kill, %d to go.", left);
+}
+
+// Demon cn, or the last of its group, was slain: whose missions does it count for?
+static void count_for_missions(int cn, int co) {
+    int who[PARTY_MAX], n, cnt, parts;
+
+    if (!pents_dense_here()) {
+        check_military_solve(killshare_mission(cn, co, military_wants), cn, MISSION_DEMON_PARTS);
+        return;
+    }
+    cnt = killshare_fighters(cn, co, who);
+    parts = mission_party_parts(cnt);
+    for (n = 0; n < cnt; n++) check_military_solve(who[n], cn, parts);
 }
 
 // kill char cn. if co is set, he gets the fame (blame?) for the kill.
@@ -232,8 +250,8 @@ int kill_char(int cn, int co) {
         killshare_award(cn, co);
         give_first_kill(co, cn);
         killshare_credit(cn, co, quest_first_kill);
-        // a group of small ones counts with its last; only then does somebody in the party use up a turn
-        if (ch[cn].driver != CDR_MISSIONLORD && demonkind_counts(cn)) check_military_solve(killshare_mission(cn, co, military_wants), cn);
+        // a group of small ones counts with its last
+        if (ch[cn].driver != CDR_MISSIONLORD && demonkind_counts(cn)) count_for_missions(cn, co);
         register_kill_in_section(co, cn);
     }
 

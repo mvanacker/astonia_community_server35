@@ -136,6 +136,9 @@ struct db {
     struct tab_row tab[TAB_ROWS];
     struct grave_row grave[GRAVES];
     struct kept_row kept[KEPT];
+    struct held_row {
+        int keep, sID, tokens; // keep 0: free
+    } held[4];
     struct blob clan;
     int club, next_grave, next_kept;
     unsigned long long last_save;
@@ -149,6 +152,8 @@ static struct shared {
 } *shared;
 static struct db work; // the same, and what the open transaction did
 static int in_trx, my_errno, affected, no_rows;
+static int full; // the disk of the database. 1: for everybody, else only for the save of this character
+static int trx_of, skipped; // whom the transaction is for; seconds that passed
 
 enum { KILL,
        LOST,
@@ -323,6 +328,23 @@ static void execute(const char *q) {
         for (n = 0; n < ROWS && work.depot[n].ID; n++);
         if (n == ROWS || sscanf(strstr(q, "values ("), "values (%d,%d,%d,%d,%d", &work.depot[n].ID, &work.depot[n].area, &work.depot[n].mirror, &work.depot[n].cID, &work.depot[n].version) != 5) unknown(q);
     } else if (!strncmp(q, "insert into depot_old ", 22)) { // nobody reads it
+    } else if (!strncmp(q, "replace into held_tokens ", 25)) {
+        struct held_row h, *r;
+
+        if (sscanf(strstr(q, "values ("), "values (%d,%d,%d,%d,%d)", &area, &mirror, &h.keep, &h.sID, &h.tokens) != 5) unknown(q);
+        for (r = work.held; r->keep && r->keep != h.keep; r++)
+            if (r == work.held + ARRAYSIZE(work.held) - 1) unknown("so many held tokens");
+        *r = h;
+    } else if (!strncmp(q, "delete from held_tokens ", 24) || !strncmp(q, "update depot d,held_tokens h ", 29)) {
+        if (!number_after(where, *q == 'd' ? " keep=" : "h.keep=", &keep)) unknown(q);
+        for (n = 0; n < ARRAYSIZE(work.held); n++) {
+            struct held_row *r = work.held + n;
+
+            if (r->keep != keep) continue;
+            if (*q == 'd') r->keep = 0;
+            else depot_row(r->sID)->owed += r->tokens;
+            r->tokens = 0;
+        }
     } else if (!strncmp(q, "select count(*) from graves where cID=", 38)) {
         int cnt = 0;
 
@@ -521,7 +543,13 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
         }
     }
 
-    if (!strcmp(q, "start transaction")) in_trx = 1;
+    if (!strncmp(q, "select ID from chars", 20)) trx_of = atoi(strstr(q, " in (") + 5);
+    if (full && (full == 1 || full == trx_of) && strncmp(q, "select", 6) && strncmp(q, "start", 5) && strcmp(q, "commit") && strcmp(q, "rollback")) {
+        my_errno = ER_RECORD_FILE_FULL;
+        return 1;
+    }
+
+    if (!strcmp(q, "start transaction")) in_trx = 1, trx_of = 0;
     else if (!strcmp(q, "rollback")) {
         work = shared->disk;
         in_trx = 0;
@@ -572,6 +600,8 @@ unsigned int __wrap_mysql_errno(MYSQL *my) { return my_errno; }
 const char *__wrap_mysql_error(MYSQL *my) { return ""; }
 void __wrap_mysql_close(MYSQL *my) {}
 MYSQL *__wrap_mysql_real_connect(MYSQL *my, const char *host, const char *user, const char *pass, const char *db, unsigned int port, const char *sock, unsigned long flags) { return my; }
+time_t __real_time(time_t *t);
+time_t __wrap_time(time_t *t) { return __real_time(t) + skipped; }
 unsigned int __wrap_sleep(unsigned int seconds) { return 0; }
 unsigned long __wrap_mysql_real_escape_string(MYSQL *my, char *to, const char *from, unsigned long len) {
     printf("FAIL the connection is used outside the database thread, which may just be closing it\n");
@@ -633,6 +663,7 @@ static void count(struct total *t, const struct db *db) {
         if (db->grave[n].ID) count_item(t, &db->grave[n].item);
     for (n = 0; n < KEPT; n++)
         if (db->kept[n].ID) count_item(t, &db->kept[n].item);
+    for (n = 0; n < ARRAYSIZE(db->held); n++) t->tokens += db->held[n].tokens; // back to who gave it when the server starts
     if (db->clan.len) t->gold += ((const struct clan *)db->clan.data)->depot.money * 100;
     t->gold += db->club;
 }
@@ -1243,7 +1274,7 @@ static void stolen(int *area) { // somebody else has the row by now
 static void settled(void) {
     int *who[] = {&A, &B, &C}, n;
 
-    for (n = 0; n < 4; n++) tick_login(), stash_tick();
+    for (n = 0; n < 4; n++) skipped += 60, tick_login(), stash_tick();
     for (n = 0; n < 3; n++)
         if (*who[n] && !ch[*who[n]].flags) *who[n] = 0;
 }
@@ -1423,6 +1454,143 @@ static void token_shutdown_play(void) {
     A = B = 0;
     step();
 }
+// The save that ends it is refused: she gets her token back
+static void token_refused_play(void) {
+    needs(stash_of(A) != NULL, "her account is here");
+    hears(npc, A, "trade with Bert");
+    hears(npc, A, "give token");
+    step();
+    hands_over(B, in2);
+    hears(npc, A, "accept trade");
+    step();
+    stolen(&work.chars[1].area);
+    hears(npc, B, "accept trade");
+    settled();
+    needs(!B, "he is sent out");
+    step();
+}
+// The one in which she gave it as well
+static void token_all_refused_play(void) {
+    needs(stash_of(A) != NULL, "her account is here");
+    hears(npc, A, "trade with Bert");
+    stolen(&work.chars[0].area);
+    hears(npc, A, "give token");
+    save_char(A, 0);
+    settled();
+    needs(!A, "she is sent out");
+    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
+    step();
+}
+// A monster's body, or a chest: not saved, so what she put in there has to go
+static void refused_box_play(void) {
+    int box = create_item("plain_gold_ring");
+
+    create_item_container(box);
+    it[box].flags |= IF_USE;
+    set_item_map(box, 30, 31);
+    con[it[box].content].item[3] = in1;
+    it[in1].contained = it[box].content;
+    it[in1].carried = ch[A].citem = 0;
+    exchange_left(A, in1);
+    stolen(&work.chars[0].area);
+    save_char(A, 0);
+    settled();
+    needs(!A && !con[it[box].content].item[3] && !it[in1].flags, "the box is empty");
+    save_char(B, 0);
+}
+static void refused_hand_play(void) {
+    ch[A].item[40] = 0;
+    ch[npc].citem = in1;
+    it[in1].carried = npc;
+    exchange_left(A, in1);
+    stolen(&work.chars[0].area);
+    save_char(A, 0);
+    settled();
+    needs(!A && !ch[npc].citem && !it[in1].flags, "his hand is empty");
+}
+
+// ----- the database can't write -----
+
+static int in_game(int ID) {
+    int cn;
+
+    for (cn = getfirst_char(); cn && ch[cn].ID != ID; cn = getnext_char(cn));
+    return cn != 0;
+}
+// Everybody plays on, and all of it is written later
+static void full_play(void) {
+    acts(A, AC_GIVE, B, DX_RIGHT);
+    full = 1;
+    step();
+    save_char(A, 0);
+    settled();
+    save_char(B, 0);
+    save_char(C, 0);
+    settled();
+    leaves(&C);
+    settled();
+    needs(in_game(5000) && in_game(5001) && work.chars[2].area, "they stay, and he can't come back before he is saved");
+    ch[A].gold -= 500;
+    ch[B].gold += 500;
+    exchange(A, B);
+    save_char(B, 0);
+    full = 0;
+    settled();
+    needs(in_game(5000) && in_game(5001) && !work.chars[2].area, "all of it is written");
+    needs(((struct character *)work.chars[1].chr.data)->gold == 100500, "the last one too");
+    step();
+}
+// Only Bert's can't be written: nobody else notices, except who got something from him
+static void full_one_play(void) {
+    full = 5001;
+    save_char(B, 0);
+    ch[A].gold -= 300;
+    ch[C].gold += 300;
+    exchange(A, C);
+    save_char(A, 0);
+    settled();
+    needs(((struct character *)work.chars[2].chr.data)->gold == 100300, "the others are saved");
+    needs(!ch[B].flags || in_game(5001), "he plays on");
+    leaves(&B);
+    settled();
+    needs(work.chars[1].area, "he is not saved yet");
+    full = 0;
+    settled();
+    needs(!work.chars[1].area, "now he is");
+    step();
+}
+// His older save waits while one of them both is refused: his row isn't free before it is through
+static void full_refused_play(void) {
+    full = 5001;
+    save_char(B, 0);
+    settled();
+    acts(A, AC_GIVE, B, DX_RIGHT);
+    stolen(&work.chars[0].area);
+    save_char(A, 0);
+    settled();
+    needs(work.chars[1].area, "not free yet");
+    full = 0;
+    settled();
+    needs(!A && !B && !work.chars[1].area, "both are sent out");
+    step();
+}
+// It leaves with a save that waits, and comes back only after it
+static void full_depot_play(void) {
+    needs(stash_of(A) != NULL, "her depot is here");
+    stash_container(A, 0, 1, 1);
+    full = 1;
+    wanted_elsewhere(A);
+    settled();
+    needs(!stash_get(A), "it is gone");
+    settled();
+    needs(!stash_get(A), "and doesn't come back yet");
+    full = 0;
+    ticker += TICKS * 60;
+    settled();
+    needs(stash_of(A) && stash_of(A)->tab[0] && stash_of(A)->tab[0]->itm[0].flags, "with what she put in");
+    step();
+}
+
 // Bert has the token if and only if Anna has his item, or the grave keeper has it for her
 static int token_right(void) {
     static unsigned char buf[sizeof(struct item) * (INVENTORYSIZE + 2)];
@@ -1748,8 +1916,7 @@ static void craft_play(void) {
 
 #define MAY_VANISH 1 // the first item: lies on the ground, or was sold
 #define NO_GOLD 2 // gold is made and destroyed
-#define MAY_LOSE_TOKEN 4 // the trader has it in a crash
-#define TOKEN_FOR_ITEM 8 // one of them has the token, or the other one the item, never both or nothing
+#define TOKEN_FOR_ITEM 4 // one of them has the token, or the other one the item, never both or nothing
 
 static struct scenario {
     const char *name;
@@ -1778,9 +1945,18 @@ static struct scenario {
     {"refused, out of a body", death_start, refused_body_play, 0},
     {"refused, trader", trader_start, refused_trader_play, 0},
     {"refused, what he holds", trader_start, refused_hold_play, 0},
-    {"payment token, his is away", token_start, token_play, MAY_LOSE_TOKEN | TOKEN_FOR_ITEM},
-    {"payment token, both are here", token_start, token_here_play, MAY_LOSE_TOKEN | TOKEN_FOR_ITEM},
-    {"payment token, shutdown", token_start, token_shutdown_play, MAY_LOSE_TOKEN},
+    {"payment token, his is away", token_start, token_play, TOKEN_FOR_ITEM},
+    {"payment token, both are here", token_start, token_here_play, TOKEN_FOR_ITEM},
+    {"payment token, shutdown", token_start, token_shutdown_play, 0},
+    {"payment token, refused", token_start, token_refused_play, 0},
+    {"payment token, all refused", token_start, token_all_refused_play, 0},
+    {"refused, in a box", two_players, refused_box_play, 0},
+    {"refused, in an NPC's hand", trader_start, refused_hand_play, 0},
+    {"disk full", three_players, full_play, 0},
+    {"one that can't be saved", three_players, full_one_play, 0},
+    {"refused behind one that waits", three_players, full_refused_play, 0},
+    {"disk full, depot wanted", two_players, full_depot_play, 0},
+
     {"shutdown, depot on its way", two_players, shutdown_coming_play, 0},
     {"short depot of 3.5", short_start, short_play, 0},
     {"the grave keeper delivers", deliver_start, deliver_play, 0},
@@ -1863,7 +2039,7 @@ static int right(struct scenario *s, const struct total *was, char *why, int siz
         snprintf(why, size, "%d silver became %d, %d essences %d", was->silver, is.silver, was->essences, is.essences);
         return 0;
     }
-    if (is.tokens > was->tokens || is.tokens < was->tokens - ((s->flags & MAY_LOSE_TOKEN) && !shared->done)) {
+    if (is.tokens != was->tokens) {
         snprintf(why, size, "%d tokens became %d", was->tokens, is.tokens);
         return 0;
     }

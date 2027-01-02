@@ -2979,7 +2979,7 @@ void backup_players(void) {
     else if (!save_due(left, cnt, min(ticker - last, age))) return;
 
     last = ticker;
-    save_char(first, 0);
+    if (!exchange_put_off(first)) save_char(first, 0);
 }
 
 void plr_send_inv(int cn, int co) {

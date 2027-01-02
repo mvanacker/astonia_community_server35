@@ -342,7 +342,7 @@ int armory_trx_gift(const char *gift) {
     MYSQL_RES *res;
     int cID, clan, serial, ret;
 
-    if (!read_gift(gift, &cID, &clan, &serial, &in)) return TRX_REFUSED;
+    if (!read_gift(gift, &cID, &clan, &serial, &in)) return TRX_FAILED;
 
     // locked, so two gifts at the same time can't both get the last place
     snprintf(buf, sizeof(buf), "select ID from clan_armory where clan=%d and clan_serial=%d for update", clan, serial);

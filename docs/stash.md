@@ -46,6 +46,7 @@ Never keep the pointer: after the tick the stash may be gone.
 | Table | |
 |---|---|
 | `depot` | one row per account: `area mirror` (who has it), `version`, `gold` and `tokens`, `graves` (things the grave keeper brought that nobody was told about), `bought` (tabs), `owed` (tokens on the way). `data` is 3.5's blob, NULL once it is moved |
+| `held_tokens` | payment tokens the trader holds, until the trade is over (docs/saves.md) |
 | `stash_tab` | one row per tab that was ever used: `name color items`, and the `save_version` of its items |
 | `depot_old` | a copy of every blob that was moved, with the time. Nothing reads it. It can be dropped when nobody misses anything |
 

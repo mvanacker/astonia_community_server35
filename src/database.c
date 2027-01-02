@@ -67,6 +67,7 @@
 // The stash of an account (stash.c). The table depot has one row for it: gold and the like, and which area has it.
 // depot.data is 3.5's, moved to stash_tab when the account uses it next, with a copy in depot_old
 #define DEPOT_COLUMNS "alter table depot add column if not exists version int not null default 1, add column if not exists gold int not null default 0, add column if not exists tokens int not null default 0, add column if not exists graves int not null default 0, add column if not exists bought int not null default 0, add column if not exists owed int not null default 0"
+#define HELD_TABLE "create table if not exists held_tokens (area int not null, mirror int not null, keep int not null, sID int not null, tokens int not null, primary key (area,mirror,keep)) engine=InnoDB"
 #define STASH_TAB_TABLE "create table if not exists stash_tab (ID int not null, tab int not null, color int not null default 0, save_version int not null, name varbinary(40) not null, items blob not null, primary key (ID,tab)) engine=InnoDB"
 #define DEPOT_OLD_TABLE "create table if not exists depot_old (nr int not null auto_increment, ID int not null, moved int not null, data blob not null, primary key (nr), key ID (ID)) engine=InnoDB"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, side int not null default 0, primary key (area,x,y), key to_area (to_area))"
@@ -254,9 +255,20 @@ static void wait_db_thread(void) {
          save_char_cnt, save_area_cnt, exit_char_cnt, save_subscriber_cnt, save_char_mirror_cnt, load_char_cnt);
 }
 
+// payment tokens an NPC held when this server stopped
+static int sweep_held(void *arg) {
+    char buf[300];
+    int ret;
+
+    snprintf(buf, sizeof(buf), "insert into depot (ID,area,mirror,cID,version,owed) select sID,-1,-1,-1,%d,sum(tokens) from held_tokens where area=%d and mirror=%d group by sID on duplicate key update owed=owed+values(owed)", STASH_VERSION, areaID, areaM);
+    if ((ret = trx_query(buf)) != TRX_OK) return ret;
+    snprintf(buf, sizeof(buf), "delete from held_tokens where area=%d and mirror=%d", areaID, areaM);
+    return trx_query(buf);
+}
+
 // saves are transactions, which only InnoDB tables have (MariaDB's default)
 static int need_transactions(void) {
-    static const char *const table[] = {"chars", "depot", "stash_tab", "graves", "clans", "clubs", "clan_armory", "last_save"};
+    static const char *const table[] = {"chars", "depot", "stash_tab", "graves", "clans", "clubs", "clan_armory", "last_save", "held_tokens"};
     char query[256];
     MYSQL_RES *result;
     int n, cnt;
@@ -361,11 +373,12 @@ int init_database(void) {
         elog("Could not create table last_save: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
-    if (mysql_query(&mysql, DEPOT_COLUMNS) || mysql_query(&mysql, STASH_TAB_TABLE) || mysql_query(&mysql, DEPOT_OLD_TABLE)) {
+    if (mysql_query(&mysql, DEPOT_COLUMNS) || mysql_query(&mysql, STASH_TAB_TABLE) || mysql_query(&mysql, DEPOT_OLD_TABLE) || mysql_query(&mysql, HELD_TABLE)) {
         elog("Could not create the tables of the stash: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     if (!need_transactions()) return 0;
+    if (db_transaction(sweep_held, NULL) != TRX_OK) return 0;
 
     // one-time passes for area pre-connect views (preconnect.c)
     if (mysql_query(&mysql, PRECONNECT_TABLE)) {
@@ -767,11 +780,45 @@ void batch_bury(int keep, int refused) {
     text_end(&batch);
 }
 
-void db_bury(int keep) {
-    char buf[200];
+void batch_held(int keep, int sID, int tokens) {
+    text_add(&batch, "%creplace into held_tokens (area,mirror,keep,sID,tokens) values (%d,%d,%d,%d,%d)", BATCH_QUERY, areaID, areaM, keep, sID, tokens);
+    text_end(&batch);
+}
 
-    snprintf(buf, sizeof(buf), BURY, areaID, areaM, keep);
-    add_query(DT_QUERY, buf, "bury", 0);
+void batch_held_done(int keep) {
+    text_add(&batch, "%cdelete from held_tokens where area=%d and mirror=%d and keep=%d", BATCH_QUERY, areaID, areaM, keep);
+    text_end(&batch);
+}
+
+// The same whether what it waits for was written or refused
+static void release(const char *format, int a, int b, int c) {
+    const char kind[] = {BATCH_QUERY, BATCH_REFUSED};
+    int n;
+
+    for (n = 0; n < ARRAYSIZE(kind); n++) {
+        text_add(&batch, "%c", kind[n]);
+        text_add(&batch, format, a, b, c);
+        text_end(&batch);
+    }
+}
+
+void batch_release_char(int cn) {
+    xlog("release char %s (%d, ID=%d)", ch[cn].name, cn, ch[cn].ID);
+    release("update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
+}
+
+void batch_release_stash(int sID) { release("update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d", sID, areaID, areaM); }
+
+// as often as it likes: the row has none the second time
+#define HELD_BACK "update depot d,held_tokens h set d.owed=d.owed+h.tokens,h.tokens=0 where d.ID=h.sID and h.area=%d and h.mirror=%d and h.keep=%d"
+void batch_bury_held(int keep) {
+    text_add(&batch, "%c" HELD_BACK, BATCH_REFUSED, areaID, areaM, keep);
+    text_end(&batch);
+}
+
+void batch_release_things(int keep) {
+    release(BURY, areaID, areaM, keep);
+    release(HELD_BACK, areaID, areaM, keep);
 }
 
 // Whoever takes the stash next finds them
@@ -907,7 +954,7 @@ int trx_query(const char *query) {
 
     snprintf(refused_why, sizeof(refused_why), "error%d", err);
     elog("save: %.60s: Error: %s (%d)", query, mysql_error(&mysql), err);
-    return TRX_REFUSED;
+    return TRX_FAILED;
 }
 
 // What the last step found. A select that locks can also end in a deadlock here,
@@ -922,7 +969,7 @@ int trx_result(MYSQL_RES **result) {
 
     snprintf(refused_why, sizeof(refused_why), "error%d", err);
     elog("save: no result: Error: %s (%d)", mysql_error(&mysql), err);
-    return TRX_REFUSED;
+    return TRX_FAILED;
 }
 
 // nothing of a save was written: somebody has to look at this
@@ -1041,53 +1088,182 @@ static void remember_refused(const char *text) {
     xfree(nodes.buf);
 }
 
-// called from the database thread
-static void run_batch(const char *text) {
-    unsigned long long start = timel(), diff;
+// One try. Everything of it is written, or nothing
+static int transact(const char *text) {
     const char *p, *last = NULL;
     char nr[24] = "";
-    int ret, written = 1, after_refused;
-
-    strcpy(refused_why, "other");
-    after_refused = builds_on_refused(text);
+    int ret, done, err;
 
     for (p = text; *p; p += strlen(p) + 1)
         if (*p == BATCH_QUERY) last = p;
-    if (last && (last = strrchr(last, ','))) snprintf(nr, sizeof(nr), "%.*s", (int)strcspn(last + 1, ")"), last + 1);
+    if (last && !strncmp(last + 1, "replace into last_save", 22) && (last = strrchr(last, ','))) snprintf(nr, sizeof(nr), "%.*s", (int)strcspn(last + 1, ")"), last + 1);
 
     while (1) {
-        ret = after_refused ? TRX_REFUSED : trx_run(text);
+        ret = trx_run(text);
         if (ret == TRX_OK) {
-            if (!mysql_query(&mysql, "commit")) break;
-            if (lost_connection()) {
-                int done;
-
-                do {
-                    reconnect();
-                    done = was_committed(nr);
-                } while (done < 0);
-                if (done) break;
+            if (!mysql_query(&mysql, "commit")) return TRX_OK;
+            err = mysql_errno(&mysql);
+            ret = again(err) ? TRX_AGAIN : TRX_FAILED;
+            snprintf(refused_why, sizeof(refused_why), "error%d", err);
+            if (*nr && (ret == TRX_FAILED || lost_connection())) { // it may have come through all the same
+                if (!lost_connection()) elog("save: commit: Error: %s (%d)", mysql_error(&mysql), err);
+                while (1) {
+                    if (lost_connection()) reconnect();
+                    else mysql_query(&mysql, "rollback");
+                    if ((done = was_committed(nr)) >= 0) break;
+                    sleep(1);
+                }
+                if (done) return TRX_OK;
+                if (ret == TRX_FAILED) return ret;
                 continue;
             }
-            ret = TRX_AGAIN;
         }
         if (ret == TRX_AGAIN && lost_connection()) { // no query, no news: the error may be an old one
             reconnect(); // which rolls back
             continue;
         }
         mysql_query(&mysql, "rollback");
-        if (ret == TRX_AGAIN) continue;
+        if (ret != TRX_AGAIN) return ret;
+    }
+}
 
-        written = 0;
-        tel_refused(text);
-        for (p = text; *p; p += strlen(p) + 1)
-            if (*p == BATCH_REFUSED) mysql_query_con(&mysql, p + 1);
-        remember_refused(text);
-        break;
+// Saves the database couldn't do. They wait here, in their order, and with them
+// whatever builds on them. Everybody else's go on. Database thread only.
+#define LATE_PAUSE 30 // seconds between two tries, at most
+#define LATE_QUIT 20 // how long the last tries go on when the server shuts down
+static struct late {
+    struct late *next;
+    char *text;
+    int *node, nodes, *need, needs; // pairs: number and save
+    int tries;
+    time_t since, due;
+    char why[40];
+} *late;
+
+static int pairs(const char *text, char kind, int **to) {
+    const char *p;
+    int cnt = 0, n = 0;
+
+    for (p = text; *p; p += strlen(p) + 1) cnt += *p == kind;
+    if (!cnt) return 0;
+    if (!(*to = xmalloc(sizeof(int) * 2 * cnt, IM_DATABASE))) return 0;
+    for (p = text; *p; p += strlen(p) + 1)
+        if (*p == kind && sscanf(p + 1, "%d %d", *to + 2 * n, *to + 2 * n + 1) == 2) n++;
+    return n;
+}
+
+// does it build on one that waits before end?
+static int builds_on_late(const int *need, int needs, const struct late *end) {
+    const struct late *l;
+    int n, m;
+
+    for (l = late; l && l != end; l = l->next)
+        for (n = 0; n < needs; n++)
+            for (m = 0; m < l->nodes; m++)
+                if (l->node[2 * m] == need[2 * n] && l->node[2 * m + 1] == need[2 * n + 1]) return 1;
+    return 0;
+}
+
+int db_late(void) { return late != NULL; }
+
+int db_late_stash(int sID) {
+    const struct late *l;
+    const char *p, *q;
+
+    for (l = late; l; l = l->next)
+        for (p = l->text; *p; p += strlen(p) + 1) {
+            if (!strncmp(p + 1, "update depot set ", 17) && (q = strstr(p, " where ID=")) && atoi(q + 10) == sID) return 1;
+            if (*p != BATCH_GUARD || !strstr(p, " from depot ") || !(q = strstr(p, " in ("))) continue;
+            for (q += 4; *q == '(' || *q == ','; q += strcspn(q + 1, ",)") + 1)
+                if (atoi(q + 1) == sID) return 1;
+        }
+    return 0;
+}
+
+static void tell_late(const struct late *l, const char *what) {
+    char ids[200] = "";
+    const char *p;
+    int len = 0, waiting = 0;
+    const struct late *w;
+
+    for (p = l->text; *p; p += strlen(p) + 1)
+        if (*p == BATCH_CHAR && len < (int)sizeof(ids) - 12) len += sprintf(ids + len, "%s%s", len ? "," : "", p + 1);
+    for (w = late; w; w = w->next) waiting++;
+    elog("SAVE %s: %s, characters %s, %d tries in %d s, %d saves wait", what, l->why, len ? ids : "-", l->tries, (int)(time(NULL) - l->since), waiting);
+    tel("savelate", "what=%s why=%s ids=%s tries=%d secs=%d waiting=%d", what, l->why, len ? ids : "-", l->tries, (int)(time(NULL) - l->since), waiting);
+}
+
+static void keep_late(char *text, int tries) {
+    struct late *l = xcalloc(sizeof(*l), IM_DATABASE), **end;
+
+    if (!l) {
+        elog("memory low in keep_late!");
+        exit(1); // as in a crash, everybody is back at his last save
     }
-    for (p = text; *p; p += strlen(p) + 1) {
-        if (*p == BATCH_GIFT) armory_gift_done(p + 1, written);
+    l->text = text;
+    l->nodes = pairs(text, BATCH_NODE, &l->node);
+    l->needs = pairs(text, BATCH_NEEDS, &l->need);
+    l->tries = tries;
+    l->since = l->due = time(NULL);
+    if (tries) {
+        l->due++;
+        strcpy(l->why, refused_why);
+    } else strcpy(l->why, "earlier");
+    for (end = &late; *end; end = &(*end)->next);
+    *end = l;
+    exchange_late(l->node, l->nodes, 1);
+    if (tries) tell_late(l, "FAILED");
+}
+
+static void run_batch(char *text);
+
+// 1: it is over, written or refused. 0: try again later
+static int try_batch(const char *text) {
+    const char *p;
+    char *then;
+    int ret, len = 0;
+
+    strcpy(refused_why, "other");
+    ret = builds_on_refused(text) ? TRX_REFUSED : transact(text);
+    if (ret == TRX_FAILED) return 0;
+
+    for (p = text; *p; p += strlen(p) + 1)
+        if (*p == BATCH_GIFT) armory_gift_done(p + 1, ret == TRX_OK);
+    if (ret == TRX_OK) return 1;
+
+    for (p = text; *p && *p != BATCH_NODE; p += strlen(p) + 1);
+    if (*p) tel_refused(text);
+    remember_refused(text);
+
+    // what has to be done instead, in a transaction too: it may fail like any other
+    for (p = text; *p; p += strlen(p) + 1)
+        if (*p == BATCH_REFUSED) len += strlen(p) + 1;
+    if (!len) return 1;
+    if (!(then = xmalloc(len + 1, IM_QUERY))) return 1;
+    for (len = 0, p = text; *p; p += strlen(p) + 1) {
+        if (*p != BATCH_REFUSED) continue;
+        strcpy(then + len, p);
+        then[len] = BATCH_QUERY;
+        len += strlen(p) + 1;
     }
+    then[len] = 0;
+    run_batch(then);
+    return 1;
+}
+
+// called from the database thread. The text is its own from now on
+static void run_batch(char *text) {
+    unsigned long long start = timel(), diff;
+    int *need = NULL, needs, waits = 0;
+
+    if (late) { // also if it will be refused: its rows must not be free while an older save of them waits
+        needs = pairs(text, BATCH_NEEDS, &need);
+        waits = builds_on_late(need, needs, NULL);
+        if (need) xfree(need);
+    }
+    if (waits) keep_late(text, 0);
+    else if (try_batch(text)) xfree(text);
+    else keep_late(text, 1);
 
     diff = timel() - start;
     query_time += diff;
@@ -1096,6 +1272,39 @@ static void run_batch(const char *text) {
         query_long++;
         query_long_time += diff;
         if (diff > query_long_max) query_long_max = diff;
+    }
+}
+
+static void retry_late(void) {
+    struct late **at, *l, *w;
+    time_t now = time(NULL);
+    static time_t told;
+
+    for (at = &late; (l = *at);) {
+        if (builds_on_late(l->need, l->needs, l) || (now < l->due && !builds_on_refused(l->text))) {
+            at = &l->next;
+            continue;
+        }
+        l->tries++;
+        if (!try_batch(l->text)) {
+            strcpy(l->why, refused_why);
+            l->due = now + min(LATE_PAUSE, 1 << min(l->tries, 10));
+            at = &l->next;
+            continue;
+        }
+        *at = l->next;
+        if (l->tries > 1) tell_late(l, "OVER");
+        for (w = late; w; w = w->next) // the others with the same trouble needn't wait any longer
+            if (!strcmp(w->why, l->why)) w->due = 0;
+        exchange_late(l->node, l->nodes, 0);
+        xfree(l->text);
+        if (l->node) xfree(l->node);
+        if (l->need) xfree(l->need);
+        xfree(l);
+    }
+    if (late && now >= told + 10) {
+        told = now;
+        tell_late(late, "WAITS");
     }
 }
 
@@ -1109,21 +1318,6 @@ void convert_old_item(struct item *in, int version) {
 // save character cn to database, with everybody he shared something with
 // will mark cn as logged out if area is not zero
 int save_char(int cn, int area) { return exchange_save(cn, area); }
-
-// mark char cn as not-online without saving any other data
-int release_char(int cn) {
-    char buf[256];
-
-    xlog("release char %s (%d, ID=%d)", ch[cn].name, cn, ch[cn].ID);
-
-    snprintf(buf, sizeof(buf), "update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
-    if (!add_query(DT_QUERY, buf, "release_char", 0)) {
-        elog("Failed to release char %s (ID=%d) on logout", ch[cn].name, ch[cn].ID);
-        return 0;
-    }
-
-    return 1;
-}
 
 void exit_database(void) {
     if (multi) wait_db_thread(); // wait for background thread to write back data still in buffers
@@ -1634,6 +1828,7 @@ static void db_thread_sub(void) {
             break;
         case DT_SAVE:
             run_batch(opt1);
+            opt1 = NULL;
             break;
         case DT_LOAD:
             load_char(opt1, opt2);
@@ -1734,6 +1929,7 @@ static void db_thread_sub(void) {
 void *db_thread(void *dummy) {
     sigset_t set;
     struct timeval tv;
+    time_t quit_at = 0;
 
     // block ALL signals besides programming errors, main thread shall get them!
     sigfillset(&set);
@@ -1744,10 +1940,20 @@ void *db_thread(void *dummy) {
     pthread_sigmask(SIG_BLOCK, &set, NULL);
 
     while (42) {
+        if (late) retry_late();
         if (wquery) { // work to be done?
             db_thread_sub();
         } else {
-            if (db_thread_quit) break;
+            if (db_thread_quit) {
+                if (!quit_at) quit_at = time(NULL);
+                if (!late) break;
+                if (time(NULL) >= quit_at + LATE_QUIT) {
+                    struct late *l;
+
+                    for (l = late; l; l = l->next) tell_late(l, "LOST");
+                    break; // as in a crash: everybody is back at his last save, all of it together
+                }
+            }
 
             tv.tv_sec = 0;
             tv.tv_usec = 10000;
@@ -2087,6 +2293,7 @@ void tick_login(void) {
         lock_server();
         prof_stop(37, prof);
     }
+    if (!multi && late) retry_late();
 
     // make sure input data is ready
     pthread_mutex_lock(&data_mutex);

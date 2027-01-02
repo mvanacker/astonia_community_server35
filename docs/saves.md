@@ -70,7 +70,7 @@ Characters, the stashes of accounts (depot and bank, docs/stash.md), clans, club
 | `exchange_clan(cn, cnr, money, jewels)`, `exchange_club(cn, cnr, money)` | gold or jewels into or out of the treasury, and how much. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
 | `stash_changed(st, tab, cn)` | something in the stash of his account changed. Links him to it with `exchange_stash()` |
 | `exchange_save_gift(cn, gift)` | something goes from him into a table of its own: he is saved with it at once. Only the clan armory (`src/armory.c`) does this |
-| `exchange_hold()`, `exchange_take()`, `exchange_end()` | an NPC keeps things for a player for a while, see `trader_driver()`. Payment tokens go along with `exchange_tokens()` |
+| `exchange_hold()`, `exchange_take()`, `exchange_end()` | an NPC keeps things for a player for a while, see `trader_driver()`. Payment tokens go along with the things, `exchange_tokens()` changes who gets them |
 
 Change both sides first, in the same tick, then nothing can come between. An item in a new place needs a look at how that place is saved: if a loot roll holds items back from everybody, leave them in the monster's body until they are given.
 
@@ -89,12 +89,25 @@ How it is written:
 Then the database has nothing of it, so nothing of it may stay in the game, or an item would be there twice. Everybody in that save is treated alike, and so is everybody who got something from one of them since.
 
 1. Every save has a list of who is in it, with his save number, and of the saves it builds on: the one before of each of them, and those others took something from. The database thread remembers the refused ones and refuses whatever builds on them (`why=earlier` in the telemetry). So no half of an exchange is written later.
-2. It tells the game (`exchange_refused()`), and `exchange_tick()` takes back what happened since: the characters are sent out without being saved, with "Your character could not be saved. Please log in again.", stashes are thrown away and read again, bodies and what the trader holds are removed and the grave keeper gets what the database has of them, things on the ground and a merchant's wares from them are gone.
-3. The treasury of a clan or club stays, only what these players put in or took out is corrected.
+2. It tells the game (`exchange_refused()`), and `exchange_tick()` takes back what happened since: the characters are sent out without being saved and are told that the last few minutes are gone and why, stashes are thrown away and read again, bodies and what the trader holds are removed and the grave keeper gets what the database has of them, what they put on the ground, into a container or into an NPC's hand is gone, and so are a merchant's wares from them.
+3. The treasury of a clan or club stays, only what these players put in or took out is corrected, with a line in the clan's log.
 
-It should never happen: a row belongs to somebody else only if it was changed by hand or an area was started twice. Look into every line.
+Only the check of the rows refuses a save (or one before it that was refused). Any other error is a save that waits, see below. So it should never happen: a row belongs to somebody else only if it was changed by hand or an area was started twice. Look into every line (`saverefused`).
 
-What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. A payment token is lost if the area crashes while the trader has it, and never doubled; at a normal shutdown its owner gets it back. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".
+Who goes back together can be many: everybody who bought or sold the same kind of thing at one merchant since his last save is linked, as nobody can tell whose of them it was.
+
+One thing can get lost: Anna drops an item and is saved without it, Bert picks it up, and his save is refused. Then it is in no save, like things lying loose in a crash.
+
+### When the database can't write
+
+Disk full, a table that is locked, missing or broken, a value it doesn't take: everybody plays on, and the save is kept in memory and tried again after 1, 2, 4 ... and at most 30 seconds (`LATE_PAUSE`, `src/database.c`), however long it takes.
+
+- Whatever builds on a save that waits, waits behind it: the next save of the same character, or of somebody who got something from him. Everybody else's go on, so one that can never be written holds up nobody else. A character whose save waits gets no regular saves on top of it, so the list stays short.
+- Whoever leaves meanwhile can't log in before his save is through ("Please try again"), and the stash can't be taken by another area. So nobody ever comes back from an older save while a newer one is on its way.
+- **How the operator sees it:** `SAVE FAILED: <error>, characters <numbers>, ...` in the area's log at the first failure, `SAVE WAITS` every 10 seconds as long as there is one, and `SAVE OVER` at the end; the error's own text is in the `save:` line above. The same as `savelate` in the telemetry. What to do: fix the database (free the disk, repair the table). Don't restart the area servers before that: the saves are only in their memory.
+- If the area server is shut down all the same, it goes on trying for 20 seconds (`LATE_QUIT`), then it writes `SAVE LOST` for each and stops. That is like a crash for these characters: everybody is back at his last save that worked, and nothing is there twice.
+
+What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. Payment tokens that the trader holds are in the table `held_tokens`, and go back to their owner (column `owed`, docs/stash.md) when the area starts again or the trade's save is refused. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".
 
 Cost on the game thread, per save, with 40 items in the backpack and 80 in the depot: 0.28 ms for one player (0.27 ms before this), 0.6 ms for two, 1.6 ms for five, 3.3 ms for ten, 6.3 ms for twenty. A tick has 41.7 ms.
 
