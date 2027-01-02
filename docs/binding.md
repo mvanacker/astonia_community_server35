@@ -30,7 +30,7 @@ Whoever enhances an item binds it to his account. All characters of the account 
 | worn | `can_wear()` refuses it to other accounts; found on a wrong character at login it goes into the backpack |
 | staff | a god who gives it to somebody binds it to that account (as for items bound to a character) |
 
-Brundar in Aston frees an item again for essence and a part of its strength (docs/forceweld.md).
+Brundar in Aston frees an item again for essence and a part of its strength (docs/forceweld.md). Not gifts of Ishtar, nor what one was welded into (docs/starter-gear.md): they stay bound for good.
 
 There is no mail and no clan store for items in 3.5. What a clan lends to its members has its own rules: docs/armory.md.
 

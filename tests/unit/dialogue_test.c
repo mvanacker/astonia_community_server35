@@ -92,6 +92,7 @@ static void prepare(int driver, int state, int variant) {
         ch[PC].level = sweep_value * 3 + 1; // passes 18, 21 and 55 and what follows them
         break;
     }
+    if (driver == CDR_LOGAIN && !a3->seymour_state) a3->seymour_state = 1; // the word from Aston has a test of its own
     *dlg_state(PC, driver) = state;
 
     for (n = 0; (q = dlg_quest_row(driver, n)); n++) {
@@ -442,6 +443,36 @@ static void test_gwendylon(void) {
     check(area1(PC)->gwendy_state == 18 && quest_of(PC)[3].done == 2 && gold_paid == 1375, "and done again");
 }
 
+// from level 8 Logain sends them to Aston, whatever he has of his own
+static void test_aston_word(void) {
+    struct page *p;
+    int state, flags;
+
+    for (state = 0; state <= 9; state++) {
+        setup(CDR_LOGAIN);
+        ch[PC].level = 7;
+        area1(PC)->logain_state = state;
+        open_npc(PC);
+        check(!questlog_isopen(PC, 10), "Logain at state %d: nothing about Aston at level 7", state);
+
+        setup(CDR_LOGAIN);
+        ch[PC].level = 8;
+        area1(PC)->logain_state = state;
+        if (state) area1(PC)->guiwynn_state = 11; // else he hadn't begun
+        if (!state || state == 5 || state == 9) check(dlg_marker(PC, NPC, &flags) == DLG_MARK_QUEST && !flags, "Logain at state %d: an exclamation mark at level 8", state);
+        p = open_npc(PC);
+        check(questlog_isopen(PC, 10) && strstr(p->text, "Seymour"), "Logain at state %d: word from Aston: %s", state, p->text);
+        check(dlg_marker(PC, NPC, &flags) != DLG_MARK_QUEST, "Logain at state %d: and that was all (now %d, marker %d)", state, area1(PC)->logain_state, dlg_marker(PC, NPC, &flags));
+        open_npc(PC);
+        check(!strstr(spoken, "rider"), "Logain at state %d: told once", state);
+    }
+    setup(CDR_LOGAIN);
+    ch[PC].level = 8;
+    area3(PC)->seymour_state = 3;
+    open_npc(PC);
+    check(!questlog_isopen(PC, 10) && !strstr(spoken, "rider"), "nothing for those who have met Seymour");
+}
+
 static void test_others(void) {
     struct page *p;
 
@@ -718,6 +749,7 @@ int main(void) {
     test_pauses();
     test_closing();
     test_gwendylon();
+    test_aston_word();
     test_others();
 #else
     test_aston();

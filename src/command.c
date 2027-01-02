@@ -53,6 +53,9 @@
 #include "econ.h"
 #include "missionlord.h"
 #include "hardcore.h"
+#include "hints.h"
+#include "options.h"
+#include "starter.h"
 
 struct gotolist {
     char *name;
@@ -958,7 +961,8 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/gold <amount> - move gold to cursor");
     if (hardcore_on || (ch[cn].flags & CF_HARDCORE)) log_char(cn, LOG_SYSTEM, 0, "/hardcore - what hardcore characters are, and how to become one or stop being one");
     log_char(cn, LOG_SYSTEM, 0, "/holler <text> - like say, but with vastly increased range");
-    log_char(cn, LOG_SYSTEM, 0, "/hints <cmd> - turn the tutorial 'off', 'on' or 'reset' it.");
+    log_char(cn, LOG_SYSTEM, 0, "/gifts <on|off> - gear from Ishtar at certain levels");
+    log_char(cn, LOG_SYSTEM, 0, "/hints <cmd> - turn the hints 'off', 'on' or 'reset' them.");
     log_char(cn, LOG_SYSTEM, 0, "/ignore <name> - ignore a player in chat and tells");
     log_char(cn, LOG_SYSTEM, 0, "/join <nr> - joins chat channel <nr>");
     log_char(cn, LOG_SYSTEM, 0, "/lastseen <player> - last time player logged into the game");
@@ -1517,8 +1521,8 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
 
         lag = atoi(ptr);
 
-        if (lag < 3 || lag > 20) {
-            log_char(cn, LOG_SYSTEM, 0, "Number must be between 3 and 20.");
+        if (lag < MAXLAG_LOW || lag > MAXLAG_HIGH) {
+            log_char(cn, LOG_SYSTEM, 0, "Number must be between %d and %d.", MAXLAG_LOW, MAXLAG_HIGH);
             return 1;
         }
         if ((ppd = set_data(cn, DRD_LOSTCON_PPD, sizeof(struct lostcon_ppd)))) {
@@ -2412,7 +2416,12 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
 
     if ((len = cmdcmp(ptr, "hints", 3))) {
-        tutorial_cmd(cn, ptr + len);
+        hints_cmd(cn, ptr + len);
+        return 1;
+    }
+
+    if ((len = cmdcmp(ptr, "gifts", 5))) {
+        starter_cmd(cn, ptr + len);
         return 1;
     }
 
