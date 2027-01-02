@@ -135,12 +135,6 @@ def sees(a):
     return [int(seen)]
 
 
-def escape(a, got):
-    stealth, slow, *foes = a
-    want = c.escape_percent(stealth, [p for p in foes if p], bool(slow)) / 100
-    return abs(got[0] / 4000 - want) <= 5 * math.sqrt(want * (1 - want) / 4000) + 0.002
-
-
 SPELL = {'resist_raw': c.resist_raw, 'fireball_raw': c.fireball_raw, 'strike_raw': c.strike_raw}
 WANT = {
     'staff': lambda a: [x + int(x * c.staff_percent(*a[:3]) // 100) for x in (c.fireball_raw(a[3], a[4]), c.strike_raw(a[3], a[4]))],
@@ -163,7 +157,7 @@ for name, fn in SPELL.items():
 for name in ('skill_percent', 'hit_chance', 'hit_percent', 'position_bonus', 'tactics_bonus', 'action_ticks', 'weapon_value',
              'rage_after_swing', 'rage_after_other', 'level_of', 'exp_for', 'heal_replaces'):
     WANT[name] = direct(getattr(c, name))
-CHECK = {'swing': swing, 'fireball': fireball, 'flash': flash, 'ball': ball, 'escape': escape}
+CHECK = {'swing': swing, 'fireball': fireball, 'flash': flash, 'ball': ball}
 
 
 def number(s):

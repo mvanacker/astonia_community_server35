@@ -46,7 +46,7 @@ ASSUME = {  # name: (value, low, high): what a player does, guesses
     'active': (0.85, 0.7, 1.0),    # share of the hour really spent playing (chat, selling, repairs)
     'length': (400, 50, 400),      # demons per mission where the player picks the length ('linear')
     'potion': (40, 0, 64),         # hp of a healing potion, drunk below 40% hp by the normal and daring player
-    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, whoever else strikes him (escape.c); none with one on each of his four sides
+    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, whoever else strikes him; none with one on each of his four sides
     'clear': (0.4, 0.2, 0.8),      # how often a caster has a clear line past the demons in front of him
     'online': (1, 1, 4),           # players in the area: more pentagrams per solve (pents.c set_pent_solve_cnt)
 }

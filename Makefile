@@ -82,7 +82,7 @@ OBJS=.obj/server.o .obj/io.o .obj/libload.o .obj/tool.o .obj/sleep.o \
 .obj/prof.o .obj/motd.o .obj/ignore.o .obj/tell.o .obj/clanlog.o \
 .obj/respawn.o .obj/poison.o .obj/swear.o .obj/lab.o \
 .obj/consistency.o .obj/btrace.o .obj/club.o .obj/balance.o \
-.obj/questlog.o .obj/badip.o .obj/escape.o .obj/argon.o \
+.obj/questlog.o .obj/badip.o .obj/argon.o \
 .obj/config.o .obj/telemetry.o .obj/exchange.o .obj/econ.o .obj/combat.o .obj/nolimit.o .obj/terrain.o .obj/save.o .obj/mirror.o .obj/killshare.o .obj/respec.o .obj/botcheck.o .obj/luck.o .obj/ext.o
 OBJS+=.obj/intent.o .obj/intent_hook.o
 OBJS+=.obj/hitchance.o .obj/hitchance_net.o

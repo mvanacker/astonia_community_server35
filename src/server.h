@@ -488,9 +488,7 @@ struct character {
     // mirrorring
     int mirror;
 
-    // cannot escape stuff
-    int enemy[4];
-    int escape_timer;
+    int unused_escape[5]; // who struck him and when he could try again to get away, until January 2027. Characters are saved as they are, so the room stays
 
     // profession supporting
     int supporting;
