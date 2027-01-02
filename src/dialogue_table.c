@@ -1055,6 +1055,14 @@ static int useful(int cn, int npc) {
     return 0;
 }
 
+int dlg_aston_word(int cn, int state) {
+    struct area3_ppd *a3 = set_data(cn, DRD_AREA3_PPD, sizeof(struct area3_ppd));
+
+    if (!a3 || a3->seymour_state || ch[cn].level < ASTON_WORD_LEVEL) return 0;
+    if (state && state != 5 && state != 9) return 0; // in the middle of his own story
+    return !questlog_isopen(cn, 10) && !questlog_isdone(cn, 10);
+}
+
 int dlg_marker(int cn, int npc, int *flags) {
     const struct dlg_quest *q;
     struct military_ppd *mil;
@@ -1078,6 +1086,7 @@ int dlg_marker(int cn, int npc, int *flags) {
 
     if (q && !dlg_blocked(cn, q)) {
         if (dlg_ready(cn, q)) return DLG_MARK_HANDIN;
+        if (id == CDR_LOGAIN && dlg_aston_word(cn, state)) return DLG_MARK_QUEST;
         if (state >= q->wait) {
             dlg_progress(cn, q, &have, &need);
             return q->qnr == 25 && have ? DLG_MARK_HANDIN : DLG_MARK_WAITING;
@@ -1087,6 +1096,8 @@ int dlg_marker(int cn, int npc, int *flags) {
         if (ch[cn].level < minlevel) *flags |= DLG_MARKF_LEVEL;
         return DLG_MARK_QUEST;
     }
+
+    if (id == CDR_LOGAIN && dlg_aston_word(cn, state_of(cn, id))) return DLG_MARK_QUEST;
 
     if (ch[npc].driver == CDR_MILITARY_MASTER && (mil = set_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd))) && mil->mis.count)
         return mission_solved(&mil->mis) ? DLG_MARK_HANDIN : DLG_MARK_WAITING;

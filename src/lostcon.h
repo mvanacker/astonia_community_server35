@@ -2,6 +2,9 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
+#ifndef LOSTCON_H
+#define LOSTCON_H
+
 struct lostcon_ppd {
     int autobless;
     int autoturn;
@@ -19,3 +22,5 @@ struct lostcon_ppd {
     int autopulse;
     int nopulse;
 };
+
+#endif

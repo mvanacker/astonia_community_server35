@@ -45,10 +45,12 @@
 #include "essence.h"
 #include "skillorb.h"
 #include "bond.h"
+#include "bondrule.h"
 #include "classfight.h"
 #include "econ.h"
 #include "exchange.h"
 #include "hardcore.h"
+#include "macro.h"
 #include "demonkind.h"
 #include "mission.h"
 
@@ -184,11 +186,6 @@ struct macro_data {
     int val1, val2;
 };
 
-struct macro_ppd {
-    int nextcheck; // realtime
-    int karma;
-};
-
 int macro_set_char(int cn, int x, int y, int nosteptrap) {
     if (map[x + y * MAXMAP].flags & (MF_SOUNDBLOCK | MF_SHOUTBLOCK)) return 0;
     return set_char(cn, x, y, nosteptrap);
@@ -233,7 +230,7 @@ int macro_teleport_char_driver(int cn, int x, int y) {
 void macro_driver(int cn, int ret, int lastact) {
     struct macro_data *dat;
     struct macro_ppd *ppd;
-    int co, talkdir = 0, val;
+    int co, nr, talkdir = 0, val;
     struct msg *msg, *next;
     char *text, buf[256];
 
@@ -326,7 +323,6 @@ void macro_driver(int cn, int ret, int lastact) {
     if (dat->state == 0) { // no victim yet
         for (co = dat->victim; co < MAXCHARS; co++) {
             if (!(ch[co].flags & CF_PLAYER)) continue;
-            if (ch[co].level < 5) continue; // dont bug newbies
             if (realtime - ch[co].login_time < 60 * 5) continue; // dont ask directly after login
             if ((ch[co].flags & CF_INVISIBLE)) continue; // dont try invisible players
             if (areaID == 3 && get_section(ch[co].x, ch[co].y) != 20) continue; // no asking in aston, unless in palace
@@ -336,7 +332,7 @@ void macro_driver(int cn, int ret, int lastact) {
             ppd = set_data(co, DRD_MACRO_PPD, sizeof(struct macro_ppd));
             if (!ppd) continue;
 
-            if (realtime >= ppd->nextcheck) break;
+            if (macro_may_ask(ppd, ch[co].level, realtime)) break; // dont bug newbies
         }
         if (co == MAXCHARS) { // none found, sleep
             dat->victim = 1;
@@ -373,7 +369,8 @@ void macro_driver(int cn, int ret, int lastact) {
         dat->val2 = RANDOM(6) + 1;
         dat->state = 3;
 
-        say(cn, "Hello, %s. I'm %s. I'll ask you a question. If you do not answer correctly within 5 minutes, I'll punish you.", ch[co].name, ch[cn].name);
+        ppd = set_data(co, DRD_MACRO_PPD, sizeof(struct macro_ppd));
+        say(cn, "Hello, %s. I'm %s. I'll ask you a question. If you do not answer correctly within 5 minutes, I'll %s.", ch[co].name, ch[cn].name, ppd && !ppd->missed ? "send you to bed, and next time I'll punish you" : "punish you");
         talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
     }
     if (dat->state == 3) {
@@ -404,14 +401,27 @@ void macro_driver(int cn, int ret, int lastact) {
             do_idle(cn, TICKS);
             return;
         }
+        if (ch[co].flags & CF_DEAD) { // dying: a logout now would bring him back alive
+            do_idle(cn, TICKS);
+            return;
+        }
         say(cn, "Your time is up. Sorry, pal.");
         talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
 
         ppd = set_data(co, DRD_MACRO_PPD, sizeof(struct macro_ppd));
-        if (ppd) {
-            ppd->karma -= 50;
-            ppd->nextcheck = realtime + 5 * 60 + RANDOM(5 * 60);
+        if (ppd) ppd->nextcheck = realtime + 5 * 60 + RANDOM(5 * 60);
+        if (ppd && !macro_miss(ppd)) {
+            dat->state = 0;
+            dat->victim++;
+            dlog(co, 0, "logged out by macro, his first miss");
+            nr = ch[co].player;
+            exit_char(co);
+            if (nr) player_client_exit(nr, "You did not answer the Macro Daemon. This time nothing else happens.");
+            if (talkdir) turn(cn, talkdir);
+            do_idle(cn, TICKS);
+            return;
         }
+        if (ppd) ppd->karma -= 50;
         snprintf(buf, sizeof(buf), "%s punished for not answering within 5 minutes by Macro Daemon", ch[co].name);
         punish(0, ch[co].ID, buf);
         dat->state = 0;
@@ -2318,6 +2328,7 @@ void enchant_item(int in, int cn) {
     cost2 = fraction * it[in].complexity;
     it[in].quality -= cost;
     it[in].complexity -= cost2;
+    gift_worked_on(it + in2);
     it[in2].quality += cost;
     it[in2].complexity += cost2;
 

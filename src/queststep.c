@@ -138,6 +138,7 @@ static const struct qstep steps[] = {
 
     // Aston and below
     {10, READY, .text = "Bring the strange skull to Seymour.", .place = {PERSON(CDR_SEYMOUR)}},
+    {10, STATE(CDR_SEYMOUR, 0, 0), .text = "Follow the road through the north-western woods to Aston and speak to Seymour.", .place = {PERSON(CDR_SEYMOUR)}},
     {10, ALWAYS, .text = "Search Loisan's house in Cameron, next to the tavern, and what lies below it.", .place = {AROUND(1, 119, 107, 4, "ch=mad_skelly_speller"), AROUND(2, 50, 45, 50, "ch=standard_baddy")}},
     {11, READY, .text = "Bring the silver skull to Seymour.", .place = {PERSON(CDR_SEYMOUR)}},
     {11, ALWAYS, .text = "Search Loisan's house in Aston, on the western side of Seymour's street, for a silver skull.", .place = {ENTRY(3, 194, 250, "it=link_loisan_below"), AROUND(2, 60, 80, 65, "it=shrine3")}},

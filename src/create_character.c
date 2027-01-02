@@ -35,7 +35,7 @@ void exit_database(void) {
 }
 
 void help(char *prog) {
-    fprintf(stderr, "Usage: %s [-s name=value] [-f filename] [-e] <accountID> <name> <genderandclassandgod>\ngenderandclassandgod: MW = male warrior, FM = female mage, FWG = female warrior god\n-s Set config name to value (e.g. dbhost=localhost).\n-f Read config file <filename>.\n-e Read configuration from environment variables.\n", prog);
+    fprintf(stderr, "Usage: %s [-s name=value] [-f filename] [-e] <accountID> <name> <genderandclassandgod>\ngenderandclassandgod: MW = male warrior, FM = female mage, MS = male Seyan'Du, FWG = female warrior god\n-s Set config name to value (e.g. dbhost=localhost).\n-f Read config file <filename>.\n-e Read configuration from environment variables.\n", prog);
 }
 
 int create_char(int user_ID, char *new_user, char *class) {
@@ -46,7 +46,8 @@ int create_char(int user_ID, char *new_user, char *class) {
 
     if (class[2] == 'G') flag |= CF_GOD;
 
-    if (class[1] == 'W') flag |= CF_WARRIOR;
+    if (class[1] == 'S') flag |= CF_WARRIOR | CF_MAGE;
+    else if (class[1] == 'W') flag |= CF_WARRIOR;
     else flag |= CF_MAGE;
 
     if (class[0] == 'M') flag |= CF_MALE;
