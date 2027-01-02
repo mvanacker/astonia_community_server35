@@ -46,7 +46,7 @@ ASSUME = {  # name: (value, low, high): what a player does, guesses
     'active': (0.85, 0.7, 1.0),    # share of the hour really spent playing (chat, selling, repairs)
     'length': (400, 50, 400),      # demons per mission where the player picks the length ('linear')
     'potion': (40, 0, 64),         # hp of a healing potion, drunk below 40% hp by the normal and daring player
-    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, half as many with others beside him
+    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, whoever else strikes him (escape.c); none with one on each of his four sides
     'clear': (0.4, 0.2, 0.8),      # how often a caster has a clear line past the demons in front of him
     'online': (1, 1, 4),           # players in the area: more pentagrams per solve (pents.c set_pent_solve_cnt)
 }
@@ -305,7 +305,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9, stand=False):
             t12, d.act = ticks(sp, False, 12), None
             if d.kind == BIG and beside and d.smash <= now and (not d.s.get('warcry') or ICE_SMASHES):  # demonkind.h; he steps out and comes back
                 d.act, d.smash = 'smash', now + pause
-                d.dodged = rng.random() < dodge * (0.5 if any(x is not d and x.near <= now for x in foes) else 1)
+                d.dodged = rng.random() < dodge and sum(x.near <= now for x in foes) < 4
                 if d.dodged: pnext, pact = max(pnext, now + 4 * walk), None
             elif d.s.get('freeze') and d.near <= now + 2 * TICKS:
                 if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6

@@ -63,7 +63,6 @@ extern int used_chars, maxchars; // create.c, server.c
 #define WIZARD_Y 250
 #define SEE_TILES 14 // explored from so far, if nothing is in the way
 #define MAKE_TRIES 4 // layouts tried in a tick, for all who wait together: one takes up to a millisecond or two
-#define CHARS_LEFT 64 // no monsters are made when fewer characters than that are free: players must be able to log in
 #define WAKE_TILES 14 // monsters are made when somebody is so near and can see one of their group
 #define WAKE_WIDE 11 // in caves and halls, where one sees more of them, or too many are awake at once
 #define WAKE_CLOSE 6 // or so near, behind a wall or not

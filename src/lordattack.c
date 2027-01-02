@@ -157,8 +157,8 @@ static void ice(struct sketch *s, int nr, int lx, int ly, int px, int py) {
     case 0: // up and down, or left and right
         lane(s, px, py, dx, dy, 1, 0);
         break;
-    case 1: // both
-        lane(s, px, py, dx, dy, 1, 0);
+    case 1: // both, two tiles from him a narrow one, or there is no way out of a corner
+        lane(s, px, py, dx, dy, larger(abs(px - lx), abs(py - ly)) == 2 ? 0 : 1, 0);
         lane(s, px, py, dy, dx, 0, 0);
         break;
     case 2: // the diagonals, then both
@@ -212,7 +212,7 @@ static void knives(struct sketch *s, int nr, int lx, int ly, int px, int py) {
 
     if (!dist) return;
     far = (LORD_REACH + dist - 1) / dist;
-    for (wave = 0; wave < fan[nr].waves; wave++) {
+    for (wave = 0; wave < fan[nr].waves && dist > 1; wave++) {
         for (n = -fan[nr].knives / 2; n <= fan[nr].knives / 2 - wave; n++) {
             if (!n && !wave) {
                 ray(s, lx, ly, lx + dx * far, ly + dy * far, wave, INTENT_MISSILE);
@@ -222,6 +222,10 @@ static void knives(struct sketch *s, int nr, int lx, int ly, int px, int py) {
             size = LORD_REACH / fmax(fabs(cos(angle)), fabs(sin(angle)));
             ray(s, lx, ly, lx + (int)lround(cos(angle) * size), ly + (int)lround(sin(angle) * size), wave, INTENT_MISSILE);
         }
+    }
+    if (dist == 1) { // a fan would close every way out of a corner: one knife, and then one to each side. One step is enough
+        ray(s, lx, ly, lx + dx * far, ly + dy * far, 0, INTENT_MISSILE);
+        for (n = -1; n <= 1 && nr; n += 2) ray(s, lx, ly, lx - n * dy * far, ly + n * dx * far, 1, INTENT_MISSILE);
     }
     for (n = 0; n < s->cnt; n++) s->m[n].ticks += LORD_QUICK - LORD_WINDUP;
 }

@@ -272,10 +272,12 @@ static int mark_ground(int cn, int co, struct dungeon_mob_data *dat) {
     return 1;
 }
 
-// Somebody of the boss's own, on this tile or beside it. He pays nothing. 0: no room
-static int servant(int cn, const struct dungeon_mob_data *dat, const char *template, int kind, int size, int x, int y) {
+// Somebody of the boss's own, on this tile or beside it. Without pays not even exp: nobody calls him again and again to slay him. 0: no room
+static int servant(int cn, const struct dungeon_mob_data *dat, const char *template, int kind, int size, int pays, int x, int y) {
     struct dungeon_mob_data *new;
     int in, n;
+
+    if (used_chars > maxchars - CHARS_LEFT) return 0;
 
     for (n = in = 0; n < 9 && !in; n++) { // the first of these is the tile itself
         int tx = x + (n + 4) % 9 % 3 - 1, ty = y + (n + 4) % 9 / 3 - 1;
@@ -291,14 +293,15 @@ static int servant(int cn, const struct dungeon_mob_data *dat, const char *templ
     new->lord = cn;
     new->lord_serial = ch[cn].serial;
     ch[in].class = 0;
+    if (!pays) ch[in].flags |= CF_NOEXP;
     return in;
 }
 
-static void rise(int cn, int serial, int where, int co, int coserial) { // where the mark was
+static void rise(int cn, int serial, int where, int co, int coserial) { // where the mark was, bit 16: he pays
     struct dungeon_mob_data *dat;
     int in;
 
-    if (!(dat = alive(cn, serial)) || !(in = servant(cn, dat, dun_type[dungeon_type(dat)].helper, DUNK_SWARM, 1, where & 255, where >> 8 & 255))) return;
+    if (!(dat = alive(cn, serial)) || !(in = servant(cn, dat, dun_type[dungeon_type(dat)].helper, DUNK_SWARM, 1, where >> 16 & 1, where & 255, where >> 8 & 255))) return;
     create_mist(ch[in].x, ch[in].y);
     if (ch[co].flags && ch[co].serial == coserial && !(ch[co].flags & CF_DEAD)) fight_driver_add_enemy(in, co, 1, 1);
 }
@@ -307,7 +310,7 @@ static void rise(int cn, int serial, int where, int co, int coserial) { // where
 static void call_help(int cn, int co, struct dungeon_mob_data *dat) {
     struct lord_mark m[LORD_MARKS];
     const struct dun_type *t = dun_type + dungeon_type(dat);
-    int want = t->helpers * dun_size_count[dungeon_players(dat)] / 100, tries, x, y, n, cnt = 0;
+    int want = t->helpers * dun_size_count[dungeon_players(dat)] / 100, tries, x, y, n, cnt = 0, pays = dat->called > dat->paid;
 
     for (tries = 0; cnt < want && cnt < LORD_MARKS && tries < 60; tries++) {
         x = ch[cn].x + RANDOM(7) - 3;
@@ -316,8 +319,9 @@ static void call_help(int cn, int co, struct dungeon_mob_data *dat) {
         for (n = 0; n < cnt && (m[n].x1 != x || m[n].y1 != y); n++);
         if (n < cnt) continue;
         m[cnt++] = (struct lord_mark){.x1 = x, .y1 = y, .x2 = x, .y2 = y, .ticks = BOSS_RISE, .kind = INTENT_CALL};
-        set_timer(ticker + BOSS_RISE, rise, cn, ch[cn].serial, coords(x, y, x, y), co, ch[co].serial);
+        set_timer(ticker + BOSS_RISE, rise, cn, ch[cn].serial, coords(x, y, pays, 0), co, ch[co].serial);
     }
+    dat->paid = max(dat->paid, dat->called);
     say(cn, "%s", t->call);
     intent_send_marks(cn, co, ch[co].x, ch[co].y, m, cnt);
     dat->over = ticker + BOSS_RISE;
@@ -331,12 +335,13 @@ static int guard_lives(const struct dungeon_mob_data *dat, int n) { return dat->
 
 static void call_guards(int cn, struct dungeon_mob_data *dat) { // those who are missing
     const struct dun_type *t = dun_type + dungeon_type(dat);
-    int n;
+    int n, in;
 
     for (n = 0; n < 2; n++) {
         if (!t->guard[n] || guard_lives(dat, n)) continue;
-        dat->guard[n] = servant(cn, dat, t->guard[n], n ? DUNK_ARCHER : DUNK_SHIELD, dungeon_players(dat), ch[cn].x + (n ? -2 : 2), ch[cn].y);
-        dat->guard_serial[n] = ch[dat->guard[n]].serial;
+        if (!(in = servant(cn, dat, t->guard[n], n ? DUNK_ARCHER : DUNK_SHIELD, dungeon_players(dat), !dat->guard[n], ch[cn].x + (n ? -2 : 2), ch[cn].y))) continue;
+        dat->guard[n] = in;
+        dat->guard_serial[n] = ch[in].serial;
     }
 }
 
@@ -386,7 +391,9 @@ static void in_the_eyes(int cn, int co) {
     int in, slot;
 
     regen_fight(cn, co);
-    if (!(slot = add_same_spell(co, IDR_FREEZE)) || (!(in = ch[co].item[slot]) && !(in = create_item("freeze_spell")))) return;
+    if (!(slot = add_same_spell(co, IDR_FREEZE))) return;
+    if ((in = ch[co].item[slot]) && *(int *)(it[in].drdata) >= ticker + SAND_TIME) return; // frozen for longer already
+    if (!in && !(in = create_item("freeze_spell"))) return;
     it[in].mod_value[0] = min(it[in].mod_value[0], -SAND_SLOW);
     it[in].driver = IDR_FREEZE;
     *(int *)(it[in].drdata) = ticker + SAND_TIME;
@@ -405,7 +412,7 @@ static void sand(int cn, int serial, int where, int unused1, int unused2) {
     for (n = 0; n < (SAND_RADIUS * 2 + 1) * (SAND_RADIUS * 2 + 1); n++) {
         int tx = x + n % (SAND_RADIUS * 2 + 1) - SAND_RADIUS, ty = y + n / (SAND_RADIUS * 2 + 1) - SAND_RADIUS;
 
-        if (wall(tx, ty)) continue;
+        if (wall(tx, ty) || ((tx != x || ty != y) && !los_can_see(0, x, y, tx, ty, SAND_RADIUS + 1))) continue;
         if (!(n & 1)) create_mist(tx, ty);
         if (!(co = map[tx + ty * MAXMAP].ch) || !(ch[co].flags & (CF_PLAYER | CF_PLAYERLIKE)) || !can_attack(cn, co)) continue;
         in_the_eyes(cn, co);
@@ -430,21 +437,18 @@ static void throw_sand(int cn, int co, struct dungeon_mob_data *dat) {
 static int runs(int cn, struct dungeon_mob_data *dat) {
     if (!dat->run_until) return 0;
     if (ticker < dat->run_until && (ch[cn].x != dat->run_x || ch[cn].y != dat->run_y)) {
-        ch[cn].speed_mode = SM_FAST;
-        ch[cn].endurance = ch[cn].value[0][V_ENDURANCE] * POWERSCALE;
+        bzero(ch[cn].enemy, sizeof(ch[cn].enemy)); // nobody's blows hold him now (escape.c). He doesn't hurry: a fighter who does keeps up with him
         if (move_driver(cn, dat->run_x, dat->run_y, 0) || move_driver(cn, dat->run_x, dat->run_y, 1)) return 1;
-        ch[cn].speed_mode = SM_NORMAL;
         return 0; // they stand around him: he fights on and tries again
     }
     dat->run_until = 0;
     dat->next = ticker + TICKS;
-    ch[cn].speed_mode = SM_NORMAL;
     return 0;
 }
 
 // Nobody has fought him for BOSS_HEAL: as good as new, and he calls help again. His life alone says nothing, it may have grown back by itself.
 static void as_new(int cn, struct dungeon_mob_data *dat) {
-    if (ticker - dat->fought <= BOSS_HEAL) return;
+    if (ticker - dat->rest <= BOSS_HEAL) return;
     dat->called = dat->sand = 0;
     call_guards(cn, dat);
     if (ch[cn].hp >= ch[cn].value[0][V_HP] * POWERSCALE) return;
@@ -466,6 +470,7 @@ void dungeon_boss(int cn, int ret, int lastact) {
     ch[cn].mana = ch[cn].endurance = 0; // he casts only what he marks
     if (!dat->guarded) {
         dat->guarded = 1;
+        dat->rest = ticker;
         call_guards(cn, dat);
     }
 
@@ -482,7 +487,7 @@ void dungeon_boss(int cn, int ret, int lastact) {
             dat->next = ticker + BOSS_FIRST;
             if (dat->fought) as_new(cn, dat);
         }
-        dat->fought = ticker;
+        dat->fought = dat->rest = ticker;
         if (dat->called < t->calls && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE / (t->calls + 1) * (t->calls - dat->called)) {
             dat->called++;
             call_help(cn, co, dat);
@@ -505,6 +510,9 @@ void dungeon_boss(int cn, int ret, int lastact) {
 void dungeon_died(int cn, int co) {
     struct dungeon_mob_data *dat = get_data(cn, DRD_DUNGEONMOB, sizeof(struct dungeon_mob_data));
 
+    struct dungeon_mob_data *boss;
+
+    if (dat && dat->lord && (boss = alive(dat->lord, dat->lord_serial))) boss->rest = ticker; // the next one comes after BOSS_HEAL, not at once
     if (!dat || dat->pack == DUNGEON_NOT_COUNTED) return;
     if (dat->kind != DUNK_BOSS && !dat->nr && co && (ch[co].flags & CF_PLAYER)) luck(cn);
     dungeon_slain(cn, co, dat);
