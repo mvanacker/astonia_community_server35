@@ -94,7 +94,7 @@ def pulse(a):
 
 
 def ball(a, got):
-    return abs(got[0] / 6 - c.ball_seconds_in_range(a[0])) <= 0.34
+    return abs(got[0] / 6 - c.ball_seconds_in_range(a[0], bool(a[1]))) <= 0.34
 
 
 def heal(a):

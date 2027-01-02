@@ -73,7 +73,9 @@ It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NA
 
 One byte, 1: this client has models for the demon sprites 700 (small), 701 (big) and 702 (caster) of the earth pentagrams, 703 to 705 of the fire and 706 to 708 of the ice pentagrams. Send it once after every login (`SV_LOGINDONE`), area changes included; the server then sends the map in view again. Without it a client gets 3.5's demon, sprite 27, 157 or 39, on the map and for bodies (`100000 + sprite * 1000 + frame`).
 
-With the byte 2 it has models for the demon lords too, 709 (earth), 710 (fire) and 711 (ice), so a lord's body can be told from an ordinary demon's. With 1, what clients from before the lords' sprites say, a lord is 3.5's demon as he always was. An older server takes 2 for 1. The lords have these sprites in dense pents only; elsewhere they are 3.5's demon for everybody.
+With the byte 2 it has models for the demon lords too, 709 (earth), 710 (fire) and 711 (ice), so a lord's body can be told from an ordinary demon's. With 1, what clients from before the lords' sprites say, a lord is 3.5's demon as he always was. An older server takes 2 for 1, and anything higher for the highest it knows. The lords have these sprites in dense pents only; elsewhere they are 3.5's demon for everybody.
+
+3 is taken by the demons of Hell. With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. Every number means all those below it as well. Without them a client gets 3.5's skeletons, sprite 299, or 8 for the mages (docs/random-dungeons.md). Elites are meant to be drawn bigger than others, and stand on one tile.
 
 The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 3.5's. Rules in `src/demonkind.h`.
 
@@ -201,19 +203,20 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 | 8 earth rain | `AC_EARTHRAIN` | the aimed tile | 1 |
 | 9 earth mud | `AC_EARTHMUD` | the aimed tile | 1 |
 | 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began (and the player standing there) | 1 |
+| 11 call | a boss calls servants | only as a mark of marked ground, see below: one will rise on this tile. Hurts nobody | 0 |
 
 A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration. Draw it on the tile: it does not follow the target.
 
 Danger: for melee and fire (fireball, fire ring) the server estimates the damage if the attack lands (average weapon roll or fireball damage, after the target's armor; 0 against immortal characters) relative to the target's hit points plus magic shield: under 10% low, under 25% medium, under 50% high, else deadly. Hit chance is not counted. Other kinds use a default: flash, freeze and earth mud medium; lightning ball, warcry (a stun) and earth rain high.
 
-**Marked ground.** A demon lord (`docs/pentagram_quest.md`) announces an attack on several places in one message: the 12 bytes as above (`x`, `y` the tile of the player he hunts, `radius` 1, `kind` and `ticks` of the first mark, `target` 0), then
+**Marked ground.** A demon lord (`docs/pentagram_quest.md`) or the boss of a random dungeon announces an attack on several places in one message: the 12 bytes as above (`x`, `y` the tile of the player he hunts, `radius` 1, `kind` and `ticks` of the first mark, `target` 0), then
 
 | Offset | Type | Field |
 |---|---|---|
 | 12 | u8 | number of marks, at most 24 (`LORD_MARKS`) |
 | 13 + 8n | s8 x4 | `x1 y1 x2 y2`: a line from one tile to the other, relative to `x`, `y`; a single tile if both are the same |
 | 17 + 8n | u8 | `radius` of tiles around every tile of the line, a square |
-| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave |
+| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call |
 | 19 + 8n | u8 | `stay`: ticks it stays dangerous after that (acid rain, mud), else 0 |
 | 20 + 8n | u8 | `kind` |
 

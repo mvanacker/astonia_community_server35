@@ -645,8 +645,9 @@ static void frost_hit(int fn, int co, int percent) {
 
 // A bolt also chills whoever it passes. They get it when it has left them, or
 // at its end: until then it may still hit them itself, and nobody gets both.
-#define MAXAURA 64 // bolts in the air, those above it have none
-#define MAXCHILLED 32 // near one bolt
+// Its list also knows whom it has hit, for it goes through monsters.
+#define MAXAURA 128 // bolts in the air, those above it have none and end at the first they hit
+#define MAXCHILLED 96 // near one bolt or hit by it, there are 70 tiles
 
 static struct aura {
     int fn, serial, until, cnt;
@@ -718,21 +719,54 @@ static void aura_chills(struct aura *a, int fn, int x, int y, int end) {
     if (end) a->until = 0;
 }
 
-// the bolt itself hits co. False if its aura has chilled him before
-static int aura_spares(struct aura *a, int co) {
+// the bolt itself hits co. False if it or its aura had him before
+static int aura_hits(struct aura *a, int co) {
     int n;
 
     for (n = 0; n < a->cnt; n++) {
         if (a->who[n].cn != co) continue;
         if (a->who[n].done) return 0;
         a->who[n].done = 1;
+        return 1;
     }
+    if (n == MAXCHILLED) return 0;
+    a->who[n].cn = co;
+    a->who[n].serial = ch[co].serial;
+    a->who[n].done = 1;
+    a->cnt++;
+
     return 1;
 }
 
-// as ef_fireball(), but it hits one character, chills those it passes and goes where walls let it
+// the bolt of a player is at x,y, and what is there or 0: hits him and every lord whose body it is in. They don't stop it
+static void bolt_pierces(struct aura *a, int fn, int what, int x, int y) {
+    int co, n = 0, cn = ef[fn].cn;
+
+    if (what && aura_hits(a, what)) frost_hit(fn, what, 100);
+    while ((co = lordbody_next(&n))) {
+        if (lordbody_crossed(cn, co, ef[fn].frx, ef[fn].fry, x, y) && aura_hits(a, co)) frost_hit(fn, co, 100);
+    }
+}
+
+// whom the bolt of a monster ends at, 0: a wall. Somebody on his way to this tile is hit too
+static int bolt_target(int fn, int lord, int m) {
+    int d, co;
+    static const int o[8] = {1, -1, MAXMAP, -MAXMAP, MAXMAP + 1, MAXMAP - 1, -MAXMAP + 1, -MAXMAP - 1};
+
+    if (map[m].ch && map[m].ch != ef[fn].cn) return map[m].ch; // also if he stands in front of a lord
+    if (lord || map[m].ch) return lord ? lord : map[m].ch;
+
+    for (d = 0; d < 8; d++) {
+        co = map[m + o[d]].ch;
+        if (co && ch[co].tox + ch[co].toy * MAXMAP == m) return co;
+    }
+    return 0;
+}
+
+// Half a tile at a time, to jump over nothing. It chills those it passes and ends at walls and after its range. A player's
+// bolt hits every monster in its way once and ends at a player he could fight (shot_ends()), a monster's at the first character.
 void ef_frostbolt(int fn) {
-    int cn = ef[fn].cn, dx, dy, n, m, most, lord, x, y, oldx, oldy, co;
+    int cn = ef[fn].cn, dx, dy, n, m, most, lord, x, y, oldx, oldy, co, pierces, ends;
     struct aura *a;
 
     while (ef[fn].field_cnt) {
@@ -751,10 +785,11 @@ void ef_frostbolt(int fn) {
     }
 
     a = aura_of(fn);
+    pierces = a && shot_by_player(cn); // without its list it wouldn't know whom it has hit
 
-    for (n = 0; n < 2; n++) { // half a tile at a time, to jump over nothing
-        oldx = ef[fn].x / 1024;
-        oldy = ef[fn].y / 1024;
+    for (n = 0; n < 2; n++) {
+        oldx = shot_tile(cn, ef[fn].frx, ef[fn].x);
+        oldy = shot_tile(cn, ef[fn].fry, ef[fn].y);
         ef[fn].x += dx * 512 / most;
         ef[fn].y += dy * 512 / most;
         if (ef[fn].x < 1024 || ef[fn].x >= (MAXMAP - 1) * 1024 || ef[fn].y < 1024 || ef[fn].y >= (MAXMAP - 1) * 1024) {
@@ -763,12 +798,19 @@ void ef_frostbolt(int fn) {
             free_effect(fn);
             return;
         }
-        x = ef[fn].x / 1024;
-        y = ef[fn].y / 1024;
+        x = shot_tile(cn, ef[fn].frx, ef[fn].x);
+        y = shot_tile(cn, ef[fn].fry, ef[fn].y);
         m = x + y * MAXMAP;
 
-        lord = lordbody_stops(cn, ef[fn].frx, ef[fn].fry, x, y);
-        if (!lord && (!fire_map_block(m) || map[m].ch == cn || ch[cn].tox + ch[cn].toy * MAXMAP == m)) {
+        if (pierces) {
+            ends = shot_ends(cn, oldx, oldy, x, y, &co);
+            if (!ends) bolt_pierces(a, fn, co, x, y);
+        } else {
+            lord = lordbody_stops(cn, ef[fn].frx, ef[fn].fry, x, y);
+            ends = lord || (fire_map_block(m) && map[m].ch != cn && ch[cn].tox + ch[cn].toy * MAXMAP != m);
+            co = ends ? bolt_target(fn, lord, m) : 0;
+        }
+        if (!ends) {
             if (a && (x != oldx || y != oldy)) {
                 aura_passes(a, cn, x, y);
                 aura_chills(a, fn, x, y, 0);
@@ -776,26 +818,12 @@ void ef_frostbolt(int fn) {
             continue;
         }
         remove_effect(fn);
-        if (map[m].ch && map[m].ch != cn) lord = 0; // somebody stands in front of him
-        if (!lord && !map[m].ch) { // somebody on his way to this tile is hit too
-            int d;
-            static const int o[8] = {1, -1, MAXMAP, -MAXMAP, MAXMAP + 1, MAXMAP - 1, -MAXMAP + 1, -MAXMAP - 1};
-
-            for (d = 0; d < 8; d++) {
-                co = map[m + o[d]].ch;
-                if (co && ch[co].tox + ch[co].toy * MAXMAP == m) {
-                    m += o[d];
-                    break;
-                }
-            }
-        }
-        co = lord ? lord : map[m].ch;
-        if (!a || aura_spares(a, co)) frost_hit(fn, co, 100);
+        if (!a || aura_hits(a, co)) frost_hit(fn, co, 100);
         if (a) aura_chills(a, fn, x, y, 1);
         free_effect(fn);
         return;
     }
-    set_effect_map(fn, ef[fn].x / 1024, ef[fn].y / 1024);
+    set_effect_map(fn, shot_tile(cn, ef[fn].frx, ef[fn].x), shot_tile(cn, ef[fn].fry, ef[fn].y));
 }
 
 // ----- Heal -----

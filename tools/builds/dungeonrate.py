@@ -22,8 +22,12 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 V = c.V
 WALK = 14  # tiles from one group to the next, corners and looking around included
 BOSS_WALK = 20
-SHRINES = 4 * 2.0 + 50 * 0.35  # seconds to use them, and the way to those off the road
+SHRINE = 2.0 + 35 * 0.35  # seconds to use the one shrine, and the way to it
 EXTRA_PULL = 0.35  # how often a second group of the room or the next one joins
+
+
+NAMES = ['NONE', 'SWARM', 'PLAIN', 'BRUTE', 'CASTER', 'BOSS', 'FAST', 'KNIGHT', 'WARDED', 'FIRE', 'STORM', 'FROST']
+ELITES = range(6, 12)
 
 
 def source():
@@ -33,17 +37,17 @@ def source():
     kinds = nums(row(rule, r'dun_kind\[DUNK_KINDS\]'))
     values = nums(re.search(r'\} dun_value\[\] = \{\n(.*?)\n\};', rule, re.S)[1])
     rate = [tuple(map(int, x)) for x in re.findall(r'\{(\d+), (\d+)\}', re.search(r'\} rate\[\] = \{(.*?)\};', rule, re.S)[1])]
-    names = ['NONE', 'SWARM', 'PLAIN', 'BRUTE', 'CASTER', 'BOSS']
+    names = NAMES
     groups = [(int(w), [names.index(x) for x in re.findall(r'DUNK_(\w+)', g)]) for w, g in re.findall(r'^    \{(\d+), \{(DUNK[^}]*)\}\}', gen, re.M)]
     return kinds, values, rate, groups, {n: int(v) for n, v in re.findall(r'^#define (\w+) (-?\d+)\b', head, re.M)}
 
 
 KINDS, VALUES, RATE, GROUPS, DEF = source()
 # our kinds as those fight() knows: 1 small, 2 big with a heavy blow, 3 caster
-FIGHTS_AS = {1: 1, 2: 1, 3: 2, 4: 3, 5: 1}
+FIGHTS_AS = {1: 1, 2: 1, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 3, 10: 1, 11: 1}
 
 
-def between(x, a, b, i): return b[i] if x >= b[0] else a[i] if x <= a[0] else a[i] + ((b[i] - a[i]) * (x - a[0]) * 2 + b[0] - a[0]) // ((b[0] - a[0]) * 2)
+def between(x, a, b, i): return b[i] + (b[i] - a[i]) * (x - b[0]) // (b[0] - a[0]) if x >= b[0] and b[0] >= 150 else b[i] if x >= b[0] else a[i] if x <= a[0] else a[i] + ((b[i] - a[i]) * (x - a[0]) * 2 + b[0] - a[0]) // ((b[0] - a[0]) * 2)
 
 
 def table(rows, x, i):
@@ -53,26 +57,31 @@ def table(rows, x, i):
 
 def monster(kind, level):
     """dungeonrule.c dun_monster_values, and what dungeonmob.c adds: the spells of armor and weapons, and +level/3.33 on everything"""
-    hp, mana, armor, weapon, speed, attack = KINDS[kind]
+    hp, mana, armor, weapon, speed, attack, parry, immunity, fire, flash, freeze = KINDS[kind]
     get = lambda i: table(VALUES, level, i)
     per = lambda v, p: (v * p + 50) // 100
-    r = {'hp': max(3, per(get(1), hp)), 'endurance': 10, 'mana': per(get(2), mana), 'wis': get(3), 'int': get(4), 'agi': get(4), 'str': get(4), 'hand': get(5), 'parry': get(5), 'immunity': get(5),
-         'attack': per(get(5), attack), 'fire': get(5) if kind == 4 else 0, 'tactics': get(6), 'surround': get(7), 'perception': get(7), 'regenerate': 1, 'meditate': 1}
+    r = {'hp': max(3, per(get(1), hp)), 'endurance': 10, 'mana': per(get(2), mana), 'wis': get(3), 'int': get(4), 'agi': get(4), 'str': get(4), 'hand': get(5), 'parry': per(get(5), parry), 'immunity': per(get(5), immunity),
+         'attack': per(get(5), attack), 'fire': per(get(5), fire), 'lightning': per(get(5), flash), 'freeze': per(get(5), freeze), 'tactics': get(6), 'surround': get(7), 'perception': get(7), 'regenerate': 1, 'meditate': 1}
     fixed = dict(dm._FIXED)
     fixed[V['armor']] += armor
     fixed[V['weapon']] += weapon
     if speed: fixed[V['speed']] = speed
     f = c.finals('monster', {V[n]: v for n, v in r.items() if v}, dict.fromkeys(dm._BALANCE, int(level / 3.333333333)), level=level, weapon='hand', fixed=fixed)
-    return dict({'mana': 0, 'offense': 0, 'weapon': 0, 'armor': 0, 'speed': 0}, **{c.NAME[n]: x for n, x in f.items() if x}, kind=FIGHTS_AS[kind], level=level)
+    return dict({'mana': 0, 'endurance': 0, 'offense': 0, 'weapon': 0, 'armor': 0, 'speed': 0}, **{c.NAME[n]: x for n, x in f.items() if x}, kind=FIGHTS_AS[kind], level=level)
 
 
-def run(cls, stats, level, depth, seed, style='normal', count=80, cache={}):
-    """One dungeon: seconds, lowest share of hp, died"""
+def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, log=None):
+    """One dungeon: seconds, lowest share of hp, died. count: units of the bar until the boss's door opens, with those that come along"""
     rng = random.Random(seed * 100 + depth)
+    weight = DEF['DUN_ELITE_WEIGHT']
+    if not count: count = (78 + DEF['DUNG_ELITES'] * (weight - 1)) * DEF['DUN_USUAL'] // 100
+    elites = rng.sample([6, 7, 8, 9, 10, 11], 3)
+    due = sorted(rng.sample(range(1, 11), 3))  # the groups they lead
+    groups = 0
     p = e.Player(cls, {'speed': 0, 'offense': 0, **stats}, rng)
     a = {n: v[0] for n, v in e.ASSUME.items()}
     p.potion = a['potion'] if e.STYLES[style]['potions'] else 0
-    for kind in range(1, 6): cache.setdefault((kind, depth), monster(kind, depth))
+    for kind in range(1, 12): cache.setdefault((kind, depth), monster(kind, depth))
     t, low, slain = 0.0, 1.0, 0
 
     def go(steps):
@@ -87,7 +96,9 @@ def run(cls, stats, level, depth, seed, style='normal', count=80, cache={}):
         foes = []
         for _ in range(1 + (rng.random() < EXTRA_PULL)):
             group = rng.choices([g for _, g in GROUPS], [w for w, _ in GROUPS])[0]
-            foes += [cache[x, depth] for x in group]
+            groups += 1
+            if groups in due: group = [elites[due.index(groups)]] + group[1:]
+            foes += [dict(cache[x, depth], elite=x in ELITES, what=x) for x in group]
         before = p.calm
         go(WALK)
         rest = p.rest(e.STYLES[style]['rest'], 'short')
@@ -98,7 +109,8 @@ def run(cls, stats, level, depth, seed, style='normal', count=80, cache={}):
         sec = e.fight(p, foes, rng, a['dodge'], a['clear']) + a['loot'] * (1 + 0.3 * (len(foes) - 1))
         p.calm = a['loot']
         t += sec
-        slain += len(foes)
+        slain += sum(weight if d.s['elite'] else 1 for d in foes)
+        if log is not None: log.append(([d.s['what'] for d in foes], sec, max(0, p.hp) / p.maxhp))
         low = min(low, max(0, p.hp) / p.maxhp)
         if p.hp < 0.5: return t, 0, True
     go(BOSS_WALK)
@@ -106,20 +118,23 @@ def run(cls, stats, level, depth, seed, style='normal', count=80, cache={}):
     p.moved(rest)
     t += rest
     sec, won = boss(p, depth, rng)
+    if log is not None: log.append((['boss'], sec, max(0, p.hp) / p.maxhp))
     t += sec
     low = min(low, max(0, p.hp) / p.maxhp)
-    return t + SHRINES, low, not won
+    return t + SHRINE, low, not won
 
 
 def boss(p, depth, rng):
-    s = {n: v for n, v in monster(5, depth).items() if n not in ('fire', 'freeze', 'warcry', 'heal', 'lightning')}
-    lord, sec = e.Demon(dict(s, lightning=0), 12, depth), 0.0
+    s = monster(5, depth)
+    s.pop('lightning', 0)
+    power = int(s.pop('fire') * e.LORD_POWER)  # of his marked attacks: nothing else of him casts
+    lord, sec = e.Demon(s, 12, depth), 0.0
     while sec < 900:
         sec += e.LORD_WINDUP + 0.5
         if rng.random() < e.LORD_DODGE['normal']:
             p.hp = min(p.maxhp, p.hp + p.maxhp * e.LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * e.LORD_BREATH_MANA / 100)
-        else: p.hurt(e.lord_hit(p, depth), 85)
+        else: p.hurt(k.fireball_hit(power, p.s.get('immunity', 0) + p.s.get('rage', 0) // 4, p.s['armor']), 85)
         if p.hp >= 0.5: sec += e.fight(p, [lord], rng, limit=e.LORD_PAUSE)
         if p.hp < 0.5: return sec, False
         if lord.hp < 0.5: return sec, True
@@ -164,7 +179,7 @@ def hours():
         exp, h, d, runs = 10 ** 4, 0.0, 10, 0
         while exp < 100 ** 4:
             level = int(exp ** 0.25)
-            if factor and d <= min(99, level):
+            if factor and d <= level:
                 exp += max(level_value(d) / DEF['DUN_FIRST_LEVEL'], rate(d) * t * DEF['DUN_FIRST_EXP'] / 100) * factor + rate(d) * t
                 h, d, runs = h + t, d + 1, runs + 1
             else: exp, h = exp + rate(level) * 0.05, h + 0.05

@@ -1,6 +1,6 @@
 # Random dungeons
 
-Area 14. The Apprentice opens one for a player and his group: rooms full of undead, the Skelly Lord at the end, shrines that pay for the monsters slain. Every dungeon is new. The mazes of 3.5 are still in the code, see "The switch".
+Area 14. The Apprentice opens one for a player and his group: rooms full of undead, six elites among them, the Skelly Lord behind a sealed door, and now and then a shrine that wakes when he is dead. Every dungeon is new. The mazes of 3.5 are still in the code, see "The switch".
 
 Code: `src/dungeon.h` (every number there is to tune), `src/dungeongen.c` (layouts and their checker, types), `src/dungeonrule.c` (monsters, pay, who may what, messages), `src/dungeonlive.c` (the dungeons on the map), `src/dungeonmob.c` (monsters and boss), `zones/14/dungeon.itm` and `dungeon.chr`. 3.5's: `src/random.c`.
 
@@ -11,59 +11,90 @@ Said to the Apprentice: `create 20` (or `open`; without a number the highest lev
 - **Who may enter:** the opener and those of his group who stand in the Apprentice's hall at that moment, as long as the dungeon exists, whatever becomes of the group. Nobody else, by no way: others are put out at once. So a shrine of welding can't be sold.
 - **One at a time:** nobody opens another while he, or anybody in his group, belongs to one whose boss lives. There is no starting anew. An unfinished one is given up by staying out of it until it collapses.
 - **Coming back** is allowed, after death too: `enter`.
-- **It collapses** when nobody has been inside for 10 minutes, or 1 minute after the boss is dead and everybody has taken his rewards. Those inside are told at 60, 30 and 10 seconds and then stand in the hall, so nobody needs a recall. It waits while a player in there is dying. What is left behind: see "Left behind". A rare shrine still unused gives 4 more minutes, and a member who left or died less than 5 minutes ago is waited for while he has rewards left.
-- **Levels** 10 to 99. The dead boss opens the next one, for everybody inside (or there before it collapses, whether he slew anything or not) for whom he was at most one level above what they could open. What was reached in the old mazes counts. The shrines of continuity are gone, their exp is part of what the boss pays. Behind the boss of 99 the gate opens that the shrine of 99 opened: the hall with the Wizard of Yendor. If somebody or something is on its place, it opens on a free tile beside it, and if there is none, as soon as there is. (The Warped World was never behind it, it is open from the hall.)
+- **It collapses** when nobody has been inside for 10 minutes, or 1 minute after the boss is dead and everybody has used the shrine, 1 minute after the boss's death if there is none. Those inside are told at 60, 30 and 10 seconds and then stand in the hall, so nobody needs a recall. It waits while a player in there is dying. What is left behind: see "Left behind". A rare shrine still unused, or a shrine of enhancement waiting for an orb, gives 4 more minutes, also while he is outside to fetch something, and a member who left or died less than 5 minutes ago is waited for while he has rewards left.
+- **Levels** from 10 on, without a last one. The dead boss opens the next one, for everybody inside (or there before it collapses, whether he slew anything or not) for whom he was at most one level above what they could open. What was reached in the old mazes counts. Behind the boss of 99 the gate opens that the shrine of 99 opened: the hall with the Wizard of Yendor. If somebody or something is on its place, it opens on a free tile beside it, and if there is none, as soon as there is. (The Warped World was never behind it, it is open from the hall.) The code ends at 250 (`DUN_TOP`), because what is saved and sent holds a byte; the exp of a character ends below level 215, so nobody gets there.
+
+**The boss's door** is sealed until 60% of the monsters are slain (`DUN_SEAL`); an elite counts as three. The client shows a bar that fills, without a number. Until then he is not in the world at all, so nobody can hit, lure or cast at him, or reach his room. Then everybody inside hears that the seal breaks, and the map shows him. The door is where one has usually slain about that many on the way.
+
+The bar can always be filled. Once a second every group that should be awake is looked through: a monster that got lost (removed or taken elsewhere) is made again, and one for which there is no place for 30 seconds (`DUN_LOST_TIME`) counts as slain, with a line in the error log. Besides, two fifths may be left alive.
 
 **Left behind.** What somebody left in the dungeon goes to the grave keeper when it collapses and is in his depot at his next login: everything in the bodies of players, and of the rest what is worth something, also what lay at his feet because his backpack was full. On the ground whoever put it down counts as the owner (if that isn't known, the opener), in the body of a monster each member gets his own share back. Money, potions and what the looting rules call trash (`src/lootrule.h`) go with the dungeon, and so does what has decayed before, 5 minutes after the kill or the drop as everywhere. Only what the boss gave doesn't decay. `keep_things()` in `src/dungeonlive.c`, `exchange_grave()` in `src/exchange.c`.
 
 ## Pay
 
-Every shrine and the boss pay by the share of monsters slain **while that player was inside**: 90% of them (`DUN_FULL_PAY`) pay everything. With less, a shrine says what it would pay and wants a second touch. The rare shrines need the full share. So running past everything to the boss opens the next level, and pays next to nothing until the others are slain too.
+Everybody who was inside while 60% of the monsters fell is paid in full, and the door does not open before that, so a lone player always is. Only who came late or stayed away from the fights gets less: what was slain **while he was inside**, as a share of those 60%. He hears it in one sentence when the boss dies, nobody else hears about shares. It grows with every monster slain afterwards.
 
-**The first time at a level counts from 50% of the full pay on** (`DUN_FIRST_SHARE`, so 45% of the monsters). Below that the boss gives neither its exp and points nor the item, and the level isn't marked as paid: it can be had in full another day. At 50% or more it is marked, pays by the share, and grows with every monster slain afterwards. That holds too for who died early or came in after the boss was dead: he may reach the 50% with the monsters that are left. Who has slain nothing gets the next level and nothing else. At a level that is paid already, the chances of the boss's item and orb are worth the share.
+The first time at a level counts from half of the full pay on (`DUN_FIRST_SHARE`). Below that the boss gives neither its exp and points nor the item, and the level isn't marked as paid: it can be had in full another day. The rare shrines want half, too. Who has slain nothing gets the next level and nothing else.
+
+**What a run pays** is what the same time in the pentagrams pays, less the kill exp of the monsters one usually slays (65%, `DUN_USUAL`), and at least 30% of it. Of that the boss pays one half, and the elites the other: a sixth each for the first three a member helps to slay, and an eighteenth for every later one. So two or three on the way are worth having, and a later one makes up for a way in vain but isn't worth a search. An elite pays at once: every member of the dungeon who did a tenth of the damage or had the last blow, and those near him while one of them did (8 tiles, or 20 in sight, as for kill exp, docs/groups.md). It doesn't matter whether the group still exists, or how far somebody is above the dungeon's level. The other rewards are split the same way.
 
 | | Once at each level | Every time |
 |---|---|---|
-| Boss | exp: a tenth of that level (`DUN_FIRST_LEVEL`), at least twice a run's; 5 + level / 3 military points; an item for any slot | such an item in 1 of 6 runs; an orb of one skill (docs/skillorbs.md) in 1 of 100 |
-| Shrine of Experience | | what is missing from his own part of the monsters' exp to the same time's pay in the pentagrams, at least 30% of it. Finding it shows the group where the other shrines are |
-| Shrine of the Army | | military points, 1.73 on average at level 10 to 4.53 at 90 |
-| Shrine of Enhancement | | strength for the orb in the backpack: 60% of the stones found in the pentagrams in the same time |
-| Shrine of Welding | | in 1 of 250 dungeons, from level 40 on. One weld for each member: the shrine itself remembers who had his (`GEARSMITH_HERE`) |
-| One of 3.5's other shrines | each works once per character | in 1 of 8, one that the opener hasn't used: saves, military, bribes and so on (`dun_old[]`) |
+| Boss | exp: a tenth of that level (`DUN_FIRST_LEVEL`), at least twice a run's; 5 + level / 3 military points; an item for any slot | half of a run's exp; such an item in 1 of 12 runs; an orb of one skill (docs/skillorbs.md) in 1 of 200 |
+| Each of the first three elites | | a sixth of a run's exp; the item 1 in 36, the orb 1 in 600 |
+| Each later elite | | a third of that |
+
+**The shrine.** At most one in a dungeon. It sleeps, and nobody hears of it before the boss is dead: then it wakes and the map shows where, without the way. Who finds it earlier hears that it sleeps.
+
+| Shrine | In so many of 100 dungeons | |
+|---|---|---|
+| of the Army | 40 | military points for 2.5 runs |
+| of Enhancement | 35 | strength for the orb in the backpack, for 2.86 runs: a run is worth 60% of the stones found in the pentagrams in the same time. Who has no orb with him has a few minutes to fetch one |
+| one of 3.5's that work once | 12.5 | one that the opener hasn't used: saves, military, bribes and so on (`dun_old[]`) |
+| of Welding | 0.4, from level 40 on | one weld for each member: the shrine itself remembers who had his (`GEARSMITH_HERE`) |
+| none | 12.1 | |
+
+The first two pay for the dungeons without them, so the average over many runs is exactly what the pentagrams give (`dun_shrine_military()`, tested). The boss pays no points instead, because then every shrine would be a small one. Who can't have a rare shrine (too low, or all used) gets none, and the chances of the others stay.
 
 Points, strength, orbs of one skill and welding shrines count in full down to 5 levels below oneself and 5% less for each level below that, so nobody races through easy dungeons for them. Exp is paid as if the dungeon were at most 5 levels above oneself.
 
-**Military points** count as part of what a run is worth, beside exp, strength for orbs and items, since the exp of missions grows with rank (docs/missions.md). A run pays the fair points of that table for its 8 minutes, so somebody who spends his time on dungeons and somebody who hunts demons keep the same rank. The first runs of all levels together give 2,055 points on top, rank 12 by themselves.
+**Military points** count as part of what a run is worth, beside exp, strength for orbs and items, since the exp of missions grows with rank (docs/missions.md). The shrines pay the fair points of that table for the 7 minutes of a run, on average, so somebody who spends his time on dungeons and somebody who hunts demons keep the same rank. The first runs of all levels together give 2,055 points on top, rank 12 by themselves.
 
-**Beside the pentagrams**, for a run of 8 minutes at one's own level (`DUN_RUN_TIME`):
+**Beside the pentagrams**, for a run of 7 minutes at one's own level (`DUN_RUN_TIME`):
 
-| Level | Pentagrams, exp in 8 minutes | Dungeon again | Dungeon, first time, on top | Points: pentagrams, again, first time |
-|---|---|---|---|---|
-| 10 | 2,266 | 2,266 | 4,532 | 1.73, 1.73, 8 |
-| 20 | 4,266 | 4,266 | 8,532 | 1.73, 1.73, 11 |
-| 30 | 6,666 | 6,666 | 13,332 | 2.00, 2.00, 15 |
-| 40 | 10,400 | 10,400 | 26,576 | 2.80, 2.80, 18 |
-| 50 | 16,000 | 16,000 | 51,520 | 3.33, 3.33, 21 |
-| 60 | 21,866 | 21,866 | 88,584 | 3.86, 3.86, 25 |
-| 70 | 30,533 | 30,533 | 140,168 | 4.40, 4.40, 28 |
-| 80 | 38,666 | 38,666 | 208,672 | 4.53, 4.53, 31 |
-| 90 | 41,600 | 41,600 | 296,496 | 4.53, 4.53, 35 |
+| Level | Exp of a run, as the pentagrams in 7 minutes | First time, on top | Military points: a run on average, first time |
+|---|---|---|---|
+| 10 | 1,983 | 3,966 | 1.51, 8 |
+| 20 | 3,733 | 7,466 | 1.51, 11 |
+| 30 | 5,833 | 11,666 | 1.75, 15 |
+| 40 | 9,100 | 26,576 | 2.45, 18 |
+| 50 | 14,000 | 51,520 | 2.91, 21 |
+| 60 | 19,133 | 88,584 | 3.38, 25 |
+| 70 | 26,716 | 140,168 | 3.85, 28 |
+| 80 | 33,833 | 208,672 | 3.96, 31 |
+| 90 | 36,400 | 296,496 | 3.96, 35 |
+| 99 | 33,985 | 394,039 | 3.96, 38 |
+| 105 | 34,556 | 469,707 | 3.96, 40 |
+| 118 | 36,740 | 665,614 | 3.96, 44 |
+| 130 | 38,756 | 888,992 | 3.96, 48 |
+| 150 | 42,116 | 1,363,560 | 3.96, 55 |
 
-The pentagrams' numbers are the table of docs/missions.md (a normal player with the normal rank, missions included; a model), written into `rate[]` and `point_rate[]` in `src/dungeonrule.c`. They hold only with missions that pay by rank: on a server without those, dungeons pay up to three times what pentagrams do. Its numbers from 80 to 100 are about 30% uncertain. The hell pentagrams (level 103 to 118) pay more than any dungeon, which ends at 99. A group shares the exp of its kills as everywhere, and each member has his own shrines. His shrine of experience takes off only the part of the kills he had himself, so a run brings each member of a group 95% to 98% of what it brings somebody alone (levels 20 to 99, 2 to 6 players, `tests/unit/dungeonlive_test.c`). Who stays away from the fights has at least the part of an even split taken off, and so earns less.
+The pentagrams' numbers are the table of docs/missions.md (a normal player with the normal rank, missions included; a model), written into `rate[]` and `point_rate[]` in `src/dungeonrule.c`. They hold only with missions that pay by rank: on a server without those, dungeons pay up to three times what pentagrams do. Its numbers from 80 to 100 are about 30% uncertain. Above 100 the rate grows by a quarter percent a level, 289,000 exp an hour at 100 to 315,000 at 118. That stays below the pentagrams of Hell (level 103 to 118): without a limit on skills the model gives a warrior 324,000 and a mage 506,000 an hour there at level 110. A group shares the exp of its kills as everywhere, and the shrine works for each member. What the boss and the elites pay a member takes off only his own part of the kills, so a run brings each about as much as it brings somebody alone (within 8%, levels 20 to 118, 2 to 6 players, `tests/unit/dungeonlive_test.c`).
 
-`python tools/builds/dungeonrate.py` plays runs with the same model. Normal players in typical gear take 290 to 430 seconds at their own level, so about 8 minutes with the breaks between two runs. Warriors live at every level up to 90. Mages live up to 60 and in 83% to 92% of the runs from 70 to 90; five levels above oneself they die in 8% to 50%. A model, not measured with players: watch `ev=dungeon` (docs/telemetry.md) and set `DUN_RUN_TIME`.
+`python tools/builds/dungeonrate.py` plays runs with the same model. Normal players in typical gear take 4 to 6 minutes of fighting and walking at their own level, warriors a little longer than mages, so about 7 with the breaks between two runs. Warriors and Seyan'Du live at every level, mages in 81% to 100% of the runs (the least at 90). Without a limit on skills it is the same up to 118; five levels above that 44% to 75% live, so from about 123 on it is for groups. Whoever dies may come back and go on. A model, not measured with players: watch `ev=dungeon` (docs/telemetry.md) and set `DUN_RUN_TIME`.
 
-**Levels 90 to 99 alone**, 30 runs of the same model for each, the best of the builds (so a little too kind), for players of level 90 and 100:
+**To level 100** the model counts 454 hours with pentagrams only and 406 with every dungeon done once on the way, so the first runs fit the aim of 400 to 500. With the sixth of a level that 3.5's shrine of continuity paid it would be 373: `DUN_FIRST_LEVEL` is that number.
 
-| Lives through a run | Level 90 dungeon | 93 | 96 | 99 |
-|---|---|---|---|---|
-| Warrior, typical or best gear | 100% | 100% | 100% | 100% |
-| Mage, typical gear | 77% | 60% | 57 to 60% | 40 to 43% |
-| Mage, best gear | 83 to 87% | 67 to 100% | 73 to 87% | 43 to 87% |
+## Elites and the boss
 
-All deaths were on the way, none at the boss. Whoever dies may come back and go on. Warriors manage here what they don't against the demons of the pentagrams, since the monsters' values grow more slowly above 55 (`dun_value[]`). If mages should do as well, weaken `CASTER` or the last lines of that table.
+Six elites in each dungeon, each at the head of a group in a room of its own, usually three of them on the way to the boss. They have a sprite of their own and are meant to be drawn bigger; they stand on one tile. None of them explodes when he dies.
 
-**To level 100** the model counts 454 hours with pentagrams only and 405 with every dungeon done once on the way, so the first runs fit the aim of 400 to 500. With the sixth of a level that 3.5's shrine of continuity paid it would be 373: `DUN_FIRST_LEVEL` is that number.
+| Elite of the crypt | Sprite | What is special |
+|---|---|---|
+| Skeleton Knight | 720 | Parry of 170%. Warriors hit him 60 to 67 times in 100 where they hit others 65 to 87 times |
+| Skeleton Fire Mage | 721 | Fire of 145%: his fireballs take two to three times what those of ordinary casters do, where Immunity turns those off |
+| Skeleton Storm Mage | 722 | Lightning of 145% |
+| Skeleton Frost Mage | 723 | Freeze of 150%, and fights hand to hand |
+| Skeleton Runner | 724 | fast |
+| Warded Skeleton | 725 | Immunity of 120%: a mage takes up to three times as long as for others |
+
+At most one knight and one warded one in a dungeon, and each can be beaten alone by the class he is bad for. In the model an elite and his group take 10 to 30 seconds, for a mage up to 45 against the warded one.
+
+The sprites are sent to clients that say with `EXT_CL_KINDS` that they know them: 4 for 720 to 723, 5 for all six. Others get the skeletons of 3.5 (299, the mages 8).
+
+**Rules for bosses:** one or two special attacks; every big hit is shown beforehand and can be stepped out of, hand to hand too; nobody dies from full health by one; 30 to 60 seconds at one's own level.
+
+**Skelly Lord:** marks lanes of lightning on the ground two seconds before they strike (`src/lordattack.c`), at most 14% of a player's hitpoints each. At two thirds and one third of his life he stands still and calls servants: marks show for one and a half seconds where they will rise (`INTENT_CALL`, docs/protocol.md). 27 to 67 seconds in the model.
 
 ## Groups
 
@@ -71,33 +102,33 @@ Monsters for 1 to 6 players: 100, 130, 155, 175, 190, 200% as many, with 100, 13
 
 ## Layouts
 
-34 x 34 tiles, cut into rooms again and again, a tree of doors and a few more, eight shapes of rooms, groups of monsters with one always in the way out of a room, shrines spread over it. `dun_check()` refuses what isn't good, and the next seed is tried:
+34 x 34 tiles, cut into rooms again and again, a tree of doors and a few more that don't shorten the way to the boss, six shapes of rooms, groups of monsters with one always in the way out of a room, the shrine anywhere but near the entrance. Every way is at least 3 tiles wide and every door 2, sometimes 3, so nobody is held up by one monster in a gap: who is surrounded too much takes a lower level. A shrine stands at a wall, beside the ways. `dun_check()` refuses what isn't good, and the next seed is tried:
 
-| Refused because | of 42,219 |
+| Refused because | of 13,161 |
 |---|---|
-| no room fit for the boss | 24.2% |
-| the boss less than 40 steps from the entrance | 13.3% |
-| fewer than 60 or more than 90 monsters (one player) | 7.1% |
-| fewer than 4 groups on the way to the boss | 3.4% |
-| a dead end of 10 steps or more with nothing in it | 3.2% |
-| shrines less than 12 steps apart | 1.4% |
-| together | 52.6% |
+| no room fit for the boss | 29.1% |
+| less than 48% or more than 80% of the monsters in the rooms on the shortest way to the boss | 17.4% |
+| a dead end of 10 steps or more with nothing in it | 12.7% |
+| not six elites, 2 to 4 of them on the way | 10.0% |
+| fewer than 60 or more than 90 monsters (one player) | 5.8% |
+| the boss less than 40 steps from the entrance | 2.2% |
+| together | 77.2% |
 
-It also wants everything reachable, no spot that blocks the way, no empty rooms, and nobody within 8 steps of the entrance; the generator never failed those. At most 15 were refused in a row.
+It also wants everything reachable, no narrow ways, no empty rooms, no way to the boss but his door, and nobody within 8 steps of the entrance; the generator never failed those. At most 53 were refused in a row, which takes a few milliseconds.
 
 ## On the map
 
-49 at once in one process of area 14 (7 x 7). Monsters are made when a player sees their group within 14 tiles or comes within 6, and go back into the layout when nobody has been near for 20 seconds and they are unhurt. Measured with all 49 open and a player fighting in the middle of each: 2 to 7 ms of work a tick (41.7 ms is all there is), 1,300 to 1,700 of the area's 2,048 characters, up to 9,600 items. Opening takes up to 13 ms. Beyond four fifths of the characters the Apprentice opens no more. For more players, run a mirror of area 14.
+49 at once in one process of area 14 (7 x 7). Monsters are made when a player sees their group within 14 tiles or comes within 6, and go back into the layout when nobody has been near for 20 seconds and they are unhurt. Measured with all 49 open and a player fighting in the middle of each: 5 to 8 ms of work a tick (41.7 ms is all there is), 1,300 to 1,700 of the area's 2,048 characters, up to 10,100 items. Opening takes up to 14 ms. Beyond four fifths of the characters the Apprentice opens no more. For more players, run a mirror of area 14, but not before the rule of one open dungeon is kept in the database: it is checked only within one process.
 
 In a dungeon worn items give at most what is reasonable for its level (docs/binding.md).
 
 ## A new type
 
-An entry in `dun_type[]` (`src/dungeongen.c`): name, boss with his template and the kind of his marked attacks, wall and floor sprites, size of the rooms, table of groups, and the template of each kind of monster in `zones/14`. `RANDOM(dun_types)` picks one at the opening. `tests/unit/dungeon_test.c` checks every type in the table.
+An entry in `dun_type[]` (`src/dungeongen.c`): name, boss with his template and the kind of his marked attacks, wall and floor sprites, size of the rooms, table of groups, and the template of each kind of monster and elite in `zones/14`. `RANDOM(dun_types)` picks one at the opening. `tests/unit/dungeon_test.c` checks every type in the table.
 
 ## The switch
 
-`new_dungeons 0` in the config, or `AS35_NEW_DUNGEONS=0`, and a restart of the servers: the mazes of 3.5 are back, with shrines of continuity, and demon lords leave orbs of one skill again.
+`new_dungeons 0` in the config, or `AS35_NEW_DUNGEONS=0`, and a restart of the servers: the mazes of 3.5 are back, with shrines of continuity and levels up to 99, and demon lords leave orbs of one skill again.
 
 - The level reached stays, both ways: it is the same record. A level skipped with a group stays skipped.
 - Shrines of 3.5 that were used stay used, in both.
@@ -113,11 +144,13 @@ The messages go only to players who are **inside** a dungeon. All numbers are li
 
 | Kind | Payload after the kind byte |
 |---|---|
-| 1 start | number u32, flags u8, level u8, left edge x u16, top edge y u16, width u8, height u8, players u8, full pay from u8 (percent slain), type name length u8, type name |
+| 1 start | number u32, flags u8, level u8, left edge x u16, top edge y u16, width u8, height u8, players u8, door opens at u8 (percent), type name length u8, type name, **version u8** |
 | 2 tiles | runs u8, then per run: y u8, x u8, length u8, then the tiles of the run, 2 bits each, `(length + 3) / 4` bytes, the first tile in the lowest two bits |
 | 3 marks | count u8, then per mark: id u8, x u8, y u8, what u8, flags u8, name length u8, name |
-| 4 state | state u8, slain u16, monsters u16, pay u8 (percent), closes in u16 (seconds, 65535: no time set), rewards left u8 |
+| 4 state | state u8, slain u16, monsters u16, pay u8 (percent), closes in u16 (seconds, 65535: no time set), rewards left u8, **bar u8, boss u8** |
 | 5 end | reason u8 |
+
+**Versions.** The bytes in bold came with version 2. A message without them is from an older server (version 1, where the boss was never locked): the client goes by the length. A client that only knows version 1 ignores them, as the rule above says, and still shows something true: its bar is `slain` of `monsters`, with a notch where the door opens.
 
 **Order.** On every way in (opening, coming back after death, logging in inside) the client gets 1, then 2 with everything the group has explored so far, then 3 and 4. After that 2, 3 and 4 come when something changes, at most once a second each. 5 comes when the player leaves or the dungeon is gone.
 
@@ -125,22 +158,22 @@ The messages go only to players who are **inside** a dungeon. All numbers are li
 
 **Positions.** The left and top edge in kind 1 are map positions of area 14, the same numbers the client uses for the character (`EXT_SV_PARTY` sends the members' places the same way). All `x` and `y` in kinds 2 and 3 count from that edge, 0 to width - 1 and 0 to height - 1. Width and height are 34 today and can differ by type: take them from the message. The next dungeon may lie at the same place, so throw everything away at each kind 1.
 
-**1 start.** `number` is different for every dungeon until the area server restarts: the same number means the same dungeon as before. `flags`: 1 this player gets the reward for the first time at this level. `type name` is for the title, such as "Crypt".
+**1 start.** `number` is different for every dungeon until the area server restarts: the same number means the same dungeon as before. `flags`: 1 this player gets the reward for the first time at this level. `type name` is for the title, such as "Crypt". `version` is 2.
 
-**2 tiles.** What the group knows, whoever of them saw it. 0 not explored, 1 floor, 2 wall, 3 door. A tile with 0 inside a run means "nothing new", leave what is there. A tile can come again with another value (a door that was broken), the last one counts. Nothing is ever sent about unexplored tiles, so there is nothing to hide on the client's side. The whole map fits in one message, at most 450 bytes at 34 x 34.
+**2 tiles.** What the group knows, whoever of them saw it. 0 not explored, 1 floor, 2 wall, 3 door. A tile with 0 inside a run means "nothing new", leave what is there. A tile can come again with another value (the boss's door is 3 while it is sealed, and 1 when it is open), the last one counts. Nothing is ever sent about unexplored tiles, so there is nothing to hide on the client's side. The whole map fits in one message, at most 450 bytes at 34 x 34.
 
 **3 marks.** Always the complete list, it replaces the one before. `id` stays the same for a mark as long as the dungeon lives. `what`:
 
 | | | | |
 |---|---|---|---|
-| 1 | experience shrine | 5 | old shrine, works once per character |
+| 1 | experience shrine, only from version 1 | 5 | old shrine, works once per character |
 | 2 | military shrine | 6 | entrance, and the way out |
 | 3 | enhancement shrine | 7 | boss |
 | 4 | welding shrine | 8 | gate that opens when the boss of level 99 is dead |
 
-An unknown `what` gets a neutral mark with its name. `flags`: 1 explored, somebody of the group has seen it; without it the mark is only known from the experience shrine and may lie in the dark: show the mark, no way to it. 2 done: this player has used the shrine, or the boss is dead; draw it dimmed. The name is for a tooltip, such as "Shrine of Experience".
+An unknown `what` gets a neutral mark with its name. The boss comes when his door opens, or when somebody has seen his place. There is one shrine at most, and it comes when the boss is dead, never before, not even if somebody stood beside it: the message that brings it is the moment to show it. `flags`: 1 explored, somebody of the group has seen the place; without it the mark may lie in the dark: show the mark, no way to it. 2 done: this player has used the shrine, or the boss is dead; draw it dimmed. The name is for a tooltip, such as "Shrine of the Army".
 
-**4 state.** `state`: 0 open, 1 the boss is dead, 2 closing. `slain` of `monsters`, the boss included. `pay` is what the shrines pay at this moment, in percent of the full reward: it grows with the share of monsters slain and reaches 100 at the percentage from kind 1. `closes in` is counted down by the server, sent when it starts, when it stops (65535) and every 10 seconds between: count down yourself in between. `rewards left`: shrines this player hasn't used yet of those the closing waits for.
+**4 state.** `bar`: how full the bar is that opens the boss's door, 0 to 255, and 255 is never sent before the door is open. Every monster slain moves it, an elite more than others. Draw it as a bar without any number. `boss`: 0 behind his sealed door, 1 the door is open, 2 dead. `state`: 0 open, 1 the boss is dead, 2 closing. `slain`, `monsters` and `pay` are for clients that don't know the bar, don't show them: players are not to count. `closes in` is counted down by the server, sent when it starts, when it stops (65535) and every 10 seconds between: count down yourself in between. `rewards left`: 1 if the shrine is there and this player hasn't used it yet, else 0.
 
 **5 end.** 0 the player is outside (he may come back while it is open), 1 the dungeon is closed. Put the map and the panel away for both.
 

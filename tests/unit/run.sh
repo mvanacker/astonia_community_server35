@@ -89,6 +89,13 @@ if ! "$out/frostbolt_test"; then
 fi
 echo "PASS Frostbolt and its aura"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -I"$out" -o "$out/piercing_test" tests/unit/piercing_test.c src/lordbody.c src/effect.c src/los.c src/classskill.c src/combat.c -lm
+if ! "$out/piercing_test"; then
+    echo "FAIL how lightning balls and Frostbolts fly"
+    exit 1
+fi
+echo "PASS how lightning balls and Frostbolts fly"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pentfire_test" tests/unit/pentfire_test.c src/pentfire.c
 if ! "$out/pentfire_test"; then
     echo "FAIL extra fire damage against pentagram demons"
