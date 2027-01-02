@@ -14,7 +14,8 @@ struct item;
 
 // ---- the numbers ----
 
-#define WELD_MAX_PLUS 20
+#define WELD_MAX_PLUS 20 // the last line of the price table
+#define WELD_PARTS 26 // above it (nolimit.h): + x (+ + 1) / this, 17 at +21, 35 at +30
 #define WELD_MAX_STATS 3 // on one item
 #define WELD_SHRINE_PERCENT 100 // what a weld at a shrine costs, compared to the smith
 #define WELD_SHRINE_DEPTH 52 // welding shrines from this depth on weld, the ones above enhance an orb
@@ -60,6 +61,7 @@ enum {
     GEAR_NOT_BOUND,
     GEAR_TOO_WEAK,
     GEAR_TOO_STRONG, // enhanced before all its stats were there
+    GEAR_TOO_HIGH, // for a level nobody has
     GEAR_GIFT, // can't be unbound or lent
 };
 const char *gear_text(int code); // tells the player why not
@@ -73,6 +75,11 @@ void weld_apply(struct item *keep, const struct item *donor, int stat); // bindi
 // Can an orb of one skill (skillorb.c) put stat on the item? It has none of it,
 // and what normal orbs refuse is refused here too.
 int orb_check(const struct item *in, int stat, int account);
+int orb_plus(const struct item *in); // the + it gets: that of the lowest stat the item has, at least 1
+// Strength it takes in magic stones: what orbs of enhancement would have cost
+// more with this stat on the item from the start. 0 while no stat is above +1;
+// above that it works only without the limits (nolimit.h).
+int orb_price(const struct item *in, int stat);
 void orb_apply(struct item *in, int stat); // binding, name and level come after
 
 int unbind_check(const struct item *in, int account);

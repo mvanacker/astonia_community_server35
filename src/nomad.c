@@ -639,7 +639,7 @@ int nomad_5_give(int cn, int co, int in, struct nomad_ppd *ppd, int nr) {
             }
             say(cn, "There, some of the memories are back. I can work with thee further, if thou bringst me another of these statues.");
             diff = ch[co].exp_used - ch[co].exp;
-            give_exp(co, diff / (is_hardcore(co) ? 10 : 2)); // as in Astonia 3
+            give_exp_back(co, diff / (is_hardcore(co) ? 10 : 2)); // as in Astonia 3
 
         } else {
             say(cn, "Isn't it beautiful? Thank thee, %s. Now, let me teach thee...", ch[co].name);

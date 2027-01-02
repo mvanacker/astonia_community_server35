@@ -8,7 +8,7 @@ import sys
 from itertools import combinations_with_replacement
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'builds'))
-import character as c
+import character as c  # SKILL_LIMIT=none in the environment: without the limit of 100
 from solver import Build, Gear, Problem, Term
 
 V = c.V
@@ -86,5 +86,13 @@ for i in range(rounds):
     if not ok:
         wrong += 1
         print(f'FAIL {p.cls} level {p.level} exp {p.exp} slots {p.gear.slots} {stats}: solver {a} gap {got and got.gap}, brute force {b}')
+for level in (30, 60, 110):  # one power without gear: what all the exp buys, up to the limit
+    p = Problem('warrior', level, True, [T({'hp': 1})], gear=Gear(level, True, slots=0))
+    most = p.start[0]
+    while most < c.raise_cap(0, True) and c.total_cost(0, most + 1) <= p.exp: most += 1
+    got = p.solve(5)
+    if (got.goal, got.gap) != (most, 0):
+        wrong += 1
+        print(f'FAIL hp at level {level}: solver {got.goal}, the exp buys {most}')
 print(f'{rounds} small problems solved by brute force too: {wrong} wrong, {open_gap} not proven optimal, {none} without a solution')
 sys.exit(wrong != 0)

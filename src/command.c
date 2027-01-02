@@ -16,14 +16,17 @@
 #include "talk.h"
 #include "log.h"
 #include "tool.h"
+#include "trade.h"
 #include "skill.h"
 #include "database.h"
+#include "config.h"
 #include "date.h"
 #include "do.h"
 #include "chat.h"
 #include "create.h"
 #include "drvlib.h"
 #include "player.h"
+#include "nolimit.h"
 #include "clan.h"
 #include "lookup.h"
 #include "command.h"
@@ -739,6 +742,9 @@ static int cmd_flag(int cn, char *ptr, unsigned long long flag) {
     case CF_WON:
         fptr = "sir/lady";
         break;
+    case CF_LIMITLESS:
+        fptr = "limitless";
+        break;
 
     default:
         fptr = "???";
@@ -794,7 +800,7 @@ void cmd_exp(int cn, char *ptr) {
         val = atoi(ptr);
     }
     if (val) {
-        give_exp(co, val);
+        give_exp_back(co, val); // as many as he typed
         log_char(cn, LOG_SYSTEM, 0, "Gave %s %d exp.", ch[co].name, val);
     } else {
         log_char(cn, LOG_SYSTEM, 0, "%s has %d exp.", ch[co].name, ch[co].exp);
@@ -924,8 +930,8 @@ int sort_cmp(const void *a, const void *b) {
         it[*(int *)(b)].ID == IID_ALCHEMY_INGREDIENT &&
         it[*(int *)(a)].complexity > 0 &&
         it[*(int *)(b)].complexity > 0) {
-        qual_a = it[*(int *)(a)].quality * 100 / it[*(int *)(a)].complexity;
-        qual_b = it[*(int *)(b)].quality * 100 / it[*(int *)(b)].complexity;
+        qual_a = it[*(int *)(a)].quality * 100 / item_full(it + *(int *)(a));
+        qual_b = it[*(int *)(b)].quality * 100 / item_full(it + *(int *)(b));
 
         if (qual_b < qual_a) return -1;
         if (qual_b > qual_a) return 1;
@@ -938,6 +944,10 @@ int sort_cmp(const void *a, const void *b) {
 }
 
 static void cmd_sort(int cn, char *ptr) {
+    if (trade_open(cn)) {
+        log_char(cn, LOG_SYSTEM, 0, "Not while you are trading.");
+        return;
+    }
     qsort(ch[cn].item + 30, INVENTORYSIZE - 30, sizeof(int), sort_cmp);
     ch[cn].flags |= CF_ITEMS;
 }
@@ -2027,7 +2037,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         val = atoi(ptr);
         if (!val) val = 10000;
 
-        if ((in = create_special_item(7, 1, val))) {
+        if ((in = create_special_item(7, 1, val, ch[cn].level))) {
             if (ch[cn].flags & CF_PLAYER) dlog(cn, in, "took from #create");
             ch[cn].citem = in;
             ch[cn].flags |= CF_ITEMS;
@@ -2251,6 +2261,16 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         return cmd_flag(cn, ptr, CF_WON);
     }
 
+    if ((len = cmdcmp(ptr, "limitless", 9)) && (ch[cn].flags & CF_GOD)) {
+        int ret;
+
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+        ret = cmd_flag(cn, ptr, CF_LIMITLESS);
+        player_limits();
+        return ret;
+    }
+
     if ((len = cmdcmp(ptr, "heal", 4)) && (ch[cn].flags & CF_GOD)) {
         ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
 
@@ -2303,6 +2323,24 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         if (!strncasecmp(ptr, "dense", 5)) pents_dense = 1;
         else if (!strncasecmp(ptr, "old", 3)) pents_dense = 0;
         log_char(cn, LOG_SYSTEM, 0, "Pentagrams here are %s. Change with /pents dense or /pents old, the demons follow within 7 seconds.", pents_dense ? "dense" : "old");
+        return 1;
+    }
+
+    // the switch of nolimit.h, for this area until the server restarts
+    if ((len = cmdcmp(ptr, "nolimit", 7)) && (ch[cn].flags & CF_GOD)) {
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+
+        if (!strncasecmp(ptr, "on", 2)) nolimit_on = 1;
+        else if (!strncasecmp(ptr, "off", 3)) {
+            if (config_data.no_skill_limit) {
+                log_char(cn, LOG_SYSTEM, 0, "No limit is how this server is configured, so it can't be switched off here.");
+                return 1;
+            }
+            nolimit_on = 0;
+        }
+        player_limits();
+        log_char(cn, LOG_SYSTEM, 0, "Skills go to %d here in area %d, %s. Change with /nolimit on or /nolimit off.", nolimit_on ? RAISE_MAX_NEW : RAISE_MAX, areaID, nolimit_on ? "items as far as their level" : "items to +20");
         return 1;
     }
 
@@ -2608,7 +2646,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         set_item_requirements(in);
         calculate_complexity(in);
         set_item_name(in);
-        if (!(it[in].flags & IF_NOENHANCE)) it[in].value = it[in].quality * 10;
+        if (!(it[in].flags & IF_NOENHANCE)) set_worth(it + in);
         look_item(cn, it + in, -1);
 
         return 1;

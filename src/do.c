@@ -8,6 +8,7 @@
 #include "terrain.h"
 #include "econ.h"
 #include "tool.h"
+#include "trade.h"
 #include "act.h"
 #include "error.h"
 #include "create.h"
@@ -1235,6 +1236,11 @@ int swap(int cn, int pos) {
         }
     }
 
+    if (trade_refuses(cn, ch[cn].item[pos])) {
+        error = ERR_ACCESS_DENIED;
+        return 0;
+    }
+
     // swap items
     ch[cn].citem = ch[cn].item[pos];
 
@@ -1433,6 +1439,11 @@ int use_item(int cn, int in) {
         return 0;
     }
 
+    if (it[in].carried == cn && trade_refuses(cn, in)) {
+        error = ERR_ACCESS_DENIED;
+        return 0;
+    }
+
     if ((ct = it[in].content)) {
         if (ct < 1 || ct >= MAXCONTAINER) {
             elog("item %s (%d) has illegal container %d. resetting.", it[in].name, in, ct);
@@ -1626,6 +1637,7 @@ int equip_item(int cn, int in, int pos) {
     int n;
 
     if (ch[cn].citem) return 0;
+    if (trade_refuses(cn, in)) return 0;
 
     if (pos < 12) { // item is worn
         if (!ch[cn].item[pos]) return 0;

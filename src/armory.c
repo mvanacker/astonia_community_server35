@@ -27,6 +27,7 @@
 #include <mysql/mysql.h>
 
 #include "server.h"
+#include "nolimit.h"
 #include "armory.h"
 #include "chat.h"
 #include "clan.h"
@@ -451,7 +452,7 @@ static void db_return(int cID, int nr, unsigned int loan, int quality, int tell)
             ok = 1;
             if (quality && loan == (unsigned int)atoi(row[3]) && read_item(&in, res, row, 1)) {
                 in.quality = armory_quality(&in, quality);
-                if (!(in.flags & IF_NOENHANCE) && in.complexity > 0) in.value = in.quality * 10;
+                if (!(in.flags & IF_NOENHANCE) && in.complexity > 0) set_worth(&in);
             } else quality = 0;
         }
         mysql_free_result_cnt(res);

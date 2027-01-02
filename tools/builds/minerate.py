@@ -58,7 +58,7 @@ def dig(cls, stats, depth, hours=40.0, seed=1, assume=None, moving=False):
             sec += a['stash']
         if moving: p.moved(sec)
         if not rng.randrange(MINER_ONE_IN):
-            sec += e.fight(p, [e.Demon(golem, 0, golem['level'])], rng) + a['loot']
+            sec += e.fight(p, [e.Demon(golem, 0, golem['level'])], rng, stand=True) + a['loot']
             r['golems'] += 1
             p.calm = 0
             if p.hp < 0.5:

@@ -18,6 +18,10 @@ __attribute__((weak)) int is_hardcore(int cn) {
     return 0;
 }
 
+__attribute__((weak)) int player_exp(int cn, int val) {
+    return val;
+}
+
 __attribute__((weak)) int hardcore_no_save(int cn) {
     return 0;
 }
@@ -104,3 +108,6 @@ void *classpick_of(int cn) {
 int classchoice_trainer(int cn, const char *line, char *reply, int size) {
     return 0;
 }
+
+// nobody trades here
+int trade_refuses(int cn, int in) { return 0; }

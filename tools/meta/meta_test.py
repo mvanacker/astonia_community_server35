@@ -3,6 +3,7 @@ checked against the server's C code), hand-computed fights, and mirror fights.
 Usage: python tools/meta/meta_test.py   (under 20 s, needs a C compiler)"""
 
 import ctypes
+import ctypes
 import os
 import random
 import sys
@@ -30,9 +31,10 @@ DUMMY = e.policy(dist=-1)
 rng = random.Random(1)
 
 # the small functions, exactly
+ctypes.c_int.in_dll(e.LIB, 'scale').value = k.SKILL_SCALE
 wrong = 0
 for _ in range(20000):
-    a, b, armor = rng.randint(1, 260), rng.randint(1, 260), rng.randint(0, 1600)
+    a, b, armor = rng.randint(1, 600), rng.randint(1, 600), rng.randint(0, 1600)
     wrong += e.LIB.percent(a - b) != k.skill_percent(a - b)
     sp, fast, base = rng.randint(-200, 400), rng.randint(0, 1), rng.choice((6, 8, 12))
     wrong += e.LIB.ticks_of(sp, fast, base) != k.action_ticks(sp, 'fast' if fast else 'normal', base)
