@@ -544,19 +544,19 @@ static void mission_turns(void) {
     slay(1, 6);
     expect("left the party", done[3], n);
 
-    // the 10 levels: no turn for who gets no exp, but the fighter himself
-    // counts as without a party
+    // the level makes no difference for a mission, whoever of the two is far above the demons
     six();
     need[1] = need[2] = 100;
-    ch[2].level = 60;
+    ch[2].level = 90;
     slay(1, 4);
-    expect("supporter too high", done[2], 0);
+    expect("a supporter far above", done[2], 2);
+    expect("and the fighter", done[1], 2);
     six();
     need[1] = need[2] = 100;
-    ch[1].level = 60;
+    ch[1].level = 90;
     slay(1, 4);
-    expect("carried by a strong friend", done[2], 0);
-    expect("the strong friend's own", done[1], 4);
+    expect("with a strong friend", done[2], 2);
+    expect("the strong friend's own", done[1], 2);
 
     // strangers side by side: who did most of the damage, his party's turn
     six();
@@ -621,29 +621,24 @@ static void fighters(void) {
     rests[2] = 1;
     idle[4] = 1;
     ch[5].x = 100;
-    ch[6].level = 60;
+    ch[6].level = 90;
     cnt = killshare_fighters(M, 1, who);
-    expect("not who rests, idles, walked off or is too strong", cnt, 2);
-    expect("those two", who[0] * 10 + who[1], 31);
+    expect("not who rests, idles or walked off", cnt, 3);
+    expect("those three, one far above the demon", who[0] * 100 + who[1] * 10 + who[2], 316);
     rests[2] = idle[4] = 0;
 
-    six(); // whoever has outgrown the demons gets no exp, so no part, and takes none from the others
+    six(); // kill exp falls off for whoever is far above the demons, missions don't
     noexp_above = 5;
     make(M, 0, 40, 10);
-    ch[1].level = 46;
     for (n = 3; n <= 6; n++) party[n] = 0;
+    ch[1].level = 90;
     killshare_record(M, 1, 1000);
     killshare_record(M, 2, 5000);
-    expect("6 levels above", killshare_fighters(M, 1, who) * 10 + who[0], 12);
-    ch[1].level = 45;
-    expect("5 levels above", killshare_fighters(M, 1, who), 2);
+    expect("50 levels above, the last hit", killshare_fighters(M, 1, who) * 10 + who[0], 22);
+    expect("or only beside them", killshare_fighters(M, 2, who) * 10 + who[0], 22);
+    killshare_record(M, 1, 9000);
+    expect("most of the damage", killshare_fighters(M, 1, who) * 10 + who[0], 21);
     noexp_above = 10;
-
-    six(); // a strong one hunts far below himself: no exp, but his mission counts as alone
-    ch[1].level = 60;
-    make(M, 0, 40, 10);
-    killshare_record(M, 1, 5000);
-    expect("a strong one's own", killshare_fighters(M, 1, who) * 10 + who[0], 11);
 
     six();
     make(9, 1, 35, 11);

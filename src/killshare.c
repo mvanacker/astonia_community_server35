@@ -261,27 +261,40 @@ int killshare_most(int victim, int killer) {
     return best;
 }
 
-// Whose governor's mission the kill counts for outside dense pents (there:
-// killshare_fighters()): always one player, so a
-// party finishes no more missions than its kills are worth. If the one who
-// did most of the damage is in a party, its members who get exp for the kill
-// and whose mission wants it take turns; the one whose last turn is longest
-// ago is next.
-int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)) {
+// Who of party ID had a part in the kill, for missions: whoever did damage, and
+// the members near who help (party_near()). Whatever his level: exp falls off
+// for somebody far above the monster, a mission never does.
+static int helpers(int ID, int victim, int killer, int who[PARTY_MAX]) {
     struct sharer s[KILLSHARE_SLOTS + 1];
-    struct party_share p;
-    int n, cn, cnt, total, best = 0, most = killshare_most(victim, killer);
-
-    bzero(&p, sizeof(p));
-    if (!(p.ID = party_id(most))) return most;
+    int near[PARTY_MAX], n, m, nnear, cnt, total, found = 0;
 
     cnt = sharers(victim, killer, s, &total);
-    share_party(&p, victim, s, cnt, total);
+    for (n = 0; n < cnt && found < PARTY_MAX; n++)
+        if (s[n].party == ID) who[found++] = s[n].cn;
 
-    for (n = 0; n < p.cnt; n++) {
-        cn = p.cn[n];
-        if ((!p.score[n] && cn != most) || !wants(cn, victim)) continue;
-        if (!best || party_last_turn(cn) < party_last_turn(best)) best = cn;
+    nnear = party_near(ID, victim, near);
+    for (n = 0; n < nnear && found < PARTY_MAX; n++) {
+        for (m = 0; m < found && who[m] != near[n]; m++);
+        if (m == found) who[found++] = near[n];
+    }
+
+    return found;
+}
+
+// Whose governor's mission the kill counts for outside dense pents (there:
+// killshare_fighters()): always one player, so a party finishes no more
+// missions than its kills are worth. If the one who did most of the damage is
+// in a party, its members who had a part in the kill and whose mission wants
+// it take turns; the one whose last turn is longest ago is next.
+int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)) {
+    int who[PARTY_MAX], n, cnt, ID, best = 0, most = killshare_most(victim, killer);
+
+    if (!(ID = party_id(most))) return most;
+
+    cnt = helpers(ID, victim, killer, who);
+    for (n = 0; n < cnt; n++) {
+        if (!wants(who[n], victim)) continue;
+        if (!best || party_last_turn(who[n]) < party_last_turn(best)) best = who[n];
     }
     if (!best) return most;
 
@@ -290,18 +303,14 @@ int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)) 
 }
 
 int killshare_fighters(int victim, int killer, int who[]) {
-    struct sharer s[KILLSHARE_SLOTS + 1];
-    struct party_share p;
-    int n, cnt, total, fighters = 1;
+    int had[PARTY_MAX], n, cnt, ID, fighters = 1;
 
     who[0] = killshare_most(victim, killer);
-    bzero(&p, sizeof(p));
-    if (!(p.ID = party_id(who[0]))) return fighters;
+    if (!(ID = party_id(who[0]))) return fighters;
 
-    cnt = sharers(victim, killer, s, &total);
-    share_party(&p, victim, s, cnt, total);
-    for (n = 0; n < p.cnt && fighters < PARTY_MAX; n++)
-        if (p.cn[n] != who[0] && p.score[n] && party_fights(p.cn[n])) who[fighters++] = p.cn[n];
+    cnt = helpers(ID, victim, killer, had);
+    for (n = 0; n < cnt && fighters < PARTY_MAX; n++)
+        if (had[n] != who[0] && party_fights(had[n])) who[fighters++] = had[n];
 
     return fighters;
 }
