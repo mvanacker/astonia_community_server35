@@ -336,6 +336,69 @@ int ball_map_block(int m) {
     return 0;
 }
 
+// ---- how the lightning balls, frostbolts and fireballs of players fly ----
+//
+// Monsters don't stop balls and bolts, they strike them and fly on. Walls do, and
+// players where players fight each other. A fireball bursts at the first character
+// or wall as ever. All directions are alike: an exact diagonal goes from corner to
+// corner and touches no tile beside it, and not between two walls that meet at a
+// corner.
+// What monsters and items throw flies as it always has and ends at the first
+// character, else demon casters would hit over the heads of those in front or
+// past those beside them.
+
+int shot_by_player(int cn) {
+    return cn && (ch[cn].flags & CF_PLAYER);
+}
+
+// the tile of a position, along x or y, of something that started on the tile fr
+int shot_tile(int cn, int fr, int pos) {
+    int back = fr * 1024 + 512 - pos;
+
+    if (back <= 0 || !shot_by_player(cn)) return pos / 1024;
+    return fr - (back + 512) / 1024; // on the line between two tiles it is on the next one, as it is the other way
+}
+
+// who stands on this tile or is on his way to it, 0: nobody
+static int shot_meets(int m) {
+    static const int o[8] = {1, -1, MAXMAP, -MAXMAP, MAXMAP + 1, MAXMAP - 1, -MAXMAP + 1, -MAXMAP - 1};
+    int n, co;
+
+    if (map[m].ch) return map[m].ch;
+    if (!(map[m].flags & MF_TMOVEBLOCK)) return 0;
+    for (n = 0; n < 8; n++) {
+        if ((co = map[m + o[n]].ch) && ch[co].tox + ch[co].toy * MAXMAP == m) return co;
+    }
+    return 0;
+}
+
+static int shot_wall(int m) {
+    if ((map[m].flags & MF_TMOVEBLOCK) && !shot_meets(m)) return 1; // a closed door or the like
+    return (map[m].flags & (MF_MOVEBLOCK | MF_FIRETHRU)) == MF_MOVEBLOCK;
+}
+
+// is it on its way between two walls that meet at a corner?
+static int shot_corner(int ox, int oy, int x, int y) {
+    return ox != x && oy != y && shot_wall(x + oy * MAXMAP) && shot_wall(ox + y * MAXMAP);
+}
+
+// What does the ball or bolt of the player cn meet when it comes from the tile ox,oy to x,y? what: who is there, 0: nobody.
+// Returns whether it ends there, what is 0 if a wall ends it.
+// An opponent stops it. In an arena or a clan's area any player does, so that one can stand in front of another.
+int shot_ends(int cn, int ox, int oy, int x, int y, int *what) {
+    int m = x + y * MAXMAP, co;
+
+    *what = 0;
+    if (shot_wall(m)) return 1;
+    if (shot_corner(ox, oy, x, y)) return 1;
+
+    if (!(co = shot_meets(m)) || co == cn) return 0;
+    *what = co;
+    if (!(ch[co].flags & CF_PLAYER)) return 0;
+
+    return (map[m].flags & (MF_ARENA | MF_CLAN)) || (can_attack(cn, co) && !party_spares(cn, co));
+}
+
 static int fire_char(int m, int cn) {
     if (map[m].ch == cn) return 1;
     if (ch[cn].tox + ch[cn].toy * MAXMAP == m) return 1;
@@ -343,7 +406,7 @@ static int fire_char(int m, int cn) {
     return 0;
 }
 static void ef_fireball(int fn) {
-    int m, dx, dy, n, x, y, cn, remo = 0, near;
+    int m, dx, dy, n, x, y, cn, remo = 0, near, corner;
 
     cn = ef[fn].cn;
     if (cn && (!ch[cn].flags || ch[cn].serial != ef[fn].sercn)) remo = 1; // different char
@@ -381,38 +444,36 @@ static void ef_fireball(int fn) {
 
     // two steps per tick, making the speed one tile per tick
     for (n = 0; n < 2; n++) {
-        ef[fn].lx = ef[fn].x / 1024;
-        ef[fn].ly = ef[fn].y / 1024;
+        ef[fn].lx = shot_tile(cn, ef[fn].frx, ef[fn].x);
+        ef[fn].ly = shot_tile(cn, ef[fn].fry, ef[fn].y);
 
         ef[fn].x += dx;
         ef[fn].y += dy;
 
-        x = ef[fn].x / 1024;
-        y = ef[fn].y / 1024;
+        x = shot_tile(cn, ef[fn].frx, ef[fn].x);
+        y = shot_tile(cn, ef[fn].fry, ef[fn].y);
         m = x + y * MAXMAP;
         near = cn && abs(ch[cn].x - x) < 2 && abs(ch[cn].y - y) < 2;
 
         if (ef[fn].show) continue;
-        if ((fire_map_block(m) && (!cn || !fire_char(m, cn))) || (!near && lordbody_stops(cn, ef[fn].frx, ef[fn].fry, x, y))) {
+        corner = shot_by_player(cn) && shot_corner(ef[fn].lx, ef[fn].ly, x, y);
+        if (corner || (fire_map_block(m) && (!cn || !fire_char(m, cn))) || (!near && lordbody_stops(cn, ef[fn].frx, ef[fn].fry, x, y))) {
             if (near) {
                 remove_effect(fn);
                 free_effect(fn);
                 return;
             }
-            ef_fireball_explode(fn, x, y);
+            ef_fireball_explode(fn, corner ? ef[fn].lx : x, corner ? ef[fn].ly : y); // on this side of the corner
             return;
         }
     }
 
-    x = ef[fn].x / 1024;
-    y = ef[fn].y / 1024;
-
-    set_effect_map(fn, x, y);
+    set_effect_map(fn, shot_tile(cn, ef[fn].frx, ef[fn].x), shot_tile(cn, ef[fn].fry, ef[fn].y));
 }
 
 // helper for NCPs: would we hit using fireball?
 int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(int, int)) {
-    int dx, dy, x, y, co, n, cx, cy, m, enemy = 0, lx = frx, ly = fry;
+    int dx, dy, x, y, co, n, cx, cy, m, corner, enemy = 0, lx = frx, ly = fry;
 
     x = frx * 1024 + 512;
     y = fry * 1024 + 512;
@@ -434,12 +495,14 @@ int ishit_fireball(int cn, int frx, int fry, int tox, int toy, int (*isenemy)(in
     // 48 steps is whole range
     for (n = 0; n < 48; n++) {
 
-        cx = x / 1024;
-        cy = y / 1024;
+        cx = shot_tile(cn, frx, x);
+        cy = shot_tile(cn, fry, y);
 
         m = cx + cy * MAXMAP;
 
-        if ((fire_map_block(m) && map[m].ch != cn) || lordbody_stops(cn, frx, fry, cx, cy)) {
+        corner = shot_by_player(cn) && shot_corner(lx, ly, cx, cy);
+        if (corner || (fire_map_block(m) && map[m].ch != cn) || lordbody_stops(cn, frx, fry, cx, cy)) {
+            if (corner) cx = lx, cy = ly; // it bursts on this side
             if ((co = checkhit_fireball(cx, cy))) {
                 if (isenemy(cn, co)) enemy++;
             }
@@ -604,8 +667,16 @@ static void check_strike_near(int fn, int xc, int yc) {
     ef[fn].number_of_enemies = cnt;
 }
 
+static int ball_ends(int cn, int frx, int fry, int ox, int oy, int x, int y) {
+    int m = x + y * MAXMAP, co;
+
+    if (shot_by_player(cn)) return shot_ends(cn, ox, oy, x, y, &co);
+
+    return (ball_map_block(m) && (!cn || map[m].ch != cn)) || lordbody_stops(cn, frx, fry, x, y);
+}
+
 static void ef_ball(int fn) {
-    int m, dx, dy, x, y, cn, remo = 0, oldx, oldy;
+    int dx, dy, x, y, cn, remo = 0, oldx, oldy;
 
     cn = ef[fn].cn;
     if (cn && (!ch[cn].flags || ch[cn].serial != ef[fn].sercn)) remo = 1; // different char
@@ -617,8 +688,8 @@ static void ef_ball(int fn) {
         return;
     }
 
-    oldx = ef[fn].x / 1024;
-    oldy = ef[fn].y / 1024;
+    oldx = shot_tile(cn, ef[fn].frx, ef[fn].x);
+    oldy = shot_tile(cn, ef[fn].fry, ef[fn].y);
 
     dx = (ef[fn].tox - ef[fn].frx);
     dy = (ef[fn].toy - ef[fn].fry);
@@ -641,16 +712,14 @@ static void ef_ball(int fn) {
     ef[fn].x += dx;
     ef[fn].y += dy;
 
-    m = (ef[fn].x / 1024) + (ef[fn].y / 1024) * MAXMAP;
+    x = shot_tile(cn, ef[fn].frx, ef[fn].x);
+    y = shot_tile(cn, ef[fn].fry, ef[fn].y);
 
-    if (!ef[fn].show && ((ball_map_block(m) && (ef[fn].cn == 0 || map[m].ch != ef[fn].cn)) || lordbody_stops(cn, ef[fn].frx, ef[fn].fry, ef[fn].x / 1024, ef[fn].y / 1024))) {
+    if (!ef[fn].show && ball_ends(cn, ef[fn].frx, ef[fn].fry, oldx, oldy, x, y)) {
         remove_effect(fn);
         free_effect(fn);
         return;
     }
-
-    x = ef[fn].x / 1024;
-    y = ef[fn].y / 1024;
 
     if (oldx != x || oldy != y) {
         remove_effect(fn);
@@ -660,8 +729,9 @@ static void ef_ball(int fn) {
     if (!ef[fn].show) check_strike_near(fn, x, y);
 }
 
+// how many half tiles a ball flies before something ends it
 int calc_steps_ball(int cn, int frx, int fry, int tox, int toy) {
-    int m, dx, dy, x, y, n;
+    int dx, dy, x, y, n, tx, ty, ox = frx, oy = fry;
 
     dx = (tox - frx);
     dy = (toy - fry);
@@ -684,12 +754,11 @@ int calc_steps_ball(int cn, int frx, int fry, int tox, int toy) {
         x += dx;
         y += dy;
 
-        m = (x / 1024) + (y / 1024) * MAXMAP;
-
-        //(map[m].flags&(MF_TMOVEBLOCK|MF_MOVEBLOCK))
-        if ((ball_map_block(m) && map[m].ch != cn) || lordbody_stops(cn, frx, fry, x / 1024, y / 1024)) {
-            return n;
-        }
+        tx = shot_tile(cn, frx, x);
+        ty = shot_tile(cn, fry, y);
+        if (ball_ends(cn, frx, fry, ox, oy, tx, ty)) return n;
+        ox = tx;
+        oy = ty;
     }
 
     return n;
