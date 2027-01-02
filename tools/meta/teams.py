@@ -29,6 +29,7 @@ from picks import repick  # noqa: E402
 V, NAME = bld.V, bld.NAME
 SPELLS = dict(lightning=('flash', 'ball'), fire=('fire', 'ring'), freeze=('freeze', 'frost'), warcry=('warcry',), heal=('heal',))
 SEED = [1]
+DRINKS = [False]  # they have potions, --set potions=39
 PICKS = [False]  # everybody has chosen 2 of the 4 class skills (docs/classes.md), with --set class_skills=1
 
 
@@ -94,9 +95,10 @@ def habit(b, rng):
     """Orders somebody would give him without knowing who comes."""
     p, f = bld.usual(b), b.f
     top = max((f[s], s) for s in SPELLS)[1]
+    if b.cls == 'mage': p = bld.named(b).get(top, p)
     fighter = b.cls != 'mage' and f['offense'] > 1.5 * f['immunity']
     role = 'front' if fighter else dict(fire='sniper', freeze='diver', warcry='front', heal='back', lightning=rng.choice(('front', 'diver', 'guard')))[top]
-    return g.play(p, role=role, version=rng.randrange(2), target=rng.randrange(3), rest=0 if fighter else 20, carry=2 if fighter else 0,
+    return g.play(p, role=role, version=rng.randrange(2) + 2 * (top == 'fire' and not fighter), target=2 if top == 'fire' and not fighter else rng.randrange(3), rest=0 if fighter else 20, carry=2 if fighter else 0,
                   early=rng.randrange(2), heal=70 if top == 'heal' else p[e.POLICY.index('heal')], warcry=int(f['warcry'] > 0.6 * f['immunity']),
                   dist=1 if fighter else 3)
 
@@ -110,10 +112,12 @@ def options(b, p):
     if b.f['freeze']: out += [('freeze', (0, 1, 2, 3))]
     if b.f['whirlwind']: out.append(('whirl', (0, 1, 2, 3)))
     if b.f['warcry']: out.append(('warcry', (0, 1, 2, 3)))
-    out += [('role', (0, 1, 2, 3, 4) if b.f['heal'] else (0, 1, 2, 3)), ('version', (0, 1)), ('target', (0, 1, 2, 3)), ('retreat', (0, 25, 45)),
+    out += [('role', (0, 1, 2, 3, 4) if b.f['heal'] else (0, 1, 2, 3)), ('version', (0, 1, 2, 3) if p[ix('role')] == 2 else (0, 1)), ('target', (0, 1, 2, 3)), ('retreat', (0, 25, 45)),
             ('carry', (0, 1, 2)), ('early', (0, 1))]
     if b.f['mana'] > 10: out.append(('rest', (0, 15, 35)))
     if b.f['mana'] > 10 and max(b.f[s] for s in SPELLS) > 0: out += [('order', ORDERS), ('shmana', (0, 30, 60))] + ([('coldorder', ORDERS)] if b.f['freeze'] else [])
+    if b.f['mana'] > 10: out.append(('pool', (0, 3, 6, 12)))
+    if DRINKS[0]: out += [('drinkhp', (0, 10, 30, 120)), ('drinkmana', (0, 5, 40, 120))]
     return [(n, v) for n, v in out if n not in b.without]
 
 
@@ -451,6 +455,7 @@ def main():
     a = ap.parse_args()
     changed_rules = {k: int(v) for k, v in (x.split('=') for x in a.set)}
     PICKS[0] = bool(changed_rules.get('class_skills'))
+    DRINKS[0] = bool(changed_rules.get('potions'))
     os.makedirs(a.out, exist_ok=True)
     note = ''.join('_' + x.replace('=', '') for x in a.set)
     data = [json.load(open(f)) for f in a.files]

@@ -23,15 +23,16 @@ ROWS = 13
 STATS = ('hp endurance mana armor weapon offense defense speed immunity magicshield lightning fire freeze warcry heal '
          'duration meditate regenerate stealth perception rage whirlwind charge banner fight surround').split()
 POLICY = ('shield', 'heal', 'freeze', 'warcry', 'flash', 'fire', 'ball', 'ring', 'dist', 'reserve', 'fast', 'swing', 'hold', 'frost', 'whirl', 'charge', 'banner',
-          'order', 'coldorder', 'colddist', 'drinkhp', 'drinkmana', 'refill', 'restdist', 'shmana')  # fight.c decide
+          'order', 'coldorder', 'colddist', 'drinkhp', 'drinkmana', 'refill', 'restdist', 'shmana', 'pool')  # fight.c decide
 RULES = dict(size=21, near=6, far=10, limit=90 * 24, react=4, potions=0, pot_hp=64, pot_mana=64, pot_end=64,
              fire_cost=6000, flash_cost=6000, freeze_cost=6000, warcry_cost=12000, fire_dmg=8, flash_dmg=5,
              heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1, regen_wait=240, class_skills=0,
-             frost_aura=50, strike=3, ball_beside=1, pierce=0, scale=SKILL_SCALE)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
+             frost_aura=50, strike=3, ball_beside=1, pierce=0, scale=SKILL_SCALE, escape=0)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
 # frost_aura: percent of a Frostbolt's damage for whoever it passes (src/classskill.h FROST_AURA); strike: tiles lightning reaches (src/effect.h STRIKE_RANGE)
 # pierce=1: nobody stops a Lightning Ball, only walls do, as against monsters
 # ball_beside=0: no Lightning Ball while an enemy stands straight beside the caster, 3.5's rule
 # scale: src/nolimit.h SKILL_SCALE, 0 is 3.5
+# escape=1: 3.5's rule that blows hold whoever wants to walk away; nobody is held in Astonia 4
 # class_skills=1: the class picks' rules (src/classskill.c): Frostbolt, the new Heal, resistance after a stun or freeze
 DONE = ('hp', 'shield', 'swings', 'hits', 'fireballs', 'flashes', 'balls', 'rings', 'freezes', 'warcries', 'shields',
         'heals', 'potions', 'steps', 'frostbolts', 'spins', 'charges', 'standards')

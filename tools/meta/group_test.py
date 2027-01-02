@@ -37,7 +37,7 @@ STILL = orders(dist=-1)
 rng, field = random.Random(4), g.Field()
 some = [bld.sketch(c, 46, m.split(), rng) for c, m in (('warrior', 'attack parry'), ('warrior', 'attack immunity'), ('warrior', 'warcry attack'), ('seyan', 'attack immunity'),
                                                       ('mage', 'lightning immunity'), ('mage', 'fire'), ('mage', 'lightning freeze'), ('seyan', 'attack freeze'))]
-# (fireballs that would vanish next to the caster are thrown in stage 1 and saved here, so fire mages do a little better)
+# (fireballs that would vanish next to the caster are thrown in stage 1 and saved here, so fire mages who keep away do better)
 one, two, worst, total, even = e.rules(hold=0), g.rules(glimit=90 * 24), [0, 0], 0, 0
 for i, a in enumerate(some):
     for b in some[i + 1:]:
@@ -48,8 +48,8 @@ for i, a in enumerate(some):
         worst[burns] = max(worst[burns], abs(x - y))
         total, even = total + abs(x - y), even + (0.02 < x < 0.98)
 check('stage 1 duels: largest difference in win rate', worst[0], 0, 0.07)
-check('stage 1 duels: the same with a fire mage', worst[1], 0, 0.15)
-check('stage 1 duels: average difference', total / 28, 0, 0.015)
+check('stage 1 duels: the same with a fire mage', worst[1], 0, 0.25)
+check('stage 1 duels: average difference', total / 28, 0, 0.02)
 check('stage 1 duels: fights that could go either way', even >= 5, 1)
 
 # all rooms of the zone load, with doors and ways to the pedestal
@@ -74,6 +74,10 @@ check('unlocked: seconds', x['seconds'], 60.4, 1)
 # a sniper clears the pedestal: aims at the stone, hits those beside it, 3x3
 x = g.battle(rooms[46], [(flat(fire=100, mana=6), orders(role='sniper', fire=1, swing=0))], [(flat(hp=500, immunity=100), STILL)] * 3, 200, 1, g.rules(scene=3, glimit=20 * 24), True)
 check('one fireball at three men around the pedestal: damage', x['a']['hp'] / x['a']['fireballs'], 3 * k.fireball_hit(100, 100, 0), k.fireball_hit(100, 100, 0) / 2)
+
+# the veteran's fire mage lets them come: he takes no step away, the other sniper does
+steps = [g.battle(rooms[46], [(flat(fire=100, hp=500, mana=100), orders(role='sniper', version=v, target=2, fire=1, ring=1, dist=8))], [(flat(hp=500, immunity=100, offense=100, weapon=100), orders())] * 2, 100, 1, g.rules(scene=3, glimit=40 * 24), True)['a']['steps'] for v in (0, 2)]
+check('a sniper who stays walks less', steps[1] < 0.5 * steps[0], 1)
 
 # Freeze takes everybody within 3 tiles, Heal reaches friends, both for real
 x = g.battle(field, [(flat(freeze=100, mana=6), orders(freeze=4, swing=0, role='diver'))], [(flat(immunity=100), STILL)] * 4, 50, 1, g.rules(near=2, far=2, glimit=140), True)

@@ -502,6 +502,11 @@ static int free_side(const Group *g, int i) { // a tile beside the pedestal to s
     return best;
 }
 
+static int at_pedestal(const Group *g, int j) { return !g->room->open && ring(g, spot_of(&g->f.c[j])) <= 2; }
+static int near_shot(const Group *g, int i) { // would the shot just chosen land by the pedestal?
+    const Char *c = &g->f.c[i];
+    return ring(g, tile(c->ax, c->ay)) <= 3;
+}
 static int shoot_fire(Group *g, int i, int bolt) { // the best shot there is: aims at his man, anybody else in view, or the pedestal when they stand around it
     Char *c = &g->f.c[i];
     int best = -1, top = 0, range = bolt ? FROST_RANGE : 24;
@@ -524,7 +529,7 @@ static int shoot_fire(Group *g, int i, int bolt) { // the best shot there is: ai
             if (!enemy(&g->f, i, k)) continue;
             int at = k == j ? aim : spot_of(&g->f.c[k]);
             if (iabs(at % GW - hit % GW) > (bolt ? 0 : 1) || iabs(at / GW - hit / GW) > (bolt ? 0 : 1)) continue;
-            s += 10 + (k == c->target ? 6 : 0) + (life(&g->f.c[k]) < 30 ? 3 : 0);
+            s += 10 + (k == c->target ? 6 : 0) + (life(&g->f.c[k]) < 30 ? 3 : 0) + (c->p[G_TARGET] == 2 && at_pedestal(g, k) ? 20 : 0);
         }
         if (s > top) top = s, best = aim;
     }
@@ -617,8 +622,11 @@ static int spell_now(Group *g, int i, int what, int t, int d, int sight_t, int n
         }
         return 0;
     case A_FIRE:
-        if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST]) {
-            if (p[P_RING] && near == 1 && (c->flash_end <= now || p[P_RING] > 1)) {
+        if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST] + p[P_POOL] * 1000) {
+            int first = 0; // somebody at the pedestal is worth more than who sticks to him
+            for (int j = 0; j < g->f.n && !first; j++) first = p[P_FIRE] && p[G_TARGET] == 2 && enemy(&g->f, i, j) && at_pedestal(g, j);
+            if (first) first = shoot_fire(g, i, 0) && near_shot(g, i);
+            if (!first && p[P_RING] && near == 1 && (c->flash_end <= now || p[P_RING] > 1)) {
                 act(g, i, RING, 12, 250, 1);
                 c->mana -= r[R_FIRECOST];
                 stats(&g->f, i)[S_RING]++;
@@ -633,13 +641,13 @@ static int spell_now(Group *g, int i, int what, int t, int d, int sight_t, int n
         }
         return 0;
     case A_BALL: {
-        if (r[R_CLASS] && f[FREEZE] && p[P_FROST] && c->fire_block <= now && spare >= FROST_COST * 1000 && shoot_fire(g, i, 1)) {
+        if (r[R_CLASS] && f[FREEZE] && p[P_FROST] && c->fire_block <= now && spare >= (FROST_COST + p[P_POOL]) * 1000 && shoot_fire(g, i, 1)) {
             act(g, i, FROST1, 6, 250, 1);
             c->mana -= FROST_COST * 1000;
             stats(&g->f, i)[S_FROST]++;
             return 1;
         }
-        if (f[FLASH] && p[P_BALL] && (!touched || r[R_BALLBESIDE]) && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+        if (f[FLASH] && p[P_BALL] && (!touched || r[R_BALLBESIDE]) && c->ball_block <= now && spare >= r[R_FLASHCOST] + p[P_POOL] * 1000) {
             int last, passed, best = -1;
             if (sight_t && d <= 8) best = t;
             for (int j = 0; best < 0 && j < g->f.n; j++)
@@ -673,7 +681,7 @@ static void choose(Group *g, int i) {
     Char *c = &g->f.c[i];
     More *m = &g->m[i];
     const int32_t *p = c->p, *r = g->f.r, *f = row(c);
-    int now = g->f.tick, t = pick(g, i), role = p[G_ROLE], open = g->room->open;
+    int now = g->f.tick, t = pick(g, i), role = p[G_ROLE], version = p[G_VERSION] & 1, tank = p[G_VERSION] & 2, open = g->room->open; // tank: a sniper who stays when they come
     if (t < 0) {
         idle(g, i);
         return;
@@ -697,7 +705,7 @@ static void choose(Group *g, int i) {
     // a potion costs no time. base.c potion_driver
     if (c->potions > 0) {
         int own = r[R_HEALSLOT] || r[R_CLASS], busy = own ? c->hleft2 : c->hleft, max = (*c->f)[0][HP] * 1000;
-        if (!busy && (c->hp + r[R_POTHP] * 600 < max || c->mana + r[R_POTMANA] * 800 < f[MANA] * 1000)) {
+        if (!busy && (c->hp + r[R_POTHP] * (p[P_DRINKHP] ? p[P_DRINKHP] * 10 : 600) < max || c->mana + r[R_POTMANA] * (p[P_DRINKMANA] ? p[P_DRINKMANA] * 10 : 800) < f[MANA] * 1000)) {
             c->potions--;
             stats(&g->f, i)[S_POTION]++;
             if (own) c->hstr2 = r[R_POTHP] * 1000, c->mstr2 = r[R_POTMANA] * 1000, c->estr2 = r[R_POTEND] * 1000, c->hleft2 = 31, c->hnext2 = now + 6;
@@ -778,14 +786,14 @@ static void choose(Group *g, int i) {
     }
     switch (role) {
     case SNIPER:
-        if (near < 5 && step(g, i, from_all, 6, 0)) return;
-        if (!p[G_VERSION]) { // at a place with the pedestal in view, as the user remembers it
+        if (!tank && near < 5 && step(g, i, from_all, 6, 0)) return;
+        if (!version) { // at a place with the pedestal in view, as the user remembers it
             if (!m->hide || now > m->aimless) m->hide = find_spot(g, i, 0), m->aimless = now + 6 * TICKS;
             if (spot_of(c) != m->hide && step(g, i, fire_spot, 0, 1)) return;
         } else if ((!sight_t || d > 12) && step(g, i, to_char, t, 0)) return;
         break;
     case DIVER:
-        if (p[G_VERSION] && near < 7 && c->mana >= r[R_FREEZECOST]) { // in, freeze, out again until it wears off
+        if (version && near < 7 && c->mana >= r[R_FREEZECOST]) { // in, freeze, out again until it wears off
             int cold = 0;
             for (int j = 0; j < g->f.n; j++) cold |= enemy(&g->f, i, j) && cheb(c, &g->f.c[j]) <= 4 && g->f.c[j].fend > now + 2 * TICKS;
             if (cold && step(g, i, from_all, 6, 0)) return;
@@ -794,19 +802,19 @@ static void choose(Group *g, int i) {
         break;
     case BACK: {
         int who = -1, low = 1000;
-        if (near < (p[G_VERSION] ? 8 : 5) && step(g, i, from_all, p[G_VERSION] ? 9 : 6, 0)) return;
+        if (near < (version ? 8 : 5) && step(g, i, from_all, version ? 9 : 6, 0)) return;
         for (int j = 0; j < g->f.n; j++) {
             Char *o = &g->f.c[j];
             if (j == i || o->team != c->team || o->act == DEAD || o->p[G_ROLE] == BACK) continue;
             int s = life(o) + g->room->way[spot_of(c)][spot_of(o)];
             if (s < low) low = s, who = j;
         }
-        if (who >= 0 && (!sees(g, i, who) || cheb(c, &g->f.c[who]) > (p[G_VERSION] ? 9 : 5)) && step(g, i, to_char, who, 0)) return;
+        if (who >= 0 && (!sees(g, i, who) || cheb(c, &g->f.c[who]) > (version ? 9 : 5)) && step(g, i, to_char, who, 0)) return;
         if (who < 0 && d > 8 && step(g, i, to_char, t, 0)) return;
         break;
     }
     case GUARD:
-        if (ring(g, spot_of(e)) > 7 + 4 * p[G_VERSION] && d > 2) {
+        if (ring(g, spot_of(e)) > 7 + 4 * version && d > 2) {
             if (!m->hide || now > m->aimless) m->hide = find_spot(g, i, 2), m->aimless = now + 4 * TICKS;
             if (spot_of(c) != m->hide && ring(g, spot_of(c)) != 4 && step(g, i, to_tile, m->hide, 1)) return;
             break;

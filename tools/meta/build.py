@@ -196,6 +196,19 @@ def usual(b):
     return tuple(0 if n in b.without else x for n, x in zip(e.POLICY, p))
 
 
+def named(b):
+    """{school: policy}: how a veteran says such a mage is played. Lightning: Flash up whenever somebody is in range, else balls past him;
+    fire: Fireballs from long range, the ring only for who sticks to him; freeze: Freeze, and Frostbolts in between. Always a potion
+    running, the mana spent as it comes, a little kept for Flash and Freeze."""
+    f, out = b.f, {}
+    top = max(f['lightning'], f['fire'], f['freeze'], 1)
+    both = dict(shield=50 if f['magicshield'] else 0, drinkhp=10, drinkmana=5, freeze=int(f['freeze'] > 0.7 * top))
+    if f['lightning'] > 0.8 * top: out['lightning'] = dict(both, flash=1, ball=2, dist=3, pool=6, order=125374689)
+    if f['fire'] > 0.8 * top: out['fire'] = dict(both, fire=1, ring=1, dist=8)
+    if f['freeze'] > 0.8 * top and len(out) < 2: out['freeze'] = dict(both, freeze=1, frost=int(b.picks is not None), dist=3, pool=3 if b.picks is not None else 0, order=312456789)
+    return {k: tuple(0 if n in b.without else x for n, x in zip(e.POLICY, e.policy(**p))) for k, p in out.items()}
+
+
 def choices(b):
     """The ways of playing the search may try, by what the build can do."""
     f, has = b.f, lambda s: b.f[s] > 0
@@ -234,6 +247,7 @@ def finer(b, p, rng):
     if f['freeze']: ways += [('freeze', (0, 1)), ('coldorder', 0), ('colddist', (0, 1, 2, 3, 4, 6, 9))]
     if f['lightning']: ways += [('flash', (0, 1)), ('ball', (0, 1, 2))]
     if f['fire']: ways += [('fire', (0, 1)), ('ring', (0, 1, 2))]
+    if f['lightning'] or f['freeze']: ways.append(('pool', (0, 3, 6, 12)))
     for _ in range(rng.choice((1, 1, 2, 3))):
         n, v = rng.choice([w for w in ways if w[0] not in b.without])
         new[n] = rng.choice(v) if v else reorder(new[n] or new['order'], rng)

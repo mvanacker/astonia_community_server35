@@ -25,11 +25,11 @@ enum { HP, END, MANA, ARMOR, WEAPON, OFFENSE, DEFENSE, SPEED, IMMUNITY, SHIELD, 
        DURATION, MEDITATE, REGEN, STEALTH, PERCEPT, RAGE, WHIRL, CHARGE, BANNER, FIGHT, SURROUND, NSTAT };
 // how a fighter plays; the order is engine.POLICY
 enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_DIST, P_RESERVE, P_FAST, P_SWING, P_HOLD, P_FROST, P_WHIRL, P_CHARGE, P_BANNER,
-       P_ORDER, P_COLDORDER, P_COLDDIST, P_DRINKHP, P_DRINKMANA, P_REFILL, P_RESTDIST, P_SHMANA, NPOL }; // see decide(); 0 is always the plain way
+       P_ORDER, P_COLDORDER, P_COLDDIST, P_DRINKHP, P_DRINKMANA, P_REFILL, P_RESTDIST, P_SHMANA, P_POOL, NPOL }; // see decide(); 0 is always the plain way
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
-       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, R_BALLBESIDE, R_PIERCE, R_SCALE, NRULE };
+       R_HP, R_HOLD, R_REGENWAIT, R_CLASS, R_FROSTAURA, R_STRIKE, R_BALLBESIDE, R_PIERCE, R_SCALE, R_ESCAPE, NRULE };
 
 typedef int32_t Fighter[ROWS][NSTAT];
 enum { IDLE, WALK, ATTACK, FIRE1, FIRE2, BALL1, BALL2, FLASHC, RING, FREEZEC, WARCRYC, SHIELDC, HEALC, FROST1, FROST2, WHIRLC, CHARGEC, BANNERC, DEAD };
@@ -282,10 +282,11 @@ static void shoot(Fight *g, int i, int ball, int frost) {
     }
 }
 
-// one chance a second to walk away from those who swing at you. escape.c char_can_flee
+// may he walk? Always; by 3.5's rules (R_ESCAPE) there is one chance a second to get away from those who swing at him (char_can_flee)
 static int can_flee(Fight *g, int i) {
     Char *c = &g->c[i];
     int per = 0, any = 0;
+    if (!g->r[R_ESCAPE]) return 1;
     for (int j = 0; j < g->n; j++) {
         if (!(c->engaged >> j & 1)) continue;
         if (g->c[j].act != ATTACK || g->c[j].target != i) c->engaged &= ~(1 << j);
@@ -528,7 +529,7 @@ static int act_now(Fight *g, int i, int what, int dist, int spare) {
         }
         return 0;
     case A_FIRE:
-        if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST]) {
+        if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST] + p[P_POOL] * 1000) {
             if (p[P_FIRE] && d >= 2) {
                 begin(g, c, FIRE1, 6, 250, 1);
                 c->mana -= r[R_FIRECOST];
@@ -545,7 +546,7 @@ static int act_now(Fight *g, int i, int what, int dist, int spare) {
         }
         return 0;
     case A_BALL:
-        if (f[FREEZE] && p[P_FROST] && r[R_CLASS] && c->fire_block <= now && spare >= FROST_COST * 1000 && d <= FROST_RANGE) {
+        if (f[FREEZE] && p[P_FROST] && r[R_CLASS] && c->fire_block <= now && spare >= (FROST_COST + p[P_POOL]) * 1000 && d <= FROST_RANGE) {
             begin(g, c, FROST1, 6, 250, 1);
             c->mana -= FROST_COST * 1000;
             c->ax = e->act == WALK ? e->tox : e->x, c->ay = e->act == WALK ? e->toy : e->y;
@@ -554,7 +555,7 @@ static int act_now(Fight *g, int i, int what, int dist, int spare) {
             return 1;
         }
         // ball 1: at him, which bursts on him. 2: past him, where it strikes longest
-        if (f[FLASH] && p[P_BALL] && (!beside || r[R_BALLBESIDE]) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+        if (f[FLASH] && p[P_BALL] && (!beside || r[R_BALLBESIDE]) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST] + p[P_POOL] * 1000) {
             int ex = e->act == WALK ? e->tox : e->x, ey = e->act == WALK ? e->toy : e->y;
             begin(g, c, BALL1, 6, 250, 1);
             c->mana -= r[R_FLASHCOST];
@@ -588,6 +589,7 @@ static int act_now(Fight *g, int i, int what, int dist, int spare) {
  * enemy is frozen. P_RESERVE: spells to attack with leave so many percent of a
  * full shield in mana. P_REFILL: when the mana doesn't do for a spell he casts
  * none to attack until he has so many percent again, and keeps P_RESTDIST - 1.
+ * P_POOL: mana kept back for Flash and Freeze, whatever he throws leaves it.
  * P_SHMANA: Magic Shield only with so many percent of a full one in mana.
  * P_DRINKHP, P_DRINKMANA: he drinks when so many percent of what a potion
  * gives are missing (60 and 80) */

@@ -19,7 +19,7 @@ ZONE = os.path.join(e.HERE, '..', '..', 'zones', '30', 'wr_spawner.map')
 GW = 31
 ROLES = ('front', 'guard', 'sniper', 'diver', 'back')
 GPOLICY = e.POLICY + ('role', 'version', 'target', 'rest', 'retreat', 'carry', 'early')
-"""role: ROLES, version: 0 or 1 of it, target: 0 nearest, 1 weakest, 2 whoever is at the pedestal, 3 healers
+"""role: ROLES, version: 0 or 1 of it, for a sniper 2 or 3: he stays and tanks who comes, target: 0 nearest, 1 weakest, 2 whoever is at the pedestal, 3 healers
 rest, retreat: percent of mana or hp at which he hides to rest, carry: how much he should be the one at the pedestal,
 early: goes there at once instead of when it is quiet. freeze, warcry and whirl: how many enemies it must reach."""
 T = 24

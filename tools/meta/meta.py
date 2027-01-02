@@ -99,15 +99,15 @@ class Match:
     """a against b, both playing their best (a small game of its own: policies)."""
 
     def __init__(self, a, b, rule, n=150, rounds=3):
-        pa = list(dict.fromkeys(a.policies[-3:] + [bld.usual(a)]))
-        pb = list(dict.fromkeys(b.policies[-3:] + [bld.usual(b)]))
+        pa = list(dict.fromkeys(a.policies[-3:] + [*bld.named(a).values(), bld.usual(a)]))
+        pb = list(dict.fromkeys(b.policies[-3:] + [*bld.named(b).values(), bld.usual(b)]))
         s = seed()
         m = [[e.fight(a.tab, x, b.tab, y, n, s, rule) for y in pb] for x in pa]
         self.first = m[-1][-1]  # as each would play without knowing the other
-        for _ in range(rounds):
+        for k in range(rounds):
             qa, qb = solve(m, 200)
-            new_a = best_play(a, b, [(w, y) for w, y in zip(qb, pb) if w > 0.05], pa[-2:], rule)
-            new_b = best_play(b, a, [(w, x) for w, x in zip(qa, pa) if w > 0.05], pb[-2:], rule)
+            new_a = best_play(a, b, [(w, y) for w, y in zip(qb, pb) if w > 0.05], pa[-2:] if k else pa, rule)
+            new_b = best_play(b, a, [(w, x) for w, x in zip(qa, pa) if w > 0.05], pb[-2:] if k else pb, rule)
             fresh = False
             if new_a not in pa:
                 pa.append(new_a)

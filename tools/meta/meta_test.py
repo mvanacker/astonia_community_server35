@@ -3,7 +3,6 @@ checked against the server's C code), hand-computed fights, and mirror fights.
 Usage: python tools/meta/meta_test.py   (under 20 s, needs a C compiler)"""
 
 import ctypes
-import ctypes
 import os
 import random
 import sys
@@ -68,13 +67,22 @@ x = e.fight(flat(fire=100, mana=60), e.policy(fire=1, dist=5), flat(hp=10, immun
 check('balls to kill', x['a']['fireballs'], k.fireballs_to_kill(dict(fire=100), dict(hp=10, immunity=100)), 0)
 check('seconds to kill', x['seconds'], (8 + 32 + 5) / 24, 0.15)
 
+# nobody is held by blows: who walks at the same speed as his enemy gets away from him, with 3.5's rule he doesn't
+runs, chases = flat(speed=100, endurance=0), flat(offense=150, weapon=500, speed=100, endurance=0)
+away = [e.fight(runs, e.policy(dist=9, swing=0, hold=0), chases, e.policy(hold=0), 100, 1, e.rules(**dict(long, limit=20 * 24, size=21, escape=x)), True)['b']['swings'] for x in (0, 1)]
+check('blows at one who walks away: fewer when nobody is held', away[0] < 0.5 * away[1], 1)
+
+# P_POOL: what he throws leaves mana for Flash and Freeze
+x = [e.fight(flat(fire=100, mana=60), e.policy(fire=1, dist=5, pool=p), flat(immunity=100), DUMMY, 20, 1, e.rules(**dict(long, near=5, far=5, limit=1200)), True)['a']['fireballs'] for p in (0, 12)]
+check('mana kept back: two Fireballs fewer', x[0] - x[1], 2, 0.6)
+
 # Freeze and Warcry cost what combat.py says: blows in 6 and 10 s
 for spell, slow in (('freeze', k.freeze_slow(100, 100)), ('warcry', k.warcry_slow(100, 100)[0])):
     one = e.rules(**dict(long, limit=6 * 24 if spell == 'freeze' else 10 * 24))
     me = flat(**{spell: 100}, mana=6, endurance=12)
     he = flat(immunity=100, offense=50, weapon=500, speed=60, endurance=0)
-    x = e.fight(me, e.policy(**{spell: 1}, dist=2, swing=0, hold=0), he, e.policy(), 100, 1, one, True)
-    y = e.fight(me, e.policy(dist=2, swing=0, hold=0), he, e.policy(), 100, 1, one, True)
+    x = e.fight(me, e.policy(**{spell: 1}, dist=0, swing=0, hold=0), he, e.policy(), 100, 1, one, True)
+    y = e.fight(me, e.policy(dist=0, swing=0, hold=0), he, e.policy(), 100, 1, one, True)
     lost = 1 - x['b']['swings'] / y['b']['swings']
     want = 1 - k.action_ticks(60, 'normal', 'attack') / k.action_ticks(60 + slow, 'normal', 'attack')
     check(f'{spell}: share of blows lost', lost, want, 0.09)
