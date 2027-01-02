@@ -35,7 +35,7 @@ services:
       AS35_DBPASS: astonia
       AS35_DBNAME: merc35
       AS35_CHATHOST: localhost
-      AS35_NO_SKILL_LIMIT: "0" # 1: skills to 120, items beyond +20, stones without complexity (docs/skill-limit.md)
+      AS35_NO_SKILL_LIMIT: "1" # 1: skills to 120, items beyond +20, stones without complexity (docs/skill-limit.md)
     ports:
       - "127.0.0.2:27584-27620:27584-27620"
     healthcheck:
