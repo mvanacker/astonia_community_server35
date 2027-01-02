@@ -105,7 +105,7 @@ elif PART == "on":
     check(limits[-1:] == [(0, 0)] and raised(1) == 121, "on: and beyond for who has his limit lifted (%r, %r)" % (limits, g.values.get(V_ATTACK)))
     if at_market():
         offers = market(4, 4).get("offers", [])
-        check(len(offers) == 1 and "Strength 100" in str(offers), "on: the stone at the market is a new one (%r)" % offers)
+        check(len(offers) == 1 and "Strength: 100" in str(offers), "on: the stone at the market is a new one (%r)" % offers)
         before = len([n for n in g.items if n >= 30])
         for o in offers: market(5, 7, "I", o["id"])
         taken = market(5, 8, "I", 0)
