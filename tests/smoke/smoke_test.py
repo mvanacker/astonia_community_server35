@@ -1920,8 +1920,13 @@ def party_missions():
             cn = (left() or [0])[0]
             gone = 0 if cn else gone + 1
             if cn:
-                for c in (a, b):  # he counts who strikes, and she needn't hit
-                    c.attack(cn)
+                b.attack(cn)
+                if len(left()) == 1:  # she must have struck before the last one falls, and he struck the others
+                    together()
+                    b.attack(cn)
+                    until(lambda: cn not in left() or any((c["x"], c["y"]) == (b.x, b.y) and c["action"] in (4, 5, 6) for c in b.characters()), 8)
+                    until(lambda: cn not in left(), 1)
+                a.attack(cn)
             for _ in range(10 if cn else 1):
                 together()
                 if until(lambda: cn and cn not in left(), 0.5):
