@@ -199,6 +199,13 @@ if ! "$out/lootrule_test"; then
 fi
 echo "PASS looting rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/usehint_test" tests/unit/usehint_test.c src/usehint.c
+if ! "$out/usehint_test"; then
+    echo "FAIL what using an item does"
+    exit 1
+fi
+echo "PASS what using an item does"
+
 if ! CC=$CC tests/unit/lootshare_test.sh; then
     echo "FAIL group loot"
     exit 1
