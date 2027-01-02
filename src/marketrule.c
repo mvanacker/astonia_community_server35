@@ -4,7 +4,6 @@
  * The market (Astonia 4), see marketrule.h and docs/marketplace.md.
  */
 
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -274,7 +273,7 @@ static void line(struct market_line *l, int *cnt, int type, const char *format, 
 
 int market_lines(struct market_line *l, const struct item *in) {
     int n, v, s, e, cnt = 0;
-    char a[20], b[20];
+    char a[20], b[20], strength[40];
 
     for (n = 0; n < MAXMOD; n++) {
         if (!(v = in->mod_value[n]) || (s = in->mod_index[n]) < 0 || s >= V_MAX) continue;
@@ -282,9 +281,7 @@ int market_lines(struct market_line *l, const struct item *in) {
             line(l, &cnt, 1, "%s %+.2f", skill[s].name, v / 20.0);
             continue;
         }
-        // worn gear gives less, silver and gold give more: as look_item() tells it
-        e = v;
-        if (in->complexity > 0 && s != V_LIGHT && s != V_SPEED && s != V_DEMON && s != V_COLD && s != V_OFFENSE && s != V_DEFENSE) e = (int)round(v * ((double)in->quality / item_full(in)));
+        e = item_effect(in, n); // worn gear gives less, silver and gold give more
         if (e != v) line(l, &cnt, 1, "%s %+d (base %+d)", skill[s].name, e, v);
         else line(l, &cnt, 1, "%s %+d", skill[s].name, v);
     }
@@ -331,12 +328,10 @@ int market_lines(struct market_line *l, const struct item *in) {
         line(l, &cnt, 3, "%d%% of its time is used up", all ? 100 * used / all : 0);
     }
     if (in->driver == IDR_TORCH && in->drdata[2]) line(l, &cnt, 3, "%d%% burnt", 100 * in->drdata[1] / in->drdata[2]);
-    if (in->complexity && nolimit_on) { // as look_item() has it, but for an orb that was good before: it has less complexity
-        if (in->driver != IDR_ENCHANTITEM && in->ID != IID_ALCHEMY_INGREDIENT) line(l, &cnt, 3, "Condition %.0f%%", min(120.0, 100.0 * in->quality / item_full(in)));
-        else {
-            line(l, &cnt, 1, "Strength %s", commas(a, sizeof(a), in->quality));
-            if (in->complexity != in->quality) line(l, &cnt, 3, "From before, complexity %s", commas(b, sizeof(b), in->complexity));
-        }
+    if (strength_text(strength, sizeof(strength), in)) { // as look_item() has it, but for an orb that was good before: it has less complexity
+        n = in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT;
+        line(l, &cnt, n ? 1 : 3, "%s", strength);
+        if (n && in->complexity != in->quality) line(l, &cnt, 3, "From before, complexity %s", commas(b, sizeof(b), in->complexity));
     } else if (in->complexity) {
         if (in->driver == IDR_ENCHANTITEM && in->quality == in->complexity) line(l, &cnt, 1, "Strength %s", commas(a, sizeof(a), in->quality));
         else line(l, &cnt, 3, "Magic strength %s of %s", commas(a, sizeof(a), in->quality), commas(b, sizeof(b), in->complexity));

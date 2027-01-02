@@ -867,7 +867,7 @@ static void metal_and_drops(void) {
 
 // Without the limit on skills: stones, orbs and items have a strength only
 static void strength_only(void) {
-    int cn, in, in2, orb;
+    int cn, in, in2, orb, worn;
 
     begin("stones and orbs without complexity");
     cn = player_at(30, 30);
@@ -893,6 +893,14 @@ static void strength_only(void) {
     told_cnt = 0;
     look_item(cn, it + in2, 30);
     check(was_told("Strength: 600") && !was_told("Complexity"), "what one sees");
+
+    worn = ring(cn, 10, 55000, 400000); // from before, when it got complexity on top
+    it[worn].quality = item_full(it + worn) * 9 / 10;
+    check(item_full(it + worn) < 400000 && item_effect(it + worn, 0) == 9, "the text of old gear says what it gives, not what its complexity hides");
+    it[worn].quality = item_full(it + worn) * 2;
+    check(item_effect(it + worn, 0) == 12, "and never more than 120%");
+    remove_item_char(worn);
+    free_item(worn);
 
     orb = pack(cn, "orb1000");
     it[orb].quality = 800;

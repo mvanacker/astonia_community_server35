@@ -738,31 +738,36 @@ int add_spell(int cn, int driver, int duration, char *name) {
     return in;
 }
 
+// 1234567 as 1,234,567, into the caller's buffer: for the thread that talks to the database too
+static char *big_to(char *to, int size, int val) {
+    if (val >= 1000000000) snprintf(to, size, "%d,%03d,%03d,%03d", val / 1000000000, (val % 1000000000) / 1000000, (val % 1000000) / 1000, (val % 1000));
+    else if (val >= 1000000) snprintf(to, size, "%d,%03d,%03d", val / 1000000, (val % 1000000) / 1000, (val % 1000));
+    else if (val >= 1000) snprintf(to, size, "%d,%03d", val / 1000, (val % 1000));
+    else snprintf(to, size, "%d", val);
+    return to;
+}
+
 char *bignumber(int val) {
     static char num[10][40];
     static int cur = 0;
 
     cur = (cur + 1) % 10;
-
-    if (val >= 1000000000) snprintf(num[cur], sizeof(num[cur]), "%d,%03d,%03d,%03d", val / 1000000000, (val % 1000000000) / 1000000, (val % 1000000) / 1000, (val % 1000));
-    else if (val >= 1000000) snprintf(num[cur], sizeof(num[cur]), "%d,%03d,%03d", val / 1000000, (val % 1000000) / 1000, (val % 1000));
-    else if (val >= 1000) snprintf(num[cur], sizeof(num[cur]), "%d,%03d", val / 1000, (val % 1000));
-    else snprintf(num[cur], sizeof(num[cur]), "%d", val);
-
-    return num[cur];
+    return big_to(num[cur], sizeof(num[cur]), val);
 }
 
-// What modifier n of the item really gives: less if its magic is worn out
+// What modifier n of the item really gives: less if its magic is worn out. As update_char() (create.c) counts it
 int item_effect(const struct item *in, int n) {
     int v = in->mod_value[n], s = in->mod_index[n];
 
-    if (in->complexity < 1 || s == V_ARMOR || s == V_WEAPON || s == V_LIGHT || s == V_SPEED || s == V_DEMON || s == V_COLD) return v;
-    return (int)round(v * ((double)in->quality / in->complexity));
+    if (in->complexity < 1 || s == V_ARMOR || s == V_WEAPON || s == V_LIGHT || s == V_SPEED || s == V_DEMON || s == V_COLD || s == V_OFFENSE || s == V_DEFENSE) return v;
+    return (int)round(v * min(1.2, (double)in->quality / item_full(in)));
 }
 
 int strength_text(char *to, int size, const struct item *in) {
+    char num[40];
+
     if (!in->complexity || !nolimit_on) return 0;
-    if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) snprintf(to, size, "Strength: %s", bignumber(in->quality));
+    if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) snprintf(to, size, "Strength: %s", big_to(num, sizeof(num), in->quality));
     else snprintf(to, size, "Condition: %.0f%%", min(120.0, 100.0 * in->quality / item_full(in)));
     return 1;
 }

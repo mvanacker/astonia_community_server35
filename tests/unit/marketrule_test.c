@@ -18,6 +18,13 @@
 struct skill skill[V_MAX] = {[V_HP] = {"Hitpoints"}, [V_WIS] = {"Wisdom"}, [V_ARMOR] = {"Armor"}, [V_ATTACK] = {"Attack"}, [V_PARRY] = {"Parry"}};
 
 int item_full(const struct item *in) { return nolimit_on ? 1000 : in->complexity; } // economy_test.c has the real one
+int item_effect(const struct item *in, int n) { return in->complexity ? in->mod_value[n] * in->quality / item_full(in) : in->mod_value[n]; }
+int strength_text(char *to, int size, const struct item *in) { // tradeplay_test.c has the real one
+    if (!in->complexity || !nolimit_on) return 0;
+    if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) snprintf(to, size, "Strength: %d", in->quality);
+    else snprintf(to, size, "Condition: %d%%", 100 * in->quality / item_full(in));
+    return 1;
+}
 
 static int failures = 0, checks = 0;
 
@@ -218,21 +225,21 @@ static void strength(void) {
     b = a;
     strength_convert(&b);
     expect("twice changes nothing", memcmp(&a, &b, sizeof(a)), 0);
-    expect("a stone shows its strength", has_line(&a, 1, "Strength 100"), 1);
+    expect("a stone shows its strength", has_line(&a, 1, "Strength: 100"), 1);
     b.quality = b.complexity = 101;
     expect("a stronger one isn't like it", same(&a, &b), 0);
 
     a = thing("Orb", IDR_ENCHANTITEM);
     a.quality = 800, a.complexity = 1200;
     strength_convert(&a);
-    expect("an orb shows its strength", has_line(&a, 1, "Strength 1,200"), 1);
+    expect("an orb shows its strength", has_line(&a, 1, "Strength: 1200"), 1);
     a.complexity = 900;
     expect("and what is different in an old one", has_line(&a, 3, "From before, complexity 900"), 1);
 
     a = thing("Ring", 0);
     a.flags |= IF_WEAR | IF_WNLRING;
     a.mod_index[0] = V_WIS, a.mod_value[0] = 10, a.quality = 900, a.complexity = 4000;
-    expect("gear shows its condition", has_line(&a, 3, "Condition 90%"), 1);
+    expect("gear shows its condition", has_line(&a, 3, "Condition: 90%"), 1);
     expect("and what it gives", has_line(&a, 1, "Wisdom +9 (base +10)"), 1);
     b = a;
     b.flags |= IF_NEWWORTH;
