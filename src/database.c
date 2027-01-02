@@ -55,6 +55,7 @@
 #include "exchange.h"
 #include "telemetry.h"
 #include "starter.h"
+#include "demonkind.h"
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
@@ -303,6 +304,15 @@ int init_database(void) {
         return 0;
     }
     xlog("sweep_database: removed %lld depots", mysql_affected_rows(&mysql));
+
+    // Hell came after the databases that are in use: without its row nobody could be sent there
+    if (areaID == HELL_AREA) {
+        snprintf(buf, sizeof(buf), "insert ignore into area (ID,mirror,name) select %d,%d,if(%d=1,'Hell Pents','Hell Pents %d') from dual where not exists (select 1 from area where ID=%d and mirror=%d)", areaID, areaM, areaM, areaM, areaID, areaM);
+        if (mysql_query(&mysql, buf)) {
+            elog("Could not add Hell to the areas: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+            return 0;
+        }
+    }
 
     snprintf(buf, sizeof(buf), "update area set players=0 where ID=%d and mirror=%d", areaID, areaM);
     if (mysql_query(&mysql, buf)) {

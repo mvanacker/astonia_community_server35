@@ -1,0 +1,505 @@
+# One per section, behind a door that opens for 30 seconds after a solve. Big ones with more health: pents.c penter_kind()
+
+penter_boss99:        # lvl 104
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=111
+V_ENDURANCE=10
+V_MANA=111
+
+V_WIS=117
+V_INT=117
+V_AGI=117
+V_STR=117
+
+V_HAND=127
+
+# fighting skills
+V_ATTACK=127
+V_PARRY=127
+V_TACTICS=117
+V_SPEEDSKILL=117
+
+# misc skills
+V_PERCEPT=117
+
+# spells: fire and ice
+V_FREEZE=127
+V_FLASH=127
+V_FIRE=127
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=127
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_104
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=404
+;
+
+penter_boss101:        # lvl 106
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=113
+V_ENDURANCE=10
+V_MANA=113
+
+V_WIS=119
+V_INT=119
+V_AGI=119
+V_STR=119
+
+V_HAND=129
+
+# fighting skills
+V_ATTACK=129
+V_PARRY=129
+V_TACTICS=119
+V_SPEEDSKILL=119
+
+# misc skills
+V_PERCEPT=119
+
+# spells: fire and ice
+V_FREEZE=129
+V_FLASH=129
+V_FIRE=129
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=129
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_106
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=405
+;
+
+penter_boss103:        # lvl 108
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=115
+V_ENDURANCE=10
+V_MANA=115
+
+V_WIS=121
+V_INT=121
+V_AGI=121
+V_STR=121
+
+V_HAND=131
+
+# fighting skills
+V_ATTACK=131
+V_PARRY=131
+V_TACTICS=121
+V_SPEEDSKILL=121
+
+# misc skills
+V_PERCEPT=121
+
+# spells: fire and ice
+V_FREEZE=131
+V_FLASH=131
+V_FIRE=131
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=131
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_108
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=406
+;
+
+penter_boss105:        # lvl 110
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=118
+V_ENDURANCE=10
+V_MANA=118
+
+V_WIS=124
+V_INT=124
+V_AGI=124
+V_STR=124
+
+V_HAND=134
+
+# fighting skills
+V_ATTACK=134
+V_PARRY=134
+V_TACTICS=124
+V_SPEEDSKILL=124
+
+# misc skills
+V_PERCEPT=124
+
+# spells: fire and ice
+V_FREEZE=134
+V_FLASH=134
+V_FIRE=134
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=134
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_110
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=407
+;
+
+penter_boss107:        # lvl 112
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=120
+V_ENDURANCE=10
+V_MANA=120
+
+V_WIS=126
+V_INT=126
+V_AGI=126
+V_STR=126
+
+V_HAND=136
+
+# fighting skills
+V_ATTACK=136
+V_PARRY=136
+V_TACTICS=126
+V_SPEEDSKILL=126
+
+# misc skills
+V_PERCEPT=126
+
+# spells: fire and ice
+V_FREEZE=136
+V_FLASH=136
+V_FIRE=136
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=136
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_112
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=408
+;
+
+penter_boss109:        # lvl 114
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=122
+V_ENDURANCE=10
+V_MANA=122
+
+V_WIS=128
+V_INT=128
+V_AGI=128
+V_STR=128
+
+V_HAND=138
+
+# fighting skills
+V_ATTACK=138
+V_PARRY=138
+V_TACTICS=128
+V_SPEEDSKILL=128
+
+# misc skills
+V_PERCEPT=128
+
+# spells: fire and ice
+V_FREEZE=138
+V_FLASH=138
+V_FIRE=138
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=138
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_114
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=409
+;
+
+penter_boss111:        # lvl 116
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=125
+V_ENDURANCE=10
+V_MANA=125
+
+V_WIS=131
+V_INT=131
+V_AGI=131
+V_STR=131
+
+V_HAND=141
+
+# fighting skills
+V_ATTACK=141
+V_PARRY=141
+V_TACTICS=131
+V_SPEEDSKILL=131
+
+# misc skills
+V_PERCEPT=131
+
+# spells: fire and ice
+V_FREEZE=141
+V_FLASH=141
+V_FIRE=141
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=141
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_116
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=410
+;
+
+penter_boss113:        # lvl 118
+name="Hell Demon"
+description="Eeek! A Demon!"
+sprite=361
+sound=1
+flag=CF_INFRARED
+flag=CF_DEMON
+flag=CF_RESPAWN
+
+V_HP=127
+V_ENDURANCE=10
+V_MANA=127
+
+V_WIS=133
+V_INT=133
+V_AGI=133
+V_STR=133
+
+V_HAND=143
+
+# fighting skills
+V_ATTACK=143
+V_PARRY=143
+V_TACTICS=133
+V_SPEEDSKILL=133
+
+# misc skills
+V_PERCEPT=133
+
+# spells: fire and ice
+V_FREEZE=143
+V_FLASH=143
+V_FIRE=143
+V_HEAL=40
+
+V_REGENERATE=40
+V_MEDITATE=40
+V_IMMUNITY=143
+
+balanced=1
+respawn=600
+
+special_prob=40
+special_strength=20
+
+spell=weapon_spell_med
+spell=armor_spell_med
+spell=hell_strength_118
+
+# always a stone, see docs/hell.md
+rprob=9999
+ritem=alc_stone4
+
+# new professions, drops nowhere else
+rprob=1
+ritem=forgetfulness_potion
+
+driver=64
+arg="aggressive=1;helper=0;scavenger=10;startdist=20;chardist=0;stopdist=40;healer=1;"
+group=3
+class=411
+;

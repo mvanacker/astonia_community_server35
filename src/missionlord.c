@@ -56,7 +56,7 @@
 #define LORD_LOST (TICKS * 8) // out of sight or reach this long: he appears beside the player again
 #define LORD_BORED (TICKS * 180) // so long without a blow from anybody: he leaves
 #define LORD_GROUP 11 // his own: the demons around neither help him nor mind him
-#define PENTER_LEVEL 5 // template penter<n> is a demon of level n + 5, zones/4, 7 and 9
+#define PENTER_LEVEL 5 // template penter<n> is a demon of level n + 5, zones/4, 7, 9 and 27
 
 // Saved with the player (DRD_LORD_PPD): changing it needs a migration, see save.h.
 struct lord_ppd {
@@ -96,6 +96,8 @@ static int element(void) {
         return LORD_FIRE;
     case 9:
         return LORD_ICE;
+    case HELL_AREA:
+        return LORD_HELL;
     default:
         return LORD_EARTH;
     }
@@ -142,7 +144,7 @@ static int appear(int cn, int co) {
 }
 
 static void come(int cn, int ID, int unused1, int unused2, int unused3) {
-    static const char *names[] = {"Earth Demon Lord", "Fire Demon Lord", "Ice Demon Lord"};
+    static const char *names[] = {"Earth Demon Lord", "Fire Demon Lord", "Ice Demon Lord", "Hell Demon Lord"};
     struct lord_ppd *ppd;
     struct lordout *lo;
     struct lord_data *dat;
@@ -454,7 +456,7 @@ static int hunted(int cn, int victim) {
 }
 
 static void add_stones(int cn, int cnt) {
-    static char *stone[] = {"alc_stone1", "alc_stone2", "alc_stone3"};
+    static char *stone[] = {"alc_stone1", "alc_stone2", "alc_stone3", "alc_stone4"};
     int in, n;
 
     for (n = 30; n < INVENTORYSIZE && cnt; n++) {

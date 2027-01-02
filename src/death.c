@@ -150,6 +150,7 @@ static void give_first_kill(int cn, int co) {
                (ch[co].class >= 237 && ch[co].class <= 244) || // mine, zombie
                (ch[co].class >= 336 && ch[co].class <= 365) || // bones, skelly, zombie, wizard
                (ch[co].class >= 500 && ch[co].class <= 600) || // random dungeon dark skellies
+               (ch[co].class >= 701 && ch[co].class <= 850) || // and above level 100
                (ch[co].class >= 388 && ch[co].class <= 403)) { // hell pents demons
         log_char(cn, LOG_SYSTEM, 0, "You just killed your first level %d %s. Congratulations!", ch[co].level, ch[co].name);
     } else if ((ch[co].class >= 258 && ch[co].class <= 305) || (ch[co].class >= 404 && ch[co].class <= 411)) {

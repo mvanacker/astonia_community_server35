@@ -1,4 +1,4 @@
-"""Where the pentagrams are: positions and walking distances, read from zones/4, 7 and 9."""
+"""Where the pentagrams are: positions and walking distances, read from zones/4, 7, 9 and 27."""
 
 import os
 import re
@@ -6,7 +6,7 @@ from collections import deque
 from functools import lru_cache
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-AREAS = {4: 'pents', 7: 'fire_pents', 9: 'ice_pents'}
+AREAS = {4: 'pents', 7: 'fire_pents', 9: 'ice_pents', 27: 'hell_pents'}
 SIZE = 256
 FAR = 999
 
