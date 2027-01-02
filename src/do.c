@@ -35,7 +35,6 @@
 #include "clan.h"
 #include "party.h"
 #include "classfight.h"
-#include "escape.h"
 #include "exchange.h"
 #include "bond.h"
 
@@ -77,11 +76,6 @@ int do_walk(int cn, int dir) {
 
     if (!dx2offset(dir, &dx, &dy, &diag)) {
         error = ERR_ILLEGAL_DIR;
-        return 0;
-    }
-
-    if (!char_can_flee(cn)) {
-        error = ERR_CANNOT_ESCAPE;
         return 0;
     }
 
@@ -433,8 +427,6 @@ int do_attack(int cn, int dir, int co) {
     if (ch[cn].speed_mode == SM_FAST) ch[cn].endurance -= end_cost(cn) * 2;
 
     ch[cn].dir = dir;
-
-    add_enemy(co, cn);
 
     return 1;
 }

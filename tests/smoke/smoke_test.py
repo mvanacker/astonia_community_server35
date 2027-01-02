@@ -3425,7 +3425,7 @@ def open_borders():
             (17, (5, 124), (1, 123, 1, 125), 1, (1, 124), 19, (253, 251, 253, 253), 2, (252, 128)),
             (17, (94, 133), (83, 139, 103, 139), 4, (92, 139), 16, (110, 1, 130, 1), 3, (27, -138)),
             (10, (222, 70), (218, 63, 218, 69), 1, (218, 66), 11, (240, 236, 240, 242), 2, (22, 173))):
-        if here == 10:  # an ice demon there may hold him beside the border for as long as he likes ("You cannot escape!")
+        if here == 10:  # an ice demon there may freeze him beside the border and stand in his way
             g.say("/invisible")
             g.pump(0.6)
             check(any("Invisible is on" in t for t in g.text[-5:]), "no ice demon sees him (got %r)" % g.text[-3:])
