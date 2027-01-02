@@ -35,7 +35,8 @@ The daemon at the family vault still wants Elias' hat, belt, boots and now his e
 |---|---|
 | worn, backpack, cursor, character's depot, destroyed items | save version 5 (`migrate_4_to_5()` in `src/save.c`), once, at login |
 | account depot | whenever it is loaded, it has no version |
-| bodies kept by the grave keeper, what the trader held | on delivery |
+| bodies kept by the grave keeper | on delivery |
+| the market: offers, and what waits to be picked up | whenever an item is read |
 | clan armory | whenever an item is read: list, loan, return |
 
 An old Leopard Cloak loses only the flag that says it can be worn. Whoever has it on finds it on the cursor or in the backpack after the login; with no room it stays where it is until he takes it off.

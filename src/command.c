@@ -13,6 +13,7 @@
 #include "recovery.h"
 #include "gearsmith.h"
 #include "armory.h"
+#include "market.h"
 #include "talk.h"
 #include "log.h"
 #include "tool.h"
@@ -963,6 +964,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/lastseen <player> - last time player logged into the game");
     log_char(cn, LOG_SYSTEM, 0, "/leave <nr> - leaves chat channel <nr>");
     log_char(cn, LOG_SYSTEM, 0, "/logout - logout when on blue square");
+    log_char(cn, LOG_SYSTEM, 0, "/market - what waits for you at the market");
     log_char(cn, LOG_SYSTEM, 0, "/maxlag <seconds> - set delay for lag control");
     log_char(cn, LOG_SYSTEM, 0, "/murmur <text> - like say, but only within close range");
     log_char(cn, LOG_SYSTEM, 0, "/notells - do not receive any tells (toggle)");
@@ -2316,6 +2318,11 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
     if ((len = cmdcmp(ptr, "armory", 4))) {
         armory_command(cn, ptr + len);
+        return 1;
+    }
+
+    if ((len = cmdcmp(ptr, "market", 4))) {
+        market_command(cn);
         return 1;
     }
 

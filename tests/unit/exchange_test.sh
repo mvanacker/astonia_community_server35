@@ -32,6 +32,7 @@ if [ "${1:-}" = bench ]; then # what an hour of saves costs with so many players
 fi
 cd "$out"
 if ! ./exchange_test > result.txt 2>&1; then
+    [ -z "${KEEP:-}" ] || cp result.txt "$KEEP"
     grep -E '^(FAIL|exchange:)|no room|runtime error|egmentation' result.txt | head -40 || tail -20 result.txt
     exit 1
 fi

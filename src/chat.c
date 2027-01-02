@@ -26,6 +26,7 @@
 #include "club.h"
 #include "party.h"
 #include "armory.h"
+#include "market.h"
 #include "config.h"
 
 int remove_item_from_body_bg(int cnID, int IID);
@@ -259,6 +260,8 @@ static void rec_chat(unsigned short channel, char *text) {
         party_chat(channel, text);
     } else if (channel == ARMORY_CHAT_CHANGED) {
         armory_chat(text);
+    } else if (channel == MARKET_CHAT_SOLD) {
+        market_chat(text);
     }
 }
 

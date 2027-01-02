@@ -23,6 +23,7 @@
 #include "preconnect.h"
 #include "party.h"
 #include "armory.h"
+#include "market.h"
 #include "create.h"
 #include "los.h"
 #include "path.h"
@@ -432,6 +433,7 @@ int main(int argc, char *args[]) {
         preconnect_tick(); // Astonia 4: exit hints and viewers
         party_tick(); // Astonia 4: parties
         armory_tick(); // Astonia 4: clan armories
+        market_tick(); // Astonia 4: the market
         // logins first (an area change is a login): take in new connections
         // and a character the database thread loaded since the last tick,
         // so read_login() below can finish them this tick instead of the next

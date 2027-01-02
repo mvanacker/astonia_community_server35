@@ -43,6 +43,7 @@
 #include "respec.h"
 #include "dialogue.h"
 #include "exchange.h"
+#include "market.h"
 
 // char_dist(): a straight tile counts 2, a diagonal one 3
 #define OPEN_DIST 10 // 5 straight tiles, most NPCs don't talk to anyone further away
@@ -617,7 +618,7 @@ static void open_window(int nr, int npc) {
     if (npc < 1 || npc >= MAXCHARS || !ch[npc].flags || (ch[npc].flags & CF_PLAYER)) reason = DLG_CLOSE_NOTHING;
     else if ((ch[npc].flags | ch[cn].flags) & CF_DEAD) reason = DLG_CLOSE_GONE;
     else if (!char_see_char(cn, npc) || !char_see_char(npc, cn)) reason = DLG_CLOSE_SIGHT;
-    else if (!ch[npc].store && !dlg_state(cn, dlg_topic(cn, npc)) && !dlg_opener(ch[npc].driver)) reason = DLG_CLOSE_NOTHING;
+    else if (!ch[npc].store && ch[npc].driver != CDR_MARKET && !dlg_state(cn, dlg_topic(cn, npc)) && !dlg_opener(ch[npc].driver)) reason = DLG_CLOSE_NOTHING;
     else if (char_dist(cn, npc) > OPEN_DIST) reason = DLG_CLOSE_AWAY;
 
     if (reason) {
@@ -626,7 +627,7 @@ static void open_window(int nr, int npc) {
     }
 
     s->npc_serial = ch[npc].serial;
-    if (ch[npc].store) {
+    if (ch[npc].store || ch[npc].driver == CDR_MARKET) {
         s->trade = 1;
         s->since = ticker;
         return;
@@ -747,7 +748,8 @@ void dialogue_tick(int nr) {
     if (s->trade) {
         // a walking customer is sent away by check_merchant()
         if (ch[s->cn].action == AC_IDLE) {
-            ch[s->cn].merchant = s->npc;
+            if (ch[s->npc].driver == CDR_MARKET) market_open(s->cn, s->npc);
+            else ch[s->cn].merchant = s->npc;
             close_session(nr, DLG_CLOSE_TRADE);
         } else if (ticker - s->since > BUSY_WAIT) close_session(nr, DLG_CLOSE_BUSY);
         return;

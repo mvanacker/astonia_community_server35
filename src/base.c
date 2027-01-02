@@ -49,6 +49,7 @@
 #include "classfight.h"
 #include "econ.h"
 #include "exchange.h"
+#include "market.h"
 #include "hardcore.h"
 #include "macro.h"
 #include "demonkind.h"
@@ -2838,471 +2839,61 @@ void infinite_chest(int in, int cn) {
     log_char(cn, LOG_SYSTEM, 0, "You got a %s.", it[in2].name);
 }
 
-struct trader_data {
-    int state;
-
-    int c1ID, c2ID;
-
-    int c1itm[10], c1cnt;
-    int c2itm[10], c2cnt;
-    int c1token, c2token;
-    char c1name[40], c2name[40];
-
-    int c1ok, c2ok;
-
-    int timeout;
-
-    int memcleartimer;
-
-    int s1ID, s2ID;
-
-    int deal1, deal2; // what I hold for each, saved with him (exchange.h)
+// The market (market.c) has a keeper in every town: a click on him, or the word, opens it
+struct keeper_data {
+    int clear; // ticker when he forgets whom he greeted
+    int cleaned;
 };
 
-int find_char_byname(char *name) {
-    int co;
-
-    for (co = getfirst_char(); co; co = getnext_char(co)) {
-        if (!(ch[co].flags & CF_PLAYER)) continue;
-        if (!strcasecmp(name, ch[co].name)) break;
-    }
-    return co;
-}
-
-int find_char_byID(int ID) {
-    int co;
-
-    for (co = getfirst_char(); co; co = getnext_char(co)) {
-        if (ch[co].ID == ID) break;
-    }
-    return co;
-}
-
-// hack to determine if char is in gatekeeper room in aston
-int is_gk_room(int cn) {
-    if (areaID != 3) return 0;
-    if (ch[cn].x >= 178 && ch[cn].y >= 196 && ch[cn].x <= 210 && ch[cn].y <= 228) return 1;
-
-    return 0;
-}
-
-// Give c2 what one side gave, 0: he has left. Returns with what doesn't reach him.
-static void hand_out(int deal, int c2, int *itm, int *cnt) {
-    int in, n = 0;
-
-    while (n < *cnt) {
-        in = itm[n];
-        it[in].flags &= ~IF_VOID;
-        if (!c2 || is_gk_room(c2) || !give_char_item(c2, in)) {
-            n++;
-            continue;
-        }
-        dlog(c2, in, "was given from trader");
-        memmove(itm + n, itm + n + 1, sizeof(int) * (--*cnt - n));
-        exchange_take(deal, c2, itm, *cnt);
-    }
-}
-
-// the grave keeper has them
-static void clear_up(int *deal, int *itm, int *cnt, char *name) {
-    int n;
-
-    for (n = 0; n < *cnt; n++) {
-        dlog(0, itm[n], "%s: %s", name, *deal ? "trader left item to the grave keeper" : "lost item in trade");
-        destroy_item(itm[n]);
-        itm[n] = 0;
-    }
-    *deal = *cnt = 0;
-}
-
-void return_items(struct trader_data *dat, int switched) {
-    int c2, to[2] = {0, 0}, tokens = dat->c1token || dat->c2token;
-    struct depot_ppd *ppd;
-
-    if (switched) c2 = find_char_byID(dat->c2ID);
-    else c2 = find_char_byID(dat->c1ID);
-
-    if (c2) to[0] = c2;
-    hand_out(dat->deal1, c2, dat->c1itm, &dat->c1cnt);
-
-    if (dat->c1token) {
-        if (c2 && (ppd = set_data(c2, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) && ppd->loaded) {
-            // TODO: figure out what happens to tokens. Not going to auto-load depot here since I expect them to be removed anyway.
-            ppd->payment_tokens += dat->c1token;
-
-            if (switched) {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c1token, dat->c2name, dat->c1name, ppd->payment_tokens);
-                add_note(dat->s1ID, NOTE_INFO, "%s gave %d token(s) to %s (sID=%d)", dat->c1name, dat->c1token, dat->c2name, dat->s2ID);
-                add_note(dat->s2ID, NOTE_INFO, "%s received %d token(s) from %s (sID=%d)", dat->c2name, dat->c1token, dat->c1name, dat->s1ID);
-                add_note(dat->s1ID, NOTE_NOTE, "%s gave %d payment token(s) to %s", dat->c1name, dat->c1token, dat->c2name);
-                add_note(dat->s2ID, NOTE_NOTE, "%s received %d payment token(s) from %s", dat->c2name, dat->c1token, dat->c1name);
-            } else {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c1token, dat->c1name, dat->c2name, ppd->payment_tokens);
-            }
-
-            ppd->changes++;
-        } else {
-            if (switched) elog("%s: lost %d payment tokens in trade", dat->c2name, dat->c1token);
-            else elog("%s: lost %d payment tokens in trade", dat->c1name, dat->c1token);
-        }
-        dat->c1token = 0;
-    }
-
-    if (switched) c2 = find_char_byID(dat->c1ID);
-    else c2 = find_char_byID(dat->c2ID);
-
-    if (c2) to[1] = c2;
-    hand_out(dat->deal2, c2, dat->c2itm, &dat->c2cnt);
-
-    if (dat->c2token) {
-        if (c2 && (ppd = set_data(c2, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) && ppd->loaded) {
-            ppd->payment_tokens += dat->c2token;
-
-            if (switched) {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c2token, dat->c1name, dat->c2name, ppd->payment_tokens);
-                add_note(dat->s2ID, NOTE_INFO, "%s gave %d token(s) to %s (sID=%d)", dat->c2name, dat->c2token, dat->c1name, dat->s1ID);
-                add_note(dat->s1ID, NOTE_INFO, "%s received %d token(s) from %s (sID=%d)", dat->c1name, dat->c2token, dat->c2name, dat->s2ID);
-                add_note(dat->s2ID, NOTE_NOTE, "%s gave %d payment token(s) to %s", dat->c2name, dat->c2token, dat->c1name);
-                add_note(dat->s1ID, NOTE_NOTE, "%s received %d payment token(s) from %s", dat->c1name, dat->c2token, dat->c2name);
-            } else {
-                xlog("trader gave %d payment tokens to %s from trade with %s for a total of %d", dat->c2token, dat->c2name, dat->c1name, ppd->payment_tokens);
-            }
-
-            ppd->changes++;
-        } else {
-            if (switched) elog("%s: lost %d payment tokens in trade", dat->c1name, dat->c2token);
-            else elog("%s: lost %d payment tokens in trade", dat->c2name, dat->c2token);
-        }
-        dat->c2token = 0;
-    }
-
-    // both sides of the deal in one save
-    if (switched) exchange(to[0], to[1]);
-    exchange_end(dat->deal1, switched ? dat->c2ID : dat->c1ID, dat->deal2, switched ? dat->c1ID : dat->c2ID);
-    if (tokens && to[0]) save_char(to[0], 0);
-    if (tokens && to[1]) save_char(to[1], 0);
-    clear_up(&dat->deal1, dat->c1itm, &dat->c1cnt, switched ? dat->c2name : dat->c1name);
-    clear_up(&dat->deal2, dat->c2itm, &dat->c2cnt, switched ? dat->c1name : dat->c2name);
-}
-
-void trader_driver(int cn, int ret, int lastact) {
-    struct trader_data *dat;
-    int co, c2, n, talkdir = 0;
-    char *ptr, *text, name[40];
+static void market_keeper(int cn) {
+    struct keeper_data *dat = set_data(cn, DRD_MARKETKEEPER, sizeof(struct keeper_data));
     struct msg *msg, *next;
-    struct depot_ppd *ppd;
+    int co, dir = 0;
 
-    dat = set_data(cn, DRD_TRADERDRIVER, sizeof(struct trader_data));
-    if (!dat) return; // oops...
+    if (!dat) return;
+    if (!dat->cleaned) {
+        dat->cleaned = 1;
+        db_market("D0 0 0 0", NULL);
+    }
 
-    // loop through our messages
     for (msg = ch[cn].msg; msg; msg = next) {
         next = msg->next;
 
-        // did we see someone?
         if (msg->type == NT_CHAR) {
-
             co = msg->dat1;
-
-            // dont talk to someone we cant see, and dont talk to ourself
-            if (!char_see_char(cn, co) || cn == co) {
-                remove_message(cn, msg);
-                continue;
+            if (co != cn && (ch[co].flags & CF_PLAYER) && char_dist(cn, co) <= 10 && char_see_char(cn, co) && !mem_check_driver(cn, co, 7)) {
+                quiet_say(cn, "Hello %s! This is the \260c4market\260c0 of the whole world: buy what others offer, sell what thou hast, and pick up what thou hast earned.", ch[co].name);
+                dir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+                mem_add_driver(cn, co, 7);
             }
-
-            // dont talk to someone far away
-            if (char_dist(cn, co) > 10) {
-                remove_message(cn, msg);
-                continue;
-            }
-
-            // dont talk to the same person twice
-            if (mem_check_driver(cn, co, 7)) {
-                remove_message(cn, msg);
-                continue;
-            }
-
-            quiet_say(cn, "Hello %s! I will work as middleman in any deal you might wish to make with another player. With my \260c4help\260c0, no one will cheat you. ", ch[co].name);
-            talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-            mem_add_driver(cn, co, 7);
         }
 
-        // talk back
         if (msg->type == NT_TEXT) {
             co = msg->dat3;
-
-            if (!(ch[co].flags & CF_PLAYER)) {
-                remove_message(cn, msg);
-                continue;
-            }
-
-            if (analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, msg->dat3)) talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-
-            text = (char *)(msg->dat2);
-
-            // skip past the usual Ishtar says: "
-            while (isalpha(*text)) text++;
-            while (isspace(*text)) text++;
-            while (isalpha(*text)) text++;
-            if (*text == ':') text++;
-            while (isspace(*text)) text++;
-            if (*text == '"') text++;
-
-            if ((ptr = strstr(text, "trade with"))) {
-                if (dat->state != 0) {
-                    quiet_say(cn, "Sorry, I am busy.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                ptr += 10;
-                while (isspace(*ptr)) ptr++;
-
-                for (n = 0; n < 39 && isalpha(*ptr); n++) name[n] = *ptr++;
-                name[n] = 0;
-                if (!(c2 = find_char_byname(name))) {
-                    quiet_say(cn, "Sorry, %s does not seem to be around.", name);
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (cnt_free_inv(co) < 10) {
-                    quiet_say(cn, "Sorry, your inventory is too filled to trade, %s.", ch[co].name);
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (cnt_free_inv(c2) < 10) {
-                    quiet_say(cn, "Sorry, %s's inventory is too filled to trade, %s.", ch[c2].name, ch[co].name);
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                dat->state = 1;
-                dat->c1ID = ch[co].ID;
-                dat->s1ID = ch[co].sID;
-                dat->c2ID = ch[c2].ID;
-                dat->s2ID = ch[c2].sID;
-                strcpy(dat->c1name, ch[co].name);
-                strcpy(dat->c2name, ch[c2].name);
-                dat->timeout = ticker + TICKS * 60 * 3;
-                quiet_say(cn, "I will handle a trade between %s and %s. You have three minutes to complete it. When you are satisfied with the deal, say \260c4accept trade\260c0. If you wish to stop the deal, say \260c4stop trade\260c0. You can check the deal with \260c4show trade\260c0. Just give me the items you want to trade, or say \260c4give token\260c0 to trade a payment token.", ch[co].name, ch[c2].name);
-                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-            }
-
-            if (strstr(text, "stop trade")) {
-                if (dat->state != 1 && dat->state != 2) {
-                    quiet_say(cn, "Sorry, not possible right now.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (ch[co].ID != dat->c1ID && ch[co].ID != dat->c2ID) {
-                    quiet_say(cn, "Sorry, I am not trading on your behalf at the moment.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-
-                return_items(dat, 0);
-
-                quiet_say(cn, "The trade is cancelled.");
-                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                dat->state = 0;
-                dat->c1ok = 0;
-                dat->c2ok = 0;
-            }
-            if (!strcmp(text, "accept trade\"")) {
-                if (dat->state != 1 && dat->state != 2) {
-                    quiet_say(cn, "Sorry, not possible right now.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (ch[co].ID != dat->c1ID && ch[co].ID != dat->c2ID) {
-                    quiet_say(cn, "Sorry, I am not trading at your behalf at the moment.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (ch[co].ID == dat->c1ID) dat->c1ok = 1;
-                if (ch[co].ID == dat->c2ID) dat->c2ok = 1;
-                if (dat->c1ok && dat->c2ok) {
-                    return_items(dat, 1);
-                    quiet_say(cn, "Deal.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    dat->state = 0;
-                    dat->c1ok = 0;
-                    dat->c2ok = 0;
-                } else {
-                    quiet_say(cn, "%s is satisfied with the deal.", ch[co].name);
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    dat->state = 2;
-                }
-            } else if (strstr(text, "accept trade")) {
-                say(cn, "You have to say \"accept trade\" by itself, not as part of a longer sentence to make it work. Like this:");
-                say(cn, "accept trade");
-                say(cn, "No leading or trailing spaces, either.");
-            }
-            if (strstr(text, "show trade")) {
-                if (dat->state != 1 && dat->state != 2) {
-                    quiet_say(cn, "Sorry, not possible right now.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (ch[co].ID != dat->c1ID && ch[co].ID != dat->c2ID) {
-                    quiet_say(cn, "Sorry, I am not trading at your behalf at the moment.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-
-                log_char(co, LOG_SYSTEM, 0, "\260c3Trading:");
-                for (n = 0; n < dat->c1cnt; n++) look_item(co, it + dat->c1itm[n], -1);
-                log_char(co, LOG_SYSTEM, 0, "%d payment tokens", dat->c1token);
-
-                log_char(co, LOG_SYSTEM, 0, "\260c3For:");
-                for (n = 0; n < dat->c2cnt; n++) look_item(co, it + dat->c2itm[n], -1);
-                log_char(co, LOG_SYSTEM, 0, "%d payment tokens", dat->c2token);
-            }
-            if (strstr(text, "give token")) {
-                if (dat->state != 1 && dat->state != 2) {
-                    quiet_say(cn, "Sorry, not possible right now.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (ch[co].ID != dat->c1ID && ch[co].ID != dat->c2ID) {
-                    quiet_say(cn, "Sorry, I am not trading at your behalf at the moment.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (!(ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd))) || !ppd->loaded) {
-                    quiet_say(cn, "Sorry, it seems your depot was not loaded.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (ppd->payment_tokens < 1) {
-                    quiet_say(cn, "Sorry, you do not have a payment token.");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                if (char_dist(cn, co) > 3) {
-                    quiet_say(cn, "You have to stand next to me to give me a token (this is to avoid a bug).");
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    remove_message(cn, msg);
-                    continue;
-                }
-                ppd->payment_tokens--;
-                ppd->changes++;
-
-                if (ch[co].ID == dat->c1ID) {
-                    dat->c1token++;
-
-                    c2 = find_char_byID(dat->c2ID);
-                    if (c2) log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader a payment token, for a total of %d tokens.", ch[co].name, dat->c1token);
-                    log_char(co, LOG_SYSTEM, 0, "You gave one token to the trader.");
-                    dlog(co, 0, "gave payment token to trader for trade with %s", dat->c2name);
-                } else {
-                    dat->c2token++;
-                    c2 = find_char_byID(dat->c1ID);
-                    if (c2) log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader a payment token, for a total of %d tokens.", ch[co].name, dat->c2token);
-                    log_char(co, LOG_SYSTEM, 0, "You gave one token to the trader.");
-                    dlog(co, 0, "gave payment token to trader for trade with %s", dat->c1name);
-                }
+            if (analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, co) && strcasestr((char *)msg->dat2, "market")) {
+                dir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+                market_open(co, cn);
             }
         }
 
-        // got an item?
-        if (msg->type == NT_GIVE) {
+        // he takes nothing from hand to hand
+        if (msg->type == NT_GIVE && ch[cn].citem) {
             co = msg->dat1;
-            if (dat->state != 1) {
-                quiet_say(cn, "Sorry, not possible right now.");
-                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                remove_message(cn, msg);
-                if (ch[cn].citem && !give_char_item(co, ch[cn].citem)) {
-                    destroy_item(ch[cn].citem);
-                }
-                ch[cn].citem = 0;
-                continue;
-            }
-            if (!ch[co].ID || (ch[co].ID != dat->c1ID && ch[co].ID != dat->c2ID)) {
-                quiet_say(cn, "I am not trading at your behalf at the moment, %s.", ch[co].name);
-                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                if (ch[cn].citem && !give_char_item(co, ch[cn].citem)) {
-                    destroy_item(ch[cn].citem);
-                }
-                ch[cn].citem = 0;
-            } else if (ch[co].ID == dat->c1ID) {
-                if (dat->c1cnt > 9) {
-                    quiet_say(cn, "I cannot trade more than ten items at once, %s.", ch[co].name);
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    if (ch[cn].citem && !give_char_item(co, ch[cn].citem)) {
-                        destroy_item(ch[cn].citem);
-                    }
-                    ch[cn].citem = 0;
-                } else {
-                    dat->c1itm[dat->c1cnt++] = ch[cn].citem;
-                    it[ch[cn].citem].flags |= IF_VOID;
-                    dat->deal1 = exchange_hold(dat->deal1, co, dat->c1itm, dat->c1cnt);
-                    c2 = find_char_byID(dat->c2ID);
-                    if (c2) {
-                        log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);
-                        look_item(c2, it + ch[cn].citem, -1);
-                    }
-                    ch[cn].citem = 0;
-                }
-            } else if (ch[co].ID == dat->c2ID) {
-                if (dat->c2cnt > 9) {
-                    quiet_say(cn, "I cannot trade more than ten items at once, %s.", ch[co].name);
-                    talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
-                    if (ch[cn].citem && !give_char_item(co, ch[cn].citem)) {
-                        destroy_item(ch[cn].citem);
-                    }
-                    ch[cn].citem = 0;
-                } else {
-                    dat->c2itm[dat->c2cnt++] = ch[cn].citem;
-                    it[ch[cn].citem].flags |= IF_VOID;
-                    dat->deal2 = exchange_hold(dat->deal2, co, dat->c2itm, dat->c2cnt);
-                    c2 = find_char_byID(dat->c1ID);
-                    if (c2) {
-                        log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);
-                        look_item(c2, it + ch[cn].citem, -1);
-                    }
-                    ch[cn].citem = 0;
-                }
-            } else { //uh?
-                quiet_say(cn, "I'm confused.");
-                talkdir = offset2dx(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y);
+            quiet_say(cn, "Keep it in thy backpack, %s, and tell me thy price.", ch[co].name);
+            if (!give_char_item(co, ch[cn].citem)) {
+                exchange_grave(ch[co].ID, &ch[cn].citem, 1);
                 destroy_item(ch[cn].citem);
-                ch[cn].citem = 0;
             }
+            ch[cn].citem = 0;
         }
-
         remove_message(cn, msg);
     }
 
-    // do something. whenever possible, call do_idle with as high a tick count
-    // as reasonable when doing nothing.
-    if (ticker > dat->timeout && dat->state > 0) {
-        quiet_say(cn, "The trade is cancelled!");
-        return_items(dat, 0);
-        dat->state = 0;
-        dat->c1ok = 0;
-        dat->c2ok = 0;
-    }
-
-    if (ticker > dat->memcleartimer) {
+    if (ticker > dat->clear) {
         mem_erase_driver(cn, 7);
-        dat->memcleartimer = ticker + TICKS * 60 * 60 * 12;
+        dat->clear = ticker + TICKS * 60 * 60 * 12;
     }
-
-    if (talkdir) turn(cn, talkdir);
-
+    if (dir) turn(cn, dir);
     do_idle(cn, TICKS);
 }
 
@@ -4002,8 +3593,8 @@ int ch_driver(int nr, int cn, int ret, int lastact) {
     case CDR_MACRO:
         macro_driver(cn, ret, lastact);
         return 1;
-    case CDR_TRADER:
-        trader_driver(cn, ret, lastact);
+    case CDR_MARKET:
+        market_keeper(cn);
         return 1;
     case CDR_JANITOR:
         janitor_driver(cn, ret, lastact);
@@ -4136,7 +3727,7 @@ int ch_died_driver(int nr, int cn, int co) {
     switch (nr) {
     case CDR_MACRO:
         return 1;
-    case CDR_TRADER:
+    case CDR_MARKET:
         return 1;
     case CDR_JANITOR:
     case CDR_BANNER:
@@ -4153,7 +3744,7 @@ int ch_respawn_driver(int nr, int cn) {
     case CDR_JANITOR:
     case CDR_BANNER:
         return 1;
-    case CDR_TRADER:
+    case CDR_MARKET:
         return 1;
 
     default:

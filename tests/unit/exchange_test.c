@@ -8,7 +8,7 @@
  * exchange and between any two queries. Then the area starts again and every
  * item and every coin is counted. The same with a connection that breaks and
  * with a deadlock at every query. Built by tests/unit/exchange_test.sh,
- * needs a finished `make`.
+ * needs a finished `make`. ONLY=market plays only those with market in the name.
  */
 
 #include <stdio.h>
@@ -47,6 +47,8 @@
 #include "log.h"
 #include "los.h"
 #include "map.h"
+#include "market.h"
+#include "marketrule.h"
 #include "mem.h"
 #include "misc_ppd.h"
 #include "notify.h"
@@ -106,7 +108,24 @@ struct kept_row {
     int ID, clan, serial, donor;
     struct item item;
 };
+struct offer_row {
+    int ID, sID, pooled, price, amount;
+    long long gross;
+    char key[33];
+    struct item item;
+};
+struct pickup_row {
+    int ID, sID, source, ref, num, amount, claim;
+    unsigned int mark;
+    long long gold;
+    struct item item;
+};
+#define OFFERS (MARKET_PLACES + 4)
 struct db {
+    struct offer_row offer[OFFERS];
+    struct pickup_row pickup[OFFERS];
+    int next_offer, next_pickup;
+    long long cut;
     struct char_row chars[ROWS];
     struct depot_row depot[ROWS];
     struct grave_row grave[GRAVES];
@@ -123,7 +142,7 @@ static struct shared {
     int done;
 } *shared;
 static struct db work; // the same, and what the open transaction did
-static int in_trx, my_errno, affected;
+static int in_trx, my_errno, affected, last_ID;
 
 enum { KILL,
        LOST,
@@ -211,12 +230,158 @@ static void unknown(const char *q) {
     stop();
 }
 
+// offers and what waits to be picked up (market.c)
+static int number_or(const char *q, const char *what, int def) {
+    int value = def;
+
+    number_after(q, what, &value);
+    return value;
+}
+
+static void item_of(const char *q, struct item *in) { // the longest blob
+    const char *p, *found = NULL;
+
+    for (p = q; (p = strstr(p, "x'")); p++)
+        if (strcspn(p + 2, "'") == sizeof(*in) * 2) found = p + 2;
+    if (!found) unknown(q);
+    unhex(found, (unsigned char *)in, sizeof(*in));
+}
+
+static void offer_columns(const struct offer_row *r) {
+    num(now.rows, 0, r->ID), num(now.rows, 1, r->sID), num(now.rows, 2, r->price), num(now.rows, 3, r->amount), num(now.rows, 4, r->gross);
+    text(now.rows, 5, r->item.name), num(now.rows, 6, SAVE_VERSION), col(now.rows, 7, &r->item, sizeof(r->item));
+    now.rows++;
+}
+
+static int by_price(const void *a, const void *b) {
+    const struct offer_row *x = *(const struct offer_row *const *)a, *y = *(const struct offer_row *const *)b;
+
+    return x->price != y->price ? x->price - y->price : x->ID - y->ID;
+}
+
+static int market_query(const char *q) {
+    const char *where = strstr(q, " where "), *p;
+    struct offer_row *o, *found[OFFERS];
+    struct pickup_row *w;
+    int n, cnt = 0, sID;
+
+    if (!where) where = "";
+    if (!strncmp(q, "insert into market_offer ", 25)) {
+        for (o = work.offer; o->ID; o++)
+            if (o == work.offer + OFFERS - 1) unknown("so many offers");
+        memset(o, 0, sizeof(*o));
+        if (!(p = strstr(q, "values (")) || sscanf(p, "values (%d,%*d,%*d,x'%32[0-9a-f]',%d,", &o->sID, o->key, &o->pooled) != 3) unknown(q);
+        if (!(p = strstr(q, ",x'") + 3) || !(p = strstr(p, ",x'"))) unknown(q);
+        for (n = 0; n < 4; p--) n += p[-1] == ','; // price, amount, units, save_version
+        if (sscanf(p, ",%d,%d,", &o->price, &o->amount) != 2) unknown(q);
+        item_of(q, &o->item);
+        last_ID = o->ID = ++work.next_offer;
+        affected = 1;
+        return 1;
+    }
+    if (!strncmp(q, "insert into pickup ", 19)) {
+        for (w = work.pickup; w->ID; w++)
+            if (w == work.pickup + OFFERS - 1) unknown("so many things to pick up");
+        memset(w, 0, sizeof(*w));
+        p = strstr(q, "values (");
+        if (strstr(q, "(sID,source,ref,created,text,gold,amount,save_version,item,claim)")) {
+            if (sscanf(p, "values (%d,%d,%d,%*d,'%*[^']',%lld,%d,", &w->sID, &w->source, &w->ref, &w->gold, &w->amount) != 5) unknown(q);
+            item_of(q, &w->item);
+            w->claim = atoi(strrchr(q, ',') + 1);
+        } else if (strstr(q, "(sID,source,created,text,gold,claim)")) {
+            if (sscanf(p, "values (%d,%d,%*d,'%*[^']',%lld,%d)", &w->sID, &w->source, &w->gold, &w->claim) != 4) unknown(q);
+        } else if (strstr(q, "(sID,source,ref,created,text,num,gold)")) {
+            if (sscanf(p, "values (%d,%d,%d,%*d,'%*[^']',%d,%lld)", &w->sID, &w->source, &w->ref, &w->num, &w->gold) != 5) unknown(q);
+        } else unknown(q);
+        last_ID = w->ID = ++work.next_pickup;
+        affected = 1;
+        return 1;
+    }
+    if (!strncmp(q, "insert into market_sale ", 24)) {
+        long long cut;
+
+        if (sscanf(strstr(q, "values ("), "values (%*d,x'%*[0-9a-f]','%*[^']',%*d,%*d,%lld,", &cut) != 1) unknown(q);
+        work.cut += cut;
+        return 1;
+    }
+    if (strstr(q, " from market_offer where ") || !strncmp(q, "update market_offer ", 20)) {
+        for (o = work.offer; o < work.offer + OFFERS; o++) {
+            if (!o->ID || (strstr(where, " ID=") && number_or(where, " ID=", 0) != o->ID)) continue;
+            if ((p = strstr(where, "mkey=x'")) && strncmp(p + 7, o->key, 32)) continue;
+            if (strstr(where, "pooled=") && number_or(where, "pooled=", 0) != o->pooled) continue;
+            if (strstr(where, "sID=") && number_or(where, "sID=", 0) != o->sID) continue;
+            if (strstr(where, "sID<>") && number_or(where, "sID<>", 0) == o->sID) continue;
+            found[cnt++] = o;
+        }
+        qsort(found, cnt, sizeof(*found), by_price);
+        affected = cnt;
+        for (n = 0; n < cnt; n++) {
+            o = found[n];
+            if (*q == 'd') o->ID = 0;
+            else if (*q == 'u') {
+                o->amount -= number_or(q, "amount=amount-", 0);
+                o->gross += number_or(q, "gross=gross+", 0);
+            } else if (!strncmp(q, "select ID from", 14)) num(now.rows++, 0, o->ID);
+            else if (!strncmp(q, "select ID,sID,price,amount,gross,name,save_version,item from", 60)) offer_columns(o);
+            else if (!strncmp(q, "select ID,amount,save_version,item from", 39)) {
+                num(now.rows, 0, o->ID), num(now.rows, 1, o->amount), num(now.rows, 2, SAVE_VERSION), col(now.rows, 3, &o->item, sizeof(o->item));
+                now.rows++;
+            } else if (strncmp(q, "select ID,sID,price,amount from", 31)) unknown(q);
+        }
+        return 1;
+    }
+    if (strstr(q, " from pickup where ") || !strncmp(q, "update pickup ", 14)) {
+        if (!strncmp(q, "select count(*),", 16)) return 1; // what waits for him, only told
+        sID = number_or(where, "sID=", 0);
+        for (w = work.pickup; w < work.pickup + OFFERS; w++) {
+            if (!w->ID || (sID && w->sID != sID)) continue;
+            if (!strncmp(q, "select ID from", 14)) {
+                if (w->amount) num(now.rows++, 0, w->ID);
+            } else if (!strncmp(q, "select ID,save_version,item,amount,gold from", 44)) {
+                if (w->claim != number_or(where, "claim=", 0) || w->mark != strtoul(strstr(where, "mark=") + 5, NULL, 10)) continue;
+                num(now.rows, 0, w->ID), num(now.rows, 1, SAVE_VERSION), col(now.rows, 2, &w->item, sizeof(w->item)), num(now.rows, 3, w->amount), num(now.rows, 4, w->gold);
+                now.rows++;
+            } else if (!strncmp(q, "delete from", 11)) {
+                if (w->ID == number_or(where, "ID=", 0) && !w->amount && !w->gold) w->ID = 0;
+            } else if (strstr(q, "set num=num+")) {
+                if (w->ref != number_or(where, "ref=", 0) || w->source != number_or(where, "source=", 0) || w->claim) continue;
+                w->num += number_or(q, "num=num+", 0), w->gold += number_or(q, "gold=gold+", 0);
+                affected++;
+            } else if (strstr(q, "set amount=amount-")) {
+                int amount = number_or(q, "amount=amount-", 0), gold = number_or(q, "gold=gold-", 0);
+
+                if (w->ID != number_or(where, " ID=", 0) || w->claim != number_or(where, "claim=", 0) || w->amount < amount || w->gold < gold) continue;
+                w->amount -= amount, w->gold -= gold, w->claim = 0;
+                affected++;
+            } else if (strstr(q, ",mark=") && *q == 'u') {
+                int only = number_or(where, "or ID=", 0);
+                struct char_row *r = char_row(w->claim);
+
+                if ((only && w->ID != only) || (w->claim && r && r->area)) continue;
+                w->claim = number_or(q, "claim=", 0), w->mark = strtoul(strstr(q, "mark=") + 5, NULL, 10);
+                affected++;
+            } else if (!strncmp(q, "update pickup set claim=0 where claim=", 38)) {
+                if (w->claim == number_or(where, "claim=", 0)) w->claim = 0, affected++;
+            } else if (!strncmp(q, "update pickup set claim=0 where ID=", 35)) {
+                if (w->ID == number_or(where, "ID=", 0) && w->claim == number_or(where, "claim=", 0)) w->claim = 0, affected++;
+            } else unknown(q);
+        }
+        return 1;
+    }
+    if (strstr(q, "market_") || strstr(q, "pickup")) {
+        if (strncmp(q, "create", 6) && strncmp(q, "select buyer", 12) && strncmp(q, "select (select", 14) && strncmp(q, "delete from market_sale", 23)) unknown(q);
+        return 1;
+    }
+    return 0;
+}
+
 static void execute(const char *q) {
     int n, ID = 0, area = 0, mirror = 0, cID = 0, keep = 0, value;
     const char *p, *where = strstr(q, " where ");
 
     affected = 0;
     if (!where) where = "";
+    if (market_query(q)) return;
 
     if (!strncmp(q, "update chars set chr='", 22)) {
         struct char_row *r;
@@ -264,6 +429,7 @@ static void execute(const char *q) {
         r->ID = ++work.next_kept;
         if (sscanf(strstr(q, "values ("), "values (%d,%d,%d,", &r->clan, &r->serial, &r->donor) != 3) unknown(q);
         unhex(strchr(q, '\'') + 1, (unsigned char *)&r->item, sizeof(r->item));
+        last_ID = r->ID;
     } else if (!strncmp(q, "select count(*) from clan_armory where borrower=", 48)) {
         num(now.rows++, 0, 0);
     } else if (!strncmp(q, "select ID from clan_armory ", 27) || !strncmp(q, "select count(*) from clan_armory ", 33)) {
@@ -434,7 +600,7 @@ unsigned long *__wrap_mysql_fetch_lengths(MYSQL_RES *res) {
     return a->row[a->next - 1].len;
 }
 my_ulonglong __wrap_mysql_num_rows(MYSQL_RES *res) { return ((struct answer *)res)->rows; }
-my_ulonglong __wrap_mysql_insert_id(MYSQL *my) { return work.next_kept; }
+my_ulonglong __wrap_mysql_insert_id(MYSQL *my) { return last_ID; }
 my_ulonglong __wrap_mysql_affected_rows(MYSQL *my) { return affected; }
 unsigned int __wrap_mysql_errno(MYSQL *my) { return my_errno; }
 const char *__wrap_mysql_error(MYSQL *my) { return ""; }
@@ -470,12 +636,14 @@ int __wrap_argon2id_verify_password(const char *stored, const char *pass, const 
 #define TAGS 8
 struct total {
     int item[TAGS];
-    int gold;
+    int silver; // units of the metal
+    long long gold;
 };
 
 static void count_item(struct total *t, const struct item *in) {
     if (!in->flags) return;
     if (in->flags & IF_MONEY) t->gold += in->value;
+    else if (in->driver == IDR_ENHANCE) t->silver += market_units(in);
     else if (!strncmp(in->description, "tag ", 4)) t->item[atoi(in->description + 4)]++;
 }
 
@@ -504,6 +672,12 @@ static void count(struct total *t, const struct db *db) {
         if (db->grave[n].ID) count_item(t, &db->grave[n].item);
     for (n = 0; n < KEPT; n++)
         if (db->kept[n].ID) count_item(t, &db->kept[n].item);
+    for (n = 0; n < OFFERS; n++) {
+        for (m = 0; db->offer[n].ID && m < db->offer[n].amount; m++) count_item(t, &db->offer[n].item);
+        for (m = 0; db->pickup[n].ID && m < db->pickup[n].amount; m++) count_item(t, &db->pickup[n].item);
+        if (db->pickup[n].ID) t->gold += db->pickup[n].gold;
+    }
+    t->gold += db->cut; // gone from the game, but not lost
     if (db->clan.len) t->gold += ((const struct clan *)db->clan.data)->depot.money * 100;
     t->gold += db->club;
 }
@@ -835,63 +1009,235 @@ static void decay_play(void) {
     step();
 }
 
-static void trader_start(void) {
-    two_players();
-    ch[A].citem = 0;
-    ch[A].item[40] = in1;
-    npc = npc_at(30, 31, CDR_TRADER);
+// ----- the market -----
+
+static unsigned char sent[40];
+static int sent_len;
+static void put4(unsigned int v) {
+    memcpy(sent + sent_len, &v, 4);
+    sent_len += 4;
 }
-static void hands_over(int cn, int in) {
+
+// the database and the game take turns until all is done
+static void settle(void) {
+    int n;
+
+    for (n = 0; n < 5; n++) {
+        step();
+        tick_login();
+        point();
+        market_tick();
+    }
+    ticker += TICKS;
+}
+
+static void begin(int what) {
+    sent[0] = what;
+    sent_len = 1;
+}
+
+static int units(int cn) {
+    int n, in, sum = 0;
+
+    for (n = 30; n < INVENTORYSIZE; n++)
+        if ((in = ch[cn].item[n]) && it[in].driver == IDR_ENHANCE) sum += market_units(it + in);
+    return sum;
+}
+
+static int place_of(int cn, int in) {
     int n;
 
     for (n = 30; n < INVENTORYSIZE; n++)
-        if (ch[cn].item[n] == in) ch[cn].item[n] = 0;
-    ch[npc].citem = in;
-    it[in].carried = npc;
-    exchange_left(cn, in);
-    point(); // not step(): what an NPC has in his hand is nobody's until his driver looks at it, see docs/saves.md
-    notify_char(npc, NT_GIVE, cn, in, 0);
-    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
+        if (ch[cn].item[n] == in) return n;
+    printf("FAIL he doesn't have it\n");
+    stop();
+    return 0;
+}
+
+static void offers(int cn, int in, int amount, int price) {
+    begin(MARKET_CL_OFFER);
+    sent[sent_len++] = place_of(cn, in);
+    put4(it[in].serial), put4(amount), put4(price);
+    market_receive(cn, sent, sent_len);
+}
+static void buys(int cn, int piece, const struct item *what, int amount, int total) {
+    begin(MARKET_CL_BUY);
+    put4(piece);
+    market_key(sent + sent_len, what);
+    sent_len += MARKET_KEY;
+    put4(amount), put4(total);
+    market_receive(cn, sent, sent_len);
+}
+static void asks(int cn, int what, int ID) {
+    begin(what);
+    put4(ID);
+    market_receive(cn, sent, sent_len);
+}
+
+static int silver(int cn, int n) {
+    int in = create_item("silver");
+    struct item unit;
+
+    market_unit(&unit, it + in);
+    destroy_item(in);
+    in = alloc_item();
+    market_stack(it + in, &unit, n);
+    it[in].flags |= IF_USED;
+    it[in].serial = serin++;
+    if (!give_char_item(cn, in)) stop();
+    if (ch[cn].citem) store_citem(cn);
+    return in;
+}
+
+static int metal;
+static struct item metal_unit;
+static void market_start(void) {
+    int cn[3], n;
+    static const unsigned char hello[2] = {MARKET_CL_HELLO, 1};
+
+    three_players();
+    npc = npc_at(31, 31, CDR_MARKET);
+    metal = silver(B, 300);
+    market_unit(&metal_unit, it + metal);
+    cn[0] = A, cn[1] = B, cn[2] = C;
+    for (n = 0; n < 3; n++) {
+        if (ch[cn[n]].citem) store_citem(cn[n]);
+        exchange_enter(cn[n]); // as a login does
+        market_receive(cn[n], hello, sizeof(hello));
+        market_open(cn[n], npc);
+    }
+}
+
+static void market_offer_play(void) {
+    offers(B, metal, 100, 50);
+    needs(units(B) == 200, "a hundred are on offer");
+    settle();
+    offers(B, in2, 1, 5000);
+    settle();
+    needs(work.offer[0].amount == 100 && work.offer[1].amount == 1, "both offers are there");
+    leaves(&B);
     step();
 }
-static void trader_items(void) {
-    hears(npc, A, "trade with Bert");
-    hands_over(A, in1);
-    needs((it[in1].flags & IF_VOID) != 0, "the trader has it");
-    hands_over(B, in2);
-    needs((it[in2].flags & IF_VOID) != 0, "both");
-}
-static void trader_play(void) {
-    trader_items();
-    hears(npc, A, "accept trade");
+
+// Bert has two offers, Anna buys from both. Then he takes his gold
+static void market_buy_play(void) {
+    int gold = ch[A].gold, his = ch[B].gold;
+
+    offers(B, metal, 100, 60);
+    settle();
+    offers(B, metal, 100, 50);
+    settle();
+    buys(A, 0, &metal_unit, 150, 8000); // and she would have paid more
+    settle();
+    needs(units(A) == 150 && ch[A].gold == gold - 8000, "she has them");
+    buys(A, 0, &metal_unit, 20, 1199);
+    settle();
+    needs(units(A) == 150 && ch[A].gold == gold - 8000, "not at that price");
+    buys(B, 0, &metal_unit, 20, 2000);
+    settle();
+    needs(units(B) == 100, "nobody buys his own");
+    asks(B, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[B].gold == his + 8000 - 400, "he has his gold");
+    leaves(&A);
     step();
-    hears(npc, B, "accept trade");
-    needs(it[in1].carried == B && it[in2].carried == A, "deal");
+    leaves(&B);
+    step();
+}
+
+// The last of something, and two who want it in the same moment
+static void market_last_play(void) {
+    int a = ch[A].gold, c = ch[C].gold, buyers;
+
+    offers(B, in2, 1, 5000);
+    settle();
+    buys(A, 1, &metal_unit, 1, 5000);
+    buys(C, 1, &metal_unit, 1, 5000);
+    settle();
+    settle();
+    buyers = (ch[A].gold == a - 5000) + (ch[C].gold == c - 5000);
+    needs(buyers == 1 && ch[A].gold + ch[C].gold == a + c - 5000, "one of them paid");
+    leaves(&C);
     step();
     leaves(&A);
     step();
 }
-static void trader_stop_play(void) {
-    trader_items();
-    hears(npc, B, "stop trade");
-    needs(it[in1].carried == A && it[in2].carried == B, "no deal");
-    step();
+
+static void market_back_play(void) {
+    offers(B, metal, 300, 50);
+    settle();
+    asks(B, MARKET_CL_BACK, 1);
+    settle();
+    needs(!work.offer[0].ID && work.pickup[0].amount == 300 && !units(B), "it waits for him");
+    asks(B, MARKET_CL_TAKE, 1);
+    settle();
+    needs(units(B) == 300 && !work.pickup[0].ID, "and he has it again");
     leaves(&B);
     step();
 }
-static void trader_gone_play(void) {
-    int ID = ch[B].ID, n, his = 0;
 
-    trader_items();
-    hears(npc, B, "accept trade");
-    leaves(&B);
+static void market_full_play(void) { // no place for another offer: he gets it back
+    int n;
+
+    for (n = 0; n < MARKET_PLACES; n++) {
+        work.offer[n].ID = ++work.next_offer;
+        work.offer[n].sID = ch[B].sID;
+        work.offer[n].price = 1;
+    }
+    to_disk();
+    offers(B, metal, 100, 50);
+    settle();
+    needs(units(B) == 300 && !work.pickup[0].ID, "he has all of it");
+}
+
+// The save with the purchase is refused, as her row isn't ours. The next one pays for it.
+static void market_refused_play(void) {
+    int gold = ch[A].gold;
+
+    offers(B, metal, 100, 50);
+    settle();
+    work.chars[0].area = areaID + 7;
+    to_disk();
+    buys(A, 0, &metal_unit, 40, 2000);
+    settle();
+    needs(!units(A) && ch[A].gold == gold - 2000 && work.offer[0].amount == 100, "nothing happened yet");
+    work.chars[0].area = areaID;
+    to_disk();
+    save_char(A, 0);
+    settle();
+    needs(units(A) == 40 && ch[A].gold == gold - 2000 && work.offer[0].amount == 60, "now it did");
+    leaves(&A);
     step();
-    hears(npc, A, "accept trade");
-    needs(it[in2].carried == A, "she has his");
+}
+
+// What was on its way to her is there again when she comes back as she was
+static void market_again_play(void) {
+    int gold = ch[A].gold;
+
+    offers(B, metal, 100, 50);
+    settle();
+    buys(A, 0, &metal_unit, 40, 2000);
+    tick_login(); // it would work
+    market_tick(); // she pays
+    tick_login(); // and is saved without the gold
+    work.chars[0].area = areaID + 7; // the next one will be refused
+    to_disk();
+    market_tick();
+    needs(units(A) == 40, "she has it in the game");
+    step();
+    leaves(&A);
     step();
     tick_login();
-    for (n = 0; n < GRAVES; n++) his += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
-    needs(his == 1, "and the grave keeper brings him hers");
+    needs(work.pickup[1].amount == 40 || work.pickup[0].amount == 40, "but not in the database");
+    work.chars[0].area = work.chars[0].mirror = 0;
+    work.depot[0].area = work.depot[0].mirror = work.depot[0].cID = -1;
+    to_disk();
+    comes_back();
+    needs(!units(A) && ch[A].gold == gold - 2000, "she paid");
+    needs(!work.pickup[0].claim && !work.pickup[1].claim, "and it waits for her");
+    step();
+    leaves(&A);
+    step();
 }
 
 static void shutdown_play(void) {
@@ -1063,9 +1409,13 @@ static struct scenario {
     {"death and looting", death_start, loot_play, 0},
     {"a body decays", decay_start, decay_play, 0},
     {"left where all is cleared", two_players, cleared_play, MAY_VANISH},
-    {"trader, deal", trader_start, trader_play, 0},
-    {"trader, stopped", trader_start, trader_stop_play, 0},
-    {"trader, one side left", trader_start, trader_gone_play, 0},
+    {"market, offered", market_start, market_offer_play, 0},
+    {"market, bought and paid out", market_start, market_buy_play, 0},
+    {"market, the last one for two", market_start, market_last_play, 0},
+    {"market, taken back", market_start, market_back_play, 0},
+    {"market, no place for more", market_start, market_full_play, 0},
+    {"market, save refused", market_start, market_refused_play, 0},
+    {"market, back from before", market_start, market_again_play, 0},
     {"shop", shop_start, shop_play, MAY_VANISH | NO_GOLD},
     {"given to the clan armory", armory_start, armory_play, 0},
     {"the clan armory is full", armory_full_start, armory_full_play, 0},
@@ -1116,8 +1466,12 @@ static int right(struct scenario *s, const struct total *was, char *why, int siz
         snprintf(why, size, "item %d is there %d times", n, is.item[n]);
         return 0;
     }
+    if (is.silver != was->silver) {
+        snprintf(why, size, "%d units of silver became %d", was->silver, is.silver);
+        return 0;
+    }
     if (is.gold != was->gold && !(s->flags & NO_GOLD)) {
-        snprintf(why, size, "%d coins became %d", was->gold, is.gold);
+        snprintf(why, size, "%lld coins became %lld", was->gold, is.gold);
         return 0;
     }
     return 1;
@@ -1589,7 +1943,8 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-    for (n = 0; n < ARRAYSIZE(scenario); n++) all_faults(scenario + n);
+    for (n = 0; n < ARRAYSIZE(scenario); n++)
+        if (!getenv("ONLY") || strstr(scenario[n].name, getenv("ONLY"))) all_faults(scenario + n); // while working on one
     refused();
     old_capes();
     old_hands();

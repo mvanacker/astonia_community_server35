@@ -38,6 +38,7 @@
 #include "sleep.h"
 #include "clan.h"
 #include "armory.h"
+#include "market.h"
 #include "io.h"
 #include "player.h"
 #include "btrace.h"
@@ -95,6 +96,7 @@
 #define DT_PARTY 28 // Astonia 4: parties (party.c)
 #define DT_SAVE 29 // Astonia 4: a batch, everything in one transaction (exchange.c)
 #define DT_ARMORY 30 // Astonia 4: clan armories (armory.c)
+#define DT_MARKET 31 // Astonia 4: the market (market.c)
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -247,7 +249,7 @@ static void wait_db_thread(void) {
 
 // saves are transactions, which only InnoDB tables have (MariaDB's default)
 static int need_transactions(void) {
-    static const char *const table[] = {"chars", "depot", "graves", "clans", "clubs", "clan_armory", "last_save"};
+    static const char *const table[] = {"chars", "depot", "graves", "clans", "clubs", "clan_armory", "last_save", "market_offer", "market_sale", "pickup"};
     char query[256];
     MYSQL_RES *result;
     int n, cnt;
@@ -382,6 +384,13 @@ int init_database(void) {
         elog("Could not create table clan_armory: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
+    // offers, sales, and what waits to be picked up (market.c)
+    for (int n = 0; market_tables[n]; n++) {
+        if (mysql_query(&mysql, market_tables[n])) {
+            elog("Could not create the market's tables: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+            return 0;
+        }
+    }
 
     // we need an up to date arealist before starting
     update_arealist();
@@ -485,6 +494,7 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout) {
 #define BATCH_REFUSED 'r' // only when a guard failed
 #define BATCH_CHAR 'c' // "<ID>": this character is saved, armory.c may owe him something
 #define BATCH_GIFT 'a' // to the clan's armory, written and read by armory.c
+#define BATCH_MARKET 'm' // to or from the market, written and read by market.c
 
 struct text {
     char *buf;
@@ -697,12 +707,15 @@ void batch_club(int cnr) {
     text_end(&batch);
 }
 
-void batch_gift(const char *gift) {
-    text_need(&batch, strlen(gift) + 2);
-    batch.buf[batch.len++] = BATCH_GIFT;
-    memcpy(batch.buf + batch.len, gift, strlen(gift) + 1);
-    batch.len += strlen(gift) + 1;
+static void batch_step(char kind, const char *text) {
+    text_need(&batch, strlen(text) + 2);
+    batch.buf[batch.len++] = kind;
+    memcpy(batch.buf + batch.len, text, strlen(text) + 1);
+    batch.len += strlen(text) + 1;
 }
+
+void batch_gift(const char *gift) { batch_step(BATCH_GIFT, gift); }
+void batch_market(const char *step) { batch_step(BATCH_MARKET, step); }
 
 static int add_batch(char *text);
 extern int used_queries;
@@ -791,16 +804,17 @@ int trx_query(const char *query) {
 static void tel_refused(const char *text) {
     char ids[200] = "";
     const char *p;
-    int len = 0, chars = 0, leaving = 0, gifts = 0;
+    int len = 0, chars = 0, leaving = 0, gifts = 0, market = 0;
 
     for (p = text; *p; p += strlen(p) + 1) {
         if (*p == BATCH_CHAR) {
             if (len < (int)sizeof(ids) - 12) len += sprintf(ids + len, "%s%s", chars ? "," : "", p + 1);
             chars++;
         } else if (*p == BATCH_GIFT) gifts++;
+        else if (*p == BATCH_MARKET) market++;
         else if (*p == BATCH_REFUSED && !strncmp(p + 1, "update chars", 12)) leaving++;
     }
-    tel("saverefused", "why=%s chars=%d ids=%s leaving=%d gifts=%d", refused_why, chars, chars ? ids : "-", leaving, gifts);
+    tel("saverefused", "why=%s chars=%d ids=%s leaving=%d gifts=%d market=%d", refused_why, chars, chars ? ids : "-", leaving, gifts, market);
 }
 
 static int trx_guard(const char *text) {
@@ -838,11 +852,14 @@ static int trx_run(const char *text) {
     const char *p;
     int ret;
 
+    market_trx_start();
     if ((ret = trx_query("start transaction")) != TRX_OK) return ret;
     for (p = text; *p; p += strlen(p) + 1) {
         if (*p == BATCH_GUARD) ret = trx_guard(p + 1);
         else if (*p == BATCH_QUERY) ret = trx_query(p + 1);
-        else if (*p == BATCH_CHAR) ret = armory_trx_saved(atoi(p + 1));
+        else if (*p == BATCH_CHAR) {
+            if ((ret = armory_trx_saved(atoi(p + 1))) == TRX_OK) ret = market_trx_saved(atoi(p + 1));
+        } else if (*p == BATCH_MARKET) ret = market_trx_step(p + 1);
         else if (*p == BATCH_GIFT) ret = armory_trx_gift(p + 1);
         if (ret != TRX_OK) return ret;
     }
@@ -893,9 +910,14 @@ static void run_batch(const char *text) {
         break;
     }
     for (p = text; *p; p += strlen(p) + 1) {
-        if (*p == BATCH_CHAR && written) armory_saved(atoi(p + 1));
+        if (*p == BATCH_CHAR && written) {
+            armory_saved(atoi(p + 1));
+            market_saved(atoi(p + 1));
+        }
         if (*p == BATCH_GIFT) armory_gift_done(p + 1, written);
+        if (*p == BATCH_MARKET && !written) market_owe(p + 1);
     }
+    market_trx_end(written);
 
     diff = timel() - start;
     query_time += diff;
@@ -1133,6 +1155,10 @@ int db_party(char *opt1, char *opt2) {
 
 int db_armory(char *opt1, char *opt2) {
     return add_query(DT_ARMORY, opt1, opt2, 0);
+}
+
+int db_market(char *opt1, char *opt2) {
+    return add_query(DT_MARKET, opt1, opt2, 0);
 }
 
 int change_area(int cn, int area, int x, int y) {
@@ -1617,6 +1643,9 @@ static void db_thread_sub(void) {
             break;
         case DT_ARMORY:
             armory_db(opt1, opt2);
+            break;
+        case DT_MARKET:
+            market_db(opt1, opt2);
             break;
         }
 
@@ -2834,6 +2863,7 @@ static void load_char(char *name, char *password) {
 
     add_iplog(sID, login.ip);
     update_global_online();
+    if (!login.current) market_loaded(ID); // the same for the market, and what was on its way to him waits again
 
     pthread_mutex_lock(&data_mutex);
     login.status = LS_CREATE;

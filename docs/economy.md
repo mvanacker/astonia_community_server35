@@ -43,7 +43,9 @@ Assumed for ordinary monsters, a guess: 200 kills an hour at 10 and 25, 150 abov
 
 Merchants (105% to 155% of the value, `store.c:43`), professors (`professor.c:332`, `:347`), unlearning (`respec.c:103`), James' hint (level³ silver, `cameron.c:1092`), Exkordon's fines and entrance (`exkordon.c:412`, `:429`, `:743`), bribes there (20G to 100G), gatekeeper (100G a try, `gatekeeper.c:297`), founding a club (500G), Caligar's key and the dictionary (5,000G and 10,000G, `caligar.c:960`, `:986`), Arkhata's teacher (10,000G a step, `arkhata.c:684`), the shrine of bribes (gold becomes exp 1:1 in silver, once per shrine), money left on the ground (`expire.c:22`).
 
-Moved, not made: bank (`bank.c:285`), purse and cursor (`player.c:827`), graves (`database.c:430`), clan and club money, trade between players.
+The market keeps 5% of every sale (`market_cut()`, docs/marketplace.md), the one sink that grows with what players trade.
+
+Moved, not made: bank (`bank.c:285`), purse and cursor (`player.c:827`), graves (`database.c:430`), clan and club money, trade between players and the rest of a sale at the market.
 
 ## Items
 

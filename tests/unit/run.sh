@@ -110,6 +110,13 @@ if ! "$out/armoryrule_test"; then
 fi
 echo "PASS clan armory rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/marketrule_test" tests/unit/marketrule_test.c src/marketrule.c -lm
+if ! "$out/marketrule_test"; then
+    echo "FAIL market rules"
+    exit 1
+fi
+echo "PASS market rules"
+
 GEAR="src/gearrule.c src/special_item.c src/bondrule.c"
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearrule_test" tests/unit/gearrule_test.c $GEAR
 if ! "$out/gearrule_test"; then

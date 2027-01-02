@@ -703,10 +703,10 @@ driver=22
 group=1
 ;
 
-#---- Town Trader ----
-trader:
-name="Trader"
-description="A man who can be trusted."
+#---- Market keeper ----
+market_keeper:
+name="Market Keeper"
+description="He keeps the books of the market: what is on offer in every town, and who is owed what. A quill is stuck behind his left ear."
 sprite=230
 sound=1
 flag=CF_NOATTACK

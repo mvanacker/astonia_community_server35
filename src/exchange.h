@@ -40,16 +40,6 @@ void exchange_club(int cn, int cnr);
 void exchange_body(int cn, int ct);
 void exchange_left_body(int ct, int in);
 
-// Things an NPC holds for player cn (the trader). They are saved as his, and
-// the grave keeper brings them to him if the server goes down. deal: 0 for a
-// new one. Returns its number, 0: no room. item[] is copied.
-int exchange_hold(int deal, int cn, const int *item, int cnt);
-// cn got something out of it, the rest is item[]
-void exchange_take(int deal, int cn, const int *item, int cnt);
-// The end of both sides of a deal (0: none): what is still in them goes to
-// the grave keeper, for these characters, together with what was handed out
-void exchange_end(int deal1, int cID1, int deal2, int cID2);
-
 // Things of character cID that are about to vanish somewhere else than in his
 // body: the grave keeper gets them, at once. The caller destroys the items.
 // Saves whoever put them down a moment ago with it, so nothing is there twice.
@@ -68,6 +58,8 @@ void exchange_enter(int cn);
 int exchange_players(const int **list);
 // The same, and gift goes to his clan's armory with it (armory.c)
 int exchange_save_gift(int cn, const char *gift);
+// The same with steps to or from the market's tables (market.c)
+int exchange_save_market(int cn, const char *const *step, int steps);
 void exchange_save_clan(int cnr);
 void exchange_save_club(int cnr);
 
