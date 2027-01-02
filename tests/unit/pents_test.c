@@ -226,7 +226,7 @@ static void side_step(void) {
 
 // ----- what they carry -----
 
-static int stone[3], gear[3];
+static int stone[4], gear[3];
 
 static int is_one_of(int in, const int *list, int cnt) {
     int n;
@@ -270,7 +270,7 @@ static void call_groups(int in, int level, int groups) {
             for (slot = 30, m = 0; slot < INVENTORYSIZE; slot++) {
                 if (!(item = ch[co].item[slot])) continue;
                 m++;
-                if (is_one_of(item, stone, 3)) got.stones++;
+                if (is_one_of(item, stone, 4)) got.stones++;
                 else if (is_one_of(item, gear, 3)) got.gear++;
                 else if (it[item].ID == IID_GENERIC_SPECIAL) {
                     got.magic++;
@@ -310,7 +310,7 @@ static int pent_gear(int level) {
 static void drops(void) {
     static const char *const piece[] = {"sleeves", "leggings", "helmet", "armor", "bracelet", "trousers", "hat", "vest", "earrings", "boots"};
     static const char *const weapon[] = {"sword", "twohanded", "dagger", "staff"}, *const metal[] = {"sleeves", "leggings", "helmet", "armor"};
-    static const int levels[] = {7, 9, 10, 38, 39, 66, 70, 71, 102}, sets[] = {1, 1, 1, 1, 2, 2, 2, 3, 3}, tiers[] = {1, 1, 2, 6, 6, 10, 10, 10, 10};
+    static const int levels[] = {7, 9, 10, 38, 39, 66, 70, 71, 102, 118}, sets[] = {1, 1, 1, 1, 2, 2, 2, 3, 3, 3}, tiers[] = {1, 1, 2, 6, 6, 10, 10, 10, 10, 10};
     char name[200];
     int in, co, n, m, k, item, set, seen, value, ok, replaced, other, tries;
 
@@ -327,6 +327,7 @@ static void drops(void) {
         snprintf(name, sizeof(name), "alc_stone%d", set);
         stone[set - 1] = create_item(name);
     }
+    stone[3] = create_item("alc_stone4");
     for (n = 0; n < ARRAYSIZE(levels); n++) {
         for (k = seen = 0, ok = 1; k < 400; k++) {
             item = pent_gear(levels[n]);
@@ -404,6 +405,66 @@ static void drops(void) {
     call_groups(in, 5, 6000);
     snprintf(name, sizeof(name), "the same number with /pents old: %d demons, %d stones, %d magic items, %d potions, %d demon armor", got.demons, got.stones, got.magic, got.potions, got.gear);
     check(got.demons == 6000 && between(got.stones, 340, 500) && between(got.magic + got.potions, 80, 165) && !got.other && !got.gear, name);
+}
+
+// Hell: every demon and boss is of his level, carries Hell's stones only, and fights with fire and ice.
+static void hell(void) {
+    char name[120];
+    int nr, co, in, n, stones = 0, ok = 1;
+
+    begin("Hell");
+    areaID = HELL_AREA;
+    for (nr = 98; nr <= 113; nr++) {
+        snprintf(name, sizeof(name), "penter%d", nr);
+        co = create_char(name, 0);
+        if (!co || ch[co].level != nr + PENTER_LEVEL || ch[co].class != 290 + nr || ch[co].sprite != HELL_DEMON_SPRITE || !ch[co].value[1][V_FIRE] || !ch[co].value[1][V_FREEZE] || !ch[co].value[1][V_FLASH]) {
+            printf("    %s is level %d\n", name, ch[co].level);
+            ok = 0;
+        }
+        if (co) destroy_char(co);
+    }
+    check(ok, "sixteen demons of level 103 to 118, each of his own class");
+
+    // what tools/builds/demons.py reckons with zones/27/hell_strength.itm: change them together
+    for (nr = 98, ok = 1; nr <= 113; nr += 15) {
+        static const int model[2][5] = {{1091, 1082, 377, 327, 247}, {1304, 1295, 448, 378, 283}};
+        const int *want = model[nr == 113];
+
+        snprintf(name, sizeof(name), "penter%d", nr);
+        co = create_char(name, 0);
+        update_char(co);
+        if (ch[co].value[0][V_OFFENSE] != want[0] || ch[co].value[0][V_DEFENSE] != want[1] || ch[co].value[0][V_IMMUNITY] != want[2] || ch[co].value[0][V_FIRE] != want[3] || ch[co].value[0][V_FREEZE] != want[4]) {
+            printf("    %s: offense %d, defense %d, Immunity %d, Fire %d, Freeze %d\n", name, ch[co].value[0][V_OFFENSE], ch[co].value[0][V_DEFENSE], ch[co].value[0][V_IMMUNITY], ch[co].value[0][V_FIRE], ch[co].value[0][V_FREEZE]);
+            ok = 0;
+        }
+        n = ch[co].value[0][V_IMMUNITY];
+        ch[co].flags |= CF_PLAYER;
+        update_char(co);
+        if (ch[co].value[0][V_IMMUNITY] >= n) ok = 0;
+        ch[co].flags &= ~CF_PLAYER;
+        destroy_char(co);
+    }
+    check(ok, "as strong as hell_strength.itm says, which no player could use");
+
+    for (nr = 99, ok = 1; nr <= 113; nr += 2) {
+        snprintf(name, sizeof(name), "penter_boss%d", nr);
+        co = create_char(name, 0);
+        if (!co || !drop_char(co, 100, 100, 0) || ch[co].level != nr + PENTER_LEVEL || ch[co].class != HELLBOSS_CLASS + (nr - 99) / 2) ok = 0;
+        update_char(co);
+        n = ch[co].value[1][V_HP];
+        penter_kind(co);
+        if (demonkind_of(co) != DEMONKIND_BIG || ch[co].value[1][V_HP] < n * 4 || ch[co].hp != ch[co].value[0][V_HP] * POWERSCALE) ok = 0;
+        for (n = 30; n < INVENTORYSIZE; n++) stones += ch[co].item[n] && it[ch[co].item[n]].ID == it[stone[3]].ID;
+        remove_destroy_char(co);
+    }
+    check(ok, "eight bosses, big ones with three times their health");
+    check(stones >= 7, "who carry a stone each");
+
+    in = pentagram(100, 100, 56);
+    check(!strcmp(it[stone[3]].name, "Hell Stone"), "Hell's stone");
+    call_groups(in, 56, 6000);
+    snprintf(name, sizeof(name), "stones 13%% (%d)", got.stones);
+    check(between(got.stones, 680, 880), name);
 }
 
 // ----- finding their way -----
@@ -554,6 +615,7 @@ int main(void) {
 
     side_step();
     drops();
+    hell();
     find_the_way();
 
     printf("dense pents: %d of %d checks passed\n", checks - failures, checks);

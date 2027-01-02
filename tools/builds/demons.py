@@ -1,4 +1,4 @@
-"""The demons of the pentagram areas as the server makes them, read from zones/4, 7 and 9."""
+"""The demons of the pentagram areas as the server makes them, read from zones/4, 7, 9 and 27."""
 
 import re
 from functools import lru_cache
@@ -15,6 +15,13 @@ CASTER, ICE = 3, 4
 _FIXED = {V['armor']: 440, V['weapon']: 446, V['defense']: -9}  # armor_spell_med, weapon_spell_med
 
 
+@lru_cache(None)
+def strength():
+    """What the demons of Hell have beyond their raised skills, zones/27/hell_strength.itm: {name: {value: mod}}"""
+    return {who: {V[_ALIAS.get(n.lower(), n.lower())]: int(v) for n, v in re.findall(r'^mod_index=V_(\w+)\s+mod_value=(-?\d+)', b, re.M)}
+            for who, b in blocks(f'{ROOT}/zones/27/hell_strength.itm')}
+
+
 def monsters(file, pattern, kind=0):
     """{name: finals} of the characters in a zone file whose name matches; kind: made into one of kinds()."""
     out = {}
@@ -29,6 +36,8 @@ def monsters(file, pattern, kind=0):
         fixed[V['armor']] += armor
         if speed: fixed[V['speed']] = fixed.get(V['speed'], 0) + speed
         f = c.finals('monster', r, dict.fromkeys(_BALANCE, int(level / 3.333333333)), level=level, weapon='hand', fixed=fixed)
+        for name in re.findall(r'^spell=(hell_strength_\d+)', b, re.M):
+            for n, v in strength()[name].items(): f[n] += v
         out[who] = dict({'mana': 0, 'offense': 0, 'weapon': 0, 'armor': 0, 'speed': 0}, **{c.NAME[n]: x for n, x in f.items() if x}, kind=is_kind, level=level, comment=int(re.search(r'# *lvl (\d+)', b)[1]))
     return out
 
@@ -83,7 +92,7 @@ def need_immunity(level):
     1 hp through plate or not cast at all (drvlib.c: only from 1 point of damage before armor); ice demons: Freeze
     and Warcry fail (51 under), what is left of Lightning is about 2 hp a flash."""
     d = of_level(level)
-    if d.get('freeze'): return max(d['freeze'], d['warcry']) + 51
+    if d.get('freeze'): return max(d['freeze'], d.get('warcry', 0)) + 51
     n = 0
     while combat.fireball_raw(d['fire'], n) >= 1000 and combat.fireball_hit(d['fire'], n, 649) >= 1: n += 1
     return n

@@ -17,6 +17,7 @@
 #define LORD_REACH 9 // tiles his lines are long; he attacks when the hunted is this near
 #define LORD_RAIN 96 // ticks acid rain and mud stay on the ground
 
+#define LORD_ELEMENTS 4
 #define LORD_PATTERNS 4 // attacks of each element, a longer mission's lord knows more of them
 #define LORD_MARKS 24 // most marks of one attack
 
@@ -24,6 +25,7 @@ enum {
     LORD_EARTH, // acid rain and mud on squares
     LORD_FIRE, // a circle of fireballs
     LORD_ICE, // barrages of lightning balls in lines
+    LORD_HELL, // both: the circle drives one off his tile, the lines close where he went
 };
 
 // The tiles within radius (a square) of a line from x1,y1 to x2,y2; a point

@@ -81,7 +81,7 @@ static void test_patterns(void) {
     unsigned char buf[1 + LORD_MARKS * LORD_MARK_LEN];
     int element, nr, dx, dy, n, cnt, hit, fits;
 
-    for (element = LORD_EARTH; element <= LORD_ICE; element++) {
+    for (element = LORD_EARTH; element < LORD_ELEMENTS; element++) {
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             for (dy = -LORD_REACH; dy <= LORD_REACH; dy++) {
                 for (dx = -LORD_REACH; dx <= LORD_REACH; dx++) {
@@ -109,7 +109,7 @@ static void test_walls(void) {
     int element, nr, n, i, cnt, x, y;
 
     wall_x = MID + 4;
-    for (element = LORD_EARTH; element <= LORD_ICE; element++) {
+    for (element = LORD_EARTH; element < LORD_ELEMENTS; element++) {
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             cnt = lord_pattern(element, nr, MID, MID, MID + 3, MID + 1, one_wall, m);
             for (n = 0; n < cnt; n++) {
@@ -156,7 +156,7 @@ static void test_standing_still(void) {
     struct lord_once once;
     int element, nr, dx, dy, n, cnt, hits, marks, most = 0;
 
-    for (element = LORD_FIRE; element <= LORD_ICE; element++) {
+    for (element = LORD_FIRE; element < LORD_ELEMENTS; element++) {
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             for (dy = -LORD_REACH; dy <= LORD_REACH; dy++) {
                 for (dx = -LORD_REACH; dx <= LORD_REACH; dx++) {
@@ -169,8 +169,8 @@ static void test_standing_still(void) {
                         hits += lord_first_hit(&once, 1000 + m[n].ticks, 1);
                     }
                     if (marks > most) most = marks;
-                    // beside a fire lord every ball of the circle is near, one in each wave
-                    expect(hits >= 1 && hits <= (abs(dx) < 2 && abs(dy) < 2 ? 3 : 2), "hits on somebody who stays", element, nr, dx, dy);
+                    // beside a fire lord every ball of the circle is near, one in each wave; Hell's last attack has three waves
+                    expect(hits >= 1 && hits <= ((abs(dx) < 2 && abs(dy) < 2) || (element == LORD_HELL && nr == 3) ? 3 : 2), "hits on somebody who stays", element, nr, dx, dy);
                 }
             }
         }
