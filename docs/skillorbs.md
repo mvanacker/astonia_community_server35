@@ -1,6 +1,6 @@
 # Orbs of one skill
 
-"Orb of Parry", "Orb of Strength" and so on, after version 3's: each puts one **new** stat on an item, at +1. It never raises a stat that is there; that is what the Orbs of Enhancement do. Meant for the one item that can hardly be found with the stat somebody needs, so they are very rare. Only the bosses of random dungeons have them (docs/random-dungeons.md), once in 100 runs; what follows about demon lords holds with the old dungeons (`new_dungeons 0`). They cost nothing to use and can be traded until then.
+"Orb of Parry", "Orb of Strength" and so on, after version 3's: each puts one **new** stat on an item, at +1. It never raises a stat that is there; that is what the Orbs of Enhancement do. Meant for the one item that can hardly be found with the stat somebody needs, so they are very rare. Only the bosses and elites of random dungeons have them (docs/random-dungeons.md), once in 100 runs, half of them from the boss; what follows about demon lords holds with the old dungeons (`new_dungeons 0`). They cost nothing to use and can be traded until then.
 
 Code: `src/skillorb.c` (the orbs, what the player sees), `orb_check()` and `orb_apply()` in `src/gearrule.c` (what an item can take), `LORD_ORB_*` in `src/mission.h` (how often), `zones/generic/skillorb.itm` (picture and item ID). Before this, 3.5 had only empty `create_orb()` functions left; they are gone, and with them the line that made torches give orbs.
 
@@ -48,7 +48,7 @@ The item gains the worth of a +1 alone (27.5G), nothing for the second or third 
 | Endurance | 13 | | Meditate | 0, but all penting mages |
 | Freeze, Perception | 12 each | | Heal | 0: for parties, which neither tool counts here |
 
-**Left out:** Hand to Hand, Bartering and Regenerate, in no build at all (`skillorb_stats` in `src/skillorb.c`). Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
+**Left out:** Bartering and Regenerate, in no build at all (`skillorb_stats` in `src/skillorb.c`). Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
 
 Equal chances mean that a certain orb comes once in 30 finds: who needs a certain one will mostly have to trade for it.
 

@@ -28,6 +28,7 @@
 #include "recoveryrule.h"
 #include "recovery.h"
 #include "econ.h"
+#include "weaponrule.h"
 
 #define SHORT_LIST 10 // entries /recover shows, the rest with "/recover list"
 #define LOOK_TEXT 4000 // ITEMDESC number of look answers, plus what the client sent (0 to 999)
@@ -102,6 +103,7 @@ static int take_back(int cn, struct recovery_ppd *ppd, const int *ids, int cnt, 
     for (i = 0; i < cnt; i++) {
         if (!(in[i] = alloc_item())) break;
         it[in[i]] = ppd->slot[slots[i]].item;
+        weaponrule_handless(it + in[i]);
         it[in[i]].flags |= IF_USED;
         it[in[i]].serial = serin++;
         if (!can_carry(cn, in[i], 1)) {

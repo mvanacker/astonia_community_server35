@@ -910,6 +910,7 @@ static void run_batch(const char *text) {
 static void convert_old_item(struct item *in) {
     weaponrule_convert(in);
     earrings_convert(in);
+    weaponrule_handless(in);
 }
 
 static void reload_depot(int sID, struct depot_ppd *depot) {
@@ -955,6 +956,7 @@ static int deliver_graves(int sID, int cID, struct depot_ppd *depot) {
         memcpy(&tmp, row[1], sizeof(tmp));
         if (atoi(row[2]) < 3) weaponrule_convert(&tmp);
         earrings_convert(&tmp);
+        weaponrule_handless(&tmp);
 
         if (!(tmp.flags & IF_MONEY)) {
             while (slot < MAXDEPOT && tmp_depot.itm[slot].flags) slot++;
@@ -2234,6 +2236,7 @@ void tick_login(void) {
         ch[cn].value[1][V_PROFESSION] = 1;
     }
     if ((ch[cn].flags & CF_MAGE) && !ch[cn].value[1][V_PULSE]) ch[cn].value[1][V_PULSE] = 1; // made before Pulse came back
+    forget_hands(cn);
     classchoice_login(cn);
     check_prof_max(cn);
     check_can_wear_item(cn);

@@ -298,11 +298,12 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             elif d.s.get('freeze') and d.near <= now + 2 * TICKS:
                 if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6
                 elif d.s.get('warcry') and d.s['endurance'] >= 12 and p.wslow[0] <= now and k.warcry_slow(d.s['warcry'], imm)[0]: d.act = 'warcry'
-                elif d.mana >= 2 and d.hp < d.s['hp'] / 2 and d.heal <= now:
+                elif d.mana >= 2 and d.s.get('heal') and d.hp < d.s['hp'] / 2 and d.heal <= now:
                     m = min(d.s['heal'], d.mana)
                     d.act, d.mana, d.rate = 'heal', d.mana - m, m / 2 / k.HEAL_TICKS
-                elif d.mana >= 6 and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6
+                elif d.mana >= 6 and d.s.get('lightning') and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6
             if d.act: pass
+            elif d.s.get('lightning') and d.near <= now + 2 * TICKS and d.mana >= 6 and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6  # the elites of the dungeons
             elif d.kind == CASTER and not beside and d.mana >= 6 and d.block <= now and raw >= 1000 and any(x.kind != CASTER for x in foes) and rng.random() > clear:
                 d.block = now + TICKS  # his friends stand in the way
             elif d.kind == CASTER and not beside and d.mana < 6: d.near = min(d.near, now + 7 * ticks(sp, False, 8))  # spent, comes closer

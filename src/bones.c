@@ -438,7 +438,7 @@ void exec_rune(int cn, int nr, int lastholder) {
                     flag = 1;
                     break;
                 case 3:
-                    rune_raise(cn, V_HAND, V_HEAL);
+                    rune_raise(cn, V_PARRY, V_HEAL);
                     flag = 1;
                     break;
                 case 4:

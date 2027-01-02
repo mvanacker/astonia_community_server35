@@ -55,7 +55,7 @@ struct player {
     int sock;
     unsigned int addr;
     unsigned int client_version;
-    unsigned char knows_kinds; // what the client said it can draw: 0 or KNOWS_* (demonkind.h)
+    unsigned char knows_kinds; // what the client said it can draw: 0 or a KNOWS_* (demonkind.h)
     int dist;
     char area_told; // the area's driver knows of this connection (CDT_PLAYER)
 

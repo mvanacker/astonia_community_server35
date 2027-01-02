@@ -101,7 +101,7 @@ void demonkind_knows(int nr, const unsigned char *data, int len) {
     int knows;
 
     if (!player[nr] || len < 1) return;
-    knows = min(data[0], KNOWS_HELL);
+    knows = min(data[0], KNOWS_MOST);
     if (player[nr]->knows_kinds == knows) return;
 
     player[nr]->knows_kinds = knows;

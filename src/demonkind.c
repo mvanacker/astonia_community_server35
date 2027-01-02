@@ -123,6 +123,9 @@ int demonkind_is_sprite(int sprite) {
     return sprite == DEMON_SPRITE || (sprite >= DEMONKIND_SPRITE && sprite <= HELLLORD_SPRITE);
 }
 
+// what clients get for an elite of the crypt that they can't draw: 3.5's skeleton, and the one that casts
+static const int classic_elite[ELITE_SPRITES] = {299, 8, 8, 8, 299, 299};
+
 int demonkind_look(int sprite, int knows) {
     if (sprite == HELL_DEMON_SPRITE) return knows && knows < KNOWS_HELL ? FIRE_DEMON_SPRITE : sprite;
     if (sprite >= HELLKIND_SPRITE && sprite <= HELLLORD_SPRITE) {
@@ -130,6 +133,8 @@ int demonkind_look(int sprite, int knows) {
         if (!knows) return HELL_DEMON_SPRITE; // the community client has it
         return demonkind_look(sprite == HELLLORD_SPRITE ? DEMONLORD_SPRITE + FIRE : DEMONKIND_SPRITE + FIRE * 3 + sprite - HELLKIND_SPRITE, knows);
     }
+    if (sprite >= ELITE_SPRITE && sprite < ELITE_SPRITE + ELITE_SPRITES)
+        return knows >= (sprite < ELITE_SPRITE + 4 ? KNOWS_ELITES : KNOWS_ELITES_2) ? sprite : classic_elite[sprite - ELITE_SPRITE];
     if (sprite < DEMONKIND_SPRITE || sprite >= DEMONLORD_SPRITE + 3) return sprite;
     if (sprite >= DEMONLORD_SPRITE) return knows >= KNOWS_LORDS ? sprite : classic[sprite - DEMONLORD_SPRITE];
     return knows ? sprite : classic[(sprite - DEMONKIND_SPRITE) / 3];
