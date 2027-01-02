@@ -26,7 +26,7 @@
 int pents_dense = 1; // server.c sets it from the config
 
 int pents_dense_here(void) {
-    return pents_dense && (areaID == 4 || areaID == 7 || areaID == 9);
+    return pents_dense && pent_area(areaID);
 }
 
 void demonkind_make(int cn, int kind) {
@@ -44,6 +44,13 @@ void demonkind_make(int cn, int kind) {
     ch[cn].mana = ch[cn].value[0][V_MANA] * POWERSCALE;
     ch[cn].sprite = demonkind_sprite(ch[cn].sprite, kind);
     set_sector(ch[cn].x, ch[cn].y);
+}
+
+void demonkind_boss(int cn) {
+    demonkind_make(cn, DEMONKIND_BIG);
+    ch[cn].value[1][V_HP] = ch[cn].value[1][V_HP] * HELLBOSS_HEALTH / 100;
+    update_char(cn);
+    ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
 }
 
 void demonkind_mates(const int *cn, int cnt) {

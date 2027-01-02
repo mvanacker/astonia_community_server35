@@ -51,6 +51,8 @@
 #include "econ.h"
 #include "exchange.h"
 #include "hardcore.h"
+#include "demonkind.h"
+#include "mission.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -935,6 +937,10 @@ void teleport_driver(int in, int cn) {
 
     if (a) {
         if (!(ch[cn].flags & CF_PLAYER)) return;
+        if (a == HELL_AREA && !hell_open && !(ch[cn].flags & CF_GOD)) {
+            log_char(cn, LOG_SYSTEM, 0, "The door is shut, and hot to the touch. It will open another day.");
+            return;
+        }
 
         preconnect_seam(in, cn, &x, &y); // Astonia 4: a paired edge exit lands on the mirrored spot
         if (!change_area(cn, a, x, y)) {

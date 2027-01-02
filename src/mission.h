@@ -35,7 +35,8 @@
 #define MISSION_BELOW 10 // demons at most this far below the character (kill exp ends there too)
 #define MISSION_ABOVE 10 // and at most this far above
 #define MISSION_MIN_LEVEL 7 // the weakest demons in the pentagram areas
-#define MISSION_MAX_LEVEL 102 // the strongest
+#define MISSION_MAX_LEVEL 118 // the strongest, in Hell
+#define MISSION_MAX_ICE 102 // and while Hell is closed
 #define MISSION_EXP_PERCENT 100 // exp per demon, percent of its level, at the least
 #define MISSION_EXP_WORTH 16 // and by rank what so many of Astonia 3's points paid, per 100 demons; tools/builds/exprate.py missions
 #define MISSION_EXP_WORTH_NOLIMIT 13 // the same without the limit of raised skills (nolimit.h), where characters go on getting faster
@@ -102,6 +103,7 @@ struct mission_reward {
 extern const int mission_length[MISSION_LENGTH_CNT];
 extern const int mission_silver[MISSION_DEPTHS];
 
+extern int hell_open; // 0: nobody gets through the door to Hell, and no mission sends there. Config hell_pents, env AS35_HELL_PENTS
 int mission_low(int level); // demon levels a character of this level may ask for
 int mission_high(int level);
 int mission_clamp(int demon, int level);

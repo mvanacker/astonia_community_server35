@@ -655,8 +655,10 @@ static int penter_kind(int cn) {
     struct demonkind_data *dat;
 
     if (!(dat = get_data(cn, DRD_DEMONKIND, sizeof(struct demonkind_data)))) {
-        // those the map places, one of each level
-        if (pents_dense_here()) demonkind_make(cn, RANDOM(2) ? DEMONKIND_BIG : DEMONKIND_CASTER);
+        // those the map places: one of each level, and Hell's bosses
+        if (!pents_dense_here()) return 0;
+        if (ch[cn].class >= HELLBOSS_CLASS && ch[cn].class < HELLBOSS_CLASS + HELLBOSS_CLASSES) demonkind_boss(cn);
+        else demonkind_make(cn, RANDOM(2) ? DEMONKIND_BIG : DEMONKIND_CASTER);
         return 0;
     }
     if (dat->kind != DEMONKIND_BIG && dat->kind != DEMONKIND_CASTER) return 0;

@@ -47,6 +47,7 @@
 #include "config.h"
 #include "dungeon.h"
 #include "demonkind.h"
+#include "mission.h"
 #include "missionlord.h"
 #include "econ.h"
 #include "exchange.h"
@@ -229,6 +230,7 @@ int main(int argc, char *args[]) {
     new_dungeons = config_data.new_dungeons != 0;
     pents_dense = config_data.dense_pents != 0;
     lord_attacks = config_data.lord_attacks != 0;
+    hell_open = config_data.hell_pents != 0;
     hardcore_on = config_data.hardcore != 0;
     nolimit_on = config_data.no_skill_limit != 0;
 
@@ -307,6 +309,9 @@ int main(int argc, char *args[]) {
     case 26:
         maxchars = 384;
         break; // below aston 2
+    case 27:
+        maxchars = 768; // 202 pentagrams and 8 bosses
+        break; // hell pents
     case 28:
         maxchars = 384;
         break; // brannington forest
