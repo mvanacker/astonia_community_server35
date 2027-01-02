@@ -22,6 +22,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `skillorb` | an orb of one skill (docs/skillorbs.md) | `what` (found or used), `id lvl`, `skill` (number of `src/server.h`); found: `lord` (his level); used: `plus` (the highest on the item), `stats` (how many it has now) |
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
+| `trade` | two players traded in the trade window (docs/trade.md) | `id1 lvl1 items1 worth1 gold1` (what the first one gave: number of items, their value and the gold, both in silver), the same with 2, `secs` the window was open |
 | `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `dungeon` | random dungeons (docs/random-dungeons.md) | `what`, `nr` (the same for all lines of a dungeon), `depth size` (players). `open`: `id lvl seed tries monsters`, `rare` (added up: 1 welding, 2 old shrine, 4 gate). `boss`, a line for each member: `id lvl secs slain of pay` (percent), `first exp pts gear orb`, and another with `later=1` if monsters slain afterwards brought him the first time, an item or an orb. `shrine`: `id lvl shrine` (1 exp, 2 military, 3 enhancement, 4 welding, 5 old), `pay amount`. `closed`: `why` (done or empty), `secs slain of done kept` (things for the grave keeper) |
 | `orbshrine` | a shrine of enhancement strengthens an orb | `id lvl depth n` (strength gained) |
