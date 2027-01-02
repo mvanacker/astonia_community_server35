@@ -787,10 +787,10 @@ static void groups(void) {
             armor[m] += finds(m, T_ARMOR);
         }
     }
-    for (m = 1; m <= 3; m++) { // the killer like the others, give or take one
-        near_to("magic items as from the template", gear[m], kills * 0.82 / 5 / LOOT_GEAR * (DENSE_ANYSLOT - 1) / DENSE_ANYSLOT, 1.3);
-        near_to("of any slot", any[m], kills * 0.82 / 5 / LOOT_GEAR / DENSE_ANYSLOT, 1.3);
-        near_to("demon armor", armor[m], kills * 0.82 / DENSE_GEAR, 1.3);
+    for (m = 1; m <= 3; m++) { // the killer like the others, give or take one; 50% for three as with the exp, not 82
+        near_to("magic items as from the template", gear[m], kills * 0.50 / 5 / LOOT_GEAR * (DENSE_ANYSLOT - 1) / DENSE_ANYSLOT, 1.3);
+        near_to("of any slot", any[m], kills * 0.50 / 5 / LOOT_GEAR / DENSE_ANYSLOT, 1.3);
+        near_to("demon armor", armor[m], kills * 0.50 / DENSE_GEAR, 1.3);
     }
 
     // the next monster with this number is an ordinary one

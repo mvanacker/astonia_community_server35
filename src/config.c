@@ -19,6 +19,7 @@ struct config_data config_data = {
     .min_client_version = 3,
     .new_dungeons = 1,
     .dense_pents = 1,
+    .party_pents = 1,
     .lord_attacks = 1,
     .hell_pents = 0,
     .mirror_cap = 200};
@@ -54,6 +55,10 @@ void config_set_name(char *name, char *value) {
     }
     if (!strcmp(name, "new_dungeons")) {
         config_data.new_dungeons = atoi(value);
+        return;
+    }
+    if (!strcmp(name, "party_pents")) {
+        config_data.party_pents = atoi(value);
         return;
     }
     if (!strcmp(name, "dense_pents")) {
@@ -175,6 +180,7 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_SVRKEY"))) config_data.svrkey = tmp;
     if ((tmp = getenv("AS35_MIN_CLIENT_VERSION"))) config_data.min_client_version = atoi(tmp);
     if ((tmp = getenv("AS35_NEW_DUNGEONS"))) config_data.new_dungeons = atoi(tmp);
+    if ((tmp = getenv("AS35_PARTY_PENTS"))) config_data.party_pents = atoi(tmp);
     if ((tmp = getenv("AS35_DENSE_PENTS"))) config_data.dense_pents = atoi(tmp);
     if ((tmp = getenv("AS35_LORD_ATTACKS"))) config_data.lord_attacks = atoi(tmp);
     if ((tmp = getenv("AS35_HELL_PENTS"))) config_data.hell_pents = atoi(tmp);
