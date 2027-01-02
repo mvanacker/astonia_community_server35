@@ -42,6 +42,8 @@ extern int new_dungeons; // server.c, from the config: 0 leaves area 14 to rando
 
 // ---- pay ----
 #define DUN_RUN_TIME 420 // seconds a run is paid for, what tools/builds/dungeonrate.py says one takes
+#define DUN_DEMON_ABOVE 4 // the missions he is compared with are against demons so many levels above the dungeon's, up to the governor's strongest
+#define DUN_EXP_MOST 1000000000 // an hour: nobody gets there, but an int ends at twice that
 #define DUN_FIRST_LEVEL 10 // the boss pays this part of a level as exp the first time, 3.5's shrine of continuity paid a 6th
 #define DUN_FIRST_EXP 200 // percent of a run's exp and points the boss pays the first time, if that is more than that part of a level, and than 5 + level / 3 points
 #define DUN_FIRST_SHARE 50 // percent of the full pay from which on the first time counts: below that it pays nothing, and is still to be had. The rare shrines want it too
@@ -263,21 +265,21 @@ int dun_class(int level); // of a monster, for the first kill of each level (dea
 void dun_monster_values(int kind, int level, int size, short *value);
 
 // ---- pay ----
-int dun_rate(int level); // exp an hour of pentagrams gives at this level
+int dun_rate(int level, int have, int worth, int players); // exp an hour of pentagrams with missions gives a member of so many at this level, with "have" military points; worth: percent of the missions' part
 int dun_pay_level(int depth, int level);
 int dun_need(int monsters); // so many of them (without the boss) open his door
 int dun_percent(int slain, int monsters); // of the full pay, for so many slain of so many, the boss included
-int dun_run_exp(int depth, int level); // a whole run
+int dun_run_exp(int depth, int level, int have, int players); // a whole run
 int dun_kill_part(int depth, int level, int monsters, int players); // exp a member gets for so many monsters, if so many share them
-int dun_pot(int depth, int level, int monsters, int players); // exp of a run without what its monsters pay themselves
+int dun_pot(int depth, int level, int have, int monsters, int players); // exp of a run without what its monsters pay themselves
 int dun_boss_exp(int pot, int percent); // what the boss pays of it every time
 int dun_elite_rare(int nth); // the nth elite a member helps to slay (1 is the first): so many times rarer than the boss's are his finds
 int dun_elite_exp(int pot, int nth); // and what he pays of it
-int dun_first_exp(int depth, int level); // what he pays once, on top
+int dun_first_exp(int depth, int level, int have); // what he pays once, on top
 int dun_worth(int depth, int level); // percent, see DUN_WORTH_BELOW
 int dun_shrine(int depth, int worth, int old, int roll); // which one a new dungeon has, a DUNM_* or 0. old: there is one left for him; roll: 0 to 99,999
-int dun_military(int depth, int level); // points a run is worth, in hundredths
-int dun_shrine_military(int depth, int level); // what the shrine of the army gives, in hundredths
+int dun_military(int depth, int level, int players); // points a run is worth, in hundredths
+int dun_shrine_military(int depth, int level, int players); // what the shrine of the army gives, in hundredths
 int dun_first_military(int depth, int level); // points the boss gives once
 int dun_orb_strength(int depth, int level); // for an orb: what a run is worth
 int dun_shrine_orb(int depth, int level); // what the shrine of enhancement adds
