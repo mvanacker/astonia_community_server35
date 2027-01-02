@@ -4081,8 +4081,15 @@ def trading():
     change something at the last moment, and end a trade in every way two clients
     can. All the time their things are counted."""
     def enter(name, x, y):
-        c = ac.Client(HOST, name, PASSWORD, log=log)
-        c.connect(timeout=30)
+        for again in range(5):
+            c = ac.Client(HOST, name, PASSWORD, log=log)
+            try:
+                c.connect(timeout=30)
+                break
+            except ac.LoginRefused as e:  # whoever comes back in the very moment the server lets him go is told to try again
+                if "try again" not in str(e) or again == 4:
+                    raise
+                time.sleep(1.0)
         c.pump(1.0)
         c.say("/goto %d %d 1" % (x, y))
         c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 2, 30)
