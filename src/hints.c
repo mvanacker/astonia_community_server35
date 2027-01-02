@@ -35,7 +35,7 @@ const struct hint hint[] = {
     {20, HN_QUIET, HINT_FIGHTER, 2, 0, "#A fighter does best when his weapon skill, Attack and Parry grow together. Then come Immunity, against spells, and Tactics."},
     {21, HN_QUIET, HINT_MAGE, 2, 0, "#A mage does best with Lightning, Magic Shield and Immunity. Raise Dagger or Staff a little too, and he is hit less often."},
     {22, HN_QUIET, 0, 2, 0, "#Press ENTER, say something, and press ENTER again: those around you hear it. To speak with the whole world type /join 2 once, then /c2 before your words."},
-    {23, HN_QUIET, 0, 5, 0, "#Trading with a stranger? Go to the Trader, in a small house on the eastern side of Cameron. He holds the goods of both until both agree."},
+    {23, HN_QUIET, 0, 5, 0, "#Want to buy or sell? The Market Keeper, in a small house on the eastern side of Cameron, knows what players everywhere offer. What you earn waits with him."},
     {24, HN_QUIET, 0, HINT_LEVEL_TRADE, 0, "#Jeremy in Aston sells the Orb of Enhancement. Take a piece of gear with a bonus on the pointer and right-click the orb: every bonus on it grows by one."},
     {25, HN_QUIET, 0, HINT_LEVEL_TRADE, 0, "#Stairs in Aston lead down to the Pentagrams. Touch one and demons come. When enough of them are lit, all who helped gain experience."},
     {26, HN_QUIET, 0, HINT_LEVEL_TRADE, 0, "#The demons of the Pentagrams leave gear with bonuses, and Earth, Fire and Ice Stones. Take a stone on the pointer and right-click your orb: it grows stronger."},

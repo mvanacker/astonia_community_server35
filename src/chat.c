@@ -26,6 +26,7 @@
 #include "club.h"
 #include "party.h"
 #include "armory.h"
+#include "market.h"
 #include "stash.h"
 #include "config.h"
 
@@ -256,6 +257,8 @@ static void rec_chat(unsigned short channel, char *text) {
         party_chat(channel, text);
     } else if (channel == ARMORY_CHAT_CHANGED) {
         armory_chat(text);
+    } else if (channel == MARKET_CHAT_SOLD) {
+        market_chat(text);
     }
 }
 

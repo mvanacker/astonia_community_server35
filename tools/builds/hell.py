@@ -32,7 +32,6 @@ SIZES = (1, 2, 3, 5)
 LIVES = 0.25  # deaths an hour, as for the daring in exprate.py
 DEFENSES = ((100, 0), (100, 200), (100, 260), (150, 260), (150, 320), (120, 380))  # hp and Immunity asked of a build, the rest goes into fighting
 V = c.V
-e.ICE_SMASHES = True
 whole_group = e.call
 
 

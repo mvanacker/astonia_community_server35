@@ -691,7 +691,7 @@ static void hardcore_life(void) {
     hardcore_enter(cn);
     check(was_told("New characters may choose it"), "a new one hears of it");
     command(cn, "/hardcore");
-    check(was_told("35% more experience") && was_told("25 times as much") && was_told("3 hours of play at level 25, 5 at level 50, 4 at level 75 and 3 at level 100"), "what it means");
+    check(was_told("35% more experience") && was_told("25 times as much") && was_told("3 hours of play at level 25, 5 at level 50, 4 at level 75 and 2 at level 100"), "what it means");
     command(cn, "/hardcore join");
     check(!is_hardcore(cn) && was_told("/hardcore yes"), "asked once");
     command(cn, "/hardcore yes");

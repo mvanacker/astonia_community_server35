@@ -101,7 +101,9 @@ EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
 EXT_CL_QUESTS = 13
 EXT_SV_PULSE = 24  # demons in view that a Pulse would slay now (src/pulse.h)
 EXT_SV_OPTIONS = 20  # what the player can switch (docs/protocol.md, "Options")
+EXT_SV_MARKET = 22  # src/market.h
 EXT_CL_OPTIONS = 15
+EXT_CL_MARKET = 17
 EXT_SV_DUNGEON = 17  # the random dungeon we are in (docs/random-dungeons.md)
 
 EXT_SV_TRADE = 21  # the trade window (docs/protocol.md, docs/trade.md)
@@ -417,6 +419,66 @@ class ProtocolError(Exception):
 
 class LoginRefused(Exception):
     pass
+
+
+def parse_market(p: bytes) -> dict:
+    """One EXT_SV_MARKET message (docs/marketplace.md)."""
+    at = 1
+
+    def get(fmt):
+        nonlocal at
+        v = struct.unpack_from("<" + fmt, p, at)
+        at += struct.calcsize("<" + fmt)
+        return v if len(v) > 1 else v[0]
+
+    def text():
+        nonlocal at
+        n = p[at]
+        at += 1 + n
+        return p[at - n:at].decode("latin-1")
+
+    def item():
+        d = dict(sprite=get("I"), name=text())
+        d["level"], d["cat"], cnt = get("BBB")
+        d["lines"] = [(get("B"), text()) for _ in range(cnt)]
+        return d
+
+    def worth():
+        return dict(zip(("suggested", "source", "cheapest", "offered", "sold", "merchants"), get("IBIIII")))
+
+    kind = p[0]
+    if kind == 0:
+        d = dict(zip(("keeper", "cut", "places", "most"), get("HBBI")), name=text())
+    elif kind == 1:
+        d = dict(zip(("nr", "page", "more"), get("BBB")))
+        d["lines"] = []
+        for _ in range(get("B")):
+            e = dict(key=get("16s"), **dict(zip(("piece", "price", "amount", "own"), get("IIII"))))
+            d["lines"].append(dict(e, **item()))
+    elif kind == 2:
+        d = dict(key=get("16s"), piece=get("I"), stack=get("I"), **worth())
+        d["steps"] = [get("II") for _ in range(get("B"))]
+    elif kind == 3:
+        d = dict(zip(("slot", "mark", "code"), get("BIB")))
+        if d["code"]:
+            d["why"] = text()
+        else:
+            d["units"], d["free"] = get("IB")
+            d.update(worth())
+            d.update(item())
+    elif kind == 4:
+        d = dict(offers=[dict(zip(("id", "price", "amount", "units"), get("IIII")), **item()) for _ in range(get("B"))])
+        cnt, d["more"] = get("BB")
+        d["waits"] = [dict(id=get("I"), source=get("B"), text=text(), num=get("I"), gold=get("q"), amount=get("I"), age=get("I"), sprite=get("I")) for _ in range(cnt)]
+    elif kind == 5:
+        d = dict(zip(("code", "number"), get("Bq")), text=text())
+    elif kind == 6:
+        d = dict(zip(("gold", "things"), get("qH")))
+    else:
+        d = {}
+    if at != len(p):
+        raise ValueError("EXT_SV_MARKET kind %d of %d bytes, read %d" % (kind, len(p), at))
+    return d
 
 
 def encode_password(name: bytes, password: bytes) -> bytes:
@@ -1050,6 +1112,13 @@ class Client:
         """What the armory's window was told so far; None: the server asks whether the player is sure."""
         return [None if p[0] == 2 else p[1:].decode("latin-1") for sub, p in self.ext if sub == EXT_SV_ARMORY and p[0] in (1, 2)]
 
+    def market(self, what: int, form: str = "", *values):
+        """EXT_CL_MARKET (docs/marketplace.md)."""
+        self.send_ext(EXT_CL_MARKET, struct.pack("<B" + form, what, *values))
+
+    def market_answers(self, kind: int) -> list:
+        """The market's messages of this kind, oldest first."""
+        return [parse_market(p) for sub, p in self.ext if sub == EXT_SV_MARKET and p[0] == kind]
     def stash(self, what: int, form: str = "", *more):
         """EXT_CL_STASH: 0 we have the window, 1 cursor, 2 take, 3 put, 4 tab, 5 deposit, 6 withdraw, 7 look, 8 sort, 9 close (docs/stash.md)."""
         self.send_ext(EXT_CL_STASH, bytes([what]) + struct.pack("<" + form, *more))

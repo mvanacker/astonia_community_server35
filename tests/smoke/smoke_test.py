@@ -4911,8 +4911,217 @@ def by_the_clock():
 # Every check is in one of these groups, in this order; CI plays each on a server of its own, run.sh alone plays all of them on one.
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
+def market():
+    """The market (src/market.c, docs/marketplace.md) with three players:
+    Godtest sells, Othertest and Markettest buy, in the end both the last one
+    of something at the same moment. At every step all goods and all gold are
+    counted: in the purses and backpacks, on offer, waiting to be picked up,
+    and what the market kept."""
+    names = ("Godtest", "Othertest", "Markettest")
+    clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in names]
+    seller, one, two = clients
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in clients:
+                if c.connected:
+                    c.pump(0.05)
+            if cond():
+                return True
+        return False
+
+    def go(c, x, y, area):
+        c.say("/goto %d %d %d" % (x, y, area))
+        return until(lambda: c.login_done and c.x is not None and abs(c.x - x) + abs(c.y - y) <= 4, 30)
+
+    def talk(c):
+        """To the keeper. The client tells in every area that it has the window."""
+        c.market(0, "B", 1)
+        n = len(c.market_answers(0))
+        for _ in range(3):
+            c.say("market")
+            if until(lambda: len(c.market_answers(0)) > n, 4):
+                return c.market_answers(0)[-1]
+        return None
+
+    def ask(c, kind, what, form="", *values):
+        n = len(c.market_answers(kind))
+        c.market(what, form, *values)
+        return c.market_answers(kind)[-1] if until(lambda: len(c.market_answers(kind)) > n) else {}
+
+    def result(c, what, form, *values):
+        until(lambda: False, 0.4)
+        return ask(c, 5, what, form, *values)
+
+    def quote(c, slot):
+        return ask(c, 3, 3, "B", slot)
+
+    def slots(c, sprite):
+        return [s for s in range(30, 70) if c.items.get(s, (0,))[0] == sprite]
+
+    def units(c, sprite):
+        found = slots(c, sprite)
+        return quote(c, found[0]).get("units", -1000000) if found else 0
+
+    def lines(c, text):
+        return ask(c, 1, 1, "BBBBHBHBBB%ds" % len(text), 7, 0, 1, 0, 0, 255, 0, 0, 255, len(text), text.encode()).get("lines", [])
+
+    def made(c, name):
+        """The slot and sprite of something new in the backpack."""
+        c.say("/create " + name)
+        until(lambda: c.citem is not None)
+        slot, sprite = free_slot(c), c.citem[0]
+        c.swap(slot)
+        until(lambda: c.citem is None)
+        return slot, sprite
+
+    for c in clients:
+        c.connect(timeout=30)
+    until(lambda: all(c.login_done and c.x is not None for c in clients), 15)
+    for n, c in enumerate(clients):
+        if not check(go(c, 140 + n, 118, 1), "%s is at the market in Cameron (%s, %s)" % (names[n], c.x, c.y)):
+            return
+        empty_backpack(c)
+        purse = c.gold or 0
+        c.say("/ggold 1000")
+        until(lambda: (c.gold or 0) >= purse + 100000)
+    quiet(seller, "on")  # nobody walks in and hits somebody while they trade
+    opened = [talk(c) for c in clients]
+    if not check(all(opened) and opened[0]["cut"] == 5, "the keeper opens his books (%r)" % opened[0]):
+        return
+    check(seller.market_answers(6), "and says what waits")
+
+    # 300 units of silver in three stacks
+    for _ in range(3):
+        slot, silver = made(seller, "silver100")
+    was_silver = [units(c, silver) for c in clients]
+    was_gold = [c.gold or 0 for c in clients]
+
+    def counted(what):
+        for _ in range(8):  # what was done a moment ago may not be written yet
+            sums = db_value("select ifnull((select sum(gold) from pickup),0),ifnull((select sum(cut) from market_sale),0),ifnull((select sum(amount) from market_offer where name='Silver'),0),ifnull((select sum(amount) from pickup where text='Silver'),0)").split()
+            waits, cut, offered, back = [int(n) for n in sums]
+            gold = sum(c.gold or 0 for c in clients) + waits + cut
+            now = sum(units(c, silver) for c in clients) + offered + back
+            if (gold, now) == (sum(was_gold), sum(was_silver)):
+                break
+            until(lambda: False, 0.5)
+        check((gold, now) == (sum(was_gold), sum(was_silver)), "%s: all gold and silver is there (%d of %d, %d of %d)" % (what, gold, sum(was_gold), now, sum(was_silver)))
+
+    q = quote(seller, slot)
+    check(q.get("units", 0) >= 300 and q["code"] == 0 and q["name"] == "Silver", "all his silver can be sold at once (%r)" % q)
+    said = result(seller, 6, "BIII", slot, q["mark"], 100, 60)
+    check(said.get("code") == 4, "100 units are on offer (%r)" % said)
+    slot = slots(seller, silver)[0]
+    said = result(seller, 6, "BIII", slot, quote(seller, slot)["mark"], 150, 50)
+    check(said.get("code") == 4, "and 150 cheaper ones (%r)" % said)
+    counted("offered")
+
+    found = lines(one, "silv")
+    if not check(len(found) == 1 and found[0]["amount"] == 250 and found[0]["price"] == 50, "one line with both offers (%r)" % found):
+        return
+    key = found[0]["key"]
+    own = lines(seller, "silv")
+    check(own and own[0]["amount"] == 0 and own[0]["own"] == 250, "the seller sees they are his own (%r)" % own)
+    ladder = ask(one, 2, 2, "I16s", 0, key)
+    check(ladder.get("steps") == [(50, 150), (60, 100)], "what any number costs (%r)" % ladder)
+
+    # the seller is somewhere else when it is sold
+    check(go(seller, 126, 179, 3), "Godtest is in Aston")
+    quiet(seller, "on")
+    seller.text.clear()
+    said = result(one, 5, "I16sII", 0, key, 200, 10499)
+    check(said.get("code") == 2 and said["number"] == 10500, "not for less than it costs (%r)" % said)
+    gold = one.gold
+    said = result(one, 5, "I16sII", 0, key, 200, 10500)
+    check(said.get("code") == 1 and until(lambda: one.gold == gold - 10500), "200 units from both offers (%r, gold %s -> %s)" % (said, gold, one.gold))
+    check(until(lambda: units(one, silver) == was_silver[1] + 200), "are in his backpack")
+    check(until(lambda: any("Sold at the market: 150 Silver" in t for t in seller.text) and any("Sold at the market: 50 Silver" in t for t in seller.text)), "the seller is told in another town (%r)" % seller.text[-4:])
+
+    # the last one, and two who want it
+    quiet(seller, "off")
+    check(go(seller, 140, 118, 1) and talk(seller), "Godtest is back")
+    counted("sold")
+    slot, potion = made(seller, "healing_potion1")
+    q = quote(seller, slot)
+    check(any("hitpoints" in t for _, t in q.get("lines", [])), "a potion says what it does (%r)" % q)
+    said = result(seller, 6, "BIII", slot, q["mark"], 1, 2000)
+    check(said.get("code") == 4, "one potion is on offer (%r)" % said)
+    found = [l for l in lines(one, q["name"]) if l["price"] == 2000]
+    if check(len(found) == 1, "the potion is there (%r)" % found):
+        purse = [one.gold, two.gold]
+        have = [len(slots(one, potion)), len(slots(two, potion))]
+        before = [len(one.market_answers(5)), len(two.market_answers(5))]
+        for c in (one, two):
+            c.market(5, "I16sII", 0, found[0]["key"], 1, 2000)
+        until(lambda: len(one.market_answers(5)) > before[0] and len(two.market_answers(5)) > before[1])
+        until(lambda: False, 1.5)
+        codes = [one.market_answers(5)[-1], two.market_answers(5)[-1]]
+        check(sorted(c["code"] for c in codes) == [1, 3], "one gets it, the other is told (%r)" % codes)
+        paid = [purse[0] - one.gold, purse[1] - two.gold]
+        got = [len(slots(one, potion)) - have[0], len(slots(two, potion)) - have[1]]
+        check(sorted(paid) == [0, 2000] and got == [p // 2000 for p in paid], "who has it has paid, and nobody else (%r, %r)" % (paid, got))
+    counted("the last one")
+
+    # taken back, and all picked up
+    mine = ask(seller, 4, 4)
+    check([(o["amount"], o["units"]) for o in mine.get("offers", [])] == [(50, 100)], "50 of 100 are still on offer (%r)" % mine.get("offers"))
+    check(sorted(w["gold"] for w in mine.get("waits", [])) == [1900, 2850, 7125], "his gold waits, less the cut (%r)" % mine.get("waits"))
+    said = result(seller, 7, "I", mine["offers"][0]["id"])
+    check(said.get("code") == 5, "the rest is taken back (%r)" % said)
+    gold, had = seller.gold, units(seller, silver)
+    said = result(seller, 8, "I", 0)
+    check(said.get("code") == 6 and said["number"] == 11875 and until(lambda: seller.gold == gold + 11875), "he picks up his gold (%r)" % said)
+    check(until(lambda: units(seller, silver) == had + 50), "and the silver")
+    counted("picked up")
+    check(db_value("select count(*) from pickup") == "0" and db_value("select count(*) from market_offer") == "0", "nothing is left at the market")
+
+    # a locked account sells nothing until it is open again, and staff can take an offer away
+    slot = slots(seller, silver)[0]
+    said = result(seller, 6, "BIII", slot, quote(seller, slot)["mark"], 20, 70)
+    offers = lambda: [l for l in lines(one, "Silver") if l["price"] == 70]
+    check(said.get("code") == 4 and len(offers()) == 1, "20 silver on offer (%r)" % said)
+    account = "where ID=(select sID from chars where name='%s')" % names[0]
+    db_value("update account set banned='Y' " + account)
+    check(not offers(), "his account is locked: nobody sees it")
+    db_value("update account set banned='N' " + account)
+    check(len(offers()) == 1, "it is open again, and so is the offer")
+    number = db_value("select ID from market_offer")
+    one.say("/marketoffers " + names[0])
+    check(until(lambda: any("Offer %s: 20 Silver for 0.70G" % number in t for t in one.text)), "staff can look up his offers (%r)" % one.text[-3:])
+    one.say("/marketremove " + number)
+    check(until(lambda: db_value("select count(*) from market_offer") == "0") and not offers(), "and take one off the market (%r)" % one.text[-3:])
+    had = units(seller, silver)
+    check(result(seller, 8, "I", 0).get("code") == 6 and until(lambda: units(seller, silver) == had + 20), "he gets his goods back")
+    counted("removed")
+
+    # not for sale
+    slot, _ = made(seller, "torch")
+    seller.use_inv(slot)
+    until(lambda: False, 1.0)
+    q = quote(seller, slot)
+    check(q.get("code"), "a burning torch is refused (%r)" % q)
+
+    quiet(seller, "off")
+    purse = [c.gold for c in clients]
+    for c in clients:
+        go(c, 126, 179, 1)
+        logout(c)
+    again = login_as("Othertest")
+    check(again.gold == purse[1], "he has what he had after a new login (%s, %s)" % (again.gold, purse[1]))
+    logout(again)
+
+
+def login_as(name):
+    c = ac.Client(HOST, name, PASSWORD, log=log)
+    c.connect(timeout=30)
+    c.pump(1.5)
+    return c
+
+
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window, stash),
+    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window, stash, market),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, quiet_village, parties, party_missions, party_pents, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, trading, no_limit, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down

@@ -2029,20 +2029,6 @@ void stone_from(int in, int level) {
     it[in].flags |= IF_NEWWORTH;
 }
 
-// A stone or an orb from before the switch. Doing it twice changes nothing.
-static void strength_convert(int in) {
-    int best = max(it[in].quality, it[in].complexity);
-
-    if (!nolimit_on) return;
-    if (it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0)) {
-        it[in].quality = it[in].complexity = max(best, stone_strength(it[in].drdata[0], 0));
-        it[in].flags |= IF_NEWWORTH;
-    } else if (it[in].driver == IDR_ENCHANTITEM && it[in].quality < best) {
-        it[in].quality = best;
-        set_worth(it + in);
-    }
-}
-
 int calculate_complexity(int in) {
     int cost;
 
@@ -2061,7 +2047,7 @@ void update_fix_item(int in, int cn) {
     earrings_convert(it + in);
     starter_convert(it + in);
     weaponrule_handless(it + in);
-    strength_convert(in);
+    strength_convert(it + in);
 
     // two kinds of key parts had the ID of another quest's item
     if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;

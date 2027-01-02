@@ -20,7 +20,7 @@ The first 16 is `MISSION_EXP_WORTH` (`MISSION_EXP_WORTH_NOLIMIT` on a server wit
 
 ## Why like this
 
-- **Astonia 3's curve.** Its governor paid (rank + 5)^4 / 16 exp for a point's worth of work, 7 to 13 of them per mission, and sent rank n against demons of level 5n + 5. The shape is that one, unchanged. A demon is worth about twice as much of it, which is what brings level 100 to 460 hours.
+- **Astonia 3's curve.** Its governor paid (rank + 5)^4 / 16 exp for a point's worth of work, 7 to 13 of them per mission, and sent rank n against demons of level 5n + 5. The shape is that one, unchanged. A demon is worth about twice as much of it, which is what brings level 100 to 460 to 470 hours.
 - **Nothing holds a rank down.** Until 2027-01-02 a rank counted only as far as it went with the demons, (demon level - 5) / 5, and never above 24. Astonia 3 had neither: its formula took the cube root of the points as it was, only the names ended at 24. Both limits were ours and are gone.
 - **All demons pay a high rank the same.** What the governor offers is the only limit: nobody gets demons more than 10 levels below him. So whoever has a high rank earns the most exp with the demons he kills fastest, not with the strongest. Stronger ones bring more military points, kill exp and a better lord.
 - **A low rank loses nothing.** The demon's level is what everybody got before ranks counted.
@@ -33,27 +33,27 @@ What an hour in the pentagrams with missions brings at each level. **Other conte
 | Level | Points per hour | Exp per hour, all together, at the normal rank | Exp per hour before ranks counted | Exp per hour with skills to 120 (docs/skill-limit.md) |
 |---|---|---|---|---|
 | 10 | 13 | 18,000 | 18,000 | 18,000 |
-| 20 | 13 | 29,000 | 26,000 | 28,000 |
-| 30 | 15 | 49,000 | 38,000 | 46,000 |
-| 40 | 20 | 74,000 | 49,000 | 69,000 |
-| 50 | 23 | 114,000 | 69,000 | 107,000 |
-| 60 | 27 | 153,000 | 74,000 | 144,000 |
-| 70 | 33 | 230,000 | 92,000 | 216,000 |
-| 80 | 34 | 290,000 | 93,000 | 263,000 |
-| 90 | 34 | 311,000 | 84,000 | 351,000 |
-| 100 | 34 | 289,000 | 43,000 | 381,000 |
-| 110 | 34 | 289,000 | 43,000 | 381,000 |
-| 118 | 34 | 289,000 | 43,000 | 381,000 |
+| 20 | 12 | 31,000 | 27,000 | 30,000 |
+| 30 | 14 | 48,000 | 38,000 | 45,000 |
+| 40 | 19 | 71,000 | 48,000 | 67,000 |
+| 50 | 24 | 116,000 | 70,000 | 108,000 |
+| 60 | 26 | 151,000 | 66,000 | 139,000 |
+| 70 | 30 | 211,000 | 82,000 | 207,000 |
+| 80 | 32 | 274,000 | 87,000 | 288,000 |
+| 90 | 31 | 294,000 | 77,000 | 347,000 |
+| 100 | 31 | 355,000 | 40,000 | 410,000 |
+| 110 | 31 | 455,000 | 40,000 | 527,000 |
+| 120 | 31 | 562,000 | 40,000 | 652,000 |
 
-Smoothed between 80 and 100, where the model has 32 to 34 (36 to 41 with skills to 120). Since 2027-01-02 the model's mages don't stand and throw any more: they run from one pentagram to the next, burn what comes with Flash or Fire Ring and Pulse, and throw one Fireball in passing. They earn 5 to 25% less than before, and now as much as warriors. A run through a random dungeon still pays by the numbers from before (`rate` in `src/dungeonrule.c`).
+With skills to 120 it is 37 to 41 points from 80 on. Above 100 the exp is that of 100 with the rank of who earned points half of his time. The table has the mages who run from one pentagram to the next and burn what comes, and the heavy blows of big demons, the ice's too, with what players can do about them: walk off every one unless somebody stands on each of their four sides. A run through a random dungeon still pays by the numbers from before (`rate` in `src/dungeonrule.c`), so from 100 on it falls behind: 289,000 an hour at 100, 302,000 at 109.
 
-**Why it stands still from 80 on.** Kills an hour stop growing, and so do the demons. By level 90 everything a character can raise is at its cap: the model's warrior has 737 offense and defense at 90, 739 at 100 and 729 at 110. In typical gear he still kills demons of level 90 to 94 safely, loses lives at 98 and dies every few minutes at 102. So at 100 he hunts the same level 90 demons as at 90. They are 10 levels below him then and give no kill exp (42,000 an hour less). Missions make up for it, as they pay by his rank and not by theirs.
+**What grows from 80 on is the rank.** Kills an hour stop growing, and so do the demons. By level 90 everything a character can raise is at its cap: the model's warrior has 737 offense and defense at 90, 739 at 100 and 729 at 110. In typical gear he still kills demons of level 90 to 94 safely, loses lives at 98 and dies every few minutes at 102. So at 100 he hunts the same level 90 demons as at 90. They are 10 levels below him then and give no kill exp (42,000 an hour less). Missions more than make up for it, as they pay by his rank, 19 by then, and not by theirs: nine tenths of his exp.
 
 **How sure it is.**
 
 - To 80: as good as the rest of the model, whose guesses are about how somebody plays. Nothing is measured.
-- 80 to 100: give or take 30%. It rests on a warrior alone, the model's mage in typical gear doesn't survive there. In the best gear it is 334,000 at 90 and 327,000 at 100. 30% less or more there makes level 100 take about 85 hours more or 45 fewer.
-- Above 100: not modelled. Nobody alone survives demons within 10 levels from about 105 on, and missions against weaker ones don't exist. The table goes on with the numbers of 100, which needs a party. The demons above level 102 of the Hell pentagrams are not in it.
+- 80 to 100: give or take 30%. It rests on a warrior alone, the model's mage in typical gear doesn't survive there. In the best gear it is 318,000 at 90 and 385,000 at 100. 30% less or more there makes level 100 take about 85 hours more or 45 fewer.
+- Above 100: not modelled. With the limit of 100 nobody alone survives demons within 10 levels from about 105 on, and missions against weaker ones don't exist. The table goes on with the numbers of 100, which needs a party. The demons above level 102 of the Hell pentagrams are not in it.
 
 The formula does not depend on this stretch: its shape is Astonia 3's, only the one number `MISSION_EXP_WORTH` was chosen for the hours to 100.
 
@@ -69,22 +69,20 @@ When something changes how fast characters kill, above all the limit of raised s
 
 ## Rank against level
 
-**The hours and the exp per hour on this page are from before the rank counted in full** and are made anew separately. To level 90 the difference is small, since a normal rank goes with the demons.
-
 The normal rank of Astonia 3 is (level - 5) / 5. Hours are from level 10 and count everything; the time outside of the pentagrams is taken to pay as much exp and no points.
 
 | Level | Normal rank | Half the time in pentagrams | Always | A quarter of the time | Hours, half the time | Hours before |
 |---|---|---|---|---|---|---|
-| 20 | 3 | 3.4 | 4.3 | 2.8 | 6 | 7 |
-| 30 | 5 | 5.3 | 6.6 | 4.3 | 22 | 25 |
-| 50 | 9 | 9.3 | 11.6 | 7.8 | 91 | 128 |
-| 70 | 13 | 13.2 | 16.4 | 11.3 | 201 | 357 |
-| 90 | 17 | 16.8 | 21.0 | 14.5 | 349 | 819 |
-| 100 | 19 | 18.7 | 23.4 | 16.2 | 462 | 1,373 |
-| 110 | 21 | 21.0 | 26.3 | 17.8 | 622 | 2,463 |
-| 125 | 24 | 24.6 | 30.9 | 20.3 | 960 | 4,758 |
+| 20 | 3 | 3.4 | 4.2 | 2.7 | 6 | 6 |
+| 30 | 5 | 5.3 | 6.4 | 4.3 | 22 | 26 |
+| 50 | 9 | 9.3 | 11.0 | 7.8 | 92 | 130 |
+| 70 | 13 | 13.2 | 15.3 | 11.3 | 206 | 378 |
+| 90 | 17 | 16.8 | 19.2 | 14.6 | 363 | 878 |
+| 100 | 19 | 18.6 | 21.1 | 16.2 | 471 | 1,474 |
+| 110 | 21 | 20.2 | 22.9 | 17.8 | 587 | 2,627 |
+| 125 | 24 | 22.4 | 25.2 | 19.8 | 771 | 5,054 |
 
-Above 100 both are only what the numbers of 100 would give. With skills to 120 level 50 takes 97 hours, 70 214, 90 367 and 100 460, and the ranks are at most half a rank higher.
+Above 100 both are what the numbers of 100 would give with the rank growing on. Who is always in the pentagrams is faster, too: level 100 after 351 hours. With skills to 120 level 50 takes 98 hours, 70 219, 90 367 and 100 459, and the ranks are at most half a rank higher.
 
 ## What else pays military points
 

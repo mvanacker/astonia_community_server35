@@ -31,9 +31,9 @@ What the player sees and what happens when:
 - **Fights**: talking never protects or stops you. Losing hitpoints closes the window.
 - **Two players at once**: every player has their own window and the NPC serves both; without a window the old rule stays (one listener at a time).
 - **Maren** explains what unlearning does, what it costs and how to type it. Up to three choices lower the values that give back the most experience (the server doesn't record what was raised last); the rest are typed, since a character has far more than fit.
-- **Merchants**: a click opens the store at once, with no page in between.
+- **Merchants**: a click opens the store at once, with no page in between. The same with a market keeper and the market (docs/marketplace.md).
 - **Words the NPC marks** in its text (colour 4: "advice", "Aye", Ruby's modifiers) become choices by themselves. That covers James, Sir Jones, Ruby, the Governor and the professors without a line of data; a word that isn't marked stays a secret.
-- **NPCs whose words need a name or amount** (bank, trader, club master, arena managers), and the Gatekeeper: marker only for now, they stay typed. Their windows need input fields.
+- **NPCs whose words need a name or amount** (bank, club master, arena managers), and the Gatekeeper: marker only for now, they stay typed. Their windows need input fields.
 
 Markers, highest first: question mark (can hand in), exclamation mark (has quest text you haven't heard), waiting (your quest is open), bag (merchant), useful, none. James and Thomas get the exclamation mark although the quest is handed in elsewhere, since that is where it starts.
 
@@ -110,7 +110,7 @@ Never offered by the window, on purpose:
 
 - Everyone: "how are you", "what's up", "hello", "hail".
 - The shrike talisman for Yoakin (hand it over), which the quest log doesn't know either.
-- Bank, trader, clubs and arenas: their words with names and amounts.
+- Bank, clubs and arenas: their words with names and amounts.
 - "trade" said to a merchant by name still works.
 - The four demon names below Aston (below_aston.c), the lizard greeting (nomad.c), "bet" with a number (nomad.c), "raise" with a skill (Fiona, arkhata.c), "reset me" (a god's word for testing). The servants and guards inside Exkordon's palace have no window: "chat", "bribe" and "threaten" are clicked or typed in the chat, because what one of them does depends on having been caught.
 - Not secret, because the NPC marks them: "pay a fee" and "buy pass" (exkordon.c), the dice names (nomad.c), "thousand gold" and "five thousand silver" (brannington.c), "pay 10000g" and "yes, okay" (caligar.c), "aye" and "enter" (arkhata.c).

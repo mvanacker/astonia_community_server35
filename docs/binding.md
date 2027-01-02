@@ -18,8 +18,9 @@ Whoever enhances an item binds it to his account. All characters of the account 
 | Way to change hands | Bound item |
 |---|---|
 | give to a player | only to characters of the same account, else a line says why |
+| give to an NPC | refused |
+| market | can't be offered (docs/marketplace.md) |
 | trade window | refused when it is offered (docs/trade.md) |
-| give to an NPC | refused. So the trader never holds bound items |
 | drop and pick up | anybody may walk by, only the account can pick it up. It decays like anything else |
 | body of a player who died | the killer or a looter can't take it, neither one by one nor with "take all"; the owner can |
 | grave keeper | when the body decays, into the owner's depot, still bound |
@@ -32,7 +33,7 @@ Whoever enhances an item binds it to his account. All characters of the account 
 
 Brundar in Aston frees an item again for essence and a part of its strength (docs/forceweld.md). Not gifts of Ishtar, nor what one was welded into (docs/starter-gear.md): they stay bound for good.
 
-There is no mail and no clan store for items in 3.5. What a clan lends to its members has its own rules: docs/armory.md.
+There is no mail and no clan store for items in 3.5, and the market takes nothing bound. What a clan lends to its members has its own rules: docs/armory.md.
 
 If a character is moved to another account in the database, bound items it carries stay with the old account: staff can hand them over in the game (last row).
 

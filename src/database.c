@@ -38,6 +38,7 @@
 #include "sleep.h"
 #include "clan.h"
 #include "armory.h"
+#include "market.h"
 #include "io.h"
 #include "player.h"
 #include "btrace.h"
@@ -62,8 +63,8 @@
 #define ARMORY_TABLE "create table if not exists clan_armory (ID int not null auto_increment, clan int not null, clan_serial int not null, donor int not null, donated int not null, borrower int not null default 0, loan int not null default 0, lent int not null default 0, save_version int not null, item blob not null, primary key (ID), key clan (clan,clan_serial), key borrower (borrower)) engine=InnoDB"
 // The stash of an account (stash.c). The table depot has one row for it: gold and the like, and which area has it.
 // depot.data is 3.5's, moved to stash_tab when the account uses it next, with a copy in depot_old
-#define DEPOT_COLUMNS "alter table depot add column if not exists version int not null default 1, add column if not exists gold int not null default 0, add column if not exists tokens int not null default 0, add column if not exists graves int not null default 0, add column if not exists bought int not null default 0, add column if not exists owed int not null default 0"
-#define HELD_TABLE "create table if not exists held_tokens (area int not null, mirror int not null, keep int not null, sID int not null, tokens int not null, primary key (area,mirror,keep)) engine=InnoDB"
+#define DEPOT_COLUMNS "alter table depot add column if not exists version int not null default 1, add column if not exists gold int not null default 0, add column if not exists graves int not null default 0, add column if not exists bought int not null default 0"
+
 #define STASH_TAB_TABLE "create table if not exists stash_tab (ID int not null, tab int not null, color int not null default 0, save_version int not null, name varbinary(40) not null, items blob not null, primary key (ID,tab)) engine=InnoDB"
 #define DEPOT_OLD_TABLE "create table if not exists depot_old (nr int not null auto_increment, ID int not null, moved int not null, data blob not null, primary key (nr), key ID (ID)) engine=InnoDB"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, side int not null default 0, primary key (area,x,y), key to_area (to_area))"
@@ -100,6 +101,7 @@
 #define DT_PARTY 28 // Astonia 4: parties (party.c)
 #define DT_SAVE 29 // Astonia 4: a batch, everything in one transaction (exchange.c)
 #define DT_ARMORY 30 // Astonia 4: clan armories (armory.c)
+#define DT_MARKET 31 // Astonia 4: the market (market.c)
 #define DT_STASH 32 // Astonia 4: the stashes of accounts (stash.c)
 
 #define MAXAREA 60
@@ -250,20 +252,9 @@ static void wait_db_thread(void) {
          save_char_cnt, save_area_cnt, exit_char_cnt, save_subscriber_cnt, save_char_mirror_cnt, load_char_cnt);
 }
 
-// payment tokens an NPC held when this server stopped
-static int sweep_held(void *arg) {
-    char buf[300];
-    int ret;
-
-    snprintf(buf, sizeof(buf), "insert into depot (ID,area,mirror,cID,version,owed) select sID,-1,-1,-1,%d,sum(tokens) from held_tokens where area=%d and mirror=%d group by sID on duplicate key update owed=owed+values(owed)", STASH_VERSION, areaID, areaM);
-    if ((ret = trx_query(buf)) != TRX_OK) return ret;
-    snprintf(buf, sizeof(buf), "delete from held_tokens where area=%d and mirror=%d", areaID, areaM);
-    return trx_query(buf);
-}
-
 // saves are transactions, which only InnoDB tables have (MariaDB's default)
 static int need_transactions(void) {
-    static const char *const table[] = {"chars", "depot", "stash_tab", "graves", "clans", "clubs", "clan_armory", "last_save", "held_tokens"};
+    static const char *const table[] = {"chars", "depot", "stash_tab", "graves", "clans", "clubs", "clan_armory", "last_save", "market_offer", "market_sale", "pickup"};
     char query[256];
     MYSQL_RES *result;
     int n, cnt;
@@ -368,12 +359,11 @@ int init_database(void) {
         elog("Could not create table last_save: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
-    if (mysql_query(&mysql, DEPOT_COLUMNS) || mysql_query(&mysql, STASH_TAB_TABLE) || mysql_query(&mysql, DEPOT_OLD_TABLE) || mysql_query(&mysql, HELD_TABLE)) {
+    if (mysql_query(&mysql, DEPOT_COLUMNS) || mysql_query(&mysql, STASH_TAB_TABLE) || mysql_query(&mysql, DEPOT_OLD_TABLE)) {
         elog("Could not create the tables of the stash: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     if (!need_transactions()) return 0;
-    if (db_transaction(sweep_held, NULL) != TRX_OK) return 0;
 
     // one-time passes for area pre-connect views (preconnect.c)
     if (mysql_query(&mysql, PRECONNECT_TABLE)) {
@@ -402,6 +392,13 @@ int init_database(void) {
     if (mysql_query(&mysql, ARMORY_TABLE)) {
         elog("Could not create table clan_armory: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
+    }
+    // offers, sales, and what waits to be picked up (market.c)
+    for (int n = 0; market_tables[n]; n++) {
+        if (mysql_query(&mysql, market_tables[n])) {
+            elog("Could not create the market's tables: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+            return 0;
+        }
     }
 
     // we need an up to date arealist before starting
@@ -546,6 +543,7 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout) {
 #define BATCH_NODE 'n' // "<node> <save>": what is saved here (exchange.c)
 #define BATCH_NEEDS 'd' // "<node> <save>": a save this one builds on
 #define BATCH_GIFT 'a' // to the clan's armory, written and read by armory.c
+#define BATCH_MARKET 'm' // to or from the market, written and read by market.c
 
 struct text {
     char *buf;
@@ -611,10 +609,10 @@ static void text_stash_tab(struct text *t, const struct stash *st, int nr) {
 }
 
 static void text_stash_head(struct text *t, const struct stash *st) {
-    text_add(t, "gold=%d,tokens=%d,graves=%d,version=%d", st->gold, st->tokens, st->graves, STASH_VERSION);
+    text_add(t, "gold=%d,graves=%d,version=%d", st->gold, st->graves, STASH_VERSION);
 }
 
-// The stash of an account. Not written: bought and owed, which others change
+// The stash of an account. Not written: bought, which others change
 void batch_stash(struct stash *st, int leaves) {
     unsigned long long tabs = st->changed;
     int n, head = st->head;
@@ -769,16 +767,6 @@ void batch_bury(int keep, int refused) {
     text_end(&batch);
 }
 
-void batch_held(int keep, int sID, int tokens) {
-    text_add(&batch, "%creplace into held_tokens (area,mirror,keep,sID,tokens) values (%d,%d,%d,%d,%d)", BATCH_QUERY, areaID, areaM, keep, sID, tokens);
-    text_end(&batch);
-}
-
-void batch_held_done(int keep) {
-    text_add(&batch, "%cdelete from held_tokens where area=%d and mirror=%d and keep=%d", BATCH_QUERY, areaID, areaM, keep);
-    text_end(&batch);
-}
-
 // The same whether what it waits for was written or refused
 static void release(const char *format, int a, int b, int c) {
     const char kind[] = {BATCH_QUERY, BATCH_REFUSED};
@@ -798,22 +786,8 @@ void batch_release_char(int cn) {
 
 void batch_release_stash(int sID) { release("update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d", sID, areaID, areaM); }
 
-// as often as it likes: the row has none the second time
-#define HELD_BACK "update depot d,held_tokens h set d.owed=d.owed+h.tokens,h.tokens=0 where d.ID=h.sID and h.area=%d and h.mirror=%d and h.keep=%d"
-void batch_bury_held(int keep) {
-    text_add(&batch, "%c" HELD_BACK, BATCH_REFUSED, areaID, areaM, keep);
-    text_end(&batch);
-}
-
 void batch_release_things(int keep) {
     release(BURY, areaID, areaM, keep);
-    release(HELD_BACK, areaID, areaM, keep);
-}
-
-// Whoever takes the stash next finds them
-void batch_tokens(int sID, int tokens) {
-    text_add(&batch, "%cinsert into depot (ID,area,mirror,cID,version,owed) values (%d,-1,-1,-1,%d,%d) on duplicate key update owed=owed+%d", BATCH_QUERY, sID, STASH_VERSION, tokens, tokens);
-    text_end(&batch);
 }
 
 void batch_node(int node, int save) {
@@ -846,12 +820,15 @@ void batch_club(int cnr) {
     text_end(&batch);
 }
 
-void batch_gift(const char *gift) {
-    text_need(&batch, strlen(gift) + 2);
-    batch.buf[batch.len++] = BATCH_GIFT;
-    memcpy(batch.buf + batch.len, gift, strlen(gift) + 1);
-    batch.len += strlen(gift) + 1;
+static void batch_step(char kind, const char *text) {
+    text_need(&batch, strlen(text) + 2);
+    batch.buf[batch.len++] = kind;
+    memcpy(batch.buf + batch.len, text, strlen(text) + 1);
+    batch.len += strlen(text) + 1;
 }
+
+void batch_gift(const char *gift) { batch_step(BATCH_GIFT, gift); }
+void batch_market(const char *step) { batch_step(BATCH_MARKET, step); }
 
 static int add_batch(char *text);
 extern int used_queries;
@@ -957,16 +934,17 @@ int trx_result(MYSQL_RES **result) {
 static void tel_refused(const char *text) {
     char ids[200] = "";
     const char *p;
-    int len = 0, chars = 0, leaving = 0, gifts = 0;
+    int len = 0, chars = 0, leaving = 0, gifts = 0, market = 0;
 
     for (p = text; *p; p += strlen(p) + 1) {
         if (*p == BATCH_CHAR) {
             if (len < (int)sizeof(ids) - 12) len += sprintf(ids + len, "%s%s", chars ? "," : "", p + 1);
             chars++;
         } else if (*p == BATCH_GIFT) gifts++;
+        else if (*p == BATCH_MARKET) market++;
         else if (*p == BATCH_REFUSED && !strncmp(p + 1, "update chars", 12)) leaving++;
     }
-    tel("saverefused", "why=%s chars=%d ids=%s leaving=%d gifts=%d", refused_why, chars, chars ? ids : "-", leaving, gifts);
+    tel("saverefused", "why=%s chars=%d ids=%s leaving=%d gifts=%d market=%d", refused_why, chars, chars ? ids : "-", leaving, gifts, market);
 }
 
 static int trx_guard(const char *text) {
@@ -1001,10 +979,12 @@ static int trx_run(const char *text) {
     const char *p;
     int ret;
 
+    market_trx_start();
     if ((ret = trx_query("start transaction")) != TRX_OK) return ret;
     for (p = text; *p; p += strlen(p) + 1) {
         if (*p == BATCH_GUARD) ret = trx_guard(p + 1);
         else if (*p == BATCH_QUERY) ret = trx_query(p + 1);
+        else if (*p == BATCH_MARKET) ret = market_trx_step(p + 1);
         else if (*p == BATCH_GIFT) ret = armory_trx_gift(p + 1);
         if (ret != TRX_OK) return ret;
     }
@@ -1204,11 +1184,12 @@ static int try_batch(const char *text) {
 
     strcpy(refused_why, "other");
     ret = builds_on_refused(text) ? TRX_REFUSED : transact(text);
+    market_trx_end(ret == TRX_OK);
     if (ret == TRX_FAILED) return 0;
 
     for (p = text; *p; p += strlen(p) + 1)
         if (*p == BATCH_GIFT) armory_gift_done(p + 1, ret == TRX_OK);
-    if (ret == TRX_OK) return 1;
+    if (ret == TRX_OK) return 1; // of what is refused nothing happened: they go back to before they offered, paid or picked up
 
     for (p = text; *p && *p != BATCH_NODE; p += strlen(p) + 1);
     if (*p) tel_refused(text);
@@ -1411,6 +1392,10 @@ int db_party(char *opt1, char *opt2) {
 
 int db_armory(char *opt1, char *opt2) {
     return add_query(DT_ARMORY, opt1, opt2, 0);
+}
+
+int db_market(char *opt1, char *opt2) {
+    return add_query(DT_MARKET, opt1, opt2, 0);
 }
 
 int db_stash(char *opt1, char *opt2) {
@@ -1885,6 +1870,9 @@ static void db_thread_sub(void) {
             break;
         case DT_ARMORY:
             armory_db(opt1, opt2);
+            break;
+        case DT_MARKET:
+            market_db(opt1, opt2);
             break;
         case DT_STASH:
             stash_db(opt1, opt2);
@@ -3049,6 +3037,7 @@ static void load_char(char *name, char *password) {
     if (!login.current) login.graves = graves_for(ID); // somebody who is still in the game was told already
     add_iplog(sID, login.ip);
     update_global_online();
+    if (!login.current) market_loaded(ID); // the same for the market, and what was on its way to him waits again
 
     pthread_mutex_lock(&data_mutex);
     login.status = LS_CREATE;
