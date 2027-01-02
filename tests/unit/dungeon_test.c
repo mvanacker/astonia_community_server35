@@ -139,7 +139,11 @@ static void wide(const struct dun_layout *l) {
         }
     for (n = 0; n < l->marks; n++) { // and to what one wants to touch
         if (l->mark[n].what == DUNM_BOSS || l->mark[n].what == DUNM_EXIT) continue;
-        for (k = ok = 0; k < 16; k++) ok |= at[l->mark[n].y + k / 4 - 2][l->mark[n].x + k % 4 - 2];
+        for (k = ok = 0; k < 16; k++) {
+            y = l->mark[n].y + k / 4 - 2;
+            x = l->mark[n].x + k % 4 - 2;
+            ok |= x >= 0 && y >= 0 && at[y][x];
+        }
         CHECK(ok, "seed %u: no way to mark %d", l->seed, l->mark[n].what);
     }
 }
