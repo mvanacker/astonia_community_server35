@@ -252,7 +252,7 @@ static void put_lines(struct out *o, const struct item *in) {
         if (!(v = in->mod_value[n]) || (s = in->mod_index[n]) < 0 || s >= V_MAX) continue;
         e = item_effect(in, n);
         if (s == V_ARMOR || s == V_WEAPON) line(o, &cnt, 1, "%s %+.2f", skill[s].name, v / 20.0);
-        else if (e != v) line(o, &cnt, 1, "%s %+d (worn down from %+d)", skill[s].name, e, v);
+        else if (e != v) line(o, &cnt, 1, "%s %+d (base %+d)", skill[s].name, e, v);
         else line(o, &cnt, 1, "%s %+d", skill[s].name, v);
     }
     for (n = 0; n < MAXMOD; n++) {

@@ -3940,6 +3940,8 @@ def trading():
     other.move(127, 186)
     check(until(lambda: not god.trade() and not other.trade()) and god.trade_messages("end")[-1]["why"] == 4, "walking away ends it")
     check(things() == had, "nothing is doubled or lost (%r, %r)" % (had, things()))
+    until(lambda: (other.x, other.y) == (127, 186))  # run.sh counts how long a walk waits for its first step, and one in the middle of a step does
+    until(lambda: False, 0.5)
     other.move(127, 180)
     until(lambda: (other.x, other.y) == (127, 180))
     check(both_sure(), "and again")
