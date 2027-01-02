@@ -37,6 +37,7 @@
 #include "map.h"
 #include "notify.h"
 #include "tool.h"
+#include "trade.h"
 #include "weaponrule.h"
 #include "earrings.h"
 #include "shrine.h"
@@ -735,6 +736,14 @@ char *bignumber(int val) {
     return num[cur];
 }
 
+// What modifier n of the item really gives: less if its magic is worn out
+int item_effect(const struct item *in, int n) {
+    int v = in->mod_value[n], s = in->mod_index[n];
+
+    if (in->complexity < 1 || s == V_ARMOR || s == V_WEAPON || s == V_LIGHT || s == V_SPEED || s == V_DEMON || s == V_COLD) return v;
+    return (int)round(v * ((double)in->quality / in->complexity));
+}
+
 int look_item(int cn, struct item *in, int slot) {
     int n, v, m = 0, r = 0, s, ve, cnt = 0;
     double effectivity;
@@ -753,8 +762,7 @@ int look_item(int cn, struct item *in, int slot) {
 
     for (n = 0; n < MAXMOD; n++) {
         if ((v = in->mod_value[n]) && (s = in->mod_index[n]) > -1) {
-            if (s != V_ARMOR && s != V_WEAPON && s != V_LIGHT && s != V_SPEED && s != V_DEMON && s != V_COLD) ve = (int)round(v * effectivity);
-            else ve = v;
+            ve = item_effect(in, n);
 
             if (!m) {
                 log_char(cn, LOG_SYSTEM, 0, "\260c5Modifiers:");
@@ -1931,7 +1939,7 @@ void player_use_potion(int cn) {
     if (ch[cn].hp < ch[cn].value[1][V_HP] * (int)(POWERSCALE * 0.60)) {
         if (!ppd->nolife || !ppd->nocombo) {
             for (n = 30; n < INVENTORYSIZE; n++) {
-                if ((in = ch[cn].item[n]) && it[in].driver == IDR_POTION && it[in].drdata[1]) {
+                if ((in = ch[cn].item[n]) && it[in].driver == IDR_POTION && it[in].drdata[1] && !trade_locked(cn, in)) {
                     if (it[in].drdata[2] && !ppd->nocombo) {
                         use_item(cn, in);
                         break;
@@ -1958,7 +1966,7 @@ void player_use_recall(int cn) {
 
     if (ch[cn].hp < ch[cn].value[1][V_HP] * (int)(POWERSCALE * 0.40) && !ppd->norecall) {
         for (n = 30; n < INVENTORYSIZE; n++) {
-            if ((in = ch[cn].item[n]) && it[in].driver == IDR_RECALL && it[in].drdata[0] >= ch[cn].level) {
+            if ((in = ch[cn].item[n]) && it[in].driver == IDR_RECALL && it[in].drdata[0] >= ch[cn].level && !trade_locked(cn, in)) {
                 use_item(cn, in);
                 return;
             }
