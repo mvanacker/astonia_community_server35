@@ -2895,11 +2895,24 @@ def pulse():
     m.wait_for(lambda: told("Immortal is"), 5)
     if told("Immortal is off"):
         m.say("/immortal")
+    potions = []  # nobody gets mana back in a fight, and the demons never leave him alone
+    for _ in range(3):
+        slot = free_slot(m)
+        m.say("/create mana_potion3")
+        m.pump(0.3)
+        m.swap(slot)
+        if m.wait_for(lambda: slot in m.items, 5):
+            potions.append(slot)
+    check(len(potions) == 3, "he has potions with him")
 
     spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41)]
     far = lambda c: max(abs(c["x"] - m.x), abs(c["y"] - m.y))
     demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
-    casts = gains = 0
+    # What he can finish: Pulse takes about 20 points of life, a small demon or a caster has up to 16, a big one 59. A Pulse
+    # at a demon it can't finish does nothing and costs as much, a few of them and he has no mana left to fight with.
+    small, caster = 703, 705  # sprites of the fire demons, src/demonkind.h
+    weakened = lambda size: [c for c in demons(size) if c["health"] <= (70 if c["sprite"] in (small, caster) else 25)]
+    casts = gains = drunk = returned = 0
     seen = set()
     exp, end, n = m.exp, time.time() + 400, 0  # lightning and luck: most runs need under 2 minutes
     while time.time() < end and gains < 3:
@@ -2907,7 +2920,9 @@ def pulse():
         n += 1
         m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
-            break
+            log("no room at the pentagram at %d, %d" % (x, y))
+            continue
+        m.send_ext(ac.EXT_CL_KINDS, b"\x01")  # he sees which demons are big
         m.say("/pents group 1")  # three small ones at each pentagram he touches in this area
         m.pump(0.3)
         m.use(x, y)
@@ -2918,8 +2933,13 @@ def pulse():
             near = sorted(demons(7), key=far)
             if not near:
                 break
-            weak = [c for c in demons(2) if c["health"] <= 70]
-            if weak and m.mana and m.mana > 16:  # it costs 16
+            if m.mana < 30 and potions:
+                m.use_inv(potions.pop())
+                m.wait_for(lambda: m.mana >= 30, 2)
+                drunk += 1
+            weak = weakened(2)
+            cost = m.totals.get(V_PULSE, 0) / 8
+            if weak and m.mana >= cost + 6:  # and enough for the next Flash
                 before, m.effects[:] = m.mana, []
                 m.self_spell(ac.CL_PULSE)
                 m.wait_for(lambda: 21 in m.effects, 2)
@@ -2928,6 +2948,7 @@ def pulse():
                 seen |= set(m.effects) & {21, 22}
                 if 22 in m.effects and not [c for c in demons(3) if c["cn"] in {w["cn"] for w in weak}]:
                     gains += 1
+                    returned = max(returned, m.mana - before + cost)
                     log("Pulse on %d weak ones: mana %s to %s" % (len(weak), before, m.mana))
                 continue
             if time.time() > flash:  # lightning wears them down slowly
@@ -2938,8 +2959,9 @@ def pulse():
             m.pump(0.2)
     m.say("/pents group 0")
     me = m.find_character("Pulsetest")
-    log("he is level %s after %d pentagrams" % (me and me["level"], n))
+    log("he is level %s after %d pentagrams and %d potions, mana %s" % (me and me["level"], n, drunk, m.mana))
     check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
+    check(returned >= 3, "their life becomes his mana (up to %.0f)" % returned)
     check(m.exp > exp, "and brings their exp (%d)" % (m.exp - exp))
 
     m.text.clear()
