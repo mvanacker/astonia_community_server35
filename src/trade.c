@@ -246,6 +246,7 @@ static void line(struct out *o, int *cnt, int type, const char *format, ...) {
 // Everything that makes one item worth more than another that looks the same
 static void put_lines(struct out *o, const struct item *in) {
     int at = o->len, cnt = 0, n, v, s, e;
+    char strength[40];
 
     put(o, 0, 1);
     for (n = 0; n < MAXMOD; n++) {
@@ -266,7 +267,8 @@ static void put_lines(struct out *o, const struct item *in) {
     if (in->needs_class & 8) line(o, &cnt, 2, "Only for arches");
     if (in->driver == IDR_FLASK && in->drdata[2]) line(o, &cnt, 3, "Lasts %d minutes", in->drdata[3]);
     if (in->driver == IDR_DECAYITEM) line(o, &cnt, 3, "%d%% of its time is used up", *(unsigned short *)(in->drdata + 5) ? 100 * *(unsigned short *)(in->drdata + 3) / *(unsigned short *)(in->drdata + 5) : 0);
-    if (in->complexity) line(o, &cnt, 3, "Magic strength %u of %u", in->quality, in->complexity);
+    if (strength_text(strength, sizeof(strength), in)) line(o, &cnt, 3, "%s", strength);
+    else if (in->complexity) line(o, &cnt, 3, "Magic strength %u of %u", in->quality, in->complexity);
     if (in->flags & IF_NOENHANCE) line(o, &cnt, 3, "Can't be enhanced");
     o->buf[at] = cnt;
 }

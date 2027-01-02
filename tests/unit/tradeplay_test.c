@@ -34,6 +34,7 @@
 #include "los.h"
 #include "map.h"
 #include "mem.h"
+#include "nolimit.h"
 #include "notify.h"
 #include "path.h"
 #define NEED_PLAYER_STRUCT
@@ -71,6 +72,7 @@ struct side {
     unsigned int gold;
     int there[TRADE_PLACES], slot[TRADE_PLACES], marks[TRADE_PLACES], lines[TRADE_PLACES];
     char desc[TRADE_PLACES][80];
+    char note[TRADE_PLACES][80]; // its line of kind 3 about strength
 };
 
 static struct client {
@@ -158,8 +160,9 @@ int __wrap_ext_send(int nr, int sub, const void *data, int len) {
         str(&p, c->side[s].desc[n], sizeof(c->side[s].desc[n]));
         c->side[s].lines[n] = m = num(&p, 1);
         while (m--) {
-            num(&p, 1);
+            kind = num(&p, 1);
             str(&p, buf, sizeof(buf));
+            if (kind == 3 && strcmp(buf, "Can't be enhanced")) snprintf(c->side[s].note[n], sizeof(c->side[s].note[n]), "%.79s", buf);
         }
         break;
     case 5:
@@ -457,6 +460,33 @@ static void a_trade(void) {
     ticks(1);
     check(!trade_open(me[0].cn) && !trade_open(me[1].cn), "and closed");
     count();
+}
+
+// The window says what the item's own text says: with the new stones nobody
+// ever sees a number of strength on an item
+static void condition(void) {
+    int old = nolimit_on, in;
+    char text[40];
+
+    begin("condition");
+    in = ch[me[0].cn].item[36];
+    check(in, "he has something there");
+    it[in].quality = 1100;
+    it[in].complexity = 1000;
+    nolimit_on = 0;
+    opens(0, 1);
+    offers(0, 36, 1);
+    ticks(1);
+    check(!strcmp(me[1].side[1].note[0], "Magic strength 1100 of 1000") && !strength_text(text, sizeof(text), it + in), "with the limits of 3.5 the strength");
+    offers(0, 36, 0);
+    nolimit_on = 1;
+    offers(0, 36, 1);
+    ticks(1);
+    check(strength_text(text, sizeof(text), it + in) && !strncmp(text, "Condition: ", 11), "without them its condition");
+    check(!strcmp(me[1].side[1].note[0], text) && !strcmp(me[0].side[0].note[0], text), "which both see");
+    offers(0, 36, 0);
+    nolimit_on = old;
+    it[in].quality = it[in].complexity = 0;
 }
 
 static void at_the_last_moment(void) {
@@ -898,6 +928,7 @@ int main(int argc, char *argv[]) {
     world();
     count();
     a_trade();
+    condition();
     at_the_last_moment();
     locked();
     refused();
