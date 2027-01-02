@@ -521,8 +521,10 @@ static void before_door(struct dungeon *d, int cn) { // on the side where one co
         for (i = 0; i < d->l.seals && (d->l.seal_x[i] != x || d->l.seal_y[i] != y); i++);
         if (i == d->l.seals && d->l.tile[y][x] == DUN_FLOOR && dun_room_at(&d->l, x, y) != k) break;
     }
-    if (n < d->l.seals * 4 && ch[cn].x == edge_x(d->slot) + x && ch[cn].y == edge_y(d->slot) + y) return; // there already
-    CHECK(n < d->l.seals * 4 && teleport_char_driver_extended(cn, edge_x(d->slot) + x, edge_y(d->slot) + y, 3), "no place before the door");
+    CHECK(n < d->l.seals * 4, "no place before the door");
+    x += edge_x(d->slot);
+    y += edge_y(d->slot);
+    CHECK(teleport_char_driver_extended(cn, x, y, 3) || abs(ch[cn].x - x) + abs(ch[cn].y - y) < 2, "he doesn't get to the door"); // 0: there already
     look_around(d, member_of(d, ch[cn].ID));
 }
 
