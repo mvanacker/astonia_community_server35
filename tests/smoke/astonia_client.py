@@ -98,6 +98,7 @@ EXT_SV_CLASS = 15  # class picks (docs/classes.md)
 EXT_CL_CLASS = 12
 EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
 EXT_CL_QUESTS = 13
+EXT_SV_PULSE = 24  # demons in view that a Pulse would slay now (src/pulse.h)
 EXT_SV_OPTIONS = 20  # what the player can switch (docs/protocol.md, "Options")
 EXT_CL_OPTIONS = 15
 EXT_SV_DUNGEON = 17  # the random dungeon we are in (docs/random-dungeons.md)
@@ -976,6 +977,11 @@ class Client:
                 raise ValueError("EXT_SV_WORN with length %d for %d items" % (len(p), len(slots)))
             return dict(zip(slots, struct.unpack_from("<%dI" % len(slots), p, 4)))
         return None
+
+    def pulse(self) -> tuple:
+        """The newest EXT_SV_PULSE: does Pulse work here, would it slay somebody now, the characters in view weak enough. None before the first."""
+        last = next((p for sub, p in reversed(self.ext) if sub == EXT_SV_PULSE), None)
+        return last and (bool(last[0] & 1), bool(last[0] & 2), set(struct.unpack_from("<%dH" % (len(last) // 2), last, 1)))
 
     def combat(self) -> int:
         """Is our character in combat, so it doesn't regenerate: 0 no, 1 yes, 2 against players (EXT_SV_COMBAT)."""

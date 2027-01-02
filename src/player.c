@@ -78,6 +78,7 @@
 #include "bondrule.h"
 #include "gearcap.h"
 #include "regen.h"
+#include "pulse.h"
 #include "preconnect.h"
 #include "econ.h"
 
@@ -2915,6 +2916,7 @@ void tick_player(void) {
                 if (player[n]) craft_tick(n);
                 if (player[n]) options_tick(n);
                 if (player[n]) regen_send(n);
+                if (player[n]) pulse_tick(n);
                 if (player[n]) player_stats(n);
                 if (player[n]) player_act(n);
                 break;

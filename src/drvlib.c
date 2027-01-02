@@ -1148,14 +1148,14 @@ static int fight_driver_attackback_value(int cn, int co) {
 static int pulse_gain(int cn, int co) {
     int has, power;
 
-    if (co == cn || !pulse_target(cn, co)) return 0;
+    if (co == cn || !pulse_finishes(cn, co, pulse_cast(cn))) return 0;
 
     // he has enough mana to refill life or shield, or is doing it
     if (ch[co].mana > POWERSCALE * 4 && (ch[co].value[1][V_MAGICSHIELD] || ch[co].value[1][V_HEAL])) return 0;
     if (ch[co].action == AC_HEAL_SELF || ch[co].action == AC_MAGICSHIELD) return 0;
 
-    has = ch[co].hp + ch[co].lifeshield;
-    power = pulse_damage(cn, co, pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana)) * 0.95;
+    has = ch[co].hp + ch[co].lifeshield; // with some room, he may move or heal before the spell goes off
+    power = pulse_damage(cn, co, pulse_cast(cn)) * 0.95;
     if (!pulse_kills(power, has, ch[co].value[0][V_HP] * POWERSCALE + get_lifeshield_max(co) * POWERSCALE, PULSE_WEAK_DRIVER)) return 0;
 
     return has;
@@ -1177,7 +1177,7 @@ int fight_driver_pulse_value(int cn) {
     while ((co = lordbody_next(&n)))
         if (lordbody_reached(co, ch[cn].x, ch[cn].y, PULSE_RANGE)) gain += pulse_gain(cn, co);
 
-    if (gain * 0.95 > pulse_cost(pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana))) return HIGH_PRIO + ch[cn].value[0][V_PULSE];
+    if (gain * 0.95 > pulse_cost(pulse_cast(cn))) return HIGH_PRIO + ch[cn].value[0][V_PULSE];
     return 0;
 }
 

@@ -411,7 +411,7 @@ static char *CF_tab[] = {
     "CF_IDEMON", //25
     "CF_NOGIVE", //26
     "CF_PLAYERLIKE", //27
-    "CF__UNUSED__", //28
+    "CF_NOEXP", //28
     "CF_PROF", //29
     "CF_ALIVE", //30
     "CF_DEMON", //31

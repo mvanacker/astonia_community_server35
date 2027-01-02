@@ -724,7 +724,7 @@ int do_pulse(int cn) {
         return 0;
     }
 
-    ch[cn].act1 = pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana);
+    ch[cn].act1 = pulse_cast(cn);
     ch[cn].mana -= pulse_cost(ch[cn].act1);
 
     ch[cn].action = AC_PULSE;

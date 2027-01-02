@@ -895,6 +895,7 @@ int get_lifeshield_max(int cn) { return 0; }
 void regen_fight(int cn, int co) {}
 int create_show_effect(int type, int cn, int start, int stop, int light, int strength) { return 0; }
 void create_pulse(int x, int y, int str) {}
+void pulse_nobody(int cn) {}
 int sound_area(int x, int y, int type) { return 0; }
 void notify_char(int cn, int type, int dat1, int dat2, int dat3) {}
 void set_sector(int x, int y) {}

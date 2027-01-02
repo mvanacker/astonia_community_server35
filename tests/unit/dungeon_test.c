@@ -5,7 +5,7 @@
  *
  * dungeon_test            the checks
  * dungeon_test 20000      as many seeds, and the table of refusals
- * dungeon_test show 5     draws the dungeon of seed 5
+ * dungeon_test show 5     draws the dungeon of seed 5; then the players, the shrine and the type: show 5 1 0 1
  * dungeon_test values     monsters for tools/builds/dungeonrate.py
  */
 
@@ -39,9 +39,9 @@ static void show(const struct dun_layout *l) {
                                                                                                                : '.';
         pic[y][x] = 0;
     }
-    for (n = 0; n < l->decos; n++) pic[l->deco[n].y][l->deco[n].x] = l->deco[n].what == DUND_CANDLE ? '*' : ',';
+    for (n = 0; n < l->decos; n++) pic[l->deco[n].y][l->deco[n].x] = "*,xT!"[l->deco[n].what];
     for (n = 0; n < l->packs; n++)
-        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc?FKWRLI"[l->pack[n].m[m].kind];
+        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc?FKWRLIGA"[l->pack[n].m[m].kind];
     for (n = 0; n < l->seals; n++) pic[l->seal_y[n]][l->seal_x[n]] = '+';
     for (n = 0; n < l->marks; n++) pic[l->mark[n].y][l->mark[n].x] = "  MOWoEBG"[l->mark[n].what];
     pic[l->start_y][l->start_x] = '@';
@@ -80,7 +80,28 @@ static void wide(const struct dun_layout *l) {
 
     for (y = 0; y < DUN_SIZE; y++)
         for (x = 0; x < DUN_SIZE; x++) open[y][x] = l->tile[y][x] == DUN_FLOOR;
-    for (n = 0; n < l->rooms; n++) { // without what stands there
+    if (dun_type[l->type].layout == DUNL_CAVES) { // no doors: the one of three tiles gets everywhere
+        for (k = 0; k < 9; k++)
+            if (l->start_x - k % 3 > 0 && l->start_y - k / 3 > 0 && open[l->start_y - k / 3][l->start_x - k % 3]) at[l->start_y - k / 3][l->start_x - k % 3] = 2;
+        while (again) {
+            again = 0;
+            for (y = 1; y < DUN_SIZE - 3; y++)
+                for (x = 1; x < DUN_SIZE - 3; x++) {
+                    if (at[y][x] == 1) continue;
+                    for (k = 0; k < 9 && open[y + k / 3][x + k % 3]; k++);
+                    if (k < 9) at[y][x] = 0;
+                    else if (at[y][x] || at[y - 1][x] == 1 || at[y + 1][x] == 1 || at[y][x - 1] == 1 || at[y][x + 1] == 1) at[y][x] = again = 1;
+                }
+        }
+        for (y = 1; y < DUN_SIZE - 1; y++)
+            for (x = 1; x < DUN_SIZE - 1; x++) {
+                for (k = ok = 0; k < 9; k++) ok |= y >= k / 3 && x >= k % 3 && at[y - k / 3][x - k % 3] == 1;
+                CHECK(ok || !open[y][x], "seed %u: less than 3 tiles wide on the way to %d,%d", l->seed, x, y);
+            }
+        memset(at, 0, sizeof(at));
+        again = 1;
+    }
+    for (n = 0; n < l->rooms && dun_type[l->type].layout != DUNL_CAVES; n++) { // without what stands there
         for (y = l->room[n].y1; y <= l->room[n].y2; y++)
             for (x = l->room[n].x1; x <= l->room[n].x2; x++) {
                 int x1, y1;
@@ -117,7 +138,11 @@ static void wide(const struct dun_layout *l) {
         }
     for (n = 0; n < l->marks; n++) { // and to what one wants to touch
         if (l->mark[n].what == DUNM_BOSS || l->mark[n].what == DUNM_EXIT) continue;
-        for (k = ok = 0; k < 16; k++) ok |= at[l->mark[n].y + k / 4 - 2][l->mark[n].x + k % 4 - 2];
+        for (k = ok = 0; k < 16; k++) {
+            y = l->mark[n].y + k / 4 - 2;
+            x = l->mark[n].x + k % 4 - 2;
+            ok |= x >= 0 && y >= 0 && at[y][x];
+        }
         CHECK(ok, "seed %u: no way to mark %d", l->seed, l->mark[n].what);
     }
 }
@@ -150,7 +175,7 @@ static void good(const struct dun_layout *l, int extra) {
     for (n = 0; !l->room[n].boss; n++);
     for (y = 0; y < DUN_SIZE; y++)
         for (x = 0; x < DUN_SIZE; x++) {
-            int in = x >= l->room[n].x1 && x <= l->room[n].x2 && y >= l->room[n].y1 && y <= l->room[n].y2;
+            int in = l->zone[y][x] == n + 1 && l->tile[y][x] == DUN_FLOOR;
 
             if (in) CHECK(d[y][x] == 9999, "seed %u: the boss's room is open at %d,%d", l->seed, x, y);
             if (!in && l->tile[y][x] == DUN_FLOOR && b.tile[y][x] == DUN_FLOOR && d[y][x] == 9999) {
@@ -158,7 +183,10 @@ static void good(const struct dun_layout *l, int extra) {
                 CHECK(m < l->marks, "seed %u: %d,%d is behind the boss's door", l->seed, x, y);
             }
         }
-    for (n = 0; n < l->decos; n++) CHECK(b.tile[l->deco[n].y][l->deco[n].x] == DUN_FLOOR, "seed %u: a candle in the boss's door", l->seed);
+    for (n = 0; n < l->decos; n++) {
+        CHECK(b.tile[l->deco[n].y][l->deco[n].x] == (l->deco[n].what >= DUND_BLOCK ? DUN_WALL : DUN_FLOOR), "seed %u: a candle in the boss's door", l->seed);
+        CHECK(l->deco[n].what == DUND_LIGHT || l->deco[n].what > DUND_BLOCK || (l->deco[n].nr < DUN_THINGS && (l->deco[n].what == DUND_BLOCK ? dun_type[l->type].block : dun_type[l->type].litter)[l->deco[n].nr]), "seed %u: a thing without a sprite", l->seed);
+    }
     for (n = 0; n < l->decos * l->marks; n++) CHECK(l->deco[n / l->marks].x != l->mark[n % l->marks].x || l->deco[n / l->marks].y != l->mark[n % l->marks].y, "seed %u: a candle where a shrine or the gate is to stand", l->seed);
     sweep(l, l->start_x, l->start_y, d);
     for (n = 0; n < l->packs; n++) {
@@ -172,15 +200,17 @@ static void good(const struct dun_layout *l, int extra) {
     }
     for (y = 0; y < DUN_SIZE; y++)
         for (x = 0; x < DUN_SIZE; x++) floor += l->tile[y][x] == DUN_FLOOR;
-    CHECK(floor > 450, "seed %u: %d tiles of floor", l->seed, floor);
+    CHECK(floor > (dun_type[l->type].layout == DUNL_CAVES ? 420 : 450), "seed %u: %d tiles of floor", l->seed, floor);
     wide(l);
 }
 
 static void layouts(int seeds, int table) {
     static struct dun_layout l, again;
-    int refused[DUNC_CNT] = {0}, n, k, type, extra, size, made = 0, tries = 0, most = 0, rooms = 0, monsters = 0, singles = 0, total;
+    int n, k, type, extra, size;
 
     for (type = 0; type < dun_types; type++) {
+        int refused[DUNC_CNT] = {0}, made = 0, tries = 0, most = 0, rooms = 0, monsters = 0, singles = 0, total, floor = 0;
+
         for (n = 1; n <= seeds; n++) {
             extra = (n % 5 ? DUNM_MILITARY + n % 5 - 1 : 0) | (n % 7 ? 0 : DUNX_GATE); // each kind, and none
             size = n % 3 ? 1 : 1 + n / 3 % PARTY_MAX;
@@ -194,17 +224,18 @@ static void layouts(int seeds, int table) {
             rooms += l.rooms;
             monsters += size == 1 ? l.monsters : 0;
             singles += size == 1;
+            for (k = 0; k < DUN_SIZE * DUN_SIZE; k++) floor += l.tile[k / DUN_SIZE][k % DUN_SIZE] == DUN_FLOOR;
             good(&l, extra);
             if (n % 50 == 0) {
                 dun_generate(&again, type, n, size, extra, NULL);
                 CHECK(!memcmp(&l, &again, sizeof(l)), "seed %d gives two dungeons", n);
             }
         }
+        total = made + tries;
+        if (!table || !made) continue;
+        printf("%s: %d good of %d made, %.1f%% refused, at most %d in a row; %.1f rooms, %d tiles, %.1f monsters for one player\n", dun_type[type].name, made, total, tries * 100.0 / total, most, (double)rooms / made, floor / made, (double)monsters / singles);
+        for (k = 1; k < DUNC_CNT; k++) printf("%5.1f%%  %s\n", refused[k] * 100.0 / total, dun_check_name[k]);
     }
-    total = made + tries;
-    if (!table) return;
-    printf("%d good of %d made, %.1f%% refused, at most %d in a row; %.1f rooms, %.1f monsters for one player\n", made, total, tries * 100.0 / total, most, (double)rooms / made, (double)monsters / singles);
-    for (k = 1; k < DUNC_CNT; k++) printf("%5.1f%%  %s\n", refused[k] * 100.0 / total, dun_check_name[k]);
 }
 
 // A checker that says yes to everything would pass the above: break good ones.
@@ -271,6 +302,54 @@ static void broken(void) {
         CHECK(dun_check(&b) == DUNC_CLOSED, "open to the next dungeon");
     }
     CHECK(second > 20, "%d tries with a second door", second);
+}
+
+// And the same for caves, which have no doors to look at.
+static void broken_caves(void) {
+    static struct dun_layout l, b;
+    int n, x, y, k, blocks = 0;
+
+    for (n = 1; n <= 40; n++) {
+        dun_generate(&l, 1, n, 1, DUNM_ORB, NULL);
+        CHECK(!dun_check(&l), "good one refused");
+
+        b = l;
+        for (k = 0; k < b.seals; k++) b.tile[b.seal_y[k]][b.seal_x[k]] = DUN_WALL;
+        CHECK(dun_check(&b) == DUNC_CLOSED, "closed cave: %d", dun_check(&b));
+
+        b = l; // the seal one tile narrower than the way
+        b.seals--;
+        CHECK(dun_check(&b) == DUNC_BOSS, "one can walk past the seal: %d", dun_check(&b));
+
+        b = l; // the boss's cave opened somewhere else
+        for (k = 0; k < DUN_SIZE * DUN_SIZE; k++) {
+            x = k % DUN_SIZE;
+            y = k / DUN_SIZE;
+            if (x > 2 && y > 0 && y < DUN_SIZE - 1 && b.zone[y][x] == 1 && b.zone[y][x - 1] == 0 && b.tile[y][x - 1] == DUN_WALL) {
+                b.zone[y][x - 1] = 2;
+                b.tile[y][x - 1] = DUN_FLOOR;
+                break;
+            }
+        }
+        if (k < DUN_SIZE * DUN_SIZE) CHECK(dun_check(&b) != DUNC_GOOD, "the boss's cave has a second way out");
+
+        b = l; // a stone in every second way: two tiles are left at most
+        for (k = 0; k < DUN_SIZE * DUN_SIZE; k++) {
+            x = k % DUN_SIZE;
+            y = k / DUN_SIZE;
+            if (x < 2 || x > DUN_SIZE - 3 || b.zone[y][x] < 2 || b.tile[y][x] != DUN_FLOOR || b.tile[y][x - 1] != DUN_FLOOR || b.tile[y][x + 1] != DUN_FLOOR || b.tile[y][x - 2] != DUN_WALL || b.tile[y][x + 2] != DUN_WALL) continue;
+            b.tile[y][x] = DUN_WALL;
+            CHECK(dun_check(&b) != DUNC_GOOD, "seed %u: a way of one tile at %d,%d", l.seed, x, y);
+            blocks++;
+            break;
+        }
+
+        b = l;
+        b.pack[0].m[0].x = b.start_x;
+        b.pack[0].m[0].y = b.start_y;
+        CHECK(dun_check(&b) == DUNC_START, "monster at the entrance: %d", dun_check(&b));
+    }
+    CHECK(blocks > 20, "%d ways blocked", blocks);
 }
 
 static void levels(void) {
@@ -483,12 +562,13 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "show")) {
-        dun_generate(&l, 0, argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atoi(argv[4]) : 0, NULL);
+        dun_generate(&l, argc > 5 ? atoi(argv[5]) : 0, argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atoi(argv[4]) : 0, NULL);
         show(&l);
         return 0;
     }
     layouts(argc > 1 ? atoi(argv[1]) : 3000, 1);
     broken();
+    broken_caves();
     levels();
     pay();
     clocks();

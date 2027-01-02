@@ -1778,6 +1778,24 @@ int pulse_damage(int cn, int co, int strength) {
     return staff_damage(cn, co, pulse_power(ch[cn].value[0][V_PULSE], strength, ch[co].value[0][V_IMMUNITY]));
 }
 
+// Strength of a Pulse cn would cast now, 0: none
+int pulse_cast(int cn) {
+    return ch[cn].mana < POWERSCALE ? 0 : pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana);
+}
+
+// Would a Pulse of this strength slay co, if it reaches him? The one rule for the spell, the fight driver and what the client shows
+int pulse_finishes(int cn, int co, int strength) {
+    int total = ch[co].value[0][V_HP] * POWERSCALE + get_lifeshield_max(co) * POWERSCALE;
+
+    if (!pulse_kills(pulse_damage(cn, co, strength), ch[co].hp + ch[co].lifeshield, total, PULSE_WEAK)) return 0; // first, it costs least
+    return pulse_target(cn, co);
+}
+
+int pulse_reaches(int cn, int co) {
+    if (lordbody_is(co)) return lordbody_reached(co, ch[cn].x, ch[cn].y, PULSE_RANGE);
+    return abs(ch[co].x - ch[cn].x) <= PULSE_RANGE && abs(ch[co].y - ch[cn].y) <= PULSE_RANGE;
+}
+
 void bondtake_item(int in, int cn) {
     it[in].flags |= IF_BONDTAKE;
     it[in].ownerID = ch[cn].ID;
