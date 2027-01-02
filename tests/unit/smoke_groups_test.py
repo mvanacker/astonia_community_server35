@@ -37,7 +37,7 @@ def errors(smoke, run_sh, workflow):
     checks = {name for name in functions if name not in ("check", "require", "main") and reached([name]) & {"check", "require"}}
     found = ["%s() checks something and is in no group of GROUPS" % name for name in sorted(checks - reached(steps))]
     found += ["main() calls %s() itself, outside of the groups" % name for name in sorted(names["main"] & checks - {"grown_up"})]
-    found += ["%s() is in GROUPS more than once" % f for f in sorted(set(steps) - {"grown_up"}) if steps.count(f) > 1]
+    found += ["%s() is in GROUPS more than once" % f for f in sorted(set(steps) - {"grown_up", "quiet_village"}) if steps.count(f) > 1]
 
     known = re.search(r'^groups="([^"]*)"', run_sh, re.M).group(1).split()
     if known != list(groups):

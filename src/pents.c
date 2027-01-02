@@ -29,6 +29,7 @@
 #include "party.h"
 #include "item_id.h"
 #include "telemetry.h"
+#include "quiet.h"
 
 // library helper functions needed for init
 int ch_driver(int nr, int cn, int ret, int lastact); // character driver (decides next action)
@@ -479,6 +480,7 @@ static void pent_call(int in, int level, const struct demonkind_group *chosen, i
     const struct demonkind_group *group = NULL;
     int came[DEMONKIND_GROUP], n, cnt;
 
+    if (quiet_on && !chosen) return; // a test calls whom it needs
     if (pents_dense_here()) {
         if (used_chars + DEMONKIND_GROUP + reserve > MAXCHARS) return; // tries again
         group = chosen ? chosen : demonkind_pick(RANDOM(100));

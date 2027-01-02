@@ -35,6 +35,7 @@
 #include "path.h"
 #include "sector.h"
 #include "timer.h"
+#include "quiet.h"
 
 extern int maxchars, maxitem, maxeffect;
 extern int dlight;
@@ -776,6 +777,48 @@ static void more_demons(void) {
     memset(party_of, 0, sizeof(party_of));
 }
 
+// ----- a quiet place for tests, quiet.h -----
+
+static void quiet_place(void) {
+    int in, god, player, co, x, y;
+
+    begin("a quiet place");
+    in = pentagram(100, 100, 7);
+    god = spawn("god", 104, 100, CF_PLAYER | CF_GOD | CF_INVISIBLE);
+    player = spawn("player", 120, 120, CF_PLAYER | CF_INVISIBLE);
+    pent_call(in, 7, NULL, DENSE_RESERVE);
+    co = pent_demon(in, 0);
+    ch[co].flags |= CF_RESPAWN; // as one the map places
+
+    check(!quiet_command(god, " on") && heads() && !quiet_on, "not on a server with players, not even for a god");
+    quiet_allowed = 1;
+    check(!quiet_command(player, " on") && heads() && !quiet_on, "on a test server only for gods");
+    check(quiet_command(god, " on") && !heads() && ch[god].flags && ch[player].flags, "all monsters leave, the players stay");
+    pent_call(in, 7, NULL, DENSE_RESERVE);
+    tick(TICKS * 5);
+    check(!heads(), "nobody comes back or is called");
+    demonkind_choose(1, 0);
+    pent_call(in, 7, demonkind_chosen(), DENSE_RESERVE);
+    check(heads() == 3, "but for the group a god chose");
+    demonkind_choose(0, 0);
+
+    co = pent_demon(in, 0);
+    quiet_command(god, " hold");
+    x = ch[co].x;
+    y = ch[co].y;
+    ch[god].flags &= ~CF_INVISIBLE;
+    tick(TICKS * 5);
+    check(ch[co].x == x && ch[co].y == y && ch[god].hp == ch[god].value[0][V_HP] * POWERSCALE, "they stand still on hold");
+    ch[god].flags |= CF_INVISIBLE;
+
+    quiet_command(god, " on 110 110 1");
+    check(!heads(), "said again it sends those away too");
+    quiet_command(god, " off");
+    tick(TICKS * 2);
+    check(heads() == 1, "off: whom the map places is back");
+    quiet_allowed = 0;
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -795,6 +838,7 @@ int main(void) {
     hell();
     find_the_way();
     more_demons();
+    quiet_place();
 
     printf("dense pents: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;
