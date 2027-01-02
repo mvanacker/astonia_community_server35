@@ -1754,7 +1754,7 @@ struct query {
     time_t since;
 };
 
-static time_t saving_since; // the save the database thread is busy with, 0: none. With data_mutex
+static time_t busy_since; // the job the database thread is busy with is that old, 0: none. With data_mutex
 static int running_query_nr = 1;
 int used_queries = 0;
 
@@ -1808,20 +1808,20 @@ static int queue_query(int type, char *opt1, char *opt2, int nolock, int own) {
 static int add_query(int type, char *opt1, char *opt2, int nolock) { return queue_query(type, opt1, opt2, nolock, 0); }
 static int add_batch(char *text) { return queue_query(DT_SAVE, text, NULL, 0, 1); }
 
-// Since when has the oldest save been waiting that isn't written, 0: none? Also if
-// the database thread hangs in a query. cnt: how many wait, those in its list not
-// counted. Game thread, as all of these
-static time_t oldest_save(int *cnt, char *why, int size) {
+// Since when has the oldest job been waiting for the database that isn't done, 0:
+// none? Also if its thread hangs in a query. Not only saves: while there is
+// anything in the queue nobody is saved (backup_players()), so there may be none.
+// cnt: how many there are, without the list of late saves. Game thread, as all of these
+static time_t oldest_job(int *cnt, char *why, int size) {
     const struct query *q;
     const struct late *l;
     time_t since;
 
     *cnt = 0;
     pthread_mutex_lock(&data_mutex);
-    since = saving_since;
+    since = busy_since;
     if (since) ++*cnt;
     for (q = wquery; q; q = q->next) {
-        if (q->type != DT_SAVE) continue;
         if (!since) since = q->since;
         ++*cnt;
     }
@@ -1845,11 +1845,11 @@ int late_alarm(void) {
     char buf[200], why[40];
     int cnt;
 
-    if (!(since = oldest_save(&cnt, why, sizeof(why))) || now < since + LATE_ALARM || now < last + LATE_ALARM) return 0;
+    if (!(since = oldest_job(&cnt, why, sizeof(why))) || now < since + LATE_ALARM || now < last + LATE_ALARM) return 0;
     last = now;
-    elog("SAVE ALARM: the database has not written a save for %d minutes (%s). Repair it, and do NOT restart this area: the saves are only in its memory. /latesaves in the game lists them (docs/saves.md)", (int)(now - since) / 60, why);
+    elog("SAVE ALARM: the database has been behind for %d minutes (%s), and saves wait. Repair it, and do NOT restart this area: they are only in its memory. /latesaves in the game lists them (docs/saves.md)", (int)(now - since) / 60, why);
     tel("savelate", "what=ALARM why=%s ids=- tries=0 secs=%d waiting=%d", strcmp(why, "no answer") ? why : "noanswer", (int)(now - since), cnt);
-    snprintf(buf, sizeof(buf), "0000000000\260c03Area %d, mirror %d: a save has been waiting for %d minutes (%s). Use /latesaves there. Don't restart the area.", areaID, areaM, (int)(now - since) / 60, why);
+    snprintf(buf, sizeof(buf), "0000000000\260c03Area %d, mirror %d: the database has been behind for %d minutes (%s), and saves wait. Use /latesaves there. Don't restart the area.", areaID, areaM, (int)(now - since) / 60, why);
     server_chat(31, buf);
     return 1;
 }
@@ -1860,7 +1860,7 @@ void late_command(int cn, int giveup) {
     char why[40], id[16], nr[16];
     int cnt = 0, queued;
 
-    since = oldest_save(&queued, why, sizeof(why));
+    since = oldest_job(&queued, why, sizeof(why));
     if (giveup) {
         snprintf(id, sizeof(id), "%d", ch[cn].ID);
         snprintf(nr, sizeof(nr), "%d", giveup);
@@ -1877,7 +1877,7 @@ void late_command(int cn, int giveup) {
     }
     pthread_mutex_unlock(&late_mutex);
     log_char(cn, LOG_SYSTEM, 0, "%d saves of area %d wait.%s", cnt, areaID, cnt ? " /latesaves giveup <number> gives one up: everybody in it goes back to his last save." : "");
-    if (queued) log_char(cn, LOG_SYSTEM, 0, "%d more are in the queue of the database, the oldest save for %d seconds.", queued, since ? (int)(now - since) : 0);
+    if (queued) log_char(cn, LOG_SYSTEM, 0, "The database has %d more things to do, the oldest for %d seconds.%s", queued, (int)(now - since), now >= since + 60 ? " Until then nobody is saved." : "");
 }
 
 static int remove_top_query(void) {
@@ -1941,7 +1941,7 @@ static void db_thread_sub(void) {
         opt1 = wquery->opt1;
         opt2 = wquery->opt2;
         since = wquery->since;
-        if (type == DT_SAVE) saving_since = since;
+        busy_since = since;
 
         // free query
         remove_top_query();
@@ -1964,9 +1964,6 @@ static void db_thread_sub(void) {
         case DT_SAVE:
             run_batch(opt1, since);
             opt1 = NULL;
-            pthread_mutex_lock(&data_mutex);
-            saving_since = 0;
-            pthread_mutex_unlock(&data_mutex);
             break;
         case DT_LOAD:
             load_char(opt1, opt2);
@@ -2059,6 +2056,10 @@ static void db_thread_sub(void) {
             db_late(atoi(opt1), atoi(opt2));
             break;
         }
+
+        pthread_mutex_lock(&data_mutex);
+        busy_since = 0;
+        pthread_mutex_unlock(&data_mutex);
 
         // free the strings
         if (opt1) xfree(opt1);

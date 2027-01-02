@@ -2027,6 +2027,10 @@ static void no_answer_play(void) {
     tick_login();
     skipped += 200;
     needs(!late_alarm(), "it is over");
+    area_alive(0); // no save at all: as long as this isn't through, nobody is saved
+    skipped += 200;
+    needs(late_alarm(), "the same when it hangs in something else");
+    settled();
     full = 5000;
     save_char(A, 0);
     settled();
