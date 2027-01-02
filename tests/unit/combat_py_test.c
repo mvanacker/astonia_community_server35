@@ -42,9 +42,14 @@ struct container *con;
 int maxchars = CHARS, maxitem = ITEMS, maxeffect = EFFECTS;
 int ticker = 100000, areaID = 1, dlight, sercn = 1, serin = 1, mem_usage, realtime, shutdown_at;
 int showattack, showspell, showhurt, error;
+int quiet_hits; // only on a test server
 
 // ----- stubs -----
 
+int quiet_holds(int cn) {
+    (void)cn;
+    return 0;
+}
 int gearcap(int cn) { // only in the lab and the dungeons
     (void)cn;
     return 0;
