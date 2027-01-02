@@ -122,6 +122,56 @@ It also wants everything reachable, no narrow ways, no empty rooms, no way to th
 
 In a dungeon worn items give at most what is reasonable for its level (docs/binding.md).
 
+## What each type looks like
+
+For the client. The type is drawn at the opening and nobody hears it before he is inside: the Apprentice says only "dungeon". The client gets the name in the first message of `EXT_SV_DUNGEON` ("Crypt", "Mine", "Robbers' Den"), before the map of it, and may choose light, air and sounds by it. Walls, floors and things are ordinary map sprites of 3.5, so every client shows something.
+
+| | Crypt | Mine | Robbers' Den |
+|---|---|---|---|
+| Walls | 15246 to 15249 | 15000 to 15008, the rock of the silver mines, in squares of 3 x 3 by x and y | 20195 to 20198, planks |
+| Floor | 15237 to 15245 | 15020 to 15028 | 12010 to 12018, trodden earth |
+| Shape | rooms and doors | winding tunnels 3 tiles wide and caves up to 10 wide, no doors, no straight edges; single stones and blocks of up to 2 x 2 in the caves are pillars of rock | few large halls, doors 3 wide, two and more to most of them |
+| Things on the floor, nothing blocks the way | skulls 15279, 15280 | rubble 15077, pickaxes 15108 and 15110, a bucket 15104 | sacks 16173 and 16174 |
+| Things that block the way, but neither sight nor shots | | mine carts 15095 to 15098, at walls only | crates 16166, barrels 21115 |
+| Things that block both | | | tents: 3 x 3 tiles of sprite 16168 (tall crates for old clients). In the den 16168 stands for nothing else, so draw one tent over the nine, its opening to any side |
+| Light | candles 21086, warm and small | candles 21090: miners' lamps. Few of them, cold grey rock between, dust in their light | fires 13232 in the middle of the halls, wide and orange, candles 21090 |
+| The boss's door | item 20124 on 2 or 3 tiles, sealed, gone at 60% | the same, 3 tiles across a tunnel: a wall of heaped rock that bursts would fit | the same, 3 tiles: a barricade |
+
+**Models.** Elites and bosses have sprite numbers of their own. They are meant to be bigger than the others and made for the part, not recoloured. Each stands on one tile. Who says 6 with `EXT_CL_KINDS` gets those of the mine, with 7 those of the den too; others get the stand-in, a sprite of 3.5.
+
+| Mine | Sprite | Stand-in | How it fights, what one should see |
+|---|---|---|---|
+| Iron Golem | 726 | 250 | parries most blows: arms like shields |
+| Ember Golem | 727 | 190 | throws fireballs, keeps his distance: glowing cracks |
+| Lodestone Golem | 728 | 258 | strong lightning: sparks, iron sticking to him |
+| Frost Golem | 729 | 226 | slows, hand to hand: ice grown over the rock |
+| Tunnel Stalker | 730 | 21 | a large spider, very fast, hand to hand |
+| Crystal Golem | 731 | 247 | spells break on him: grown out of crystal |
+| **Stone Golem**, the boss | 732 | 412 | twice as high as a player, slow and heavy. Raises both arms, strikes the ground |
+
+| Den | Sprite | Stand-in | |
+|---|---|---|---|
+| Sword Master | 733 | 212 | parries most blows |
+| Fire Thrower | 734 | 311 | throws fire (fireballs), keeps his distance |
+| Hedge Wizard | 735 | 324 | strong lightning |
+| Poacher | 736 | 312 | slows (freeze), hand to hand: nets and cold |
+| Cutpurse | 737 | 211 | very fast, two daggers |
+| Spellbreaker | 738 | 320 | spells fail on him: amulets all over |
+| **Robber Chief**, the boss | 739 | 321 | the best dressed of them, a curved sword, a bag of sand at his belt |
+| his guard with the shield | 740 | 320 | walks between the Chief and whoever fights him |
+| his guard with the crossbow | 741 | 10 | stays away and shoots |
+
+The common ones have models already: in the mine the Cave Spider 308, Silver Golem 246, Gold Golem 256 and Fire Golem 190, and the Small Golem 243 that the boss calls; in the den robbers 146, 53 and 10 and a mage.
+
+**Marks on the ground**, `EXT_SV_INTENT` (docs/protocol.md), new kinds. A client that doesn't know them draws its usual mark, and that is enough to step out of it. He stands still from the message on, so start the move of the attacker with it and let it land with the mark:
+
+| Kind | | Marks |
+|---|---|---|
+| 12 strike | the Stone Golem's: both arms go up, the ground glows along the cracks where it will burst, and bursts | squares of 3 x 3, 36 ticks (1.5 s) ahead; some attacks have later waves, 12 ticks apart, running on from him |
+| 11 call | known: a small golem climbs out of the ground here, 36 ticks ahead. At three quarters, half and a quarter of the boss's life, two for one player | single tiles |
+| 13 sand | the Chief's, once, at half his life: a cloud of sand over the tiles. Whoever stands in it is slowed for a moment, and the Chief runs to another corner | a square of 5 x 5 around him, 36 ticks |
+| 14 missile | the Chief's knives and the guard's bolt: something thin flies along the line when its time is up | lines one tile wide, 36 ticks |
+
 ## A new type
 
 An entry in `dun_type[]` (`src/dungeongen.c`): name, boss with his template and the kind of his marked attacks, wall and floor sprites, size of the rooms, table of groups, and the template of each kind of monster and elite in `zones/14`. `RANDOM(dun_types)` picks one at the opening. `tests/unit/dungeon_test.c` checks every type in the table.
