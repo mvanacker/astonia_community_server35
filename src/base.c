@@ -3037,11 +3037,10 @@ void return_items(struct trader_data *dat, int switched) {
 
 // tokens: all I have of his now. If this server shuts down he gets them back with his things
 static int hold_token(int *deal, int co, const int *itm, int cnt, int tokens) {
-    int nr = exchange_hold(*deal, co, itm, cnt);
+    int nr = exchange_hold(*deal, co, itm, cnt, tokens);
 
     if (!nr) return 0;
     *deal = nr;
-    exchange_tokens(nr, ch[co].sID, tokens);
     return 1;
 }
 
@@ -3333,7 +3332,7 @@ void trader_driver(int cn, int ret, int lastact) {
                 } else {
                     dat->c1itm[dat->c1cnt++] = ch[cn].citem;
                     it[ch[cn].citem].flags |= IF_VOID;
-                    dat->deal1 = exchange_hold(dat->deal1, co, dat->c1itm, dat->c1cnt);
+                    dat->deal1 = exchange_hold(dat->deal1, co, dat->c1itm, dat->c1cnt, dat->c1token);
                     c2 = find_char_byID(dat->c2ID);
                     if (c2) {
                         log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);
@@ -3352,7 +3351,7 @@ void trader_driver(int cn, int ret, int lastact) {
                 } else {
                     dat->c2itm[dat->c2cnt++] = ch[cn].citem;
                     it[ch[cn].citem].flags |= IF_VOID;
-                    dat->deal2 = exchange_hold(dat->deal2, co, dat->c2itm, dat->c2cnt);
+                    dat->deal2 = exchange_hold(dat->deal2, co, dat->c2itm, dat->c2cnt, dat->c2token);
                     c2 = find_char_byID(dat->c1ID);
                     if (c2) {
                         log_char(c2, LOG_SYSTEM, 0, "\260c2%s gave the trader:", ch[co].name);

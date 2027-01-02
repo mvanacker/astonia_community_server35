@@ -363,6 +363,16 @@ CREATE TABLE stash_tab (
   PRIMARY KEY  (ID,tab)
 ) ENGINE=InnoDB;
 
+-- payment tokens that the trader holds for somebody (src/exchange.c); area servers also create it at start
+CREATE TABLE held_tokens (
+  area int(11) NOT NULL,
+  mirror int(11) NOT NULL,
+  keep int(11) NOT NULL,
+  sID int(11) NOT NULL,
+  tokens int(11) NOT NULL,
+  PRIMARY KEY (area,mirror,keep)
+);
+
 -- 3.5's depots as they were before they were moved to stash_tab. Nobody reads this
 CREATE TABLE depot_old (
   nr int NOT NULL auto_increment,

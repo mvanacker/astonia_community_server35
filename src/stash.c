@@ -92,7 +92,7 @@ static void post(const struct letter *from) {
 
 // ----- database thread: taking a stash -----
 
-enum { LOAD_BUSY = TRX_REFUSED + 1,
+enum { LOAD_BUSY = TRX_FAILED + 1,
        LOAD_BAD };
 
 struct load {
@@ -221,7 +221,7 @@ static int load_stash(void *arg) {
     int ret, len, area, mirror, version;
 
     stash_free(job->st);
-    if (!(job->st = st = xcalloc(sizeof(*st), IM_DATABASE))) return TRX_REFUSED;
+    if (!(job->st = st = xcalloc(sizeof(*st), IM_DATABASE))) return TRX_FAILED;
     st->sID = job->sID;
 
     snprintf(query, sizeof(query), "select data,area,mirror,cID,version,gold,tokens,graves,bought,owed from depot where ID=%d for update", job->sID);
@@ -243,7 +243,7 @@ static int load_stash(void *arg) {
     st->head = version < STASH_VERSION || atoi(row[9]);
     st->graves = atoi(row[7]);
     st->bought = atoi(row[8]);
-    if (area > 0 && (area != areaID || mirror != areaM)) ret = LOAD_BUSY;
+    if (area > 0 && (area != areaID || mirror != areaM || db_late_stash(job->sID))) ret = LOAD_BUSY; // or its last save from here still waits
     else if (version > STASH_VERSION) {
         elog("stash %d has version %d, this server knows %d", job->sID, version, STASH_VERSION);
         ret = LOAD_BAD;
@@ -653,7 +653,7 @@ void stash_undo(int n) {
     if (slot[n].state != HERE) return;
     elog("stash %d: a save was refused, back to the last one", sID);
     forget(n);
-    db_give_free(sID);
+    batch_release_stash(sID);
 }
 
 static void read_letter(struct letter *l) {

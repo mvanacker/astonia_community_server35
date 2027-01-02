@@ -13,7 +13,11 @@ void batch_clan(int cnr);
 void batch_club(int cnr);
 int batch_things(int keep, int cID, const int *item, int cnt, int stored);
 void batch_bury(int keep, int refused); // refused: only if this batch is refused
+void batch_bury_held(int keep); // the same with tokens: back to their owner
 void batch_tokens(int sID, int tokens); // payment tokens for an account, whose stash may be anywhere
+// An NPC holds tokens of account sID. The row goes with batch_held_done(), and back to him when a save is refused or the server starts
+void batch_held(int keep, int sID, int tokens);
+void batch_held_done(int keep);
 void batch_node(int node, int save); // what this save is called, see exchange.c,
 void batch_needs(int node, int save); // and one it builds on: refused with it
 int batch_empty(void);
@@ -24,7 +28,8 @@ void tel_saves(int oldest); // the minute's telemetry line. oldest: seconds the 
 // One query of such a transaction, database thread only. Anything but TRX_OK: give up and return it.
 enum { TRX_OK,
        TRX_AGAIN, // connection lost or deadlock, the whole transaction runs again
-       TRX_REFUSED }; // nothing of it is written
+       TRX_REFUSED, // a row of it isn't ours any more: nothing of it is written, now or later
+       TRX_FAILED }; // the database can't do it at the moment: nothing of it is written yet, see docs/saves.md
 int trx_query(const char *query);
 // A transaction of its own: work() until it comes through, so it must be able to run again after it worked and only
 // the answer was lost. Returns what work() does if that isn't TRX_OK, and nothing of it is written then
@@ -32,8 +37,11 @@ int db_transaction(int (*work)(void *), void *arg);
 int trx_stash(const struct stash *st); // part of one: what changed in the stash
 struct item;
 void convert_old_item(struct item *in, int version); // from a table that isn't converted with the character's save
-void db_bury(int keep); // batch_bury() on its own
-int release_char(int cn);
+// After a refused save: what the database has is right, and free for everybody again
+void batch_release_char(int cn);
+void batch_release_stash(int sID);
+void batch_release_things(int keep);
+int db_late_stash(int sID); // database thread: does a save with this stash still wait?
 void exit_database(void);
 void sweep_database(void);
 void area_alive(int godown);

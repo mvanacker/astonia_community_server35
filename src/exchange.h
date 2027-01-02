@@ -47,7 +47,7 @@ void exchange_left_body(int ct, int in);
 // Things an NPC holds for player cn (the trader). They are saved as his, and
 // the grave keeper brings them to him if the server goes down. deal: 0 for a
 // new one. Returns its number, 0: no room. item[] is copied.
-int exchange_hold(int deal, int cn, const int *item, int cnt);
+int exchange_hold(int deal, int cn, const int *item, int cnt, int tokens);
 // cn got something out of it, the rest is item[]
 void exchange_take(int deal, int cn, const int *item, int cnt);
 // The end of both sides of a deal (0: none): what is still in them goes to
@@ -95,6 +95,10 @@ void exchange_last_save_stash(int nr); // it leaves with the save that is just m
 // by its thread; exchange_tick() takes back what the game did since.
 void exchange_refused(const char *nodes);
 void exchange_tick(void);
+
+// Saves that the database couldn't do yet: pairs of node and save, late 1 or 0. Called by its thread
+void exchange_late(const int *pairs, int cnt, int late);
+int exchange_put_off(int cn); // his last one waits: another one would only wait behind it. It is his turn later
 
 void exchange_shutdown(void);
 
