@@ -85,7 +85,8 @@ EXT_SV_RECOVERY = 11  # destroyed items to take back (docs/recovery.md)
 EXT_CL_RECOVERY = 6
 EXT_SV_LIMITS = 18  # how far skills can be raised and items enhanced, 0: no end (src/nolimit.h)
 EXT_CL_KINDS = 7  # we can draw the kinds of demons (src/demonkind.h)
-LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK = 1, 2, 4, 8, 16, 32
+LOOT_AREA, LOOT_AUTO, LOOT_LOWGEAR, LOOT_NOSTATS, LOOT_FLASKS, LOOT_JUNK, LOOT_DESTROY = 1, 2, 4, 8, 16, 32, 64
+LOOT_ALL = 127
 EXT_CL_DIALOG = 4  # dialogue window (src/dialogue.h, docs/protocol.md)
 EXT_SV_MARKER = 8
 EXT_SV_DIALOG = 9
@@ -101,6 +102,8 @@ EXT_SV_OPTIONS = 20  # what the player can switch (docs/protocol.md, "Options")
 EXT_CL_OPTIONS = 15
 EXT_SV_DUNGEON = 17  # the random dungeon we are in (docs/random-dungeons.md)
 
+EXT_SV_TRADE = 21  # the trade window (docs/protocol.md, docs/trade.md)
+EXT_CL_TRADE = 16
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
 CL_TAKE = 4
@@ -330,6 +333,53 @@ def _party_member(p: bytes, at: int) -> dict:
     keys = ("id", "flags", "cn", "level", "class", "hp", "mana", "area", "mirror", "x", "y")
     m = dict(zip(keys, f))
     m["leader"], m["you"], m["online"] = bool(m["flags"] & 1), bool(m["flags"] & 2), bool(m["flags"] & 4)
+    return m
+
+
+def parse_trade(p: bytes) -> dict:
+    """An EXT_SV_TRADE payload (docs/protocol.md, "Trade window")."""
+    at = 1
+
+    def get(fmt):
+        nonlocal at
+        vals = struct.unpack_from("<" + fmt, p, at)
+        at += struct.calcsize("<" + fmt)
+        return vals if len(vals) > 1 else vals[0]
+
+    def text():
+        nonlocal at
+        size = get("B")
+        at += size
+        return p[at - size:at].decode("latin-1")
+
+    kind = ("?", "invited", "invite_over", "state", "place", "end", "notice", "asked")[p[0]]
+    m = {"kind": kind}
+    if kind == "invited":
+        m["id"], m["cn"], m["ticks"], m["level"] = get("IHHB")
+        m["name"] = text()
+    elif kind == "invite_over":
+        m["id"], m["why"] = get("IB")
+    elif kind == "state":
+        m["trade"], m["rev"], m["stage"], m["flags"], m["lock"], m["cn"], m["id"], m["level"], m["cls"] = get("IIBBHHIBB")
+        m["name"] = text()
+        m["sides"] = [dict(zip(("ok", "gold", "mark"), get("BIH"))) for _ in range(2)]
+    elif kind == "place":
+        m["trade"], m["side"], m["place"], m["mark"], there = get("IBBHB")
+        m["item"] = None
+        if there:
+            m["item"] = dict(zip(("slot", "sprite"), get("BI")))
+            m["item"]["name"], m["item"]["desc"] = text(), text()
+            m["item"]["lines"] = [(get("B"), text()) for _ in range(get("B"))]
+    elif kind == "end":
+        m["trade"], m["why"] = get("IB")
+        m["text"] = text()
+    elif kind == "notice":
+        m["trade"] = get("I")
+        m["text"] = text()
+    elif kind == "asked":
+        m["cn"], m["ticks"] = get("HH")
+    if at != len(p):
+        raise ValueError("EXT_SV_TRADE %s of %d bytes, read %d" % (kind, len(p), at))
     return m
 
 
@@ -1015,6 +1065,30 @@ class Client:
     def click_container(self, slot: int):
         """A place of the open container against the cursor."""
         self.send(bytes([CL_CONTAINER, slot]))
+
+    def trade_say(self, kind: int, fmt: str = "", *vals):
+        """EXT_CL_TRADE: 0 hello, 1 ask, 2 answer, and for the open trade 3 offer, 4 gold, 5 accept, 6 back, 7 confirm, 8 close, 9 look."""
+        head = b"" if kind < 3 or kind == 10 else struct.pack("<I", self.trade().get("trade", 0))
+        self.send_ext(EXT_CL_TRADE, bytes([kind]) + head + struct.pack("<" + fmt, *vals))
+
+    def trade_messages(self, kind: str) -> list:
+        return [m for m in (parse_trade(p) for sub, p in self.ext if sub == EXT_SV_TRADE) if m["kind"] == kind]
+
+    def trade(self) -> dict:
+        """The open trade as the messages tell it: the last state, and in "items" what each side offers by place ({}: none is open)."""
+        now = {}
+        for sub, p in self.ext:
+            if sub != EXT_SV_TRADE:
+                continue
+            m = parse_trade(p)
+            if m["kind"] == "state":
+                items = now["items"] if now.get("trade") == m["trade"] else ({}, {})
+                now = dict(m, items=items)
+            elif m["kind"] == "place" and now:
+                now["items"][m["side"]][m["place"]] = m["item"]
+            elif m["kind"] == "end":
+                now = {}
+        return now and dict(now, items=[{k: v for k, v in side.items() if v} for side in now["items"]])
 
     def use(self, x: int, y: int):
         """Walk to (x, y) and use what is there."""

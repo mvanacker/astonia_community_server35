@@ -54,7 +54,9 @@
 #include "notify.h"
 #include "path.h"
 #define NEED_PLAYER_STRUCT
+#define NEED_PLAYER_STRUCT
 #include "player.h"
+#undef NEED_PLAYER_STRUCT
 #undef NEED_PLAYER_STRUCT
 #include "save.h"
 #include "savepace.h"
@@ -66,6 +68,7 @@
 #include "talk.h"
 #include "timer.h"
 #include "tool.h"
+#include "trade.h"
 
 extern int maxchars, maxitem, maxeffect;
 extern struct clan clan[];
@@ -884,15 +887,18 @@ static int old_stone(int place) {
     return ch[A].item[place] = in;
 }
 static int old_depot;
+static void depot_here(void) {
+    old_depot = create_item("torch");
+    it[old_depot].flags |= IF_DEPOT;
+    needs(set_item_map(old_depot, 30, 31), "a depot stands there");
+}
 static void stones_start(void) {
     nolimit_on = 0;
     two_players();
     store_citem(A);
     old_stone(40);
     old_stone(41);
-    old_depot = create_item("torch");
-    it[old_depot].flags |= IF_DEPOT;
-    needs(set_item_map(old_depot, 30, 31), "a depot stands there");
+    depot_here();
 }
 static void asks(int cn, int what, int a, int b, int c) {
     unsigned char data[7] = {what, a, b, c};
@@ -1125,6 +1131,113 @@ static void trader_gone_play(void) {
     needs(his == 1, "and the grave keeper brings him hers");
 }
 
+// The trade window (src/trade.c): a ring and gold for another one, both clients connected.
+static void clicks(int cn, const char *format, ...) { // b, h or i for each number
+    unsigned char buf[16];
+    int len = 0, n, size;
+    va_list args;
+    unsigned int val;
+
+    va_start(args, format);
+    for (; *format; format++) {
+        val = va_arg(args, unsigned int);
+        size = *format == 'b' ? 1 : *format == 'h' ? 2 : 4;
+        for (n = 0; n < size; n++) buf[len++] = val >> 8 * n;
+    }
+    va_end(args);
+    trade_receive(ch[cn].player, buf, len);
+}
+static void window_start(void) {
+    int n, cn;
+
+    two_players();
+    if (ch[A].citem) store_citem(A);
+    for (n = 0; n < 2; n++) {
+        cn = n ? B : A;
+        player[n + 1] = xcalloc(sizeof(struct player), IM_BASE);
+        player[n + 1]->cn = cn;
+        player[n + 1]->state = ST_NORMAL;
+        player[n + 1]->client_version = 4;
+        ch[cn].player = n + 1;
+        clicks(cn, "bb", 0, 1);
+    }
+}
+static int slot_of(int cn, int in) {
+    int n;
+
+    for (n = 30; n < INVENTORYSIZE - 1 && ch[cn].item[n] != in; n++);
+    return n;
+}
+static void window_offers(void) {
+    clicks(A, "bh", 1, B);
+    clicks(B, "bib", 2, ch[A].ID, 1);
+    needs(trade_open(A) && trade_open(B), "the window is open");
+    clicks(A, "bibb", 3, 1, slot_of(A, in1), 1);
+    clicks(A, "bii", 4, 1, 30000);
+    clicks(B, "bibb", 3, 1, slot_of(B, in2), 1);
+    needs(trade_locked(A, in1) && trade_locked(B, in2), "both offer something");
+    step();
+    ticker += TICKS * 3;
+    trade_tick();
+    clicks(A, "bii", 5, 1, 4);
+    clicks(B, "bii", 5, 1, 4);
+    step();
+    ticker += TICKS * 3;
+    trade_tick();
+    clicks(B, "bii", 7, 1, 5);
+    step();
+    needs(trade_open(A) && it[in1].carried == A && ch[A].gold == 100000, "one confirmed, nothing has moved");
+}
+static void window_play(void) {
+    window_offers();
+    clicks(A, "bii", 7, 1, 5);
+    needs(!trade_open(A) && it[in1].carried == B && it[in2].carried == A && ch[A].gold == 70000 && ch[B].gold == 130000, "done");
+    step();
+    leaves(&A);
+    step();
+    leaves(&B);
+    step();
+}
+static void window_gone_play(void) {
+    window_offers();
+    leaves(&B);
+    trade_tick();
+    clicks(A, "bii", 7, 1, 5);
+    needs(!trade_open(A) && !trade_locked(A, in1) && it[in1].carried == A, "she still has everything");
+    step();
+    leaves(&A);
+    step();
+}
+
+// What is on offer can't go into the depot until it is taken back
+static void window_depot_start(void) {
+    window_start();
+    depot_here();
+}
+static void window_depot_play(void) {
+    struct stash *st;
+
+    asks(A, STASH_CL_KNOWS, 0, 0, 0);
+    needs(stash_of(A) != NULL, "her depot is here");
+    clicks(A, "bh", 1, B);
+    clicks(B, "bib", 2, ch[A].ID, 1);
+    clicks(A, "bibb", 3, 1, slot_of(A, in1), 1);
+    needs(trade_locked(A, in1), "she offers something");
+    asks(A, STASH_CL_PUT, slot_of(A, in1), 0, 7);
+    needs(trade_locked(A, in1) && it[in1].carried == A && (st = stash_of(A)) && !stash_used(stash_tab(st, 0)), "and it stays in her backpack");
+    step();
+    needs(stash_of(A) != NULL, "her depot is still here");
+    clicks(A, "bibb", 3, 1, slot_of(A, in1), 0);
+    asks(A, STASH_CL_PUT, slot_of(A, in1), 0, 7);
+    needs((st = stash_of(A)) && st->tab[0]->itm[7].flags, "taken back, it goes into the depot");
+    step();
+    leaves(&A);
+    trade_tick();
+    step();
+    leaves(&B);
+    step();
+}
+
 static void shutdown_play(void) {
     acts(A, AC_GIVE, B, DX_RIGHT);
     step();
@@ -1300,6 +1413,9 @@ static struct scenario {
     {"trader, deal", trader_start, trader_play, 0},
     {"trader, stopped", trader_start, trader_stop_play, 0},
     {"trader, one side left", trader_start, trader_gone_play, 0},
+    {"trade window", window_start, window_play, 0},
+    {"trade window, one side left", window_start, window_gone_play, 0},
+    {"trade window, and the depot", window_depot_start, window_depot_play, 0},
     {"shop", shop_start, shop_play, MAY_VANISH | NO_GOLD},
     {"given to the clan armory", armory_start, armory_play, 0},
     {"the clan armory is full", armory_full_start, armory_full_play, 0},

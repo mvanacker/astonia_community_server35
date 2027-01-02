@@ -118,3 +118,6 @@ int stash_coming(int cn) {
 int stash_pay(int cn, void *st, int amount) {
     return 0;
 }
+
+// nobody trades here
+int trade_refuses(int cn, int in) { return 0; }

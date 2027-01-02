@@ -8,7 +8,7 @@ All characters of an account share one depot and one bank account, and all of th
 - A tab can have a name of up to 20 characters and one of 12 colours. The client owns the palette, the server only keeps a number.
 - The bank's gold is the same gold the bankers and the depot window show. A pile of gold put into the depot goes to the bank.
 - If an account has fewer tabs than it has things in (a purchase was undone), the tabs beyond stay in sight while something is in them. Taking out works, putting in doesn't.
-- Refused: items with `IF_NODEPOT`, quest items and items bound to one character. Items bound to the account are fine (docs/binding.md).
+- Refused: items with `IF_NODEPOT`, quest items and items bound to one character. Items bound to the account are fine (docs/binding.md). What is on offer in a trade stays in the backpack until it is taken back (docs/trade.md).
 - `/depotsort` sorts every tab, `/depotsort 2` only the second. Nothing moves from one tab to another.
 - What the grave keeper brings goes into the first empty place. If there is none, the rest waits for the next login.
 

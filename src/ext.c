@@ -26,6 +26,7 @@
 #include "questtrack.h"
 #include "options.h"
 #include "stash.h"
+#include "trade.h"
 
 int ext_send(int nr, int sub, const void *data, int len) {
     static char buf[4 + 65535];
@@ -72,6 +73,9 @@ void ext_receive(int nr, int sub, const unsigned char *data, int len) {
         break;
     case EXT_CL_QUESTS:
         questtrack_receive(nr, data, len);
+        break;
+    case EXT_CL_TRADE:
+        trade_receive(nr, data, len);
         break;
     case EXT_CL_KINDS:
         demonkind_knows(nr, data, len);

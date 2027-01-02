@@ -16,6 +16,7 @@
 #include "talk.h"
 #include "log.h"
 #include "tool.h"
+#include "trade.h"
 #include "skill.h"
 #include "database.h"
 #include "config.h"
@@ -943,6 +944,10 @@ int sort_cmp(const void *a, const void *b) {
 }
 
 static void cmd_sort(int cn, char *ptr) {
+    if (trade_open(cn)) {
+        log_char(cn, LOG_SYSTEM, 0, "Not while you are trading.");
+        return;
+    }
     qsort(ch[cn].item + 30, INVENTORYSIZE - 30, sizeof(int), sort_cmp);
     ch[cn].flags |= CF_ITEMS;
 }

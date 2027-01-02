@@ -39,6 +39,7 @@
 #define EXT_SV_LIMITS 18 // how far skills can be raised and items enhanced (nolimit.h)
 #define EXT_SV_STASH 23 // the depot and bank of the account (stashrule.h)
 #define EXT_SV_OPTIONS 20 // what the player can switch (options.h)
+#define EXT_SV_TRADE 21 // the trade window between two players (trade.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
@@ -53,6 +54,7 @@
 #define EXT_CL_QUESTS 13 // the quest log: subscribe, hide, guide, ask the way (questtrack.h)
 #define EXT_CL_STASH 18 // the depot and bank of the account (stashrule.h)
 #define EXT_CL_OPTIONS 15 // ask for the options, set one (options.h)
+#define EXT_CL_TRADE 16 // the trade window: ask, answer, offer, accept (trade.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below
 // protocol 4. Returns 1 if sent.

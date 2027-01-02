@@ -42,6 +42,7 @@
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
+#include "trade.h"
 
 #define TRY_TICKS 3 // between two tries to take it from another area
 #define CHAT_TRIES 8 // so many tries until the other area is asked again
@@ -902,7 +903,7 @@ static void from_backpack(int cn, struct stash *st, int pos, int tab, int place)
         tab = 0;
         last = stash_usable(st) - 1;
     }
-    if (tab >= STASH_TABS || !may_put(cn, st, tab, in)) return;
+    if (tab >= STASH_TABS || trade_refuses(cn, in) || !may_put(cn, st, tab, in)) return;
     if (place == STASH_ANY) {
         if (!stash_room(st, tab, last, &tab, &place)) {
             refuse(cn, tab == last ? "This tab is full." : "Your depot is full.");
