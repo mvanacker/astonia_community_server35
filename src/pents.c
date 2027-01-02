@@ -576,7 +576,7 @@ static void more_touch(int in, int level, int cn, const struct demonkind_group *
     if (!more_of[in] && !(more_of[in] = xcalloc(sizeof(struct pent_more), IM_BASE))) return;
 
     p = more_of[in];
-    memset(p, 0, sizeof(*p)); // the last ones are gone
+    memset(p, 0, sizeof(*p)); // the last ones are gone: pent_driver() calls nobody while one of them lives
     more = min(MORE_GROUPS, demonkind_more(more_members(in, level, ID), RANDOM(100)));
 
     for (n = 0; n < more; n++) {
