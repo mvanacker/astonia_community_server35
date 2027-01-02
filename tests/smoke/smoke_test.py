@@ -4123,6 +4123,239 @@ def player_options():
     logout(god)
 
 
+def stash():
+    """The depot and bank of an account (src/stash.c, docs/stash.md), used by
+    Godtest and Typetest at once: a depot from before is moved, both take the
+    same thing in the same moment, in one area and in two, and there is
+    always one of it."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        print("SKIP stash: needs the database, which only run.sh can reach")
+        return
+    RING = "smoke test ring"  # the description, so nothing else is counted
+    CAMERON, ASTON = (139, 101), (124, 188)  # depots of the account
+
+    def offline(name):
+        end = time.time() + 30
+        while db_value("select current_area from chars where name='%s'" % name) != "0" and time.time() < end:
+            time.sleep(0.5)
+
+    def unpacked(sql):
+        data = bytes.fromhex(db_value(sql))
+        return zlib.decompressobj().decompress(data[12:]) if data[:4] == struct.pack("<I", 0x84736251) else data
+
+    def enter(name, at, area, knows):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        go(c, at, area)
+        if c.citem:
+            c.swap(free_slot(c))
+            c.pump(0.5)
+        if knows:
+            c.stash(0)
+        return c
+
+    def go(c, at, area):
+        c.say("/goto %d %d %d" % (at[0], at[1] + 1, area))
+        c.wait_for(lambda: c.login_done and abs(c.x - at[0]) + abs(c.y - at[1]) <= 3, 30)
+        c.pump(1.0)
+
+    def both(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end:
+            for c in (a, b):
+                if c.connected:
+                    c.pump(0.03)
+            if cond():
+                return True
+        return False
+
+    def rings(c):
+        """places of the backpack with the ring"""
+        return [s for s in c.items if s >= BACKPACK_FIRST_SLOT and s not in had[c] and c.items[s][0] == sprite]
+
+    def places(c):
+        return [(at, i) for at, i in sorted(c.stash_window()["items"].items()) if i[3].startswith(RING)]
+
+    def one(c, text):
+        n = len(c.text)
+        c.say(text)
+        both(lambda: len(c.text) > n, 8)
+        both(lambda: False, 0.5)
+        return " / ".join(c.text[n:])
+
+    # a depot as 3.5 kept it: a ring in the 4th and in the last place, 700 gold
+    a = enter("Godtest", CAMERON, 1, False)
+    a.say("/create plain_gold_ring")
+    a.wait_for(lambda: a.citem is not None, 5)
+    sprite = a.citem[0]
+    at = free_slot(a)
+    a.swap(at)
+    a.wait_for(lambda: a.citem is None, 5)
+    a.pump(1.0)
+    logout(a)
+    offline("Godtest")
+    data = unpacked("select hex(item) from chars where name='Godtest'")
+    size = 252
+    item = next((data[n:n + size] for n in range(0, len(data), size) if struct.pack("<i", sprite) in data[n + 128:n + size] and data[n + 8:n + 12] == b"Ring"), None)
+    if not check(item, "the save has the ring"):
+        return
+    item = item[:48] + RING.encode().ljust(80, b"\0") + item[128:]
+    places_35 = bytearray(120 * size)
+    for n in (3, 119):
+        places_35[n * size:(n + 1) * size] = item
+    old = struct.pack("<IIIiii10i", 1, 1, 1, 70000, 0, 0, *[0] * 10) + bytes(places_35)
+    z = zlib.compressobj(1)
+    packed = z.compress(old) + z.flush(zlib.Z_SYNC_FLUSH)
+    blob = struct.pack("<III", 0x84736251, len(old), len(packed)) + packed
+    gold = int(db_value("select ifnull(sum(gold),0) from depot where ID=1")) + 70000
+    check(db_value("select count(*) from depot where ID=1 and area>0") == "0", "nobody has the stash while nobody of the account is there")
+    db_value("insert into depot (ID,area,mirror,cID,data) values (1,-1,-1,-1,X'%s') on duplicate key update data=values(data)" % blob.hex())
+
+    a = enter("Godtest", CAMERON, 1, True)
+    b = enter("Typetest", (CAMERON[0] + 1, CAMERON[1]), 1, False)
+    had = {c: [s for s in c.items] for c in (a, b)}
+    a.use(*CAMERON)
+    if not check(both(lambda: a.stash_window()["state"] == 2 and len(places(a)) == 2), "the window opens with both rings of the old depot (%r)" % (a.stash_window()["tabs"],)):
+        return
+    w = a.stash_window()
+    check(w["usable"] == 4 and len(w["tabs"]) == 4 and w["gold"] == gold, "4 tabs and the gold (%d of %d)" % (w["gold"], gold))
+    check([p for p, _ in places(a)] == [(0, 3), (1, 59)], "each in its place (%r)" % places(a))
+    check(db_value("select count(*) from depot where ID=1 and data is null and version=2") == "1" and int(db_value("select count(*) from depot_old where ID=1")) >= 1, "the old one is moved, with a copy")
+    b.use(*CAMERON)
+    check(both(lambda: b.con_cnt == 120 and b.container.get(3) == sprite and b.container.get(119) == sprite), "an older client sees the first two tabs as its depot (%d, %r)" % (b.con_cnt, b.container))
+
+    # both want the same ring in the same moment
+    wrong = []
+    for n in range(6):
+        nr = a.stash_window()["items"][0, 3][0]
+        first, second = (lambda: a.stash(2, "BBI", 0, 3, nr)), (lambda: b.take_fast(3))
+        if n % 2:
+            first, second = second, first
+        first(), second()
+        both(lambda: rings(a) or rings(b), 5)
+        both(lambda: False, 0.7)
+        if len(rings(a)) + len(rings(b)) != 1 or len(places(a)) != 1:
+            wrong.append((rings(a), rings(b), places(a)))
+            break
+        if rings(a):
+            a.stash(3, "BBB", rings(a)[0], 0, 3)
+        else:
+            b.swap(rings(b)[0])
+            both(lambda: b.citem is not None, 5)
+            b.click_container(3)
+        both(lambda: len(places(a)) == 2 and not rings(a) and not rings(b) and b.citem is None, 5)
+    check(not wrong, "both take it at once, one gets it (%r)" % wrong)
+    check(len(places(a)) == 2, "and it is back in its place (%r)" % places(a))
+
+    # tabs
+    a.stash(4, "BB", 3, 5)
+    a.send_ext(ac.EXT_CL_STASH, bytes([4, 3, 5]) + b"Rings \x01and more")
+    check(both(lambda: len(a.stash_window()["tabs"]) == 4 and a.stash_window()["tabs"][3][1:] == (5, 0, "Rings and more")), "a tab gets a name and a colour (%r)" % a.stash_window()["tabs"][3:])
+    nr = a.stash_window()["items"][0, 3][0]
+    a.stash(1, "BBI", 0, 3, nr)
+    both(lambda: a.citem is not None, 5)
+    a.stash(1, "BBI", 3, 17, 0)
+    check(both(lambda: a.citem is None and (3, 17) in a.stash_window()["items"], 5), "an item goes into a chosen place of the last tab (%r)" % places(a))
+    a.stash(8, "B", 3)
+    check(both(lambda: (3, 0) in a.stash_window()["items"] and (3, 17) not in a.stash_window()["items"], 5), "sorted, it lies in the first")
+    a.stash(2, "BBI", 3, 0, 12345)
+    check(both(lambda: "This place has just changed." in a.stash_window()["said"], 5) and not rings(a), "a click meant for something else moves nothing")
+    n = len(a.ext)
+    a.stash(7, "BBIH", 3, 0, a.stash_window()["items"][3, 0][0], 7)
+    check(both(lambda: len(a.ext) > n or any(RING in t for t in a.text), 5), "it can be looked at")
+
+    # gold, by number and with the banker
+    purse = a.gold
+    a.stash(6, "I", 50000)
+    check(both(lambda: a.gold == purse + 50000 and a.stash_window()["gold"] == gold - 50000, 5), "takes out 500 gold (%r)" % a.gold)
+    a.stash(6, "I", gold)
+    check(both(lambda: "There is not that much gold in your account." in a.stash_window()["said"], 5) and a.gold == purse + 50000, "but no more than there is")
+    a.stash(5, "I", 12345)
+    check(both(lambda: a.gold == purse + 37655 and a.stash_window()["gold"] == gold - 37655, 5), "pays in 123 gold and 45 silver")
+    a.say("/goto 142 102 1")
+    check(both(lambda: a.stash_window()["state"] == 0, 5), "the window closes when he walks away")
+    both(lambda: False, 1.0)
+    said = one(a, "balance")
+    both(lambda: any("gold in thine account" in t for t in a.text[-5:]), 10)
+    told = [int(re.sub(r"\D", "", t.split("Thou hast")[1].split("gold")[0])) for t in a.text if "gold in thine account" in t and "Thou hast" in t]
+    check(told and told[-1] == (gold - 37655) // 100, "the banker knows the same account (%r, %r)" % (told, said))
+    a.say("deposit 76")
+    check(both(lambda: a.gold == purse + 30055, 10), "and takes money (%r)" % a.gold)
+    a.say("withdraw 76")
+    check(both(lambda: a.gold == purse + 37655, 10), "and gives it back (%r)" % a.gold)
+
+    # one in Cameron, one in Aston
+    logout(b)
+    offline("Typetest")
+    b = enter("Typetest", ASTON, 3, True)
+    had[b] = [s for s in b.items]
+    go(a, CAMERON, 1)
+    a.stash(0)
+    a.use(*CAMERON)
+    check(both(lambda: a.stash_window()["state"] == 2 and len(places(a)) == 2), "Cameron has it")
+    started = time.time()
+    b.use(*ASTON)
+    check(both(lambda: b.stash_window()["state"] == 2 and len(places(b)) == 2, 10), "Aston gets it, without anybody logging out (%.1f s, %r)" % (time.time() - started, b.stash_window()["tabs"]))
+    check(both(lambda: a.stash_window()["state"] == 3, 5), "the window in Cameron says that it is used elsewhere (%r)" % a.stash_window()["state"])
+    wrong = []
+    for n in range(6):
+        # the one who last had it knows where it lies; the other sees what was there
+        at, i = places(b if n % 2 else a)[0]
+        for c in (a, b) if n % 2 else (b, a):
+            c.stash(2, "BBI", at[0], at[1], i[0])
+        both(lambda: rings(a) or rings(b), 10)
+        both(lambda: False, 2.0)
+        if len(rings(a)) + len(rings(b)) != 1:
+            wrong.append((n, rings(a), rings(b), a.stash_window()["said"][-2:], b.stash_window()["said"][-2:]))
+            break
+        c = a if rings(a) else b
+        c.stash(3, "BBB", rings(c)[0], at[0], at[1])
+        both(lambda: not rings(c) and c.stash_window()["state"] == 2 and len(places(c)) == 2, 10)
+        other = b if c is a else a
+        other.stash(8, "B", 3)  # does nothing but fetch it, so both know the same again
+        both(lambda: other.stash_window()["state"] == 2 and len(places(other)) == 2, 10)
+    check(not wrong, "both take it at once in two areas, one gets it (%r)" % wrong)
+
+    # bought tabs
+    said = one(a, "/stashtabs Typetest 2")
+    check("2 bought tabs, 6 in all" in said or both(lambda: any("2 bought tabs, 6 in all" in t for t in a.text), 5), "a god adds two tabs (%r)" % said)
+    both(lambda: False, 1.0)
+    a.stash(8, "B", 3)
+    check(both(lambda: a.stash_window()["state"] == 2 and a.stash_window()["usable"] == 6, 10), "they are there at once (%r)" % a.stash_window()["usable"])
+    at, i = places(a)[0]
+    a.stash(1, "BBI", at[0], at[1], i[0])
+    both(lambda: a.citem is not None, 5)
+    a.stash(1, "BBI", 5, 2, 0)
+    check(both(lambda: a.citem is None and (5, 2) in a.stash_window()["items"], 5), "the last one takes an item")
+    one(a, "/stashtabs Typetest 0")
+    both(lambda: False, 1.0)
+    a.stash(8, "B", 3)
+    check(both(lambda: a.stash_window()["usable"] == 4 and len(a.stash_window()["tabs"]) == 6, 10) and a.stash_window()["tabs"][5][0] == 0, "without them what lies there stays in sight (%r)" % a.stash_window()["tabs"])
+    a.stash(1, "BBI", 5, 2, a.stash_window()["items"][5, 2][0])
+    check(both(lambda: a.citem is not None and len(a.stash_window()["tabs"]) == 4, 5), "and can be taken out")
+    a.stash(1, "BBI", 5, 2, 0)
+    both(lambda: False, 0.7)
+    check(a.citem is not None, "but not put back")
+    a.stash(1, "BBI", 0, 0, 0)
+    both(lambda: a.citem is None, 5)
+    left = a.stash_window()["gold"]
+    had[a] = had[b] = []
+
+    # everybody goes: nobody has it, and the database has all of it once
+    logout(a)
+    logout(b)
+    offline("Godtest")
+    offline("Typetest")
+    check(db_value("select area from depot where ID=1") == "-1", "the last one leaves the stash free")
+    check(db_value("select gold from depot where ID=1") == str(left) == str(gold - 37655), "the gold is right (%r)" % left)
+    cnt = 0
+    for tab in db_value("select tab from stash_tab where ID=1").split():
+        cnt += unpacked("select hex(items) from stash_tab where ID=1 and tab=%s" % tab).count(RING.encode())
+    carried = sum(unpacked("select hex(item) from chars where name='%s'" % name).count(RING.encode()) for name in ("Godtest", "Typetest"))
+    check((cnt, carried) == (2, 0), "and both rings are in it (%d, %d carried)" % (cnt, carried))
+
+
 def by_day():
     daylight(255)
 
@@ -4135,7 +4368,7 @@ def by_the_clock():
 # A group needs nothing another one did, except what grown_up() does; within a group a check may build on those before it.
 # tests/unit/smoke_groups_test.py fails when a check is in none. README.md says more.
 GROUPS = {
-    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
+    "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window, stash),
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down

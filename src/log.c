@@ -9,6 +9,7 @@
 #include "server.h"
 #include "player.h"
 #include "depot.h"
+#include "stash.h"
 #include "date.h"
 #include "drdata.h"
 #include "log.h"
@@ -206,6 +207,7 @@ void log_item(int cn, struct item *in) {
 void log_items(int cn) {
     int n, a, b;
     struct depot_ppd *ppd;
+    struct stash *st;
 
     // i assume there are more elegant ways to get one log output per day, but this one should work...
     a = ch[cn].login_time / (60 * 60 * 24);
@@ -226,12 +228,12 @@ void log_items(int cn) {
         }
     }
 
-    ppd = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    if (ppd && !ppd->loaded) ppd = NULL;
-    if (ppd) {
+    if ((st = stash_peek(cn))) { // if somebody of the account used it a moment ago
         ilog("ID=%d: %s eqlog account depot:", ch[cn].ID, ch[cn].name);
-        for (n = 0; n < MAXDEPOT; n++) {
-            if (ppd->itm[n].flags) log_item(cn, ppd->itm + n);
+        for (a = 0; a < STASH_TABS; a++) {
+            for (n = 0; st->tab[a] && n < STASH_SIZE; n++) {
+                if (st->tab[a]->itm[n].flags) log_item(cn, st->tab[a]->itm + n);
+            }
         }
     }
 }

@@ -38,6 +38,8 @@ void exchange_with(int cn, struct exchange_tag tag);
 void exchange_clan(int cn, int cnr);
 void exchange_club(int cn, int cnr);
 void exchange_body(int cn, int ct);
+// The same for the stash of his account; stash_changed() does it.
+void exchange_stash(int cn, int nr);
 void exchange_left_body(int ct, int in);
 
 // Things an NPC holds for player cn (the trader). They are saved as his, and
@@ -56,8 +58,8 @@ void exchange_end(int deal1, int cID1, int deal2, int cID2);
 void exchange_grave(int cID, const int *item, int cnt);
 
 // Save cn and everybody he shared something with. area: as in save_char(),
-// for cn only. depot: 1 the account's depot leaves cn, he stays.
-int exchange_save(int cn, int area, int depot);
+// for cn only. The account's stash goes with the last of its characters.
+int exchange_save(int cn, int area);
 // The tick of the last save of cn, or of whoever in his group has waited longer.
 // A login counts as a save. group: the same number for everybody in it
 int exchange_saved(int cn, int *group);
@@ -70,6 +72,7 @@ int exchange_players(const int **list);
 int exchange_save_gift(int cn, const char *gift);
 void exchange_save_clan(int cnr);
 void exchange_save_club(int cnr);
+void exchange_save_stash(int nr);
 
 // A player's body is about to vanish: what is in it goes to the grave keeper.
 // destroy_item_container() does this.
@@ -79,6 +82,7 @@ void exchange_bury(int ct);
 void exchange_forget_char(int cn);
 void exchange_forget_body(int ct);
 void exchange_forget_item(int in);
+void exchange_forget_stash(int nr);
 
 void exchange_shutdown(void);
 

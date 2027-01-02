@@ -53,6 +53,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
 | 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
 | 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
+| 23 | `EXT_SV_STASH`: the depot and the bank of the account (docs/stash.md, "Messages") | |
+| 18 | | `EXT_CL_STASH`: the same: move, name, pay in and out (docs/stash.md, "Messages") |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 

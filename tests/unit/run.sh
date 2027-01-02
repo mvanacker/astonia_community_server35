@@ -103,6 +103,13 @@ if ! "$out/pentfire_test"; then
 fi
 echo "PASS extra fire damage against pentagram demons"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/stashrule_test" tests/unit/stashrule_test.c src/stashrule.c -lz
+if ! "$out/stashrule_test"; then
+    echo "FAIL stash rules"
+    exit 1
+fi
+echo "PASS stash rules"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c
 if ! "$out/armoryrule_test"; then
     echo "FAIL clan armory rules"

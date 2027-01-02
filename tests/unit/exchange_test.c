@@ -57,6 +57,7 @@
 #include "save.h"
 #include "savepace.h"
 #include "sector.h"
+#include "stash.h"
 #include "skill.h"
 #include "store.h"
 #include "talk.h"
@@ -85,6 +86,7 @@ static int failures, checks;
 #define GRAVES 60
 #define KEPT (ARMORY_SIZE + 2)
 #define BLOB 12000
+#define TAB_ROWS 12
 
 struct blob {
     int len;
@@ -95,8 +97,13 @@ struct char_row {
     struct blob chr, item, ppd;
 };
 struct depot_row {
-    int ID, area, mirror, cID;
-    struct blob data;
+    int ID, area, mirror, cID, gold, tokens, graves, bought, owed, version;
+    struct blob data; // 3.5's
+};
+struct tab_row {
+    int ID, tab, color;
+    char name[STASH_NAME + 1];
+    struct blob items;
 };
 struct grave_row {
     int ID, cID, area, mirror, keep, version;
@@ -109,6 +116,7 @@ struct kept_row {
 struct db {
     struct char_row chars[ROWS];
     struct depot_row depot[ROWS];
+    struct tab_row tab[TAB_ROWS];
     struct grave_row grave[GRAVES];
     struct kept_row kept[KEPT];
     struct blob clan;
@@ -240,13 +248,39 @@ static void execute(const char *q) {
         number_after(where, "ID=", &ID);
         if (!(r = depot_row(ID))) return;
         if (number_after(where, "area=", &area) && r->area != area) return;
-        if (number_after(where, "cID=", &cID) && r->cID != cID) return;
-        blob_after(q, "data='", &r->data);
+        affected = 1;
+        if (strstr(q, "data=NULL")) r->data.len = 0;
+        if (strstr(q, "set gold=")) {
+            number_after(q, "gold=", &r->gold), number_after(q, "tokens=", &r->tokens), number_after(q, "graves=", &r->graves);
+            number_after(q, "version=", &r->version);
+        }
+        if (strstr(q, ",owed=0")) r->owed = 0;
         if ((p = strstr(q, "area=")) && p < where) {
             r->area = atoi(p + 5);
             number_after(p, "mirror=", &r->mirror);
             number_after(p, "cID=", &r->cID);
         }
+    } else if (!strncmp(q, "replace into stash_tab ", 23)) {
+        struct tab_row *r;
+        int tab, color, version;
+
+        if (sscanf(strstr(q, "values ("), "values (%d,%d,%d,%d,'", &ID, &tab, &color, &version) != 4) unknown(q);
+        for (r = work.tab; r->ID && (r->ID != ID || r->tab != tab); r++)
+            if (r == work.tab + TAB_ROWS - 1) unknown("so many tabs");
+        r->ID = ID, r->tab = tab, r->color = color;
+        memset(r->name, 0, sizeof(r->name));
+        p = strchr(q, '\'') + 1;
+        unhex(p, (unsigned char *)r->name, STASH_NAME);
+        blob_after(p, "','", &r->items);
+    } else if (!strncmp(q, "insert into depot (ID,", 22)) {
+        for (n = 0; n < ROWS && work.depot[n].ID; n++);
+        if (n == ROWS || sscanf(strstr(q, "values ("), "values (%d,%d,%d,%d,%d", &work.depot[n].ID, &work.depot[n].area, &work.depot[n].mirror, &work.depot[n].cID, &work.depot[n].version) != 5) unknown(q);
+    } else if (!strncmp(q, "insert into depot_old ", 22)) { // nobody reads it
+    } else if (!strncmp(q, "select count(*) from graves where cID=", 38)) {
+        int cnt = 0;
+
+        for (n = 0; n < GRAVES; n++) cnt += work.grave[n].ID && work.grave[n].cID == atoi(q + 38) && !work.grave[n].area;
+        num(now.rows++, 0, cnt);
     } else if (!strncmp(q, "insert into graves ", 19)) {
         struct grave_row *r;
 
@@ -304,10 +338,10 @@ static void execute(const char *q) {
         }
     } else if (!strncmp(q, "select ID from depot", 20)) {
         number_after(where, "area=", &area);
-        for (p = q; (p = strstr(p, "(ID=")); p++) {
-            struct depot_row *r = depot_row(atoi(p + 4));
+        for (p = strstr(q, " in (") + 5; *p != ')'; p += strcspn(p, ",)"), p += *p == ',') {
+            struct depot_row *r = depot_row(atoi(p));
 
-            if (r && r->area == area && r->cID == atoi(strstr(p, "cID=") + 4)) num(now.rows++, 0, r->ID);
+            if (r && r->area == area) num(now.rows++, 0, r->ID);
         }
     } else if (!strncmp(q, "select ID,item,save_version from graves", 39)) {
         number_after(where, "cID=", &cID);
@@ -327,13 +361,23 @@ static void execute(const char *q) {
             num(0, 0, ID), text(0, 1, "4"), col(0, 2, &work.kept[n].item, sizeof(struct item)), text(0, 3, "1");
             now.rows = 1;
         }
-    } else if (!strncmp(q, "select data,area,mirror,cID from depot", 38) || !strncmp(q, "select data from depot", 22)) {
+    } else if (!strncmp(q, "select tab,color,save_version,name,items from stash_tab ", 56)) {
+        number_after(where, "ID=", &ID);
+        for (n = 0; n < TAB_ROWS; n++) {
+            struct tab_row *r = work.tab + n;
+
+            if (r->ID != ID) continue;
+            num(now.rows, 0, r->tab), num(now.rows, 1, r->color), num(now.rows, 2, SAVE_VERSION);
+            text(now.rows, 3, r->name), col(now.rows++, 4, r->items.data, r->items.len);
+        }
+    } else if (!strncmp(q, "select data,area,mirror,cID,version,gold,tokens,graves,bought,owed from depot", 77)) {
         struct depot_row *r;
 
         number_after(where, "ID=", &ID);
         if (!(r = depot_row(ID))) return;
         col(0, 0, r->data.len ? r->data.data : NULL, r->data.len);
-        num(0, 1, r->area), num(0, 2, r->mirror), num(0, 3, r->cID);
+        num(0, 1, r->area), num(0, 2, r->mirror), num(0, 3, r->cID), num(0, 4, r->version), num(0, 5, r->gold);
+        num(0, 6, r->tokens), num(0, 7, r->graves), num(0, 8, r->bought), num(0, 9, r->owed);
         now.rows = 1;
     } else if (!strncmp(q, "select sID,chr", 14)) { // who logs in is always the first one
         struct char_row *r = work.chars;
@@ -351,7 +395,7 @@ static void execute(const char *q) {
     } else if (!strncmp(q, "select ID,server,port", 21)) {
         num(0, 0, areaID), text(0, 1, "1"), text(0, 2, "1"), num(0, 3, time_now), text(0, 4, "1"), text(0, 5, "0");
         now.rows = 1;
-    } else if (strstr(q, " graves") || strstr(q, " depot set") || strstr(q, " clans set") || strstr(q, " clubs set") || strstr(q, " clan_armory")) unknown(q);
+    } else if (strstr(q, " graves") || strstr(q, " depot") || strstr(q, " stash_tab") || strstr(q, " clans set") || strstr(q, " clubs set") || strstr(q, " clan_armory")) unknown(q);
 }
 
 static void to_disk(void) {
@@ -370,10 +414,8 @@ static int bench_query(const char *q) {
     memset(&now, 0, sizeof(now));
     bench_bytes += strlen(q);
     if (bench_file) fprintf(bench_file, "%s;\n", q);
-    if (!strncmp(q, "select ID from chars", 20))
+    if (!strncmp(q, "select ID from chars", 20) || !strncmp(q, "select ID from depot", 20))
         for (p = strstr(q, " in ("); p; p = strchr(p + 1, ',')) now.rows++;
-    if (!strncmp(q, "select ID from depot", 20))
-        for (p = q; (p = strstr(p + 1, "(ID="));) now.rows++;
     return 0;
 }
 
@@ -494,11 +536,17 @@ static void count(struct total *t, const struct db *db) {
             len = uncompress_string(buf, (unsigned char *)c->item.data, sizeof(buf));
             for (m = 0; m < len / (int)sizeof(struct item); m++) count_item(t, (struct item *)buf + m);
         }
+        if (d->ID) t->gold += d->gold;
         if (d->ID && d->data.len) {
             uncompress_string(buf, (unsigned char *)d->data.data, sizeof(buf));
             t->gold += depot->gold;
             for (m = 0; m < MAXDEPOT; m++) count_item(t, depot->itm + m);
         }
+    }
+    for (n = 0; n < TAB_ROWS; n++) {
+        if (!db->tab[n].ID) continue;
+        len = uncompress_string(buf, (unsigned char *)db->tab[n].items.data, sizeof(buf));
+        for (m = 0; m < len / (int)sizeof(struct item); m++) count_item(t, (struct item *)buf + m);
     }
     for (n = 0; n < GRAVES; n++)
         if (db->grave[n].ID) count_item(t, &db->grave[n].item);
@@ -515,7 +563,6 @@ static int A, B, C, npc; // three players and somebody to talk to
 static int player_at(int x, int y, const char *name) {
     static int ID = 5000;
     int cn = create_char("new_warrior_m", 0), n;
-    struct depot_ppd *depot;
 
     ch[cn].flags |= CF_USED | CF_ALIVE | CF_PLAYER;
     ch[cn].ID = ch[cn].sID = ID++;
@@ -527,10 +574,6 @@ static int player_at(int x, int y, const char *name) {
     ch[cn].mirror = 1;
     ch[cn].gold = 100000;
     set_data(cn, DRD_MISC_PPD, sizeof(struct misc_ppd));
-    depot = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    depot->loaded = 1;
-    depot->gold = 5000;
-    depot->changes++;
     update_char(cn);
     ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
     ch[cn].duration = 1000;
@@ -541,9 +584,12 @@ static int player_at(int x, int y, const char *name) {
 
     for (n = 0; work.chars[n].ID; n++);
     work.chars[n].ID = work.chars[n].sID = ch[cn].ID;
-    work.depot[n].ID = work.depot[n].cID = ch[cn].ID;
-    work.chars[n].area = work.depot[n].area = areaID;
-    work.chars[n].mirror = work.depot[n].mirror = areaM;
+    work.depot[n].ID = ch[cn].ID;
+    work.depot[n].gold = 5000;
+    work.depot[n].version = STASH_VERSION;
+    work.depot[n].area = work.depot[n].mirror = work.depot[n].cID = -1; // nobody has it
+    work.chars[n].area = areaID;
+    work.chars[n].mirror = areaM;
     return cn;
 }
 
@@ -575,6 +621,7 @@ static int *save_who;
 static void step(void) {
     point();
     if (!late) tick_login();
+    stash_tick();
     if (++steps == save_step && *save_who && ch[*save_who].flags && ch[*save_who].ID) save_char(*save_who, 0);
     ticker++;
     point();
@@ -700,33 +747,144 @@ static void club_play(void) {
     step();
 }
 
-static void depot_play(void) {
-    struct depot_ppd *depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+// waits until it is here
+static struct stash *stash_of(int cn) {
+    struct stash *st;
+    int n;
 
-    player_depot(A, 0, 1, 1, 1);
-    depot->changes++;
-    needs(!ch[A].citem && depot->itm[0].flags, "it lies in the depot");
-    ch[A].gold -= 4000;
-    depot->gold += 4000;
+    for (n = 0; n < TICKS * 20; n++, ticker++) {
+        if ((st = stash_get(cn))) return st;
+        if (!stash_coming(cn)) break;
+        tick_login();
+        point();
+        stash_tick();
+    }
+    return NULL;
+}
+
+static void depot_play(void) {
+    struct stash *st;
+
+    needs((st = stash_of(A)) != NULL, "her depot is here");
+    stash_container(A, 0, 1, 1);
+    needs(!ch[A].citem && st->tab[0]->itm[0].flags, "it lies in the depot");
+    needs(stash_gold(A, st, 4000) && st->gold == 9000 && ch[A].gold == 96000, "and gold in the bank");
     step();
-    player_depot(A, 0, 1, 0, 1);
-    depot->changes++;
+    needs((st = stash_of(A)) != NULL, "her depot is still here");
+    stash_container(A, 0, 1, 0);
     needs(ch[A].citem, "she has it again");
+    needs(!stash_gold(A, st, -9001) && stash_gold(A, st, -9000), "and all the gold");
     step();
     leaves(&A);
     step();
 }
 
-// the account's depot goes to another character, who is in another area
-static void release_play(void) {
-    struct depot_ppd *depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+static void wanted_elsewhere(int cn) {
+    char buf[40];
 
-    player_depot(A, 0, 1, 0, 1);
-    depot->changes++;
+    snprintf(buf, sizeof(buf), "%10d:%4d:%4d", ch[cn].sID, areaID + 1, 1);
+    stash_chat(buf);
+}
+
+// the stash goes to another area, and comes back with what lies in it
+static void release_play(void) {
+    struct stash *st;
+
+    needs(stash_of(A) != NULL, "her depot is here");
+    stash_container(A, 0, 1, 0);
     step();
-    release_depot(ch[A].sID, 1);
+    wanted_elsewhere(A);
+    needs(!stash_peek(A), "she has it no more");
     step();
-    needs(!depot->loaded, "she has it no more");
+    tick_login();
+    needs(work.depot[0].area == -1, "and it is free");
+    needs((st = stash_of(A)) != NULL && st->tab[0]->itm[0].flags, "the item is in it");
+    stash_container(A, 0, 1, 0);
+    needs(ch[A].citem, "she has it again");
+    wanted_elsewhere(A);
+    step();
+    leaves(&A);
+    step();
+}
+
+// Two characters of one account, both at the depot
+static void alts_start(void) {
+    two_players();
+    ch[B].sID = ch[A].sID;
+}
+static void alts_play(void) {
+    struct stash *st;
+    int n;
+
+    needs((st = stash_of(A)) != NULL && st == stash_of(B), "both use the same");
+    stash_container(A, 0, 1, 0);
+    step();
+    needs((st = stash_of(A)) != NULL, "still here");
+    // both click the place in the same tick
+    stash_container(B, 0, 1, 0);
+    stash_container(A, 0, 1, 0);
+    needs(ch[B].citem && !ch[A].citem, "only the first one gets it");
+    step();
+    needs((st = stash_of(A)) != NULL && stash_gold(A, st, 3000), "her gold");
+    if (!stash_gold(B, st, -8000)) needs(0, "is his");
+    leaves(&B);
+    n = stash_peek(A) != NULL;
+    needs(n, "she keeps the depot when he goes");
+    step();
+    leaves(&A);
+    step();
+    tick_login();
+    needs(work.depot[0].area == -1, "the last one leaves it free");
+}
+
+// Everything in one blob, as 3.5 kept it
+static void old_start(void) {
+    static struct depot_ppd old;
+    static char text[sizeof(old) * 4 + 256];
+    int compress_escape_string(MYSQL * my, unsigned char *dst, unsigned char *src, int ilen, int *xlen);
+
+    two_players();
+    store_citem(A);
+    old.itm[5] = old.itm[119] = it[in1];
+    snprintf(old.itm[5].description, sizeof(old.itm[5].description), "tag %d", next_tag++);
+    snprintf(old.itm[119].description, sizeof(old.itm[119].description), "tag %d", next_tag++);
+    old.gold = 2500;
+    text[compress_escape_string(NULL, (unsigned char *)text, (unsigned char *)&old, sizeof(old), NULL)] = '\'';
+    work.depot[0].data.len = unhex(text, work.depot[0].data.data, BLOB);
+    work.depot[0].version = 1;
+    work.depot[0].gold = 0;
+}
+static void old_play(void) {
+    struct stash *st;
+
+    needs((st = stash_of(A)) != NULL, "the old depot is read");
+    needs(st->gold == 2500 && st->tab[0]->itm[5].flags && st->tab[1]->itm[59].flags, "with everything in its place");
+    needs(!work.depot[0].data.len && work.depot[0].version == STASH_VERSION, "and is a new one from now on");
+    step();
+    needs(stash_of(A) != NULL, "still here");
+    stash_container(A, 119, 1, 0);
+    needs(ch[A].citem, "she takes the last one out");
+    step();
+    leaves(&A);
+    step();
+}
+
+// Somebody else's row is wrong, or hers: the save is refused, and everything
+// of the account goes back to the last one that worked
+static void stash_refused_play(void) {
+    needs(stash_of(A) != NULL, "her depot is here");
+    stash_container(A, 0, 1, 0);
+    exchange(A, B);
+    work.chars[1].area = areaID + 7;
+    to_disk();
+    save_char(A, 0);
+    tick_login();
+    stash_tick();
+    needs(!ch[A].flags || !ch[A].ID, "she is sent out");
+    A = 0;
+    step();
+    tick_login();
+    needs(!work.chars[0].area && work.depot[0].area == -1, "and may come back");
 }
 
 static void deliver_start(void) {
@@ -768,10 +926,15 @@ static void comes_back(void) {
     }
 }
 static void deliver_play(void) {
+    struct stash *st;
+
     leaves(&A);
     tick_login();
     point();
     comes_back();
+    stash_login(A);
+    needs((st = stash_of(A)) != NULL, "her depot is here");
+    needs(st->gold == 5777 && st->tab[0] && stash_used(st->tab[0]) == 2, "with what the grave keeper had");
     step();
     leaves(&A);
     step();
@@ -1017,7 +1180,6 @@ static void armory_back_play(void) {
     step();
     tick_login();
     work.chars[0].area = work.chars[0].mirror = 0;
-    work.depot[0].area = work.depot[0].mirror = work.depot[0].cID = -1;
     to_disk();
     comes_back();
     step();
@@ -1058,7 +1220,10 @@ static struct scenario {
     {"clan bank", clan_start, clan_play, 0},
     {"club bank", club_start, club_play, 0},
     {"depot", two_players, depot_play, 0},
-    {"depot changes hands", two_players, release_play, 0},
+    {"depot goes elsewhere and back", two_players, release_play, 0},
+    {"depot, two of the account", alts_start, alts_play, 0},
+    {"depot from before the stash", old_start, old_play, 0},
+    {"depot, save refused", two_players, stash_refused_play, 0},
     {"the grave keeper delivers", deliver_start, deliver_play, 0},
     {"death and looting", death_start, loot_play, 0},
     {"a body decays", decay_start, decay_play, 0},
@@ -1154,7 +1319,6 @@ static void all_faults(struct scenario *s) {
 // One of them isn't ours in the database: nothing of the exchange may be written.
 static void refused(void) {
     struct total before, after;
-    struct depot_ppd *depot;
     int status;
 
     fflush(stdout);
@@ -1173,25 +1337,20 @@ static void refused(void) {
         count(&after, &shared->disk);
         if (memcmp(&before, &after, sizeof(before))) _exit(1);
         if (work.chars[0].area) _exit(2); // she must be able to come back
-        if (work.depot[0].area > 0) _exit(4); // and her depot
 
-        // who stays is written completely the next time, also what the refused save should have changed in his depot
+        // another area has the depot of who stays: nothing of it can be changed, and he goes back to his last save
         work.chars[1].area = areaID;
         to_disk();
-        depot = set_data(B, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-        depot->gold += 100;
-        depot->changes++;
-        ch[B].gold -= 100;
+        if (!stash_of(B) || !stash_gold(B, stash_of(B), 100)) _exit(3);
         work.depot[1].area = areaID + 7;
         to_disk();
         save_char(B, 0);
         tick_login();
-        work.depot[1].area = areaID;
-        to_disk();
-        save_char(B, 0);
+        stash_tick();
         tick_login();
         count(&after, &shared->disk);
         if (before.gold != after.gold) _exit(5);
+        if (work.chars[1].area || work.depot[1].area != areaID + 7) _exit(6);
         _exit(0);
     }
     wait(&status);
@@ -1223,14 +1382,18 @@ static int is_pair(const struct item *in, int strength) {
 // In the tables without a save version: the depot of the account, what the
 // grave keeper has and the clan armory.
 static void old_capes_play(void) {
-    struct depot_ppd *depot;
+    struct stash *st;
     int n, slot, pairs;
 
     next_tag = 0;
     two_players();
-    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    depot->itm[0] = old_cape(4), depot->itm[MAXDEPOT - 1] = old_cape(5);
-    depot->changes++;
+    if (!(st = stash_of(A))) _exit(4);
+    {
+        struct item first = old_cape(4), last = old_cape(5);
+
+        stash_set(stash_tab(st, 0), 0, &first), stash_set(stash_tab(st, 1), STASH_SIZE - 1, &last);
+    }
+    stash_changed(st, 0, A), stash_changed(st, 1, A);
     leaves(&A);
     tick_login();
     for (n = 0; n < 2; n++) {
@@ -1241,9 +1404,10 @@ static void old_capes_play(void) {
     }
     to_disk();
     comes_back();
-    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    if (!is_pair(depot->itm, 4) || !is_pair(depot->itm + MAXDEPOT - 1, 5)) _exit(1);
-    for (n = pairs = 0; n < MAXDEPOT; n++) pairs += is_pair(depot->itm + n, 6) || is_pair(depot->itm + n, 7);
+    stash_login(A);
+    if (!(st = stash_of(A))) _exit(4);
+    if (!is_pair(st->tab[0]->itm, 4) || !is_pair(st->tab[1]->itm + STASH_SIZE - 1, 5)) _exit(1);
+    for (n = pairs = 0; n < STASH_SIZE; n++) pairs += is_pair(st->tab[0]->itm + n, 6) || is_pair(st->tab[0]->itm + n, 7);
     if (pairs != 2 || in_graves(ch[A].ID)) _exit(2);
 
     member(B);
@@ -1304,7 +1468,7 @@ static int is_dagger(const struct item *in, int level) {
 }
 
 static void old_hands_play(void) {
-    struct depot_ppd *depot;
+    struct stash *st;
     int n, used, spent, in;
 
     next_tag = 0;
@@ -1322,17 +1486,20 @@ static void old_hands_play(void) {
     for (n = 1, spent = 0; n < 30; n++) spent += raise_cost(V_HAND, n);
     ch[A].value[1][V_HAND] = 30;
     ch[A].exp_used += spent;
-    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    depot->itm[0] = old_gloves(4);
-    depot->changes++;
+    if (!(st = stash_of(A))) _exit(8);
+    {
+        struct item gloves = old_gloves(4);
+
+        stash_set(stash_tab(st, 0), 0, &gloves);
+    }
+    stash_changed(st, 0, A);
     leaves(&A);
     tick_login();
     comes_back();
     if (ch[A].value[1][V_HAND] || ch[A].value[0][V_HAND]) _exit(1);
     if (ch[A].exp_used != used || ch[A].exp != 1000000) _exit(2);
     if (!is_dagger(it + ch[A].item[WN_RHAND], 3)) _exit(3);
-    depot = set_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    if (!is_dagger(depot->itm, 4)) _exit(4);
+    if (!(st = stash_of(A)) || !is_dagger(st->tab[0]->itm, 4)) _exit(4);
     if (raise_value(A, V_HAND)) _exit(5);
 
     // without a weapon she still hits, as 3.5's at Hand to Hand 1
@@ -1509,7 +1676,7 @@ static void measure(int players) {
     extern unsigned int save_char_cnt;
     long long t, all = 0, save = 0, longest = 0;
     int n, m, cn, in, before;
-    struct depot_ppd *depot;
+    struct stash *st = NULL;
 
     bench = 1;
     for (n = 1; n <= players; n++) {
@@ -1523,13 +1690,17 @@ static void measure(int players) {
             ch[cn].item[m] = in;
             it[in].carried = cn;
         }
-        depot = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+        for (m = 0; m < TICKS && !(st = stash_get(cn)); m++, ticker++) tick_login(), stash_tick();
+        if (!st) {
+            printf("FAIL no stash\n");
+            exit(1);
+        }
         for (m = 0; m < 80; m++) {
             in = create_special_item(1 + rand() % 60, 20, 10000);
-            depot->itm[m] = it[in];
+            stash_set(stash_tab(st, m / STASH_SIZE), m % STASH_SIZE, it + in);
+            stash_changed(st, m / STASH_SIZE, cn);
             free_item(in);
         }
-        depot->loaded = depot->changes = 1;
         memset(ppd, 0, sizeof(ppd));
         for (m = 0; m < (int)sizeof(ppd); m += 1 + rand() % 3) ppd[m] = rand(); // quests, missions and the like
         memcpy(set_data(cn, PERSISTENT_PLAYER_DATA | 0x7ffff, sizeof(ppd)), ppd, sizeof(ppd));
@@ -1549,7 +1720,8 @@ static void measure(int players) {
         tick_login();
         if (n == SAVE_INTERVAL) bench_file = NULL;
         if (n % (TICKS * 600) == 0) // now and then somebody was at his depot
-            for (m = 1; m <= players; m++) ((struct depot_ppd *)set_data(player[m]->cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd)))->changes++;
+            for (m = 1; m <= players; m++)
+                if ((st = stash_get(player[m]->cn))) stash_changed(st, rand() % 2, player[m]->cn);
     }
     m = save_char_cnt - before;
     printf("%d players: %d saves an hour, %.3f ms each on the game thread, %.3f ms at most; a tick without one %.1f us; %.1f MB of queries an hour, %.1f KB each\n", players, m, save / 1e6 / m, longest / 1e6, (all - save) / 1e3 / (TICKS * 3600 - m), bench_bytes / 1048576.0, bench_bytes / 1024.0 / m);

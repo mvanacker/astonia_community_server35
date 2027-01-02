@@ -26,6 +26,7 @@
 #include "club.h"
 #include "party.h"
 #include "armory.h"
+#include "stash.h"
 #include "config.h"
 
 int remove_item_from_body_bg(int cnID, int IID);
@@ -249,12 +250,8 @@ static void rec_chat(unsigned short channel, char *text) {
 
         cnID = atoi(text);
         do_whotutor(cnID);
-    } else if (channel == 1039) { // release depot request
-        int sID, cID;
-
-        sID = atoi(text);
-        cID = atoi(text + 11);
-        release_depot(sID, cID);
+    } else if (channel == STASH_CHAT_RELEASE) {
+        stash_chat(text);
     } else if (channel >= PARTY_CHAT_CHANGED && channel <= PARTY_CHAT_STATUS) {
         party_chat(channel, text);
     } else if (channel == ARMORY_CHAT_CHANGED) {
