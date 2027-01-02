@@ -193,6 +193,8 @@ For the user to decide:
 2. **Immunity against mages with one spell**: no correction proposed, see "Who wins".
 3. **The number 120**: one skill stands still from level 71 to 78. About 160 would keep it growing to 100, and Immunity would then need looking at again.
 
+4. **Hell** (docs/hell.md) was made for characters without any limit, 1,190 attack at 100, and with 120 they end at 993. As it is, nobody lives there alone in the best gear at 100, 110 or 118, two or three warriors only in some sections, mages not even in threes. Proposed before it is opened: half of the attack and defense in `zones/27/hell_strength.itm`, and nothing added to Immunity, Fire and Lightning. Then at 110 a warrior alone lives up to demons of 110 (260,000 to 305,000 an hour, the ice 313,000), and threes of warriors or of mages everywhere (180,000 to 236,000 each). Mages alone die in all of these. Not changed, Hell stays shut.
+
 ## Places that knew the limits
 
 Changed: raising (`src/skill.c`), class picks, the professor in Cameron, the shrine of vitality, orbs and the level of items (`src/tool.c`, `src/base.c`, `src/gearrule.c`), welds, names of items ("Mythical" above +20, `src/special_item.c`), all tools in `tools/builds` and `tools/meta`.
