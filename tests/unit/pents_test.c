@@ -710,7 +710,7 @@ static void more_demons(void) {
     ch[hero[2]].level = 60;
     fought[hero[2]] = ticker;
     touch(in, hero[0]);
-    check(more_groups(in) == 0, "nobody more for those who get no exp from them");
+    check(more_groups(in) >= 2, "whatever their level");
     ch[hero[1]].level = ch[hero[2]].level = 20;
     party_of[hero[1]] = party_of[hero[2]] = 8;
     remove_destroy_char(hero[2]);
@@ -754,8 +754,9 @@ static void more_demons(void) {
     init_done = 1;
     solve = 1000;
     it[in].drdata[1] = 0;
+    ch[hero[0]].level = 110; // no level is too high to touch one
     pent_driver(in, hero[0]);
-    check(base_here(in) && more_groups(in) >= 3, "the touch calls them");
+    check(it[in].drdata[1] && base_here(in) && more_groups(in) >= 3, "the touch calls them");
     for (n = 0; n < DEMONKIND_GROUP; n++)
         if ((m = pent_demon(in, n))) remove_destroy_char(m);
     for (n = 1; n < MORE_GROUPS; n++)

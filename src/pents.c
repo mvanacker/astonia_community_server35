@@ -555,21 +555,11 @@ static int more_player(int in, int dist) {
     return 0;
 }
 
-// Members who fight here and get exp for these demons.
-static int more_members(int in, int level, int ID) {
-    int who[PARTY_MAX], n, cnt, members = 0;
-
-    cnt = party_fighting(ID, it[in].x, it[in].y, who);
-    for (n = 0; n < cnt; n++)
-        if (demonkind_exp(DEMONKIND_NONE, level * 2 + PENTER_LEVEL + 1, ch[who[n]].level)) members++;
-    return members;
-}
-
 // Player cn has touched the pentagram and its own group came: here are the
 // others. If the area is too full for all, some stay away for good.
 static void more_touch(int in, int level, int cn, const struct demonkind_group *chosen) {
     struct pent_more *p;
-    int ID = party_id(cn), n, m, cnt, more, came[DEMONKIND_GROUP];
+    int ID = party_id(cn), n, m, cnt, more, who[PARTY_MAX], came[DEMONKIND_GROUP];
 
     if (!ID || !party_pents || !pents_dense_here()) return;
     if (!more_of && !(more_of = xcalloc(sizeof(*more_of) * MAXITEM, IM_BASE))) return;
@@ -577,7 +567,7 @@ static void more_touch(int in, int level, int cn, const struct demonkind_group *
 
     p = more_of[in];
     memset(p, 0, sizeof(*p)); // the last ones are gone: pent_driver() calls nobody while one of them lives
-    more = min(MORE_GROUPS, demonkind_more(more_members(in, level, ID), RANDOM(100)));
+    more = min(MORE_GROUPS, demonkind_more(party_fighting(ID, it[in].x, it[in].y, who), RANDOM(100)));
 
     for (n = 0; n < more; n++) {
         if (used_chars + DEMONKIND_GROUP + MORE_RESERVE > MAXCHARS) return;
@@ -645,10 +635,6 @@ void pent_driver(int in, int cn) {
 
     if (cn) { // player activated pent
         if ((ch[cn].flags & CF_GOD) && pents_dense_here()) chosen = demonkind_chosen(); // "/pents group"
-        if (!chosen && ch[cn].level > level * 2 + 6 + 12) {
-            log_char(cn, LOG_SYSTEM, 0, "You cannot use this pentagram. You are too strong (max level %d).", level * 2 + 6 + 12);
-            return;
-        }
         if (!status) { // player use only allowed when pent is not active
             status = *(unsigned char *)(it[in].drdata + 1) = solve_ser; // activate pent
             it[in].sprite += color;

@@ -474,7 +474,7 @@ static void add_stones(int cn, int cnt) {
 
 // Only the one he hunted is paid, and only if the kill is his the way a
 // mission's demon would be: he did most of the damage, or somebody in his
-// party did whom the 10 levels allow it (killshare_mission(); it costs him a
+// party did who had a part in it (killshare_mission(); it costs him a
 // turn). The others get their share of the exp for the kill.
 void missionlord_died(int cn, int co) {
     struct lord_data *dat = get_data(cn, DRD_LORDDRIVER, sizeof(struct lord_data));
