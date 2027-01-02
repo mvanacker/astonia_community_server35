@@ -249,7 +249,7 @@ void craft_db(const char *account) {
     lock_server();
     for (n = 0; n < COPIES && copies[n].sID != ID; n++);
     if (n < COPIES && copies[n].saved) copies[n].asked = ticker - ASK_AGAIN;
-    else if (n < COPIES && copies[n].loaded && db_late()) copies[n].read = ticker; // what waits for the database may be ours: the copy knows more
+    else if (n < COPIES && copies[n].loaded && db_any_late()) copies[n].read = ticker; // what waits for the database may be ours: the copy knows more
     else if (n < COPIES) {
         add_news(&r, ID);
         if (!copies[n].loaded || memcmp(&copies[n].r, &r, sizeof(r))) copies[n].changes++;

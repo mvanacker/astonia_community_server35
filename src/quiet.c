@@ -97,8 +97,8 @@ static void call_monster(int cn, char *name, int x, int y) {
 static void put(int cn, int co, int x, int y) {
     int oldx, oldy;
 
-    if (co < 1 || co >= MAXCHARS || !is_monster(co) || x < 1 || x > MAXMAP - 2 || y < 1 || y > MAXMAP - 2) {
-        log_char(cn, LOG_SYSTEM, 0, "Quiet: no monster %d, or no tile %d %d.", co, x, y);
+    if (co < 1 || co >= MAXCHARS || !ch[co].flags || (ch[co].flags & CF_PLAYER) || x < 1 || x > MAXMAP - 2 || y < 1 || y > MAXMAP - 2) {
+        log_char(cn, LOG_SYSTEM, 0, "Quiet: there is no %d, or no tile %d %d.", co, x, y);
         return;
     }
     oldx = ch[co].x;

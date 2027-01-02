@@ -15,7 +15,8 @@
 #include "server.h"
 #include "classpick.h"
 #define GRAVES_TABLE "create table if not exists graves (ID int not null auto_increment, cID int not null, created int not null, save_version int not null, item blob not null, primary key (ID), key cID (cID))"
-#define GRAVES_COLUMNS "alter table graves add column if not exists area int not null default 0, add column if not exists mirror int not null default 0, add column if not exists keep int not null default 0, add key if not exists place (area,mirror,keep)"
+#define GRAVES_COLUMNS "alter table graves add column if not exists area int not null default 0, add column if not exists mirror int not null default 0, add column if not exists keep bigint unsigned not null default 0, add key if not exists place (area,mirror,keep)"
+#define GRAVES_KEEP "alter table graves modify column keep bigint unsigned not null default 0" // it was an int
 #define LAST_SAVE_TABLE "create table if not exists last_save (area int not null, mirror int not null, nr bigint unsigned not null, primary key (area,mirror)) engine=InnoDB"
 #include "mirror.h"
 #include "save.h"
@@ -68,7 +69,6 @@
 // The stash of an account (stash.c). The table depot has one row for it: gold and the like, and which area has it.
 // depot.data is 3.5's, moved to stash_tab when the account uses it next, with a copy in depot_old
 #define DEPOT_COLUMNS "alter table depot add column if not exists version int not null default 1, add column if not exists gold int not null default 0, add column if not exists graves int not null default 0, add column if not exists bought int not null default 0"
-
 #define STASH_TAB_TABLE "create table if not exists stash_tab (ID int not null, tab int not null, color int not null default 0, save_version int not null, name varbinary(40) not null, items blob not null, primary key (ID,tab)) engine=InnoDB"
 #define DEPOT_OLD_TABLE "create table if not exists depot_old (nr int not null auto_increment, ID int not null, moved int not null, data blob not null, primary key (nr), key ID (ID)) engine=InnoDB"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, side int not null default 0, primary key (area,x,y), key to_area (to_area))"
@@ -108,6 +108,7 @@
 #define DT_MARKET 31 // Astonia 4: the market (market.c)
 #define DT_CRAFT 33 // Astonia 4: what accounts know of the crafts (craftstore.c)
 #define DT_STASH 32 // Astonia 4: the stashes of accounts (stash.c)
+#define DT_LATE 35 // Astonia 4: saves that wait, for staff (late_command())
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -342,7 +343,7 @@ int init_database(void) {
         elog("Could not create table graves: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
-    if (mysql_query(&mysql, GRAVES_COLUMNS)) { // from before bodies were saved while they lie there
+    if (mysql_query(&mysql, GRAVES_COLUMNS) || mysql_query(&mysql, GRAVES_KEEP)) { // from before bodies were saved while they lie there
         elog("Could not add the columns of table graves: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
@@ -552,6 +553,7 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout) {
 #define BATCH_CHAR 'c' // "<ID>": this character is saved, armory.c may owe him something
 #define BATCH_NODE 'n' // "<node> <save>": what is saved here (exchange.c)
 #define BATCH_NEEDS 'd' // "<node> <save>": a save this one builds on
+#define BATCH_STASH 's' // "<ID>": the queries change the stash of this account, see db_late_stash()
 #define BATCH_GIFT 'a' // to the clan's armory, written and read by armory.c
 #define BATCH_MARKET 'm' // to or from the market, written and read by market.c
 
@@ -622,6 +624,11 @@ static void text_stash_head(struct text *t, const struct stash *st) {
     text_add(t, "gold=%d,graves=%d,version=%d", st->gold, st->graves, STASH_VERSION);
 }
 
+static void batch_has_stash(int sID) {
+    text_add(&batch, "%c%d", BATCH_STASH, sID);
+    text_end(&batch);
+}
+
 // The stash of an account. Not written: bought, which others change
 void batch_stash(struct stash *st, int leaves) {
     unsigned long long tabs = st->changed;
@@ -629,6 +636,7 @@ void batch_stash(struct stash *st, int leaves) {
 
     st->changed = st->head = 0;
     if (!head && !tabs && !leaves) return;
+    batch_has_stash(st->sID);
 
     if (head || tabs) text_add(&batch_depots, "%s%d", batch_depot_cnt++ ? "," : "", st->sID);
     for (n = 0; n < STASH_TABS; n++) {
@@ -746,14 +754,23 @@ void batch_char(int cn, int area) {
     } else save_char_cnt++;
 }
 
-// Things of character cID that lie in a body or are held by an NPC. keep: the
-// number they are known by until batch_bury(). Returns 1 if any were written.
-int batch_things(int keep, int cID, const int *item, int cnt, int stored) {
+// The number of what lies in a body or goes to the grave keeper. Never used twice, also
+// not after a restart: a save that waits must not meet somebody else's things.
+unsigned long long batch_number(void) {
+    static unsigned long long nr;
+
+    if (!nr) nr = (unsigned long long)time(NULL) << 20;
+    return ++nr;
+}
+
+// Things of character cID that lie in a body or are on their way to the grave keeper. keep: the
+// batch_number() they are known by until batch_bury(). Returns 1 if any were written.
+int batch_things(unsigned long long keep, int cID, const int *item, int cnt, int stored) {
     struct item tmp;
     int n, written = 0;
 
     if (stored) {
-        text_add(&batch, "%cdelete from graves where area=%d and mirror=%d and keep=%d", BATCH_QUERY, areaID, areaM, keep);
+        text_add(&batch, "%cdelete from graves where area=%d and mirror=%d and keep=%llu", BATCH_QUERY, areaID, areaM, keep);
         text_end(&batch);
     }
     for (n = 0; n < cnt; n++) {
@@ -762,7 +779,7 @@ int batch_things(int keep, int cID, const int *item, int cnt, int stored) {
 
         tmp.x = tmp.y = tmp.carried = tmp.contained = 0;
         tmp.flags &= ~IF_VOID;
-        text_add(&batch, "%cinsert into graves (cID,created,save_version,area,mirror,keep,item) values (%d,%d,%d,%d,%d,%d,'", BATCH_QUERY, cID, time_now, SAVE_VERSION, areaID, areaM, keep);
+        text_add(&batch, "%cinsert into graves (cID,created,save_version,area,mirror,keep,item) values (%d,%d,%d,%d,%d,%llu,'", BATCH_QUERY, cID, time_now, SAVE_VERSION, areaID, areaM, keep);
         text_raw(&batch, &tmp, sizeof(tmp));
         text_add(&batch, "')");
         text_end(&batch);
@@ -772,14 +789,14 @@ int batch_things(int keep, int cID, const int *item, int cnt, int stored) {
 }
 
 // The grave keeper has them now, deliver_graves() brings them at the next login
-#define BURY "update graves set area=0,mirror=0,keep=0 where area=%d and mirror=%d and keep=%d"
-void batch_bury(int keep, int refused) {
+#define BURY "update graves set area=0,mirror=0,keep=0 where area=%d and mirror=%d and keep=%llu"
+void batch_bury(unsigned long long keep, int refused) {
     text_add(&batch, "%c" BURY, refused ? BATCH_REFUSED : BATCH_QUERY, areaID, areaM, keep);
     text_end(&batch);
 }
 
 // The same whether what it waits for was written or refused
-static void release(const char *format, int a, int b, int c) {
+static void release(const char *format, int a, int b, unsigned long long c) {
     const char kind[] = {BATCH_QUERY, BATCH_REFUSED};
     int n;
 
@@ -792,12 +809,15 @@ static void release(const char *format, int a, int b, int c) {
 
 void batch_release_char(int cn) {
     xlog("release char %s (%d, ID=%d)", ch[cn].name, cn, ch[cn].ID);
-    release("update chars set current_area=0,current_mirror=0 where ID=%d and current_area=%d and current_mirror=%d", ch[cn].ID, areaID, areaM);
+    release("update chars set current_area=0,current_mirror=0 where current_area=%d and current_mirror=%d and ID=%llu", areaID, areaM, ch[cn].ID);
 }
 
-void batch_release_stash(int sID) { release("update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d", sID, areaID, areaM); }
+void batch_release_stash(int sID) {
+    batch_has_stash(sID);
+    release("update depot set area=-1,mirror=-1,cID=-1 where area=%d and mirror=%d and ID=%llu", areaID, areaM, sID);
+}
 
-void batch_release_things(int keep) {
+void batch_release_things(unsigned long long keep) {
     release(BURY, areaID, areaM, keep);
 }
 
@@ -1025,8 +1045,8 @@ int db_transaction(int (*work)(void *), void *arg) {
 // builds on them, or a part of an exchange would be written and the rest not
 #define MAXREFUSED 4096
 static struct {
-    int node, save;
-} refused[MAXREFUSED]; // the latest ones
+    int node, from, to;
+} refused[MAXREFUSED]; // the latest ones, those in a row together
 static int refused_cnt;
 
 static int builds_on_refused(const char *text) {
@@ -1036,7 +1056,7 @@ static int builds_on_refused(const char *text) {
     for (p = text; refused_cnt && *p; p += strlen(p) + 1) {
         if (*p != BATCH_NEEDS || sscanf(p + 1, "%d %d", &node, &save) != 2) continue;
         for (n = 0; n < refused_cnt && n < MAXREFUSED; n++) {
-            if (refused[n].node != node || refused[n].save != save) continue;
+            if (refused[n].node != node || save < refused[n].from || save > refused[n].to) continue;
             snprintf(refused_why, sizeof(refused_why), "earlier");
             return 1;
         }
@@ -1047,13 +1067,17 @@ static int builds_on_refused(const char *text) {
 static void remember_refused(const char *text) {
     struct text nodes = {NULL, 0, 0};
     const char *p;
-    int node, save;
+    int n, node, save;
 
     for (p = text; *p; p += strlen(p) + 1) {
         if (*p != BATCH_NODE || sscanf(p + 1, "%d %d", &node, &save) != 2) continue;
-        refused[refused_cnt % MAXREFUSED].node = node;
-        refused[refused_cnt % MAXREFUSED].save = save;
-        refused_cnt++;
+        for (n = 0; n < refused_cnt && n < MAXREFUSED && (refused[n].node != node || refused[n].to != save - 1); n++);
+        if (n < refused_cnt && n < MAXREFUSED) refused[n].to = save;
+        else {
+            n = refused_cnt++ % MAXREFUSED;
+            refused[n].node = node;
+            refused[n].from = refused[n].to = save;
+        }
         text_add(&nodes, "%d %d,", node, save);
     }
     if (!nodes.len) return;
@@ -1104,14 +1128,17 @@ static int transact(const char *text) {
 // whatever builds on them. Everybody else's go on. Database thread only.
 #define LATE_PAUSE 30 // seconds between two tries, at most
 #define LATE_QUIT 20 // how long the last tries go on when the server shuts down
+#define LATE_ALARM 180 // seconds until staff is told, and between two such calls
 static struct late {
     struct late *next;
     char *text;
     int *node, nodes, *need, needs; // pairs: number and save
+    int nr; // for staff
     int tries;
     time_t since, due;
     char why[40];
 } *late;
+static pthread_mutex_t late_mutex = PTHREAD_MUTEX_INITIALIZER; // the database thread changes the list with it, the game reads with it
 
 static int pairs(const char *text, char kind, int **to) {
     const char *p;
@@ -1125,48 +1152,54 @@ static int pairs(const char *text, char kind, int **to) {
     return n;
 }
 
-// does it build on one that waits before end?
-static int builds_on_late(const int *need, int needs, const struct late *end) {
+// the one it builds on that waits before end, or NULL
+static const struct late *builds_on_late(const int *need, int needs, const struct late *end) {
     const struct late *l;
     int n, m;
 
     for (l = late; l && l != end; l = l->next)
         for (n = 0; n < needs; n++)
             for (m = 0; m < l->nodes; m++)
-                if (l->node[2 * m] == need[2 * n] && l->node[2 * m + 1] == need[2 * n + 1]) return 1;
-    return 0;
+                if (l->node[2 * m] == need[2 * n] && l->node[2 * m + 1] == need[2 * n + 1]) return l;
+    return NULL;
 }
 
-int db_late(void) { return late != NULL; }
+int db_any_late(void) { return late != NULL; }
 
 int db_late_stash(int sID) {
     const struct late *l;
-    const char *p, *q;
+    const char *p;
 
     for (l = late; l; l = l->next)
-        for (p = l->text; *p; p += strlen(p) + 1) {
-            if (!strncmp(p + 1, "update depot set ", 17) && (q = strstr(p, " where ID=")) && atoi(q + 10) == sID) return 1;
-            if (*p != BATCH_GUARD || !strstr(p, " from depot ") || !(q = strstr(p, " in ("))) continue;
-            for (q += 4; *q == '(' || *q == ','; q += strcspn(q + 1, ",)") + 1)
-                if (atoi(q + 1) == sID) return 1;
-        }
+        for (p = l->text; *p; p += strlen(p) + 1)
+            if (*p == BATCH_STASH && atoi(p + 1) == sID) return 1;
     return 0;
 }
 
-static void tell_late(const struct late *l, const char *what) {
-    char ids[200] = "";
+// the characters in it
+static const char *late_ids(const struct late *l) {
+    static __thread char ids[200];
     const char *p;
-    int len = 0, waiting = 0;
-    const struct late *w;
+    int len = 0;
 
+    strcpy(ids, "-");
     for (p = l->text; *p; p += strlen(p) + 1)
         if (*p == BATCH_CHAR && len < (int)sizeof(ids) - 12) len += sprintf(ids + len, "%s%s", len ? "," : "", p + 1);
-    for (w = late; w; w = w->next) waiting++;
-    elog("SAVE %s: %s, characters %s, %d tries in %d s, %d saves wait", what, l->why, len ? ids : "-", l->tries, (int)(time(NULL) - l->since), waiting);
-    tel("savelate", "what=%s why=%s ids=%s tries=%d secs=%d waiting=%d", what, l->why, len ? ids : "-", l->tries, (int)(time(NULL) - l->since), waiting);
+    return ids;
 }
 
-static void keep_late(char *text, int tries) {
+static void tell_late(const struct late *l, const char *what) {
+    const char *ids = late_ids(l);
+    int waiting = 0;
+    const struct late *w;
+
+    for (w = late; w; w = w->next) waiting++;
+    elog("SAVE %s: number %d, %s, characters %s, %d tries in %d s, %d saves wait", what, l->nr, l->why, ids, l->tries, (int)(time(NULL) - l->since), waiting);
+    tel("savelate", "what=%s why=%s ids=%s tries=%d secs=%d waiting=%d", what, l->why, ids, l->tries, (int)(time(NULL) - l->since), waiting);
+}
+
+static void keep_late(char *text, int tries, time_t since) {
+    static int nr;
     struct late *l = xcalloc(sizeof(*l), IM_DATABASE), **end;
 
     if (!l) {
@@ -1176,35 +1209,46 @@ static void keep_late(char *text, int tries) {
     l->text = text;
     l->nodes = pairs(text, BATCH_NODE, &l->node);
     l->needs = pairs(text, BATCH_NEEDS, &l->need);
+    l->nr = ++nr;
     l->tries = tries;
-    l->since = l->due = time(NULL);
+    l->since = since;
+    l->due = time(NULL);
     if (tries) {
         l->due++;
         strcpy(l->why, refused_why);
     } else strcpy(l->why, "earlier");
+    pthread_mutex_lock(&late_mutex);
     for (end = &late; *end; end = &(*end)->next);
     *end = l;
+    pthread_mutex_unlock(&late_mutex);
     exchange_late(l->node, l->nodes, 1);
     if (tries) tell_late(l, "FAILED");
 }
 
-static void run_batch(char *text);
+static void run_batch(char *text, time_t since);
 
-// 1: it is over, written or refused. 0: try again later
-static int try_batch(const char *text) {
+static void gifts_done(const char *text, int ok) {
     const char *p;
-    char *then;
-    int ret, len = 0;
-
-    strcpy(refused_why, "other");
-    ret = builds_on_refused(text) ? TRX_REFUSED : transact(text);
-    market_trx_end(ret == TRX_OK);
-    if (ret == TRX_FAILED) return 0;
 
     for (p = text; *p; p += strlen(p) + 1)
-        if (*p == BATCH_GIFT) armory_gift_done(p + 1, ret == TRX_OK);
-    if (ret == TRX_OK) return 1; // of what is refused nothing happened: they go back to before they offered, paid or picked up
+        if (*p == BATCH_GIFT) armory_gift_done(p + 1, ok);
+}
 
+static void nodes_written(const char *text) {
+    const char *p;
+    int node, save;
+
+    for (p = text; *p; p += strlen(p) + 1)
+        if (*p == BATCH_NODE && sscanf(p + 1, "%d %d", &node, &save) == 2) exchange_written(node, save);
+}
+
+// nothing of it is written, now or later
+static void refuse(const char *text) {
+    const char *p;
+    char *then;
+    int len = 0;
+
+    gifts_done(text, 0);
     for (p = text; *p && *p != BATCH_NODE; p += strlen(p) + 1);
     if (*p) tel_refused(text);
     remember_refused(text);
@@ -1212,32 +1256,48 @@ static int try_batch(const char *text) {
     // what has to be done instead, in a transaction too: it may fail like any other
     for (p = text; *p; p += strlen(p) + 1)
         if (*p == BATCH_REFUSED) len += strlen(p) + 1;
-    if (!len) return 1;
-    if (!(then = xmalloc(len + 1, IM_QUERY))) return 1;
+    if (!len) return;
+    for (p = text; *p; p += strlen(p) + 1)
+        if (*p == BATCH_STASH) len += strlen(p) + 1;
+    if (!(then = xmalloc(len + 1, IM_QUERY))) return;
     for (len = 0, p = text; *p; p += strlen(p) + 1) {
-        if (*p != BATCH_REFUSED) continue;
+        if (*p != BATCH_REFUSED && *p != BATCH_STASH) continue;
         strcpy(then + len, p);
-        then[len] = BATCH_QUERY;
+        if (*p == BATCH_REFUSED) then[len] = BATCH_QUERY;
         len += strlen(p) + 1;
     }
     then[len] = 0;
-    run_batch(then);
+    run_batch(then, time(NULL));
+}
+
+// 1: it is over, written or refused. 0: try again later
+static int try_batch(const char *text) {
+    int ret;
+
+    strcpy(refused_why, "other");
+    ret = builds_on_refused(text) ? TRX_REFUSED : transact(text);
+    market_trx_end(ret == TRX_OK); // of what is refused nothing happened: they go back to before they offered, paid or picked up
+    if (ret == TRX_FAILED) return 0;
+    if (ret == TRX_OK) {
+        gifts_done(text, 1);
+        nodes_written(text);
+    } else refuse(text);
     return 1;
 }
 
 // called from the database thread. The text is its own from now on
-static void run_batch(char *text) {
+static void run_batch(char *text, time_t since) {
     unsigned long long start = timel(), diff;
     int *need = NULL, needs, waits = 0;
 
     if (late) { // also if it will be refused: its rows must not be free while an older save of them waits
         needs = pairs(text, BATCH_NEEDS, &need);
-        waits = builds_on_late(need, needs, NULL);
+        waits = builds_on_late(need, needs, NULL) != NULL;
         if (need) xfree(need);
     }
-    if (waits) keep_late(text, 0);
+    if (waits) keep_late(text, 0, since);
     else if (try_batch(text)) xfree(text);
-    else keep_late(text, 1);
+    else keep_late(text, 1, since);
 
     diff = timel() - start;
     query_time += diff;
@@ -1247,6 +1307,43 @@ static void run_batch(char *text) {
         query_long_time += diff;
         if (diff > query_long_max) query_long_max = diff;
     }
+}
+
+// It is out of the list already
+static void free_late(struct late *l) {
+    exchange_late(l->node, l->nodes, 0);
+    xfree(l->text);
+    if (l->node) xfree(l->node);
+    if (l->need) xfree(l->need);
+    xfree(l);
+}
+
+// Gives up save nr of the list, as if the database had refused it
+static void db_late(int cnID, int nr) {
+    const struct late *first;
+    struct late **at, *l;
+
+    for (at = &late; (l = *at) && l->nr != nr; at = &l->next);
+    if (!l) {
+        tell_chat(0, cnID, 1, "No save with number %d waits in area %d.", nr, areaID);
+        return;
+    }
+    if ((first = builds_on_late(l->need, l->needs, l))) {
+        tell_chat(0, cnID, 1, "Number %d waits behind number %d. Give up that one first.", nr, first->nr);
+        return;
+    }
+    if (!l->nodes) {
+        tell_chat(0, cnID, 1, "Number %d only frees the rows of somebody who was sent out. He can't come back without it.", nr);
+        return;
+    }
+    pthread_mutex_lock(&late_mutex);
+    *at = l->next;
+    pthread_mutex_unlock(&late_mutex);
+    tell_late(l, "GIVENUP");
+    strcpy(refused_why, "givenup");
+    refuse(l->text);
+    tell_chat(0, cnID, 1, "Number %d is given up. Characters %s go back to their last save, and so does whoever shared something with them since.", nr, late_ids(l));
+    free_late(l);
 }
 
 static void retry_late(void) {
@@ -1261,20 +1358,20 @@ static void retry_late(void) {
         }
         l->tries++;
         if (!try_batch(l->text)) {
+            pthread_mutex_lock(&late_mutex);
             strcpy(l->why, refused_why);
+            pthread_mutex_unlock(&late_mutex);
             l->due = now + min(LATE_PAUSE, 1 << min(l->tries, 10));
             at = &l->next;
             continue;
         }
+        pthread_mutex_lock(&late_mutex);
         *at = l->next;
+        pthread_mutex_unlock(&late_mutex);
         if (l->tries > 1) tell_late(l, "OVER");
         for (w = late; w; w = w->next) // the others with the same trouble needn't wait any longer
             if (!strcmp(w->why, l->why)) w->due = 0;
-        exchange_late(l->node, l->nodes, 0);
-        xfree(l->text);
-        if (l->node) xfree(l->node);
-        if (l->need) xfree(l->need);
-        xfree(l);
+        free_late(l);
     }
     if (late && now >= told + 10) {
         told = now;
@@ -1672,8 +1769,10 @@ struct query {
     struct query *next;
 
     int nr;
+    time_t since;
 };
 
+static time_t busy_since; // the job the database thread is busy with is that old, 0: none. With data_mutex
 static int running_query_nr = 1;
 int used_queries = 0;
 
@@ -1716,6 +1815,7 @@ static int queue_query(int type, char *opt1, char *opt2, int nolock, int own) {
     q->next = NULL;
 
     q->nr = running_query_nr++;
+    q->since = time(NULL);
     used_queries++;
 
     if (!nolock) pthread_mutex_unlock(&data_mutex);
@@ -1725,6 +1825,78 @@ static int queue_query(int type, char *opt1, char *opt2, int nolock, int own) {
 
 static int add_query(int type, char *opt1, char *opt2, int nolock) { return queue_query(type, opt1, opt2, nolock, 0); }
 static int add_batch(char *text) { return queue_query(DT_SAVE, text, NULL, 0, 1); }
+
+// Since when has the oldest job been waiting for the database that isn't done, 0:
+// none? Also if its thread hangs in a query. Not only saves: while there is
+// anything in the queue nobody is saved (backup_players()), so there may be none.
+// cnt: how many there are, without the list of late saves. Game thread, as all of these
+static time_t oldest_job(int *cnt, char *why, int size) {
+    const struct query *q;
+    const struct late *l;
+    time_t since;
+
+    *cnt = 0;
+    pthread_mutex_lock(&data_mutex);
+    since = busy_since;
+    if (since) ++*cnt;
+    for (q = wquery; q; q = q->next) {
+        if (!since) since = q->since;
+        ++*cnt;
+    }
+    pthread_mutex_unlock(&data_mutex);
+    snprintf(why, size, "no answer");
+
+    pthread_mutex_lock(&late_mutex);
+    for (l = late; l; l = l->next) {
+        if (since && since <= l->since) continue;
+        since = l->since;
+        snprintf(why, size, "%s", l->why);
+    }
+    pthread_mutex_unlock(&late_mutex);
+    return since;
+}
+
+// The log alone is easily missed, and there is more to lose every minute
+int late_alarm(void) {
+    static time_t last;
+    time_t now = time(NULL), since;
+    char buf[200], why[40];
+    int cnt;
+
+    if (!(since = oldest_job(&cnt, why, sizeof(why))) || now < since + LATE_ALARM || now < last + LATE_ALARM) return 0;
+    last = now;
+    elog("SAVE ALARM: the database has been behind for %d minutes (%s), and saves wait. Repair it, and do NOT restart this area: they are only in its memory. /latesaves in the game lists them (docs/saves.md)", (int)(now - since) / 60, why);
+    tel("savelate", "what=ALARM why=%s ids=- tries=0 secs=%d waiting=%d", strcmp(why, "no answer") ? why : "noanswer", (int)(now - since), cnt);
+    snprintf(buf, sizeof(buf), "0000000000\260c03Area %d, mirror %d: the database has been behind for %d minutes (%s), and saves wait. Use /latesaves there. Don't restart the area.", areaID, areaM, (int)(now - since) / 60, why);
+    server_chat(31, buf);
+    return 1;
+}
+
+void late_command(int cn, int giveup) {
+    const struct late *first, *l;
+    time_t now = time(NULL), since;
+    char why[40], id[16], nr[16];
+    int cnt = 0, queued;
+
+    since = oldest_job(&queued, why, sizeof(why));
+    if (giveup) {
+        snprintf(id, sizeof(id), "%d", ch[cn].ID);
+        snprintf(nr, sizeof(nr), "%d", giveup);
+        add_query(DT_LATE, id, nr, 0);
+        if (since && !strcmp(why, "no answer") && now > since + 5) log_char(cn, LOG_SYSTEM, 0, "The database doesn't answer. Number %d is given up as soon as it does, if it still waits then.", giveup);
+        return;
+    }
+
+    pthread_mutex_lock(&late_mutex);
+    for (l = late; l; l = l->next) {
+        if (cnt++ >= 20) continue;
+        if ((first = builds_on_late(l->need, l->needs, l))) log_char(cn, LOG_SYSTEM, 0, "Number %d: waits behind number %d, characters %s", l->nr, first->nr, late_ids(l));
+        else log_char(cn, LOG_SYSTEM, 0, "Number %d: %s, characters %s, %d seconds, %d tries", l->nr, l->why, l->nodes ? late_ids(l) : "- (only frees rows)", (int)(now - l->since), l->tries);
+    }
+    pthread_mutex_unlock(&late_mutex);
+    log_char(cn, LOG_SYSTEM, 0, "%d saves of area %d wait.%s", cnt, areaID, cnt ? " /latesaves giveup <number> gives one up: everybody in it goes back to his last save." : "");
+    if (queued) log_char(cn, LOG_SYSTEM, 0, "The database has %d more things to do, the oldest for %d seconds.%s", queued, (int)(now - since), now >= since + 60 ? " Until then nobody is saved." : "");
+}
 
 static int remove_top_query(void) {
     struct query *q;
@@ -1775,6 +1947,7 @@ static void spec_log(unsigned char *src) {
 
 static void db_thread_sub(void) {
     int type;
+    time_t since;
     char *opt1, *opt2;
 
     // get lock
@@ -1785,6 +1958,8 @@ static void db_thread_sub(void) {
         type = wquery->type;
         opt1 = wquery->opt1;
         opt2 = wquery->opt2;
+        since = wquery->since;
+        busy_since = since;
 
         // free query
         remove_top_query();
@@ -1805,7 +1980,7 @@ static void db_thread_sub(void) {
             }
             break;
         case DT_SAVE:
-            run_batch(opt1);
+            run_batch(opt1, since);
             opt1 = NULL;
             break;
         case DT_LOAD:
@@ -1898,7 +2073,14 @@ static void db_thread_sub(void) {
         case DT_STASH:
             stash_db(opt1, opt2);
             break;
+        case DT_LATE:
+            db_late(atoi(opt1), atoi(opt2));
+            break;
         }
+
+        pthread_mutex_lock(&data_mutex);
+        busy_since = 0;
+        pthread_mutex_unlock(&data_mutex);
 
         // free the strings
         if (opt1) xfree(opt1);

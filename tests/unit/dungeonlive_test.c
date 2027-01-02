@@ -680,7 +680,7 @@ static void rewards(void) {
     CHECK(d != NULL, "opens");
     if (!d) return;
     mil = set_data(a, DRD_MILITARY_PPD, sizeof(struct military_ppd));
-    pot = dun_boss_exp(pot_of(d, 30), 100);
+    pot = dun_boss_exp(pot_of(d, a), 100);
 
     // all monsters near the entrance come out of the layout, sleep and come back
     k = to_go(d) / 2;
@@ -702,7 +702,7 @@ static void rewards(void) {
     CHECK(d->state == 1 && d->m[0].credited && d->m[0].is_first && percent_of(d, d->m) == 100, "boss, at %d percent", percent_of(d, d->m));
     CHECK(shrines(a)->continuity == 31, "next level: %d", shrines(a)->continuity);
     n = ch[a].exp - exp;
-    CHECK(n >= dun_first_exp(30, 30) + pot && n < dun_first_exp(30, 30) + pot + 300, "first time: %d exp, not %d", n, dun_first_exp(30, 30) + pot);
+    CHECK(n >= dun_first_exp(30, 30, 0) + pot && n < dun_first_exp(30, 30, 0) + pot + 300, "first time: %d exp, not %d", n, dun_first_exp(30, 30, 0) + pot);
     CHECK(mil->military_pts - pts == dun_first_military(30, 30), "%d points", mil->military_pts - pts);
 
     // the shrine, once
@@ -713,7 +713,7 @@ static void rewards(void) {
     touch(d, a, DUNM_MILITARY);
     touch(d, a, DUNM_MILITARY);
     n = mil->military_pts - pts;
-    CHECK(n >= dun_shrine_military(30, 30) / 100 && n <= dun_shrine_military(30, 30) / 100 + 1, "shrine of the army: %d", n);
+    CHECK(n >= dun_shrine_military(30, 30, 1) / 100 && n <= dun_shrine_military(30, 30, 1) / 100 + 1, "shrine of the army: %d", n);
     CHECK(!waits_for(d, d->m, 0), "taken");
 
     // the body of a player in there goes to the grave keeper
@@ -743,7 +743,7 @@ static void rewards(void) {
     exp = ch[a].exp;
     slay_boss(d, a);
     n = ch[a].exp - exp;
-    k = dun_boss_exp(pot_of(d, 30), 100);
+    k = dun_boss_exp(pot_of(d, a), 100);
     CHECK(!d->m[0].is_first && n >= k && n < k + 300, "the second time the boss pays %d, not %d", n, k);
     CHECK(shrines(a)->continuity == 31, "31 stays");
     empty(a);
@@ -857,7 +857,7 @@ static void elites(void) {
         nth++;
         kill_char(cn, a);
         tick(1);
-        k = dun_elite_exp(pot_of(d, 40), nth);
+        k = dun_elite_exp(pot_of(d, a), nth);
         CHECK(ch[a].exp - exp >= k && ch[a].exp - exp < k + 300, "elite %d pays %d, not %d", nth, ch[a].exp - exp, k);
         nears += near;
         CHECK((ch[b].exp - other > 300) == near && d->slain == own + DUN_ELITE_WEIGHT, "Paul, %s, has %d, and %d slain", near ? "near" : "not near", ch[b].exp - other, d->slain - own);
@@ -929,7 +929,7 @@ static void elites_shared(void) {
         for (n = 0; n < 3; n++) was[n] = ch[p[n]].exp;
         was[3] = ch[other].exp;
         kill_char(cn, p[0]);
-        x = dun_elite_exp(pot_of(d, level), 1);
+        x = dun_elite_exp(pot_of(d, p[0]), 1);
         CHECK(ch[p[0]].exp - was[0] >= x && ch[p[1]].exp - was[1] >= x, "level %d: %d and %d, not %d", level, ch[p[0]].exp - was[0], ch[p[1]].exp - was[1], x);
         CHECK(ch[p[2]].exp == was[2] && !d->m[2].elites, "who waits at the entrance has %d", ch[p[2]].exp - was[2]);
         CHECK(ch[other].exp - was[3] < x / 2 && d->m[0].elites == 1 && d->m[1].elites == 1, "who is no member has %d", ch[other].exp - was[3]);
@@ -1130,7 +1130,7 @@ static void small_part(void) {
     slay(d, p[0], dun_need(d->l.units) / 4);
     mine = percent_of(d, m);
     CHECK(mine >= DUN_FIRST_SHARE && m->is_first && dun_is_paid(paid(p[2]), 50) && m->first_paid == mine, "now it counts, at %d percent", mine);
-    CHECK(ch[p[2]].exp - exp >= (long long)dun_first_exp(50, 50) * mine / 100 && carries(p[2], NULL), "and is paid: %d", ch[p[2]].exp - exp);
+    CHECK(ch[p[2]].exp - exp >= (long long)dun_first_exp(50, 50, 0) * mine / 100 && carries(p[2], NULL), "and is paid: %d", ch[p[2]].exp - exp);
     m = member_of(d, ch[p[1]].ID);
     CHECK(percent_of(d, m) < DUN_FIRST_SHARE && !m->is_first && !dun_is_paid(paid(p[1]), 50), "%d percent are not enough", percent_of(d, m));
     close_dungeon(d, "test");
@@ -1147,10 +1147,11 @@ static void small_part(void) {
     for (n = 0; n < 3; n++) gone(p[n]);
 }
 
-// Somebody in a group earns about what somebody alone does.
+// Somebody in a group earns as much more than somebody alone as a party does in the pentagrams.
 static void fair_groups(void) {
     static const int level[] = {20, 50, 75, 99, 118};
-    int p[PARTY_MAX], size, n, k, was[PARTY_MAX], got, alone = 0;
+    int p[PARTY_MAX], size, n, k, was[PARTY_MAX], got, points = 0, alone = 0, fair;
+    struct military_ppd *army;
     struct dungeon *d;
 
     where = "pay in groups";
@@ -1160,6 +1161,8 @@ static void fair_groups(void) {
                 p[n] = player_new("Share", level[k]);
                 shrines(p[n])->continuity = level[k];
                 dun_set_paid(paid(p[n]), level[k]); // not the first time
+                army = set_data(p[n], DRD_MILITARY_PPD, sizeof(struct military_ppd));
+                army->military_pts = points = (level[k] - 5) * (level[k] - 5) / 25 * (level[k] - 5) / 5; // the rank that goes with the level
                 check_first_kill(p[n], dun_class(level[k]));
                 was[n] = ch[p[n]].exp;
             }
@@ -1180,10 +1183,11 @@ static void fair_groups(void) {
                 got = ch[p[n]].exp - was[n];
                 if (size == 1) {
                     alone = got;
-                    CHECK(got >= dun_run_exp(level[k], level[k]) * 95 / 100, "alone at %d: %d of %d", level[k], got, dun_run_exp(level[k], level[k]));
+                    CHECK(got >= dun_run_exp(level[k], level[k], points, 1) * 95 / 100, "alone at %d: %d of %d", level[k], got, dun_run_exp(level[k], level[k], points, 1));
                 }
                 if (d->m[n].elites < DUN_ELITES_FULL) continue; // he stood behind a wall, where kill exp is not shared either
-                CHECK(got >= alone * 90 / 100 && got <= alone * 110 / 100, "level %d, member %d of %d: %d, alone %d", level[k], n + 1, size, got, alone);
+                fair = (long long)alone * dun_run_exp(level[k], level[k], points, size) / dun_run_exp(level[k], level[k], points, 1); // as much more as his party has in the pentagrams
+                CHECK(got >= fair * 90 / 100 && got <= fair * 110 / 100, "level %d, member %d of %d: %d, not %d, alone %d", level[k], n + 1, size, got, fair, alone);
                 if (n == size - 1) printf("pay: level %d, group of %d: %d percent of one alone\n", level[k], size, got * 100 / alone);
             }
             mates = 0;

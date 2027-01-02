@@ -77,7 +77,7 @@ CREATE TABLE graves (
   item blob NOT NULL,
   area int(11) NOT NULL default 0,
   mirror int(11) NOT NULL default 0,
-  keep int(11) NOT NULL default 0,
+  keep bigint(20) unsigned NOT NULL default 0,
   PRIMARY KEY (ID),
   KEY cID (cID),
   KEY place (area,mirror,keep)

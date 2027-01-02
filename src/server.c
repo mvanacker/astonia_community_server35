@@ -450,6 +450,7 @@ int main(int argc, char *args[]) {
         armory_tick(); // Astonia 4: clan armories
         stash_tick(); // Astonia 4: depots and banks of accounts
         market_tick(); // Astonia 4: the market
+        if (ticker % TICKS == 0) late_alarm(); // Astonia 4: saves that wait for the database
         trade_tick(); // Astonia 4: trades between players, after all that may end or change one
         // logins first (an area change is a login): take in new connections
         // and a character the database thread loaded since the last tick,

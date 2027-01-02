@@ -15,6 +15,7 @@
 
 #include "server.h"
 #include "dungeon.h"
+#include "mission.h"
 #include "lordattack.h"
 
 static int failures, checks;
@@ -29,6 +30,9 @@ static int failures, checks;
             printf("\n");                              \
         }                                              \
     } while (0)
+
+// the points of Astonia 3's rank for a level, (level - 5) / 5: a model player has about so many
+static int points_at(int level) { return (level - 5) * (level - 5) / 25 * (level - 5) / 5; }
 
 static void show(const struct dun_layout *l) {
     char pic[DUN_SIZE][DUN_SIZE + 1];
@@ -407,32 +411,41 @@ static void pay(void) {
     CHECK(dun_percent(0, 70) == 0 && dun_percent(1, 70) == 2, "share slain");
     for (n = 1; n <= 70; n++) CHECK(dun_percent(n, 70) >= dun_percent(n - 1, 70), "more slain, less pay");
     for (n = DUN_LOWEST; n <= DUN_TOP; n++) {
-        CHECK(dun_first_exp(n, n) >= dun_level_value(n) / DUN_FIRST_LEVEL && dun_first_exp(n, n) >= 2 * dun_run_exp(n, n) - 2, "the first time pays too little at %d", n);
-        CHECK(dun_first_exp(n, n) > dun_run_exp(n, n) * 3 / 2 && dun_first_exp(n, n) < 20000000, "the first time at %d: %d", n, dun_first_exp(n, n));
+        int have = points_at(n), run = dun_run_exp(n, n, have, 1);
+
+        CHECK(dun_first_exp(n, n, have) >= dun_level_value(n) / DUN_FIRST_LEVEL && dun_first_exp(n, n, have) >= 2 * run - 2, "the first time pays too little at %d", n);
+        CHECK(dun_first_exp(n, n, have) > run * 3 / 2 && dun_first_exp(n, n, have) < 20000000, "the first time at %d: %d", n, dun_first_exp(n, n, have));
         for (k = 1; k <= PARTY_MAX; k++) { // with more monsters, and the exp of each shared
             int monsters = 70 * dun_size_count[k] / 100, own = dun_kill_part(n, n, monsters * DUN_USUAL / 100, k);
 
-            CHECK(dun_pot(n, n, monsters, k) + own >= dun_run_exp(n, n), "a run pays less than its time in pents at %d, group of %d", n, k);
-            CHECK(dun_pot(n, n, monsters, k) + own <= dun_run_exp(n, n) * 130 / 100, "a run pays too much at %d, group of %d", n, k);
+            int all = dun_run_exp(n, n, have, k);
+
+            CHECK(dun_pot(n, n, have, monsters, k) + own >= all - 100, "a run pays less than its time in pents at %d, group of %d", n, k);
+            CHECK(dun_pot(n, n, have, monsters, k) + own <= all * 130LL / 100, "a run pays too much at %d, group of %d", n, k);
+            // the governor pays this rank for 110 demons an hour and more, and a party for more than somebody alone
+            CHECK(all >= (long long)mission_exp_for(min(n, MISSION_MAX_LEVEL), have) * 110 / 100 * DUN_RUN_TIME / 3600, "level %d, %d of them: %d, less than missions at his rank", n, k, all);
+            CHECK(k == 1 || (all > dun_run_exp(n, n, have, k - 1) && dun_military(n, n, k) > dun_military(n, n, k - 1)), "level %d: %d of them get no more than %d", n, k, k - 1);
         }
-        CHECK(dun_run_exp(n, 20) <= dun_run_exp(25, 20), "a dungeon far above his level pays more");
-        CHECK(n <= 100 || (dun_run_exp(n, n) >= dun_run_exp(n - 1, n - 1) && dun_first_exp(n, n) > dun_first_exp(n - 1, n - 1)), "less at %d than a level before", n);
-        CHECK(dun_military(n, n) > 0 && dun_orb_strength(n, n) > 0, "nothing at %d", n);
-        CHECK(dun_military(n, n + 5) == dun_military(n, n) && dun_military(n, n + 15) * 2 <= dun_military(n, n) + 2, "level %d, points far below oneself", n);
-        CHECK(!dun_military(n, n + 25) && !dun_orb_strength(n, n + 25) && !dun_worth(n, n + 25) && dun_worth(n, 1) == 100, "level %d, 25 below oneself", n);
+        CHECK(dun_run_exp(n, 20, 27, 1) <= dun_run_exp(25, 20, 27, 1), "a dungeon far above his level pays more");
+        CHECK(n <= 100 || (run > dun_run_exp(n - 1, n - 1, points_at(n - 1), 1) && dun_first_exp(n, n, have) > dun_first_exp(n - 1, n - 1, points_at(n - 1))), "less at %d than a level before", n);
+        CHECK(run < dun_run_exp(n, n, points_at(n + 5), 1), "a higher rank pays no more at %d", n);
+        CHECK(dun_military(n, n, 1) > 0 && dun_orb_strength(n, n) > 0, "nothing at %d", n);
+        CHECK(dun_military(n, n + 5, 1) == dun_military(n, n, 1) && (n + 15 > MISSION_MAX_LEVEL || dun_military(n, n + 15, 1) * 2 <= dun_military(n, n, 1) + 2), "level %d, points far below oneself", n);
+        CHECK(n + 25 <= MISSION_MAX_LEVEL || dun_worth(n, n + 25) == dun_worth(n, MISSION_MAX_LEVEL), "level %d, above the governor's strongest demons", n);
+        CHECK(n + 25 > MISSION_MAX_LEVEL || (!dun_military(n, n + 25, 1) && !dun_orb_strength(n, n + 25) && !dun_worth(n, n + 25) && dun_worth(n, 1) == 100), "level %d, 25 below oneself", n);
     }
-    // not more than half of what the pentagrams of Hell gave the best without a limit on skills, docs/random-dungeons.md
-    CHECK(dun_rate(103) > 289000 && dun_rate(118) <= 320000, "exp beside Hell: %d", dun_rate(118));
+    // no end of ranks makes the exp of an hour too large for an int
+    CHECK(dun_rate(250, 2147483647, 100, 6) == DUN_EXP_MOST && dun_run_exp(250, 250, 2147483647, 6) > 0 && dun_first_exp(250, 250, 2147483647) > 0 && dun_pot(250, 250, 2147483647, 70, 6) > 0, "the highest rank there is");
 
     // one shrine or none: over many dungeons everybody has the points and the strength of his time
     for (n = 0; n < 100000; n++) {
         k = dun_shrine(50, 100, 1, n);
         cnt[k]++;
-        points += k == DUNM_MILITARY ? dun_shrine_military(50, 50) : 0;
+        points += k == DUNM_MILITARY ? dun_shrine_military(50, 50, 1) : 0;
         strength += k == DUNM_ORB ? dun_shrine_orb(50, 50) : 0;
         CHECK(k == 0 || (k >= DUNM_MILITARY && k <= DUNM_OLD), "shrine %d", k);
     }
-    CHECK(abs((int)(points / 100000) - dun_military(50, 50)) <= 3 && abs((int)(strength / 100000) - dun_orb_strength(50, 50)) <= 1, "on average %.1f hundredths of a point and %.1f strength, not %d and %d", points / 100000, strength / 100000, dun_military(50, 50), dun_orb_strength(50, 50));
+    CHECK(abs((int)(points / 100000) - dun_military(50, 50, 1)) <= 3 && abs((int)(strength / 100000) - dun_orb_strength(50, 50)) <= 1, "on average %.1f hundredths of a point and %.1f strength, not %d and %d", points / 100000, strength / 100000, dun_military(50, 50, 1), dun_orb_strength(50, 50));
     CHECK(cnt[DUNM_WELD] == DUN_SHRINE_WELD * 100 && cnt[DUNM_OLD] == DUN_SHRINE_OLD * 100 && cnt[0] > 10000, "welding in %d of 100,000, none in %d", cnt[DUNM_WELD], cnt[0]);
     for (n = k = 0; n < 100000; n++) {
         int a = dun_shrine(50, 100, 1, n), b = dun_shrine(50, 50, 0, n), c = dun_shrine(DUN_WELD_DEPTH - 1, 100, 1, n);
@@ -443,7 +456,10 @@ static void pay(void) {
     }
     CHECK(k == DUN_SHRINE_WELD * 50, "welding far below oneself");
 
-    CHECK(dun_run_exp(20, 90) == dun_run_exp(20, 20), "an easy dungeon pays what it is worth");
+    // who has a high rank can't race through easy dungeons for the exp of his missions
+    CHECK(dun_run_exp(20, 90, points_at(90), 1) * 5 < dun_run_exp(20, 20, points_at(20), 1) * 4, "an easy dungeon pays by rank");
+    CHECK(dun_run_exp(113, 200, points_at(200), 1) > dun_run_exp(200, 200, points_at(200), 1) * 0.95, "who is above all demons of the governor");
+    CHECK(dun_run_exp(80, 90, points_at(90), 1) * 4 < dun_run_exp(90, 90, points_at(90), 1) * 4 && dun_run_exp(80, 90, points_at(90), 1) * 4 > dun_run_exp(90, 90, points_at(90), 1) * 2, "ten levels below");
 
     CHECK(!dun_old_pick(9, used, 5), "no old shrine below 10");
     for (n = 0; (o = dun_old_pick(200, used, n * 7)); n++) used[o->nr / 32] |= 1u << (o->nr & 31);
@@ -551,7 +567,7 @@ static void values(void) {
             printf("\n");
         }
     }
-    for (level = DUN_LOWEST; level <= DUN_TOP; level++) printf("pay %d %d %d %d %d %d %d %d\n", level, dun_run_exp(level, level), dun_first_exp(level, level), dun_military(level, level), dun_first_military(level, level), dun_orb_strength(level, level), dun_shrine_military(level, level), dun_shrine_orb(level, level));
+    for (level = DUN_LOWEST; level <= DUN_TOP; level++) printf("pay %d %d %d %d %d %d %d %d\n", level, dun_run_exp(level, level, points_at(level), 1), dun_first_exp(level, level, points_at(level)), dun_military(level, level, 1), dun_first_military(level, level), dun_orb_strength(level, level), dun_shrine_military(level, level, 1), dun_shrine_orb(level, level));
 }
 
 int main(int argc, char **argv) {

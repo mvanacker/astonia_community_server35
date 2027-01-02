@@ -434,7 +434,7 @@ echo "PASS what a demon lord leaves"
 
 # 3,000 layouts of random dungeons and the numbers of their rewards
 $CC -m32 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers -Wshadow -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc \
-    -o "$out/dungeon_test" tests/unit/dungeon_test.c src/dungeongen.c src/dungeoncave.c src/dungeonrule.c src/nolimit.c
+    -o "$out/dungeon_test" tests/unit/dungeon_test.c src/dungeongen.c src/dungeoncave.c src/dungeonrule.c src/mission.c src/nolimit.c
 if ! "$out/dungeon_test"; then
     echo "FAIL random dungeons: layouts or rewards"
     exit 1

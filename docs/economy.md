@@ -108,21 +108,21 @@ Dying costs `8 x min(level, 70) x min(level, 60)` exp, nothing below level 10 (`
 
 ### In playing time
 
-The aim is 15 minutes to 2 hours from the middle levels on. The formula was chosen with the exp per hour of 3.5's pentagrams. Dense pents (docs/pentagram_quest.md) pay 2 to 4 times as much, so there a death costs less time. Decided on 2026-12-31, with these numbers known: it stays that way, the factor is 8. Since then missions pay by rank (docs/missions.md), which makes a death at 50 and above two to six times cheaper in time again: 7 to 12 minutes, below the aim. That is open. Normal player, typical gear, normal rank, alone, missions included, from `python tools/builds/exprate.py show`:
+The aim is 15 minutes to 2 hours from the middle levels on. The formula was chosen with the exp per hour of 3.5's pentagrams. Dense pents (docs/pentagram_quest.md) pay 2 to 4 times as much, so there a death costs less time. Decided on 2026-12-31, with these numbers known: it stays that way, the factor is 8. Since then missions pay by rank (docs/missions.md), which makes a death at 50 and above two to six times cheaper in time again: 6 to 13 minutes, below the aim. That is open. Normal player, typical gear, normal rank, alone, missions included, from `python tools/builds/exprate.py show`:
 
 | Level | Loss | 3.5's pentagrams | Dense pents: exp/h | Dense pents |
 |---|---|---|---|---|
-| 10 | 800 | 9 min | 16,800 | 3 min |
-| 20 | 3,200 | | 30,100 | 6 min |
-| 25 | 5,000 | 21 min | 41,900 | 7 min |
-| 30 | 7,200 | | 46,100 | 9 min |
-| 40 | 12,800 | | 68,700 | 11 min |
-| 50 | 20,000 | 47 min | 105,900 | 11 min |
-| 60 | 28,800 | | 143,700 | 12 min |
-| 70 | 33,600 | 1 h | 201,500 | 10 min |
-| 75 | 33,600 | 1.1 h | 233,500 | 9 min |
-| 80 | 33,600 | 1.3 h | 265,500 | 8 min |
-| 90 | 33,600 | 1.5 h | 289,800 | 7 min |
-| 100 | 33,600 | 8.2 h | 258,000 | 8 min |
+| 10 | 800 | 9 min | 17,200 | 3 min |
+| 20 | 3,200 | | 28,800 | 7 min |
+| 25 | 5,000 | 21 min | 39,400 | 8 min |
+| 30 | 7,200 | | 45,000 | 10 min |
+| 40 | 12,800 | | 65,000 | 12 min |
+| 50 | 20,000 | 47 min | 102,100 | 12 min |
+| 60 | 28,800 | | 133,700 | 13 min |
+| 70 | 33,600 | 1 h | 186,100 | 11 min |
+| 75 | 33,600 | 1.1 h | 217,600 | 9 min |
+| 80 | 33,600 | 1.3 h | 249,100 | 8 min |
+| 90 | 33,600 | 1.5 h | 273,000 | 7 min |
+| 100 | 33,600 | 8.2 h | 336,400 | 6 min |
 
 All of this is a model; the telemetry decides. Each death logs a `deathloss` line with the level, the loss and the minutes by this table, and the `levelup` lines give the real exp per hour by level.

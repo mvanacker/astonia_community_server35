@@ -2079,14 +2079,9 @@ def party_missions():
     a.say("/accept")
     check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party again")
 
-    # Who is more than 5 levels above a demon gets no exp for it (demonkind_exp()), so he takes no part in its missions either. Fighttest came with
-    # the exp of parties()' Warcry 40, and his first kill would make him level 19 again
-    a.say("/setskill Fighttest Warcry 1")
-    until(lambda: False, 0.3)
-    for c in (a, b):
-        c.say("/setlevel 12")
-    levels = lambda: {m["level"] for m in (a.party() or {}).values()}
-    check(until(lambda: levels() == {12}, 10), "both are level 12 (%r)" % levels())
+    # far above the demons: no exp for him any more, but a mission counts whatever the level
+    a.say("/setlevel 35")
+    check(until(lambda: (a.party() or {}).get("Fighttest", {}).get("level") == 35, 10), "Fighttest is level 35 (%r)" % a.party())
 
     for c in (a, b):  # or demons of other pentagrams come running, and count as well
         c.say("/invisible")
@@ -2147,7 +2142,6 @@ def party_missions():
         check(kills() == ((0, 0) if nr == 1 else (1, 1)), "%s (kills of Fighttest, Healtest: %r)" % ("the first is a part of a demon for each" if nr == 1 else "with the second it is one for each", kills()))
     until(lambda: False, 0.5)
     check(not counted(a, 6) and not counted(b, 6), "and no more")
-    check(max(levels()) <= level + 5, "nobody is too strong for the demons (%r)" % levels())
 
     quiet(a, "off")
     for c in (a, b):
@@ -2757,6 +2751,24 @@ def dialogues_elsewhere():
     if check(page and page["kind"] == "page" and page["quests"] and page["quests"][0]["need"] == 21, "William tells of the bears (%r)" % page):
         page = g.choose(page, "Imp")
         check(page and page["kind"] == "page" and page["text"], "and of the imp, by a choice (%r)" % page)
+        # he stays while his window is open, wherever he should be at this hour (dlg_holds(), src/dialogue.c)
+        at = lambda: next(((c["x"], c["y"]) for c in g.characters() if c["cn"] == william), None)
+        infrared(g, True)  # it may be night
+        spot = None
+        for dx, dy in ((0, 2), (2, 0), (0, -2), (-2, 0), (2, 2), (-2, 2), (2, -2), (-2, -2)):  # the first with room for him and no wall between
+            told = len(g.text)
+            g.say("/quiet put %d %d %d" % (william, g.x + dx, g.y + dy))
+            g.wait_for(lambda: any(t.startswith("Quiet: ") for t in g.text[told:]), 10)
+            if any("stands at" in t for t in g.text[told:]) and g.wait_for(lambda: at() == (g.x + dx, g.y + dy), 2):
+                spot = (g.x + dx, g.y + dy)
+                break
+        check(spot, "William is somewhere else (at %r)" % (at(),))
+        g.pump(5.0)
+        check(at() == spot, "he stays while they talk (at %r)" % (at(),))
+        if page:
+            g.choose(page, "Farewell")
+        check(g.wait_for(lambda: at() != spot, 45), "and goes to his place when they have finished (at %r)" % (at(),))
+        infrared(g, False)
     check(g.wait_for(lambda: g.marker(william) == 3, 5), "then he waits (%d)" % g.marker(william))
 
     kalanur = visit("Kalanur", 230, 236, 19)
