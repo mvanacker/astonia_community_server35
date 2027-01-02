@@ -113,22 +113,23 @@ What each member earns against somebody alone, exp with missions and drops, from
 | Members | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|
 | exp before | 81% | 71% | 64% | 61% | 56% |
-| exp now | 90% | 92% | 97% | 97% | 98% |
+| exp now | 100% | 111% | 119% | 124% | 129% |
 | drops before (with this 25%) | 84% | 79% | 74% | 73% | 70% |
-| drops now | 123% | 132% | 138% | 148% | 153% |
+| drops now | 122% | 130% | 136% | 146% | 149% |
 
-Still more groups add nothing to the exp in the model (with 3.5, 5, 7, 9 and 11 it says 90 to 97% too), for then the fights take all the time. Drops gain more because a mission counts a group for one member only, without the 25%. The model lets everybody fight for himself; real members help each other.
+Before is without added groups and with a group counting for one member's mission. The model is higher than the real server from 4 members on, for it lets a party find and split its fights without losing time.
 
-Scripted warriors with typical gear on a real server, seven minutes a round, levels 20, 50 and 75 in parties of 2, 3 and 5 against one alone (two rounds alone, one of each party, so give or take 15%):
+Scripted warriors with typical gear on a real server, seven minutes a round, in parties of 2, 3 and 5 against one alone, two or three rounds each. All exp is kill exp and the missions, which are counted from the groups slain. They drink when they are low:
 
 | Members | 2 | 3 | 5 |
 |---|---|---|---|
-| kill exp of each, before | 62 to 113% | 62 to 139% | 41 to 100% |
-| kill exp of each, now | 97 to 184% | 96 to 173% | 101 to 187% |
-| drops of each, now | 93 to 103% | 82 to 94% | 85 to 114% |
-| groups slain by the party, now, times alone | 1.5 to 1.6 | 1.6 to 1.9 | 2.1 to 2.8 |
+| level 50, all exp of each | 99% | 88% | 102% |
+| level 75, all exp of each | 95% | 109% | 94% |
+| level 50, kill exp of each | 98% | 80% | 94% |
+| level 75, kill exp of each | 97% | 102% | 92% |
+| mission demons of each, 50 and 75 | 101 and 95% | 96 and 111% | 111 and 94% |
 
-The high numbers are level 20, where alone is hardest. Parties of 2 and 3 at level 50 are left out where somebody died: the scripts never run away or drink, and it happened with the added demons (twice each) and without them (once). Kill exp and drops are where they should be; what is missing at high levels is the mission, which pays about 40% of the exp at 50 and 60% at 75 and counts a group for one member only. With it these warriors get about 83, 75 and 70% at level 75 and 86% in a party of five at 50 (the mission's share from the model). More demons can't make up for that.
+Single rounds of one size lie up to 18 points apart, so this says about as much as alone, not which size is best. Left out are two rounds at level 50: one alone who died, and one of five that fought only a sixth of the time. Drops were measured earlier, at 93 to 103, 82 to 94 and 85 to 114% of alone.
 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
