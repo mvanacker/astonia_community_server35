@@ -75,7 +75,7 @@ One byte, 1: this client has models for the demon sprites 700 (small), 701 (big)
 
 With the byte 2 it has models for the demon lords too, 709 (earth), 710 (fire) and 711 (ice), so a lord's body can be told from an ordinary demon's. With 1, what clients from before the lords' sprites say, a lord is 3.5's demon as he always was. With the byte 3 it has models for the demons of Hell too, 712 (small), 713 (big), 714 (caster) and 715 (the lord), see docs/hell.md. With 2 it gets the fire kinds 703 to 705 and the fire lord 710 for them, with 1 the fire kinds and 3.5's fire demon 157 for the lord, and without the message sprite 361, which the community client has and which is 157 for a client that says 1 or 2. An older server takes anything higher for the highest it knows. The lords have these sprites in dense pents only; elsewhere they are 3.5's demon for everybody.
 
-With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. 6 adds the elites and the boss of the mine, 726 to 732. Every number means all those below it as well. Without them a client gets a sprite of 3.5 instead: the crypt's skeletons 299, or 8 for the mages, golems and a spider for the mine (docs/random-dungeons.md, "What each type looks like"). Elites are meant to be drawn bigger than others, and stand on one tile.
+With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. 6 adds the elites and the boss of the mine, 726 to 732, and 7 those of the robbers' den, 733 to 739, with the chief's guards 740 and 741. Every number means all those below it as well. Without them a client gets a sprite of 3.5 instead: the crypt's skeletons 299, or 8 for the mages, golems and a spider for the mine, robbers for the den (docs/random-dungeons.md, "What each type looks like"). Elites are meant to be drawn bigger than others, and stand on one tile.
 
 The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 3.5's. Rules in `src/demonkind.h`.
 
@@ -186,7 +186,8 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 | 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began (and the player standing there) | 1 |
 | 11 call | a boss calls servants | only as a mark of marked ground, see below: one will rise on this tile. Hurts nobody | 0 |
 | 12 strike | the Stone Golem of a random dungeon | a mark as well: the ground bursts on these tiles | 1 |
-| 13 sand, 14 missile | kept for the robbers' den | | |
+| 13 sand | the Robber Chief of a random dungeon | a mark as well: whoever stands there when it flies is slowed for three seconds. Hurts nobody | 2 |
+| 14 missile | the same, his knives, and the bolts of his guard with the crossbow | a mark as well: something flies along the line when its time is up. The server shows no missile for it, draw one; its damage comes at once on the whole line | 0 |
 
 A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration. Draw it on the tile: it does not follow the target.
 
@@ -199,7 +200,7 @@ Danger: for melee and fire (fireball, fire ring) the server estimates the damage
 | 12 | u8 | number of marks, at most 24 (`LORD_MARKS`) |
 | 13 + 8n | s8 x4 | `x1 y1 x2 y2`: a line from one tile to the other, relative to `x`, `y`; a single tile if both are the same |
 | 17 + 8n | u8 | `radius` of tiles around every tile of the line, a square |
-| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call and for a strike |
+| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call, a strike, sand and missiles |
 | 19 + 8n | u8 | `stay`: ticks it stays dangerous after that (acid rain, mud), else 0 |
 | 20 + 8n | u8 | `kind` |
 

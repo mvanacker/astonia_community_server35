@@ -2,7 +2,7 @@
 """What a run through a random dungeon takes and pays, next to the same time in the pentagrams.
 
     python tools/builds/dungeonrate.py            the table for the crypt, about two minutes
-    python tools/builds/dungeonrate.py mine       and for another type
+    python tools/builds/dungeonrate.py mine       and for another type, mine or den
     python tools/builds/dungeonrate.py hours      hours from level 10 to 100 with and without the dungeons
 
 The fights are those of exprate.py (a model, not a measurement), with the monsters of src/dungeonrule.c and the groups of
@@ -27,7 +27,7 @@ SHRINE = 2.0 + 35 * 0.35  # seconds to use the one shrine, and the way to it
 EXTRA_PULL = 0.35  # how often a second group of the room or the next one joins
 
 
-NAMES = ['NONE', 'SWARM', 'PLAIN', 'BRUTE', 'CASTER', 'BOSS', 'FAST', 'KNIGHT', 'WARDED', 'FIRE', 'STORM', 'FROST']
+NAMES = ['NONE', 'SWARM', 'PLAIN', 'BRUTE', 'CASTER', 'BOSS', 'FAST', 'KNIGHT', 'WARDED', 'FIRE', 'STORM', 'FROST', 'SHIELD', 'ARCHER']
 ELITES = range(6, 12)
 
 
@@ -46,10 +46,15 @@ def source():
 
 KINDS, VALUES, RATE, GROUPS, DEF = source()
 # how a type differs besides its groups: seconds from the boss's marks to the blow (lordattack.h), longer ways
-BOSS_WINDUP = {'mine': 1.5}
-WAYS = {'mine': 1.25}
+BOSS_WINDUP = {'mine': 1.5, 'den': 1.5}
+WAYS = {'mine': 1.25, 'den': 1.1}
+# the chief of the den: two guards, and at half his life he throws sand and runs, so long nobody hits him
+GUARDS = {'den': (12, 13)}
+RUN = {'den': 5.5}
+PULL = {'den': 0.5}  # instead of EXTRA_PULL: several groups in one hall
+BOLT_PAUSE, BOLT_POWER = 6.5, 0.5  # dungeonmob.c ARCHER_PAUSE and the windup, ARCHER_POWER
 # our kinds as those fight() knows: 1 small, 2 big with a heavy blow, 3 caster
-FIGHTS_AS = {1: 1, 2: 1, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 3, 10: 1, 11: 1}
+FIGHTS_AS = {1: 1, 2: 1, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 3, 10: 1, 11: 1, 12: 1, 13: 1}
 
 
 def between(x, a, b, i): return b[i] + (b[i] - a[i]) * (x - b[0]) // (b[0] - a[0]) if x >= b[0] and b[0] >= 150 else b[i] if x >= b[0] else a[i] if x <= a[0] else a[i] + ((b[i] - a[i]) * (x - a[0]) * 2 + b[0] - a[0]) // ((b[0] - a[0]) * 2)
@@ -99,7 +104,7 @@ def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, lo
 
     while slain < count:
         foes = []
-        for _ in range(1 + (rng.random() < EXTRA_PULL)):
+        for _ in range(1 + (rng.random() < PULL.get(kind, EXTRA_PULL))):
             group = rng.choices([g for _, g in table], [w for w, _ in table])[0]
             groups += 1
             if groups in due: group = [elites[due.index(groups)]] + group[1:]
@@ -122,28 +127,36 @@ def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, lo
     rest = p.rest(0.95, 'short')
     p.moved(rest)
     t += rest
-    sec, won = boss(p, depth, rng, BOSS_WINDUP.get(kind, e.LORD_WINDUP))
+    sec, won = boss(p, depth, rng, BOSS_WINDUP.get(kind, e.LORD_WINDUP), GUARDS.get(kind, ()), RUN.get(kind, 0))
     if log is not None: log.append((['boss'], sec, max(0, p.hp) / p.maxhp))
     t += sec
     low = min(low, max(0, p.hp) / p.maxhp)
     return t + SHRINE, low, not won
 
 
-def boss(p, depth, rng, windup):
+def boss(p, depth, rng, windup, guards=(), away=0):
     s = monster(5, depth)
     s.pop('lightning', 0)
     power = int(s.pop('fire') * e.LORD_POWER)  # of his marked attacks: nothing else of him casts
     lord, sec = e.Demon(s, 12, depth), 0.0
+    others = [e.Demon(dict(monster(x, depth), lightning=0), 12 if x == 12 else 60, depth) for x in guards]  # the archer backs off
+    archer, bolt = others[1] if others else None, 3.0
     while sec < 900:
+        while archer and archer.hp >= 0.5 and bolt <= sec:
+            bolt += BOLT_PAUSE
+            if rng.random() >= e.LORD_DODGE['normal']: p.hurt(k.fireball_hit(int(power * BOLT_POWER), p.s.get('immunity', 0) + p.s.get('rage', 0) // 4, p.s['armor']), 85)
+            else: sec += 0.3
+        if away and lord.hp < s['hp'] / 2: sec, away = sec + away, 0
         sec += windup + 0.5
         if rng.random() < e.LORD_DODGE['normal']:
             p.hp = min(p.maxhp, p.hp + p.maxhp * e.LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * e.LORD_BREATH_MANA / 100)
         else: p.hurt(k.fireball_hit(power, p.s.get('immunity', 0) + p.s.get('rage', 0) // 4, p.s['armor']), 85)
-        if p.hp >= 0.5: sec += e.fight(p, [lord], rng, limit=e.LORD_PAUSE)
+        others = [x for x in others if x.hp >= 0.5]
+        if p.hp >= 0.5: sec += e.fight(p, [lord] + others, rng, limit=e.LORD_PAUSE)
         if p.hp < 0.5: return sec, False
-        if lord.hp < 0.5: return sec, True
-        lord.next, lord.near, lord.act = 0, 6, None
+        if lord.hp < 0.5: return sec, True  # without him nobody has to slay his guards, but they go on
+        for x in [lord] + others: x.next, x.near, x.act = 0, 40 if x is archer else 6, None
     return sec, False
 
 

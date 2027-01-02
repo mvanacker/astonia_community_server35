@@ -141,7 +141,15 @@ static const struct {
     {21, KNOWS_MINE},
     {247, KNOWS_MINE},
     {412, KNOWS_MINE}, // 726
-    {212, KNOWS_DEN}, {311, KNOWS_DEN}, {13, KNOWS_DEN}, {312, KNOWS_DEN}, {211, KNOWS_DEN}, {320, KNOWS_DEN}, {321, KNOWS_DEN}, {320, KNOWS_DEN}, {10, KNOWS_DEN}, // 733
+    {212, KNOWS_DEN},
+    {311, KNOWS_DEN},
+    {324, KNOWS_DEN},
+    {312, KNOWS_DEN},
+    {211, KNOWS_DEN},
+    {320, KNOWS_DEN},
+    {321, KNOWS_DEN},
+    {320, KNOWS_DEN},
+    {10, KNOWS_DEN}, // 733
 };
 
 int demonkind_look(int sprite, int knows) {

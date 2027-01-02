@@ -40,4 +40,4 @@ if ! ./dungeonlive_test > result.txt 2>&1; then
     [ -z "${KEEP_LOG:-}" ] || cp -r . "$KEEP_LOG"
     exit 1
 fi
-grep -E '^[0-9]+ dungeons|^random dungeons' result.txt
+grep -E '^[0-9]+ dungeons|^twelve|^random dungeons' result.txt

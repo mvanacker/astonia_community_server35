@@ -442,6 +442,16 @@ static int runs(int cn, struct dungeon_mob_data *dat) {
     return 0;
 }
 
+// Nobody has fought him for BOSS_HEAL: as good as new, and he calls help again. His life alone says nothing, it may have grown back by itself.
+static void as_new(int cn, struct dungeon_mob_data *dat) {
+    if (ticker - dat->fought <= BOSS_HEAL) return;
+    dat->called = dat->sand = 0;
+    call_guards(cn, dat);
+    if (ch[cn].hp >= ch[cn].value[0][V_HP] * POWERSCALE) return;
+    ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
+    set_sector(ch[cn].x, ch[cn].y);
+}
+
 void dungeon_boss(int cn, int ret, int lastact) {
     struct dungeon_mob_data *dat = get_data(cn, DRD_DUNGEONMOB, sizeof(struct dungeon_mob_data));
     const struct dun_type *t;
@@ -468,7 +478,10 @@ void dungeon_boss(int cn, int ret, int lastact) {
     if ((co = fight_driver_nearest(cn))) {
         for (n = 0; n < 2; n++)
             if (guard_lives(dat, n) && !fight_driver_nearest(dat->guard[n])) fight_driver_add_enemy(dat->guard[n], co, 1, 1);
-        if (ticker - dat->fought > BOSS_HEAL) dat->next = ticker + BOSS_FIRST;
+        if (ticker - dat->fought > BOSS_HEAL) {
+            dat->next = ticker + BOSS_FIRST;
+            if (dat->fought) as_new(cn, dat);
+        }
         dat->fought = ticker;
         if (dat->called < t->calls && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE / (t->calls + 1) * (t->calls - dat->called)) {
             dat->called++;
@@ -485,12 +498,7 @@ void dungeon_boss(int cn, int ret, int lastact) {
     if (fight_driver_attack_visible(cn, 0)) return;
     if (fight_driver_follow_invisible(cn)) return;
     if (secure_move_driver(cn, ch[cn].tmpx, ch[cn].tmpy, DX_RIGHTDOWN, ret, lastact)) return;
-    if (ticker - dat->fought > BOSS_HEAL && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE) { // they ran or died
-        ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
-        dat->called = dat->sand = 0;
-        call_guards(cn, dat);
-        set_sector(ch[cn].x, ch[cn].y);
-    }
+    as_new(cn, dat); // they ran or died
     do_idle(cn, TICKS / 2);
 }
 

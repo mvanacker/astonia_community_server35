@@ -14,7 +14,7 @@
 
 #define LENGTH(a) ((int)(sizeof(a) / sizeof((a)[0])))
 #define CAVE_PACK 27 // tiles of caves and tunnels for each group of monsters
-#define HALL_PACK 35 // and of halls
+#define HALL_PACK 30 // and of halls
 
 // ---- what there is: a new type is an entry here and its monsters in zones/14/dungeon.chr ----
 
@@ -39,12 +39,12 @@ static const struct dun_group mine_group[] = {
 
 // many together, and mages behind them
 static const struct dun_group den_group[] = {
-    {25, {DUNK_SWARM, DUNK_SWARM, DUNK_SWARM, DUNK_SWARM, DUNK_SWARM}},
-    {22, {DUNK_PLAIN, DUNK_SWARM, DUNK_SWARM, DUNK_SWARM}},
-    {22, {DUNK_SWARM, DUNK_SWARM, DUNK_SWARM, DUNK_CASTER}},
-    {14, {DUNK_BRUTE, DUNK_SWARM, DUNK_SWARM}},
-    {12, {DUNK_PLAIN, DUNK_PLAIN, DUNK_CASTER}},
-    {5, {DUNK_BRUTE, DUNK_BRUTE}},
+    {28, {DUNK_SWARM, DUNK_SWARM, DUNK_SWARM, DUNK_SWARM}},
+    {24, {DUNK_PLAIN, DUNK_SWARM, DUNK_SWARM}},
+    {14, {DUNK_SWARM, DUNK_SWARM, DUNK_CASTER}},
+    {16, {DUNK_BRUTE, DUNK_SWARM, DUNK_SWARM}},
+    {6, {DUNK_PLAIN, DUNK_PLAIN, DUNK_CASTER}},
+    {12, {DUNK_PLAIN, DUNK_PLAIN, DUNK_SWARM}},
 };
 
 // the monsters in the order of DUNK_*
@@ -786,7 +786,7 @@ static int dig_rooms(struct dun_layout *l) {
         if (i->used || i->a == boss || i->b == boss) continue;
         n = l->room[i->a].doors == 1 || l->room[i->b].doors == 1;
         if (dun_roll(100) >= (w.halls ? n ? 90 : 45 : n ? 45
-                                                            : 8)) continue; // a hall has side entrances
+                                                        : 8)) continue; // a hall has side entrances
         use_link(&w, i, 1);
         dun_steps(l, l->start_x, l->start_y, from_boss);
         if (middle_distance(l->room + boss, from_boss) < best * 9 / 10) use_link(&w, i, 0); // no short cut to him
