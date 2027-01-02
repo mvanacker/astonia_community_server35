@@ -493,7 +493,7 @@ static void login_nobody_waits_for(void) {
     check(!find_login("Testman", "secret", &area, &cn, &mirror, &ID, 1, NULL), "wait");
     db_run();
     check(asked("update depot set area=40") == 1 && asked("delete from graves") == 1, "the depot is his, with what lay in the grave");
-    check(asked("update depot set data='data' where") == 1, "and saved with it");
+    check(asked("update depot set data='") == 1, "and saved with it");
     sent_cnt = 0;
 
     ticker += 10;

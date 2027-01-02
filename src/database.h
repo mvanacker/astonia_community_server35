@@ -37,6 +37,7 @@ int find_login(char *name, char *password, int *area_ptr, int *cn_ptr, int *mirr
 void tick_login(void);
 int query_ID(unsigned int ID);
 int query_name(char *name);
+unsigned long db_escape(char *to, const char *from, unsigned long len); // like mysql_real_escape_string(), in any thread
 char *sql_esc(char *dst, size_t dstsize, const char *src);
 int add_task(void *task, int len);
 int add_note(int sID, int kind, char *desc, ...);
