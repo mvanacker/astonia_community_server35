@@ -2268,18 +2268,14 @@ def next_body(g, near, fight, switches):
     something in it, also after the emptied body it was opened on is gone
     (that takes up to 5 seconds)."""
     switches(ac.LOOT_AREA)
-    for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2)):  # Mad Knights always have armor and a sword
-        call(g, "mad_knight", g.x + dx, g.y + dy)
-    lie, nobody = [], 0
-    while nobody < 2 and len(lie) < 10:
-        found = near(("Mad Knight",), 8)
-        nobody = 0 if found else nobody + 1
-        if found:
-            at = fight(found[0]["cn"])
-            if not check(at, "a Mad Knight dies at %s" % (at,)):
-                return
-            lie.append(at)
-        g.pump(1.0)
+    quiet(g, "hold")  # so the bodies lie where they stood, round him
+    knights = [call(g, "mad_knight", g.x + dx, g.y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]  # always have armor and a sword
+    for cn in knights:
+        if [c for c in near(("Mad Knight",), 8) if c["cn"] == cn]:  # a blow at one may have slain the next
+            check(fight(cn), "a Mad Knight dies")
+    bodies = lambda: [(x, y) for y in range(g.y - 3, g.y + 4) for x in range(g.x - 3, g.x + 4) if (g.tile(x, y) or {}).get("isprite", 0) >= 100000]
+    g.wait_for(lambda: len(bodies()) >= 4, 5)
+    lie = bodies()
     if not check(len(lie) > 1, "several bodies lie together (%r)" % lie):
         return
 
@@ -3316,11 +3312,12 @@ def hardcore():
     while not died() and time.time() < end:
         g.say("/goto %d %d" % FIELD)
         g.wait_for(lambda: (g.x, g.y) == FIELD, 10)
-        quiet(g, "on")
+        quiet(g, "on", "hold")  # until all have come
         g.say("/summon Hardtest")
         g.pump(0.5)
         for dx, dy in ((3, 0), (-3, 0), (0, 3), (0, -3), (3, 3), (-3, -3)):
             call(g, "mad_knight", FIELD[0] + dx, FIELD[1] + dy)
+        quiet(g, "go")
         if not refused:
             h.say("/hardcore leave")
             refused = h.wait_for(lambda: any("blue square" in t for t in h.text), 3)
