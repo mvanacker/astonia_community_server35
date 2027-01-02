@@ -48,6 +48,8 @@
 #include "store.h"
 #include "timer.h"
 #include "tool.h"
+#include "gearrule.h"
+#include "nolimit.h"
 
 extern int maxchars, maxitem, maxeffect;
 extern struct clan clan[];
@@ -794,6 +796,170 @@ static void old_key_parts(void) {
     }
 }
 
+static int pack(int cn, const char *item) {
+    int in = create_item((char *)item), n;
+
+    for (n = 30; ch[cn].item[n]; n++);
+    ch[cn].item[n] = in;
+    it[in].carried = cn;
+    return in;
+}
+
+// An item as an orb wants it, with two stats at +plus
+static int ring(int cn, int plus, int strength, int complexity) {
+    int in = pack(cn, "torch"), n;
+
+    for (n = 0; n < MAXMOD; n++) it[in].mod_value[n] = 0;
+    it[in].mod_index[0] = V_WIS;
+    it[in].mod_index[1] = V_INT;
+    it[in].mod_value[0] = it[in].mod_value[1] = plus;
+    it[in].flags = (it[in].flags | IF_WEAR) & ~(IF_NOENHANCE | IF_WNLHAND);
+    it[in].driver = it[in].ID = 0;
+    it[in].quality = strength;
+    it[in].complexity = complexity;
+    return in;
+}
+
+static void exp_from_everything(void) {
+    int cn, co;
+
+    begin("35% more exp for hardcore");
+    hardcore_on = 1;
+    cn = player_at(30, 30);
+    co = player_at(31, 30);
+    ch[cn].flags |= CF_HARDCORE;
+    give_exp(cn, 10000);
+    give_exp(co, 10000);
+    check(ch[cn].exp == 213500 && ch[co].exp == 210000, "13,500 instead of 10,000");
+    give_exp_back(cn, 10000);
+    check(ch[cn].exp == 223500, "not for what he had before");
+    give_exp(cn, -1000);
+    check(ch[cn].exp == 222500, "nor does he lose more");
+    hardcore_on = 0;
+    give_exp(cn, 1000);
+    check(ch[cn].exp == 223500, "with the switch off he is like all others");
+}
+
+// Silver and gold count more, found gear suits the monster's level, and
+// neither is money
+static void metal_and_drops(void) {
+    int cn, in, in2, n, k, stats, has[MAXMOD], bad[2] = {0, 0};
+
+    begin("metal and found gear without the limits");
+    cn = player_at(30, 30);
+    for (k = 0; k < 2; k++) {
+        nolimit_on = k;
+        in = ring(cn, 10, 55000, 55000);
+        remove_item_char(in);
+        ch[cn].citem = in;
+        it[in].carried = cn;
+        in2 = pack(cn, "silver10000");
+        item_driver(IDR_ENHANCE, in2, cn);
+        check(it[in].quality == 57750, "silver to 105%");
+        check(*(unsigned int *)(it[in2].drdata + 1) == (k ? 10000 - 1100 : 10000 - 2750), "and how much it takes");
+        check(it[in].value == (k ? 2750 + 5747 : 577500), "what a merchant sees in it");
+        ch[cn].citem = 0;
+
+        for (n = 0; n < 2000; n++) {
+            if (!(in = create_special_item(1, 1, 10000, 100))) continue;
+            stats = gear_stats(it + in, has);
+            if (gear_plus(it + in) != (k ? drop_plus(100, stats) : 1)) bad[k]++;
+            if (it[in].min_level > (k ? 100 : 63) || it[in].value != gear_value(it[in].quality, k)) bad[k]++;
+            if (bad[k] == 1) printf("%s: +%d, %d stats, level %d, quality %d, value %d\n", it[in].name, gear_plus(it + in), stats, it[in].min_level, it[in].quality, it[in].value);
+            free_item(in);
+        }
+        check(!bad[k], k ? "found at level 100" : "+1 in 3.5");
+    }
+    nolimit_on = 0;
+}
+
+// Without the limit on skills: stones, orbs and items have a strength only
+static void strength_only(void) {
+    int cn, in, in2, orb;
+
+    begin("stones and orbs without complexity");
+    cn = player_at(30, 30);
+    nolimit_on = 0;
+    in = pack(cn, "alc_stone1"); // what 3.5 makes
+    check(it[in].quality < 75 && it[in].complexity < 75, "3.5's stone");
+    it[in].quality = 40;
+    it[in].complexity = 60;
+    update_fix_item(in, cn);
+    check(it[in].quality == 40 && it[in].complexity == 60, "nothing changes with the switch off");
+    nolimit_on = 1;
+    update_fix_item(in, cn);
+    update_fix_item(in, cn);
+    check(it[in].quality == 100 && it[in].complexity == 100, "an old stone is like a new one of its kind");
+    it[in].quality = it[in].complexity = 120;
+    update_fix_item(in, cn);
+    check(it[in].quality == 120, "and never gets weaker");
+    in2 = pack(cn, "alc_stone3");
+    check(it[in2].quality == 500, "an ice stone of no demon");
+    stone_from(in2, 91);
+    check(it[in2].quality == 600 && it[in2].complexity == 600, "and of one of level 91");
+
+    told_cnt = 0;
+    look_item(cn, it + in2, 30);
+    check(was_told("Strength: 600") && !was_told("Complexity"), "what one sees");
+
+    orb = pack(cn, "orb1000");
+    it[orb].quality = 800;
+    it[orb].complexity = 1000;
+    update_fix_item(orb, cn);
+    check(it[orb].quality == 1000, "the better reading of an old orb");
+    ch[cn].player = 1;
+    ch[cn].citem = 0;
+    told_cnt = 0;
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 1000 && it[in].flags && it[in2].flags, "an empty hand: asked first");
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 1720 && it[orb].complexity == 1720 && !it[in].flags && !it[in2].flags, "then all stones go in");
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 1720, "nothing twice");
+
+    in = ring(cn, 1, 900, 1000);
+    remove_item_char(in);
+    ch[cn].citem = in;
+    it[in].carried = cn;
+    it[orb].quality = it[orb].complexity = 3000;
+    item_driver(IDR_ENCHANTITEM, orb, cn); // asks first, it will be bound
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[in].mod_value[0] == 2 && it[in].quality == 2900 && it[in].complexity == 3000 && it[orb].quality == 1000 && it[orb].complexity == 1000, "an orb costs what it did and adds its strength");
+    told_cnt = 0;
+    look_item(cn, it + in, 30);
+    check(!was_told("Complexity"), "no complexity on an item");
+
+    in = ring(cn, 2, 3000, 4000); // its bonuses cost 3000
+    check(item_full(it + in) == 3000, "too much complexity doesn't count");
+    in = ring(cn, 2, 900, 1000);
+    check(item_full(it + in) == 1000, "little is kept, from a weld or a good old orb");
+    nolimit_on = 0;
+    check(item_full(it + in) == 1000, "3.5");
+    in = ring(cn, 2, 3000, 4000);
+    check(item_full(it + in) == 4000, "3.5, much complexity");
+
+    // a stone from then is no money in 3.5, nor in an old orb, nor is its strength in gear
+    orb = pack(cn, "orb1000");
+    nolimit_on = 1;
+    in2 = pack(cn, "alc_stone4");
+    nolimit_on = 0;
+    check(it[orb].value == 10000, "3.5's orb");
+    remove_item_char(in2);
+    ch[cn].citem = in2;
+    it[in2].carried = cn;
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 2000 && it[orb].value == 2000, "a Hell stone in an old orb");
+    in = ring(cn, 1, 900, 1000);
+    remove_item_char(in);
+    ch[cn].citem = in;
+    it[in].carried = cn;
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[in].quality == 2900 && it[in].value == 2750 + 262, "and what it has put into a ring");
+    ch[cn].citem = 0;
+    ch[cn].player = 0;
+}
+
 int main(void) {
     maxchars = 384;
     maxitem = 20480;
@@ -828,6 +994,9 @@ int main(void) {
     hardcore_deaths();
     hardcore_life();
     old_key_parts();
+    exp_from_everything();
+    strength_only();
+    metal_and_drops();
 
     printf("economy: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

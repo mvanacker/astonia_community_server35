@@ -36,7 +36,9 @@
 #include "path.h"
 #include "map.h"
 #include "notify.h"
+#include "nolimit.h"
 #include "tool.h"
+#include "trade.h"
 #include "weaponrule.h"
 #include "bondrule.h"
 #include "earrings.h"
@@ -60,7 +62,7 @@
 #include "special_item.h"
 #include "hardcore.h"
 
-int _get_complexity_cost(struct item *in);
+int _get_complexity_cost(const struct item *in);
 
 // compare the ending of two strings
 int endcmp(char *a, char *b) {
@@ -525,10 +527,21 @@ int check_levelup(int cn) {
 
 // low level routine to give exp to a character
 // MUST USE
-void give_exp(int cn, int val) {
+static void add_exp(int cn, int val) {
     if (ch[cn].exp < 200 * 200 * 200 * 200) ch[cn].exp += val;
 
     check_levelup(cn);
+}
+
+// Everything somebody earns comes through here, and only here hardcore
+// characters get their bonus.
+void give_exp(int cn, int val) {
+    add_exp(cn, player_exp(cn, val));
+}
+
+// Exp he had before, or that is spent already: no bonus on it.
+void give_exp_back(int cn, int val) {
+    add_exp(cn, val);
 }
 
 void give_exp_bonus(int cn, int val) {
@@ -737,6 +750,14 @@ char *bignumber(int val) {
     return num[cur];
 }
 
+// What modifier n of the item really gives: less if its magic is worn out
+int item_effect(const struct item *in, int n) {
+    int v = in->mod_value[n], s = in->mod_index[n];
+
+    if (in->complexity < 1 || s == V_ARMOR || s == V_WEAPON || s == V_LIGHT || s == V_SPEED || s == V_DEMON || s == V_COLD) return v;
+    return (int)round(v * ((double)in->quality / in->complexity));
+}
+
 int look_item(int cn, struct item *in, int slot) {
     int n, v, m = 0, r = 0, s, ve, cnt = 0;
     double effectivity;
@@ -750,13 +771,12 @@ int look_item(int cn, struct item *in, int slot) {
     if (in->description[0]) log_char(cn, LOG_SYSTEM, 0, "%s", in->description);
     if (in->ID == IID_HARDKILL) log_char(cn, LOG_SYSTEM, 0, "This is a level %d holy weapon.", in->drdata[37]);
 
-    if (in->complexity > 0) effectivity = (double)in->quality / in->complexity;
+    if (in->complexity > 0) effectivity = (double)in->quality / item_full(in);
     else effectivity = 1.0;
 
     for (n = 0; n < MAXMOD; n++) {
         if ((v = in->mod_value[n]) && (s = in->mod_index[n]) > -1) {
-            if (s != V_ARMOR && s != V_WEAPON && s != V_LIGHT && s != V_SPEED && s != V_DEMON && s != V_COLD) ve = (int)round(v * effectivity);
-            else ve = v;
+            ve = item_effect(in, n);
 
             if (!m) {
                 log_char(cn, LOG_SYSTEM, 0, "\260c5Modifiers:");
@@ -825,7 +845,10 @@ int look_item(int cn, struct item *in, int slot) {
                  ((*(unsigned short *)(in->drdata + 5)) * 2) / 60 / 60, (((*(unsigned short *)(in->drdata + 5)) * 2) / 60) % 60, ((*(unsigned short *)(in->drdata + 5)) * 2) % 60);
     }
 
-    if (in->complexity) {
+    if (in->complexity && nolimit_on) {
+        if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) log_char(cn, LOG_SYSTEM, 0, "\260c5Strength: %s", bignumber(in->quality));
+        else log_char(cn, LOG_SYSTEM, 0, "\260c5Condition: %.0f%%", min(120.0, effectivity * 100.0));
+    } else if (in->complexity) {
         if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) {
             log_char(cn, LOG_SYSTEM, 0, "\260c5Magical Structure:");
             log_char(cn, LOG_SYSTEM, 0, "Strength: %s, Complexity: %s, (Quality: %.0f%%)", bignumber(in->quality), bignumber(in->complexity), in->quality * 100.0 / in->complexity);
@@ -1108,101 +1131,11 @@ void item_requirements(struct item *in) {
             break;
         }
     }
-    switch (high) {
-    case 0:
-        lvl = 0;
-        break;
-    case 1:
-        lvl = 2;
-        break;
-    case 2:
-        lvl = 3;
-        break;
-    case 3:
-        lvl = 5;
-        break;
-    case 4:
-        lvl = 10;
-        break;
-    case 5:
-        lvl = 15;
-        break;
-    case 6:
-        lvl = 17;
-        break;
-    case 7:
-        lvl = 20;
-        break;
-    case 8:
-        lvl = 23;
-        break;
-    case 9:
-        lvl = 26;
-        break;
-    case 10:
-        lvl = 30;
-        in->needs_class |= 8;
-        break;
-    case 11:
-        lvl = 33;
-        in->needs_class |= 8;
-        break;
-    case 12:
-        lvl = 36;
-        in->needs_class |= 8;
-        break;
-    case 13:
-        lvl = 40;
-        in->needs_class |= 8;
-        break;
-    case 14:
-        lvl = 43;
-        in->needs_class |= 8;
-        break;
-    case 15:
-        lvl = 46;
-        in->needs_class |= 8;
-        break;
-    case 16:
-        lvl = 50;
-        in->needs_class |= 8;
-        break;
-    case 17:
-        lvl = 53;
-        in->needs_class |= 8;
-        break;
-    case 18:
-        lvl = 56;
-        in->needs_class |= 8;
-        break;
-    case 19:
-        lvl = 60;
-        in->needs_class |= 8;
-        break;
-    case 20:
-        lvl = 63;
-        in->needs_class |= 8;
-        break;
-    case 21:
-        lvl = 66;
-        in->needs_class |= 8;
-        break;
-    case 22:
-        lvl = 70;
-        in->needs_class |= 8;
-        break;
-    case 23:
-        lvl = 73;
-        in->needs_class |= 8;
-        break;
-    default:
-        lvl = 76;
-        in->needs_class |= 8;
-        break;
-    }
+    if (high >= 10) in->needs_class |= 8; // arch
+    lvl = item_level_of(high);
 
     lvl += sum - high;
-    in->min_level = lvl;
+    in->min_level = min(255, lvl);
 }
 
 void set_item_requirements_sub(int in) {
@@ -1284,17 +1217,14 @@ int set_item_name(int in) {
 }
 
 // Make a magic item out of the plain item called base.
-static int enchant_new(char *base, int maxchance) {
-    int in, n, tot, cnt, m, nr, len, strength;
+// level: of the monster who leaves it, 0: nobody's.
+static int enchant_new(char *base, int maxchance, int level) {
+    int in, n, tot, cnt, m, nr, len, stats, strength;
     char buf[256];
     char *str_desc;
 
     in = create_item(base);
     if (!in) return 0;
-
-    // strength
-    strength = 1; // !! fixme someday !!
-    str_desc = item_strength_text(strength);
 
     // find all fitting items
     for (nr = tot = 0; nr < special_items; nr++) {
@@ -1318,6 +1248,11 @@ static int enchant_new(char *base, int maxchance) {
         elog("create_special_item(): dice wrong");
         return 0;
     }
+
+    // strength: 1, or without limits as much as suits the level (nolimit.h)
+    for (stats = 0; stats < 3 && special_item[nr].mod_index[stats] != -1; stats++);
+    strength = drop_plus(level, stats);
+    str_desc = item_strength_text(strength);
 
     len = snprintf(buf, sizeof(it[0].description) - 1, "%s%s of %s%s.",
                    str_desc,
@@ -1343,7 +1278,7 @@ static int enchant_new(char *base, int maxchance) {
     // add min_level and make arch-only if str>10
     set_item_requirements(in);
     calculate_complexity(in);
-    it[in].value = it[in].quality * 10;
+    set_worth(it + in);
 
     // note change
     it[in].ID = IID_GENERIC_SPECIAL;
@@ -1368,7 +1303,7 @@ int create_special_potion(int strength) {
 
 // potionprob: 1 (0%), 2(50%), 10(90%), ...
 // maxchance: 10000 (normal), 1000 (no junk), 250 (better), 50 (good), 10 (real good), 1 (absolutely cool)
-int create_special_item(int strength, int potionprob, int maxchance) {
+int create_special_item(int strength, int potionprob, int maxchance, int level) {
     char buf[256];
     int type;
 
@@ -1399,12 +1334,12 @@ int create_special_item(int strength, int potionprob, int maxchance) {
         return 0;
     }
 
-    return enchant_new(buf, maxchance);
+    return enchant_new(buf, maxchance, level);
 }
 
 // A magic item of any slot, armor and weapons of this tier (1 to 10)
 // included: the choice of Astonia 3. Strength as above.
-int create_special_item_any(int tier, int maxchance) {
+int create_special_item_any(int tier, int maxchance, int level) {
     static char *base[] = {"armor%dq3", "helmet%dq3", "sleeves%dq3", "leggings%dq3", "sword%dq3", "twohanded%dq3", "dagger%dq3", "staff%dq3",
                            "plain_gold_ring", "plain_gold_ring", "green_hat", "brown_hat", "copper_earrings", "brass_earrings", "belt", "amulet", "boots", "vest", "trousers", "bracelet"};
     char name[80];
@@ -1412,7 +1347,7 @@ int create_special_item_any(int tier, int maxchance) {
 
     if (type < 8) snprintf(name, sizeof(name), base[type], tier);
     else snprintf(name, sizeof(name), "%s", base[type]);
-    return enchant_new(name, maxchance);
+    return enchant_new(name, maxchance, level);
 }
 
 // gives non-gauss random values from 1 to val (inclusive)
@@ -1840,6 +1775,24 @@ int pulse_damage(int cn, int co, int strength) {
     return pulse_power(ch[cn].value[0][V_PULSE], strength, ch[co].value[0][V_IMMUNITY]);
 }
 
+// Strength of a Pulse cn would cast now, 0: none
+int pulse_cast(int cn) {
+    return ch[cn].mana < POWERSCALE ? 0 : pulse_strength(spellpower(cn, V_PULSE), ch[cn].mana);
+}
+
+// Would a Pulse of this strength slay co, if it reaches him? The one rule for the spell, the fight driver and what the client shows
+int pulse_finishes(int cn, int co, int strength) {
+    int total = ch[co].value[0][V_HP] * POWERSCALE + get_lifeshield_max(co) * POWERSCALE;
+
+    if (!pulse_kills(pulse_damage(cn, co, strength), ch[co].hp + ch[co].lifeshield, total, PULSE_WEAK)) return 0; // first, it costs least
+    return pulse_target(cn, co);
+}
+
+int pulse_reaches(int cn, int co) {
+    if (lordbody_is(co)) return lordbody_reached(co, ch[cn].x, ch[cn].y, PULSE_RANGE);
+    return abs(ch[co].x - ch[cn].x) <= PULSE_RANGE && abs(ch[co].y - ch[cn].y) <= PULSE_RANGE;
+}
+
 void bondtake_item(int in, int cn) {
     it[in].flags |= IF_BONDTAKE;
     it[in].ownerID = ch[cn].ID;
@@ -1934,7 +1887,7 @@ void player_use_potion(int cn) {
     if (ch[cn].hp < ch[cn].value[1][V_HP] * (int)(POWERSCALE * 0.60)) {
         if (!ppd->nolife || !ppd->nocombo) {
             for (n = 30; n < INVENTORYSIZE; n++) {
-                if ((in = ch[cn].item[n]) && it[in].driver == IDR_POTION && it[in].drdata[1]) {
+                if ((in = ch[cn].item[n]) && it[in].driver == IDR_POTION && it[in].drdata[1] && !trade_locked(cn, in)) {
                     if (it[in].drdata[2] && !ppd->nocombo) {
                         use_item(cn, in);
                         break;
@@ -1961,7 +1914,7 @@ void player_use_recall(int cn) {
 
     if (ch[cn].hp < ch[cn].value[1][V_HP] * (int)(POWERSCALE * 0.40) && !ppd->norecall) {
         for (n = 30; n < INVENTORYSIZE; n++) {
-            if ((in = ch[cn].item[n]) && it[in].driver == IDR_RECALL && it[in].drdata[0] >= ch[cn].level) {
+            if ((in = ch[cn].item[n]) && it[in].driver == IDR_RECALL && it[in].drdata[0] >= ch[cn].level && !trade_locked(cn, in)) {
                 use_item(cn, in);
                 return;
             }
@@ -2025,7 +1978,7 @@ int count_enhancements(int in) {
     return cnt;
 }
 
-int _get_complexity_cost(struct item *in) {
+int _get_complexity_cost(const struct item *in) {
     int m, v, cost, cnt = 0;
 
     for (m = cost = 0; m < MAXMOD; m++) {
@@ -2060,6 +2013,41 @@ int get_complexity_cost(int in) {
     return _get_complexity_cost(it + in);
 }
 
+// Things from before the switch keep what they have, and the reading that is
+// better for the owner counts. complexity stays in the item out of sight for
+// welds, which make more of less strength (gearrule.c).
+int item_full(const struct item *in) {
+    int cost;
+
+    if (!nolimit_on || in->complexity <= 0) return in->complexity;
+    if (in->driver == IDR_ENCHANTITEM || in->ID == IID_ALCHEMY_INGREDIENT) cost = in->quality;
+    else cost = _get_complexity_cost(in);
+
+    return cost > 0 ? min(in->complexity, cost) : in->complexity;
+}
+
+void stone_from(int in, int level) {
+    int strength;
+
+    if (!nolimit_on || it[in].ID != IID_ALCHEMY_INGREDIENT || !(strength = stone_strength(it[in].drdata[0], level))) return;
+    it[in].quality = it[in].complexity = strength;
+    it[in].flags |= IF_NEWWORTH;
+}
+
+// A stone or an orb from before the switch. Doing it twice changes nothing.
+static void strength_convert(int in) {
+    int best = max(it[in].quality, it[in].complexity);
+
+    if (!nolimit_on) return;
+    if (it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0)) {
+        it[in].quality = it[in].complexity = max(best, stone_strength(it[in].drdata[0], 0));
+        it[in].flags |= IF_NEWWORTH;
+    } else if (it[in].driver == IDR_ENCHANTITEM && it[in].quality < best) {
+        it[in].quality = best;
+        set_worth(it + in);
+    }
+}
+
 int calculate_complexity(int in) {
     int cost;
 
@@ -2078,6 +2066,7 @@ void update_fix_item(int in, int cn) {
     earrings_convert(it + in);
     starter_convert(it + in);
     weaponrule_handless(it + in);
+    strength_convert(in);
 
     // two kinds of key parts had the ID of another quest's item
     if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;

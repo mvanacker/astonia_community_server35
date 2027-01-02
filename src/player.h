@@ -56,6 +56,7 @@ struct player {
     unsigned int addr;
     unsigned int client_version;
     unsigned char knows_kinds; // what the client said it can draw: 0 or a KNOWS_* (demonkind.h)
+    unsigned char knows_trade; // the client said it has the trade window (trade.h)
     int dist;
     char area_told; // the area's driver knows of this connection (CDT_PLAYER)
 
@@ -123,6 +124,7 @@ struct player {
     unsigned char nameflag[TOTAL_MAXCHARS / 8]; // flag is set if client has the name for character X
     unsigned int wornsig[TOTAL_MAXCHARS]; // worn_signature() the client was sent for character X, 0: nothing yet
     unsigned char combat_sent; // REGEN_* state the client was told last
+    unsigned int pulse_sent; // checksum of the last EXT_SV_PULSE, 0: none (pulse_hook.c)
 
     // dialogue window and markers (dialogue.h)
     int dlg_features; // what the client asked for, 0: nothing
@@ -192,6 +194,7 @@ void player_special(int cn, unsigned int type, unsigned int opt1, unsigned int o
 void reset_name(int cn);
 void sanity_check(int cn);
 void player_reset_map_cache(int nr);
+void player_limits(void); // tell everybody again how far skills and items go (nolimit.h)
 void exit_char_player(int cn);
 unsigned int get_player_addr(int nr);
 void sendquestlog(int cn, int nr);

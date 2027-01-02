@@ -174,7 +174,7 @@ int killshare_helped(int victim, int killer, int cn) {
 
 // val is his own share already
 static void kill_exp(int cn, int val) {
-    give_exp_bonus(cn, player_kill_exp(cn, val));
+    give_exp_bonus(cn, val); // and there more for a hardcore character, on his own part only
 }
 
 // Give the kill exp for victim: shared among the players who did at least

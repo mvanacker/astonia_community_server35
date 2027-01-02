@@ -18,13 +18,15 @@ cut_function() { # file, start of the first line
     cut_function src/create.c 'void update_char(int cn) {'
     cut_function src/tool.c 'void item_requirements(struct item \*in) {'
     cut_function src/tool.c 'void set_item_requirements_sub(int in) {'
-    cut_function src/tool.c 'int _get_complexity_cost(struct item \*in) {'
+    cut_function src/tool.c 'int _get_complexity_cost(const struct item \*in) {'
 } > "$out/builds_cut.inc"
 
-$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Wno-maybe-uninitialized -Isrc -I"$out" -o "$out/builds_ref" tests/unit/builds_test.c src/special_item.c src/skill.c src/weaponrule.c src/balance.c src/pentfire.c src/combat.c src/terrain.c -lm
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Wno-maybe-uninitialized -Isrc -I"$out" -o "$out/builds_ref" tests/unit/builds_test.c src/special_item.c src/skill.c src/weaponrule.c src/balance.c src/pentfire.c src/combat.c src/terrain.c src/nolimit.c -lm
 if [ -n "${1:-}" ]; then
     "$out/builds_ref" > "$1"
     exit 0
 fi
 "$out/builds_ref" > "$out/ref.txt"
 python3 tests/unit/builds_test.py "$out/ref.txt"
+NOLIMIT=1 "$out/builds_ref" > "$out/ref.txt" # and without the limit on skills (src/nolimit.h)
+SKILL_LIMIT=120 python3 tests/unit/builds_test.py "$out/ref.txt"

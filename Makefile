@@ -83,12 +83,12 @@ OBJS=.obj/server.o .obj/io.o .obj/libload.o .obj/tool.o .obj/sleep.o \
 .obj/respawn.o .obj/poison.o .obj/swear.o .obj/lab.o \
 .obj/consistency.o .obj/btrace.o .obj/club.o .obj/balance.o \
 .obj/questlog.o .obj/badip.o .obj/escape.o .obj/argon.o \
-.obj/config.o .obj/telemetry.o .obj/exchange.o .obj/econ.o .obj/combat.o .obj/terrain.o .obj/save.o .obj/mirror.o .obj/killshare.o .obj/respec.o .obj/botcheck.o .obj/luck.o .obj/ext.o
+.obj/config.o .obj/telemetry.o .obj/exchange.o .obj/econ.o .obj/combat.o .obj/nolimit.o .obj/terrain.o .obj/save.o .obj/mirror.o .obj/killshare.o .obj/respec.o .obj/botcheck.o .obj/luck.o .obj/ext.o
 OBJS+=.obj/intent.o .obj/intent_hook.o
 OBJS+=.obj/hitchance.o .obj/hitchance_net.o
 OBJS+=.obj/worn.o .obj/worn_net.o
 OBJS+=.obj/demonkind.o .obj/demonkind_hook.o .obj/demonkind_fight.o
-OBJS+=.obj/regen.o .obj/regen_hook.o
+OBJS+=.obj/regen.o .obj/regen_hook.o .obj/pulse_hook.o
 OBJS+=.obj/savepace.o
 OBJS+=.obj/looting.o .obj/lootrule.o .obj/lootshare.o .obj/rareluck.o
 OBJS+=.obj/dialogue.o .obj/dialogue_table.o
@@ -105,6 +105,7 @@ OBJS+=.obj/mission.o .obj/missionlord.o .obj/lordattack.o .obj/lordbody.o
 OBJS+=.obj/essence.o .obj/skillorb.o
 OBJS+=.obj/gearrule.o .obj/gearsmith.o .obj/gearcap.o .obj/armory.o .obj/armoryrule.o .obj/special_item.o
 OBJS+=.obj/bond.o .obj/bondrule.o
+OBJS+=.obj/trade.o .obj/traderule.o
 
 -include $(wildcard .obj/*.d)
 -include $(wildcard .dllobj/*.d)
@@ -263,9 +264,9 @@ runtime/11/palace.dll:	.dllobj/palace.o
 	$(CC) $(DDFLAGS) -o palace.tmp .dllobj/palace.o
 	@mv palace.tmp runtime/11/palace.dll
 
-runtime/14/random.dll:	.dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeonrule.o
+runtime/14/random.dll:	.dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeoncave.o .dllobj/dungeonrule.o
 	@mkdir -p runtime/14
-	$(CC) $(DDFLAGS) -o random.tmp .dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeonrule.o
+	$(CC) $(DDFLAGS) -o random.tmp .dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeoncave.o .dllobj/dungeonrule.o
 	@mv random.tmp runtime/14/random.dll
 
 runtime/15/swamp.dll:	.dllobj/swamp.o

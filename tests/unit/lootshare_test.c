@@ -130,7 +130,11 @@ void free_item(int in) {
 const struct item *item_template(int tmp) { return template + tmp; }
 void char_loot_table(int tmp, struct loot_table *t) { *t = table; }
 int create_item(char *name) { return create_item_nr(strncmp(name, "alc_stone", 9) ? T_BODY : T_STONE); }
-int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_GEAR); }
+int item_full(const struct item *in) { return in->complexity; }
+void stone_from(int in, int level) {
+    (void)in, (void)level;
+}
+int create_special_item(int strength, int potionprob, int maxchance, int level) { return create_item_nr(T_GEAR); }
 int create_special_potion(int strength) { return create_item_nr(T_SPECIAL); }
 int demonkind_score(int cn, int score, int killer) { return score; }
 int demonkind_anyslot(int level) { return create_item_nr(T_ANY); }
@@ -891,6 +895,7 @@ int get_lifeshield_max(int cn) { return 0; }
 void regen_fight(int cn, int co) {}
 int create_show_effect(int type, int cn, int start, int stop, int light, int strength) { return 0; }
 void create_pulse(int x, int y, int str) {}
+void pulse_nobody(int cn) {}
 int sound_area(int x, int y, int type) { return 0; }
 void notify_char(int cn, int type, int dat1, int dat2, int dat3) {}
 void set_sector(int x, int y) {}

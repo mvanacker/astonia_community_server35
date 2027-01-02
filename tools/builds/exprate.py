@@ -46,7 +46,7 @@ ASSUME = {  # name: (value, low, high): what a player does, guesses
     'active': (0.85, 0.7, 1.0),    # share of the hour really spent playing (chat, selling, repairs)
     'length': (400, 50, 400),      # demons per mission where the player picks the length ('linear')
     'potion': (40, 0, 64),         # hp of a healing potion, drunk below 40% hp by the normal and daring player
-    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, half as many with others beside him
+    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, whoever else strikes him (escape.c); none with one on each of his four sides
     'clear': (0.4, 0.2, 0.8),      # how often a caster has a clear line past the demons in front of him
     'online': (1, 1, 4),           # players in the area: more pentagrams per solve (pents.c set_pent_solve_cnt)
 }
@@ -57,8 +57,10 @@ STYLES = {  # pull: guards within so many steps join; rest: hp, mana share befor
 }
 
 
-BALL_MANA = float(os.environ.get('BALL_MANA', 0))  # share of his mana a mage with Lightning keeps for Flash instead of Lightning Balls; 9 throws none
-PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 is what /autopulse does, 6 brings mages up to a tenth more exp
+THROWS = os.environ.get('THROWS', 'passing')  # a mage runs from pentagram to pentagram and burns what comes at him with Flash, Fire Ring and Pulse. 'passing':
+# one Fireball per group on the way in, no Lightning Balls. 'stand': throws whenever nobody is beside him, as if standing still cost nothing
+RUNS_ON = os.environ.get('RUNS_ON', '0') == '1'  # seconds in which nobody is in reach and he does nothing count as steps to the next pentagram
+PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 waits until it pays, 6 brings mages up to a tenth more exp, 1000 casts as soon as it slays one, as /autopulse does since January 2027
 PULSE_KINDS = [f'{p} {x}' for p in ('pulse-', 'pulse', 'pulse+') for x in ('safe-8', 'safe-4', 'safe', 'bold', 'tough')]  # exprate_builds.py
 
 
@@ -149,7 +151,7 @@ class Player:
         self.surround = k.surround_skill(stats['fight'], stats.get('surround', 0))
         self.fslow = self.wslow = (0, 0, 0)  # until, speed, attributes
         self.potion, self.drunk = 0, 0
-        self.acts = self.pulsed = 0
+        self.acts = self.pulsed = self.lead = 0
         self.calm = 99.0  # seconds since the last fight
         self.rage, self.bolt, self.well = 0.0, stats.get('lightning', 0) > stats.get('fire', 0), PLAYS_WELL
 
@@ -250,15 +252,16 @@ def pulse_reach(s, cast, foes, now, weak, sure):
             and k.pulse_power(s.get('pulse', 0), cast, d.s['immunity']) * sure >= d.hp]
 
 
-def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
+def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9, stand=False):
     """Seconds until all are dead or limit is over; p.hp below 0.5: he died. Demons do what drvlib.c fight_driver_attack_enemy ranks
-    highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows."""
+    highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows.
+    stand: nobody to run on to (a demon lord), so a mage throws all he has."""
     s, now, pnext, pact, pblock, last, flash, sip = p.s, 0, 0, None, 0, 0, 0, 0
     armor = s['armor']
     balls = []  # Lightning Balls on their way: when thrown, at whom
     roll = lambda: rng.randint(1, 6) + rng.randint(1, 6) + rng.randint(1, 6)
     foes = list(foes)
-    aim = None
+    aim, balls_left = None, 999 if stand or THROWS == 'stand' else 0 if p.bolt else 1
     walk = ticks(s['speed'], p.end > 5, 8)
     smash_ticks, pause = dm.kinds()[2]['SMASH_TICKS'], dm.kinds()[2]['SMASH_PAUSE']
     while foes:
@@ -302,7 +305,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             t12, d.act = ticks(sp, False, 12), None
             if d.kind == BIG and beside and d.smash <= now and (not d.s.get('warcry') or ICE_SMASHES):  # demonkind.h; he steps out and comes back
                 d.act, d.smash = 'smash', now + pause
-                d.dodged = rng.random() < dodge * (0.5 if any(x is not d and x.near <= now for x in foes) else 1)
+                d.dodged = rng.random() < dodge and sum(x.near <= now for x in foes) < 4
                 if d.dodged: pnext, pact = max(pnext, now + 4 * walk), None
             elif d.s.get('freeze') and d.near <= now + 2 * TICKS:
                 if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6
@@ -362,7 +365,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
         if p.cls == 'mage':
             cast = k.pulse_strength(s.get('pulse', 0), p.mana)
             gain = sum(d.hp for d in pulse_reach(s, cast, foes, now, 0.72, 0.95)) if p.mana > 1 else 0
-            if gain and gain * 0.95 + PULSE_WORTH > k.pulse_cost(cast):  # with 0 it is drvlib.c fight_driver_pulse_value, what /autopulse does
+            if gain and gain * 0.95 + PULSE_WORTH > k.pulse_cost(cast):  # with 0 it is drvlib.c fight_driver_pulse_value
                 pact, base = 'pulse', 12
                 p.mana -= k.pulse_cost(cast)
             elif p.shield < p.maxshield * 0.4 and p.mana >= 8 and (p.shield < 6 or p.mana >= 14): pact, base = 'shield', 12
@@ -370,26 +373,28 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
                 here = [d for d in foes if d.near <= now + TICKS]
                 spare = p.mana - (0 if p.shield > p.maxshield * 0.6 else 6)  # enough left for the shield
                 if spare >= 6 and flash <= now and sum(d.hp for d in here) > 12: pact, base = 'flash', 12
-                elif spare >= 6 and pblock <= now and foes and not p.bolt: pact, base, aim = 'ring' if close else 'ball', 12, foes[0]
-                elif spare >= max(6, p.maxmana * BALL_MANA) and pblock <= now and foes and p.bolt and sum(d.hp for d in foes) > 12: pact, base, aim = 'light', 12, foes[0]
+                elif spare >= 6 and pblock <= now and foes and not p.bolt and (close or balls_left): pact, base, aim = 'ring' if close else 'ball', 12, foes[0]
+                elif spare >= 6 and balls_left and pblock <= now and foes and p.bolt and sum(d.hp for d in foes) > 12: pact, base, aim = 'light', 12, foes[0]
                 if pact: p.mana -= 6
             elif p.bolt:
                 if p.mana >= 6 and flash <= now and any(d.near <= now + TICKS for d in foes):
                     pact, base = 'flash', 12
                     p.mana -= 6
-                elif p.mana >= max(6, p.maxmana * BALL_MANA) and pblock <= now and foes:
+                elif p.mana >= 6 and balls_left and pblock <= now and foes:
                     pact, base, aim = 'light', 12, foes[0]
                     p.mana -= 6
-            elif p.mana >= 6 and pblock <= now and foes:
+            elif p.mana >= 6 and pblock <= now and foes and (close or balls_left):
                 pact, base = ('ring' if close else 'ball'), 12
                 p.mana -= 6
                 aim = foes[0]
-        if not pact and foes and not close and all(d.near >= FAR for d in foes) and not (p.cls == 'mage' and not p.bolt and p.mana >= 6):
+            if pact in ('ball', 'light'): balls_left -= 1
+        if not pact and foes and not close and all(d.near >= FAR for d in foes) and not (p.cls == 'mage' and not p.bolt and p.mana >= 6 and balls_left):
             foes[0].near = now + 7 * walk + dm.kinds()[2]['CASTER_BACKOFF'] * 2 // 3  # nobody else left: runs the caster down
         if not pact and close:
             pact, base = 'hit', 12
             aim = aim if aim in close else close[0]
         p.acts += pact is not None
+        if not pact and not close: p.lead += 3 / TICKS
         pnext = now + (ticks(speed, p.fast(0.5 if pact == 'hit' else 0.25), base) if pact else 3)
     return now / TICKS
 
@@ -435,7 +440,7 @@ def lord_fight(p, count, demon, rng, dodge, dense=False, marks=True):
             p.hp = min(p.maxhp, p.hp + p.maxhp * LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * LORD_BREATH_MANA / 100)
         else: p.hurt(lord_hit(p, demon), 85)
-        if p.hp >= 0.5: sec += fight(p, [lord], rng, limit=LORD_PAUSE + (0 if marks else LORD_WINDUP))
+        if p.hp >= 0.5: sec += fight(p, [lord], rng, limit=LORD_PAUSE + (0 if marks else LORD_WINDUP), stand=True)
         if p.hp < 0.5: return sec, False
         if lord.hp < 0.5: return sec, True
         lord.next, lord.near, lord.act = 0, 6, None
@@ -465,7 +470,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     purse, want, active, done = Purse(rng), solve_count(rng, a['online'], total), 0, 0
     t, solved_at, area_at, at, end = 0.0, -999, -999, 0, hours * 3600
     r = dict(pulses=0, kills=0, demons=0, acts=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
-             walk=0.0, wait=0.0, trip=0.0, uncapped=0)
+             walk=0.0, wait=0.0, trip=0.0, idle=0.0, uncapped=0)
     low, mission, count, day_solved, trip_due = [], None, 0, -1, True
     if missions == 'linear' and not mission_level:
         mission_level = mission_demon(level, pent)
@@ -539,6 +544,9 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         goal = min(goals, key=lambda i: dist[at][i])
         steps = dist[at][goal] * a['walk']
         sec = steps * ticks(stats['speed'], p.end > 5, 8) / TICKS
+        if RUNS_ON: sec -= min(sec, p.lead)
+        r['idle'] += p.lead
+        p.lead = 0
         p.end = max(0, p.end - steps / 4)
         p.rage *= 0.96 ** steps
         r['walk'] += sec

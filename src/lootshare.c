@@ -241,13 +241,16 @@ static int wants(const struct kill *k, int m, int in) {
 }
 
 // The rolls of a template for member m, one item at most if it lies on the ground.
-static void roll(int m, const struct loot_table *t, int percent, int ground) {
-    int n;
+// level: of who had it
+static void roll(int m, const struct loot_table *t, int percent, int ground, int level) {
+    int n, in;
 
     for (n = 0; n < MAXLOOTRAND; n++) {
         if (ground && extra_cnt[m]) return;
         if (!t->item[n] || lootshare_quest(item_template(t->item[n])) || rare_rolled(t->item[n])) continue;
-        if (RANDOM(10000 * 100) < t->prob[n] * percent) give(m, create_item_nr(t->item[n]));
+        if (RANDOM(10000 * 100) >= t->prob[n] * percent) continue;
+        if ((in = create_item_nr(t->item[n]))) stone_from(in, level);
+        give(m, in);
     }
     if (ground && extra_cnt[m]) return;
     if (t->special_prob && RANDOM(t->special_prob) == 0 && RANDOM(LOOT_GEAR) && RANDOM(100) < percent) give(m, create_special_potion(t->special_str));
@@ -261,7 +264,7 @@ static int make_rare(int cn, const struct kill *k, int m, const struct loot_tabl
     for (; *n < MAXLOOTRAND + 3; (*n)++) {
         if (!(k->won[m] & (1 << *n))) continue;
         if (*n < MAXLOOTRAND) in = create_item_nr(t->item[*n]);
-        else if (1 << *n == WON_GEAR) in = create_special_item(t->special_str, 1, 10000);
+        else if (1 << *n == WON_GEAR) in = create_special_item(t->special_str, 1, 10000, level);
         else if (1 << *n == WON_ANYSLOT) in = demonkind_anyslot(level);
         else in = demonkind_piece(level);
         if (!in) continue;
@@ -362,7 +365,7 @@ int lootshare_die(int cn) {
         while ((in = make_rare(cn, k, m, &t, &made)))
             if (ground && extra_cnt[m]) free_item(in);
             else give(m, in);
-        roll(m, &t, percent, ground);
+        roll(m, &t, percent, ground, ch[cn].level);
     }
 
     if (ch[cn].gold) {

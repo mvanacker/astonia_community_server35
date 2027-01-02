@@ -91,11 +91,11 @@ def level_of(exp): return max(1, int((exp ** 0.5) ** 0.5))
 
 
 def read_limit(text):
-    """The highest raised value of an arch character: a number, or 'none' (docs/skill-limit.md)."""
+    """The highest raised value of an arch character: 100 as in 3.5, 120 with the switch of docs/skill-limit.md on, 'none' once it is lifted."""
     return 600 if str(text) in ('none', '0') else int(text)  # 600: more than all the exp there is buys
 
 
-# 100 as in 3.5, or another limit to try, for every tool: SKILL_LIMIT=none python builds.py ... (or builds.py --limit none)
+# For every tool: SKILL_LIMIT=120 python builds.py ... (or builds.py --limit 120). Above 100 all rules of src/nolimit.h hold.
 SKILL_LIMIT = read_limit(os.environ.get('SKILL_LIMIT', 100))
 NO_LIMIT_FILE = '_nolimit' if SKILL_LIMIT > 100 else ''  # the kept builds and runs without it have files of their own
 

@@ -49,10 +49,16 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 14 | `EXT_SV_ARMORY`: the clan armory: list, answers (docs/armory.md, "Messages") | |
 | 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
 | 16 | `EXT_SV_QUESTS`: the quest log: steps, places, the way there (see docs/questlog.md) | |
+| 18 | `EXT_SV_LIMITS`: how far skills and items go, 0: no end | |
 | 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
 | 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
+| 24 | `EXT_SV_PULSE`: the demons in view that a Pulse would slay now | |
 | 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
+| 21 | `EXT_SV_TRADE`: the trade window between two players | |
+| 16 | | `EXT_CL_TRADE`: the trade window: ask, answer, offer, accept |
+
+SV 18 and 19 and CL 14 belong to branches that aren't merged yet, SV 22 and CL 17 are reserved for the marketplace.
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -77,7 +83,7 @@ One byte, 1: this client has models for the demon sprites 700 (small), 701 (big)
 
 With the byte 2 it has models for the demon lords too, 709 (earth), 710 (fire) and 711 (ice), so a lord's body can be told from an ordinary demon's. With 1, what clients from before the lords' sprites say, a lord is 3.5's demon as he always was. With the byte 3 it has models for the demons of Hell too, 712 (small), 713 (big), 714 (caster) and 715 (the lord), see docs/hell.md. With 2 it gets the fire kinds 703 to 705 and the fire lord 710 for them, with 1 the fire kinds and 3.5's fire demon 157 for the lord, and without the message sprite 361, which the community client has and which is 157 for a client that says 1 or 2. An older server takes anything higher for the highest it knows. The lords have these sprites in dense pents only; elsewhere they are 3.5's demon for everybody.
 
-With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. Every number means all those below it as well. Without them a client gets 3.5's skeletons, sprite 299, or 8 for the mages (docs/random-dungeons.md). Elites are meant to be drawn bigger than others, and stand on one tile.
+With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. 6 adds the elites and the boss of the mine, 726 to 732, and 7 those of the robbers' den, 733 to 739, with the chief's guards 740 and 741. Every number means all those below it as well. Without them a client gets a sprite of 3.5 instead: the crypt's skeletons 299, or 8 for the mages, golems and a spider for the mine, robbers for the den (docs/random-dungeons.md, "What each type looks like"). Elites are meant to be drawn bigger than others, and stand on one tile.
 
 The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 3.5's. Rules in `src/demonkind.h`.
 
@@ -92,9 +98,20 @@ Mages and Seyan'Du have the skill Pulse again (`src/pulse.h`, `docs/pentagram_qu
 | What he is doing | `SV_ACT` with 19 (`PAC_PULSE`), no coordinates. On the map the action is 22, the gesture of Freeze |
 | Effect 21, `cef_pulse` (`nr`, `type`, `start`) | the wave, at the caster's tile (`SV_UEFFECT`), 6 ticks from `start`, out to 2 tiles |
 | Effect 22, `cef_pulseback` (`nr`, `type`, `cn`, `x`, `y`) | life drawn from the slain character `cn` to the caster on tile `x`, `y`, 7 ticks. One for each demon it slew: the sign that it worked |
-| Settings | text commands `/autopulse` (cast by itself whenever it brings more mana than it costs) and `/nopulse` (not while the lost connection fights on) |
+| Settings | text commands `/autopulse` (cast by itself as soon as it would slay one demon) and `/nopulse` (not while the lost connection fights on) |
 
 Useful on the action bar: it reaches demons within 2 tiles (a square) that have at most 75% of their life left, and slays those with less than its power. Power in points of life = strength x (100 + 4 x (Pulse - Immunity)) / 1000, at least strength / 100, where strength is Pulse, or 8 x mana if that is less. It costs strength / 8 mana.
+
+### `EXT_SV_PULSE` (24): whom a Pulse would slay now
+
+Life in percent doesn't tell it: a Pulse must take all the life a demon has left, and a big demon at 70% has three times what it takes. So the server says it, by the rule the spell itself uses (`pulse_finishes()` in `src/tool.c`), with the caster's Pulse and mana of this moment. To protocol 4 clients whose character has Pulse, when it changed, looked at 6 times a second; once after every login even if it is empty, so a client knows that the server sends it.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | bit 0: Pulse works where he is (dense pentagrams). Bit 1: a Pulse cast now would slay somebody. Ignore the others |
+| 1 | 2 each | character numbers, little-endian: every demon in view that a Pulse would slay if he were in reach. At most 64 |
+
+It is the whole list every time. Mark these demons and no others; light the button while bit 1 is set. With less mana than the full cost (Pulse / 8) the spell is weaker and the list is for that weaker spell. A Pulse that slays nobody costs the same and says so in a line of text, at most every 5 seconds.
 
 ### `EXT_SV_COMBAT` (7): in combat
 
@@ -229,6 +246,9 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 | 9 earth mud | `AC_EARTHMUD` | the aimed tile | 1 |
 | 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began (and the player standing there) | 1 |
 | 11 call | a boss calls servants | only as a mark of marked ground, see below: one will rise on this tile. Hurts nobody | 0 |
+| 12 strike | the Stone Golem of a random dungeon | a mark as well: the ground bursts on these tiles | 1 |
+| 13 sand | the Robber Chief of a random dungeon | a mark as well: whoever stands there when it flies is slowed for three seconds. Hurts nobody | 2 |
+| 14 missile | the same, his knives, and the bolts of his guard with the crossbow | a mark as well: something flies along the line when its time is up. The server shows no missile for it, draw one; its damage comes at once on the whole line | 0 |
 
 A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration. Draw it on the tile: it does not follow the target.
 
@@ -241,7 +261,7 @@ Danger: for melee and fire (fireball, fire ring) the server estimates the damage
 | 12 | u8 | number of marks, at most 24 (`LORD_MARKS`) |
 | 13 + 8n | s8 x4 | `x1 y1 x2 y2`: a line from one tile to the other, relative to `x`, `y`; a single tile if both are the same |
 | 17 + 8n | u8 | `radius` of tiles around every tile of the line, a square |
-| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call |
+| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call, a strike, sand and missiles |
 | 19 + 8n | u8 | `stay`: ticks it stays dangerous after that (acid rain, mud), else 0 |
 | 20 + 8n | u8 | `kind` |
 
@@ -311,6 +331,10 @@ Units: POWERSCALE, 1000 = 1 hitpoint per second. Damage taken is after armor and
 
 The models (all in `src/itemimpact.c`, one function each so they can be tuned): the monster is the random dungeon's level-scaled monster (`build_enemy()` in `random.c`) at the player's level; the pack is 3 of them, one in front and two at your sides (side attackers get the position bonus, your surround hits reach the two at your sides); the PvP opponent is the player as they are now. Fights are melee only, back to back swings at normal speed mode, full rage for builds with rage, lit ground, no spells, no regeneration. The server answers at most 4 requests per player per tick.
 
+### Limits (`EXT_SV_LIMITS` 18)
+
+Right after a login, and again when a god changes it: how far skills can be raised and items enhanced (docs/skill-limit.md). Payload, little-endian: u16 highest raised value of this character once he is an arch (100, or 120), u16 highest + on an item (20). **0 means there is no end**; only the price, the item level table and the exp end it then. The limits before arch (50) and of professions don't change. A server that doesn't send it has 100 and 20.
+
 ### Dialogue window and markers (`EXT_CL_DIALOG` 4, `EXT_SV_MARKER` 8, `EXT_SV_DIALOG` 9)
 
 Design and reasons are in docs/dialogue.md, the code in `src/dialogue.c` and `src/dialogue_table.c`. Nothing is sent to a client that didn't subscribe. All values are little-endian. A string is its length (u8, or u16 where noted) and that many bytes in Latin-1, without a zero and without colour codes. Read by position and ignore extra bytes at the end.
@@ -379,6 +403,48 @@ Kind 2, close: kind u8, window id u32, reason u8.
 An open that fails is answered with a close and a new window id, so every open gets exactly one page or close (after up to 3 seconds while the NPC finishes a step). An area change or logout ends the window without a message.
 
 What the NPC says for the first time also arrives as normal chat text (`SV_TEXT`), so a client may want to hide lines in the chat that it shows in the window. Repeated lines only come in the page.
+
+### Trade window (`EXT_SV_TRADE` 21, `EXT_CL_TRADE` 16)
+
+Two players trade with each other (rules and reasons: docs/trade.md). Rules in `src/traderule.c`, the game's side in `src/trade.c`. All values are little-endian, ticks are 24 a second. A string is its length (u8) and that many bytes in Latin-1, without a zero. Read by position and ignore extra bytes at the end.
+
+The server decides everything: a client only says what its player would like. Nothing but invitations is ever pushed on somebody, and only on a client that said it has the window (kind 0). The community client speaks version 4 too, so the version can't tell.
+
+`EXT_CL_TRADE` (client to server), by the first byte. A message of the wrong length, for another trade than the open one, or that isn't possible at the moment is ignored or answered with a notice:
+
+| Kind | Size | Fields |
+|---|---|---|
+| 0 hello | 2 | kind u8, version u8 (1). This client has the window. After every login and area change (at `SV_LOGINDONE`). The answer is kind 7 with `cn` 0 and 0 ticks: this server has the trade window |
+| 1 ask | 3 | kind u8, `cn` u16: invite this character |
+| 2 answer | 6 | kind u8, id u32 of who invites, yes u8 (1 yes, 0 no) |
+| 3 offer | 7 | kind u8, trade u32, slot u8 (backpack, 30 to 69), on u8 (1 offer, 0 take back). Says what shall be, not "the other way round", so a click that is sent twice does no harm |
+| 4 gold | 9 | kind u8, trade u32, amount u32 in silver: all he offers now, 0 none |
+| 5 accept | 9 | kind u8, trade u32, revision u32. On the first screen |
+| 6 back | 5 | kind u8, trade u32. From the second screen to the first |
+| 7 confirm | 9 | kind u8, trade u32, revision u32. On the second screen |
+| 8 close | 5 | kind u8, trade u32 |
+| 9 look | 7 | kind u8, trade u32, side u8 (0 his own, 1 the other's), place u8 (0 to 11). The full description comes as text like any other, with `ITEMDESC` 6000 + 12 x side + place. At most 24 a second |
+| 10 withdraw | 1 | kind u8: takes his own invitation back |
+
+`accept` and `confirm` carry the revision the player was looking at. If anything on offer has changed since, the numbers differ and the click does nothing. So nobody can swap something in the instant before the other one clicks.
+
+`EXT_SV_TRADE` (server to client), by the first byte:
+
+| Kind | Fields after the kind |
+|---|---|
+| 1 invited | id u32 (character id, as in the party), `cn` u16, ticks left u16, level u8, name string |
+| 2 invitation over | id u32, why u8: 1 time is up, 2 the other left or took it back, 3 answered |
+| 3 state | trade u32, revision u32, stage u8 (1 offer, 2 confirm), flags u8, lock u16 (ticks until accept or confirm works), `cn` of the other u16, his id u32, his level u8, his class u8 (1 warrior, 2 mage, 4 arch), his name string, then for himself and then for the other: accepted u8, gold u32 in silver, mark u16 |
+| 4 place | trade u32, side u8 (0 his own, 1 the other's), place u8 (0 to 11), mark u16, there u8 (0: empty now, nothing follows), slot u8 (backpack slot of his own item, 0 for the other's), sprite u32, name string, description string, lines u8, and for each: type u8 (1 bonus, 2 requirement, 3 note), text string |
+| 5 end | trade u32, why u8, text string |
+| 6 notice | trade u32, text string: why something didn't work |
+| 7 asked | `cn` u16, ticks left u16: his own invitation is on its way; 0 ticks: it is over, or there is none (the answer to hello) |
+
+- A new trade starts with a state; its number differs from the last one's, all places are empty.
+- When something changes, the places that changed come first and the state last, all in one tick. Show it when the state arrives.
+- `mark`: for so many ticks this place, or this gold, counts as changed a moment ago. An empty place can have a mark too: something was taken away there.
+- Flags of a state: 1 he gets nothing, 2 he gives nothing, 4 the other took something back, exchanged it or lowered his gold since the trade began, 8 the other's offer changed since the second screen was shown last.
+- Why it ended: 1 done, 2 he closed it, 3 the other closed it, 4 too far apart or out of sight, 5 a fight, 6 somebody died, 7 the other is gone, 8 not possible here. The text is a whole sentence for the window; the same is in the chat.
 
 ## Area changes
 

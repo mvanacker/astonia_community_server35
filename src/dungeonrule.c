@@ -10,6 +10,7 @@
 
 #include "server.h"
 #include "dungeon.h"
+#include "nolimit.h"
 #include "killshare.h"
 
 #define LENGTH(a) ((int)(sizeof(a) / sizeof((a)[0])))
@@ -31,6 +32,8 @@ const struct dun_kind dun_kind[DUNK_KINDS] = {
     {130, 200, -440, 0, -50, 0, 100, 100, 145, 0, 0}, // FIRE
     {180, 200, -440, 0, 0, 90, 100, 100, 0, 145, 0}, // STORM
     {180, 200, -440, 0, 0, 100, 100, 100, 0, 0, 150}, // FROST
+    {130, 0, -440, -200, 0, 100, 130, 100, 0, 0, 0}, // SHIELD
+    {70, 0, -440, -200, 0, 60, 100, 100, 0, 100, 0}, // ARCHER, his bolts fly like the boss's knives
 };
 
 // Monsters for so many players, percent. Together they make a group of any size take about as long as one.
@@ -98,7 +101,7 @@ void dun_monster_values(int kind, int level, int size, short *value) {
 #undef VAL
 }
 
-int dun_is_elite(int kind) { return kind >= DUNK_FAST && kind < DUNK_KINDS; }
+int dun_is_elite(int kind) { return kind >= DUNK_FAST && kind <= DUNK_FROST; }
 
 int dun_weight(int kind) { return dun_is_elite(kind) ? DUN_ELITE_WEIGHT : 1; }
 
@@ -192,6 +195,10 @@ int dun_orb_strength(int depth, int level) {
     int pay = dun_pay_level(depth, level), stone = pay < 40 ? STONE_EARTH : pay < 70 ? STONE_FIRE
         : pay < 103                                                                  ? STONE_ICE
                                                                                      : STONE_HELL;
+
+    if (nolimit_on) stone = stone_strength(pay < 40 ? 0x17 : pay < 70 ? 0x15
+                                                                      : 0x16,
+                                           pay);
 
     return STONES_AN_HOUR * stone * DUN_RUN_TIME / 3600 * DUN_STONES_PERCENT / 100 * dun_worth(depth, level) / 100;
 }

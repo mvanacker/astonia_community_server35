@@ -14,6 +14,7 @@
 #include <errno.h>
 
 #include "server.h"
+#include "nolimit.h"
 #include "classfight.h"
 #include "terrain.h"
 #include "tool.h"
@@ -410,7 +411,7 @@ static char *CF_tab[] = {
     "CF_IDEMON", //25
     "CF_NOGIVE", //26
     "CF_PLAYERLIKE", //27
-    "CF__UNUSED__", //28
+    "CF_NOEXP", //28
     "CF_PROF", //29
     "CF_ALIVE", //30
     "CF_DEMON", //31
@@ -857,6 +858,7 @@ int create_item_nr(int tmp) {
     it[n].serial = serin++;
 
     if (it[n].ID == IID_ALCHEMY_INGREDIENT) {
+        if (!it[n].complexity) stone_from(n, 0);
         if (it[n].drdata[0] == 0x17 && !it[n].complexity) {
             it[n].quality = 23 + die(2, 25);
             it[n].complexity = 23 + die(2, 25);
@@ -889,7 +891,7 @@ int create_item_nr(int tmp) {
             elog("%s (%s) has a quality of %d but that would be less than 90%%. fixed.", it[n].name, it[n].description, it[n].quality);
             it[n].quality = (int)(str * 0.9);
         }
-        if (str && !(it[n].flags & IF_NOENHANCE)) it[n].value = it[n].quality * 10;
+        if (str && !(it[n].flags & IF_NOENHANCE)) set_worth(it + n);
     }
 
     if (it[n].driver) call_item(it[n].driver, n, 0, ticker + 1);
@@ -1004,6 +1006,7 @@ int create_char_nr(int ctmp, int tmpa) {
         if ((itmp = ch_temp[ctmp].rand_item[m]) && RANDOM(10000) < ch_temp[ctmp].rand_prob[m]) {
             in = create_item_nr(itmp);
             if (in) {
+                stone_from(in, ch[n].level);
                 for (f = 30; f < INVENTORYSIZE && ch[n].item[f]; f++);
                 if (f < INVENTORYSIZE) {
                     ch[n].item[f] = in;
@@ -1018,7 +1021,7 @@ int create_char_nr(int ctmp, int tmpa) {
     }
 
     if (ch_temp[ctmp].special_prob && RANDOM(ch_temp[ctmp].special_prob) == 0) {
-        in = create_special_item(ch_temp[ctmp].special_str, LOOT_GEAR, 10000);
+        in = create_special_item(ch_temp[ctmp].special_str, LOOT_GEAR, 10000, ch[n].level);
         if (in) {
             for (f = 30; f < INVENTORYSIZE && ch[n].item[f]; f++);
             if (f < INVENTORYSIZE) {
@@ -1575,7 +1578,9 @@ void update_char(int cn) {
     for (n = 0; n < 30; n++) {
         if ((in = ch[cn].item[n])) {
             if (it[in].complexity > 0) {
-                if ((int)(it[in].complexity * 1.2) > it[in].quality) effectivity = (double)it[in].quality / it[in].complexity;
+                int full = item_full(it + in);
+
+                if ((int)(full * 1.2) > it[in].quality) effectivity = (double)it[in].quality / full;
                 else effectivity = 1.2;
             } else effectivity = 1.0;
 

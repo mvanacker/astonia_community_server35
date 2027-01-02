@@ -18,6 +18,7 @@
 #include "create.h"
 #include "see.h"
 #include "hardcore.h"
+#include "nolimit.h"
 #define NEED_PLAYER_STRUCT
 #define NEED_PLAYER_DRIVER
 #include "player.h"
@@ -41,6 +42,7 @@
 #include "store.h"
 #include "libload.h"
 #include "tool.h"
+#include "trade.h"
 #include "statistics.h"
 #include "sector.h"
 #include "player_driver.h"
@@ -74,6 +76,7 @@
 #include "bondrule.h"
 #include "gearcap.h"
 #include "regen.h"
+#include "pulse.h"
 #include "preconnect.h"
 #include "econ.h"
 
@@ -227,6 +230,24 @@ void decrypt(char *name, char *password) {
     for (i = 0; i < MAXPASSWORD; i++) {
         password[i] = password[i] ^ secret[name[1] % 4][i] ^ name[i % 3];
     }
+}
+
+// What a client has to know to offer the raises and enhancements there are.
+static void nolimit_enter(int nr) {
+    unsigned char buf[4];
+
+    int most = raise_limit(V_HP, ch[player[nr]->cn].flags | CF_ARCH); // before arch the client knows its 50
+
+    *(unsigned short *)buf = most >= RAISE_NO_LIMIT ? 0 : most;
+    *(unsigned short *)(buf + 2) = nolimit_on ? 0 : PLUS_MAX;
+    ext_send(nr, EXT_SV_LIMITS, buf, sizeof(buf));
+}
+
+void player_limits(void) {
+    int n;
+
+    for (n = 1; n < MAXPLAYER; n++)
+        if (player[n] && player[n]->state == ST_NORMAL) nolimit_enter(n);
 }
 
 static void read_login(int nr) {
@@ -397,6 +418,7 @@ static void read_login(int nr) {
     player[nr]->ticker = ticker;
     player[nr]->client_version = 0;
     player[nr]->knows_kinds = 0;
+    player[nr]->knows_trade = 0;
 
     // we use the old vendor field to transmit the client version
     if ((magic & 0xffffff00) == 0x8fd46100) player[nr]->client_version = magic & 0xff;
@@ -419,6 +441,7 @@ static void read_login(int nr) {
     grave_note(cn);
     classchoice_enter(cn);
     hardcore_enter(cn);
+    nolimit_enter(nr);
 
     log_items(cn);
 
@@ -2899,12 +2922,14 @@ void tick_player(void) {
                 break;
             case ST_NORMAL:
                 if (player[n]) loot_tick(n);
+                if (player[n]) trade_send(n);
                 if (player[n]) player_map(n);
                 if (player[n]) worn_send(n);
                 if (player[n]) dialogue_send_markers(n);
                 if (player[n]) questtrack_tick(n);
                 if (player[n]) options_tick(n);
                 if (player[n]) regen_send(n);
+                if (player[n]) pulse_tick(n);
                 if (player[n]) player_stats(n);
                 if (player[n]) player_act(n);
                 break;

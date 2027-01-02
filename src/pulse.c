@@ -5,6 +5,7 @@
  */
 
 #include "server.h"
+#include "nolimit.h"
 #include "pulse.h"
 
 int pulse_works_on(int dense_demon, int player) {
@@ -24,7 +25,7 @@ int pulse_cost(int strength) {
 // the caster has Pulse, as much again for every 25 points more, never less
 // than a tenth of it.
 int pulse_power(int skill, int strength, int immunity) {
-    int percent = max(10, 100 + (skill - immunity) * 4);
+    int percent = max(10, 100 + skill_difference(skill, immunity) * 4);
 
     return strength * (percent * (POWERSCALE / 100)) / 10;
 }
