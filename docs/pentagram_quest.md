@@ -118,17 +118,22 @@ What each member earns against somebody alone, exp with missions and drops, from
 
 Before is without added groups and with a group counting for one member's mission. The model is higher than the real server for big parties, probably because it lets a party find and split its fights without losing time.
 
-Scripted warriors with typical gear on a real server, seven minutes a round, in parties of 2, 3 and 5 against one alone, two to four rounds each. All exp is kill exp and the missions, which are counted from the groups slain. They drink when they are low:
+Scripted warriors with typical gear on a real server, with all demons coming at once, in parties of 2, 3 and 5 against one alone: three rounds of seven minutes for each number, at pentagrams of level 24, 36 and 45. In brackets the lowest and the highest round. Exp is kill exp and the missions, which are counted from the groups slain; solves are left out, and so is the exp lost by dying.
 
-| Members | 2 | 3 | 5 |
-|---|---|---|---|
-| level 50, all exp of each | 101% | 89% | 104% |
-| level 75, all exp of each | 98% | 112% | 96% |
-| level 50, kill exp of each | 99% | 81% | 95% |
-| level 75, kill exp of each | 99% | 105% | 95% |
-| mission demons of each, 50 and 75 | 103 and 97% | 98 and 114% | 113 and 97% |
+| | Alone | 2 members | 3 members | 5 members |
+|---|---|---|---|---|
+| level 50, kills an hour of all | 740 | 990, 133% (118 to 151) | 1,020, 137% (100 to 171) | 1,190, 161% (122 to 215) |
+| level 75 | 810 | 1,200, 147% (139 to 160) | 1,500, 184% (163 to 208) | 1,680, 205% (184 to 222) |
+| level 100 | 640 | 950, 148% (143 to 159) | 1,210, 190% (171 to 203) | 1,690, 265% (242 to 287) |
+| level 50, exp of each | 100% | 86% (78 to 91) | 71% (52 to 88) | 62% (48 to 84) |
+| level 75 | 100% | 90% (88 to 93) | 93% (89 to 103) | 81% (70 to 90) |
+| level 100 | 100% | 92% (86 to 100) | 98% (93 to 102) | 114% (105 to 119) |
+| deaths at 50, 75 and 100 | 0, 0, 2 | 0, 1, 11 | 1, 0, 4 | 0, 1, 11 |
 
-Single rounds of one size lie up to 19 points apart, so this says about as much as alone, not which size is best. Left out are two rounds at level 50: one alone who died, and one of five that fought only a sixth of the time. Nobody gains by a third who doesn't fight (one round each at 75): with one who never strikes by himself but hits back when he is hit each got 89%, with one the demons don't see the two who fought got 79% each, and a single demon counted for him. Drops were measured earlier, at 93 to 103, 82 to 94 and 85 to 114% of alone.
+- **A group kills more demons an hour than one alone**, at every size and level. Only one round of 27 came out the same as alone: three at level 50, who fought just a third of the time.
+- **Each member gets his share of that.** With 25% more for each further member a party has to kill 1.6, 2 and 2.5 times as much for 2, 3 and 5 to earn as much each as alone. Five at level 100 do; five at level 50 get to 1.6 times. They kill 1.7 times as fast while they fight, and they spend less of the time fighting: 54% instead of 58%. Everybody waits until the last of 20 demons is down, and not all of them have one to strike.
+- **Dying**: hardly at 50 and 75: three deaths in 7.7 hours, every member's time added up. At 100 it is one in 10 minutes of each member's play alone, 4 minutes in a pair, 16 in three and 10 in five. Each had ten potions and had drunk seven to all ten of them by the end of a round at 100; somebody with a full bag should live longer. Nobody healed.
+- Rounds are short (4 to 13 pentagrams touched at the right level), so read the brackets, not the last digit. Before, when a third stood by without fighting, nobody gained: each got 79 to 89%. Mages and healers were not measured.
 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
