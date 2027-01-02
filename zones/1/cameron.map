@@ -30093,13 +30093,22 @@ field="81,35"
 gsprite=12006
 
 field="82,35"
-gsprite=12007
+gsprite=-420494485
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="83,35"
-gsprite=12008
+gsprite=50035
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="84,35"
-gsprite=12006
+gsprite=-420625551
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="85,35"
 gsprite=12007
@@ -30917,13 +30926,22 @@ field="81,36"
 gsprite=12000
 
 field="82,36"
-gsprite=12001
+gsprite=-420494484
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="83,36"
-gsprite=12002
+gsprite=50036
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="84,36"
-gsprite=12000
+gsprite=50032
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="85,36"
 gsprite=12001
@@ -31751,13 +31769,22 @@ field="81,37"
 gsprite=12013
 
 field="82,37"
-gsprite=12014
+gsprite=-420494483
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="83,37"
-gsprite=12005
+gsprite=-420428946
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="84,37"
-gsprite=12003
+gsprite=-420428945
+flag=MF_RESTAREA
+flag=MF_PEACE
+flag=MF_NEUTRAL
 
 field="85,37"
 gsprite=12004

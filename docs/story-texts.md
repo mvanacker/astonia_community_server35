@@ -258,3 +258,131 @@ Checked for the story books: no diary in src/book.c has a later date than day 17
 **Swamp: the shaft beside it** (src/base.c)
 
 > A few steps down the shaft is choked with broken rock and wet clay. Nobody will get through here again.
+
+**Cameron: Logain**, from level 8 until Seymour in Aston has been met (src/cameron.c)
+
+> Hail thee, %s. A rider from Aston sat at this table. Seymour, Staff Sergeant of the Seyan'Du, is looking for strong arms, and thine are strong enough by now.
+
+> Take the road through the woods north-west of town and follow it to its very end. Aston lies behind them. Ask for Seymour there, he has work for thee, and a rank.
+
+- Checked against: Seymour's own lines in src/aston.c (Staff Sergeant, hires strong looking adventurers, offers rank), the path in zones/1/cameron.map that ends at the passage to Aston
+
+## Hints for newcomers
+
+In the help window of the client, each once in a character's life (src/hints.c). `#` opens the window, `$` starts a new line. Keys and names of buttons are those of our client; change them here when the client changes them.
+
+**Hint**, at the first login
+
+> #Welcome to Astonia 4, %s.$Click the ground to walk and a person to talk. James is close by and has work for you.$/hints off ends these hints, /hints on brings them back.
+
+**Hint**, before the first two enemies close together in sight, up to level 12
+
+> #Two of them, and two at once are more than twice the trouble. Let one see you, step back around a corner and fight him there. Or stand in a doorway, where only one can reach you.
+
+**Hint**, in the dark, torch in the hand
+
+> #It is dark here. Press I for the inventory and right-click the torch in your hand to light it.
+
+**Hint**, in the dark, torch in the backpack
+
+> #It is dark here, and you carry a torch. Press I for the inventory, click the torch, click the place for your left hand, then right-click it there to light it.
+
+**Hint**, in the dark without a torch
+
+> #In the dark without a torch? Here is one, in your left hand. Press I for the inventory and right-click it to light it. The merchants have more.
+
+**Hint**, after the first kill
+
+> #Your enemy is down. Click the body to see what is in it, then click what you want to keep.
+
+**Hint**, in front of Lydia or Gwendylon with what she wants
+
+> #You have what she asked for. Click her to talk, then choose to hand it over.
+
+**Hint**, a minute in Cameron without a quest
+
+> #An exclamation mark over somebody's head means work for you. Click him to hear what it is.
+
+**Hint**, with the first open quest
+
+> #Your quests stand below the small map, with what to do now. Click one to see the place on the large map. Click Line off there, and dots on the ground lead you to it.
+
+**Hint**, leaving the village, fighters
+
+> #Out here things may turn on you. Click an enemy to attack him, and press E for your Warcry: it slows all who stand around you.
+
+**Hint**, leaving the village, mages
+
+> #Out here things may turn on you. Before a fight hold SHIFT and press R for Bless, then E for Magic Shield. It takes the blows until it is used up.
+
+**Hint**, leaving the village, mages
+
+> #Lightning is your weapon. Press R for a Flash when enemies are close, and E to throw a ball at one who is still far off.
+
+**Hint**, after that, everybody
+
+> #Your skills are on Q, E, R and F, with more places while you hold SHIFT, ALT or both. Click a place on the bar at the bottom to put another skill there.
+
+**Hint**, the first shop
+
+> #In a shop a click buys. To sell, right-click your own things. Point at something to see what it is and what it costs.
+
+**Hint**, beside a chest of the first quests
+
+> #That chest may hold what you are looking for. Click it to open it. If it is locked, somebody in this place had the key: search the bodies.
+
+**Hint**, something on the pointer for half a minute
+
+> #You still hold something on the pointer. Press I and click a free place in the backpack to keep it, or click the ground to drop it.
+
+**Hint**, experience for a main skill
+
+> #You have experience to spend, and only what you spend makes you stronger. Press C and click the + beside a skill.
+
+**Hint**, in Cameron from level 8, before he has spoken to Logain about it
+
+> #A rider came from Aston with word for strong arms. Logain in the tavern of Cameron knows more.
+
+**Hint**, after Gwendylon's four skulls
+
+> #If a quest is still too hard, do an old one again for some experience. Press L for the quest log and click Do again beside it.
+
+**Hint**, a quiet moment, with a potion
+
+> #Keep an eye on the red orb: it is your life. When it runs low press 1, 2, 3 or 4, and you drink the first potion in that column of your backpack.
+
+**Hint**, a quiet moment
+
+> #In the inventory a click picks up and a right click uses or wears. Out in the world a right click only looks, and never does any harm.
+
+**Hint**, a quiet moment, fighters, from level 2
+
+> #A fighter does best when his weapon skill, Attack and Parry grow together. Then come Immunity, against spells, and Tactics.
+
+**Hint**, a quiet moment, mages, from level 2
+
+> #A mage does best with Lightning, Magic Shield and Immunity. Raise Dagger or Staff a little too, and he is hit less often.
+
+**Hint**, a quiet moment, from level 2
+
+> #Press ENTER, say something, and press ENTER again: those around you hear it. To speak with the whole world type /join 2 once, then /c2 before your words.
+
+**Hint**, a quiet moment, from level 5
+
+> #Trading with a stranger? Go to the Trader, in a small house on the eastern side of Cameron. He holds the goods of both until both agree.
+
+**Hint**, a quiet moment, from level 8
+
+> #Jeremy in Aston sells the Orb of Enhancement. Take a piece of gear with a bonus on the pointer and right-click the orb: every bonus on it grows by one.
+
+**Hint**, a quiet moment, from level 8
+
+> #Stairs in Aston lead down to the Pentagrams. Touch one and demons come. When enough of them are lit, all who helped gain experience.
+
+**Hint**, a quiet moment, from level 8
+
+> #The demons of the Pentagrams leave gear with bonuses, and Earth, Fire and Ice Stones. Take a stone on the pointer and right-click your orb: it grows stronger.
+
+**Hint**, a quiet moment, from level 8
+
+> #Gear with bonuses wears out in use. Take it on the pointer and right-click silver to mend it, or gold to make it better than it was. Both lie in the mines north of Aston.

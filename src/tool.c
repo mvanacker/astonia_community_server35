@@ -38,7 +38,9 @@
 #include "notify.h"
 #include "tool.h"
 #include "weaponrule.h"
+#include "bondrule.h"
 #include "earrings.h"
+#include "starter.h"
 #include "shrine.h"
 #include "military.h"
 #include "prof.h"
@@ -809,6 +811,7 @@ int look_item(int cn, struct item *in, int slot) {
         if (bond_allows(in, ch[cn].sID)) log_char(cn, LOG_SYSTEM, 0, "Bound to your account: only your own characters can use it.");
         else log_char(cn, LOG_SYSTEM, 0, "Bound to another account.");
     }
+    if (in->flags & IF_GIFT) log_char(cn, LOG_SYSTEM, 0, "From Ishtar: it can't be unbound or lent, and no merchant pays for it.");
 
     if (in->flags & IF_QUEST) log_char(cn, LOG_SYSTEM, 0, "This is a quest item. You cannot drop it or give it away.");
     if (in->flags & IF_NOENHANCE) log_char(cn, LOG_SYSTEM, 0, "This item resists magic, so you cannot enhance it using orbs or shrines.");
@@ -832,10 +835,10 @@ int look_item(int cn, struct item *in, int slot) {
         }
     }
 
-    if (in->value) {
-        if (in->value > 1000 * 100) log_char(cn, LOG_SYSTEM, 0, "Base Value: %sG", bignumber(in->value / 100));
-        else if (in->value % 100) log_char(cn, LOG_SYSTEM, 0, "Base Value: %.2fG", in->value / 100.0);
-        else log_char(cn, LOG_SYSTEM, 0, "Base Value: %dG", in->value / 100);
+    if (item_price(in)) {
+        if (item_price(in) > 1000 * 100) log_char(cn, LOG_SYSTEM, 0, "Base Value: %sG", bignumber(item_price(in) / 100));
+        else if (item_price(in) % 100) log_char(cn, LOG_SYSTEM, 0, "Base Value: %.2fG", item_price(in) / 100.0);
+        else log_char(cn, LOG_SYSTEM, 0, "Base Value: %dG", item_price(in) / 100);
     }
 
     if (get_char_version(cn) > 0 && slot != -1) log_char(cn, LOG_SYSTEM, 0, "\260c5.");
@@ -2073,6 +2076,7 @@ int calculate_complexity(int in) {
 // changes nothing.
 void update_fix_item(int in, int cn) {
     earrings_convert(it + in);
+    starter_convert(it + in);
     weaponrule_handless(it + in);
 
     // two kinds of key parts had the ID of another quest's item

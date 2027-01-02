@@ -24,9 +24,10 @@
 #include "demonkind.h"
 
 int pents_dense = 1; // server.c sets it from the config
+int party_pents = 1; // this too
 
 int pents_dense_here(void) {
-    return pents_dense && (areaID == 4 || areaID == 7 || areaID == 9);
+    return pents_dense && pent_area(areaID);
 }
 
 void demonkind_make(int cn, int kind) {
@@ -44,6 +45,13 @@ void demonkind_make(int cn, int kind) {
     ch[cn].mana = ch[cn].value[0][V_MANA] * POWERSCALE;
     ch[cn].sprite = demonkind_sprite(ch[cn].sprite, kind);
     set_sector(ch[cn].x, ch[cn].y);
+}
+
+void demonkind_boss(int cn) {
+    demonkind_make(cn, DEMONKIND_BIG);
+    ch[cn].value[1][V_HP] = ch[cn].value[1][V_HP] * HELLBOSS_HEALTH / 100;
+    update_char(cn);
+    ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
 }
 
 void demonkind_mates(const int *cn, int cnt) {
@@ -94,7 +102,7 @@ void demonkind_knows(int nr, const unsigned char *data, int len) {
     int knows;
 
     if (!player[nr] || len < 1) return;
-    knows = min(data[0], KNOWS_LORDS);
+    knows = min(data[0], KNOWS_MOST);
     if (player[nr]->knows_kinds == knows) return;
 
     player[nr]->knows_kinds = knows;
@@ -102,7 +110,7 @@ void demonkind_knows(int nr, const unsigned char *data, int len) {
 }
 
 static struct pentstat {
-    int swings, hits, kills, groups, levels, exp;
+    int swings, hits, kills, groups, more, levels, exp;
 } pents;
 
 void pentstat_swing(int cn, int co, int dam, int direct) {
@@ -119,9 +127,13 @@ void pentstat_kill(int cn, int killer) {
     if (demonkind_counts(cn)) pents.groups++;
 }
 
+void pentstat_more(void) {
+    pents.more++;
+}
+
 void pentstat_flush(void) {
     if (!pents.kills) return;
-    tel("pents", "dense=%d players=%d kills=%d groups=%d swings=%d hits=%d demon=%d exp=%d", pents_dense, online, pents.kills, pents.groups, pents.swings, pents.hits, pents.levels / pents.kills, pents.exp);
+    tel("pents", "dense=%d players=%d kills=%d groups=%d more=%d swings=%d hits=%d demon=%d exp=%d", pents_dense, online, pents.kills, pents.groups, pents.more, pents.swings, pents.hits, pents.levels / pents.kills, pents.exp);
     memset(&pents, 0, sizeof(pents));
 }
 

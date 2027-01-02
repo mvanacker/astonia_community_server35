@@ -78,6 +78,8 @@ Hidden quests and the guide's switch are saved with the character, on the server
 
 A new quest needs a row in `dialogue_table.c` and steps here. `tests/unit/queststep_test.c` fails if a quest somebody gives has no steps, if a state has no step, if a step has no place, or if a row can never come up.
 
+Logain in Cameron opens Seymour's first quest from level 8 (`dlg_aston_word()`), before they have met. Until then its step is the way to him, so the guide leads to Aston.
+
 How places were chosen:
 
 - The quest's text tells where to go, or it is a person: the exact spot.

@@ -94,6 +94,8 @@ EXT_SV_CLASS = 15  # class picks (docs/classes.md)
 EXT_CL_CLASS = 12
 EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
 EXT_CL_QUESTS = 13
+EXT_SV_OPTIONS = 20  # what the player can switch (docs/protocol.md, "Options")
+EXT_CL_OPTIONS = 15
 EXT_SV_DUNGEON = 17  # the random dungeon we are in (docs/random-dungeons.md)
 
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
@@ -226,6 +228,7 @@ def parse_dungeon(p: bytes) -> dict:
     if p[0] == 1:
         out = dict(zip(("number", "flags", "level", "left", "top", "width", "height", "players", "full"), get("IBBHHBBBB")), kind="start")
         out["type"] = text()
+        out["version"] = get("B") if pos < len(p) else 1
     elif p[0] == 2:
         out = {"kind": "tiles", "tiles": {}}
         for _ in range(get("B")):
@@ -242,6 +245,8 @@ def parse_dungeon(p: bytes) -> dict:
             out["marks"][m["id"]] = dict(m, name=text())
     elif p[0] == 4:
         out = dict(zip(("state", "slain", "monsters", "pay", "closes", "left"), get("BHHBHB")), kind="state")
+        if pos < len(p):  # from version 2 on
+            out["bar"], out["boss"] = get("BB")
     elif p[0] == 5:
         out = {"kind": "end", "reason": get("B")}
     else:
@@ -973,6 +978,25 @@ class Client:
     def quest_messages(self, kind: str) -> list:
         """The EXT_SV_QUESTS messages of one kind received so far, parsed, oldest first."""
         return [m for m in (parse_quests(p) for sub, p in self.ext if sub == EXT_SV_QUESTS) if m["kind"] == kind]
+
+    def options(self) -> dict:
+        """The newest EXT_SV_OPTIONS: id -> (value, lowest, highest), None before the first."""
+        newest = None
+        for sub, p in self.ext:
+            if sub != EXT_SV_OPTIONS:
+                continue
+            if len(p) != 1 + 8 * p[0]:
+                raise ValueError("EXT_SV_OPTIONS with %d bytes for %d options" % (len(p), p[0]))
+            newest = {}
+            for n in range(p[0]):
+                nr, kind, value, low, high = struct.unpack_from("<BBhhh", p, 1 + 8 * n)
+                if nr in newest or kind > 1 or not low <= value <= high:
+                    raise ValueError("EXT_SV_OPTIONS: %r" % ((nr, kind, value, low, high),))
+                newest[nr] = (value, low, high)
+        return newest
+
+    def set_option(self, nr: int, value: int) -> None:
+        self.send_ext(EXT_CL_OPTIONS, struct.pack("<BBh", 2, nr, value))
 
     def quest_step(self, qnr: int) -> dict:
         """The last thing we were told about an open quest ({}: nothing)."""

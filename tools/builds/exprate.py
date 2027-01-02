@@ -31,7 +31,7 @@ import pentmap as pm
 HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
-MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 102  # mission.h
+MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 118  # mission.h
 MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 13 if c.NO_LIMIT_FILE else 16  # mission.h, MISSION_EXP_WORTH_NOLIMIT without the limit
 RANK_RULES = 24  # mission.h ARMY_RANK_RULES
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
@@ -126,6 +126,7 @@ class Purse:
         """(exp without the solver's part, the solver's part) after the cap, and the uncapped sum"""
         own = sum(v // 5 for v, _, _ in self.top) + (self.sixth or 0) + self.bonus
         full = own + self.solver
+        if not full: return 0, 0, 0
         paid = min(level_value(level) // 6, full)
         return paid * own / full, paid * self.solver / full, full
 
@@ -135,6 +136,7 @@ class Purse:
 def ticks(speed, fast, base): return k.action_ticks(speed, 'fast' if fast else 'normal', base)
 
 
+ICE_SMASHES = False  # the server's big demons of the ice strike their heavy blow; here only if this is set, as the tables made before Hell don't count it
 PLAYS_WELL = False  # a mage who sets off his Flash in the group before he burns and pulses it, tools/meta/pentwatch.py
 
 
@@ -298,17 +300,19 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             sp, beside = d.s['speed'], d.near <= now
             if beside and d.kind and sum(x.near <= now for x in foes[:foes.index(d)]) >= 4: beside = False  # no room, only 4 can hit
             t12, d.act = ticks(sp, False, 12), None
-            if d.s.get('freeze') and d.near <= now + 2 * TICKS:
-                if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6
-                elif d.s['endurance'] >= 12 and p.wslow[0] <= now and k.warcry_slow(d.s['warcry'], imm)[0]: d.act = 'warcry'
-                elif d.mana >= 2 and d.hp < d.s['hp'] / 2 and d.heal <= now:
-                    m = min(d.s['heal'], d.mana)
-                    d.act, d.mana, d.rate = 'heal', d.mana - m, m / 2 / k.HEAL_TICKS
-                elif d.mana >= 6 and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6
-            elif d.kind == BIG and beside and d.smash <= now:  # demonkind.h; he steps out and comes back
+            if d.kind == BIG and beside and d.smash <= now and (not d.s.get('warcry') or ICE_SMASHES):  # demonkind.h; he steps out and comes back
                 d.act, d.smash = 'smash', now + pause
                 d.dodged = rng.random() < dodge * (0.5 if any(x is not d and x.near <= now for x in foes) else 1)
                 if d.dodged: pnext, pact = max(pnext, now + 4 * walk), None
+            elif d.s.get('freeze') and d.near <= now + 2 * TICKS:
+                if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6
+                elif d.s.get('warcry') and d.s['endurance'] >= 12 and p.wslow[0] <= now and k.warcry_slow(d.s['warcry'], imm)[0]: d.act = 'warcry'
+                elif d.mana >= 2 and d.s.get('heal') and d.hp < d.s['hp'] / 2 and d.heal <= now:
+                    m = min(d.s['heal'], d.mana)
+                    d.act, d.mana, d.rate = 'heal', d.mana - m, m / 2 / k.HEAL_TICKS
+                elif d.mana >= 6 and d.s.get('lightning') and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6
+            if d.act: pass
+            elif d.s.get('lightning') and d.near <= now + 2 * TICKS and d.mana >= 6 and d.flash <= now: d.act, d.mana = 'flash', d.mana - 6  # the elites of the dungeons
             elif d.kind == CASTER and not beside and d.mana >= 6 and d.block <= now and raw >= 1000 and any(x.kind != CASTER for x in foes) and rng.random() > clear:
                 d.block = now + TICKS  # his friends stand in the way
             elif d.kind == CASTER and not beside and d.mana < 6: d.near = min(d.near, now + 7 * ticks(sp, False, 8))  # spent, comes closer
@@ -439,14 +443,17 @@ def lord_fight(p, count, demon, rng, dodge, dense=False, marks=True):
 
 
 # ----- a stretch of penting -----
-def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False, rank=None):
+def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False, rank=None, size=1, more=0):
     """One player alone in the area of one pentagram level. missions: 'day' (3.5: one per game day of 2 h, 75 to
     200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
     limit, he picks the length and a demon level near his own, and is paid by rank: that of his level if it isn't given) or None. moving: hp and mana also
     come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5.
-    kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. Returns totals and the exp per hour of each source."""
+    kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. 
+    size: one of so many members of a party, all alike, who stay together and share every fight evenly (partymore.py); more: groups a
+    pentagram calls for them on top of its one when they touch it, 0.5 is one every other time. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
     stats = {'speed': 0, 'offense': 0, **stats}
+    a['online'] = size
     a.update(assume or {})
     st, rng = STYLES[style], random.Random(seed * 1000 + level)
     p, dist = Player(cls, stats, rng), pm.distances(pent)
@@ -483,9 +490,16 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         p.rage *= 0.96 ** (sec / 2)  # act.c reduce_rage: 1/25 per step and per idle action
         advance(sec)
 
+    def part(group):  # his part of a group: some of the demons, or some of the blows at one
+        n = len(group) / size
+        if n < 1: return [dict(d, hp=max(1, round(d['hp'] * n))) for d in rng.sample(group, 1)]
+        return rng.sample(group, int(n) + (rng.random() < n % 1))
+
     def battle(groups):  # [(demons, steps away)]
         nonlocal mission
-        foes = [Demon(x, approach(x, steps) if steps is not None else FAR if x['kind'] == CASTER else 12, x['level']) for g, steps in groups for x in g]
+        mine, pays = groups, (1 + 0.25 * (size - 1)) / size  # killshare.h KILLSHARE_BONUS
+        if size > 1: mine = [(part(g), steps) for g, steps in groups]
+        foes = [Demon(x, approach(x, steps) if steps is not None else FAR if x['kind'] == CASTER else 12, x['level']) for g, steps in mine for x in g]
         foes.sort(key=lambda d: d.near)
         sec = fight(p, foes, rng, a['dodge'], a['clear']) + a['loot'] * (len(groups) + 0.3 * (len(foes) - len(groups)))
         r['fight'] += sec
@@ -500,12 +514,12 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             r['deaths'] += 1
             p.hp = 0
             return
-        for d in foes: r['exp_kill'] += dm.kill_exp(d.kind, d.level, level) if d.kind else kill_exp(d.level, level, cap)
         for g, _ in groups:
+            r['exp_kill'] += pays * sum(dm.kill_exp(d['kind'], d['level'], level) if d['kind'] else kill_exp(d['level'], level, cap) for d in g)
             r['kills'] += 1  # a group counts as one
             r['demons'] += len(g)
             if mission and g[0]['level'] == mission[1]:  # death.c check_military_solve: that exact level, whatever your own is
-                mission[0] -= 1
+                mission[0] -= 1 / size  # one member's, they take turns
 
     while t < end:
         if missions and trip_due and (missions != 'day' or int(t // DAY) != day_solved):
@@ -544,7 +558,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             state[goal], active, done = 1, active + 1, done + 1
             if done >= n:  # the whole level is lit: it alone starts over
                 state, done, area_at = [2 if x == 1 else x for x in state], 0, t
-            purse.add(pent, goal + 1, color[goal], goal, active >= want)
+            if rng.randrange(size) == 0: purse.add(pent, goal + 1, color[goal], goal, active >= want)  # whoever touched it
             if active >= want:
                 own, solver, full = purse.solve(level)
                 r['solves'] += 1
@@ -556,7 +570,14 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
                 state, active, done, solved_at = [2 if x else 0 for x in state], 0, 0, t
                 purse, want = Purse(rng), solve_count(rng, a['online'], total)
             elif not guard[goal]:  # touching calls one demon
-                battle([(call(rng, pent, kinds), None)])
+                left = 1 + int(more) + (rng.random() < more % 1)
+                while left > 0 and p.hp:  # demonkind.h MORE_AT_ONCE, the others come when there is room
+                    if left < 1 + int(more):
+                        advance(2.5)
+                        r['wait'] += 2.5
+                        breathe()
+                    battle([(call(rng, pent, kinds), None) for _ in range(min(size * 3 // 2, left))])
+                    left -= size * 3 // 2
         if mission and mission[0] <= 0 and not trip_due: 
             trip_due, day_solved = True, taken
             r['missions'] += 1  # handed in on the next trip
@@ -1030,9 +1051,9 @@ def compare_kinds(levels, style, gear):
 
 
 def stone_chance():
-    """What the demons of the three areas carry, from their templates: {demon level: (stone, chance)}, create.c create_char()"""
+    """What the demons of the four areas carry, from their templates: {demon level: (stone, chance)}, create.c create_char()"""
     out = {}
-    for path, stone in (('4/pents', 'earth'), ('7/fire_pents', 'fire'), ('9/ice_pents', 'ice')):
+    for path, stone in (('4/pents', 'earth'), ('7/fire_pents', 'fire'), ('9/ice_pents', 'ice'), ('27/hell_pents', 'hell')):
         for part in re.split(r'^penter(?=\d+:)', open(f'{HERE}/../../zones/{path}.chr', encoding='latin-1').read(), flags=re.M)[1:]:
             out[int(re.match(r'\d+', part)[0]) + 5] = stone, int(re.search(r'^rprob=(\d+)\s*\nritem=alc_stone', part, re.M)[1]) / 10000
     return out

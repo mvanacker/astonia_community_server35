@@ -150,6 +150,7 @@ static void give_first_kill(int cn, int co) {
                (ch[co].class >= 237 && ch[co].class <= 244) || // mine, zombie
                (ch[co].class >= 336 && ch[co].class <= 365) || // bones, skelly, zombie, wizard
                (ch[co].class >= 500 && ch[co].class <= 600) || // random dungeon dark skellies
+               (ch[co].class >= 701 && ch[co].class <= 850) || // and above level 100
                (ch[co].class >= 388 && ch[co].class <= 403)) { // hell pents demons
         log_char(cn, LOG_SYSTEM, 0, "You just killed your first level %d %s. Congratulations!", ch[co].level, ch[co].name);
     } else if ((ch[co].class >= 258 && ch[co].class <= 305) || (ch[co].class >= 404 && ch[co].class <= 411)) {
@@ -305,7 +306,7 @@ int drop_grave(int in, int x, int y, int isplayer) {
 [6..7]	c3 for player bodies
 [8..11]	expire timer call count */
 int die_char(int cn, int co, int ispk) {
-    int in, n, x, y, sprite, dir, tmp, ct, offset, bag;
+    int in, n, x, y, sprite, dir, tmp, ct, offset, bag, left = 0;
 
     x = ch[cn].x;
     y = ch[cn].y;
@@ -395,7 +396,7 @@ int die_char(int cn, int co, int ispk) {
             if ((in = ch[cn].item[n])) {
                 if ((n > 11 && n < 30) || !add_item_container(ct, in, -1)) {
                     free_item(in);
-                }
+                } else left = 1;
                 ch[cn].item[n] = 0;
             }
         }
@@ -410,7 +411,10 @@ int die_char(int cn, int co, int ispk) {
             if (in) {
                 if (!add_item_container(ct, in, -1)) {
                     free_item(in);
-                } else ch[cn].gold = 0;
+                } else {
+                    ch[cn].gold = 0;
+                    left = 1;
+                }
             }
         }
     } else { // no body, or no room for it: a player keeps his things, only the spells go
@@ -452,6 +456,7 @@ int die_char(int cn, int co, int ispk) {
 
             dlog(cn, 0, "died and lost %d exp", loss);
         }
+        if (left) log_char(cn, LOG_SYSTEM, 0, "What thou wearest is still on thee. Thy backpack and gold lie with thy body for 30 minutes: go back and left-click on it. What thou leavest there, the grave keeper puts into thy depot, where thou findest it when thou logst in again.");
 
         ch[cn].flags &= ~(CF_DEAD);
         ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;

@@ -27,6 +27,7 @@
 #define INTENT_EARTHRAIN 8 // AC_EARTHRAIN, area at a tile
 #define INTENT_EARTHMUD 9 // AC_EARTHMUD, area at a tile
 #define INTENT_SMASH 10 // AC_SMASH, heavy blow, area at a tile
+#define INTENT_CALL 11 // a servant is about to rise on this tile; as a mark of marked ground only, hurts nobody
 
 // danger levels, sent as one byte
 #define INTENT_DANGER_LOW 0

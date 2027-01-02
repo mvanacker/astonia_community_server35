@@ -51,6 +51,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 16 | `EXT_SV_QUESTS`: the quest log: steps, places, the way there (see docs/questlog.md) | |
 | 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
+| 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
+| 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -73,7 +75,9 @@ It is the whole outfit every time: a slot whose bit is clear is empty. An `SV_NA
 
 One byte, 1: this client has models for the demon sprites 700 (small), 701 (big) and 702 (caster) of the earth pentagrams, 703 to 705 of the fire and 706 to 708 of the ice pentagrams. Send it once after every login (`SV_LOGINDONE`), area changes included; the server then sends the map in view again. Without it a client gets 3.5's demon, sprite 27, 157 or 39, on the map and for bodies (`100000 + sprite * 1000 + frame`).
 
-With the byte 2 it has models for the demon lords too, 709 (earth), 710 (fire) and 711 (ice), so a lord's body can be told from an ordinary demon's. With 1, what clients from before the lords' sprites say, a lord is 3.5's demon as he always was. An older server takes 2 for 1. The lords have these sprites in dense pents only; elsewhere they are 3.5's demon for everybody.
+With the byte 2 it has models for the demon lords too, 709 (earth), 710 (fire) and 711 (ice), so a lord's body can be told from an ordinary demon's. With 1, what clients from before the lords' sprites say, a lord is 3.5's demon as he always was. With the byte 3 it has models for the demons of Hell too, 712 (small), 713 (big), 714 (caster) and 715 (the lord), see docs/hell.md. With 2 it gets the fire kinds 703 to 705 and the fire lord 710 for them, with 1 the fire kinds and 3.5's fire demon 157 for the lord, and without the message sprite 361, which the community client has and which is 157 for a client that says 1 or 2. An older server takes anything higher for the highest it knows. The lords have these sprites in dense pents only; elsewhere they are 3.5's demon for everybody.
+
+With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. Every number means all those below it as well. Without them a client gets 3.5's skeletons, sprite 299, or 8 for the mages (docs/random-dungeons.md). Elites are meant to be drawn bigger than others, and stand on one tile.
 
 The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 3.5's. Rules in `src/demonkind.h`.
 
@@ -153,6 +157,48 @@ Which class skills a character chose and may choose (`docs/classes.md`). Nothing
 
 The answers in words come as normal text. All of it can also be typed (`/class`, `/whirlwind`, ...), so older clients can play. Such a client sees the actions it knows: Whirlwind and Charge as blows, planting as using, a Frostbolt as a fireball.
 
+### Options (`EXT_SV_OPTIONS` 20, `EXT_CL_OPTIONS` 15)
+
+What a player can switch, for the client's settings window. One pair of messages for all of it: a later option only needs a new id in the table below. Values are little-endian.
+
+`EXT_CL_OPTIONS` (client to server), by the first byte:
+
+| Kind | Payload after the kind |
+|---|---|
+| 1 ask | none. Send it once after every login (`SV_LOGINDONE`), area changes included. Before that the server sends nothing |
+| 2 set | id u8, value i16 |
+
+`EXT_SV_OPTIONS` (server to client): count u8, then that many records of 8 bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | id |
+| 1 | 1 | type: 0 switch, 1 number |
+| 2 | 2 | value i16. Of a switch: 0 off, 1 on |
+| 4 | 2 | lowest value i16 (switch: 0) |
+| 6 | 2 | highest value i16 (switch: 1) |
+
+It is always the whole list and replaces the one before. An option that isn't in it does not apply to the character, say for a skill he hasn't got: don't show it. The records come in the order they are best shown in. The list comes after an ask, after every set, and within half a second after something in it changed in another way, by a typed command or a new skill. After a set the server sends what is true now: an id it doesn't know or a value out of bounds changes nothing, and the answer shows the old value, so draw the switch from the answer. Skip ids and types you don't know. Nothing is written into the chat for a set.
+
+Switches are in the positive sense, 1 means it happens. The typed commands stay as they were, where "no" ones mean the opposite. Ids never change their meaning and are not used again:
+
+| Id | Option | Type | Typed | Only for | At first |
+|---|---|---|---|---|---|
+| 1 | Gifts of Ishtar: gear at certain levels (docs/starter-gear.md) | switch | `/gifts` | | on |
+| 2 | Hints | switch | `/hints` | | on |
+| 3 | Seconds without an answer from the client until the server fights on for him | number, 3 to 20 | `/maxlag` | | 10 |
+| 4 | While the connection is lost: use healing potions | switch | `/nolife` | | on |
+| 5 | ... mana potions | switch | `/nomana` | | on |
+| 6 | ... combo potions | switch | `/nocombo` | | on |
+| 7 | ... a recall scroll | switch | `/norecall` | | on |
+| 8 | ... Warcry | switch | `/nowarcry` | Warcry | on |
+| 9 | ... Magic Shield | switch | `/noshield` | Magic Shield | on |
+| 10 | ... Pulse | switch | `/nopulse` | Pulse | on |
+| 11 | Cast Bless again by itself when it ran out | switch | `/autobless` | Bless | off |
+| 12 | Cast Pulse by itself in pentagrams | switch | `/autopulse` | Pulse | off |
+| 13 | Turn to another attacker by itself when he is surrounded | switch | `/autoturn` | | off |
+| 14 | Walk after the enemy when fighting back | switch | `/nomove` | | on |
+
 ### `EXT_SV_INTENT` (2): enemy intent
 
 Sent when a monster starts an attack or offensive spell aimed at a player, to every player who can see the monster (`src/intent.c` for the rules, `src/intent_hook.c` for the hook on the first tick of each action in `tick_char()`). It exposes what already happens: no wind-up is added and monster behaviour is unchanged. Actions that resolve in fewer than `INTENT_MIN_TICKS` (4) ticks are not sent, and attacks by players are not sent (`INTENT_TELEGRAPH_PLAYERS` 0). Only dangerous attacks are sent: plain melee swings never (no auto attack is telegraphed), spells only from danger high up (`INTENT_MIN_DANGER`). Telegraphs are meant for designed boss attacks that can be dodged; melee stays in the kind list for those. A tile or area spell is only sent if a player it can hurt is in its area.
@@ -182,19 +228,20 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 | 8 earth rain | `AC_EARTHRAIN` | the aimed tile | 1 |
 | 9 earth mud | `AC_EARTHMUD` | the aimed tile | 1 |
 | 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began (and the player standing there) | 1 |
+| 11 call | a boss calls servants | only as a mark of marked ground, see below: one will rise on this tile. Hurts nobody | 0 |
 
 A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration. Draw it on the tile: it does not follow the target.
 
 Danger: for melee and fire (fireball, fire ring) the server estimates the damage if the attack lands (average weapon roll or fireball damage, after the target's armor; 0 against immortal characters) relative to the target's hit points plus magic shield: under 10% low, under 25% medium, under 50% high, else deadly. Hit chance is not counted. Other kinds use a default: flash, freeze and earth mud medium; lightning ball, warcry (a stun) and earth rain high.
 
-**Marked ground.** A demon lord (`docs/pentagram_quest.md`) announces an attack on several places in one message: the 12 bytes as above (`x`, `y` the tile of the player he hunts, `radius` 1, `kind` and `ticks` of the first mark, `target` 0), then
+**Marked ground.** A demon lord (`docs/pentagram_quest.md`) or the boss of a random dungeon announces an attack on several places in one message: the 12 bytes as above (`x`, `y` the tile of the player he hunts, `radius` 1, `kind` and `ticks` of the first mark, `target` 0), then
 
 | Offset | Type | Field |
 |---|---|---|
 | 12 | u8 | number of marks, at most 24 (`LORD_MARKS`) |
 | 13 + 8n | s8 x4 | `x1 y1 x2 y2`: a line from one tile to the other, relative to `x`, `y`; a single tile if both are the same |
 | 17 + 8n | u8 | `radius` of tiles around every tile of the line, a square |
-| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave |
+| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call |
 | 19 + 8n | u8 | `stay`: ticks it stays dangerous after that (acid rain, mud), else 0 |
 | 20 + 8n | u8 | `kind` |
 

@@ -50,9 +50,9 @@ for file, lines in LINES.items():
     for line in lines: check(line in text, f'src/{file} no longer has: {line}')
 
 d = dm.demons()
-check(sorted(d) == list(range(2, 98)), 'demons penter2 to penter97')
+check(sorted(d) == list(range(2, 114)), 'demons penter2 to penter113')
 check(all(x['level'] == x['comment'] == n + 5 for n, x in d.items()), 'demon levels as in the zone files')
-check(pm.levels() == list(range(1, 49)) and all(len(pm.area(nr)[1]) == 16 for nr in pm.AREAS), 'pentagram levels 1 to 48, 16 in each area')
+check(pm.levels() == list(range(1, 57)) and all(len(pm.area(nr)[1]) == (8 if nr == 27 else 16) for nr in pm.AREAS), 'pentagram levels 1 to 56, 16 in each area and 8 in Hell')
 check(all(x < pm.FAR / 2 for row in pm.distances(20) for x in row), 'every pentagram can be reached')
 
 rules, groups, numbers = dm.kinds()
@@ -66,6 +66,10 @@ for n in (34, 65, 66, 97):  # fire and ice, too
     old, small, big, caster = (dm.demons(k)[n] for k in range(4))
     check(caster['kind'] == (3 if n < 66 else 4) and small['armor'] == big['armor'] == caster['armor'] == 0 < old['armor'], f'the kinds at {n + 5}')
 check(caster['freeze'] == old['freeze'] and caster['mana'] == old['mana'], 'the caster of the ice keeps his spells')
+for n in range(98, 114):  # Hell: fire and ice in one demon, and no step back from the last ones of the ice
+    old, caster = dm.demons()[n], dm.demons(3)[n]
+    check(caster['kind'] == 3 and caster['fire'] == old['fire'] and caster['freeze'] == old['freeze'] and caster['mana'] > old['mana'], f'the caster of Hell at {n + 5}')
+    check(all(old[x] >= dm.demons()[n - 1][x] for x in ('hp', 'offense', 'defense', 'immunity', 'freeze', 'lightning')), f'a demon of {n + 5} is no weaker than one of {n + 4}')
 check((numbers['DENSE_REFILL'], numbers['CLASSIC_REFILL']) == (25, 35), 'how often a pentagram calls')
 check([dm.kill_exp(1, 50, x) for x in (45, 50, 55, 56)] == [50, 38, 10, 0] and dm.kill_exp(2, 50, 50) == 114, "Astonia 3's kill exp")
 # what the user asked for: about 2 swings a demon until the ice, and 3.5's fights outside dense pents
@@ -104,7 +108,7 @@ a, b = (e.simulate('mage', stats, 50, 18, 'normal', 4.0, m) for m in ('day', Non
 check(a == e.simulate('mage', stats, 50, 18, 'normal', 4.0, 'day'), 'the same seed gives the same hour')
 check(0 < a['missions'] <= 0.5 and not b['exp_mission'], 'at most one mission per game day')
 check([e.mission_demon(50, p) for p in (17, 18, 27, 28)] == [40, 42, 60, None], 'mission demons within 10 levels')
-check(e.mission_demon(120, 48) == 102 and e.mission_demon(120, 47) is None, 'above the last demons only those of level 102')
+check(e.mission_demon(112, 48) == 102 and e.mission_demon(120, 48) is None and [e.mission_demon(120, p) for p in (52, 56)] == [110, 118] and e.mission_demon(140, 56) == 118, 'above the last demons only those of level 118')
 c = e.simulate('mage', stats, 50, 18, 'normal', 4.0, 'linear')
 check(c['exp_mission'] > a['exp_mission'] and abs(c['points'] - c['exp_mission'] / e.mission_exp(42, e.normal_rank(50)) * 0.14) < 1e-6, 'missions now: no limit, points per demon')
 check([round(e.mission_exp(d, r)) for d, r in ((50, 0), (50, 9), (30, 20), (100, 19))] == [50, 384, 100, 3318], 'exp per demon by rank')
@@ -131,4 +135,11 @@ c.moved(2)
 check(c.hp == 10 + 2 * e.k.regen_per_second(stats.get('regenerate', 0)) and c.mana == 10 + 2 * e.k.regen_per_second(stats['meditate']), 'then hp and mana on the move')
 x, y = (e.simulate('mage', stats, 50, 18, 'normal', 8.0, moving=m) for m in (False, 'short'))
 check(y['rest'] < x['rest'] and y['exp'] > x['exp'], 'a mage rests less and earns more')
+# parties: the numbers are the server's, sharing costs exp, and more demons bring some of it back
+import partymore as pmore
+check(len(pmore.server_numbers()) == 5 and '#define MORE_AT_ONCE 150 ' in open(f'{ROOT}/src/demonkind.h').read(), 'PARTY_MORE and MORE_AT_ONCE in src/demonkind.h')
+check('#define KILLSHARE_BONUS 25 ' in open(f'{ROOT}/src/killshare.h').read(), '25% more a member')
+s = e.BUILDS['warrior 50 typical safe']
+alone, two, more = (e.simulate('warrior', s, 50, 24, 'normal', 8.0, 'linear', moving='short', kinds=True, size=n, more=m) for n, m in ((1, 0), (2, 0), (2, 2)))
+check(two['exp'] < more['exp'] and two['exp'] < alone['exp'] * 0.9 and two['kills'] < more['kills'], f"exp of one of two: {two['exp'] / alone['exp']:.2f} of alone, with more demons {more['exp'] / alone['exp']:.2f}")
 print(f'exp per hour model: rules, zones and limits hold ({len(d)} demons)')

@@ -31,6 +31,7 @@ services:
       AS35_DBPASS: astonia
       AS35_DBNAME: merc35
       AS35_CHATHOST: localhost
+      AS35_HELL_PENTS: 1 # shut unless it is asked for, docs/hell.md
       # Only used by the SANITIZE=1 build. LeakSanitizer doesn't run on 32-bit.
       ASAN_OPTIONS: detect_leaks=0:abort_on_error=0
       UBSAN_OPTIONS: print_stacktrace=1
@@ -39,7 +40,7 @@ services:
       - "127.0.0.1:27584-27620:27584-27620"
     healthcheck:
       # Healthy once every area server from the entrypoint's list is running.
-      test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 29 ]"]
+      test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 30 ]"]
       interval: 3s
       timeout: 5s
       retries: 40

@@ -126,6 +126,18 @@ int main(void) {
     demonkind_choose(0, 20);
     expect("0 is as rolled", demonkind_chosen() == NULL && demonkind_chosen_template(7) == -1, 1);
 
+    // more for a party
+    expect("nobody brings more alone", demonkind_more(1, 0) + demonkind_more(0, 0), 0);
+    for (n = 2; n <= 6; n++) {
+        static const int more[] = PARTY_MORE;
+        int total = 0;
+
+        for (roll = 0; roll < 100; roll++) total += demonkind_more(n, roll);
+        expect("groups on top in a hundred touches", total, more[n - 2]);
+        if (n > 2) expect("more members, more demons", more[n - 2] >= more[n - 3], 1);
+    }
+    expect("more than six count as six", demonkind_more(9, 0), demonkind_more(6, 0));
+
     // what a pentagram calls on average, against one demon of 3.5
     for (level = 7; level <= 38; level++) {
         template(level, old);
@@ -151,10 +163,12 @@ int main(void) {
         within("exp of a pentagram", exp / 100 / level, 2.5, 3.0); // the exp per hour is in tools/builds
         within("hit points of a pentagram", hp / 100 / old[V_HP], 1.3, 1.6);
         within("mana for fireballs", mana / 100 / old[V_MANA], 0.3, 1.0);
-        // pentagrams, 32 demons from the map, maxchars (server.c), those kept for players
-        within("characters in the earth pentagrams", heads / 100 * 652 + 32, 1900, 2048 - DENSE_RESERVE);
-        within("characters in the fire pentagrams", heads / 100 * 535 + 32, 1500, 1760 - DENSE_RESERVE);
-        within("characters in the ice pentagrams", heads / 100 * 486 + 32, 1400, 1600 - DENSE_RESERVE);
+        // pentagrams, 32 demons from the map, maxchars (server.c), those kept for players. In fire and ice there is room for what parties call, in earth
+        // one pentagram in ten or so waits for a touch (MORE_IDLE)
+        within("characters in the earth pentagrams", heads / 100 * 652 + 32, 1900, TOTAL_MAXCHARS - DENSE_RESERVE);
+        within("characters in the fire pentagrams", heads / 100 * 535 + 32, 1500, 2016 - DENSE_RESERVE - 256);
+        within("characters in the ice pentagrams", heads / 100 * 486 + 32, 1400, 1856 - DENSE_RESERVE - 256);
+        within("characters in Hell, 8 bosses on the map", heads / 100 * 202 + 8, 500, 1024 - DENSE_RESERVE - 256);
     }
 
     // kill exp of Astonia 3 by the killer's level, death.c there
@@ -223,10 +237,31 @@ int main(void) {
     expect("looks like it", ch[7].sprite, 708);
     expect("keeps his spells", ch[7].value[1][V_FREEZE], 20);
 
+    // Hell: fire and ice, so a caster casts both; the boss is a big one with more health
+    ch[6].sprite = HELL_DEMON_SPRITE;
+    ch[6].value[1][V_HP] = 110;
+    ch[6].value[1][V_FREEZE] = 20;
+    has[6] = 0;
+    memset(data + 6, 0, sizeof(data[6]));
+    demonkind_boss(6);
+    expect("a boss is a big one", demonkind_of(6) * 1000 + ch[6].sprite, DEMONKIND_BIG * 1000 + 713);
+    expect("with three times the health", ch[6].value[1][V_HP], (110 * 147 + 50) / 100 * 3);
+    expect("all of it", ch[6].hp, ch[6].value[0][V_HP] * POWERSCALE);
+    ch[7].sprite = HELL_DEMON_SPRITE;
+    ch[7].value[1][V_FIRE] = ch[7].value[1][V_FREEZE] = 20;
+    memset(data + 7, 0, sizeof(data[7]));
+    demonkind_make(7, DEMONKIND_CASTER);
+    expect("Hell's caster is the common one", demonkind_of(7) * 1000 + ch[7].sprite, DEMONKIND_CASTER * 1000 + 714);
+    expect("with both", ch[7].value[1][V_FIRE] && ch[7].value[1][V_FREEZE], 1);
+
     // the switch
     expect("on in the earth pentagrams", pents_dense_here(), 1);
     areaID = 3;
     expect("not in Aston", pents_dense_here(), 0);
+    areaID = HELL_AREA;
+    expect("on in Hell", pents_dense_here(), 1);
+    for (n = k = 0; n < 60; n++) k += pent_area(n);
+    expect("four pentagram areas", k, 4);
     areaID = 9;
     pents_dense = 0;
     expect("off", pents_dense_here(), 0);
@@ -262,7 +297,27 @@ int main(void) {
         expect("his body with the lords", demonkind_look_body(body, KNOWS_LORDS), body);
         expect("he is a demon of the pentagrams", demonkind_is_sprite(n), 1);
     }
-    expect("the next number is nobody's", demonkind_look(712, 0) + demonkind_is_sprite(712), 712);
+    // Hell: who doesn't know it, but the kinds, is shown those of fire; 3.5's clients have Astonia 3's demon
+    for (k = 0; k < 4; k++) {
+        static const int kind[] = {DEMONKIND_SMALL, DEMONKIND_BIG, DEMONKIND_CASTER, DEMONKIND_LORD};
+
+        n = demonkind_sprite(HELL_DEMON_SPRITE, kind[k]);
+        expect("sprite in Hell", n, 712 + k);
+        expect("without kinds", demonkind_look(n, 0), 361);
+        expect("with kinds only", demonkind_look(n, KNOWS_KINDS), k < 3 ? 703 + k : 157);
+        expect("with lords", demonkind_look(n, KNOWS_LORDS), k < 3 ? 703 + k : 710);
+        expect("with Hell", demonkind_look(n, KNOWS_HELL), n);
+        expect("body", demonkind_look_body(100000 + n * 1000 + 351, KNOWS_LORDS), 100000 + (k < 3 ? 703 + k : 710) * 1000 + 351);
+        expect("a demon of the pentagrams", demonkind_is_sprite(n), 1);
+    }
+    expect("without dense pents", demonkind_look(361, 0) * 1000000 + demonkind_look(361, KNOWS_LORDS) * 1000 + demonkind_look(361, KNOWS_HELL), 361157361);
+    expect("who knows Hell knows the others", demonkind_look(705, KNOWS_HELL) * 1000 + demonkind_look(711, KNOWS_HELL), 705711);
+    expect("the next number is nobody's", demonkind_look(716, 0) + demonkind_is_sprite(716), 716);
+    for (n = ELITE_SPRITE; n < ELITE_SPRITE + ELITE_SPRITES; n++) { // the crypt's elites
+        expect("an old client sees a skeleton", demonkind_look(n, KNOWS_LORDS) == 299 || demonkind_look(n, KNOWS_LORDS) == 8, 1);
+        expect("knight and mages first", demonkind_look(n, KNOWS_ELITES) == n, n < ELITE_SPRITE + 4);
+        expect("then all of them", demonkind_look(n, KNOWS_ELITES_2), n);
+    }
     expect("others keep their sprite", demonkind_look(121, 0), 121);
     expect("items keep theirs", demonkind_look_body(13700, 0), 13700);
     expect("other bodies keep theirs", demonkind_look_body(100000 + 121 * 1000 + 343, 0), 221343);

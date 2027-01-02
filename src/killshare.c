@@ -55,12 +55,18 @@ void killshare_record(int victim, int attacker, int dam) {
 // exp, loot, quests, turns of missions, and whether somebody hears that he
 // hasn't helped. Without the line of sight somebody could wait safely behind a
 // wall, or six could hunt in six rooms and share.
-int killshare_party_near(int victim, int cn) {
-    int dist = char_dist(victim, cn);
-
+static int near_enough(int dist, int cn, int x, int y) {
     if (dist <= KILLSHARE_RANGE) return 1;
     if (dist > KILLSHARE_PARTY_RANGE) return 0;
-    return los_can_see(cn, ch[cn].x, ch[cn].y, ch[victim].x, ch[victim].y, DISTMAX) != 0;
+    return los_can_see(cn, ch[cn].x, ch[cn].y, x, y, DISTMAX) != 0;
+}
+
+int killshare_party_near(int victim, int cn) {
+    return near_enough(char_dist(victim, cn), cn, ch[victim].x, ch[victim].y);
+}
+
+int killshare_place_near(int x, int y, int cn) {
+    return near_enough(map_dist(ch[cn].x, ch[cn].y, x, y), cn, x, y);
 }
 
 static int still_here(int victim, struct killshare_hit *h) {
@@ -146,6 +152,24 @@ static int sharers(int victim, int killer, struct sharer *s, int *total) {
     }
 
     return cnt;
+}
+
+// Did he himself do a fair part of the players' damage, or land the last hit?
+// Whatever his party and his level: for rewards with rules of their own.
+int killshare_helped(int victim, int killer, int cn) {
+    struct killshare *ks;
+    int n, co, dam = 0, total = 0;
+
+    if (cn == killer) return 1;
+    if (!(ks = get_data(victim, DRD_KILLSHARE, sizeof(struct killshare)))) return 0;
+    for (n = 0; n < KILLSHARE_SLOTS; n++) {
+        co = ks->hit[n].cn;
+        if (!co || !(ch[co].flags & CF_PLAYER) || (ch[co].flags & CF_DEAD) || ch[co].serial != ks->hit[n].serial) continue;
+        if (ticker - ks->hit[n].tick > KILLSHARE_MEMORY || char_dist(victim, co) > KILLSHARE_PARTY_RANGE) continue;
+        total += ks->hit[n].dam;
+        if (co == cn) dam = ks->hit[n].dam;
+    }
+    return dam && killshare_counts(dam, total);
 }
 
 // val is his own share already

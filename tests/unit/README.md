@@ -21,7 +21,7 @@ Checks the governor's missions (`src/mission.c`): however the same demons are sp
 
 ## dungeon_test.c and dungeonlive_test.c
 
-Random dungeons (docs/random-dungeons.md). `dungeon_test.c` makes 3,000 layouts, checks each with its own walk through it, and prints how many were refused and why (`dungeon_test 20000` for more, `dungeon_test show 7 1 0` draws one); also the pay, the levels and every message. `dungeonlive_test.c` is the real server with area 14: who may open and enter, the messages in the tick of the teleport, both ways of collapsing, what each reward pays and that it does so once, coming back after death, a small part of the fights, pay in groups of 1 to 6 beside somebody alone, one weld at a shrine, the gate with somebody on its place, dying while it collapses, what goes to the grave keeper, a new Seyan'Du, the boss, and 49 dungeons at once without anything left behind. `SEED=7` gives other dungeons.
+Random dungeons (docs/random-dungeons.md). `dungeon_test.c` makes 3,000 layouts, checks each with its own walk through it, also of somebody two and three tiles wide, and prints how many were refused and why (`dungeon_test 20000` for more, `dungeon_test show 7 1 0` draws one); also the pay, the levels and every message. `dungeonlive_test.c` is the real server with area 14: who may open and enter, the boss's sealed door, monsters that get lost, the elites, the messages in the tick of the teleport, both ways of collapsing, what each reward pays and that it does so once, coming back after death, a small part of the fights, pay in groups of 1 to 6 beside somebody alone, one weld at a shrine, the gate with somebody on its place, dying while it collapses, what goes to the grave keeper, a new Seyan'Du, the boss, and 49 dungeons at once without anything left behind. `SEED=7` gives other dungeons.
 
 ## lordattack_test.c
 
@@ -30,6 +30,9 @@ Every marked attack of the demon lords (`src/lordattack.c`) against a player on 
 ## hardcore_test.c
 
 Checks the rules of hardcore characters (`src/hardcore.c`, docs/hardcore.md): the loss at every level against the real `death_loss()`, dying on and on, the bonus for kills, who may choose it, and the two questions. `killshare_test.c` checks that it changes nobody else's share, `economy_test.c` plays it in the real server: which deaths cost what, no saves, the command, the mark.
+
+## starter_test.c
+The rules of gear for new characters (`src/starter.c`): who gets which gift at which level, nothing twice, every item template exists and fits class, place and trained skill, the bonuses stay below the best of the level, and a gift is bound, worth nothing and not to be enhanced. Reads the item templates in `zones/generic`.
 
 ## party_test.c and killshare_test.c
 
