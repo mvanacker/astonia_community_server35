@@ -163,8 +163,9 @@ int main(void) {
         within("exp of a pentagram", exp / 100 / level, 2.5, 3.0); // the exp per hour is in tools/builds
         within("hit points of a pentagram", hp / 100 / old[V_HP], 1.3, 1.6);
         within("mana for fireballs", mana / 100 / old[V_MANA], 0.3, 1.0);
-        // pentagrams, 32 demons from the map, maxchars (server.c), those kept for players, and room for what parties call
-        within("characters in the earth pentagrams", heads / 100 * 652 + 32, 1900, 2304 - DENSE_RESERVE - 256);
+        // pentagrams, 32 demons from the map, maxchars (server.c), those kept for players. In fire and ice there is room for what parties call, in earth
+        // one pentagram in ten or so waits for a touch (MORE_IDLE)
+        within("characters in the earth pentagrams", heads / 100 * 652 + 32, 1900, TOTAL_MAXCHARS - DENSE_RESERVE);
         within("characters in the fire pentagrams", heads / 100 * 535 + 32, 1500, 2016 - DENSE_RESERVE - 256);
         within("characters in the ice pentagrams", heads / 100 * 486 + 32, 1400, 1856 - DENSE_RESERVE - 256);
     }

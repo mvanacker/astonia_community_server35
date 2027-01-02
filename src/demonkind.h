@@ -42,6 +42,7 @@
 #define MORE_AT_ONCE 150 // percent of the members who fight: so many groups at once, its own included, the others follow when there is room
 #define MORE_GROUPS (PARTY_MAX * MORE_AT_ONCE / 100) // so many at most, with party.h
 #define MORE_RESERVE 128 // characters kept free: the usual groups come first
+#define MORE_IDLE 256 // and so many are left free by pentagrams that fill up untouched, so that there is room for parties in Earth too
 #define MORE_STRANGER 26 // nobody else may be this near (a straight tile is 2): demons notice players at 20 and come 3 tiles from the pentagram
 #define MORE_WAIT (30 * TICKS) // those still to come don't any more when all have been dead this long
 #define MORE_LEAVE (30 * TICKS) // and those who came for a party leave when no player has been within MORE_ALONE this long

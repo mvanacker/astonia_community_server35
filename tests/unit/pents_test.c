@@ -279,7 +279,7 @@ static void call_groups(int in, int level, int groups) {
 
     memset(&got, 0, sizeof(got));
     while (groups-- > 0) {
-        pent_call(in, level, NULL);
+        pent_call(in, level, NULL, DENSE_RESERVE);
         for (n = 0; n < DEMONKIND_GROUP; n++) {
             if (!(co = pent_demon(in, n))) continue;
             got.demons++;
@@ -589,7 +589,7 @@ static int heads(void) {
 static void touch(int in, int cn) {
     all_gone();
     if (more_of && more_of[in]) memset(more_of[in], 0, sizeof(struct pent_more));
-    pent_call(in, 7, NULL);
+    pent_call(in, 7, NULL, DENSE_RESERVE);
     more_touch(in, 7, cn, NULL);
 }
 
@@ -708,7 +708,9 @@ static void more_demons(void) {
     all_gone();
     cnt = maxchars - MORE_RESERVE - DEMONKIND_GROUP - used_chars;
     used_chars += cnt;
-    pent_call(in, 7, NULL);
+    pent_call(in, 7, NULL, idle_reserve());
+    check(!base_here(in), "a pentagram nobody touches leaves room");
+    pent_call(in, 7, NULL, DENSE_RESERVE);
     more_touch(in, 7, hero[0], NULL);
     check(base_here(in) && more_groups(in) == 0, "the usual groups go first");
     used_chars -= cnt;

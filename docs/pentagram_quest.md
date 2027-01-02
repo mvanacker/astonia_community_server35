@@ -87,7 +87,7 @@ Groups: three small ones 40%, a caster behind two small ones 25%, a big and a sm
 
 A group drops as much as one demon did (its first carries it), and counts once for a governor's mission, with its last demon.
 
-They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. `tests/unit/pents_test.c` plays groups that have to go round a fence, round a corner, through a shut door and through a gap. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,304, 2,016 and 1,856 characters, 256 more than all pentagrams need when full, for the demons parties call.
+They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. `tests/unit/pents_test.c` plays groups that have to go round a fence, round a corner, through a shut door and through a gap. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 2,016 and 1,856 characters. 2,048 is the most the server and the client can count, and Earth would need nearly all of it, so pentagrams nobody touches stop filling up while fewer than 256 characters are free: in Earth about one in ten stands empty until it is touched.
 
 ### More demons for a party
 A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each gets 63, 50, 44, 40 or 38% of it in a party of 2 to 6, and a group counts for one member's mission. Alone everybody earned more. So a pentagram calls more demons for a party. The demons themselves never change: same blows to kill, same Immunity, same exp. All numbers are in `src/demonkind.h` (`PARTY_MORE` and what follows it).
@@ -102,15 +102,16 @@ A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each ge
 - **Strangers**: no demons are added while a player who isn't in the party is within 13 tiles of the pentagram, as far as a demon there could notice him. So nobody can be buried in demons by others. The party reads why once. Gods who are invisible don't count.
 - **When members leave**: the demons who are there stay. Once no player at all has been within 20 tiles for 30 seconds the added groups go, and whoever comes next finds the usual one.
 - **Missions, loot**: each added group is a group like any other: it counts once for a mission (members take turns), and its first demon carries loot. Drops of dense pents go by the same 25% a member as the exp, not by the higher percentages of docs/looting.md.
-- **Room**: added groups come only while 128 characters are free, the usual ones while 64 are.
+- **Room**: added groups come only while 128 characters are free, the usual ones while 64 are. The 256 left free by untouched pentagrams are for them (`MORE_IDLE`).
 - **The switch**: `party_pents=0` in a config file or `AS35_PARTY_PENTS=0` for the whole server, or a god says `/pents party 0` and `/pents party 1` for one area until it restarts.
 
 What each member earns against somebody alone, exp with missions and drops, from `python tools/builds/partymore.py` (levels 20, 50 and 75, warriors and mages, typical and the best gear, each at the demons that pay him most). The aim was 100, 105 and 110% for 2, 3 and 4 or more.
 
 | Members | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|
-| exp before | 76% | 65% | 57% | 52% | 48% |
+| exp before | 81% | 71% | 64% | 61% | 56% |
 | exp now | 90% | 92% | 97% | 97% | 98% |
+| drops before (with this 25%) | 84% | 79% | 74% | 73% | 70% |
 | drops now | 123% | 132% | 138% | 148% | 153% |
 
 Still more groups add nothing to the exp in the model (with 3.5, 5, 7, 9 and 11 it says 90 to 97% too), for then the fights take all the time. Drops gain more because a mission counts a group for one member only, without the 25%. The model lets everybody fight for himself; real members help each other.

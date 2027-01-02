@@ -474,12 +474,12 @@ static int pent_group(int in, int level, const struct demonkind_group *group, in
 
 // Call one demon, or one group (demonkind.c) in dense pents: the chosen one,
 // NULL is a roll.
-static void pent_call(int in, int level, const struct demonkind_group *chosen) {
+static void pent_call(int in, int level, const struct demonkind_group *chosen, int reserve) {
     const struct demonkind_group *group = NULL;
     int came[DEMONKIND_GROUP], n, cnt;
 
     if (pents_dense_here()) {
-        if (used_chars + DEMONKIND_GROUP + DENSE_RESERVE > MAXCHARS) return; // tries again
+        if (used_chars + DEMONKIND_GROUP + reserve > MAXCHARS) return; // tries again
         group = chosen ? chosen : demonkind_pick(RANDOM(100));
     }
 
@@ -490,6 +490,9 @@ static void pent_call(int in, int level, const struct demonkind_group *chosen) {
         *(unsigned short *)(it[in].drdata + 8 + n * 4) = ch[came[n]].serial;
     }
 }
+
+// Characters a pentagram nobody touches leaves free.
+static int idle_reserve(void) { return party_pents ? MORE_IDLE : DENSE_RESERVE; }
 
 // ----- more demons for a party, demonkind.h -----
 // Whoever touches a pentagram opens it for his party: the groups on top of the
@@ -650,7 +653,7 @@ static int pent_switch(int in, int level) {
         cnt++;
     }
     if (!cnt) return 0;
-    pent_call(in, level, NULL);
+    pent_call(in, level, NULL, idle_reserve());
     return 1;
 }
 
@@ -760,7 +763,7 @@ void pent_driver(int in, int cn) {
         more_remove(in);
     }
 
-    pent_call(in, level, chosen);
+    pent_call(in, level, chosen, cn ? DENSE_RESERVE : idle_reserve());
     if (cn) more_touch(in, level, cn, chosen);
     if (chosen) tell_group(cn, in);
 }

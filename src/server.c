@@ -243,7 +243,7 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // aston
     case 4:
-        maxchars = 2304; // 652 pentagrams call 2.95 demons each (demonkind.c), 32 from the map, and more for parties
+        maxchars = TOTAL_MAXCHARS; // 652 pentagrams call 2.95 demons each (demonkind.c), and 32 from the map. Parties: MORE_IDLE
         break; // epents
     case 5:
         maxchars = 768;
@@ -340,6 +340,11 @@ int main(int argc, char *args[]) {
     // set item and effect limit
     if (!maxitem) maxitem = max(maxchars * 12 + 10240, 20480);
     if (!maxeffect) maxeffect = max(maxchars * 2, 1024);
+
+    if (maxchars > TOTAL_MAXCHARS) { // tables here and in the client end there
+        fprintf(stderr, "area %d: %d characters, %d is the most\n", areaID, maxchars, TOTAL_MAXCHARS);
+        exit(1);
+    }
 
     printf("serverID=%d, areaID=%d, areaM=%d, maxchars=%d, maxitem=%d, maxeffect=%d\n\n", serverID, areaID, areaM, maxchars, maxitem, maxeffect);
 
