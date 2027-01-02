@@ -14,6 +14,8 @@ The checks are in three groups, which need nothing from each other: `play` (one 
 
 Set `KEEP=1` to leave the server running afterwards. The test uses the game ports 27584-27620, so stop any other local Astonia server first. Or give it another address of this computer, then any number of them run side by side: `SMOKE_HOST=127.0.0.31 tests/smoke/run.sh --group play`. CI runs it on every push and pull request.
 
+To see whether a check depends on luck, play everything many times on GitHub: `gh workflow run repeat-smoke.yml --ref <branch> -f rounds=10` (every group in both builds, side by side).
+
 Nothing in a check should depend on monsters that happen to be there, on the dice or on how fast the computer is: `/quiet` ([docs/quiet.md](../../docs/quiet.md)) empties an area, calls monsters onto a tile and lets them stand still.
 
 When the protocol changes, update `astonia_client.py`: its command lengths mirror `prefetch()` in the community client, and it stops with an error on any command it doesn't know.
