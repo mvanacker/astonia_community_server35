@@ -75,6 +75,7 @@ static void frost(int co, int str) { slows[co]++; }
 int party_spares(int cn, int co) { return co == PARTY; }
 int fireball_damage(int cn, int co, int str) { return 1000; }
 int strike_damage(int cn, int co, int str) { return 100000; }
+int staff_damage(int cn, int co, int dam) { return dam; }
 int hurt(int cn, int dam, int cc, int armordiv, int armorper, int shieldper) {
     hits[cn]++;
     lost[cn] += dam;
