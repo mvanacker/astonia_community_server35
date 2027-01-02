@@ -9,7 +9,7 @@ Missions are the way to an army rank, and the rank is what makes them pay. Every
 - **Military points for 100 demons**: a third of the demon's level, but at least 8.
 - **Silver** worth a demon pays as that demon. A lord pays his share of the same, and in dense pentagrams at least his share of 2.5 times the demons' level.
 
-The first 16 is `MISSION_EXP_WORTH`, the third and the 8 are `MISSION_POINTS_DIV` and `MISSION_POINTS_MIN`.
+The first 16 is `MISSION_EXP_WORTH` (`MISSION_EXP_WORTH_NOLIMIT` on a server without the limit of raised skills, docs/skill-limit.md), the third and the 8 are `MISSION_POINTS_DIV` and `MISSION_POINTS_MIN`.
 
 | Exp per demon | no rank | rank 5 | rank 7 | rank 9 | rank 11 | rank 13 | rank 15 | rank 17 | rank 19 | rank 21 | rank 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -22,7 +22,7 @@ The first 16 is `MISSION_EXP_WORTH`, the third and the 8 are `MISSION_POINTS_DIV
 
 ## Why like this
 
-- **Astonia 3's curve.** Its governor paid (rank + 5)^4 / 16 exp for a point's worth of work, 7 to 13 of them per mission, and sent rank n against demons of level 5n + 5. The shape is that one, unchanged. A demon is worth about twice as much of it, which is what brings level 100 to 450 hours.
+- **Astonia 3's curve.** Its governor paid (rank + 5)^4 / 16 exp for a point's worth of work, 7 to 13 of them per mission, and sent rank n against demons of level 5n + 5. The shape is that one, unchanged. A demon is worth about twice as much of it, which is what brings level 100 to 460 hours.
 - **A high rank can't be milked on weak demons.** A rank counts only as far as it goes with the demons, as the old governor chose them. A Warlord gets for level 30 what somebody of rank 5 gets, and not more. Stronger demons don't help either: there the own rank is the limit, and the governor gives nothing beyond 10 levels.
 - **A low rank loses nothing.** The demon's level is what everybody got before ranks counted.
 - **Short missions don't pay more.** Points earned on the way count from the next demon on, whether that is in this mission or in the next one.
@@ -31,29 +31,29 @@ The first 16 is `MISSION_EXP_WORTH`, the third and the 8 are `MISSION_POINTS_DIV
 
 What an hour in the pentagrams with missions brings at each level. **Other content that is meant as an equal choice to pentagrams should pay this much per hour at its level, and not more.** Someone who spends half of his time on it, or on pentagrams, and the rest on things without points holds the normal rank. Content that only comes on top of pentagrams is better at half of it.
 
-| Level | Points per hour | Exp per hour, all together, at the normal rank | Exp per hour before ranks counted |
-|---|---|---|---|
-| 10 | 13 | 17,000 | 17,000 |
-| 20 | 13 | 32,000 | 29,000 |
-| 30 | 15 | 50,000 | 39,000 |
-| 40 | 21 | 78,000 | 52,000 |
-| 50 | 25 | 120,000 | 72,000 |
-| 60 | 29 | 164,000 | 78,000 |
-| 70 | 33 | 229,000 | 89,000 |
-| 80 | 34 | 290,000 | 93,000 |
-| 90 | 34 | 312,000 | 84,000 |
-| 100 | 34 | 289,000 | 43,000 |
-| 110 | 34 | 289,000 | 43,000 |
-| 118 | 34 | 289,000 | 43,000 |
+| Level | Points per hour | Exp per hour, all together, at the normal rank | Exp per hour before ranks counted | Exp per hour with skills to 120 (docs/skill-limit.md) |
+|---|---|---|---|---|
+| 10 | 13 | 18,000 | 18,000 | 18,000 |
+| 20 | 13 | 29,000 | 26,000 | 28,000 |
+| 30 | 15 | 49,000 | 38,000 | 46,000 |
+| 40 | 20 | 74,000 | 49,000 | 69,000 |
+| 50 | 23 | 114,000 | 69,000 | 107,000 |
+| 60 | 27 | 153,000 | 74,000 | 144,000 |
+| 70 | 33 | 230,000 | 92,000 | 216,000 |
+| 80 | 34 | 290,000 | 93,000 | 263,000 |
+| 90 | 34 | 311,000 | 84,000 | 351,000 |
+| 100 | 34 | 289,000 | 43,000 | 381,000 |
+| 110 | 34 | 289,000 | 43,000 | 381,000 |
+| 118 | 34 | 289,000 | 43,000 | 381,000 |
 
-Smoothed between 80 and 100, where the model has 32 to 34.
+Smoothed between 80 and 100, where the model has 32 to 34 (36 to 41 with skills to 120). Since 2027-01-02 the model's mages don't stand and throw any more: they run from one pentagram to the next, burn what comes with Flash or Fire Ring and Pulse, and throw one Fireball in passing. They earn 5 to 25% less than before, and now as much as warriors. A run through a random dungeon still pays by the numbers from before (`rate` in `src/dungeonrule.c`).
 
 **Why it stands still from 80 on.** Kills an hour stop growing, and so do the demons. By level 90 everything a character can raise is at its cap: the model's warrior has 737 offense and defense at 90, 739 at 100 and 729 at 110. In typical gear he still kills demons of level 90 to 94 safely, loses lives at 98 and dies every few minutes at 102. So at 100 he hunts the same level 90 demons as at 90. They are 10 levels below him then and give no kill exp (42,000 an hour less), and they pay a mission by rank 17 at most, so his rank 19 doesn't help him.
 
 **How sure it is.**
 
 - To 80: as good as the rest of the model, whose guesses are about how somebody plays. Nothing is measured.
-- 80 to 100: give or take 30%. It rests on a warrior alone, the model's mage in typical gear doesn't survive there. In the best gear it is 334,000 at 90 and 327,000 at 100. 30% less or more there makes level 100 take 536 or 408 hours instead of 453.
+- 80 to 100: give or take 30%. It rests on a warrior alone, the model's mage in typical gear doesn't survive there. In the best gear it is 334,000 at 90 and 327,000 at 100. 30% less or more there makes level 100 take about 85 hours more or 45 fewer.
 - Above 100: not modelled. Nobody alone survives demons within 10 levels from about 105 on, and missions against weaker ones don't exist. The table goes on with the numbers of 100, which needs a party. The demons above level 102 of the Hell pentagrams are not in it.
 
 The formula does not depend on this stretch: its shape is Astonia 3's, only the one number `MISSION_EXP_WORTH` was chosen for the hours to 100.
@@ -64,7 +64,7 @@ When something changes how fast characters kill, above all the limit of raised s
 
 1. Bring the rule change into the model (`character.py`, `combat.py`), make new builds with `python exprate_builds.py` and simulate with `python exprate.py run`.
 2. `python exprate.py missions` prints the hours from level 10 under "now". The aim is 400 to 500 at level 100.
-3. Change `MISSION_EXP_WORTH` in `exprate.py` and repeat step 2, which takes a second. Hours don't fall in proportion, since missions are only a fifth of the experience at 20 and about three quarters at 90.
+3. Change `MISSION_EXP_WORTH` in `exprate.py` (there are two, the one for skills to 120 goes with `SKILL_LIMIT=120` in front of every command here) and repeat step 2, which takes a second. Hours don't fall in proportion, since missions are only a fifth of the experience at 20 and about three quarters at 90.
 4. Put the same number into `src/mission.h` (`tests/unit/exprate_test.py` fails while they differ) and do `run` once more, as another pay can make other demons the best ones.
 5. Look at the rank against the level in the same output. Faster levelling means fewer points per level: if half the time in pentagrams no longer holds the normal rank, lower `MISSION_POINTS_DIV`. Then `python minerate.py` for the silver (`MISSION_SILVER`), and the tables here, in docs/economy.md and docs/hardcore.md, with `per_hour` in `src/combat.c`.
 
@@ -74,16 +74,16 @@ The normal rank of Astonia 3 is (level - 5) / 5. Hours are from level 10 and cou
 
 | Level | Normal rank | Half the time in pentagrams | Always | A quarter of the time | Hours, half the time | Hours before |
 |---|---|---|---|---|---|---|
-| 20 | 3 | 3.4 | 4.3 | 2.8 | 6 | 6 |
-| 30 | 5 | 5.2 | 6.6 | 4.3 | 21 | 24 |
-| 50 | 9 | 9.3 | 11.6 | 7.8 | 87 | 123 |
-| 70 | 13 | 13.2 | 16.4 | 11.3 | 192 | 345 |
-| 90 | 17 | 16.8 | 21.0 | 14.6 | 340 | 810 |
-| 100 | 19 | 18.8 | 23.5 | 16.2 | 453 | 1,364 |
-| 110 | 21 | 21.0 | 26.3 | 17.8 | 613 | 2,454 |
-| 125 | 24 | 24.6 | 30.9 | 20.4 | 951 | 4,749 |
+| 20 | 3 | 3.4 | 4.3 | 2.8 | 6 | 7 |
+| 30 | 5 | 5.3 | 6.6 | 4.3 | 22 | 25 |
+| 50 | 9 | 9.3 | 11.6 | 7.8 | 91 | 128 |
+| 70 | 13 | 13.2 | 16.4 | 11.3 | 201 | 357 |
+| 90 | 17 | 16.8 | 21.0 | 14.5 | 349 | 819 |
+| 100 | 19 | 18.7 | 23.4 | 16.2 | 462 | 1,373 |
+| 110 | 21 | 21.0 | 26.3 | 17.8 | 622 | 2,463 |
+| 125 | 24 | 24.6 | 30.9 | 20.3 | 960 | 4,758 |
 
-Above 100 both are only what the numbers of 100 would give.
+Above 100 both are only what the numbers of 100 would give. With skills to 120 level 50 takes 97 hours, 70 214, 90 367 and 100 460, and the ranks are at most half a rank higher.
 
 ## What else pays military points
 

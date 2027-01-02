@@ -37,6 +37,7 @@
 #define EXT_SV_CRAFT 19 // crafts: recipes, previews, answers, signs of masters (craftnet.c)
 #define EXT_SV_QUESTS 16 // the open quests with their steps, places and the way there (questtrack.h)
 #define EXT_SV_DUNGEON 17 // the random dungeon the player is in: explored parts, marks, state (docs/random-dungeons.md)
+#define EXT_SV_LIMITS 18 // how far skills can be raised and items enhanced (nolimit.h)
 #define EXT_SV_OPTIONS 20 // what the player can switch (options.h)
 
 // client -> server sub-codes

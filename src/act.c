@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "server.h"
+#include "nolimit.h"
 #include "terrain.h"
 #include "combat.h"
 #include "log.h"
@@ -1657,7 +1658,7 @@ void hurt_item(int in, int cn, int divi) {
 
     if (!it[in].complexity) return;
 
-    dam = it[in].complexity / 250000.0 / divi;
+    dam = item_full(it + in) / 250000.0 / divi;
     if (it[in].flags & IF_MASTERWORK) dam /= CRAFT_WEAR;
 
     pv = 0.5 - clan_preservation_bonus(cn) / 100.0;
@@ -1673,7 +1674,7 @@ void hurt_item(int in, int cn, int divi) {
     if (loss >= it[in].quality) it[in].quality = 1;
     else it[in].quality -= loss;
 
-    if (!(it[in].flags & IF_NOENHANCE)) it[in].value = it[in].quality * 10;
+    if (!(it[in].flags & IF_NOENHANCE)) set_worth(it + in);
 
     update_char(cn);
 }

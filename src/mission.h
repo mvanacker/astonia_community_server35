@@ -39,6 +39,7 @@
 #define MISSION_MAX_ICE 102 // and while Hell is closed
 #define MISSION_EXP_PERCENT 100 // exp per demon, percent of its level, at the least
 #define MISSION_EXP_WORTH 16 // and by rank what so many of Astonia 3's points paid, per 100 demons; tools/builds/exprate.py missions
+#define MISSION_EXP_WORTH_NOLIMIT 13 // the same without the limit of raised skills (nolimit.h), where characters go on getting faster
 #define MISSION_POINTS_MIN 8 // military points per 100 demons: this (3.5: 7 to 13 per 75 to 200 demons),
 #define MISSION_POINTS_DIV 3 //   or the demons' level through this, so that missions alone keep a rank that goes with the level
 #define MISSION_PAY_BASE 75 // Mercenary: (demon level + this) * skill / 30 silver per demon

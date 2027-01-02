@@ -54,7 +54,19 @@ What that is in hours (silver: `tools/builds/minerate.py`, about 20 units an hou
 | Jewellery: ring, ring, amulet, earrings, bracelet | 130 parts | 6.5 h | 2.2 h |
 | Cloth: hat, vest, trousers, belt, boots | 135 hides | 2.7 h at 200 animals an hour | |
 
+(`exprate_nolimit.json`: 485 to 900 demons an hour from level 10 to 120, mostly 600 to 700, so a staff of tier 10 takes 1 to 1.2 hours.)
+
 So a set is a goal for some evenings. Nobody needs it: shops and drops give the same armor and weapon value.
+
+### With the higher limits switched on (docs/skill-limit.md)
+
+Nothing here has to change:
+
+- A base has no stats, so it has no strength, `set_worth()` has nothing to count, and its price stays a tenth of its material. With the first stat it is worth what any item of that strength is, by the new worth, and is marked like one.
+- The mines give as much silver as before and a base costs units, not strength, so the hours above hold. A unit repairs and improves 2.5 times as much, which gear of the new strengths needs.
+- The enhancer's 25% count for every stone, one by one, all at once, and when stones pay for an orb of a skill on enhanced gear: the same strength takes a fifth fewer stones. The smith's 25% are off the metal, whatever a unit gives.
+- Stones in an orb are worth less at merchants than whole, also with the enhancer's 25%: 125 silver instead of 500 (Earth), 313 instead of 750 (Fire), 625 instead of 1,000 (Ice). Only Hell stones come out even (1,250), and up to 15% ahead from the strongest demons of Hell, which buying and selling at merchants about eats up.
+- Masterwork wears half as fast as the same item, in the new count too.
 
 ## Recipes
 

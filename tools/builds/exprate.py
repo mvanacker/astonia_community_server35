@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
 MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 118  # mission.h
-MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 16  # mission.h
+MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 13 if c.NO_LIMIT_FILE else 16  # mission.h, MISSION_EXP_WORTH_NOLIMIT without the limit
 RANK_RULES = 24  # mission.h ARMY_RANK_RULES
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
 RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
@@ -57,6 +57,9 @@ STYLES = {  # pull: guards within so many steps join; rest: hp, mana share befor
 }
 
 
+THROWS = os.environ.get('THROWS', 'passing')  # a mage runs from pentagram to pentagram and burns what comes at him with Flash, Fire Ring and Pulse. 'passing':
+# one Fireball per group on the way in, no Lightning Balls. 'stand': throws whenever nobody is beside him, as if standing still cost nothing
+RUNS_ON = os.environ.get('RUNS_ON', '0') == '1'  # seconds in which nobody is in reach and he does nothing count as steps to the next pentagram
 PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 is what /autopulse does, 6 brings mages up to a tenth more exp
 PULSE_KINDS = [f'{p} {x}' for p in ('pulse-', 'pulse', 'pulse+') for x in ('safe-8', 'safe-4', 'safe', 'bold', 'tough')]  # exprate_builds.py
 
@@ -125,6 +128,7 @@ class Purse:
         """(exp without the solver's part, the solver's part) after the cap, and the uncapped sum"""
         own = sum(v // 5 for v, _, _ in self.top) + (self.sixth or 0) + self.bonus
         full = own + self.solver
+        if not full: return 0, 0, 0
         paid = min(level_value(level) // 6, full)
         return paid * own / full, paid * self.solver / full, full
 
@@ -147,7 +151,7 @@ class Player:
         self.surround = k.surround_skill(stats['fight'], stats.get('surround', 0))
         self.fslow = self.wslow = (0, 0, 0)  # until, speed, attributes
         self.potion, self.drunk = 0, 0
-        self.acts = self.pulsed = 0
+        self.acts = self.pulsed = self.lead = 0
         self.calm = 99.0  # seconds since the last fight
         self.rage, self.bolt, self.well = 0.0, stats.get('lightning', 0) > stats.get('fire', 0), PLAYS_WELL
 
@@ -248,14 +252,16 @@ def pulse_reach(s, cast, foes, now, weak, sure):
             and k.pulse_power(s.get('pulse', 0), cast, d.s['immunity']) * sure >= d.hp]
 
 
-def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
+def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9, stand=False):
     """Seconds until all are dead or limit is over; p.hp below 0.5: he died. Demons do what drvlib.c fight_driver_attack_enemy ranks
-    highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows."""
+    highest: Freeze and Warcry, Heal below half, then fire or lightning while the mana lasts, then blows.
+    stand: nobody to run on to (a demon lord), so a mage throws all he has."""
     s, now, pnext, pact, pblock, last, flash, sip = p.s, 0, 0, None, 0, 0, 0, 0
     armor = s['armor']
+    balls = []  # Lightning Balls on their way: when thrown, at whom
     roll = lambda: rng.randint(1, 6) + rng.randint(1, 6) + rng.randint(1, 6)
     foes = list(foes)
-    aim = None
+    aim, balls_left = None, 999 if stand or THROWS == 'stand' else 0 if p.bolt else 1
     walk = ticks(s['speed'], p.end > 5, 8)
     smash_ticks, pause = dm.kinds()[2]['SMASH_TICKS'], dm.kinds()[2]['SMASH_PAUSE']
     while foes:
@@ -266,6 +272,12 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
         skill, imm = int(att * 1.8) + rage, s.get('immunity', 0) + rage  # a point off every attribute is 0.6 off each skill
         lit = [d for d in foes if d.near <= now + TICKS] if flash > last else []
         for d in lit: d.hp -= k.lightning_dps(s['lightning'], d.s['immunity'], d.s['armor'], len(lit)) * (min(now, flash) - last) / TICKS
+        for b in balls:  # they fly through demons: 1.5 s in reach of who stands beside him, 2.3 s of the others, 6 strikes a second
+            there = [d for d in b[1] if d.hp >= 0.5]
+            for d in there:
+                end = b[0] + int(k.ball_seconds_in_range(1 if d.near <= b[0] else 4) * TICKS)
+                if last < end: d.hp -= k.lightning_dps(s['lightning'], d.s['immunity'], d.s['armor'], len(there)) * (min(now, end) - max(last, b[0])) / TICKS
+        balls = [b for b in balls if b[0] + 3 * TICKS > now]
         if sip > last: p.hp = min(p.maxhp, p.hp + p.potion * 31 / 32 * (min(now, sip) - last) / k.HEAL_TICKS)
         for d in foes:  # what runs: lightning on him, heal on them
             if d.flash > last:
@@ -276,7 +288,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             if d.next > now: continue
             raw, ball, ring, _ = spells_on(imm, armor, d.s.get('fire', 0), 0)
             if d.act == 'hit':
-                diff = d.s['offense'] - s['defense'] - skill
+                diff = k.melee_difference(d.s['offense'], s['defense'] + skill)
                 if rng.randrange(100) < k.hit_percent(diff): p.hurt(hit(d.s['weapon'], roll(), armor), 90)
             elif d.act == 'smash':
                 if not d.dodged: p.hurt(smash_hit(d.s['weapon'], d.level, armor), 90)
@@ -325,13 +337,16 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
             for n, d in enumerate([aim] + [x for x in close if x is not aim][:3]):
                 off = (s['offense'] if not n else p.surround) + skill
                 if n and not s.get('surround'): break
-                if rng.randrange(100) < k.hit_percent(off - d.s['defense']): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
+                if rng.randrange(100) < k.hit_percent(k.melee_difference(off, d.s['defense'])): d.hp -= hit(k.weapon_against(s, d.s), roll(), d.s['armor'])
         elif pact == 'ring':
             for d in close: d.hp -= burn(s['fire'], d, True)
             pblock = now + TICKS
         elif pact == 'ball':  # 3x3 at the impact: half of the others stand in it
             dam = [d for n, d in enumerate(foes) if d is aim or rng.random() < 0.5]
             for d in dam: d.hp -= burn(s['fire'], d)
+            pblock = now + TICKS - 6
+        elif pact == 'light':  # a Lightning Ball: casters stand further back, half of them out of its way
+            balls.append((now, [d for d in foes if d.near < FAR or d is aim or rng.random() < 0.5]))
             pblock = now + TICKS - 6
         elif pact == 'pulse':
             for d in pulse_reach(s, cast, foes, now, 0.75, 1):
@@ -358,22 +373,28 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9):
                 here = [d for d in foes if d.near <= now + TICKS]
                 spare = p.mana - (0 if p.shield > p.maxshield * 0.6 else 6)  # enough left for the shield
                 if spare >= 6 and flash <= now and sum(d.hp for d in here) > 12: pact, base = 'flash', 12
-                elif spare >= 6 and pblock <= now and foes and not p.bolt: pact, base, aim = 'ring' if close else 'ball', 12, foes[0]
+                elif spare >= 6 and pblock <= now and foes and not p.bolt and (close or balls_left): pact, base, aim = 'ring' if close else 'ball', 12, foes[0]
+                elif spare >= 6 and balls_left and pblock <= now and foes and p.bolt and sum(d.hp for d in foes) > 12: pact, base, aim = 'light', 12, foes[0]
                 if pact: p.mana -= 6
             elif p.bolt:
                 if p.mana >= 6 and flash <= now and any(d.near <= now + TICKS for d in foes):
                     pact, base = 'flash', 12
                     p.mana -= 6
-            elif p.mana >= 6 and pblock <= now and foes:
+                elif p.mana >= 6 and balls_left and pblock <= now and foes:
+                    pact, base, aim = 'light', 12, foes[0]
+                    p.mana -= 6
+            elif p.mana >= 6 and pblock <= now and foes and (close or balls_left):
                 pact, base = ('ring' if close else 'ball'), 12
                 p.mana -= 6
                 aim = foes[0]
-        if not pact and foes and not close and all(d.near >= FAR for d in foes) and not (p.cls == 'mage' and not p.bolt and p.mana >= 6):
+            if pact in ('ball', 'light'): balls_left -= 1
+        if not pact and foes and not close and all(d.near >= FAR for d in foes) and not (p.cls == 'mage' and not p.bolt and p.mana >= 6 and balls_left):
             foes[0].near = now + 7 * walk + dm.kinds()[2]['CASTER_BACKOFF'] * 2 // 3  # nobody else left: runs the caster down
         if not pact and close:
             pact, base = 'hit', 12
             aim = aim if aim in close else close[0]
         p.acts += pact is not None
+        if not pact and not close: p.lead += 3 / TICKS
         pnext = now + (ticks(speed, p.fast(0.5 if pact == 'hit' else 0.25), base) if pact else 3)
     return now / TICKS
 
@@ -419,7 +440,7 @@ def lord_fight(p, count, demon, rng, dodge, dense=False, marks=True):
             p.hp = min(p.maxhp, p.hp + p.maxhp * LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * LORD_BREATH_MANA / 100)
         else: p.hurt(lord_hit(p, demon), 85)
-        if p.hp >= 0.5: sec += fight(p, [lord], rng, limit=LORD_PAUSE + (0 if marks else LORD_WINDUP))
+        if p.hp >= 0.5: sec += fight(p, [lord], rng, limit=LORD_PAUSE + (0 if marks else LORD_WINDUP), stand=True)
         if p.hp < 0.5: return sec, False
         if lord.hp < 0.5: return sec, True
         lord.next, lord.near, lord.act = 0, 6, None
@@ -427,14 +448,17 @@ def lord_fight(p, count, demon, rng, dodge, dense=False, marks=True):
 
 
 # ----- a stretch of penting -----
-def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False, rank=None):
+def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, assume=None, cap=None, mission_level=None, moving=False, kinds=False, rank=None, size=1, more=0):
     """One player alone in the area of one pentagram level. missions: 'day' (3.5: one per game day of 2 h, 75 to
     200 demons of any level), 'free' (the same without that limit), 'linear' (what the server does now, mission.c: no
     limit, he picks the length and a demon level near his own, and is paid by rank: that of his level if it isn't given) or None. moving: hp and mana also
     come back on the move (regen.h), 'short' or 'full' as in Player.rest, False is 3.5.
-    kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. Returns totals and the exp per hour of each source."""
+    kinds: dense pents, the groups and rules of demonkind.c, what the server does unless it is switched off; False: one demon each as in 3.5. 
+    size: one of so many members of a party, all alike, who stay together and share every fight evenly (partymore.py); more: groups a
+    pentagram calls for them on top of its one when they touch it, 0.5 is one every other time. Returns totals and the exp per hour of each source."""
     a = {n: v[0] for n, v in ASSUME.items()}
     stats = {'speed': 0, 'offense': 0, **stats}
+    a['online'] = size
     a.update(assume or {})
     st, rng = STYLES[style], random.Random(seed * 1000 + level)
     p, dist = Player(cls, stats, rng), pm.distances(pent)
@@ -446,7 +470,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     purse, want, active, done = Purse(rng), solve_count(rng, a['online'], total), 0, 0
     t, solved_at, area_at, at, end = 0.0, -999, -999, 0, hours * 3600
     r = dict(pulses=0, kills=0, demons=0, acts=0, solves=0, deaths=0, missions=0, exp_kill=0, exp_pent=0, exp_solve=0, exp_mission=0, rest=0.0, fight=0.0,
-             walk=0.0, wait=0.0, trip=0.0, uncapped=0)
+             walk=0.0, wait=0.0, trip=0.0, idle=0.0, uncapped=0)
     low, mission, count, day_solved, trip_due = [], None, 0, -1, True
     if missions == 'linear' and not mission_level:
         mission_level = mission_demon(level, pent)
@@ -471,9 +495,16 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         p.rage *= 0.96 ** (sec / 2)  # act.c reduce_rage: 1/25 per step and per idle action
         advance(sec)
 
+    def part(group):  # his part of a group: some of the demons, or some of the blows at one
+        n = len(group) / size
+        if n < 1: return [dict(d, hp=max(1, round(d['hp'] * n))) for d in rng.sample(group, 1)]
+        return rng.sample(group, int(n) + (rng.random() < n % 1))
+
     def battle(groups):  # [(demons, steps away)]
         nonlocal mission
-        foes = [Demon(x, approach(x, steps) if steps is not None else FAR if x['kind'] == CASTER else 12, x['level']) for g, steps in groups for x in g]
+        mine, pays = groups, (1 + 0.25 * (size - 1)) / size  # killshare.h KILLSHARE_BONUS
+        if size > 1: mine = [(part(g), steps) for g, steps in groups]
+        foes = [Demon(x, approach(x, steps) if steps is not None else FAR if x['kind'] == CASTER else 12, x['level']) for g, steps in mine for x in g]
         foes.sort(key=lambda d: d.near)
         sec = fight(p, foes, rng, a['dodge'], a['clear']) + a['loot'] * (len(groups) + 0.3 * (len(foes) - len(groups)))
         r['fight'] += sec
@@ -488,12 +519,12 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             r['deaths'] += 1
             p.hp = 0
             return
-        for d in foes: r['exp_kill'] += dm.kill_exp(d.kind, d.level, level) if d.kind else kill_exp(d.level, level, cap)
         for g, _ in groups:
+            r['exp_kill'] += pays * sum(dm.kill_exp(d['kind'], d['level'], level) if d['kind'] else kill_exp(d['level'], level, cap) for d in g)
             r['kills'] += 1  # a group counts as one
             r['demons'] += len(g)
             if mission and g[0]['level'] == mission[1]:  # death.c check_military_solve: that exact level, whatever your own is
-                mission[0] -= 1
+                mission[0] -= 1 / size  # one member's, they take turns
 
     while t < end:
         if missions and trip_due and (missions != 'day' or int(t // DAY) != day_solved):
@@ -513,6 +544,9 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
         goal = min(goals, key=lambda i: dist[at][i])
         steps = dist[at][goal] * a['walk']
         sec = steps * ticks(stats['speed'], p.end > 5, 8) / TICKS
+        if RUNS_ON: sec -= min(sec, p.lead)
+        r['idle'] += p.lead
+        p.lead = 0
         p.end = max(0, p.end - steps / 4)
         p.rage *= 0.96 ** steps
         r['walk'] += sec
@@ -532,7 +566,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             state[goal], active, done = 1, active + 1, done + 1
             if done >= n:  # the whole level is lit: it alone starts over
                 state, done, area_at = [2 if x == 1 else x for x in state], 0, t
-            purse.add(pent, goal + 1, color[goal], goal, active >= want)
+            if rng.randrange(size) == 0: purse.add(pent, goal + 1, color[goal], goal, active >= want)  # whoever touched it
             if active >= want:
                 own, solver, full = purse.solve(level)
                 r['solves'] += 1
@@ -544,7 +578,14 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
                 state, active, done, solved_at = [2 if x else 0 for x in state], 0, 0, t
                 purse, want = Purse(rng), solve_count(rng, a['online'], total)
             elif not guard[goal]:  # touching calls one demon
-                battle([(call(rng, pent, kinds), None)])
+                left = 1 + int(more) + (rng.random() < more % 1)
+                while left > 0 and p.hp:  # demonkind.h MORE_AT_ONCE, the others come when there is room
+                    if left < 1 + int(more):
+                        advance(2.5)
+                        r['wait'] += 2.5
+                        breathe()
+                    battle([(call(rng, pent, kinds), None) for _ in range(min(size * 3 // 2, left))])
+                    left -= size * 3 // 2
         if mission and mission[0] <= 0 and not trip_due: 
             trip_due, day_solved = True, taken
             r['missions'] += 1  # handed in on the next trip
@@ -568,7 +609,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
 
 
 # ----- the best place for a style -----
-BUILDS = json.load(open(f'{HERE}/pent_builds.json')) if os.path.exists(f'{HERE}/pent_builds.json') else {}
+BUILDS = json.load(open(f'{HERE}/pent_builds{c.NO_LIMIT_FILE}.json')) if os.path.exists(f'{HERE}/pent_builds{c.NO_LIMIT_FILE}.json') else {}
 
 
 def allowed(style, r):
@@ -740,7 +781,7 @@ def show(data):
     ceilings()
 
 
-HARDCORE_DEATH, HARDCORE_KILL_EXP, HARDCORE_LEVEL = 25, 35, 5  # hardcore.h
+HARDCORE_DEATH, HARDCORE_EXP, HARDCORE_LEVEL = 25, 35, 5  # hardcore.h
 
 
 def hardcore_loss(level, exp):
@@ -755,8 +796,8 @@ def hardcore(data, levels=(10, 25, 50, 75, 100)):
     for level in levels:
         get = lambda at, x: mean(data, at, 'normal', 'typical', lambda r: r['dense'][x] if r['dense'] else 0)
         near = [level] if get(level, 'exp') is not None else [level - 5, level + 5]  # 75 isn't simulated
-        e, kill = (sum(get(at, x) for at in near) / len(near) for x in ('exp', 'exp_kill'))
-        bonus = kill * HARDCORE_KILL_EXP / 100
+        e = sum(get(at, 'exp') for at in near) / len(near)
+        bonus = e * HARDCORE_EXP / 100
         loss, hard = k.death_loss(level, level ** 4), hardcore_loss(level, level ** 4)
         rows.append([level, f'{loss:,}', f'{e:,.0f}', t(loss / e), f'{hard:,}', f'{hard / level ** 4 * 100:.1f}%', f'{e + bonus:,.0f}', t(hard / (e + bonus)), f'{bonus / e * 100:.0f}%', t((hard - loss) / bonus) if bonus else 'never'])
     table(['level', 'loss', 'exp/h', 'one death', 'hardcore loss', 'of all exp', 'exp/h', 'one death', 'faster', 'pays if he dies less than once in'], rows)
@@ -938,7 +979,7 @@ def lord_hits(style, gear, runs=40):
                 p, d = Player(cls, build, random.Random(1)), dm.of_level(demon, LORD)
                 life = p.maxhp + p.maxshield
                 blow = sum(hit(d['weapon'], r, build['armor']) for r in range(3, 19) for _ in range(ROLLS[r])) / 216
-                blows = blow * max(0, k.hit_percent(d['offense'] - build['defense'])) / 100 * TICKS / ticks(d['speed'], False, 12)
+                blows = blow * max(0, k.hit_percent(k.melee_difference(d['offense'], build['defense']))) / 100 * TICKS / ticks(d['speed'], False, 12)
                 one, earth = lord_hit(p, demon), dm.of_level(demon)['level'] <= 38
                 all_ = one * 2  # earth: 4 s in the rain instead of 2; fire and ice: two waves
                 row = [level, cls, demon, round(life), f'{blows:.1f}', f'{one:.0f} ({one / life * 100:.0f}%)', f'{all_:.0f} ({all_ / life * 100:.0f}%)']
@@ -1069,7 +1110,7 @@ def main():
     ap.add_argument('--cap', type=int, help='kill exp at most your own level + this (not in 3.5)')
     ap.add_argument('--regen', choices=('standing', 'short', 'full'), default='standing', help="for one: 3.5's rule or Astonia 4's (src/regen.h)")
     ap.add_argument('--set', action='append', default=[], metavar='NAME=N', help='another value for one of ' + ', '.join(ASSUME))
-    ap.add_argument('--file', default=f'{HERE}/exprate.json')
+    ap.add_argument('--file', default=f'{HERE}/exprate{c.NO_LIMIT_FILE}.json')
     a = ap.parse_args()
     if a.cmd == 'run': run([a.level] if a.level else LEVELS, a.file)
     elif a.cmd == 'show': show(json.load(open(a.file)))

@@ -63,7 +63,7 @@ def wear(level, gear):
     """All builds made from here on have this gear"""
     share, eff = GEAR[gear]
     g = bld.Gear(level, level >= bld.ARCH_FROM)
-    g.gives = {n: c.effective(v, eff) for n in (1, 2, 3) if (v := int(c.best_mod(level, n, level >= bld.ARCH_FROM, 20) * share))}
+    g.gives = {n: c.effective(v, eff) for n in (1, 2, 3) if (v := int(c.best_mod(level, n, level >= bld.ARCH_FROM) * share))}
     bld._GEAR[level, level >= bld.ARCH_FROM] = g
 
 

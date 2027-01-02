@@ -14,7 +14,7 @@ Brundar, the smith in Aston (next to Maren and Carlos), moves one stat from one 
 - Both items are worn in the same place, are normal gear (what orbs refuse is refused here too) and have the same + on all their stats.
 - The result has at most 3 stats, in a combination that `src/special_item.c` knows. Every step has to be such a combination, so 6 of the 32 three-stat ones can't be built from three single-stat items (Magical Defense, Hell, Hell Mage, Battle, Onehanded and Twohanded Fighting).
 - It never fails, the donor is gone for good (it is not among the destroyed items that can be recovered), and the result is bound to the account (docs/binding.md). A bound donor is fine if it is bound to the same account.
-- Price in Demon Essence: +1 to +3: 1, +6: 2, +9: 3, +12: 5, +15: 8, +18: 12, +20: 16.
+- Price in Demon Essence: +1 to +3: 1, +6: 2, +9: 3, +12: 5, +15: 8, +18: 12, +20: 16. Above +20, which only exists without the limit on items (docs/skill-limit.md), n x (n + 1) / 26 for +n: +24: 23, +30: 35.
 - The result is worth, and costs to repair, what went into it: the kept item plus the donor's share of that stat. With what an orb would have wanted for it, a weld would create money (165,000 instead of 41,250 for three stats at +10).
 
 ## Unbinding

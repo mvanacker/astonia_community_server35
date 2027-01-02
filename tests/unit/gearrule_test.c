@@ -10,6 +10,7 @@
 #include "bondrule.h"
 #include "gearrule.h"
 #include "item_id.h"
+#include "nolimit.h"
 #include "special_item.h"
 
 #define ME 7
@@ -113,6 +114,23 @@ static void test_apply(void) {
     expect("value", a.value, a.quality * 10);
 }
 
+// The level of the result ends where anybody can wear it
+static void test_level(void) {
+    int plus, n;
+    struct item a, b;
+
+    nolimit_on = 1;
+    for (plus = 30, n = 0; plus < 60; plus++) {
+        a = gear(RING, plus, V_ATTACK, -1, -1), b = gear(RING, plus, V_PARRY, -1, -1);
+        expect("two stats up to level 200", weld_check(&a, &b, V_PARRY, 0, ME), item_level_of(plus) + plus <= ITEM_LEVEL_MAX ? GEAR_OK : GEAR_TOO_HIGH);
+        a = gear(RING, plus, V_ATTACK, V_IMMUNITY, -1);
+        expect("three", weld_check(&a, &b, V_PARRY, 0, ME), item_level_of(plus) + 2 * plus <= ITEM_LEVEL_MAX ? GEAR_OK : GEAR_TOO_HIGH);
+        n += weld_check(&a, &b, V_PARRY, 0, ME) == GEAR_OK;
+    }
+    expect("three of +38 are for level 199", n, 9);
+    nolimit_on = 0;
+}
+
 static void test_orb(void) {
     struct item in = gear(IF_WNHEAD, 0, -1, -1, -1);
 
@@ -128,6 +146,22 @@ static void test_orb(void) {
     expect("the others stay", in.mod_value[0] == 1 && in.mod_value[1] == 1 && in.mod_value[2] == 1, 1);
     expect("no fourth", orb_check(&in, V_TACTICS, ME), GEAR_FULL);
     expect("no second time", orb_check(&in, V_PARRY, ME), GEAR_HAS_IT);
+
+    nolimit_on = 1;
+    in = gear(RING, 10, V_ATTACK, V_PARRY, -1);
+    expect("without the limits above +1, for a price", orb_check(&in, V_IMMUNITY, ME), GEAR_OK);
+    expect("eight times a single +10", orb_price(&in, V_IMMUNITY), 110000);
+    orb_apply(&in, V_IMMUNITY);
+    expect("three at +10", gear_plus(&in) == 10 && gear_stats(&in, (int[MAXMOD]){0}) == 3, 1);
+    // a gift stays worth nothing and bound, whatever the stones put into it
+    in = gear(RING, 10, V_ATTACK, -1, -1);
+    in.flags |= IF_GIFT;
+    bond_item(&in, ME);
+    orb_apply(&in, V_PARRY);
+    expect("a gift takes the orb, too", orb_check(&in, V_PARRY, ME), GEAR_HAS_IT);
+    expect("and is worth nothing", in.value > 0 && !item_price(&in), 1);
+    expect("nor can it be unbound", unbind_check(&in, ME), GEAR_GIFT);
+    nolimit_on = 0;
 }
 
 static void test_unbind(void) {
@@ -210,6 +244,7 @@ static void test_caps(void) {
 int main(void) {
     test_check();
     test_apply();
+    test_level();
     test_orb();
     test_unbind();
     test_numbers();

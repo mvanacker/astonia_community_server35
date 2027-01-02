@@ -1,9 +1,11 @@
 /*
  * Unit test for src/hardcore.c: what a death costs a hardcore character, what
- * a kill gives him, who may become one, and the two questions. With the real
+ * exp and rare finds are for him, who may become one, and the two questions. With the real
  * death_loss() of src/combat.c.
  */
 
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -73,6 +75,7 @@ static void kills(void) {
 
 static void who(void) {
     struct character *c = ch + 1;
+    int num, n, d;
 
     c->level = 50;
     c->exp = c->exp_used = all(50);
@@ -81,14 +84,25 @@ static void who(void) {
     hardcore_on = 0;
     expect("switch off: not hardcore", 50, is_hardcore(1), 0);
     expect("switch off: normal loss", 50, player_death_loss(1), death_loss(50, all(50), all(50)));
-    expect("switch off: normal exp", 50, player_kill_exp(1, 100), 100);
+    expect("switch off: normal exp", 50, player_exp(1, 100), 100);
     hardcore_on = 1;
     expect("switch on", 50, is_hardcore(1), 1);
     expect("his loss", 50, player_death_loss(1), 500000);
-    expect("his exp", 50, player_kill_exp(1, 100), 135);
+    expect("his exp", 50, player_exp(1, 100), 135);
+    for (num = 1; num <= 4; num++) { // 35% more of a small number, too
+        n = num, d = 300;
+        player_odds(1, &n, &d);
+        expect("his luck", num, n * 300 * 100 == num * d * 135, 1);
+    }
+    n = 9000000, d = INT_MAX;
+    player_odds(1, &n, &d);
+    expect("large numbers", 50, n > 0 && d > 0 && fabs((double)n / d * INT_MAX / 9000000 - 1.35) < 0.0001, 1);
     c->flags &= ~CF_HARDCORE;
+    n = 1, d = 300;
+    player_odds(1, &n, &d);
+    expect("somebody else's luck", 50, n == 1 && d == 300, 1);
     expect("somebody else's loss", 50, player_death_loss(1), 20000);
-    expect("somebody else's exp", 50, player_kill_exp(1, 100), 100);
+    expect("somebody else's exp", 50, player_exp(1, 100), 100);
     c->flags = CF_HARDCORE;
     expect("not an NPC", 50, is_hardcore(1), 0);
 }

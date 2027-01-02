@@ -19,6 +19,7 @@ struct config_data config_data = {
     .min_client_version = 3,
     .new_dungeons = 1,
     .dense_pents = 1,
+    .party_pents = 1,
     .lord_attacks = 1,
     .hell_pents = 0,
     .mirror_cap = 200};
@@ -56,6 +57,10 @@ void config_set_name(char *name, char *value) {
         config_data.new_dungeons = atoi(value);
         return;
     }
+    if (!strcmp(name, "party_pents")) {
+        config_data.party_pents = atoi(value);
+        return;
+    }
     if (!strcmp(name, "dense_pents")) {
         config_data.dense_pents = atoi(value);
         return;
@@ -78,6 +83,10 @@ void config_set_name(char *name, char *value) {
     }
     if (!strcmp(name, "crafts")) {
         config_data.crafts = atoi(value);
+        return;
+    }
+    if (!strcmp(name, "no_skill_limit")) {
+        config_data.no_skill_limit = atoi(value);
         return;
     }
     if (!strcmp(name, "hardcore")) {
@@ -175,11 +184,13 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_SVRKEY"))) config_data.svrkey = tmp;
     if ((tmp = getenv("AS35_MIN_CLIENT_VERSION"))) config_data.min_client_version = atoi(tmp);
     if ((tmp = getenv("AS35_NEW_DUNGEONS"))) config_data.new_dungeons = atoi(tmp);
+    if ((tmp = getenv("AS35_PARTY_PENTS"))) config_data.party_pents = atoi(tmp);
     if ((tmp = getenv("AS35_DENSE_PENTS"))) config_data.dense_pents = atoi(tmp);
     if ((tmp = getenv("AS35_LORD_ATTACKS"))) config_data.lord_attacks = atoi(tmp);
     if ((tmp = getenv("AS35_HELL_PENTS"))) config_data.hell_pents = atoi(tmp);
     if ((tmp = getenv("AS35_MIRROR_CAP"))) config_data.mirror_cap = atoi(tmp);
     if ((tmp = getenv("AS35_CLASS_PICKS"))) config_data.class_picks = atoi(tmp);
     if ((tmp = getenv("AS35_CRAFTS"))) config_data.crafts = atoi(tmp);
+    if ((tmp = getenv("AS35_NO_SKILL_LIMIT"))) config_data.no_skill_limit = atoi(tmp);
     if ((tmp = getenv("AS35_HARDCORE"))) config_data.hardcore = atoi(tmp);
 }

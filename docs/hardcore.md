@@ -1,6 +1,6 @@
 # Hardcore characters
 
-For players who want more at stake, in the same world as everybody else: a death costs 25 times the normal loss, there are no saves, and kills give 35% more experience. Decided by the user on 2027-01-01 ("can go with that for now, keep it on the radar"). How it is chosen and left, and everything under "Choices made here", is a proposal.
+For players who want more at stake, in the same world as everybody else: a death costs 25 times the normal loss, there are no saves, and all experience is 35% more and rare finds are 35% more likely. Decided by the user on 2027-01-01 ("can go with that for now, keep it on the radar"). How it is chosen and left, and everything under "Choices made here", is a proposal.
 
 **Off by default.** `hardcore=1` in a config file or `AS35_HARDCORE=1` switches it on, the same for every area server. While it is off nobody can choose it, and a character who already has the mark is treated like everybody else and keeps it for later. A god can switch one area server until it stops: `/hardcore switch on`, `/hardcore switch off`.
 
@@ -31,17 +31,17 @@ Each question has its own word as the answer and waits 60 seconds, so sending th
 
 Normal player, typical gear, alone, dense pentagrams and missions, from `python tools/builds/exprate.py hardcore`:
 
-| Level | Normal loss | Exp/h | One death | Hardcore loss | Of all exp | Exp/h with the bonus | One death | Faster by | Pays off if he dies less than once in |
-|---|---|---|---|---|---|---|---|---|---|
-| 10 | 800 | 16,800 | 3 min | 9,999 | 100% | 20,700 | 29 min | 23% | 2.4 h |
-| 25 | 5,000 | 41,900 | 7 min | 125,000 | 32% | 49,500 | 2.5 h | 18% | 16 h |
-| 50 | 20,000 | 105,900 | 11 min | 500,000 | 8% | 120,700 | 4.1 h | 14% | 33 h |
-| 75 | 33,600 | 233,500 | 9 min | 840,000 | 2.7% | 250,100 | 3.4 h | 7% | 49 h |
-| 100 | 33,600 | 258,000 | 8 min | 840,000 | 0.8% | 258,000 | 3.3 h | 0% | never |
+| Level | Normal loss | Exp/h | One death | Hardcore loss | Of all exp | Exp/h with the bonus | One death | Pays off if he dies less than once in |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 800 | 16,800 | 3 min | 9,999 | 100% | 22,700 | 26 min | 1.6 h |
+| 25 | 5,000 | 41,900 | 7 min | 125,000 | 32% | 56,500 | 2.2 h | 8 h |
+| 50 | 20,000 | 105,900 | 11 min | 500,000 | 8% | 143,000 | 3.5 h | 13 h |
+| 75 | 33,600 | 233,500 | 9 min | 840,000 | 2.7% | 315,200 | 2.7 h | 10 h |
+| 100 | 33,600 | 258,000 | 8 min | 840,000 | 0.8% | 348,300 | 2.4 h | 9 h |
 
 - All modelled, nothing measured. 75 is the mean of 70 and 80.
-- The decision was made with 4, 7, 9 and 21 hours for a death, before missions paid by rank (docs/missions.md). Now it is 3 to 5 hours, and that is what the game tells players, without the bonus.
-- At 100 the model's best way alone is missions with demons too low to give kill exp, so the bonus is worth nothing there. In a party, or wherever he kills demons within 10 levels, it is.
+- The decision was made with 4, 7, 9 and 21 hours for a death, before missions paid by rank (docs/missions.md). Now it is 3 to 5 hours without the bonus, which is what the game tells players, and 2 to 4 with it.
+- The bonus is 35% at every level, also at 100, where most exp comes from missions. So every level takes 1/1.35 of the time: 26% fewer hours to any level.
 - The last column leaves saves out: a normal character has up to three, so many of his deaths cost nothing.
 
 ### Which deaths
@@ -64,11 +64,25 @@ Nobody gives him one, and he is told: "Hardcore characters get no saves." A new 
 
 Two NPCs give lost experience back: a statue for Kir's nomad half of what is missing, the Buddha in Arkhata up to 0.5% of everything spent, once a day. Hardcore they give a tenth and 0.2%, as in Astonia 3; else one statue would undo half a death.
 
-## More exp for kills
+## More exp, from everything
 
-`player_kill_exp()`, called in `killshare_award()` after everything is shared as if nobody were hardcore. So his own part is 35% more, and nobody else gains or loses by it, neither party nor strangers.
+35% more on every kind of experience (the user, 2027-01-01): kills, quests, missions and the demon lord, pentagrams and their solves, sections, shrines, exploring. One place: `give_exp()` (`src/tool.c`) asks `player_exp()`. Whatever gives exp goes through it, so nobody has to think of hardcore when he adds something new. Messages that name an amount show what he really gets (`player_exp()` again).
 
-Not included, as in Astonia 3: the bonus for the first kill of a kind, clearing a section, quests, missions and the demon lord's reward, pentagrams and their solves, shrines.
+- Shared kill exp is shared first, as if nobody were hardcore. So his own part is 35% more, and nobody else gains or loses by it, neither party nor strangers.
+- **No bonus on exp he had before**: what a statue or the Buddha gives back after a death, and the god command `/exp`, go through `give_exp_back()`. Whoever adds something that returns exp must use that.
+- Exp taken away is not 35% more either.
+
+## Better luck with rare finds
+
+35% better chance (the user, 2027-01-01) on everything `rare_roll()` decides: magic items of a tier, armor pieces, templates with rare things, orbs of one skill (docs/fair-randomness.md), and on the essence of his own demon lords. Its own number, `HARDCORE_LOOT`. A chance of 1 in 1,000 becomes 1 in 741.
+
+Not on ordinary loot: magic stones, gold, potions, the demon lord's stones. They are traded by the hundred, and 35% more of them would make the hardcore alt the best farmer of an account.
+
+## What can't be abused
+
+- **A hardcore member in a normal group** brings nobody anything: everybody rolls for himself, with his own luck, and the exp is shared before the bonus. So there is no reason to take one along, or to let him open or end something.
+- **A hardcore alt that farms for normal mains** finds 35% more rare things and can trade what isn't bound. That is what the risk is worth: with 25 times the loss it is a poor way to farm where anything can kill him, and a fair one where not. If it gets out of hand, the smallest step is to bind rare finds of hardcore characters to the account (docs/binding.md). Not built.
+- **Leaving** keeps the exp but ends the bonus for good, and there is no way back in.
 
 ## The mark
 

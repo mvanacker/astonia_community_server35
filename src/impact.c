@@ -19,6 +19,7 @@
 #include "balance.h"
 #include "combat.h"
 #include "impact.h"
+#include "nolimit.h"
 
 #define IMPACT_SWING_TICKS 12 // DUR_COMBAT_ACTION in do.c
 #define IMPACT_ARMORPER 75 // armorper act.c passes to hurt() for a melee hit
@@ -31,7 +32,7 @@ int impact_swing_ticks(int speedy) {
 int impact_hit_percent(int attack, int attack_rage, int defense, int defense_rage, int position_bonus) {
     int diff, chance;
 
-    diff = combat_value(attack, attack_rage) - (combat_value(defense, defense_rage) - position_bonus);
+    diff = melee_difference(combat_value(attack, attack_rage), combat_value(defense, defense_rage) - position_bonus);
     chance = combat_hit_chance(diff);
 
     // luck_d100() rolls 1..100 and the swing hits when the roll is below chance
