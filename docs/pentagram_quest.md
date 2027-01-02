@@ -118,6 +118,17 @@ What each member earns against somebody alone, exp with missions and drops, from
 
 Still more groups add nothing to the exp in the model (with 3.5, 5, 7, 9 and 11 it says 90 to 97% too), for then the fights take all the time. Drops gain more because a mission counts a group for one member only, without the 25%. The model lets everybody fight for himself; real members help each other.
 
+Scripted warriors with typical gear on a real server, seven minutes a round, levels 20, 50 and 75 in parties of 2, 3 and 5 against one alone (two rounds alone, one of each party, so give or take 15%):
+
+| Members | 2 | 3 | 5 |
+|---|---|---|---|
+| kill exp of each, before | 62 to 113% | 62 to 139% | 41 to 100% |
+| kill exp of each, now | 97 to 184% | 96 to 173% | 101 to 187% |
+| drops of each, now | 93 to 103% | 82 to 94% | 85 to 114% |
+| groups slain by the party, now, times alone | 1.5 to 1.6 | 1.6 to 1.9 | 2.1 to 2.8 |
+
+The high numbers are level 20, where alone is hardest. Parties of 2 and 3 at level 50 are left out where somebody died: the scripts never run away or drink, and it happened with the added demons (twice each) and without them (once). Kill exp and drops are where they should be; what is missing at high levels is the mission, which pays about 40% of the exp at 50 and 60% at 75 and counts a group for one member only. With it these warriors get about 83, 75 and 70% at level 75 and 86% in a party of five at 50 (the mission's share from the model). More demons can't make up for that.
+
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
 

@@ -1998,14 +1998,17 @@ def party_pents():
         return here()
 
     arrive()
+    a.say("/pents party 1")  # party_missions() switched it off
+    check(until(lambda: heard(a, "call more demons for parties")), "/pents party 1")
     n = called(6)
     check(7 <= n <= 11, "two who fight together: three groups of three (%d demons)" % n)  # one may have walked off or come by
     a.say("/pents party 0")
     check(until(lambda: heard(a, "no more demons for parties")), "/pents party 0")
     n = called(0)
     check(3 <= n <= 5, "then it is one group (%d demons)" % n)
+    a.text.clear()
     a.say("/pents party 1")
-    until(lambda: heard(a, "call more demons for parties"))
+    check(until(lambda: heard(a, "call more demons for parties")), "/pents party 1 again")
     invisible(god, False)
     go(god, (spot[0] - 4, spot[1]), 4)
     arrive()
