@@ -78,7 +78,7 @@ A recipe belongs to the account, one for a potion counts for every strength of i
 
 ## Potions
 
-The flask works as before. With a recipe the window (or `/craft fire edyak azmey x3`) fills and shakes flasks for you: flowers come from the recipe, you name the mushroom (or two neighbours), the berry and maybe stones. It takes the smallest empty flask that holds them. Before that it shows what comes out now, and at full moon, equinox and solstice, when potions get stronger. The rules of 3.5 are in `src/potionrule.c`, checked against the old code for every mix.
+The flask works as before. With a recipe the window (or `/craft fire edyak azmey x3`) fills and shakes flasks for you: flowers come from the recipe, you name the mushroom (or two neighbours), the berry and maybe stones. It takes the smallest empty flask that holds them. Before that it shows what comes out now, and at full moon, equinox and solstice, when potions get stronger. The flowers of a recipe nobody of the account knows are not told, only what it would make and what a lesson costs. The rules of 3.5 are in `src/potionrule.c`, checked against the old code for every mix.
 
 ## Mastery
 
