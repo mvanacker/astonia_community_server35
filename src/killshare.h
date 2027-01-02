@@ -28,6 +28,7 @@ void killshare_award(int victim, int killer);
 int killshare_looters(int victim, int killer, int who[]); // who finds loot in the body, the killer first; at most PARTY_MAX
 // Credit for a quest: calls credit() for everybody killshare_looters() names, players only. For CDT_DEAD drivers.
 void killshare_credit(int victim, int killer, void (*credit)(int victim, int cn));
+int killshare_place_near(int x, int y, int cn); // the same for a place instead of a monster
 int killshare_party_near(int victim, int cn); // is party member cn near enough to have a part in the kill?
 int killshare_helped(int victim, int killer, int cn); // did he do a fair part of the damage, or kill it? Whatever his party and level
 int killshare_most(int victim, int killer);
