@@ -13,11 +13,12 @@
 
 // ---- everything to tune ----
 #define LORD_WINDUP 48 // ticks from the marks to the first hit, 2 seconds
+#define LORD_QUICK 36 // the same for a boss of flesh or stone, 1.5 seconds
 #define LORD_WAVE 18 // ticks between the waves of one attack
 #define LORD_REACH 9 // tiles his lines are long; he attacks when the hunted is this near
 #define LORD_RAIN 96 // ticks acid rain and mud stay on the ground
 
-#define LORD_ELEMENTS 4
+#define LORD_ELEMENTS 6
 #define LORD_PATTERNS 4 // attacks of each element, a longer mission's lord knows more of them
 #define LORD_MARKS 24 // most marks of one attack
 
@@ -26,6 +27,8 @@ enum {
     LORD_FIRE, // a circle of fireballs
     LORD_ICE, // barrages of lightning balls in lines
     LORD_HELL, // both: the circle drives one off his tile, the lines close where he went
+    LORD_STONE, // blows that burst the ground in squares
+    LORD_KNIVES, // a fan of knives
 };
 
 // The tiles within radius (a square) of a line from x1,y1 to x2,y2; a point
@@ -45,9 +48,13 @@ void lord_line_tile(const struct lord_mark *m, int n, int *x, int *y);
 int lord_mark_hits(const struct lord_mark *m, int x, int y);
 
 // Attack nr (0 .. LORD_PATTERNS - 1) of a lord at lx,ly on somebody at px,py,
-// who always stands on a mark of the first wave. Lines end at walls, squares
+// who always stands on a mark of the first wave (nobody flees from the blows
+// of LORD_STONE by stepping straight back, but to the side). Lines end at walls, squares
 // in a wall are left out. Fills m[LORD_MARKS] and returns how many.
 int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m);
+
+// One shot from lx,ly over px,py and on to the next wall. Fills *m and returns 1, 0: no way for it
+int lord_shot(int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m);
 
 // Marks cross each other, but one wave hits somebody once. True if cn was not
 // hit yet at this tick, and remembers him. Start with a zeroed struct.

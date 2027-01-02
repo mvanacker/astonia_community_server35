@@ -46,7 +46,7 @@ ASSUME = {  # name: (value, low, high): what a player does, guesses
     'active': (0.85, 0.7, 1.0),    # share of the hour really spent playing (chat, selling, repairs)
     'length': (400, 50, 400),      # demons per mission where the player picks the length ('linear')
     'potion': (40, 0, 64),         # hp of a healing potion, drunk below 40% hp by the normal and daring player
-    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, half as many with others beside him
+    'dodge': (0.7, 0.3, 0.95),     # heavy blows of a big demon he steps out of, whoever else strikes him (escape.c); none with one on each of his four sides
     'clear': (0.4, 0.2, 0.8),      # how often a caster has a clear line past the demons in front of him
     'online': (1, 1, 4),           # players in the area: more pentagrams per solve (pents.c set_pent_solve_cnt)
 }
@@ -60,7 +60,7 @@ STYLES = {  # pull: guards within so many steps join; rest: hp, mana share befor
 THROWS = os.environ.get('THROWS', 'passing')  # a mage runs from pentagram to pentagram and burns what comes at him with Flash, Fire Ring and Pulse. 'passing':
 # one Fireball per group on the way in, no Lightning Balls. 'stand': throws whenever nobody is beside him, as if standing still cost nothing
 RUNS_ON = os.environ.get('RUNS_ON', '0') == '1'  # seconds in which nobody is in reach and he does nothing count as steps to the next pentagram
-PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 is what /autopulse does, 6 brings mages up to a tenth more exp
+PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 waits until it pays, 6 brings mages up to a tenth more exp, 1000 casts as soon as it slays one, as /autopulse does since January 2027
 PULSE_KINDS = [f'{p} {x}' for p in ('pulse-', 'pulse', 'pulse+') for x in ('safe-8', 'safe-4', 'safe', 'bold', 'tough')]  # exprate_builds.py
 
 
@@ -305,7 +305,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9, stand=False):
             t12, d.act = ticks(sp, False, 12), None
             if d.kind == BIG and beside and d.smash <= now and (not d.s.get('warcry') or ICE_SMASHES):  # demonkind.h; he steps out and comes back
                 d.act, d.smash = 'smash', now + pause
-                d.dodged = rng.random() < dodge * (0.5 if any(x is not d and x.near <= now for x in foes) else 1)
+                d.dodged = rng.random() < dodge and sum(x.near <= now for x in foes) < 4
                 if d.dodged: pnext, pact = max(pnext, now + 4 * walk), None
             elif d.s.get('freeze') and d.near <= now + 2 * TICKS:
                 if d.mana >= 6 and p.fslow[0] <= now and k.freeze_slow(d.s['freeze'], imm): d.act, d.mana = 'freeze', d.mana - 6
@@ -365,7 +365,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9, stand=False):
         if p.cls == 'mage':
             cast = k.pulse_strength(s.get('pulse', 0), p.mana)
             gain = sum(d.hp for d in pulse_reach(s, cast, foes, now, 0.72, 0.95)) if p.mana > 1 else 0
-            if gain and gain * 0.95 + PULSE_WORTH > k.pulse_cost(cast):  # with 0 it is drvlib.c fight_driver_pulse_value, what /autopulse does
+            if gain and gain * 0.95 + PULSE_WORTH > k.pulse_cost(cast):  # with 0 it is drvlib.c fight_driver_pulse_value
                 pact, base = 'pulse', 12
                 p.mana -= k.pulse_cost(cast)
             elif p.shield < p.maxshield * 0.4 and p.mana >= 8 and (p.shield < 6 or p.mana >= 14): pact, base = 'shield', 12
