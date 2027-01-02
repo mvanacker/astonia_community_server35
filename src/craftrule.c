@@ -108,14 +108,34 @@ int craft_recipe_find(const char *const word[], int words, int *used) {
     return -1;
 }
 
-int craft_knows(const struct craft_record *r, int recipe) {
+int craft_knows_all(const struct craft_record *r, int recipe) {
     return craft_recipe_ok(recipe) && (r->recipe[recipe / 32] >> (recipe & 31) & 1);
 }
 
+int craft_tier(const struct craft_record *r, int gear) {
+    if (gear < 0 || gear >= craft_gears) return 0;
+    if (craft_knows_all(r, CRAFT_GEAR + gear)) return craft_gear[gear].tiers;
+    return gear < CRAFT_TIERED ? r->tier[gear / 2] >> (gear & 1) * 4 & 15 : 0;
+}
+
+int craft_knows(const struct craft_record *r, int recipe) {
+    return recipe >= CRAFT_GEAR ? craft_tier(r, recipe - CRAFT_GEAR) > 0 : craft_knows_all(r, recipe);
+}
+
 int craft_learn(struct craft_record *r, int recipe) {
-    if (!craft_recipe_ok(recipe) || craft_knows(r, recipe)) return 0;
+    if (!craft_recipe_ok(recipe) || craft_knows_all(r, recipe)) return 0;
     r->version = CRAFT_VERSION;
     r->recipe[recipe / 32] |= 1u << (recipe & 31);
+    return 1;
+}
+
+int craft_study(struct craft_record *r, int gear, int tier) {
+    int shift = (gear & 1) * 4;
+
+    if (gear < 0 || gear >= craft_gears || tier < 1 || craft_tier(r, gear) >= tier) return 0;
+    if (tier >= craft_gear[gear].tiers) return craft_learn(r, CRAFT_GEAR + gear);
+    r->version = CRAFT_VERSION;
+    r->tier[gear / 2] = (r->tier[gear / 2] & ~(15 << shift)) | tier << shift;
     return 1;
 }
 
@@ -162,6 +182,23 @@ int craft_gear_like(const struct item *in) {
     else n = -1;
 
     return n;
+}
+
+// A weapon by the skill it asks for, plate by its weight: neither changes when
+// it is improved, welded or worn down.
+int craft_gear_tier(const struct item *in, int gear) {
+    int n, needs = 0, weight = 0, tier;
+
+    if (craft_gear[gear].tiers == 1) return 1;
+    for (n = 0; n < MAXMOD; n++) {
+        if (in->mod_index[n] == -V_SWORD || in->mod_index[n] == -V_TWOHAND || in->mod_index[n] == -V_DAGGER || in->mod_index[n] == -V_STAFF) needs = in->mod_value[n];
+        if (in->mod_index[n] == V_SPEED) weight = -in->mod_value[n];
+    }
+    if (gear == 0) tier = (weight + 1) / 2;
+    else if (gear == 1) tier = (weight + 4) / 5;
+    else if (gear < 4) tier = (2 * weight + 2) / 3;
+    else tier = needs / 10 + 1;
+    return tier < 1 ? 1 : min(tier, craft_gear[gear].tiers);
 }
 
 int craft_walls(int mining) { return MINER_WALLS * mining * mining; }

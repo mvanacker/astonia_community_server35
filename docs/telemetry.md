@@ -24,7 +24,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
 | `craft` | gear or potions are made (docs/crafts.md) | `id lvl what` (recipe: potions from 0, gear from 64), `tier n`, `master` (who lent his mastery, 0: nobody), `silver hide part` (used) |
-| `craftlearn` | an account learns a recipe | `id what how` (study, book, teacher, try) |
+| `craftlearn` | an account learns a recipe | `id what how` (study, with `tier`: up to this one; book, teacher, try) |
 | `craftmaster` | an account chooses or changes its mastery | `id lvl craft was` (1 alchemist, 2 smith, 3 enhancer), `n` (essences paid) |
 | `craftorb` | three orbs become one (switched off) | `id from to` |
 | `craftdrop` | a monster leaves a hide, a demon part or a recipe book | `id lvl mob what` |

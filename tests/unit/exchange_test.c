@@ -338,12 +338,12 @@ static void execute(const char *q) {
         col(0, 0, r->data.len ? r->data.data : NULL, r->data.len);
         num(0, 1, r->area), num(0, 2, r->mirror), num(0, 3, r->cID);
         now.rows = 1;
-    } else if (!strncmp(q, "select chars.name from depot", 28)) { // who has it
+    } else if (!strncmp(q, "select chars.name,depot.data from depot", 39)) { // who has it
         struct depot_row *r;
 
         number_after(where, "depot.ID=", &ID);
         if (!(r = depot_row(ID)) || r->cID < 1) return;
-        text(0, 0, "Holder");
+        text(0, 0, "Holder"), col(0, 1, r->data.len ? r->data.data : NULL, r->data.len);
         now.rows = 1;
     } else if (!strncmp(q, "select sID,chr", 14)) { // who logs in is always the first one
         struct char_row *r = work.chars;
@@ -1450,10 +1450,12 @@ static void ticks(int cnt) {
     }
 }
 
+static void add_craft_ppd(int cn, int when) { *(int *)set_data(cn, DRD_CRAFT_PPD, sizeof(int)) = when; }
+
 static void craft_account_play(void) {
     struct depot_ppd *depot;
     char *const line = "helmet 1";
-    int level, old, used;
+    int level, old, used, n;
 
     next_tag = 0;
     crafts_on = 1;
@@ -1482,6 +1484,13 @@ static void craft_account_play(void) {
     if (!craft_of(B) || count_made(B) != 1 || craft_has(B, MAT_SILVER) != 880) _exit(5);
     if (craft_of(A) || craft_master(A, CRAFT_ENHANCER) || craft_master(A, CRAFT_SMITH) != B) _exit(6); // now he is the smith
 
+    // both dig: he keeps it, her walls count for the account and she digs with its level
+    for (n = 0; n < craft_walls(3); n++) craft_dug(n & 1 ? A : B);
+    for (n = 0; n < 200; n++) {
+        ticks(TICKS);
+        if (craft_miner(A) != 3 || craft_miner(B) != 3 || craft_of(A) || !craft_of(B)) _exit(14);
+    }
+
     // he logs out: she has it again with the next thing she wants
     player[2] = NULL, ch[B].player = 0;
     leaves(&B);
@@ -1498,7 +1507,7 @@ static void craft_account_play(void) {
     old = craft_has(A, MAT_SILVER);
     craft_command(A, line);
     ticks(TICKS * 10);
-    if (craft_of(A) || craft_miner(A) || count_made(A) != 1 || craft_has(A, MAT_SILVER) != old) _exit(8); // she is told who has it, and can ask again
+    if (craft_of(A) || craft_miner(A) != 3 || count_made(A) != 1 || craft_has(A, MAT_SILVER) != old) _exit(8); // she is told who has it, and can ask again
     work.depot[0].area = work.depot[0].mirror = work.depot[0].cID = -1; // as init_database() does
     to_disk();
     craft_command(A, line);
@@ -1521,11 +1530,48 @@ static void craft_account_play(void) {
     used = ch[A].exp_used;
     ticks(10);
     if (ch[A].exp_used != used || ch[A].value[1][V_PROFESSION] != old - 15) _exit(12);
+    ch[A].prof[P_MINER] = 20; // bought where crafts are off: gone, and worth nothing here
+    ticks(10);
+    if (ch[A].prof[P_MINER] || craft_miner(A) != 15) _exit(15);
+
+    // she comes from another area with it, and an idle character of hers was quicker
+    release_depot(ch[A].sID, 1);
+    tick_login();
+    add_craft_ppd(A, time_now - 5);
+    work.depot[0].area = areaID + 7, work.depot[0].mirror = 1, work.depot[0].cID = 77;
+    to_disk();
+    ch[A].serial++; // as after a login
+    ticks(TICKS);
+    if (craft_of(A)) _exit(16);
+    work.depot[0].area = work.depot[0].mirror = work.depot[0].cID = -1; // he heard that she wants it
+    to_disk();
+    ticks(TICKS);
+    if (!craft_of(A) || craft_miner(A) != 15) _exit(17);
+
+    // studying: a plain piece at once, up to its tier, one with stats only the second time
+    ch[A].citem = create_item("sword3q3");
+    it[ch[A].citem].carried = A;
+    craft_command(A, "study");
+    if (ch[A].citem || craft_tier(craft_of(A), 4) != 3 || craft_knows_all(craft_of(A), CRAFT_GEAR + 4)) _exit(18);
+    ch[A].citem = create_item("sword5q3");
+    it[ch[A].citem].carried = A;
+    for (n = 0; n < MAXMOD && it[ch[A].citem].mod_index[n]; n++);
+    it[ch[A].citem].mod_index[n] = V_PARRY, it[ch[A].citem].mod_value[n] = 4;
+    craft_command(A, "study");
+    if (!ch[A].citem || craft_tier(craft_of(A), 4) != 3) _exit(19);
+    craft_command(A, "study");
+    if (ch[A].citem || craft_tier(craft_of(A), 4) != 5) _exit(20);
+    carries(A, silver(2000));
+    old = craft_has(A, MAT_SILVER);
+    craft_command(A, "sword 6");
+    if (craft_has(A, MAT_SILVER) != old || count_made(A) != 2) _exit(21);
+    craft_command(A, "sword 5 x2");
+    if (craft_has(A, MAT_SILVER) != old - 2000 || count_made(A) != 4) _exit(22);
 
     // no room, no silver, an unknown recipe: nothing is used up
     depot = get_data(A, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
     old = craft_has(A, MAT_SILVER);
-    craft_command(A, "sword 1");
+    craft_command(A, "two-handed sword 1");
     craft_command(A, "helmet 10");
     craft_command(A, "helmet 11");
     craft_command(A, "helmet 1 x0");
@@ -1534,7 +1580,7 @@ static void craft_account_play(void) {
     for (level = 30; level < INVENTORYSIZE; level++)
         if (!ch[A].item[level]) carries(A, create_item("torch"));
     craft_command(A, line);
-    if (craft_has(A, MAT_SILVER) != old || count_made(A) != 2 || !depot->loaded) _exit(13);
+    if (craft_has(A, MAT_SILVER) != old || count_made(A) != 4 || !depot->loaded) _exit(13);
     _exit(0);
 }
 

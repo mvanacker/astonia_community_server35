@@ -1021,7 +1021,23 @@ def crafts():
             g.wait_for(lambda: g.citem is None and slot in g.items, 5)
         return slot
 
+    def bin_it(slot):
+        """Into the trash bin, which refuses dear things: those stay."""
+        g.swap(slot)
+        g.wait_for(lambda: g.citem is not None, 2)
+        g.junk()
+        if not g.wait_for(lambda: g.citem is None, 2):
+            g.swap(slot)
+            g.wait_for(lambda: g.citem is None, 2)
+
     g = enter()
+    bag = range(BACKPACK_FIRST_SLOT, 70)
+    for slot in sorted(bag, key=lambda s: -sum(i[0] == g.items.get(s, (None,))[0] for i in g.items.values())):  # the tests before this fill his backpack: what he has most of goes
+        if sum(s not in g.items for s in bag) >= 8:
+            break
+        if slot in g.items:
+            bin_it(slot)
+    had = set(g.items)
     check(g.wait_for(lambda: messages("recipes") and messages("state"), 5) and not state()["on"], "crafts are off until somebody switches them on")
     g.say("/crafts on")
     g.wait_for(lambda: state()["on"], 10)
@@ -1045,6 +1061,8 @@ def crafts():
     check(g.wait_for(lambda: messages("pack")[-1]["held"] == SWORD, 5), "it knows that the hand holds something to study")
     craft("study", "")
     check(g.wait_for(lambda: SWORD in state()["knows"], 5), "he learns the sword by studying one")
+    if state()["tiers"][SWORD - 64] == 1:
+        craft("sword 2", "up to tier 1")
     if g.citem:
         g.swap(free_slot(g))
         g.pump(0.5)
@@ -1080,6 +1098,8 @@ def crafts():
     g = enter()
     check(g.wait_for(lambda: state()["here"], 10) and state()["knows"] == knows and state()["mastery"] == 2, "all of it is there after a login (%r)" % state())
     check(g.wait_for(lambda: any(m["craft"] == 2 for m in messages("sign")), 5), "his sign is over his head (%r)" % messages("sign"))
+    for slot in sorted(set(g.items) - had):  # and leaves as much room as there was
+        bin_it(slot)
     g.say("/crafts off")
     check(g.wait_for(lambda: not state()["on"], 5), "crafts are off again")
     logout(g)

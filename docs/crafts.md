@@ -21,7 +21,7 @@ Mithril values of their tier, so as strong as the best a shop sells and no stron
 
 Tiers 1 to 10 for metal armor, weapons and staves, and one kind of each piece of cloth and jewellery (they have no tiers in 3.5).
 
-- They sell for next to nothing (a tenth of what the material is worth), so making things is no income.
+- They sell for next to nothing (a tenth of what the material is worth), so making gear is no income. Potions are: merchants pay for them what they paid in 3.5, and who knows the flowers can live from it as an alchemist always could.
 
 ### Prices
 
@@ -70,11 +70,11 @@ Nothing here has to change:
 
 ## Recipes
 
-The account knows a recipe or not. A recipe for gear counts for all its tiers, one for a potion for every strength of it. Three ways to learn:
+A recipe belongs to the account, one for a potion counts for every strength of it. Three ways to learn:
 
-- **Trying**: shake the right flowers in a flask by hand, as always. For gear: `/craft study` with a piece of that kind in your hand takes it apart for good.
-- **The teachers** at the University of Aston (3.5's professors): gear 50G, potions 50G for one skill, 100G for two, 200G for three.
-- **Recipe books**: a rare drop with a random recipe, 1 in 4,000 demons or 1 in 1,000 animals. Read it or trade it.
+- **Trying**: shake the right flowers in a flask by hand, as always. For gear: `/craft study` with a piece of that kind in your hand takes it apart for good and teaches the kind **up to the tier of this piece**; a better piece teaches more. If it has stats, was improved or is bound to the account, you are asked first and have to do it twice.
+- **The teachers** at the University of Aston (3.5's professors) teach the whole kind, every tier: gear 50G, potions 50G for one skill, 100G for two, 200G for three.
+- **Recipe books**: a rare drop with a random recipe, whole, 1 in 4,000 demons or 1 in 1,000 animals. Read it or trade it.
 
 ## Potions
 
@@ -91,7 +91,7 @@ The flask works as before. With a recipe the window (or `/craft fire edyak azmey
 At the first login of each character with crafts on:
 
 - Points in Smith, Alchemist, Miner and Enhancer go, and Profession goes down by as many, with **all the experience they cost given back**. Points would be worth nothing: Mercenary and Trader together take 50. Level and everything else stay.
-- The best Miner of the account sets its mining experience, so nobody digs worse than before.
+- The first of his characters who brings Miner points sets the account's mining experience, so he digs no worse than before. Only once: the points come back as experience, and where crafts are off they could be spent on Miner again.
 - The mastery is a free choice for everybody. He is told what he was.
 
 ## Mining
@@ -100,14 +100,17 @@ As in 3.5, but Miner belongs to the account and grows by digging: level n after 
 
 ## Data
 
-40 bytes in the account's depot record (`struct depot_ppd`, `craft`, before: `dummy[10]`, always 0), so no new save format. It is saved in one transaction with the character and his backpack: after a crash either both the material is gone and the piece there, or neither. Only one character of an account holds it at a time. It comes to whoever needs it: a second character types his command, waits a moment and it is done, and the first one fetches it back the same way. If it can't come (3 seconds of trying), he is told which character has it, and nothing is done or lost. Without it he lends no mastery. Whoever is without it looks once a minute whether it is free, so a master who logs in while another character is still leaving gets it without typing anything. Logging out frees it; after a crash the area's start does.
+40 bytes in the account's depot record (`struct depot_ppd`, `craft`, before: `dummy[10]`, always 0), so no new save format. It is saved in one transaction with the character and his backpack: after a crash either both the material is gone and the piece there, or neither. Only one character of an account holds it at a time, the others can read it. So two of them can dig at once: both with the account's mining level, and every wall counts if they are in the same area. In another area than the holder's the walls don't count, and the digger is told once who has it. Digging never takes it from anybody.
+
+It comes to whoever needs it: a second character types his command, waits a moment and it is done, and the first one fetches it back the same way. If it can't come (3 seconds of trying), he is told which character has it, and nothing is done or lost. Without it he lends no mastery. Whoever is without it looks once a minute whether it is free, so a master who logs in while another character is still leaving gets it without typing anything. Who comes from another area with it asks for it there as a command does (`DRD_CRAFT_PPD` has when he had it last), so an idle character can't keep it. Logging out frees it; after a crash the area's start does.
 
 | Field | |
 |---|---|
-| mastery, changes | u8 each |
-| recipes | 96 bits: potions from 0, gear from 64 |
+| mastery, changes, Miner counted | u8 each |
+| recipes | 96 bits: potions from 0, gear from 64, with every tier |
+| tiers | 4 bits for each of the first 16 kinds of gear: studied up to this tier |
 | dug | walls dug, for the mining level |
-| spare | 20 bytes, for the gathering skills |
+| spare | 12 bytes, for the gathering skills |
 
 Everything is done in one go in one tick: checked, paid, made. Nothing is used up if there is no room.
 

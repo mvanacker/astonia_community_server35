@@ -110,6 +110,7 @@ void craft_send(int cn) {
     put(&w, craft_mining(r->dug), 1);
     put(&w, r->dug, 4);
     for (n = 0; n < CRAFT_RECIPES / 32; n++) put(&w, r->recipe[n], 4);
+    for (n = 0; n < CRAFT_TIERED; n++) put(&w, craft_tier(r, n), 1);
     ext_send(ch[cn].player, EXT_SV_CRAFT, w.buf, w.len);
 }
 

@@ -147,6 +147,16 @@ static void test_recipes(void) {
         check((m = find(text, &used)) == n, "%s is found by its name, not %s", text, craft_recipe_name(m));
         for (m = 0; n < CRAFT_GEAR && m < n; m++) check(memcmp(potion_recipe[n].flower, potion_recipe[m].flower, POTION_FLOWERS), "%s and %s are the same flowers", craft_recipe_name(n), craft_recipe_name(m));
     }
+    memset(&r, 0, sizeof(r));
+    for (n = 0; n < craft_gears; n++) {
+        check(craft_gear[n].tiers == 1 || n < CRAFT_TIERED, "there is room in the record for the tiers of %s", craft_gear[n].name);
+        for (m = 1; m <= craft_gear[n].tiers; m++) {
+            check(craft_tier(&r, n) == m - 1 && craft_study(&r, n, m) && craft_tier(&r, n) == m && craft_knows(&r, CRAFT_GEAR + n), "%s up to tier %d", craft_gear[n].name, m);
+            check(!craft_study(&r, n, m) && !craft_study(&r, n, m - 1), "once");
+            check(craft_knows_all(&r, CRAFT_GEAR + n) == (m == craft_gear[n].tiers), "the best tier is all of it");
+        }
+        check(craft_gear[n].tiers == 1 || !(n & 1) || craft_tier(&r, n - 1) == craft_gear[n - 1].tiers, "the neighbour keeps his");
+    }
     check(r.version == CRAFT_VERSION && !r.mastery && !r.dug, "nothing else of the record changes");
     check(find("#68 3", &used) == 68 && used == 1 && find("#63", NULL) == -1, "or by its number");
     check(find("fire", &used) != -1 && used == 1 && !strcmp(craft_recipe_name(find("fire edyak azmey", &used)), "Fire"), "one skill without 'potion'");
@@ -184,13 +194,26 @@ static int template(const char *name, char *out, size_t size) {
 static void test_gear(void) {
     struct item in;
     int g, t, k, need[MATS], more[MATS], sum;
-    char name[60], text[2000], who[80];
+    char name[60], text[2000], other[2000], who[80];
 
     for (g = 0; g < craft_gears; g++) {
         for (t = 1; t <= craft_gear[g].tiers; t++) {
             snprintf(name, sizeof(name), craft_gear[g].item, t);
             check(template(name, text, sizeof(text)), "there is no %s in zones/generic", name);
             check(!strstr(text, "driver=") && !strstr(text, "IF_NOENHANCE"), "%s is a plain base", name);
+            for (k = 1; k <= 3 && craft_gear[g].tiers > 1; k++) { // every quality
+                static const char *const needs[] = {"req_index=V_SWORD", "req_index=V_TWOHAND", "req_index=V_DAGGER", "req_index=V_STAFF", "mod_index=V_SPEED"};
+                static const int value[] = {-V_SWORD, -V_TWOHAND, -V_DAGGER, -V_STAFF, V_SPEED};
+                char *p;
+                int w, mods = 0;
+
+                name[strlen(name) - 1] = '0' + k;
+                if (!template(name, other, sizeof(other))) continue;
+                memset(&in, 0, sizeof(in));
+                for (w = 0; w < 5; w++)
+                    if ((p = strstr(other, needs[w])) && (p = strstr(p, "_value="))) in.mod_index[mods] = value[w], in.mod_value[mods++] = atoi(p + 7);
+                check(mods == 1 && craft_gear_tier(&in, g) == t, "%s is of tier %d, not %d", name, t, craft_gear_tier(&in, g));
+            }
             check((strstr(text, "needs_class=1") != NULL) <= (craft_gear[g].craft == CRAFT_SMITH), "%s: metal is a smith's", name);
             craft_price(g, t, need);
             for (k = sum = 0; k < MATS; k++) sum += need[k];

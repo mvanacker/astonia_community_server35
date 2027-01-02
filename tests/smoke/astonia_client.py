@@ -219,9 +219,11 @@ def parse_craft(p: bytes) -> dict:
         return p[at + 1:end].decode("latin-1"), end
 
     if p[0] == 0:
-        flags, mastery, changes, mining, dug, *bits = struct.unpack("<4BI3I", p[1:])
+        flags, mastery, changes, mining, dug, *bits = struct.unpack("<4BI3I", p[1:21])
+        if len(p) != 37:
+            raise ValueError("EXT_SV_CRAFT state of %d bytes" % len(p))
         return {"kind": "state", "on": flags & 1, "here": flags >> 1 & 1, "orbs": flags >> 2 & 1, "mastery": mastery, "changes": changes, "mining": mining, "dug": dug,
-                "knows": {n for n in range(96) if bits[n // 32] >> n % 32 & 1}}
+                "knows": {n for n in range(96) if bits[n // 32] >> n % 32 & 1} | {64 + n for n in range(16) if p[21 + n]}, "tiers": list(p[21:])}
     if p[0] == 1:
         recipes, at = {}, 2
         for _ in range(p[1]):

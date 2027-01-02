@@ -26,7 +26,7 @@ int craft_miner(int cn); // 0 .. 25, for the mines
 
 int craft_command(int cn, const char *args); // /craft
 void craft_switch(int cn, const char *args); // /crafts, for gods
-void craft_held(int cn, const char *name); // the record couldn't be fetched, this character has it
+void craft_held(int cn, const char *name, const struct craft_record *r); // the record couldn't be fetched, this character has it. r: as it was saved last
 void craft_tick(int nr); // for every player in the game
 
 void craft_driver(int in, int cn); // hides, demon parts, recipe books

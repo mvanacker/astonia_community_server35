@@ -53,15 +53,17 @@ extern const char *const craft_material[MATS];
 #define CRAFT_VERSION 1
 #define CRAFT_GEAR 64 // recipes: potions from 0 (potionrule.h), gear from here
 #define CRAFT_RECIPES 96
+#define CRAFT_TIERED 16 // only so many kinds of gear can have tiers
 
 struct craft_record {
     unsigned char version; // 0: never used, all zero
     unsigned char mastery; // CRAFT_...
     unsigned char changes; // of the mastery
-    unsigned char spare;
+    unsigned char miner; // 1: a Miner's points of 3.5 were counted, that happens once
     unsigned int recipe[CRAFT_RECIPES / 32];
     int dug; // walls in the mines
-    int later[5]; // 0, for the gathering skills
+    unsigned char tier[CRAFT_TIERED / 2]; // 4 bits for each of the first kinds of gear: studied up to this tier. Who knows the whole kind has its bit in recipe[]
+    int later[3]; // 0, for the gathering skills
 };
 
 // The order is saved in recipe[], only ever add at the end.
@@ -82,12 +84,16 @@ const char *craft_recipe_name(int recipe);
 int craft_recipe_find(const char *const word[], int words, int *used); // the longest name these words begin with, -1: none
 int craft_recipe_craft(int recipe);
 int craft_recipe_price(int recipe); // of a lesson, in gold
-int craft_knows(const struct craft_record *r, int recipe);
-int craft_learn(struct craft_record *r, int recipe); // 0: he knew
+int craft_knows(const struct craft_record *r, int recipe); // gear: at least one tier of it
+int craft_knows_all(const struct craft_record *r, int recipe);
+int craft_tier(const struct craft_record *r, int gear); // the highest he can make, 0: none
+int craft_learn(struct craft_record *r, int recipe); // the whole kind. 0: he knew
+int craft_study(struct craft_record *r, int gear, int tier); // up to this tier. 0: he knew
 
 void craft_price(int gear, int tier, int need[MATS]);
 int craft_value(int gear, int tier); // what a shop thinks of it, in silver
 int craft_gear_like(const struct item *in); // which kind of gear this is, -1: none of them
+int craft_gear_tier(const struct item *in, int gear); // and of which tier
 
 int craft_mining(int dug); // 0 .. MINER_MOST
 int craft_walls(int mining); // for this level
