@@ -54,7 +54,9 @@
 #include "notify.h"
 #include "path.h"
 #define NEED_PLAYER_STRUCT
+#define NEED_PLAYER_STRUCT
 #include "player.h"
+#undef NEED_PLAYER_STRUCT
 #undef NEED_PLAYER_STRUCT
 #include "save.h"
 #include "savepace.h"
@@ -64,6 +66,7 @@
 #include "talk.h"
 #include "timer.h"
 #include "tool.h"
+#include "trade.h"
 
 extern int maxchars, maxitem, maxeffect;
 extern struct clan clan[];
@@ -1240,6 +1243,133 @@ static void market_again_play(void) {
     step();
 }
 
+// The trade window (src/trade.c): a ring and gold for another one, both clients connected.
+static void clicks(int cn, const char *format, ...) { // b, h or i for each number
+    unsigned char buf[16];
+    int len = 0, n, size;
+    va_list args;
+    unsigned int val;
+
+    va_start(args, format);
+    for (; *format; format++) {
+        val = va_arg(args, unsigned int);
+        size = *format == 'b' ? 1 : *format == 'h' ? 2 : 4;
+        for (n = 0; n < size; n++) buf[len++] = val >> 8 * n;
+    }
+    va_end(args);
+    trade_receive(ch[cn].player, buf, len);
+}
+static void window_clients(void) {
+    int n, cn;
+
+    if (ch[A].citem) store_citem(A);
+    for (n = 0; n < 2; n++) {
+        cn = n ? B : A;
+        player[n + 1] = xcalloc(sizeof(struct player), IM_BASE);
+        player[n + 1]->cn = cn;
+        player[n + 1]->state = ST_NORMAL;
+        player[n + 1]->client_version = 4;
+        ch[cn].player = n + 1;
+        clicks(cn, "bb", 0, 1);
+    }
+}
+static void window_start(void) {
+    two_players();
+    window_clients();
+}
+static int slot_of(int cn, int in) {
+    int n;
+
+    for (n = 30; n < INVENTORYSIZE - 1 && ch[cn].item[n] != in; n++);
+    return n;
+}
+static void window_offers(void) {
+    clicks(A, "bh", 1, B);
+    clicks(B, "bib", 2, ch[A].ID, 1);
+    needs(trade_open(A) && trade_open(B), "the window is open");
+    clicks(A, "bibb", 3, 1, slot_of(A, in1), 1);
+    clicks(A, "bii", 4, 1, 30000);
+    clicks(B, "bibb", 3, 1, slot_of(B, in2), 1);
+    needs(trade_locked(A, in1) && trade_locked(B, in2), "both offer something");
+    step();
+    ticker += TICKS * 3;
+    trade_tick();
+    clicks(A, "bii", 5, 1, 4);
+    clicks(B, "bii", 5, 1, 4);
+    step();
+    ticker += TICKS * 3;
+    trade_tick();
+    clicks(B, "bii", 7, 1, 5);
+    step();
+    needs(trade_open(A) && it[in1].carried == A && ch[A].gold == 100000, "one confirmed, nothing has moved");
+}
+static void window_play(void) {
+    window_offers();
+    clicks(A, "bii", 7, 1, 5);
+    needs(!trade_open(A) && it[in1].carried == B && it[in2].carried == A && ch[A].gold == 70000 && ch[B].gold == 130000, "done");
+    step();
+    leaves(&A);
+    step();
+    leaves(&B);
+    step();
+}
+static void window_gone_play(void) {
+    window_offers();
+    leaves(&B);
+    trade_tick();
+    clicks(A, "bii", 7, 1, 5);
+    needs(!trade_open(A) && !trade_locked(A, in1) && it[in1].carried == A, "she still has everything");
+    step();
+    leaves(&A);
+    step();
+}
+
+// What lies in the trade window isn't sold, filled up or paid with at the market
+static int pile;
+static void market_trade_start(void) {
+    market_start();
+    window_clients();
+    pile = silver(B, 50);
+}
+static void market_trade_play(void) {
+    int gold;
+
+    clicks(A, "bh", 1, B);
+    clicks(B, "bib", 2, ch[A].ID, 1);
+    needs(trade_open(A) && trade_open(B), "the window is open");
+    clicks(B, "bibb", 3, 1, slot_of(B, metal), 1);
+    clicks(A, "bii", 4, 1, 30000);
+    needs(trade_locked(B, metal) && trade_gold_offered(A) == 30000, "both offer something");
+
+    offers(B, metal, 10, 1500);
+    settle();
+    needs(units(B) == 350 && !work.offer[0].amount, "not what he offers her");
+    offers(B, pile, 51, 1500);
+    settle();
+    needs(units(B) == 350 && !work.offer[0].amount, "nor together with the rest");
+    offers(B, pile, 50, 1500);
+    settle();
+    needs(units(B) == 300 && work.offer[0].amount == 50, "only the rest");
+
+    gold = ch[A].gold;
+    buys(A, 0, &metal_unit, 50, 75000);
+    settle();
+    needs(!units(A) && ch[A].gold == gold, "she can't spend what she offers him");
+    buys(A, 0, &metal_unit, 40, 60000);
+    settle();
+    needs(units(A) == 40 && ch[A].gold == gold - 60000, "but the rest");
+
+    asks(B, MARKET_CL_BACK, work.offer[0].ID);
+    settle();
+    asks(B, MARKET_CL_TAKE, 0);
+    settle();
+    needs(units(B) == 310 && market_units(it + metal) == 300 && trade_locked(B, metal), "what comes back doesn't go into the pile on offer");
+    leaves(&A);
+    step();
+    leaves(&B);
+    step();
+}
+
 static void shutdown_play(void) {
     acts(A, AC_GIVE, B, DX_RIGHT);
     step();
@@ -1416,6 +1546,9 @@ static struct scenario {
     {"market, no place for more", market_start, market_full_play, 0},
     {"market, save refused", market_start, market_refused_play, 0},
     {"market, back from before", market_start, market_again_play, 0},
+    {"trade window", window_start, window_play, 0},
+    {"trade window, one side left", window_start, window_gone_play, 0},
+    {"market, while they trade", market_trade_start, market_trade_play, 0},
     {"shop", shop_start, shop_play, MAY_VANISH | NO_GOLD},
     {"given to the clan armory", armory_start, armory_play, 0},
     {"the clan armory is full", armory_full_start, armory_full_play, 0},

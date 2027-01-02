@@ -34,6 +34,7 @@
 #include "sector.h"
 #include "see.h"
 #include "tool.h"
+#include "trade.h"
 #include "database.h"
 #include "item_id.h"
 #include "cameron.h"
@@ -442,6 +443,7 @@ static int hand_over(struct dlg_session *s) {
         if (n == INVENTORYSIZE) return 0;
         if (n == 29) n = 0;
     }
+    if (n && trade_refuses(cn, ch[cn].item[n])) return 0;
     if (n) {
         in = ch[cn].item[n];
         ch[cn].item[n] = 0;

@@ -109,3 +109,5 @@ int classchoice_trainer(int cn, const char *line, char *reply, int size) {
     return 0;
 }
 void market_open(int cn, int keeper) {}
+// nobody trades here
+int trade_refuses(int cn, int in) { return 0; }

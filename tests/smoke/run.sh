@@ -181,6 +181,16 @@ if only together; then
     fi
 fi
 
+if only together; then
+    if [ "$(grep -cE "ev=trade id1=[0-9]+ .*gold2=[0-9]+ secs=[0-9]+" <<<"$tel")" = 2 ]; then
+        echo "PASS telemetry has one line for each of the two trades that were done"
+    else
+        echo "FAIL trade lines missing or too many"
+        grep "ev=trade" <<<"$tel" | tail -5 || true
+        exit 1
+    fi
+fi
+
 # somebody is online most of the time, so there are saves in turn (src/savepace.h); none may come late
 saves=$(echo "$tel" | grep "ev=saves " | sed 's/.* a=\([0-9]*\) .*ev=saves /    area \1: /' || true)
 if [ -n "$saves" ] && ! echo "$saves" | sed 's/.*oldest_s=//' | awk '$1 > 125 { late = 1 } END { exit !late }'; then

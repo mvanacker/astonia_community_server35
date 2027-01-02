@@ -63,7 +63,7 @@ Characters (with their depot), clans, clubs, bodies and what is at the market ar
 
 | Call | When |
 |---|---|
-| `exchange(cn, co)` | from player to player: items, gold, anything in the save |
+| `exchange(cn, co)` | from player to player: items, gold, anything in the save. The trade window calls it once for a whole trade (docs/trade.md) |
 | `exchange_left(cn, in)`, `exchange_got(cn, in)` | the item lies somewhere in between, or an NPC passes it on. `give_char_item()` and taking from the ground or a body already call the second one |
 | `exchange_clan(cn, cnr)`, `exchange_club(cn, cnr)` | gold or jewels into or out of the treasury. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
 | `exchange_save_gift(cn, gift)` | something goes from him into a table of its own: he is saved with it at once. Only the clan armory (`src/armory.c`) does this |

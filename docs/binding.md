@@ -20,6 +20,7 @@ Whoever enhances an item binds it to his account. All characters of the account 
 | give to a player | only to characters of the same account, else a line says why |
 | give to an NPC | refused |
 | market | can't be offered (docs/marketplace.md) |
+| trade window | refused when it is offered (docs/trade.md) |
 | drop and pick up | anybody may walk by, only the account can pick it up. It decays like anything else |
 | body of a player who died | the killer or a looter can't take it, neither one by one nor with "take all"; the owner can |
 | grave keeper | when the body decays, into the owner's depot, still bound |

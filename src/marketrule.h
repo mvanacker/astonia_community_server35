@@ -38,6 +38,7 @@ enum {
     MARKET_GIFT,
     MARKET_MONEY,
     MARKET_LIT,
+    MARKET_TRADED, // is in the trade window (trade.h)
     MARKET_SPECIAL, // can't be dropped, stored or kept
 };
 int market_accepts(const struct item *in); // MARKET_OK, or why it can't be offered

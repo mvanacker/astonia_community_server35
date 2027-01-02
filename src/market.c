@@ -55,6 +55,7 @@
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
+#include "trade.h"
 #include "weaponrule.h"
 
 #define KEEPER_DIST 10 // tiles
@@ -1114,10 +1115,17 @@ static int keeper_near(int cn) {
 
 // ----- goods in the backpack -----
 
-static int alike(int in, const unsigned char *key) {
+// What is on offer in the trade window is locked there: not sold, and no stack to fill up
+static int accepts(int cn, int in) {
+    int code = market_accepts(it + in);
+
+    return code == MARKET_OK && trade_locked(cn, in) ? MARKET_TRADED : code;
+}
+
+static int alike(int cn, int in, const unsigned char *key) {
     unsigned char other[MARKET_KEY];
 
-    if (!in || market_accepts(it + in) != MARKET_OK) return 0;
+    if (!in || accepts(cn, in) != MARKET_OK) return 0;
     market_key(other, it + in);
     return !memcmp(key, other, MARKET_KEY);
 }
@@ -1142,7 +1150,7 @@ static long long room_for(int cn, const struct item *unit) {
     market_key(key, unit);
     for (n = 30; n < INVENTORYSIZE; n++) {
         if (!(in = ch[cn].item[n])) room += most;
-        else if (market_stacks(unit) && it[in].driver == unit->driver && alike(in, key)) room += most - market_units(it + in);
+        else if (market_stacks(unit) && it[in].driver == unit->driver && alike(cn, in, key)) room += most - market_units(it + in);
     }
     return room;
 }
@@ -1154,7 +1162,7 @@ static int give_goods(int cn, const struct item *unit, int amount) {
 
     market_key(key, unit);
     for (n = 30; n < INVENTORYSIZE && left && market_stacks(unit); n++) {
-        if (!(in = ch[cn].item[n]) || it[in].driver != unit->driver || !alike(in, key)) continue;
+        if (!(in = ch[cn].item[n]) || it[in].driver != unit->driver || !alike(cn, in, key)) continue;
         if ((part = min(left, most - market_units(it + in))) < 1) continue;
         set_units(in, unit, market_units(it + in) + part);
         left -= part;
@@ -1186,7 +1194,7 @@ static int units_of(int cn, int slot, const struct item *unit) {
     if (!market_pooled(unit)) return 1;
     market_key(key, unit);
     for (n = 30; n < INVENTORYSIZE; n++) {
-        if (n == slot || alike(ch[cn].item[n], key)) sum += market_units(it + ch[cn].item[n]);
+        if (n == slot || alike(cn, ch[cn].item[n], key)) sum += market_units(it + ch[cn].item[n]);
     }
     return min(sum, MARKET_MAX_UNITS);
 }
@@ -1199,7 +1207,7 @@ static void remove_goods(int cn, int slot, const struct item *unit, int left) {
     market_key(key, unit);
     for (i = 29; i < INVENTORYSIZE && left; i++) {
         n = i == 29 ? slot : i;
-        if (!(in = ch[cn].item[n]) || (n != slot && !alike(in, key))) continue;
+        if (!(in = ch[cn].item[n]) || (n != slot && !alike(cn, in, key))) continue;
         has = market_units(it + in);
         if (has > left) {
             set_units(in, unit, has - left);
@@ -1276,6 +1284,10 @@ static void pay(int cn, const struct note *nt) {
     if (ch[cn].flags & CF_DEAD) return;
     if (ch[cn].gold < nt->total) {
         result(cn, MARKET_DONE_NOT, 0, "You don't carry that much gold.");
+        return;
+    }
+    if (ch[cn].gold - min(ch[cn].gold, trade_gold_offered(cn)) < nt->total) {
+        result(cn, MARKET_DONE_NOT, 0, "Some of your gold is on offer in your trade. The rest isn't enough.");
         return;
     }
     if (room_for(cn, &nt->unit) < nt->number) {
@@ -1377,7 +1389,7 @@ static void ask(int cn, struct market_char *e) {
     case VIEW_QUOTE:
         slot = d[1];
         in = slot >= 30 && slot < INVENTORYSIZE ? ch[cn].item[slot] : 0;
-        code = in ? market_accepts(it + in) : MARKET_NOTHING;
+        code = in ? accepts(cn, in) : MARKET_NOTHING;
         if (code == MARKET_OK) {
             market_unit(&unit, it + in);
             queue('Q', cn, hex(hexed, &unit, sizeof(unit)), "%d %u %d", slot, (unsigned int)it[in].serial, units_of(cn, slot, &unit));
@@ -1464,7 +1476,8 @@ static void offer(int cn, int slot, unsigned int serial, int amount, unsigned in
         result(cn, MARKET_DONE_NOT, 0, "That isn't in your backpack any more.");
         return;
     }
-    if ((code = market_accepts(it + in)) != MARKET_OK) {
+    trade_refuses(cn, in); // tells him in the trade window, too
+    if ((code = accepts(cn, in)) != MARKET_OK) {
         result(cn, MARKET_DONE_NOT, 0, market_refusal(code));
         return;
     }

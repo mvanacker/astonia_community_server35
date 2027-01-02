@@ -23,7 +23,7 @@ Silver, gold, Demon Essence and the keys of the warped world are stacks. One uni
 
 **Stones and orbs of different strength are not alike**, so stones of demons of different levels are in lines of their own. With the switch of docs/skill-limit.md old ones are converted here as everywhere (`strength_convert()`): what is offered has been converted when its owner was loaded, what was offered before the switch when an area server starts, and what waits to be picked up when it is taken. So no old stone stays in the market.
 
-Not accepted (`market_accepts()`): bound to a character or an account, lent by a clan's armory, needed for a quest or the labyrinth, given by Ishtar, money, burning torches, and what can't be dropped, stored or thrown away.
+Not accepted (`market_accepts()`): bound to a character or an account, lent by a clan's armory, needed for a quest or the labyrinth, given by Ishtar, money, burning torches, and what can't be dropped, stored or thrown away. What is on offer in the trade window (docs/trade.md) can't be sold, and the gold on offer there not spent, before it is taken back; what is bought goes into no stack that is on offer.
 
 ## Prices
 

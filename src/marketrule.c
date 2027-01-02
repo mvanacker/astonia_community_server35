@@ -215,6 +215,8 @@ const char *market_refusal(int code) {
         return "It is a gift of Ishtar.";
     case MARKET_MONEY:
         return "That is money already.";
+    case MARKET_TRADED:
+        return "It is on offer in your trade. Take it back there first.";
     case MARKET_LIT:
         return "Put it out first.";
     default:
