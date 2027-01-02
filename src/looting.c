@@ -199,10 +199,17 @@ static void name_item(char *buf, int size, int in) {
     else snprintf(buf + len, size - len, "%s%s", len ? ", " : "", it[in].name);
 }
 
-// Everything cn wants from a body: trash stays where it is. Returns 0 if the
-// backpack was too full for something.
-static int take_all(int cn, int body, int *count) {
-    char names[160] = "";
+// Ends an item that is trash to cn and lies nowhere any more
+static void destroy_trash(int cn, int in) {
+    dlog(cn, in, "destroyed %s as trash", it[in].name);
+    recovery_store(cn, in, 0);
+    destroy_item(in);
+}
+
+// Everything cn wants from a body: trash stays where it is, or is destroyed.
+// Returns 0 if the backpack was too full for something.
+static int take_all(int cn, int body, int *count, int *gone) {
+    char names[160] = "", trash[160] = "";
     int n, in, ct, flags = loot_flags(cn), fits = 1;
 
     if (!(ct = body_open(cn, body))) return 1;
@@ -210,7 +217,14 @@ static int take_all(int cn, int body, int *count) {
         char before[sizeof(names)];
 
         if (!(in = con[ct].item[n]) || !may_have(cn, body, ct, in)) continue;
-        if (!(it[body].flags & IF_PLAYERBODY) && (loot_trash(it + in) & flags)) continue;
+        if (!(it[body].flags & IF_PLAYERBODY) && (loot_trash(it + in) & flags)) {
+            if (!loot_destroys(it + in, flags)) continue;
+            name_item(trash, sizeof(trash), in);
+            remove_item_container(in);
+            destroy_trash(cn, in);
+            (*gone)++;
+            continue;
+        }
         strcpy(before, names);
         name_item(names, sizeof(names), in);
         if (take(cn, body, in)) (*count)++;
@@ -220,6 +234,7 @@ static int take_all(int cn, int body, int *count) {
         }
     }
     if (names[0]) log_char(cn, LOG_SYSTEM, 0, "\260c1Looted: %s.", names);
+    if (trash[0]) log_char(cn, LOG_SYSTEM, 0, "\260c1Destroyed: %s.", trash);
 
     return fits;
 }
@@ -244,10 +259,11 @@ static unsigned char *put_place(unsigned char *p, int in) {
 }
 
 static void send_flags(int nr) {
-    unsigned char buf[2];
+    unsigned char buf[3];
 
     buf[0] = LOOT_SV_FLAGS;
     buf[1] = loot_flags(player[nr]->cn);
+    buf[2] = LOOT_ALL;
     ext_send(nr, EXT_SV_LOOT, buf, sizeof(buf));
 }
 
@@ -326,7 +342,7 @@ static void take_one(int cn, struct loot_state *s, int body, int slot, int to_ha
 }
 
 void loot_receive(int nr, const unsigned char *data, int len) {
-    int list[MAXBODIES], i, x, y, cn, cnt, body, count = 0, fits = 1;
+    int list[MAXBODIES], i, x, y, cn, cnt, body, count = 0, gone = 0, fits = 1;
     struct loot_state *s;
     struct loot_ppd *ppd;
 
@@ -361,7 +377,7 @@ void loot_receive(int nr, const unsigned char *data, int len) {
     case LOOT_CL_TAKEALL:
         cnt = bodies_open(cn, list);
         s->full = 0; // they asked, so say it again
-        for (i = 0; i < cnt; i++) fits &= take_all(cn, list[i], &count);
+        for (i = 0; i < cnt; i++) fits &= take_all(cn, list[i], &count, &gone);
         tell_full(cn, s, fits, count);
         break;
     case LOOT_CL_LOOK: // [x][y][slot][number for the answer u16]
@@ -375,16 +391,16 @@ void loot_receive(int nr, const unsigned char *data, int len) {
 }
 
 static void auto_loot(int nr, struct loot_state *s) {
-    int list[MAXBODIES + 1], i, cnt = 0, count, fits, cn = player[nr]->cn, x = ch[cn].x, y = ch[cn].y;
+    int list[MAXBODIES + 1], i, cnt = 0, count, gone, fits, cn = player[nr]->cn, x = ch[cn].x, y = ch[cn].y;
 
     cnt = bodies_near(cn, x, y, list, MAXBODIES);
     // one body at a time: the first that has something for us
     for (i = 0; i < cnt; i++) {
         if ((it[list[i]].flags & IF_PLAYERBODY) && con[container_for(cn, list[i])].owner != charID(cn)) continue; // robbing somebody takes a click
-        count = 0;
-        fits = take_all(cn, list[i], &count);
+        count = gone = 0;
+        fits = take_all(cn, list[i], &count, &gone);
         tell_full(cn, s, fits, count);
-        if (count) {
+        if (count || gone) {
             send_places(nr, LOOT_SV_LOOTED, x, y, list + i, 1);
             return;
         }
@@ -432,13 +448,11 @@ void loot_picked(int cn, int in, int ct) {
     int n, body = con[ct].in;
 
     if (!(ch[cn].flags & CF_PLAYER) || body < 1 || body >= MAXITEM || (it[body].flags & IF_PLAYERBODY)) return;
-    if (!(loot_trash(it + in) & loot_flags(cn))) return;
+    if (!loot_destroys(it + in, loot_flags(cn))) return;
 
     log_char(cn, LOG_SYSTEM, 0, "\260c1Destroyed: %s.", it[in].name);
-    dlog(cn, in, "destroyed %s as trash", it[in].name);
     for (n = 30; n < INVENTORYSIZE; n++)
         if (ch[cn].item[n] == in) ch[cn].item[n] = 0;
-    recovery_store(cn, in, 0);
-    destroy_item(in);
+    destroy_trash(cn, in);
     ch[cn].flags |= CF_ITEMS;
 }
