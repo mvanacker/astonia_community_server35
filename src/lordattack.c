@@ -157,8 +157,8 @@ static void ice(struct sketch *s, int nr, int lx, int ly, int px, int py) {
     case 0: // up and down, or left and right
         lane(s, px, py, dx, dy, 1, 0);
         break;
-    case 1: // both
-        lane(s, px, py, dx, dy, 1, 0);
+    case 1: // both, two tiles from him a narrow one, or there is no way out of a corner
+        lane(s, px, py, dx, dy, larger(abs(px - lx), abs(py - ly)) == 2 ? 0 : 1, 0);
         lane(s, px, py, dy, dx, 0, 0);
         break;
     case 2: // the diagonals, then both
@@ -173,6 +173,72 @@ static void ice(struct sketch *s, int nr, int lx, int ly, int px, int py) {
         lane(s, px - 3 * dy, py - 3 * dx, dx, dy, 1, 1);
         break;
     }
+}
+
+static void stone(struct sketch *s, int nr, int lx, int ly, int px, int py) {
+    int n, dx = px - lx, dy = py - ly, far = larger(abs(dx), abs(dy));
+
+    if (!far) return;
+    dx = rounded(dx, far); // one of eight directions
+    dy = rounded(dy, far);
+    square(s, px, py, 0, INTENT_STRIKE);
+    switch (nr) {
+    case 1: // the crack runs on behind him
+        for (n = 1; n <= 2 && !s->wall(px + n * 3 * dx, py + n * 3 * dy); n++) square(s, px + n * 3 * dx, py + n * 3 * dy, n, INTENT_STRIKE);
+        break;
+    case 2: // the five of a die
+        for (n = 0; n < 4; n++) square(s, px + (n & 1 ? 3 : -3), py + (n & 2 ? 3 : -3), 0, INTENT_STRIKE);
+        break;
+    case 3: // and then around it
+        square(s, px + 3, py, 1, INTENT_STRIKE);
+        square(s, px - 3, py, 1, INTENT_STRIKE);
+        square(s, px, py + 3, 1, INTENT_STRIKE);
+        square(s, px, py - 3, 1, INTENT_STRIKE);
+        break;
+    }
+    for (n = 0; n < s->cnt; n++) {
+        s->m[n].ticks += LORD_QUICK - LORD_WINDUP;
+        s->m[n].stay = 0;
+    }
+}
+
+// Knives fly along a fan of lines, the middle one over him, in the second wave between those of the first.
+static void knives(struct sketch *s, int nr, int lx, int ly, int px, int py) {
+    static const struct {
+        int knives, waves;
+    } fan[LORD_PATTERNS] = {{3, 1}, {5, 1}, {3, 2}, {5, 2}};
+    int wave, n, dx = px - lx, dy = py - ly, dist = larger(abs(dx), abs(dy)), far;
+    double angle, size;
+
+    if (!dist) return;
+    far = (LORD_REACH + dist - 1) / dist;
+    for (wave = 0; wave < fan[nr].waves && dist > 1; wave++) {
+        for (n = -fan[nr].knives / 2; n <= fan[nr].knives / 2 - wave; n++) {
+            if (!n && !wave) {
+                ray(s, lx, ly, lx + dx * far, ly + dy * far, wave, INTENT_MISSILE);
+                continue;
+            }
+            angle = atan2(dy, dx) + (n + wave * 0.5) * M_PI / 5;
+            size = LORD_REACH / fmax(fabs(cos(angle)), fabs(sin(angle)));
+            ray(s, lx, ly, lx + (int)lround(cos(angle) * size), ly + (int)lround(sin(angle) * size), wave, INTENT_MISSILE);
+        }
+    }
+    if (dist == 1) { // a fan would close every way out of a corner: one knife, and then one to each side. One step is enough
+        ray(s, lx, ly, lx + dx * far, ly + dy * far, 0, INTENT_MISSILE);
+        for (n = -1; n <= 1 && nr; n += 2) ray(s, lx, ly, lx - n * dy * far, ly + n * dx * far, 1, INTENT_MISSILE);
+    }
+    for (n = 0; n < s->cnt; n++) s->m[n].ticks += LORD_QUICK - LORD_WINDUP;
+}
+
+int lord_shot(int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m) {
+    struct sketch s = {.m = m, .cnt = 0, .wall = wall};
+    int dist = larger(abs(px - lx), abs(py - ly)), far;
+
+    if (!dist) return 0;
+    far = (LORD_REACH + dist - 1) / dist;
+    ray(&s, lx, ly, lx + (px - lx) * far, ly + (py - ly) * far, 0, INTENT_MISSILE);
+    if (s.cnt) m->ticks = LORD_QUICK;
+    return s.cnt;
 }
 
 // Fire and ice in turns, never in the same wave, so one always sees which comes first.
@@ -218,6 +284,12 @@ int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall
         break;
     case LORD_HELL:
         hell(&s, nr, lx, ly, px, py);
+        break;
+    case LORD_STONE:
+        stone(&s, nr, lx, ly, px, py);
+        break;
+    case LORD_KNIVES:
+        knives(&s, nr, lx, ly, px, py);
         break;
     }
     return s.cnt;

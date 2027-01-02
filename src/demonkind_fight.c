@@ -25,7 +25,7 @@ static int outclassed(int cn, int co) {
     return diff > 13 && diff > (int)ch[cn].level / 4;
 }
 
-static int step_away(int cn, int co) {
+int demonkind_step_away(int cn, int co) {
     static const int turn[3] = {0, 1, 7};
     int dir, n;
 
@@ -41,7 +41,7 @@ static int step_away(int cn, int co) {
 static int caster(int cn, int co, int *backoff) {
     int dist = tile_char_dist(cn, co);
 
-    if (dist <= CASTER_NEAR && demonkind_may_backoff(backoff, ticker) && step_away(cn, co)) return 1;
+    if (dist <= CASTER_NEAR && demonkind_may_backoff(backoff, ticker) && demonkind_step_away(cn, co)) return 1;
     if (ch[cn].mana < FIREBALLCOST || dist < 2) return 0;
     if (dist > CASTER_FAR) return distance_driver(cn, co, CASTER_FAR);
     if (!may_add_spell(cn, IDR_FIRE)) return do_idle(cn, TICKS / 4); // between two fireballs

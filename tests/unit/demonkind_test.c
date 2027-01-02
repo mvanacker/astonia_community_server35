@@ -313,7 +313,18 @@ int main(void) {
     expect("without dense pents", demonkind_look(361, 0) * 1000000 + demonkind_look(361, KNOWS_LORDS) * 1000 + demonkind_look(361, KNOWS_HELL), 361157361);
     expect("who knows Hell knows the others", demonkind_look(705, KNOWS_HELL) * 1000 + demonkind_look(711, KNOWS_HELL), 705711);
     expect("the next number is nobody's", demonkind_look(716, 0) + demonkind_is_sprite(716), 716);
-    for (n = ELITE_SPRITE; n < ELITE_SPRITE + ELITE_SPRITES; n++) { // the crypt's elites
+    for (n = 726; n <= 732; n++) { // of the mine
+        expect("the crypt's are not enough", demonkind_look(n, KNOWS_ELITES_2) < 500, 1);
+        expect("the mine's", demonkind_look(n, KNOWS_MINE), n);
+        expect("no demon", demonkind_is_sprite(n), 0);
+    }
+    for (n = 733; n <= 741; n++) { // of the robbers' den
+        expect("the mine's are not enough", demonkind_look(n, KNOWS_MINE) < 500, 1);
+        expect("the den's", demonkind_look(n, KNOWS_DEN), n);
+        expect("no demon", demonkind_is_sprite(n), 0);
+    }
+    expect("the next number is free", demonkind_look(742, 0), 742);
+    for (n = ELITE_SPRITE; n < ELITE_SPRITE + 6; n++) { // the crypt's elites
         expect("an old client sees a skeleton", demonkind_look(n, KNOWS_LORDS) == 299 || demonkind_look(n, KNOWS_LORDS) == 8, 1);
         expect("knight and mages first", demonkind_look(n, KNOWS_ELITES) == n, n < ELITE_SPRITE + 4);
         expect("then all of them", demonkind_look(n, KNOWS_ELITES_2), n);

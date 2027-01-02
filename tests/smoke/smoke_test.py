@@ -830,16 +830,18 @@ def helps(helper, name):
     helper.heal(((helper.party() or {}).get(name) or {}).get("cn", 0))
 
 
-def free_slot(c):
-    """An empty place in the backpack. In a full one (what monsters leave
+def free_slot(c, need=1):
+    """An empty place in the backpack, when it has so many. In a full one (what monsters leave
     varies from run to run) something it holds most of, teeth or stones, is
     dropped on the ground. What is on the cursor stays there."""
     bag = range(BACKPACK_FIRST_SLOT, 70)
-    empty = lambda: next((s for s in bag if s not in c.items), None)
+    free = lambda: [s for s in bag if s not in c.items]
+    empty = lambda: free()[0] if len(free()) >= need else None
     if empty() is not None:
         return empty()
-    sprites = [c.items[s][0] for s in bag]
-    for slot in sorted(bag, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:5]:
+    full = [s for s in bag if s in c.items]
+    sprites = [c.items[s][0] for s in full]
+    for slot in sorted(full, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:4 + need]:
         held = c.citem
         c.swap(slot)
         c.pump(0.5)
@@ -1305,7 +1307,7 @@ def dungeons():
     if not check(until(lambda: a.map is not None and "state" in a.map), "a dungeon opens, with its map (%r)" % a.text[-2:]):
         return
     d = a.map
-    check((d["level"], d["players"], d["type"], d["full"], d["version"]) == (10, 2, "Crypt", 60, 2), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full", "version")})
+    check((d["level"], d["players"], d["full"], d["version"]) == (10, 2, 60, 2) and d["type"] in ("Crypt", "Mine", "Robbers' Den"), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full", "version")})
     check(0 < len(d["tiles"]) < d["width"] * d["height"], "%d tiles of %d are explored" % (len(d["tiles"]), d["width"] * d["height"]))
     check([m["what"] for m in d["marks"]["marks"].values()][:1] == [6], "the entrance is marked (%s)" % d["marks"])
     check(d["state"]["state"] == 0 and d["state"]["slain"] == 0 and d["state"]["monsters"] >= 60 and (d["state"]["bar"], d["state"]["boss"]) == (0, 0), "nothing slain yet, and the boss's door is sealed (%s)" % d["state"])
@@ -2646,6 +2648,7 @@ def recovery():
         g.junk()
         g.wait_for(lambda: g.citem is None, 5)
         g.pump(0.5)
+    free_slot(g, 5)  # three come back at once
     bag, gold = dict(g.items), g.gold
     cheap = destroy("sword1q3")
     n = len(g.text)
