@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "mission.h"
+#include "nolimit.h"
 
 static int failures = 0, checks = 0;
 
@@ -155,7 +156,7 @@ static void test_silver(void) {
 
 // What Astonia 3 paid for a point's worth of work, in exp per 100 demons here
 static double by_rank(double rank) {
-    return MISSION_EXP_WORTH * pow(rank + 5, 4) / 16;
+    return (nolimit_on ? MISSION_EXP_WORTH_NOLIMIT : MISSION_EXP_WORTH) * pow(rank + 5, 4) / 16;
 }
 
 static void test_rank(void) {
@@ -411,6 +412,9 @@ static void test_lord(void) {
 int main(void) {
     test_linear();
     test_rank();
+    nolimit_on = 1;
+    test_rank();
+    nolimit_on = 0;
     test_silver();
     test_kills();
     test_levels();

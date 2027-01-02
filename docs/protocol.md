@@ -49,6 +49,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 14 | `EXT_SV_ARMORY`: the clan armory: list, answers (docs/armory.md, "Messages") | |
 | 15 | `EXT_SV_CLASS`: class skills: the choice, waiting times | |
 | 16 | `EXT_SV_QUESTS`: the quest log: steps, places, the way there (see docs/questlog.md) | |
+| 18 | `EXT_SV_LIMITS`: how far skills and items go, 0: no end | |
 | 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
 | 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
@@ -314,6 +315,10 @@ Each row:
 Units: POWERSCALE, 1000 = 1 hitpoint per second. Damage taken is after armor and before the magic shield (the shield is a pool that empties, not a rate). For a backpack or cursor item, "with the item" means put on where equipping it would put it (the first free place that fits, else the first place that fits), with what is there taken off, and a shield or two-handed weapon that blocks it too. For a worn item (slot 0-11), "with the item" means with it taken off. Spells (12-29) answer status 2.
 
 The models (all in `src/itemimpact.c`, one function each so they can be tuned): the monster is the random dungeon's level-scaled monster (`build_enemy()` in `random.c`) at the player's level; the pack is 3 of them, one in front and two at your sides (side attackers get the position bonus, your surround hits reach the two at your sides); the PvP opponent is the player as they are now. Fights are melee only, back to back swings at normal speed mode, full rage for builds with rage, lit ground, no spells, no regeneration. The server answers at most 4 requests per player per tick.
+
+### Limits (`EXT_SV_LIMITS` 18)
+
+Right after a login, and again when a god changes it: how far skills can be raised and items enhanced (docs/skill-limit.md). Payload, little-endian: u16 highest raised value of this character once he is an arch (100, or 120), u16 highest + on an item (20). **0 means there is no end**; only the price, the item level table and the exp end it then. The limits before arch (50) and of professions don't change. A server that doesn't send it has 100 and 20.
 
 ### Dialogue window and markers (`EXT_CL_DIALOG` 4, `EXT_SV_MARKER` 8, `EXT_SV_DIALOG` 9)
 

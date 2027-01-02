@@ -222,6 +222,10 @@ int give_exp(int cn, int val) {
     exp_paid += val;
     return 1;
 }
+int give_exp_back(int cn, int val) {
+    exp_paid += val;
+    return 1;
+}
 int level_value(int level) {
     return 1000000;
 }

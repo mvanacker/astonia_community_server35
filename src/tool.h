@@ -40,6 +40,7 @@ int exp2level(int val);
 int level2exp(int level);
 void give_exp(int cn, int val);
 void give_exp_bonus(int cn, int val); // include learning clan bonus
+void give_exp_back(int cn, int val); // what he had before or has spent already: never more for hardcore characters
 const char *hisname(int cn);
 const char *Hisname(int cn);
 const char *hename(int cn);
@@ -61,8 +62,8 @@ int create_money_item(int amount);
 int destroy_money_item(int in);
 char *strcasestr(const char *haystack, const char *needle);
 int create_special_potion(int strength);
-int create_special_item(int strength, int potionprob, int maxchance);
-int create_special_item_any(int tier, int maxchance);
+int create_special_item(int strength, int potionprob, int maxchance, int level); // level: of the monster who leaves it, 0: nobody's
+int create_special_item_any(int tier, int maxchance, int level);
 int create_spell_timer(int cn, int in, int pos);
 int set_army_rank(int cn, int rank);
 int store_citem(int cn);
@@ -129,6 +130,8 @@ int count_enhancements(int in);
 int calculate_complexity(int in);
 double round(double);
 char *bignumber(int val);
+int item_full(const struct item *in); // the strength that is 100% for a stone, orb or item
+void stone_from(int in, int level); // a stone a demon of this level had
 void item_requirements(struct item *in); // level and class it needs, from its stats
 int get_complexity_cost(int in);
 int set_item_name(int in);

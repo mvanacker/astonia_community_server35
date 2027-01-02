@@ -37,7 +37,7 @@ static int hours(int level) {
 }
 
 static void rules(int cn) {
-    log_char(cn, LOG_SYSTEM, 0, "A hardcore character gets %d%% more experience for kills, but loses %d times as much when dying and has no saves.", HARDCORE_KILL_EXP, HARDCORE_DEATH);
+    log_char(cn, LOG_SYSTEM, 0, "A hardcore character gets %d%% more experience from everything and a %d%% better chance of rare finds, but loses %d times as much when dying and has no saves.", HARDCORE_EXP, HARDCORE_LOOT, HARDCORE_DEATH);
     log_char(cn, LOG_SYSTEM, 0, "One death costs about %d hours of play at level 25, %d at level 50, %d at level 75 and %d at level 100. Level and skills stay, but the lost experience has to be earned again before anything can be raised.",
              hours(25), hours(50), hours(75), hours(100));
 }
@@ -140,7 +140,7 @@ int hardcore_command(int cn, char *ptr) {
             return 1;
         }
         if ((may = may_leave(cn)) != HC_MAY) break;
-        log_char(cn, LOG_SYSTEM, 0, "\260c3A normal character loses the mark and the %d%% more experience, and can never be hardcore again. What was lost stays lost. Is that what thou wantest? Type /hardcore yes", HARDCORE_KILL_EXP);
+        log_char(cn, LOG_SYSTEM, 0, "\260c3A normal character loses the mark and the %d%% more experience, and can never be hardcore again. What was lost stays lost. Is that what thou wantest? Type /hardcore yes", HARDCORE_EXP);
         return 1;
     case HC_ASK2:
         if (a->want == HC_JOIN) log_char(cn, LOG_SYSTEM, 0, "\260c3Last question: %d times the loss, no saves, from now on. Type /hardcore sure to become a hardcore character.", HARDCORE_DEATH);
