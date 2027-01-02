@@ -88,7 +88,7 @@ arg="01"
 ;
 
 robber_key:
-name="Robber-Key"
+name="Forest Robbers' Chest Key"
 description="A key from a robber in the forest."
 value=25
 sprite=50004
@@ -98,7 +98,7 @@ flag=IF_QUEST
 ;
 
 skelly_key:
-name="Skelly-Key"
+name="Forest Skeletons' Chest Key"
 description="A key from a skeleton in the dungeon below the forest."
 value=25
 sprite=50004

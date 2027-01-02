@@ -39,6 +39,7 @@
 #include "date.h"
 #include "skill.h"
 #include "depot.h"
+#include "stash.h"
 #include "store.h"
 #include "libload.h"
 #include "tool.h"
@@ -142,16 +143,6 @@ void kick_player(int nr, char *reason) {
 
     if (reason) player_client_exit(nr, reason);
     else exit_player(nr);
-}
-
-// Tell a player the grave keeper brought items from a decayed body.
-static void grave_note(int cn) {
-    struct depot_ppd *depot = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-
-    if (!depot || !depot->grave_items) return;
-    log_char(cn, LOG_SYSTEM, 0, "The grave keeper found %d item%s on your body before it decayed and put %s in your depot.", depot->grave_items, depot->grave_items == 1 ? "" : "s", depot->grave_items == 1 ? "it" : "them");
-    depot->grave_items = 0;
-    depot->changes++;
 }
 
 static void check_idle(int nr) {
@@ -438,7 +429,7 @@ static void read_login(int nr) {
          (ourip >> 24) & 255,
          player[nr]->client_version);
     tel_login(cn);
-    grave_note(cn);
+    stash_login(cn);
     classchoice_enter(cn);
     hardcore_enter(cn);
     nolimit_enter(nr);
@@ -2606,7 +2597,8 @@ static int player_stats_prof(int cn, int nr) {
     return 1;
 }
 
-static int player_stats_depot(int cn, int nr, struct depot_ppd *ppd, char *name, int opened) {
+// sprites: MAXDEPOT of them, NULL: all empty
+static int player_stats_depot(int cn, int nr, const int *sprites, char *name, int opened) {
     unsigned char buf[256];
     int n, len, sprite;
 
@@ -2633,8 +2625,7 @@ static int player_stats_depot(int cn, int nr, struct depot_ppd *ppd, char *name,
             if (!player[nr]) return 0;
         }
         for (n = 0; n < MAXDEPOT; n++) {
-            if (ppd && ppd->itm[n].flags) sprite = ppd->itm[n].sprite;
-            else sprite = 0;
+            sprite = sprites ? sprites[n] : 0;
 
             if (player[nr]->container[n] != sprite) {
                 buf[0] = SV_CONTAINER;
@@ -2658,8 +2649,9 @@ static int player_stats_depot(int cn, int nr, struct depot_ppd *ppd, char *name,
 }
 
 static void player_stats(int nr) {
-    int cn, in, ct, co, s;
+    int cn, in, ct, co, s, n, sprites[MAXDEPOT] = {0};
     struct depot_ppd *ppd;
+    struct stash *st;
 
     cn = player[nr]->cn;
 
@@ -2667,6 +2659,11 @@ static void player_stats(int nr) {
     if (!player_stats_singles(cn, nr)) return;
     if (!player_stats_items(cn, nr)) return;
     if (!player_stats_prof(cn, nr)) return;
+
+    if (!(in = ch[cn].con_in) || !(it[in].flags & IF_DEPOT) || it[in].drdata[0]) {
+        stash_window_closed(cn);
+        if (!player[nr]) return;
+    }
 
     if ((in = ch[cn].con_in) && (ct = container_for(cn, in))) {
 
@@ -2678,34 +2675,21 @@ static void player_stats(int nr) {
 
     } else if ((in = ch[cn].con_in) && (it[in].flags & IF_DEPOT)) {
         if (!it[in].drdata[0]) { // account wide depot
-            if ((ppd = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd)))) {
-                if (!ppd->loaded) {
-                    if (!player_stats_depot(cn, nr, NULL, "Loading Depot...", 1)) return;
-                    if (ticker - player[nr]->depot_reload_timer > TICKS / 4) {
-
-                        if (player[nr]->depot_reload_tries < 4) {
-                            xlog("trigger load depot");
-                            load_depot_for_char(ch[cn].ID, ch[cn].sID);
-                            player[nr]->depot_reload_timer = ticker;
-                            player[nr]->depot_reload_tries++;
-                        }
-                    }
-                } else {
-                    player[nr]->depot_reload_tries = 0;
-                    player[nr]->depot_reload_timer = 0;
-
-                    if (!player_stats_depot(cn, nr, ppd, "Account Wide Depot", 1)) return;
-                }
-            }
+            if (stash_window(cn)) { // his client shows it in a window of its own (EXT_SV_STASH)
+                if (!player[nr] || !player_stats_depot(cn, nr, NULL, "none", 0)) return;
+            } else if ((st = stash_get(cn))) {
+                for (n = 0; n < MAXDEPOT; n++)
+                    if (st->tab[n / STASH_SIZE] && st->tab[n / STASH_SIZE]->itm[n % STASH_SIZE].flags) sprites[n] = st->tab[n / STASH_SIZE]->itm[n % STASH_SIZE].sprite;
+                if (!player_stats_depot(cn, nr, sprites, "Account Wide Depot", 1)) return;
+            } else if (!player_stats_depot(cn, nr, NULL, "Loading Depot...", 1)) return;
         } else { // per character depot
             if ((ppd = set_data(cn, DRD_CHARDEPOT_PPD, sizeof(struct depot_ppd)))) {
-                if (!player_stats_depot(cn, nr, ppd, "Your Depot", 1)) return;
+                for (n = 0; n < MAXDEPOT; n++)
+                    if (ppd->itm[n].flags) sprites[n] = ppd->itm[n].sprite;
+                if (!player_stats_depot(cn, nr, sprites, "Your Depot", 1)) return;
             }
         }
     } else {
-        player[nr]->depot_reload_tries = 0;
-        player[nr]->depot_reload_timer = 0;
-
         if (!player_stats_depot(cn, nr, NULL, "none", 0)) return;
     }
 }
@@ -2992,7 +2976,7 @@ void backup_players(void) {
     else if (!save_due(left, cnt, min(ticker - last, age))) return;
 
     last = ticker;
-    save_char(first, 0);
+    if (!exchange_put_off(first)) save_char(first, 0);
 }
 
 void plr_send_inv(int cn, int co) {

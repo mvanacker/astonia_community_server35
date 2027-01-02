@@ -577,14 +577,8 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
                 state, active, done, solved_at = [2 if x else 0 for x in state], 0, 0, t
                 purse, want = Purse(rng), solve_count(rng, a['online'], total)
             elif not guard[goal]:  # touching calls one demon
-                left = 1 + int(more) + (rng.random() < more % 1)
-                while left > 0 and p.hp:  # demonkind.h MORE_AT_ONCE, the others come when there is room
-                    if left < 1 + int(more):
-                        advance(2.5)
-                        r['wait'] += 2.5
-                        breathe()
-                    battle([(call(rng, pent, kinds), None) for _ in range(min(size * 3 // 2, left))])
-                    left -= size * 3 // 2
+                # all at once, pents.c more_touch()
+                battle([(call(rng, pent, kinds), None) for _ in range(1 + int(more) + (rng.random() < more % 1))])
         if mission and mission[0] <= 0 and not trip_due: 
             trip_due, day_solved = True, taken
             r['missions'] += 1  # handed in on the next trip

@@ -157,7 +157,7 @@ x, y = (e.simulate('mage', stats, 50, 18, 'normal', 8.0, moving=m) for m in (Fal
 check(y['rest'] < x['rest'] and y['exp'] > x['exp'], 'a mage rests less and earns more')
 # parties: the numbers are the server's, sharing costs exp, and more demons bring some of it back
 import partymore as pmore
-check(len(pmore.server_numbers()) == 5 and '#define MORE_AT_ONCE 150 ' in open(f'{ROOT}/src/demonkind.h').read(), 'PARTY_MORE and MORE_AT_ONCE in src/demonkind.h')
+check(len(pmore.server_numbers()) == 5, 'PARTY_MORE in src/demonkind.h')
 check('#define KILLSHARE_BONUS 25 ' in open(f'{ROOT}/src/killshare.h').read(), '25% more a member')
 s = e.BUILDS['warrior 50 typical safe']
 alone, two, more = (e.simulate('warrior', s, 50, 24, 'normal', 8.0, 'linear', moving='short', kinds=True, size=n, more=m) for n, m in ((1, 0), (2, 0), (2, 2)))

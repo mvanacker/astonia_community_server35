@@ -12,6 +12,7 @@ guessing.
 import socket
 import struct
 import time
+import weakref
 import zlib
 
 LOGIN_PORT = 27584
@@ -92,6 +93,8 @@ EXT_SV_MARKER = 8
 EXT_SV_DIALOG = 9
 EXT_SV_ARMORY = 14  # the clan armory (docs/armory.md)
 EXT_CL_ARMORY = 11
+EXT_SV_STASH = 23  # depot and bank of the account (docs/stash.md)
+EXT_CL_STASH = 18
 EXT_SV_CLASS = 15  # class picks (docs/classes.md)
 EXT_CL_CLASS = 12
 EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
@@ -119,6 +122,7 @@ CL_FLASH = 17
 CL_BALL = 18
 CL_PULSE = 38
 CL_TICKER = 33
+CL_CONTAINER = 7
 CL_CONTAINER_FAST = 34
 CL_LOOK_INV = 22
 CL_JUNK_ITEM = 30
@@ -476,6 +480,10 @@ def _empty_tile() -> dict:
 
 
 class Client:
+    together = True  # read by whichever client is waiting, see _read_others()
+    open_clients = weakref.WeakSet()
+    others_read = 0.0
+
     def __init__(self, host: str, name: str, password: str, port: int = LOGIN_PORT, log=None, version: int = CLIENT_PROTOCOL_VERSION):
         self.host = host
         self.version = version
@@ -499,6 +507,8 @@ class Client:
 
     def reset_state(self):
         self.inbuf = b""
+        self.held = b""  # arrived while another client was waiting
+        self.open_clients.add(self)
         self.zs = zlib.decompressobj()
         self.login_done = False
         self.tick = 0
@@ -625,8 +635,10 @@ class Client:
         """Read and process server ticks for about `seconds`."""
         end = time.time() + seconds
         while self.sock and time.time() < end:
+            self._read_others()
             try:
-                data = self.sock.recv(65536)
+                data, self.held = self.held, b""
+                data = data or self.sock.recv(65536)
             except BlockingIOError:
                 time.sleep(0.01)
                 continue
@@ -641,6 +653,20 @@ class Client:
             if self.login_done and self.redirect_port:
                 self._change_area()
                 end = max(end, time.time() + 1)
+
+    def _read_others(self):
+        """Take what the server sent to the other clients of this test, without
+        looking at it: one that isn't read for some seconds fills the server's
+        buffer (OBUFSIZE), and is cut off."""
+        if not self.together or time.time() < Client.others_read + 0.2:
+            return
+        Client.others_read = time.time()
+        for c in list(self.open_clients):
+            if c is not self and c.together and c.sock:
+                try:
+                    c.held += c.sock.recv(65536)
+                except OSError:
+                    pass  # nothing there, or it finds out itself
 
     def _drain(self):
         while True:
@@ -1024,6 +1050,51 @@ class Client:
         """What the armory's window was told so far; None: the server asks whether the player is sure."""
         return [None if p[0] == 2 else p[1:].decode("latin-1") for sub, p in self.ext if sub == EXT_SV_ARMORY and p[0] in (1, 2)]
 
+    def stash(self, what: int, form: str = "", *more):
+        """EXT_CL_STASH: 0 we have the window, 1 cursor, 2 take, 3 put, 4 tab, 5 deposit, 6 withdraw, 7 look, 8 sort, 9 close (docs/stash.md)."""
+        self.send_ext(EXT_CL_STASH, bytes([what]) + struct.pack("<" + form, *more))
+
+    def stash_window(self) -> dict:
+        """The stash as all EXT_SV_STASH so far show it: state, gold, usable, tabs [(may put in, colour, used, name)],
+        items {(tab, place): (number, sprite, name, description)}, said [text]. State 0: closed."""
+        now = {"state": 0, "gold": 0, "usable": 0, "tabs": [], "items": {}, "said": []}
+
+        def text(at):
+            return p[at + 1:at + 1 + p[at]].decode("latin-1"), at + 1 + p[at]
+
+        for p in [p for sub, p in self.ext if sub == EXT_SV_STASH]:
+            at = len(p)
+            if p[0] == 1 and p[1] == 0:
+                now.update(state=0, gold=0, usable=0, tabs=[], items={})
+                at = 2
+            elif p[0] == 1:
+                now.update(state=p[1], usable=p[3], gold=struct.unpack_from("<I", p, 5)[0], tabs=[])
+                at = 10
+                for _ in range(p[9]):
+                    name, end = text(at + 3)
+                    now["tabs"].append((p[at], p[at + 1], p[at + 2], name))
+                    at = end
+            elif p[0] == 2:
+                at = 3
+                for _ in range(p[2]):
+                    place, nr = struct.unpack_from("<BI", p, at)
+                    at += 5
+                    now["items"].pop((p[1], place), None)
+                    if nr:
+                        sprite = struct.unpack_from("<I", p, at)[0]
+                        name, at = text(at + 4)
+                        description, at = text(at)
+                        now["items"][p[1], place] = (nr, sprite, name, description)
+            else:
+                now["said"].append(p[1:].decode("latin-1"))
+            if at != len(p):
+                raise ValueError("EXT_SV_STASH %d of %d bytes, read %d" % (p[0], len(p), at))
+        return now
+
+    def click_container(self, slot: int):
+        """A place of the open container against the cursor."""
+        self.send(bytes([CL_CONTAINER, slot]))
+
     def trade_say(self, kind: int, fmt: str = "", *vals):
         """EXT_CL_TRADE: 0 hello, 1 ask, 2 answer, and for the open trade 3 offer, 4 gold, 5 accept, 6 back, 7 confirm, 8 close, 9 look."""
         head = b"" if kind < 3 or kind == 10 else struct.pack("<I", self.trade().get("trade", 0))
@@ -1196,6 +1267,8 @@ class Viewer(Client):
     (docs/protocol.md, "Area pre-connect"): the server streams the map
     around the pass's arrival spot and ignores everything we send but
     keep-alives. tick_times holds when each tick arrived."""
+
+    together = False  # it has a thread of its own
 
     def __init__(self, host: str, port: int, name: str, pass_: bytes, log=None):
         super().__init__(host, name, "", port=port, log=log)

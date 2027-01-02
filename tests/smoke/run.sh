@@ -6,6 +6,7 @@
 #        KEEP=1 tests/smoke/run.sh     (leave the stack running afterwards)
 #        tests/smoke/run.sh --keep     (same, for shells that cannot pass KEEP)
 #        SANITIZE=1 tests/smoke/run.sh (AddressSanitizer + UBSan build)
+#        SMOKE_HOST=127.0.0.31 tests/smoke/run.sh (another address of this computer: a stack of its own beside the others)
 #        tests/smoke/run.sh --group play (one group of the checks, as CI does; GROUPS in smoke_test.py)
 set -euo pipefail
 
@@ -38,7 +39,9 @@ only() {
 export MSYS_NO_PATHCONV=1   # Git Bash on Windows: don't rewrite container paths
 cd "$(dirname "$0")"
 
+export SMOKE_HOST=${SMOKE_HOST:-127.0.0.1}
 PROJECT=astonia-smoke
+[ "$SMOKE_HOST" = 127.0.0.1 ] || PROJECT=astonia-test-${SMOKE_HOST##*.}
 COMPOSE="docker compose -p $PROJECT -f docker-compose.yml"
 PYTHON=$(command -v python3 || command -v python)
 
@@ -91,7 +94,7 @@ else
     exit 1
 fi
 
-SMOKE_GROUPS="$chosen" SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" SMOKE_SERVER_CMD="$COMPOSE exec -T server" SMOKE_LOG_CMD="$COMPOSE logs --no-color --since 5m server" "$PYTHON" smoke_test.py 127.0.0.1 Smoketest smokepass1
+SMOKE_GROUPS="$chosen" SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastonia merc35" SMOKE_SERVER_CMD="$COMPOSE exec -T server" SMOKE_LOG_CMD="$COMPOSE logs --no-color --since 5m server" "$PYTHON" smoke_test.py "$SMOKE_HOST" Smoketest smokepass1
 
 echo "Checking that no area server crashed..."
 running=$($COMPOSE exec -T server pgrep -c server35)
@@ -200,11 +203,11 @@ else
     exit 1
 fi
 
-refused=$(echo "$tel" | grep "ev=saverefused " || true)
+refused=$(echo "$tel" | grep -e "ev=saverefused " -e "ev=savelate " || true)
 if [ -z "$refused" ]; then
-    echo "PASS no save was refused"
+    echo "PASS no save was refused or had to wait"
 else
-    echo "FAIL saves were refused, items may be doubled (docs/saves.md)"
+    echo "FAIL saves were refused or had to wait (docs/saves.md)"
     echo "$refused" | head -5
     exit 1
 fi
@@ -239,7 +242,7 @@ if [ "${SANITIZE:-0}" != "1" ] && only pentagrams; then
     for name in $crowd; do
         $COMPOSE exec -T server /entrypoint.sh create_character 1 "$name" MWG >/dev/null
     done
-    "$PYTHON" crowd.py 127.0.0.1 smokepass1 150 $crowd
+    "$PYTHON" crowd.py "$SMOKE_HOST" smokepass1 150 $crowd
     # the minutes at whose end all of them were there, but the first, which had their arrival in it
     minutes=$($COMPOSE logs server | grep " TEL .* a=4 .*ev=online players=16 " | sed 's/.*ev=online //' | tail -n +2 || true)
     echo "$minutes" | sed 's/^/    area 4: /'
@@ -259,11 +262,11 @@ fi
 if only play; then
     echo "Checking the switch of docs/skill-limit.md on a world that was played without it..."
     $COMPOSE exec -T server /entrypoint.sh create_character 1 Switchtest MWG >/dev/null
-    "$PYTHON" switch_test.py 127.0.0.1 smokepass1 before
+    "$PYTHON" switch_test.py "$SMOKE_HOST" smokepass1 before
     AS35_NO_SKILL_LIMIT=1 $COMPOSE up -d --wait --no-deps server
-    "$PYTHON" switch_test.py 127.0.0.1 smokepass1 on
+    "$PYTHON" switch_test.py "$SMOKE_HOST" smokepass1 on
     $COMPOSE up -d --wait --no-deps server
-    "$PYTHON" switch_test.py 127.0.0.1 smokepass1 off
+    "$PYTHON" switch_test.py "$SMOKE_HOST" smokepass1 off
 fi
 
 if [ -n "${KEEP:-}" ]; then

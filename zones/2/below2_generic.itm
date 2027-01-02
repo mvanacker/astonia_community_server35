@@ -332,7 +332,7 @@ complexity=250
 ;
 
 zombie_key1:
-name="Zombie-Key-1"
+name="Zombies' Chest Key"
 description="A key from a zombie."
 value=5
 sprite=50006
@@ -396,7 +396,7 @@ arg="07"                # page 7
 ;
 
 zombie_key2:
-name="Zombie-Key-2"
+name="Zombies' Storeroom Key 1"
 description="Key 1 to the Storeroom."
 value=25
 sprite=50004
@@ -405,7 +405,7 @@ flag=IF_TAKE
 flag=IF_QUEST
 ;
 zombie_key3:
-name="Zombie-Key-3"
+name="Zombies' Storeroom Key 2"
 description="Key 2 to the Storeroom."
 value=25
 sprite=50004
@@ -414,7 +414,7 @@ flag=IF_TAKE
 flag=IF_QUEST
 ;
 zombie_key4:
-name="Zombie-Key-4"
+name="Zombies' Storeroom Key 3"
 description="Key 3 to the Storeroom."
 value=25
 sprite=50004
@@ -423,7 +423,7 @@ flag=IF_TAKE
 flag=IF_QUEST
 ;
 zombie_key5:
-name="Zombie-Key-5"
+name="Zombies' Storeroom Key 4"
 description="Key 4 to the Storeroom."
 value=25
 sprite=50004
@@ -664,7 +664,7 @@ needs_class=1
 
 #---
 moony_key1:
-name="Moony-Key-1"
+name="Moonish Caverns Chest Key"
 description="A key from a moony."
 value=5
 sprite=20538

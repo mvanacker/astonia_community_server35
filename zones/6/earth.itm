@@ -120,7 +120,7 @@ driver=2
 ;
 
 edemon_key1:
-name="Edemon-Key-1"
+name="Earth Underground Key"
 description="A key."
 value=25
 sprite=50004
@@ -509,7 +509,7 @@ arg="004500000100"      # developer 1, ID 36
 ;
 
 edemon_key_circle:
-name="Edemon-Key-Circle"
+name="Earth Underground Circle Key"
 description="A key."
 value=25
 sprite=50315
@@ -530,7 +530,7 @@ arg="004600000100"      # developer 1, ID 36
 ;
 
 edemon_key_rect:
-name="Edemon-Key-Rect"
+name="Earth Underground Square Key"
 description="A key."
 value=25
 sprite=50316
@@ -551,7 +551,7 @@ arg="004700000100"      # developer 1, ID 36
 ;
 
 edemon_key_strike:
-name="Edemon-Key-Strike"
+name="Earth Underground Lightning Key"
 description="A key."
 value=25
 sprite=50317

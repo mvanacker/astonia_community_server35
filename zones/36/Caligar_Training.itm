@@ -68,7 +68,7 @@ ID=0A000013
 ;
 
 caligar_skel_training_keyp:
-name="Key Part II"
+name="Underground Passage Key Part II"
 description="It's part of a key"
 sprite=51130
 value=25
@@ -78,7 +78,7 @@ ID=010000B0
 ;
 
 caligar_zomb_training_keyp:
-name="Key Part I"
+name="Underground Passage Key Part I"
 description="It's part of a key"
 sprite=51131
 value=25
@@ -88,7 +88,7 @@ ID=010000B1
 ;
 
 caligar_vamp_training_keyp:
-name="Key Part III"
+name="Underground Passage Key Part III"
 description="It's part of a key"
 sprite=51132
 value=25
