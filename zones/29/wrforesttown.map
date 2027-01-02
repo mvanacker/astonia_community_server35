@@ -192759,7 +192759,7 @@ flag=MF_INDOORS
 
 field="232,194"
 gsprite=20298
-ch=trader
+ch=market_keeper
 flag=MF_INDOORS
 
 field="233,194"
@@ -204315,7 +204315,7 @@ flag=MF_INDOORS
 
 field="143,205"
 gsprite=20296
-ch=trader
+ch=market_keeper
 flag=MF_INDOORS
 
 field="144,205"
@@ -213540,7 +213540,7 @@ flag=MF_INDOORS
 
 field="232,213"
 gsprite=20292
-ch=trader
+ch=market_keeper
 flag=MF_INDOORS
 
 field="233,213"
@@ -222596,7 +222596,7 @@ flag=MF_INDOORS
 
 field="215,221"
 gsprite=20299
-ch=trader
+ch=market_keeper
 flag=MF_INDOORS
 
 field="216,221"

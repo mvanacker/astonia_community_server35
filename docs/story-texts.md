@@ -369,7 +369,7 @@ In the help window of the client, each once in a character's life (src/hints.c).
 
 **Hint**, a quiet moment, from level 5
 
-> #Trading with a stranger? Go to the Trader, in a small house on the eastern side of Cameron. He holds the goods of both until both agree.
+> #Want to buy or sell? The Market Keeper, in a small house on the eastern side of Cameron, knows what players everywhere offer. What you earn waits with him.
 
 **Hint**, a quiet moment, from level 8
 

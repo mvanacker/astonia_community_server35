@@ -8,7 +8,7 @@
  * exchange and between any two queries. Then the area starts again and every
  * item and every coin is counted. The same with a connection that breaks and
  * with a deadlock at every query. Built by tests/unit/exchange_test.sh,
- * needs a finished `make`.
+ * needs a finished `make`. ONLY=market plays only those with market in the name.
  */
 
 #include <execinfo.h>
@@ -45,11 +45,14 @@
 #include "earrings.h"
 #include "effect.h"
 #include "exchange.h"
+#include "ext.h"
 #include "item_id.h"
 #include "libload.h"
 #include "log.h"
 #include "los.h"
 #include "map.h"
+#include "market.h"
+#include "marketrule.h"
 #include "mem.h"
 #include "misc_ppd.h"
 #include "nolimit.h"
@@ -105,7 +108,7 @@ struct char_row {
     struct blob chr, item, ppd;
 };
 struct depot_row {
-    int ID, area, mirror, cID, gold, tokens, graves, bought, owed, version;
+    int ID, area, mirror, cID, gold, graves, bought, version;
     struct blob data; // 3.5's
 };
 struct tab_row {
@@ -122,16 +125,29 @@ struct kept_row {
     int ID, clan, serial, donor;
     struct item item;
 };
+struct offer_row {
+    int ID, sID, pooled, price, amount;
+    long long gross;
+    char key[33];
+    struct item item;
+};
+struct pickup_row {
+    int ID, sID, source, ref, num, amount, claim;
+    unsigned int mark;
+    long long gold;
+    struct item item;
+};
+#define OFFERS (MARKET_PLACES + 4)
 struct db {
+    struct offer_row offer[OFFERS];
+    struct pickup_row pickup[OFFERS];
+    int next_offer, next_pickup;
+    long long cut;
     struct char_row chars[ROWS];
     struct depot_row depot[ROWS];
     struct tab_row tab[TAB_ROWS];
     struct grave_row grave[GRAVES];
     struct kept_row kept[KEPT];
-    struct held_row {
-        unsigned long long keep; // 0: free
-        int sID, tokens;
-    } held[4];
     struct blob clan;
     int club, next_grave, next_kept;
     unsigned long long last_save;
@@ -144,7 +160,7 @@ static struct shared {
     int done;
 } *shared;
 static struct db work; // the same, and what the open transaction did
-static int in_trx, my_errno, affected, no_rows;
+static int in_trx, my_errno, affected, no_rows, last_ID;
 #define NOBODYS -1
 static int full; // the disk of the database. 1: for everybody, NOBODYS: for what is saved without a character, else only for the save of this one
 static int trx_of, skipped; // whom the transaction is for; seconds that passed
@@ -250,6 +266,156 @@ static void unknown(const char *q) {
     stop();
 }
 
+// offers and what waits to be picked up (market.c)
+static int number_or(const char *q, const char *what, int def) {
+    int value = def;
+
+    number_after(q, what, &value);
+    return value;
+}
+
+static void item_of(const char *q, struct item *in) { // the longest blob
+    const char *p, *found = NULL;
+
+    for (p = q; (p = strstr(p, "x'")); p++)
+        if (strcspn(p + 2, "'") == sizeof(*in) * 2) found = p + 2;
+    if (!found) unknown(q);
+    unhex(found, (unsigned char *)in, sizeof(*in));
+}
+
+static void offer_columns(const struct offer_row *r) {
+    num(now.rows, 0, r->ID), num(now.rows, 1, r->sID), num(now.rows, 2, r->price), num(now.rows, 3, r->amount), num(now.rows, 4, r->gross);
+    text(now.rows, 5, r->item.name), num(now.rows, 6, SAVE_VERSION), col(now.rows, 7, &r->item, sizeof(r->item));
+    now.rows++;
+}
+
+static int by_price(const void *a, const void *b) {
+    const struct offer_row *x = *(const struct offer_row *const *)a, *y = *(const struct offer_row *const *)b;
+
+    return x->price != y->price ? x->price - y->price : x->ID - y->ID;
+}
+
+static int market_query(const char *q) {
+    const char *where = strstr(q, " where "), *p;
+    struct offer_row *o, *found[OFFERS];
+    struct pickup_row *w;
+    int n, cnt = 0, sID;
+
+    if (!where) where = "";
+    if (!strncmp(q, "insert into market_offer ", 25)) {
+        for (o = work.offer; o->ID; o++)
+            if (o == work.offer + OFFERS - 1) unknown("so many offers");
+        memset(o, 0, sizeof(*o));
+        if (!(p = strstr(q, "values (")) || sscanf(p, "values (%d,%*d,%*d,x'%32[0-9a-f]',%d,", &o->sID, o->key, &o->pooled) != 3) unknown(q);
+        if (!(p = strstr(q, ",x'") + 3) || !(p = strstr(p, ",x'"))) unknown(q);
+        for (n = 0; n < 4; p--) n += p[-1] == ','; // price, amount, units, save_version
+        if (sscanf(p, ",%d,%d,", &o->price, &o->amount) != 2) unknown(q);
+        item_of(q, &o->item);
+        last_ID = o->ID = ++work.next_offer;
+        affected = 1;
+        return 1;
+    }
+    if (!strncmp(q, "insert into pickup ", 19)) {
+        for (w = work.pickup; w->ID; w++)
+            if (w == work.pickup + OFFERS - 1) unknown("so many things to pick up");
+        memset(w, 0, sizeof(*w));
+        p = strstr(q, "values (");
+        if (strstr(q, "(sID,source,ref,created,text,gold,amount,save_version,item,claim)")) {
+            if (sscanf(p, "values (%d,%d,%d,%*d,'%*[^']',%lld,%d,", &w->sID, &w->source, &w->ref, &w->gold, &w->amount) != 5) unknown(q);
+            item_of(q, &w->item);
+            w->claim = atoi(strrchr(q, ',') + 1);
+        } else if (strstr(q, "(sID,source,created,text,gold,claim)")) {
+            if (sscanf(p, "values (%d,%d,%*d,'%*[^']',%lld,%d)", &w->sID, &w->source, &w->gold, &w->claim) != 4) unknown(q);
+        } else if (strstr(q, "(sID,source,ref,created,text,num,gold)")) {
+            if (sscanf(p, "values (%d,%d,%d,%*d,'%*[^']',%d,%lld)", &w->sID, &w->source, &w->ref, &w->num, &w->gold) != 5) unknown(q);
+        } else unknown(q);
+        last_ID = w->ID = ++work.next_pickup;
+        affected = 1;
+        return 1;
+    }
+    if (!strncmp(q, "insert into market_sale ", 24)) {
+        long long cut;
+
+        if (sscanf(strstr(q, "values ("), "values (%*d,x'%*[0-9a-f]','%*[^']',%*d,%*d,%lld,", &cut) != 1) unknown(q);
+        work.cut += cut;
+        return 1;
+    }
+    if (strstr(q, " from market_offer where ") || !strncmp(q, "update market_offer ", 20)) {
+        for (o = work.offer; o < work.offer + OFFERS; o++) {
+            if (!o->ID || (strstr(where, " ID=") && number_or(where, " ID=", 0) != o->ID)) continue;
+            if ((p = strstr(where, "mkey=x'")) && strncmp(p + 7, o->key, 32)) continue;
+            if (strstr(where, "pooled=") && number_or(where, "pooled=", 0) != o->pooled) continue;
+            if (strstr(where, "sID=") && number_or(where, "sID=", 0) != o->sID) continue;
+            if (strstr(where, "sID<>") && number_or(where, "sID<>", 0) == o->sID) continue;
+            found[cnt++] = o;
+        }
+        qsort(found, cnt, sizeof(*found), by_price);
+        affected = cnt;
+        for (n = 0; n < cnt; n++) {
+            o = found[n];
+            if (*q == 'd') o->ID = 0;
+            else if (*q == 'u') {
+                o->amount -= number_or(q, "amount=amount-", 0);
+                o->gross += number_or(q, "gross=gross+", 0);
+            } else if (!strncmp(q, "select ID from", 14)) num(now.rows++, 0, o->ID);
+            else if (!strncmp(q, "select ID,sID,price,amount,gross,name,save_version,item from", 60)) offer_columns(o);
+            else if (!strncmp(q, "select ID,amount,save_version,item,sID from", 43)) {
+                num(now.rows, 0, o->ID), num(now.rows, 1, o->amount), num(now.rows, 2, SAVE_VERSION), col(now.rows, 3, &o->item, sizeof(o->item)), num(now.rows, 4, o->sID);
+                now.rows++;
+            } else unknown(q);
+        }
+        return 1;
+    }
+    if (strstr(q, " from pickup where ") || !strncmp(q, "update pickup ", 14)) {
+        if (!strncmp(q, "select count(*),", 16)) return 1; // what waits for him, only told
+        sID = number_or(where, "sID=", 0);
+        for (w = work.pickup; w < work.pickup + OFFERS; w++) {
+            if (!w->ID || (sID && w->sID != sID)) continue;
+            if (!strncmp(q, "select ID from", 14)) {
+                if (w->amount) num(now.rows++, 0, w->ID);
+            } else if (!strncmp(q, "select ID,save_version,item,amount,gold from", 44)) {
+                if (w->claim != number_or(where, "claim=", 0) || w->mark != strtoul(strstr(where, "mark=") + 5, NULL, 10)) continue;
+                num(now.rows, 0, w->ID), num(now.rows, 1, SAVE_VERSION), col(now.rows, 2, &w->item, sizeof(w->item)), num(now.rows, 3, w->amount), num(now.rows, 4, w->gold);
+                now.rows++;
+            } else if (!strncmp(q, "select amount from pickup where ref=", 36)) {
+                if (w->ref == number_or(where, "ref=", 0) && w->source == number_or(where, "source=", 0)) num(now.rows++, 0, w->amount);
+            } else if (!strncmp(q, "update pickup set claim=0 where claim=", 38) && strstr(where, "mark=")) {
+                if (w->claim == number_or(where, "claim=", 0) && w->mark == strtoul(strstr(where, "mark=") + 5, NULL, 10)) w->claim = 0, affected++;
+            } else if (!strncmp(q, "delete from", 11)) {
+                if (w->ID == number_or(where, "ID=", 0) && !w->amount && !w->gold) w->ID = 0;
+            } else if (strstr(q, "set num=num+")) {
+                if (w->ref != number_or(where, "ref=", 0) || w->source != number_or(where, "source=", 0) || w->claim) continue;
+                if (affected && strstr(where, " limit 1")) continue;
+                w->num += number_or(q, "num=num+", 0), w->gold += number_or(q, "gold=gold+", 0);
+                affected++;
+            } else if (strstr(q, "set amount=amount-")) {
+                int amount = number_or(q, "amount=amount-", 0), gold = number_or(q, "gold=gold-", 0);
+
+                if (w->ID != number_or(where, " ID=", 0) || w->claim != number_or(where, "claim=", 0) || w->amount < amount || w->gold < gold) continue;
+                w->amount -= amount, w->gold -= gold, w->claim = 0;
+                affected++;
+            } else if (strstr(q, ",mark=") && *q == 'u') {
+                int only = number_or(where, "or ID=", 0);
+                struct char_row *r = char_row(w->claim);
+
+                if ((only && w->ID != only) || (w->claim && r && r->area)) continue;
+                w->claim = number_or(q, "claim=", 0), w->mark = strtoul(strstr(q, "mark=") + 5, NULL, 10);
+                affected++;
+            } else if (!strncmp(q, "update pickup set claim=0 where claim=", 38)) {
+                if (w->claim == number_or(where, "claim=", 0)) w->claim = 0, affected++;
+            } else if (!strncmp(q, "update pickup set claim=0 where ID=", 35)) {
+                if (w->ID == number_or(where, "ID=", 0) && w->claim == number_or(where, "claim=", 0)) w->claim = 0, affected++;
+            } else unknown(q);
+        }
+        return 1;
+    }
+    if (strstr(q, "market_") || strstr(q, "pickup")) {
+        if (strncmp(q, "create", 6) && strncmp(q, "select buyer", 12) && strncmp(q, "select (select", 14) && strncmp(q, "delete from market_sale", 23)) unknown(q);
+        return 1;
+    }
+    return 0;
+}
+
 static void execute(const char *q) {
     int n, ID = 0, area = 0, mirror = 0, cID = 0, value;
     unsigned long long keep;
@@ -258,6 +424,7 @@ static void execute(const char *q) {
     affected = 0;
     for (p = strstr(q, " where "); p; p = strstr(p + 1, " where ")) where = p; // the last: blobs may say so as well
     if (!where) where = "";
+    if (market_query(q)) return;
 
     if (!strncmp(q, "update chars set chr='", 22)) {
         struct char_row *r;
@@ -284,10 +451,9 @@ static void execute(const char *q) {
         affected = 1;
         if (strstr(q, "data=NULL")) r->data.len = 0;
         if (strstr(q, "set gold=")) {
-            number_after(q, "gold=", &r->gold), number_after(q, "tokens=", &r->tokens), number_after(q, "graves=", &r->graves);
+            number_after(q, "gold=", &r->gold), number_after(q, "graves=", &r->graves);
             number_after(q, "version=", &r->version);
         }
-        if (strstr(q, ",owed=0")) r->owed = 0;
         if ((p = strstr(q, "area=")) && p < where) {
             r->area = atoi(p + 5);
             number_after(p, "mirror=", &r->mirror);
@@ -306,36 +472,9 @@ static void execute(const char *q) {
         unhex(p, (unsigned char *)r->name, STASH_NAME);
         blob_after(p, "','", &r->items);
     } else if (!strncmp(q, "insert into depot (ID,", 22)) {
-        if (strstr(q, ",owed) ")) {
-            struct depot_row *r;
-
-            number_after(q, "values (", &ID);
-            if ((r = depot_row(ID))) {
-                number_after(q, "owed=owed+", &value);
-                r->owed += value;
-                return;
-            }
-        }
         for (n = 0; n < ROWS && work.depot[n].ID; n++);
         if (n == ROWS || sscanf(strstr(q, "values ("), "values (%d,%d,%d,%d,%d", &work.depot[n].ID, &work.depot[n].area, &work.depot[n].mirror, &work.depot[n].cID, &work.depot[n].version) != 5) unknown(q);
     } else if (!strncmp(q, "insert into depot_old ", 22)) { // nobody reads it
-    } else if (!strncmp(q, "replace into held_tokens ", 25)) {
-        struct held_row h, *r;
-
-        if (sscanf(strstr(q, "values ("), "values (%d,%d,%llu,%d,%d)", &area, &mirror, &h.keep, &h.sID, &h.tokens) != 5) unknown(q);
-        for (r = work.held; r->keep && r->keep != h.keep; r++)
-            if (r == work.held + ARRAYSIZE(work.held) - 1) unknown("so many held tokens");
-        *r = h;
-    } else if (!strncmp(q, "delete from held_tokens ", 24) || !strncmp(q, "update depot d,held_tokens h ", 29)) {
-        if (!(keep = keep_after(where, "keep="))) unknown(q);
-        for (n = 0; n < ARRAYSIZE(work.held); n++) {
-            struct held_row *r = work.held + n;
-
-            if (r->keep != keep) continue;
-            if (*q == 'd') r->keep = 0;
-            else depot_row(r->sID)->owed += r->tokens;
-            r->tokens = 0;
-        }
     } else if (!strncmp(q, "select count(*) from graves where cID=", 38)) {
         int cnt = 0;
 
@@ -358,6 +497,7 @@ static void execute(const char *q) {
         r->ID = ++work.next_kept;
         if (sscanf(strstr(q, "values ("), "values (%d,%d,%d,", &r->clan, &r->serial, &r->donor) != 3) unknown(q);
         unhex(strchr(q, '\'') + 1, (unsigned char *)&r->item, sizeof(r->item));
+        last_ID = r->ID;
     } else if (!strncmp(q, "select count(*) from clan_armory where borrower=", 48)) {
         num(now.rows++, 0, 0);
     } else if (!strncmp(q, "select ID from clan_armory ", 27) || !strncmp(q, "select count(*) from clan_armory ", 33)) {
@@ -430,14 +570,14 @@ static void execute(const char *q) {
             num(now.rows, 0, r->tab), num(now.rows, 1, r->color), num(now.rows, 2, SAVE_VERSION);
             text(now.rows, 3, r->name), col(now.rows++, 4, r->items.data, r->items.len);
         }
-    } else if (!strncmp(q, "select data,area,mirror,cID,version,gold,tokens,graves,bought,owed from depot", 77)) {
+    } else if (!strncmp(q, "select data,area,mirror,cID,version,gold,graves,bought from depot", 65)) {
         struct depot_row *r;
 
         number_after(where, "ID=", &ID);
         if (!(r = depot_row(ID))) return;
         col(0, 0, r->data.len ? r->data.data : NULL, r->data.len);
         num(0, 1, r->area), num(0, 2, r->mirror), num(0, 3, r->cID), num(0, 4, r->version), num(0, 5, r->gold);
-        num(0, 6, r->tokens), num(0, 7, r->graves), num(0, 8, r->bought), num(0, 9, r->owed);
+        num(0, 6, r->graves), num(0, 7, r->bought);
         now.rows = 1;
     } else if (!strncmp(q, "select sID,chr", 14)) { // who logs in is always the first one
         struct char_row *r = work.chars;
@@ -480,7 +620,8 @@ static int bench_query(const char *q) {
 }
 
 int __wrap_mysql_query(MYSQL *my, const char *q) {
-    int saves = !strncmp(q, "start", 5) || in_trx;
+    // a single change can fail, too: market.c claims what waits in one
+    int alone = !in_trx && !strncmp(q, "update pickup ", 14), saves = !strncmp(q, "start", 5) || in_trx || alone;
 
     if (bench) return bench_query(q);
     point();
@@ -491,7 +632,10 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
         shared->queries = ++queries;
         if (fault == DEADLOCK_ROWS) no_rows = queries == fault_at && strstr(q, " for update");
         else if (fault != KILL && queries == fault_at) {
-            if (fault == LOST_AFTER && !strcmp(q, "commit")) to_disk();
+            if (fault == LOST_AFTER && alone) {
+                execute(q);
+                to_disk();
+            } else if (fault == LOST_AFTER && !strcmp(q, "commit")) to_disk();
             else work = shared->disk;
             in_trx = 0;
             my_errno = fault == DEADLOCK ? ER_LOCK_DEADLOCK : CR_SERVER_LOST;
@@ -550,7 +694,7 @@ unsigned long *__wrap_mysql_fetch_lengths(MYSQL_RES *res) {
     return a->row[a->next - 1].len;
 }
 my_ulonglong __wrap_mysql_num_rows(MYSQL_RES *res) { return ((struct answer *)res)->rows; }
-my_ulonglong __wrap_mysql_insert_id(MYSQL *my) { return work.next_kept; }
+my_ulonglong __wrap_mysql_insert_id(MYSQL *my) { return last_ID; }
 my_ulonglong __wrap_mysql_affected_rows(MYSQL *my) { return affected; }
 unsigned int __wrap_mysql_errno(MYSQL *my) { return my_errno; }
 const char *__wrap_mysql_error(MYSQL *my) { return ""; }
@@ -564,6 +708,13 @@ unsigned long __wrap_mysql_real_escape_string(MYSQL *my, char *to, const char *f
     stop();
     return 0;
 }
+// what the market said last
+static int said;
+int __real_ext_send(int nr, int sub, const void *data, int len);
+int __wrap_ext_send(int nr, int sub, const void *data, int len) {
+    if (sub == EXT_SV_MARKET && *(const unsigned char *)data == MARKET_SV_RESULT) said = ((const unsigned char *)data)[1];
+    return __real_ext_send(nr, sub, data, len);
+}
 int __wrap_argon2id_verify_password(const char *stored, const char *pass, const char *pepper) { return 1; }
 
 // ----- counting -----
@@ -571,12 +722,14 @@ int __wrap_argon2id_verify_password(const char *stored, const char *pass, const 
 #define TAGS 8
 struct total {
     int item[TAGS];
-    int gold, tokens;
+    int silver; // units of the metal
+    long long gold;
 };
 
 static void count_item(struct total *t, const struct item *in) {
     if (!in->flags) return;
     if (in->flags & IF_MONEY) t->gold += in->value;
+    else if (in->driver == IDR_ENHANCE) t->silver += market_units(in);
     else if (!strncmp(in->description, "tag ", 4)) t->item[atoi(in->description + 4)]++;
 }
 
@@ -596,7 +749,6 @@ static void count(struct total *t, const struct db *db) {
             for (m = 0; m < len / (int)sizeof(struct item); m++) count_item(t, (struct item *)buf + m);
         }
         if (d->ID) t->gold += d->gold;
-        if (d->ID) t->tokens += d->tokens + d->owed;
         if (d->ID && d->data.len) {
             memset(buf, 0, sizeof(buf));
             uncompress_string(buf, (unsigned char *)d->data.data, sizeof(buf));
@@ -613,7 +765,12 @@ static void count(struct total *t, const struct db *db) {
         if (db->grave[n].ID) count_item(t, &db->grave[n].item);
     for (n = 0; n < KEPT; n++)
         if (db->kept[n].ID) count_item(t, &db->kept[n].item);
-    for (n = 0; n < ARRAYSIZE(db->held); n++) t->tokens += db->held[n].tokens; // back to who gave it when the server starts
+    for (n = 0; n < OFFERS; n++) {
+        for (m = 0; db->offer[n].ID && m < db->offer[n].amount; m++) count_item(t, &db->offer[n].item);
+        for (m = 0; db->pickup[n].ID && m < db->pickup[n].amount; m++) count_item(t, &db->pickup[n].item);
+        if (db->pickup[n].ID) t->gold += db->pickup[n].gold;
+    }
+    t->gold += db->cut; // gone from the game, but not lost
     if (db->clan.len) t->gold += ((const struct clan *)db->clan.data)->depot.money * 100;
     t->gold += db->club;
 }
@@ -719,7 +876,7 @@ static void needs(int ok, const char *what) {
 
 // ----- the exchanges -----
 
-static int in1, in2;
+static int in1, in2, in3;
 
 static void two_players(void) {
     A = player_at(30, 30, "Anna");
@@ -1150,72 +1307,188 @@ static void decay_play(void) {
     step();
 }
 
-static void trader_start(void) {
-    two_players();
-    ch[A].citem = 0;
-    ch[A].item[40] = in1;
-    npc = npc_at(30, 31, CDR_TRADER);
+// ----- the market -----
+
+static unsigned char sent[40];
+static int sent_len;
+static void put4(unsigned int v) {
+    memcpy(sent + sent_len, &v, 4);
+    sent_len += 4;
 }
-static void hands_over(int cn, int in) {
+
+// the database and the game take turns until all is done
+static void settle(void) {
+    int n;
+
+    for (n = 0; n < 5; n++) {
+        step();
+        tick_login();
+        point();
+        market_tick();
+    }
+    ticker += TICKS;
+}
+
+static void begin(int what) {
+    sent[0] = what;
+    sent_len = 1;
+}
+
+static int units(int cn) {
+    int n, in, sum = 0;
+
+    for (n = 30; n < INVENTORYSIZE; n++)
+        if ((in = ch[cn].item[n]) && it[in].driver == IDR_ENHANCE) sum += market_units(it + in);
+    return sum;
+}
+
+static int place_of(int cn, int in) {
     int n;
 
     for (n = 30; n < INVENTORYSIZE; n++)
-        if (ch[cn].item[n] == in) ch[cn].item[n] = 0;
-    ch[npc].citem = in;
-    it[in].carried = npc;
-    exchange_left(cn, in);
-    point(); // not step(): what an NPC has in his hand is nobody's until his driver looks at it, see docs/saves.md
-    notify_char(npc, NT_GIVE, cn, in, 0);
-    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
+        if (ch[cn].item[n] == in) return n;
+    printf("FAIL he doesn't have it\n");
+    stop();
+    return 0;
+}
+
+static void offers(int cn, int in, int amount, int price) {
+    begin(MARKET_CL_OFFER);
+    sent[sent_len++] = place_of(cn, in);
+    put4(it[in].serial), put4(amount), put4(price);
+    market_receive(cn, sent, sent_len);
+}
+static void buys(int cn, int piece, const struct item *what, int amount, int total) {
+    begin(MARKET_CL_BUY);
+    put4(piece);
+    market_key(sent + sent_len, what);
+    sent_len += MARKET_KEY;
+    put4(amount), put4(total);
+    market_receive(cn, sent, sent_len);
+}
+static void wants(int cn, int what, int ID) {
+    begin(what);
+    put4(ID);
+    market_receive(cn, sent, sent_len);
+}
+
+static int silver(int cn, int n) {
+    int in = create_item("silver");
+    struct item unit;
+
+    market_unit(&unit, it + in);
+    destroy_item(in);
+    in = alloc_item();
+    market_stack(it + in, &unit, n);
+    it[in].flags |= IF_USED;
+    it[in].serial = serin++;
+    if (!give_char_item(cn, in)) stop();
+    if (ch[cn].citem) store_citem(cn);
+    return in;
+}
+
+static int metal;
+static struct item metal_unit;
+static void market_start(void) {
+    int cn[3], n;
+    static const unsigned char hello[2] = {MARKET_CL_HELLO, 1};
+
+    three_players();
+    npc = npc_at(31, 31, CDR_MARKET);
+    metal = silver(B, 300);
+    market_unit(&metal_unit, it + metal);
+    cn[0] = A, cn[1] = B, cn[2] = C;
+    for (n = 0; n < 3; n++) {
+        if (ch[cn[n]].citem) store_citem(cn[n]);
+        exchange_enter(cn[n]); // as a login does
+        market_receive(cn[n], hello, sizeof(hello));
+        market_open(cn[n], npc);
+    }
+}
+
+static void market_offer_play(void) {
+    offers(B, metal, 100, 50);
+    needs(units(B) == 200, "a hundred are on offer");
+    settle();
+    offers(B, in2, 1, 5000);
+    settle();
+    needs(work.offer[0].amount == 100 && work.offer[1].amount == 1, "both offers are there");
+    leaves(&B);
     step();
 }
-static void trader_items(void) {
-    hears(npc, A, "trade with Bert");
-    hands_over(A, in1);
-    needs((it[in1].flags & IF_VOID) != 0, "the trader has it");
-    hands_over(B, in2);
-    needs((it[in2].flags & IF_VOID) != 0, "both");
-}
-static void trader_play(void) {
-    trader_items();
-    hears(npc, A, "accept trade");
+
+// Bert has two offers, Anna buys from both. Then he takes his gold
+static void market_buy_play(void) {
+    int gold = ch[A].gold, his = ch[B].gold;
+
+    offers(B, metal, 100, 60);
+    settle();
+    offers(B, metal, 100, 50);
+    settle();
+    buys(A, 0, &metal_unit, 150, 8000); // and she would have paid more
+    settle();
+    needs(units(A) == 150 && ch[A].gold == gold - 8000, "she has them");
+    buys(A, 0, &metal_unit, 20, 1199);
+    settle();
+    needs(units(A) == 150 && ch[A].gold == gold - 8000, "not at that price");
+    buys(B, 0, &metal_unit, 20, 2000);
+    settle();
+    needs(units(B) == 100, "nobody buys his own");
+    wants(B, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[B].gold == his + 8000 - 400, "he has his gold");
+    leaves(&A);
     step();
-    hears(npc, B, "accept trade");
-    needs(it[in1].carried == B && it[in2].carried == A, "deal");
+    leaves(&B);
+    step();
+}
+
+// The last of something, and two who want it in the same moment
+static void market_last_play(void) {
+    int a = ch[A].gold, c = ch[C].gold, buyers;
+
+    offers(B, in2, 1, 5000);
+    settle();
+    buys(A, 1, &metal_unit, 1, 5000);
+    buys(C, 1, &metal_unit, 1, 5000);
+    settle();
+    settle();
+    buyers = (ch[A].gold == a - 5000) + (ch[C].gold == c - 5000);
+    needs(buyers == 1 && ch[A].gold + ch[C].gold == a + c - 5000, "one of them paid");
+    leaves(&C);
     step();
     leaves(&A);
     step();
 }
-static void trader_stop_play(void) {
-    trader_items();
-    hears(npc, B, "stop trade");
-    needs(it[in1].carried == A && it[in2].carried == B, "no deal");
-    step();
+
+static void market_back_play(void) {
+    offers(B, metal, 300, 50);
+    settle();
+    wants(B, MARKET_CL_BACK, 1);
+    settle();
+    needs(!work.offer[0].ID && work.pickup[0].amount == 300 && !units(B), "it waits for him");
+    needs(said == MARKET_DONE_BACK, "and he is told so");
+    wants(B, MARKET_CL_TAKE, 1);
+    settle();
+    needs(units(B) == 300 && !work.pickup[0].ID, "and he has it again");
+    needs(said == MARKET_DONE_TAKEN, "and is told that, too");
     leaves(&B);
     step();
 }
-static void trader_gone_play(void) {
-    int ID = ch[B].ID, n, his = 0;
 
-    trader_items();
-    hears(npc, B, "accept trade");
-    leaves(&B);
-    step();
-    hears(npc, A, "accept trade");
-    needs(it[in2].carried == A, "she has his");
-    step();
-    tick_login();
-    for (n = 0; n < GRAVES; n++) his += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
-    needs(his == 1, "and the grave keeper brings him hers");
-}
+static void market_full_play(void) { // no place for another offer: he gets it back
+    int n;
 
-static void shop_start(void) {
-    three_players();
-    npc = npc_at(30, 31, 0);
-    create_store(npc, 0);
-    memset(store[ch[npc].store], 0, sizeof(struct store));
+    for (n = 0; n < MARKET_PLACES; n++) {
+        work.offer[n].ID = ++work.next_offer;
+        work.offer[n].sID = ch[B].sID;
+        work.offer[n].price = 1;
+    }
+    to_disk();
+    offers(B, metal, 100, 50);
+    settle();
+    needs(units(B) == 300 && !work.pickup[0].ID, "he has all of it");
 }
-// ----- a save is refused, and who is involved goes back to the last one -----
 
 static void stolen(int *area) { // somebody else has the row by now
     *area = areaID + 7;
@@ -1228,6 +1501,145 @@ static void settled(void) {
     for (n = 0; n < 3; n++)
         if (*who[n] && !ch[*who[n]].flags) *who[n] = 0;
 }
+
+// The save with the purchase is refused, as her row isn't ours. The next one pays for it.
+static void market_refused_play(void) {
+    offers(B, metal, 100, 50);
+    settle();
+    stolen(&work.chars[0].area);
+    buys(A, 0, &metal_unit, 40, 2000);
+    settle();
+    settled();
+    settle();
+    needs(!A && work.offer[0].amount == 100 && !work.pickup[0].ID, "she goes back, and never paid");
+    step();
+}
+
+// Her saves wait for the database. What she paid is settled when they are through, with what is on offer then
+static void market_late_play(void) {
+    int gold = ch[A].gold;
+
+    offers(B, metal, 100, 50);
+    settle();
+    full = 5000;
+    buys(A, 0, &metal_unit, 40, 2000);
+    settle();
+    needs(!units(A) && ch[A].gold == gold - 2000 && work.offer[0].amount == 100, "she paid, and it waits");
+    full = 0;
+    settled();
+    settle();
+    needs(units(A) == 40 && ch[A].gold == gold - 2000 && work.offer[0].amount == 60, "now she has it");
+
+    full = 5000;
+    buys(A, 0, &metal_unit, 30, 1500);
+    settle();
+    needs(ch[A].gold == gold - 3500, "she paid again");
+    wants(B, MARKET_CL_BACK, work.offer[0].ID);
+    settle();
+    full = 0;
+    settled();
+    settle();
+    needs(units(A) == 40 && ch[A].gold == gold - 2000, "but he took the rest back meanwhile, and she has her gold again");
+    leaves(&A);
+    step();
+}
+
+// What was on its way to her is there again when she comes back as she was
+static void market_again_play(void) {
+    int gold = ch[A].gold;
+
+    offers(B, metal, 100, 50);
+    settle();
+    buys(A, 0, &metal_unit, 40, 2000);
+    tick_login(); // it would work
+    market_tick(); // she pays
+    tick_login(); // and is saved without the gold
+    stolen(&work.chars[0].area); // the next one will be refused
+    market_tick();
+    needs(units(A) == 40, "she has it in the game");
+    step();
+    settled();
+    needs(!A, "she is sent out");
+    step();
+    tick_login();
+    needs(work.pickup[1].amount == 40 || work.pickup[0].amount == 40, "but not in the database");
+    work.chars[0].area = work.chars[0].mirror = 0;
+    work.depot[0].area = work.depot[0].mirror = work.depot[0].cID = -1;
+    to_disk();
+    comes_back();
+    needs(!units(A) && ch[A].gold == gold - 2000, "she paid");
+    needs(!work.pickup[0].claim && !work.pickup[1].claim, "and it waits for her");
+    step();
+    leaves(&A);
+    step();
+}
+
+// Gold of one offer in two rows: some of it was on its way to her while more was sold. From then on every sale
+// may go to one of them only. how: why the first row comes back
+enum { SHE_LEFT,
+       PURSE_FULL,
+       SHE_IS_DEAD };
+static int hers;
+static void two_rows_start(void) {
+    market_start();
+    hers = silver(A, 300);
+}
+static void purse_start(void) {
+    two_rows_start();
+    ch[A].gold = MARKET_MAX_PURSE - 1000; // so only a part of it fits
+}
+static void two_rows(int how) {
+    int sum, n;
+
+    offers(A, hers, 200, 100);
+    settle();
+    buys(B, 0, &metal_unit, 40, 4000);
+    settle();
+    needs(work.pickup[0].gold == 3800, "her gold waits");
+    buys(B, 0, &metal_unit, 10, 1000); // he may pay, and she picks up
+    tick_login();
+    wants(A, MARKET_CL_TAKE, 0);
+    market_tick();
+    tick_login(); // first hers, then his
+    needs(work.pickup[0].claim && work.pickup[1].gold == 950, "and more, while that was on its way to her");
+
+    if (how == SHE_LEFT) {
+        leaves(&A);
+        market_tick();
+        step();
+        tick_login();
+        comes_back();
+        step();
+        market_open(A, npc);
+    } else {
+        if (how == SHE_IS_DEAD) ch[A].flags |= CF_DEAD;
+        market_tick();
+        ch[A].flags &= ~CF_DEAD;
+        step();
+    }
+    settle();
+    for (n = sum = 0; n < OFFERS; n++)
+        if (work.pickup[n].ID && work.pickup[n].source == 1) sum += work.pickup[n].gold;
+    needs(sum == (how == PURSE_FULL ? 3750 : 4750), "two rows wait");
+    buys(B, 0, &metal_unit, 50, 5000);
+    settle();
+    for (n = 0; n < OFFERS; n++)
+        if (work.pickup[n].ID && work.pickup[n].source == 1) sum -= work.pickup[n].gold;
+    needs(sum == -4750, "the third sale is paid once");
+    leaves(&A);
+    step();
+}
+static void market_left_play(void) { two_rows(SHE_LEFT); }
+static void market_purse_play(void) { two_rows(PURSE_FULL); }
+static void market_dead_play(void) { two_rows(SHE_IS_DEAD); }
+static void shop_start(void) {
+    three_players();
+    npc = npc_at(30, 31, 0);
+    create_store(npc, 0);
+    memset(store[ch[npc].store], 0, sizeof(struct store));
+}
+// ----- a save is refused, and who is involved goes back to the last one -----
+
 // Out of her depot, and given to somebody of another account
 static void refused_gift_play(void) {
     needs(stash_of(A) != NULL, "her depot is here");
@@ -1347,90 +1759,6 @@ static void refused_body_play(void) {
     settled();
     needs(!B && !it[body].flags, "he and the body are gone");
 }
-static void refused_trader_play(void) {
-    trader_items();
-    stolen(&work.chars[1].area);
-    hears(npc, A, "accept trade");
-    hears(npc, B, "accept trade");
-    settled();
-    needs(!A && !B, "both are sent out");
-    step();
-    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
-    step();
-}
-// What the trader holds is refused and the other one's things are not
-static void refused_hold_play(void) {
-    hears(npc, A, "trade with Bert");
-    hands_over(B, in2);
-    stolen(&work.chars[0].area);
-    hands_over(A, in1);
-    settled();
-    needs(!A && B, "she is sent out");
-    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
-    needs(it[in2].carried == B, "he gets his back");
-    step();
-}
-
-// A payment token for an item. Bert's stash is somewhere else
-static void token_start(void) {
-    trader_start();
-    work.depot[0].tokens = 3;
-}
-static void token_play(void) {
-    needs(stash_of(A) != NULL, "her account is here");
-    hears(npc, A, "trade with Bert");
-    hears(npc, A, "give token");
-    needs(stash_of(A) && stash_of(A)->tokens == 2, "the trader has it");
-    step();
-    hands_over(B, in2);
-    hears(npc, A, "accept trade");
-    step();
-    hears(npc, B, "accept trade");
-    needs(it[in2].carried == A, "deal");
-    step();
-    leaves(&B);
-    step();
-}
-static void token_here_play(void) {
-    needs(stash_of(B) != NULL, "his account is here");
-    token_play();
-}
-static void token_shutdown_play(void) {
-    needs(stash_of(A) != NULL, "her account is here");
-    hears(npc, A, "trade with Bert");
-    hears(npc, A, "give token");
-    step();
-    shutdown_save();
-    A = B = 0;
-    step();
-}
-// The save that ends it is refused: she gets her token back
-static void token_refused_play(void) {
-    needs(stash_of(A) != NULL, "her account is here");
-    hears(npc, A, "trade with Bert");
-    hears(npc, A, "give token");
-    step();
-    hands_over(B, in2);
-    hears(npc, A, "accept trade");
-    step();
-    stolen(&work.chars[1].area);
-    hears(npc, B, "accept trade");
-    settled();
-    needs(!B, "he is sent out");
-    step();
-}
-// The one in which she gave it as well
-static void token_all_refused_play(void) {
-    needs(stash_of(A) != NULL, "her account is here");
-    hears(npc, A, "trade with Bert");
-    stolen(&work.chars[0].area);
-    hears(npc, A, "give token");
-    save_char(A, 0);
-    settled();
-    needs(!A, "she is sent out");
-    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
-    step();
-}
 // A monster's body, or a chest: not saved, so what she put in there has to go
 static void refused_box_play(void) {
     int box = create_item("plain_gold_ring");
@@ -1447,6 +1775,12 @@ static void refused_box_play(void) {
     settled();
     needs(!A && !con[it[box].content].item[3] && !it[in1].flags, "the box is empty");
     save_char(B, 0);
+}
+static void hand_start(void) {
+    two_players();
+    ch[A].citem = 0;
+    ch[A].item[40] = in1;
+    npc = npc_at(30, 31, 0);
 }
 static void refused_hand_play(void) {
     ch[A].item[40] = 0;
@@ -1530,59 +1864,6 @@ static int in_graves(int ID) {
     for (n = 0; n < GRAVES; n++) cnt += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
     return cnt;
 }
-// What was cleared away waits for the grave keeper, and the trader gets something from Bert meanwhile, as the same deal
-static void cleared(int cn, int in) {
-    int ID = ch[cn].ID;
-
-    remove_item_char(in);
-    exchange_left(cn, in);
-    exchange_grave(ID, &in, 1);
-    free_item(in);
-}
-static void holds_his(void) {
-    hears(npc, B, "trade with Anna");
-    hands_over(B, in2);
-    needs((it[in2].flags & IF_VOID) != 0, "the trader has it");
-}
-static void gets_his_back(void) {
-    hears(npc, B, "stop trade");
-    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
-    needs(it[in2].carried == B, "he gets it back");
-    step();
-}
-static void late_deal_play(void) {
-    full = 5000;
-    cleared(A, in1);
-    settled();
-    holds_his();
-    settled();
-    full = 0;
-    settled();
-    needs(in_graves(5000) == 1 && !in_graves(5001), "the grave keeper has hers only");
-    gets_his_back();
-}
-static void late_release_start(void) {
-    trader_start();
-    C = player_at(29, 30, "Carl");
-}
-// The same after a refusal: what has to be done instead of it waits
-static void late_release_play(void) {
-    hears(npc, A, "trade with Bert");
-    stolen(&work.chars[0].area);
-    full = NOBODYS;
-    hands_over(A, in1);
-    settled();
-    needs(!A, "she is sent out");
-    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
-    hears(npc, B, "trade with Carl");
-    hands_over(B, in2);
-    needs((it[in2].flags & IF_VOID) != 0, "the trader has it");
-    settled();
-    full = 0;
-    settled();
-    needs(!in_graves(5001), "his still lies with the trader");
-    gets_his_back();
-}
 // Her body is gone and its save waits; his lies in the same container then
 static void decays(int ct) {
     int in = con[ct].in;
@@ -1619,6 +1900,45 @@ static void late_body_play(void) {
     decays(ct2);
     settled();
     needs(in_graves(5000) && in_graves(5001), "the grave keeper has both");
+}
+// The same after a refusal: what has to be done instead of it waits
+static void late_release_start(void) {
+    three_players();
+    ch[A].gold = ch[C].gold = 0;
+    store_citem(A);
+    in3 = give(C);
+    store_citem(C);
+}
+static void late_release_play(void) {
+    int cA = A, ct2;
+
+    die_char(A, B, 0);
+    if (!ch[cA].flags || ch[cA].ID != 5000) A = 0;
+    ct = it[in1].contained;
+    needs(ct && (body = con[ct].in), "her things lie in a body");
+    step();
+    settled();
+    stolen(&work.chars[1].area);
+    con[ct].killer = charID(B);
+    ch[B].dir = DX_LEFT;
+    ch[B].con_in = body;
+    for (n_slot = 0; con[ct].item[n_slot] != in1; n_slot++);
+    needs(container(B, n_slot, 1, 0) && ch[B].citem == in1, "Bert takes it");
+    full = NOBODYS;
+    save_char(B, 0);
+    settled();
+    needs(!B && !it[body].flags, "he and the body are gone");
+    die_char(C, 0, 0);
+    C = 0;
+    ct2 = it[in3].contained;
+    needs(ct == ct2, "the same number");
+    settled();
+    full = 0;
+    settled();
+    needs(in_graves(5000) && !in_graves(5002), "hers is with the grave keeper, his lies in his body");
+    decays(ct2);
+    settled();
+    needs(in_graves(5002) > 0, "now his is there too");
 }
 // Anna's deposit waits. Bert is sent out, so the club is corrected: that mustn't be written before hers
 static void late_club_play(void) {
@@ -1665,6 +1985,86 @@ static void give_up_play(void) {
     needs(!work.chars[0].area && !work.chars[1].area, "and can log in");
     step();
 }
+// The market's steps wait with the save they are in, and are given up with it
+static void gives_up_all(void) {
+    int n;
+
+    for (n = 1; n < 30; n++) db_late_saves(4, n), tick_login();
+    settled();
+    settle();
+}
+static void market_up_offer_play(void) {
+    full = 5001;
+    offers(B, metal, 100, 50);
+    settle();
+    needs(!work.offer[0].ID && units(B) == 200, "it waits");
+    gives_up_all();
+    full = 0;
+    settled();
+    settle();
+    needs(!B && !work.offer[0].ID && !work.pickup[0].ID && !work.chars[1].area, "he has them all again, and nothing is on offer");
+}
+static void market_up_buy_play(void) {
+    offers(B, metal, 100, 50);
+    settle();
+    full = 5000;
+    buys(A, 0, &metal_unit, 40, 2000);
+    settle();
+    needs(ch[A].gold == 98000 && work.offer[0].amount == 100, "she paid, and it waits");
+    gives_up_all();
+    full = 0;
+    settled();
+    settle();
+    needs(!A && work.offer[0].amount == 100 && !work.pickup[0].ID && !work.chars[0].area, "she never paid");
+}
+// She takes her gold, which waits, and more is sold meanwhile. Given up, or through at last
+static void market_up_start(void) {
+    market_start();
+    metal = silver(A, 100);
+}
+static void takes_late(void) {
+    offers(A, metal, 100, 50);
+    settle();
+    buys(B, 0, &metal_unit, 40, 2000);
+    settle();
+    needs(units(B) == 340, "he has forty");
+    full = 5000;
+    wants(A, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[A].gold == 101900, "she has her gold");
+    buys(C, 0, &metal_unit, 30, 1500);
+    settle();
+    wants(A, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[A].gold == 103325, "and the rest");
+}
+static void market_up_take_play(void) {
+    takes_late();
+    gives_up_all();
+    full = 0;
+    settled();
+    settle();
+    needs(!A && !work.chars[0].area && ((struct character *)work.chars[0].chr.data)->gold == 100000, "she goes back");
+    comes_back();
+    exchange_enter(A);
+    market_open(A, npc);
+    settle();
+    wants(A, MARKET_CL_TAKE, 0);
+    settle();
+    needs(ch[A].gold == 103325, "and can take all of it again");
+    leaves(&A);
+    step();
+}
+static void market_late_take_play(void) {
+    takes_late();
+    leaves(&A);
+    settle();
+    needs(work.chars[0].area, "she can't come back yet");
+    full = 0;
+    settled();
+    settle();
+    needs(!work.chars[0].area && !work.pickup[0].gold && !work.pickup[1].gold && ((struct character *)work.chars[0].chr.data)->gold == 103325, "all of it is written, once");
+}
 // It leaves with a save that waits, and comes back only after it
 static void full_depot_play(void) {
     needs(stash_of(A) != NULL, "her depot is here");
@@ -1680,18 +2080,6 @@ static void full_depot_play(void) {
     settled();
     needs(stash_of(A) && stash_of(A)->tab[0] && stash_of(A)->tab[0]->itm[0].flags, "with what she put in");
     step();
-}
-
-// Bert has the token if and only if Anna has his item, or the grave keeper has it for her
-static int token_right(void) {
-    static unsigned char buf[sizeof(struct item) * (INVENTORYSIZE + 2)];
-    const struct char_row *c = shared->disk.chars;
-    int n, len, hers = 0, his = shared->disk.depot[1].tokens + shared->disk.depot[1].owed;
-
-    len = uncompress_string(buf, (unsigned char *)c->item.data, sizeof(buf));
-    for (n = 0; n < len / (int)sizeof(struct item); n++) hers += !strcmp(((struct item *)buf)[n].description, "tag 1");
-    for (n = 0; n < GRAVES; n++) hers += shared->disk.grave[n].ID && shared->disk.grave[n].cID == c->ID && !strcmp(shared->disk.grave[n].item.description, "tag 1") && !shared->disk.grave[n].area;
-    return hers == his;
 }
 
 // A server that shuts down while a stash is on its way to it
@@ -1720,10 +2108,9 @@ static void clicks(int cn, const char *format, ...) { // b, h or i for each numb
     va_end(args);
     trade_receive(ch[cn].player, buf, len);
 }
-static void window_start(void) {
+static void window_clients(void) {
     int n, cn;
 
-    two_players();
     if (ch[A].citem) store_citem(A);
     for (n = 0; n < 2; n++) {
         cn = n ? B : A;
@@ -1734,6 +2121,10 @@ static void window_start(void) {
         ch[cn].player = n + 1;
         clicks(cn, "bb", 0, 1);
     }
+}
+static void window_start(void) {
+    two_players();
+    window_clients();
 }
 static int slot_of(int cn, int in) {
     int n;
@@ -1779,6 +2170,52 @@ static void window_gone_play(void) {
     needs(!trade_open(A) && !trade_locked(A, in1) && it[in1].carried == A, "she still has everything");
     step();
     leaves(&A);
+    step();
+}
+
+// What lies in the trade window isn't sold, filled up or paid with at the market
+static int pile;
+static void market_trade_start(void) {
+    market_start();
+    window_clients();
+    pile = silver(B, 50);
+}
+static void market_trade_play(void) {
+    int gold;
+
+    clicks(A, "bh", 1, B);
+    clicks(B, "bib", 2, ch[A].ID, 1);
+    needs(trade_open(A) && trade_open(B), "the window is open");
+    clicks(B, "bibb", 3, 1, slot_of(B, metal), 1);
+    clicks(A, "bii", 4, 1, 30000);
+    needs(trade_locked(B, metal) && trade_gold_offered(A) == 30000, "both offer something");
+
+    offers(B, metal, 10, 1500);
+    settle();
+    needs(units(B) == 350 && !work.offer[0].amount, "not what he offers her");
+    offers(B, pile, 51, 1500);
+    settle();
+    needs(units(B) == 350 && !work.offer[0].amount, "nor together with the rest");
+    offers(B, pile, 50, 1500);
+    settle();
+    needs(units(B) == 300 && work.offer[0].amount == 50, "only the rest");
+
+    gold = ch[A].gold;
+    buys(A, 0, &metal_unit, 50, 75000);
+    settle();
+    needs(!units(A) && ch[A].gold == gold, "she can't spend what she offers him");
+    buys(A, 0, &metal_unit, 40, 60000);
+    settle();
+    needs(units(A) == 40 && ch[A].gold == gold - 60000, "but the rest");
+
+    wants(B, MARKET_CL_BACK, work.offer[0].ID);
+    settle();
+    wants(B, MARKET_CL_TAKE, 0);
+    settle();
+    needs(units(B) == 310 && market_units(it + metal) == 300 && trade_locked(B, metal), "what comes back doesn't go into the pile on offer");
+    leaves(&A);
+    step();
+    leaves(&B);
     step();
 }
 
@@ -1946,7 +2383,6 @@ static void cleared_play(void) {
 
 #define MAY_VANISH 1 // the first item: lies on the ground, or was sold
 #define NO_GOLD 2 // gold is made and destroyed
-#define TOKEN_FOR_ITEM 4 // one of them has the token, or the other one the item, never both or nothing
 
 static struct scenario {
     const char *name;
@@ -1973,24 +2409,20 @@ static struct scenario {
     {"refused, clan bank", clan_start, refused_clan_play, 0},
     {"refused, club bank", club_start, refused_club_play, 0},
     {"refused, out of a body", death_start, refused_body_play, 0},
-    {"refused, trader", trader_start, refused_trader_play, 0},
-    {"refused, what he holds", trader_start, refused_hold_play, 0},
-    {"payment token, his is away", token_start, token_play, TOKEN_FOR_ITEM},
-    {"payment token, both are here", token_start, token_here_play, TOKEN_FOR_ITEM},
-    {"payment token, shutdown", token_start, token_shutdown_play, 0},
-    {"payment token, refused", token_start, token_refused_play, 0},
-    {"payment token, all refused", token_start, token_all_refused_play, 0},
     {"refused, in a box", two_players, refused_box_play, 0},
-    {"refused, in an NPC's hand", trader_start, refused_hand_play, 0},
+    {"refused, in an NPC's hand", hand_start, refused_hand_play, 0},
     {"disk full", three_players, full_play, 0},
     {"one that can't be saved", three_players, full_one_play, 0},
     {"refused behind one that waits", three_players, full_refused_play, 0},
     {"disk full, depot wanted", two_players, full_depot_play, 0},
-    {"waits, and the next deal", trader_start, late_deal_play, 0},
     {"waits after a refusal", late_release_start, late_release_play, 0},
     {"waits, and the next body", late_body_start, late_body_play, 0},
     {"waits, and the club", club_start, late_club_play, 0},
     {"waits, and is given up", three_players, give_up_play, 0},
+    {"market, an offer given up", market_start, market_up_offer_play, 0},
+    {"market, a purchase given up", market_start, market_up_buy_play, 0},
+    {"market, a pickup given up", market_up_start, market_up_take_play, 0},
+    {"market, a pickup waits", market_up_start, market_late_take_play, 0},
 
     {"shutdown, depot on its way", two_players, shutdown_coming_play, 0},
     {"short depot of 3.5", short_start, short_play, 0},
@@ -1998,11 +2430,20 @@ static struct scenario {
     {"death and looting", death_start, loot_play, 0},
     {"a body decays", decay_start, decay_play, 0},
     {"left where all is cleared", two_players, cleared_play, MAY_VANISH},
-    {"trader, deal", trader_start, trader_play, 0},
-    {"trader, stopped", trader_start, trader_stop_play, 0},
-    {"trader, one side left", trader_start, trader_gone_play, 0},
+    {"market, offered", market_start, market_offer_play, 0},
+    {"market, bought and paid out", market_start, market_buy_play, 0},
+    {"market, the last one for two", market_start, market_last_play, 0},
+    {"market, taken back", market_start, market_back_play, 0},
+    {"market, no place for more", market_start, market_full_play, 0},
+    {"market, save refused", market_start, market_refused_play, 0},
+    {"market, her saves wait", market_start, market_late_play, 0},
+    {"market, back from before", market_start, market_again_play, 0},
+    {"market, sold while she left", two_rows_start, market_left_play, 0},
+    {"market, a full purse", purse_start, market_purse_play, 0},
+    {"market, sold to a dead one", two_rows_start, market_dead_play, 0},
     {"trade window", window_start, window_play, 0},
     {"trade window, one side left", window_start, window_gone_play, 0},
+    {"market, while they trade", market_trade_start, market_trade_play, 0},
     {"trade window, and the depot", window_depot_start, window_depot_play, 0},
     {"shop", shop_start, shop_play, MAY_VANISH | NO_GOLD},
     {"given to the clan armory", armory_start, armory_play, 0},
@@ -2065,16 +2506,12 @@ static int right(struct scenario *s, const struct total *was, char *why, int siz
         snprintf(why, size, "item %d is there %d times", n, is.item[n]);
         return 0;
     }
+    if (is.silver != was->silver) {
+        snprintf(why, size, "%d units of silver became %d", was->silver, is.silver);
+        return 0;
+    }
     if (is.gold != was->gold && !(s->flags & NO_GOLD)) {
-        snprintf(why, size, "%d coins became %d", was->gold, is.gold);
-        return 0;
-    }
-    if (is.tokens != was->tokens) {
-        snprintf(why, size, "%d tokens became %d", was->tokens, is.tokens);
-        return 0;
-    }
-    if ((s->flags & TOKEN_FOR_ITEM) && !token_right()) {
-        snprintf(why, size, "one side has both, or nobody");
+        snprintf(why, size, "%lld coins became %lld", was->gold, is.gold);
         return 0;
     }
     return 1;

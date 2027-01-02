@@ -1005,7 +1005,7 @@ static int useful(int cn, int npc) {
     case CDR_GATE_WELCOME:
     case CDR_PROFESSOR:
     case CDR_BANK:
-    case CDR_TRADER:
+    case CDR_MARKET:
     case CDR_ARENAMANAGER:
     case CDR_CLUBMASTER:
     case CDR_CLANMASTER:

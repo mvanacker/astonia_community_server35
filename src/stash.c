@@ -224,7 +224,7 @@ static int load_stash(void *arg) {
     if (!(job->st = st = xcalloc(sizeof(*st), IM_DATABASE))) return TRX_FAILED;
     st->sID = job->sID;
 
-    snprintf(query, sizeof(query), "select data,area,mirror,cID,version,gold,tokens,graves,bought,owed from depot where ID=%d for update", job->sID);
+    snprintf(query, sizeof(query), "select data,area,mirror,cID,version,gold,graves,bought from depot where ID=%d for update", job->sID);
     if ((ret = ask_rows(&res, query)) != TRX_OK) return ret;
     if (!(row = mysql_fetch_row(res))) {
         mysql_free_result_cnt(res);
@@ -239,10 +239,9 @@ static int load_stash(void *arg) {
     mirror = atoi(row[2]);
     version = atoi(row[4]);
     st->gold = atoi(row[5]);
-    st->tokens = atoi(row[6]) + atoi(row[9]);
-    st->head = version < STASH_VERSION || atoi(row[9]);
-    st->graves = atoi(row[7]);
-    st->bought = atoi(row[8]);
+    st->head = version < STASH_VERSION;
+    st->graves = atoi(row[6]);
+    st->bought = atoi(row[7]);
     if (area > 0 && (area != areaID || mirror != areaM || db_late_stash(job->sID))) ret = LOAD_BUSY; // or its last save from here still waits
     else if (version > STASH_VERSION) {
         elog("stash %d has version %d, this server knows %d", job->sID, version, STASH_VERSION);
@@ -251,7 +250,7 @@ static int load_stash(void *arg) {
     mysql_free_result_cnt(res);
 
     if (ret == TRX_OK) {
-        snprintf(query, sizeof(query), "update depot set area=%d,mirror=%d,cID=0,owed=0 where ID=%d", areaID, areaM, job->sID);
+        snprintf(query, sizeof(query), "update depot set area=%d,mirror=%d,cID=0 where ID=%d", areaID, areaM, job->sID);
         ret = trx_query(query);
     }
     if (ret == TRX_OK) ret = read_tabs(st);
@@ -763,17 +762,6 @@ int stash_pay(int cn, struct stash *st, int amount) {
     dlog(cn, 0, "paid %.2fG from the bank, balance left %.2fG (sID=%d).", amount / 100.0, st->gold / 100.0, st->sID);
     tel_gold(cn, "pay", amount, st);
     return 1;
-}
-
-void stash_give_tokens(int sID, int cnt, int deal) {
-    int n = find(sID);
-
-    if (n && slot[n].state == HERE) {
-        slot[n].st->tokens += cnt;
-        slot[n].st->head = 1;
-        exchange_tokens(deal, 0, 0);
-        exchange_deal_stash(deal, n);
-    } else exchange_tokens(deal, sID, cnt);
 }
 
 // ----- things -----

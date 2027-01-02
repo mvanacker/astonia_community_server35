@@ -12,7 +12,7 @@ struct depot_ppd {
     unsigned int lastsave; // serial number of last save
     unsigned int loaded; // depot was loaded correctly and can be used
     int gold; // gold in depot (bank account)
-    int payment_tokens; // number of payment tokens the player owns (for use with trader or own account)
+    int payment_tokens; // not used any more: they went with the trader
     int grave_items; // items the grave keeper put here since the last login, for the login message
     int dummy[10]; // free for future extensions
     struct item itm[MAXDEPOT]; // items in depot

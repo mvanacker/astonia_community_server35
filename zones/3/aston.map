@@ -184878,7 +184878,7 @@ flag=MF_NEUTRAL
 
 field="136,182"
 gsprite=20310
-ch=aston_trader
+ch=market_keeper
 flag=MF_INDOORS
 flag=MF_PEACE
 flag=MF_NEUTRAL
@@ -195348,7 +195348,7 @@ flag=MF_NEUTRAL
 
 field="122,190"
 gsprite=20314
-ch=aston_trader
+ch=market_keeper
 flag=MF_INDOORS
 flag=MF_PEACE
 flag=MF_NEUTRAL
@@ -203034,7 +203034,7 @@ flag=MF_NEUTRAL
 
 field="122,196"
 gsprite=20314
-ch=aston_trader
+ch=market_keeper
 flag=MF_INDOORS
 flag=MF_PEACE
 flag=MF_NEUTRAL

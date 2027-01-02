@@ -131,7 +131,6 @@ static void old_depot(void) {
         old.itm[n] = thing("Thing", n + 1);
     }
     old.gold = 123456;
-    old.payment_tokens = 2;
     old.grave_items = 1;
 
     memset(&st, 0, sizeof(st));
@@ -143,7 +142,7 @@ static void old_depot(void) {
     }
     expect("everything lies where it lay", n, MAXDEPOT);
     expect("in the first two tabs", st.changed, 3);
-    expect("gold, tokens and the grave keeper's note", st.gold == 123456 && st.tokens == 2 && st.graves == 1 && st.head, 1);
+    expect("gold and the grave keeper's note", st.gold == 123456 && st.graves == 1 && st.head, 1);
 
     // an older server was started in between and made a new one
     memset(&old, 0, sizeof(old));

@@ -4,7 +4,7 @@
  * Exchanges (Astonia 4), see exchange.h and docs/saves.md.
  *
  * Everything that is saved on its own is a node: characters, the
- * stashes of accounts (stash.c), clans, clubs, players' bodies, and what an NPC holds for a player.
+ * stashes of accounts (stash.c), clans, clubs, players' bodies, and things on their way to the grave keeper.
  * Nodes that shared something since their last save form a ring. Saving one
  * saves the ring and takes it apart. Runs in the game thread only.
  *
@@ -61,13 +61,10 @@ struct node {
     int after; // clans and clubs: the save before they started anew, plus 1. 0: none
 };
 
-struct deal {
+struct deal { // things on their way to the grave keeper
     int cID;
     int cnt;
     int item[DEALSIZE];
-    int sID, tokens; // payment tokens that account gets with the end of the deal
-    int held; // the database knows of tokens
-    int lost; // taken back, exchange_deal_lost() tells whoever held it
 };
 
 static struct node *node;
@@ -254,16 +251,8 @@ static void save_things(int a) {
         struct deal *d = deal + a - NODE_DEAL;
 
         cID = d->cID;
-        if (!node[a].stored && !d->held) node[a].keep = batch_number();
+        if (!node[a].stored) node[a].keep = batch_number();
         for (n = 0; n < d->cnt; n++) item[cnt++] = d->item[n];
-        if (d->held || d->tokens) batch_bury_held(node[a].keep);
-        if (!node[a].bury) {
-            if (d->held || d->tokens) batch_held(node[a].keep, d->sID, d->tokens);
-            d->held |= d->tokens;
-        } else {
-            if (d->tokens) batch_tokens(d->sID, d->tokens);
-            if (d->held) batch_held_done(node[a].keep);
-        }
     } else {
         int ct = a - NODE_BODY;
 
@@ -291,8 +280,8 @@ static void save_node(int a, int area) {
     else stash_save(a - NODE_STASH);
 }
 
-// Everybody in the ring of a. area is for a itself.
-static int save_ring(int a, int area, const char *gift) {
+// Everybody in the ring of a. area and the steps (market.c) are for a itself.
+static int save_ring(int a, int area, const char *gift, const char *const *step, int steps) {
     int n, next, k, nothing;
 
     if (!ready()) return 0;
@@ -301,6 +290,7 @@ static int save_ring(int a, int area, const char *gift) {
 
     batch_begin();
     if (gift) batch_gift(gift);
+    for (n = 0; n < steps; n++) batch_market(step[n]);
     n = a;
     do {
         save_node(n, n == a ? area : 0);
@@ -328,7 +318,7 @@ static int save_ring(int a, int area, const char *gift) {
 
 int exchange_save(int cn, int area) {
     if (cn < 1 || cn >= MAXCHARS) return 0;
-    return save_ring(cn, area, NULL);
+    return save_ring(cn, area, NULL, NULL, 0);
 }
 
 void exchange_enter(int cn) {
@@ -362,18 +352,20 @@ int exchange_saved(int cn, int *group) {
     return first;
 }
 
-int exchange_save_gift(int cn, const char *gift) { return save_ring(cn, 0, gift); }
+int exchange_save_gift(int cn, const char *gift) { return save_ring(cn, 0, gift, NULL, 0); }
+
+int exchange_save_market(int cn, const char *const *step, int steps) { return save_ring(cn, 0, NULL, step, steps); }
 
 void exchange_save_clan(int cnr) {
-    if (cnr > 0 && cnr < MAXCLAN) save_ring(NODE_CLAN + cnr, 0, NULL);
+    if (cnr > 0 && cnr < MAXCLAN) save_ring(NODE_CLAN + cnr, 0, NULL, NULL, 0);
 }
 
 void exchange_save_club(int cnr) {
-    if (cnr > 0 && cnr < MAXCLUB) save_ring(NODE_CLUB + cnr, 0, NULL);
+    if (cnr > 0 && cnr < MAXCLUB) save_ring(NODE_CLUB + cnr, 0, NULL, NULL, 0);
 }
 
 void exchange_save_stash(int nr) {
-    if (nr > 0 && nr < MAXSTASH) save_ring(NODE_STASH + nr, 0, NULL);
+    if (nr > 0 && nr < MAXSTASH) save_ring(NODE_STASH + nr, 0, NULL, NULL, 0);
 }
 
 // ----- bodies and deals -----
@@ -386,69 +378,8 @@ void exchange_bury(int ct) {
     if (!node[a].stored && !container_itemcnt(con[ct].in)) leave_ring(a);
     else {
         node[a].bury = 1;
-        save_ring(a, 0, NULL);
+        save_ring(a, 0, NULL, NULL, 0);
     }
-}
-
-int exchange_hold(int nr, int cn, const int *item, int cnt, int tokens) {
-    struct deal *d;
-
-    if (!is_player(cn) || cnt > DEALSIZE || !ready()) return 0;
-    if (!nr) {
-        for (nr = 1; nr < MAXDEAL && deal[nr].cID; nr++);
-        if (nr == MAXDEAL) return 0;
-        deal[nr].cID = ch[cn].ID;
-    }
-    d = deal + nr;
-    if (d->lost) return nr;
-    d->cnt = cnt;
-    memcpy(d->item, item, sizeof(int) * cnt);
-    d->sID = ch[cn].sID;
-    d->tokens = tokens;
-    join(cn, NODE_DEAL + nr);
-    save_ring(cn, 0, NULL); // at once: he may have been saved without the item already
-    return nr;
-}
-
-void exchange_take(int nr, int cn, const int *item, int cnt) {
-    if (nr < 1 || nr >= MAXDEAL || !deal[nr].cID || deal[nr].lost || cnt > DEALSIZE || !ready()) return;
-    deal[nr].cnt = cnt;
-    memmove(deal[nr].item, item, sizeof(int) * cnt);
-    if (is_player(cn)) join(cn, NODE_DEAL + nr);
-}
-
-void exchange_tokens(int nr, int sID, int tokens) {
-    if (nr < 1 || nr >= MAXDEAL || !deal[nr].cID) return;
-    deal[nr].sID = sID;
-    deal[nr].tokens = tokens;
-}
-
-void exchange_deal_stash(int nr, int stash) {
-    if (nr > 0 && nr < MAXDEAL && deal[nr].cID && stash > 0 && stash < MAXSTASH) join(NODE_DEAL + nr, NODE_STASH + stash);
-}
-
-int exchange_deal_lost(int nr) {
-    if (nr < 1 || nr >= MAXDEAL || !deal[nr].lost) return 0;
-    memset(deal + nr, 0, sizeof(struct deal));
-    return 1;
-}
-
-static int end_deal(int nr, int cID) {
-    if (nr < 1 || nr >= MAXDEAL || !deal[nr].cID || deal[nr].lost) return 0;
-    if (cID) deal[nr].cID = cID;
-    return node[NODE_DEAL + nr].bury = 1;
-}
-
-void exchange_end(int nr1, int cID1, int nr2, int cID2) {
-    if (!ready()) return;
-    if (!end_deal(nr1, cID1)) nr1 = 0;
-    if (!end_deal(nr2, cID2)) nr2 = 0;
-    if (nr1 && nr2) join(NODE_DEAL + nr1, NODE_DEAL + nr2);
-    if (!nr1) nr1 = nr2;
-    if (!nr1) return;
-    save_ring(NODE_DEAL + nr1, 0, NULL);
-    memset(deal + nr1, 0, sizeof(struct deal));
-    memset(deal + nr2, 0, sizeof(struct deal));
 }
 
 void exchange_grave(int cID, const int *item, int cnt) {
@@ -472,7 +403,9 @@ void exchange_grave(int cID, const int *item, int cnt) {
             if (node[tag.node].save == tag.save) join(NODE_DEAL + nr, tag.node);
             else needs(NODE_DEAL + nr, tag);
         }
-        exchange_end(nr, 0, 0, 0);
+        node[NODE_DEAL + nr].bury = 1;
+        save_ring(NODE_DEAL + nr, 0, NULL, NULL, 0);
+        memset(deal + nr, 0, sizeof(struct deal));
     }
 }
 
@@ -560,8 +493,7 @@ static void take_back_things(int a) {
 
         if (!d->cID) return;
         for (n = 0; n < d->cnt; n++) destroy_item(d->item[n]);
-        d->cnt = d->tokens = 0;
-        d->lost = 1;
+        memset(d, 0, sizeof(*d));
         return;
     }
     ct = a - NODE_BODY;
@@ -596,7 +528,7 @@ static void correct_treasuries(void) {
         move[n].tag.node = 0;
     }
     for (n = 1; n < MAXCLUB; n++) // not before all of it is right
-        if (wrong[n]) save_ring(NODE_CLUB + n, 0, NULL);
+        if (wrong[n]) save_ring(NODE_CLUB + n, 0, NULL, NULL, 0);
 }
 
 // Nobody has it any more
@@ -701,5 +633,4 @@ void exchange_shutdown(void) {
     int n;
 
     for (n = 1; n < MAXCONTAINER; n++) exchange_bury(n);
-    for (n = 1; n < MAXDEAL; n++) exchange_end(n, 0, 0, 0);
 }

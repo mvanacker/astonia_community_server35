@@ -18,7 +18,7 @@ struct econ_sum {
 
 static struct econ_sum sum[ECON_SOURCES][ECON_BANDS];
 
-static const char *const source_name[] = {"loot", "chest", "quest", "heads", "shop", "mission", "shrine", "junk", "fee", "clan", "decay", "god"};
+static const char *const source_name[] = {"loot", "chest", "quest", "heads", "shop", "mission", "shrine", "junk", "fee", "clan", "decay", "market", "god"};
 _Static_assert(ARRAYSIZE(source_name) == ECON_SOURCES, "every source needs a name");
 
 void econ_gold(int cn, enum econ_source src, int amount) {

@@ -546,7 +546,7 @@ static void ask(int cn, int co) {
     }
     if (!player[ch[co].player]->knows_trade) {
         a->asked = ticker;
-        log_char(cn, LOG_SYSTEM, 0, "%s's client has no trade window, so you can't trade this way. Give things by hand, or use the trader.", ch[co].name);
+        log_char(cn, LOG_SYSTEM, 0, "%s's client has no trade window, so you can't trade this way. Give things by hand.", ch[co].name);
         log_char(co, LOG_SYSTEM, 0, "%s wants to trade with you, but your client has no trade window.", ch[cn].name);
         return;
     }
@@ -775,6 +775,13 @@ int trade_locked(int cn, int in) {
     int side;
 
     return in && (ch[cn].flags & CF_PLAYER) && (d = deal_of(cn, &side)) && trade_find(&d->t, side, in) >= 0;
+}
+
+unsigned int trade_gold_offered(int cn) {
+    struct deal *d;
+    int side;
+
+    return (ch[cn].flags & CF_PLAYER) && (d = deal_of(cn, &side)) ? d->t.side[side].gold : 0;
 }
 
 int trade_refuses(int cn, int in) {

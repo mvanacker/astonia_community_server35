@@ -56,6 +56,25 @@ def raised(times=3):
     return g.values.get(V_ATTACK)
 
 
+def market(kind, what, form="", *values):
+    """The keeper's answer of this kind (docs/marketplace.md)"""
+    g.pump(0.4)
+    n = len(g.market_answers(kind))
+    g.market(what, form, *values)
+    g.wait_for(lambda: len(g.market_answers(kind)) > n, 8)
+    return (g.market_answers(kind)[n:] or [{}])[-1]
+
+
+def at_market():
+    g.say("/goto 140 118 1")
+    g.wait_for(lambda: g.login_done and abs(g.x - 140) + abs(g.y - 118) <= 4, 30)
+    g.market(0, "B", 1)
+    g.pump(0.5)
+    g.say("market")
+    g.wait_for(lambda: g.market_answers(0), 8)
+    return check(len(g.market_answers(0)) > 0, "at a market keeper")
+
+
 limits = [struct.unpack_from("<HH", p) for sub, p in g.ext if sub == ac.EXT_SV_LIMITS]
 if PART == "before":
     g.say("/setlevel 90")
@@ -66,6 +85,11 @@ if PART == "before":
     check([pack("alc_stone1"), pack("alc_stone3"), pack("orb1000"), pack("plain_gold_ring", "/itemmod 0 Attack 20")] == [60, 61, 62, 63], "two stones, an orb and a ring at +20 in the backpack (%r)" % sorted(g.items))
     said = ask(lambda: g.look_inv(61))
     check("Complexity" in said, "off: a stone has a complexity (%r)" % said)
+    slot = pack("alc_stone1")
+    if at_market():
+        quote = market(3, 3, "B", slot)
+        sold = market(5, 6, "BIII", slot, quote.get("mark", 0), 1, 5000000)
+        check(sold.get("code") == 4, "off: a stone is offered at the market (%r, %r)" % (quote, sold))
 elif PART == "on":
     check(limits[-1:] == [(120, 0)], "on: the client is told 120 and no end (%r)" % limits)
     said = ask(lambda: g.say("/nolimit off"))
@@ -79,6 +103,14 @@ elif PART == "on":
     g.pump(1.0)
     limits = [struct.unpack_from("<HH", p) for sub, p in g.ext if sub == ac.EXT_SV_LIMITS]
     check(limits[-1:] == [(0, 0)] and raised(1) == 121, "on: and beyond for who has his limit lifted (%r, %r)" % (limits, g.values.get(V_ATTACK)))
+    if at_market():
+        offers = market(4, 4).get("offers", [])
+        check(len(offers) == 1 and "Strength 100" in str(offers), "on: the stone at the market is a new one (%r)" % offers)
+        before = len([n for n in g.items if n >= 30])
+        for o in offers: market(5, 7, "I", o["id"])
+        taken = market(5, 8, "I", 0)
+        g.pump(1.0)
+        check(taken.get("code") == 6 and len([n for n in g.items if n >= 30]) == before + 1, "on: and comes back from there (%r)" % taken)
     g.say("/limitless Switchtest")
     ask(lambda: g.use_inv(62))
     said = ask(lambda: g.use_inv(62))

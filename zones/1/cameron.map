@@ -106660,7 +106660,7 @@ flag=MF_NEUTRAL
 
 field="142,116"
 gsprite=12027
-ch=trader
+ch=market_keeper
 flag=MF_NEUTRAL
 
 field="143,116"

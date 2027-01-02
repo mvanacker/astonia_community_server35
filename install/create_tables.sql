@@ -345,10 +345,8 @@ CREATE TABLE depot (
   data blob default null,
   version int NOT NULL default 1,
   gold int NOT NULL default 0,
-  tokens int NOT NULL default 0,
   graves int NOT NULL default 0,
   bought int NOT NULL default 0,
-  owed int NOT NULL default 0,
   PRIMARY KEY  (ID)
 ) ENGINE=InnoDB;
 
@@ -362,16 +360,6 @@ CREATE TABLE stash_tab (
   items blob NOT NULL,
   PRIMARY KEY  (ID,tab)
 ) ENGINE=InnoDB;
-
--- payment tokens that the trader holds for somebody (src/exchange.c); area servers also create it at start
-CREATE TABLE held_tokens (
-  area int(11) NOT NULL,
-  mirror int(11) NOT NULL,
-  keep bigint(20) unsigned NOT NULL,
-  sID int(11) NOT NULL,
-  tokens int(11) NOT NULL,
-  PRIMARY KEY (area,mirror,keep)
-);
 
 -- 3.5's depots as they were before they were moved to stash_tab. Nobody reads this
 CREATE TABLE depot_old (
