@@ -34,7 +34,7 @@ Pentagrams in the tests: what a pentagram calls is a roll, and most have a group
 
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
-Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it again at the next login, is refused it in Cameron and with `/pents old`, and in the fire pentagrams wears demons down with weak lightning until Pulse slays them, with both effects shown.
+Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it again at the next login, is refused it in Cameron and with `/pents old`, and in the fire pentagrams wears demons down with weak lightning until Pulse slays them, with both effects shown and their life as his mana. He plays as a player has to: a big demon must be much weaker than a small one before Pulse can finish it, a Pulse too early does nothing and costs all the same, and in a fight mana comes back only from Pulse and potions. Until January 2027 he cast it at every demon below 70%, and when a big one stood at the pentagram he was without mana after 5 casts and stood there until the time was up.
 
 The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages. Then Godtest talks to Sanwyn (three papers, one by one), William and Kalanur, to see the windows work in the other area servers.
 
