@@ -369,7 +369,7 @@ static char *IF_tab[] =
         "IF_NOENHANCE",
         "IF_FORCEUPDATE",
         "IF_BONDACCOUNT",
-        "",
+        "IF_MASTERWORK",
         "IF_GIFT"};
 
 static int lookup_IF(char *name) {

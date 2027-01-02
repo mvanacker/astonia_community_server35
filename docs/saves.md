@@ -49,6 +49,8 @@ A character saved by a newer version cannot log in on an older server, so going 
 
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
+What an account knows of the crafts is in tables of its own, `craft_account` and `craft_recipe` (docs/crafts.md, "Data"). Nobody holds them, only changes are written, in the same transaction as the character who made them.
+
 Every tab of the account's depot has the version it was written with (`save_version` in `stash_tab`, docs/stash.md) and is converted when it is read (`convert_old_item()` in `src/database.c`): a migration that changes items has to be added there too. A tab older than `SAVE_ITEM_VERSION` or newer than this server is not opened. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
 
 Hand to Hand went without a new version as well (docs/no-hand-to-hand.md): `forget_hands()` gives back the experience at every login that finds some, `weaponrule_handless()` turns the gloves into daggers in `update_fix_item()`, and both find nothing the second time.

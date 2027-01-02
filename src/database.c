@@ -47,6 +47,7 @@
 #include "club.h"
 #include "badip.h"
 #include "stash.h"
+#include "craft.h"
 #include "container.h"
 #include "note.h"
 #include "argon.h"
@@ -58,6 +59,9 @@
 #include "telemetry.h"
 #include "starter.h"
 #include "demonkind.h"
+// what an account knows of the crafts: craftstore.c, docs/crafts.md. Saves write here, so InnoDB
+#define CRAFT_ACCOUNT_TABLE "create table if not exists craft_account (ID int not null, mastery int not null default 0, changes int not null default 0, miner int not null default 0, dug int not null default 0, primary key (ID)) engine=InnoDB"
+#define CRAFT_RECIPE_TABLE "create table if not exists craft_recipe (ID int not null, recipe int not null, tier int not null, primary key (ID,recipe)) engine=InnoDB"
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
@@ -102,6 +106,7 @@
 #define DT_SAVE 29 // Astonia 4: a batch, everything in one transaction (exchange.c)
 #define DT_ARMORY 30 // Astonia 4: clan armories (armory.c)
 #define DT_MARKET 31 // Astonia 4: the market (market.c)
+#define DT_CRAFT 33 // Astonia 4: what accounts know of the crafts (craftstore.c)
 #define DT_STASH 32 // Astonia 4: the stashes of accounts (stash.c)
 #define DT_LATE 35 // Astonia 4: saves that wait, for staff (late_command())
 
@@ -387,6 +392,11 @@ int init_database(void) {
     // parties, their members and open invitations (party.c)
     if (mysql_query(&mysql, PARTY_TABLE) || mysql_query(&mysql, PARTY_MEMBER_TABLE) || mysql_query(&mysql, PARTY_INVITE_TABLE)) {
         elog("Could not create the party tables: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    // what accounts know of the crafts (craftstore.c)
+    if (mysql_query(&mysql, CRAFT_ACCOUNT_TABLE) || mysql_query(&mysql, CRAFT_RECIPE_TABLE)) {
+        elog("Could not create the tables of the crafts: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     // items that clans lend to their members (armory.c)
@@ -733,6 +743,7 @@ void batch_char(int cn, int area) {
 
     text_add(&batch, "%c%d", BATCH_CHAR, ch[cn].ID);
     text_end(&batch);
+    craft_save(cn);
 
     if (area) {
         // he can't stay online in an area he left; he comes back as he was last saved
@@ -847,6 +858,7 @@ static void batch_step(char kind, const char *text) {
     batch.len += strlen(text) + 1;
 }
 
+void batch_query(const char *query) { batch_step(BATCH_QUERY, query); } // one more for the transaction that is being put together
 void batch_gift(const char *gift) { batch_step(BATCH_GIFT, gift); }
 void batch_market(const char *step) { batch_step(BATCH_MARKET, step); }
 
@@ -1151,6 +1163,8 @@ static const struct late *builds_on_late(const int *need, int needs, const struc
                 if (l->node[2 * m] == need[2 * n] && l->node[2 * m + 1] == need[2 * n + 1]) return l;
     return NULL;
 }
+
+int db_any_late(void) { return late != NULL; }
 
 int db_late_stash(int sID) {
     const struct late *l;
@@ -1497,6 +1511,10 @@ int db_market(char *opt1, char *opt2) {
 
 int db_stash(char *opt1, char *opt2) {
     return add_query(DT_STASH, opt1, opt2, 0);
+}
+
+int db_craft(char *account) {
+    return add_query(DT_CRAFT, account, "craft", 0);
 }
 
 int change_area(int cn, int area, int x, int y) {
@@ -2042,6 +2060,9 @@ static void db_thread_sub(void) {
             break;
         case DT_PARTY:
             party_db(opt1, opt2);
+            break;
+        case DT_CRAFT:
+            craft_db(opt1);
             break;
         case DT_ARMORY:
             armory_db(opt1, opt2);

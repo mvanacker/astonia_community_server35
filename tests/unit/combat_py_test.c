@@ -24,6 +24,7 @@
 #include "terrain.h"
 #include "do.h"
 #include "regen.h"
+#include "craft.h"
 #include "nolimit.h"
 
 #define ME 1
@@ -509,6 +510,33 @@ static void test_spells(void) {
             printf("pentfire_raw %d %d %d = %d\n", pwr, imm, k, fireball_damage(ME, FOE, pwr));
             dense = 0;
         }
+    }
+
+    for (n = 0; n < 2000; n++) { // the staff bonus: a mage's, with a staff, with crafts on; nobody else's
+        static const struct item none;
+        int tier = rnd(1, 10), level = rnd(1, 130), player = rnd(0, 1), why = rnd(0, 5), same;
+
+        reset();
+        it[ITEMS - 1] = none;
+        it[ITEMS - 1].flags = why == 1 ? IF_DAGGER : IF_STAFF;
+        it[ITEMS - 1].mod_index[1] = -V_STAFF;
+        it[ITEMS - 1].mod_value[1] = tier == 1 ? 1 : tier * 10 - 10;
+        ch[ME].item[WN_RHAND] = why == 2 ? 0 : ITEMS - 1;
+        ch[ME].flags = why == 3 ? CF_USED | CF_PLAYER | CF_MAGE | CF_WARRIOR : why == 4 ? CF_USED | CF_MAGE : CF_USED | CF_PLAYER | CF_MAGE;
+        ch[ME].level = level;
+        if (player) ch[FOE].flags |= CF_PLAYER;
+        else ch[FOE].flags &= ~CF_PLAYER;
+        crafts_on = why != 5;
+        ch[FOE].value[0][V_IMMUNITY] = imm = rnd(0, 200);
+        pwr = rnd(1, 250);
+        if (why) {
+            same = fireball_damage(ME, FOE, pwr);
+            crafts_on = 0;
+            if (same != fireball_damage(ME, FOE, pwr)) printf("FAILED staff bonus %d\n", why);
+        } else printf("staff %d %d %d %d %d = %d %d\n", tier, level, player, pwr, imm, fireball_damage(ME, FOE, pwr), strike_damage(ME, FOE, pwr));
+        crafts_on = 0;
+        ch[ME].item[WN_RHAND] = 0;
+        reset();
     }
 
     for (n = 0; n < 1500; n++) { // warcry and freeze as cast: the slow, its time, the damage

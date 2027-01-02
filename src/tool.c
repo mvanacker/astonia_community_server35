@@ -39,6 +39,7 @@
 #include "map.h"
 #include "notify.h"
 #include "nolimit.h"
+#include "craftrule.h"
 #include "tool.h"
 #include "trade.h"
 #include "weaponrule.h"
@@ -51,6 +52,7 @@
 #include "poison.h"
 #include "statistics.h"
 #include "area.h"
+#include "balance.h"
 #include "stash.h"
 #include "lab.h"
 #include "database.h"
@@ -770,6 +772,7 @@ int strength_text(char *to, int size, const struct item *in) {
 int look_item(int cn, struct item *in, int slot) {
     int n, v, m = 0, r = 0, s, ve, cnt = 0;
     double effectivity;
+    char made[80];
     char strength[40];
 
     if (!in->name[0]) return 1; // no name means we dont display anything
@@ -779,6 +782,7 @@ int look_item(int cn, struct item *in, int slot) {
 
     log_char(cn, LOG_SYSTEM, 0, "\260c5%s:", in->name);
     if (in->description[0]) log_char(cn, LOG_SYSTEM, 0, "%s", in->description);
+    if (craft_signature(in, made, sizeof(made))) log_char(cn, LOG_SYSTEM, 0, "%s It wears half as fast.", made);
     if (in->ID == IID_HARDKILL) log_char(cn, LOG_SYSTEM, 0, "This is a level %d holy weapon.", in->drdata[37]);
 
     if (in->complexity > 0) effectivity = (double)in->quality / item_full(in);
@@ -1773,7 +1777,7 @@ int pulse_target(int cn, int co) {
 
 // What a Pulse of this strength (pulse_strength) takes from co
 int pulse_damage(int cn, int co, int strength) {
-    return pulse_power(ch[cn].value[0][V_PULSE], strength, ch[co].value[0][V_IMMUNITY]);
+    return staff_damage(cn, co, pulse_power(ch[cn].value[0][V_PULSE], strength, ch[co].value[0][V_IMMUNITY]));
 }
 
 // Strength of a Pulse cn would cast now, 0: none

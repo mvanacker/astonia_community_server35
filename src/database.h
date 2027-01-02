@@ -17,6 +17,7 @@ void batch_bury(unsigned long long keep, int refused); // refused: only if this 
 void batch_node(int node, int save); // what this save is called, see exchange.c,
 void batch_needs(int node, int save); // and one it builds on: refused with it
 int batch_empty(void);
+void batch_query(const char *query); // one more for the same transaction
 void batch_gift(const char *gift);
 void batch_market(const char *step);
 int batch_end(void);
@@ -38,6 +39,7 @@ void convert_old_item(struct item *in, int version); // from a table that isn't 
 void batch_release_char(int cn);
 void batch_release_stash(int sID);
 void batch_release_things(unsigned long long keep);
+int db_any_late(void); // database thread: does any save still wait?
 int db_late_stash(int sID); // database thread: does a save with this stash still wait?
 void exit_database(void);
 void sweep_database(void);
@@ -48,6 +50,7 @@ int db_preconnect(char *opt1, char *opt2); // queue a pass write or check for th
 void db_check_password(char *name, char *password, unsigned int ip); // database thread: a password checked before its login, which then is quick
 int db_party(char *opt1, char *opt2); // queue party work for the database thread (party.c)
 int db_armory(char *opt1, char *opt2); // for armory.c
+int db_craft(char *account); // for craftstore.c
 int db_market(char *opt1, char *opt2); // for market.c
 int db_stash(char *opt1, char *opt2); // for stash.c
 void late_command(int cn, int giveup); // shows staff which saves wait, or gives up that one

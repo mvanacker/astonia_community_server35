@@ -7,6 +7,7 @@
 
 #include "server.h"
 #include "drvlib.h"
+#include "item_id.h"
 #include "usehint.h"
 
 static int failures = 0, checks = 0;
@@ -63,6 +64,11 @@ int main(void) {
     expect("essences", count(IDR_ESSENCE, 0, 2), USE_SPLIT);
     expect("one essence", count(IDR_ESSENCE, 0, 1), USE_ONTO);
     expect("salt", count(IDR_NOMADSTACK, 0, 70000), USE_SPLIT);
+    expect("hides", count(IDR_CRAFT, 0, 25), USE_SPLIT);
+    expect("one hide", count(IDR_CRAFT, 0, 1), USE_ONTO);
+    in = thing(IDR_CRAFT, IF_USE);
+    in.ID = IID_CRAFT_BOOK, in.drdata[0] = 5;
+    expect("a recipe book is read", use_hint(&in, 1), USE_PLAIN);
     expect("a chip", count(IDR_DEMONCHIP, 0, 1), USE_ONTO);
 
     in = thing(IDR_FLASK, IF_USE);

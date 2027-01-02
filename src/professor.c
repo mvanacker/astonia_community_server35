@@ -15,6 +15,7 @@
 #include "talk.h"
 #include "drvlib.h"
 #include "prof.h"
+#include "craft.h"
 #include "create.h"
 #include "econ.h"
 
@@ -233,6 +234,7 @@ void professor_driver(int cn, int ret, int lastact) {
     struct professor_driver_data *dat;
     int co, in;
     struct msg *msg, *next;
+    char reply[900];
 
     dat = set_data(cn, DRD_PROFDRIVER, sizeof(struct professor_driver_data));
     if (!dat) return; // oops...
@@ -258,7 +260,7 @@ void professor_driver(int cn, int ret, int lastact) {
             }
 
             // dont offer to teach anyone not having the profession skill
-            if (!ch[co].value[1][V_PROFESSION]) {
+            if (!ch[co].value[1][V_PROFESSION] && !(crafts_on && dat->nr <= P_ENHANCER)) {
                 remove_message(cn, msg);
                 continue;
             }
@@ -282,6 +284,11 @@ void professor_driver(int cn, int ret, int lastact) {
         // talk back
         if (msg->type == NT_TEXT) {
             co = msg->dat3;
+            if (crafts_on && dat->nr <= P_ENHANCER) { // no points any more, he sells recipes
+                if ((msg->dat1 == LOG_TALK || msg->dat1 == LOG_SHOUT) && co != cn && (ch[co].flags & CF_PLAYER) && char_dist(cn, co) <= 12 && char_see_char(cn, co) && craft_teacher(co, dat->nr, (char *)msg->dat2, reply, sizeof(reply))) say(cn, "%s", reply);
+                remove_message(cn, msg);
+                continue;
+            }
             ret = analyse_text_driver(cn, msg->dat1, (char *)msg->dat2, co);
             switch (ret) {
             case 2:

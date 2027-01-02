@@ -56,6 +56,7 @@
 #include "econ.h"
 #include "exchange.h"
 #include "hardcore.h"
+#include "craft.h"
 #include "nolimit.h"
 
 unsigned long long rdtsc(void);
@@ -239,6 +240,7 @@ int main(int argc, char *args[]) {
     hell_open = config_data.hell_pents != 0;
     quiet_allowed = config_data.test_server != 0;
     hardcore_on = config_data.hardcore != 0;
+    crafts_on = config_data.crafts != 0;
     nolimit_on = config_data.no_skill_limit != 0;
 
     // set character number limit depending on area

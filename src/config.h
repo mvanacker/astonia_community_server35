@@ -14,6 +14,7 @@ struct config_data {
     int hell_pents; // 1: the door in Brannington leads to Hell (area 27), 0: it is shut (docs/hell.md)
     int mirror_cap; // players per area mirror before the next mirror takes new arrivals
     int class_picks; // 1: characters pick their defining skills (classpick.h), 0: the classes of 3.5
+    int crafts; // 1: the crafts belong to everybody (craftrule.h), 0: 3.5's professions
     int no_skill_limit; // 1: raised skills and items have no limit (nolimit.h), 0: 100 and +20
     int test_server; // 1: gods have the command /quiet (quiet.h). Never where people play
     int hardcore; // 1: new characters may become hardcore (hardcore.h), 0: nobody is

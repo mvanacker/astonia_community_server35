@@ -57,6 +57,7 @@
 #include "econ.h"
 #include "missionlord.h"
 #include "hardcore.h"
+#include "craft.h"
 #include "hints.h"
 #include "options.h"
 #include "starter.h"
@@ -962,6 +963,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/clearaliases - deletes ALL aliases");
     log_char(cn, LOG_SYSTEM, 0, "/clearignore - deletes ALL entries from ignore list");
     log_char(cn, LOG_SYSTEM, 0, "/complain <player> [reason] - complain about abuse by another player");
+    if (crafts_on) log_char(cn, LOG_SYSTEM, 0, "/craft - recipes, materials and mastery: make potions and gear");
     log_char(cn, LOG_SYSTEM, 0, "/depotsort [tab] - sort the contents of your depot, or of one tab");
     log_char(cn, LOG_SYSTEM, 0, "/description - changes your description");
     log_char(cn, LOG_SYSTEM, 0, "/emote <text> - express yourself (also /me, /wave, /bow, /eg)");
@@ -2394,6 +2396,13 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         gearsmith_command(cn, ptr + len);
         return 1;
     }
+
+    if ((len = cmdcmp(ptr, "unbind", 6)) && gearsmith_unbind(cn, ptr + len)) return 1;
+    if ((ch[cn].flags & CF_GOD) && (len = cmdcmp(ptr, "crafts", 6))) {
+        craft_switch(cn, ptr + len);
+        return 1;
+    }
+    if ((len = cmdcmp(ptr, "craft", 5)) && craft_command(cn, ptr + len)) return 1;
 
     if ((len = cmdcmp(ptr, "recover", 4))) {
         recovery_command(cn, ptr + len);

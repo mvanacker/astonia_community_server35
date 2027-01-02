@@ -2,13 +2,14 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  *
  * What a use of an item does (Astonia 4), see usehint.h. Follows the drivers
- * in base.c, mine.c, alchemy.c, essence.c and skillorb.c for an empty cursor.
+ * in base.c, mine.c, alchemy.c, essence.c, craft.c and skillorb.c for an empty cursor.
  */
 
 #include <string.h>
 
 #include "server.h"
 #include "drvlib.h"
+#include "item_id.h"
 #include "usehint.h"
 
 static int stack(const struct item *in, int at) {
@@ -36,6 +37,8 @@ int use_hint(const struct item *in, int nolimit) {
     case IDR_DEMONCHIP:
     case IDR_ESSENCE:
         return stack(in, 0);
+    case IDR_CRAFT: // hides and demon parts; a recipe book is read
+        return in->ID == IID_CRAFT_BOOK ? USE_PLAIN : stack(in, 0);
     case IDR_FLASK: // empty and not shaken: it waits for an ingredient
         return in->drdata[1] || in->drdata[2] ? USE_PLAIN : USE_ONTO;
     default:

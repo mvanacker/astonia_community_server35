@@ -31,11 +31,14 @@ static const struct kind {
     int at; // where the number is
     int most;
     const char *one, *many; // descriptions, as the rest of the game writes them
+    unsigned int ID; // 0: any
 } kinds[] = {
     {IDR_ENHANCE, 1, 1, MARKET_MAX_UNITS, "1 unit of Silver", "%s units of Silver."},
     {IDR_ENHANCE, 2, 1, MARKET_MAX_UNITS, "1 unit of Gold", "%s units of Gold."},
     {IDR_ESSENCE, 0, 0, ESSENCE_MOST, "1 Demon Essence.", "%s Demon Essences."},
     {IDR_RWWKEY, 0, 0, MARKET_MAX_UNITS, "A key from Rodney's Warped World.", "%s keys from Rodney's Warped World."},
+    {IDR_CRAFT, 0, 0, 1000000, "1 Hide.", "%s Hides.", IID_CRAFT_HIDE},
+    {IDR_CRAFT, 0, 0, 1000000, "1 Demon Part.", "%s Demon Parts.", IID_CRAFT_PART},
 };
 
 static const struct kind *kind_of(const struct item *in) {
@@ -43,7 +46,7 @@ static const struct kind *kind_of(const struct item *in) {
 
     if (in->flags & IF_WEAR) return NULL;
     for (n = 0; n < ARRAYSIZE(kinds); n++) {
-        if (in->driver == kinds[n].driver && (!kinds[n].type || in->drdata[0] == kinds[n].type)) return kinds + n;
+        if (in->driver == kinds[n].driver && (!kinds[n].type || in->drdata[0] == kinds[n].type) && (!kinds[n].ID || in->ID == kinds[n].ID)) return kinds + n;
     }
     return NULL;
 }
@@ -244,6 +247,8 @@ int market_category(const struct item *in) {
     case IDR_ENHANCE:
     case IDR_ESSENCE:
         return MARKET_MATERIALS;
+    case IDR_CRAFT:
+        return in->ID == IID_CRAFT_BOOK ? MARKET_SCROLLS : MARKET_MATERIALS;
     case IDR_ENCHANTITEM:
     case IDR_SKILLORB:
         return MARKET_ORBS;

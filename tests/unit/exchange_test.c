@@ -33,6 +33,8 @@
 #include "clan.h"
 #include "club.h"
 #include "container.h"
+#include "craft.h"
+#include "craftrule.h"
 #include "create.h"
 #include "database.h"
 #include "date.h"
@@ -44,6 +46,7 @@
 #include "drvlib.h"
 #include "earrings.h"
 #include "effect.h"
+#include "essence.h"
 #include "exchange.h"
 #include "ext.h"
 #include "item_id.h"
@@ -58,6 +61,7 @@
 #include "nolimit.h"
 #include "notify.h"
 #include "path.h"
+#include "prof.h"
 #define NEED_PLAYER_STRUCT
 #define NEED_PLAYER_STRUCT
 #include "player.h"
@@ -125,6 +129,10 @@ struct kept_row {
     int ID, clan, serial, donor;
     struct item item;
 };
+struct craft_row {
+    int ID;
+    struct craft_record r;
+};
 struct offer_row {
     int ID, sID, pooled, price, amount;
     long long gross;
@@ -139,6 +147,7 @@ struct pickup_row {
 };
 #define OFFERS (MARKET_PLACES + 4)
 struct db {
+    struct craft_row crafts[ROWS];
     struct offer_row offer[OFFERS];
     struct pickup_row pickup[OFFERS];
     int next_offer, next_pickup;
@@ -260,6 +269,16 @@ static struct depot_row *depot_row(int ID) {
     for (n = 0; n < ROWS; n++)
         if (work.depot[n].ID == ID) return work.depot + n;
     return NULL;
+}
+
+static struct craft_row *craft_row(int ID, int make) {
+    int n;
+
+    for (n = 0; n < ROWS && work.crafts[n].ID; n++)
+        if (work.crafts[n].ID == ID) return work.crafts + n;
+    if (!make || n == ROWS) return NULL;
+    work.crafts[n].ID = ID;
+    return work.crafts + n;
 }
 
 static void unknown(const char *q) {
@@ -580,6 +599,41 @@ static void execute(const char *q) {
         num(0, 1, r->area), num(0, 2, r->mirror), num(0, 3, r->cID), num(0, 4, r->version), num(0, 5, r->gold);
         num(0, 6, r->graves), num(0, 7, r->bought);
         now.rows = 1;
+    } else if (!strncmp(q, "insert into craft_account (ID,", 30)) {
+        struct craft_row *c;
+        int a = 0, b = 0;
+
+        if (sscanf(strstr(q, "values ("), "values (%d,%d,%d", &ID, &a, &b) < 2 || !(c = craft_row(ID, 1))) unknown(q);
+        else if (!strncmp(q + 30, "mastery,changes)", 16)) {
+            if (!c->r.mastery || c->r.changes < b) c->r.mastery = a;
+            c->r.changes = max(c->r.changes, b);
+        } else if (!strncmp(q + 30, "miner,dug)", 10)) {
+            if (!c->r.miner) c->r.dug = max(c->r.dug, b);
+            c->r.miner = 1;
+        } else if (!strncmp(q + 30, "dug)", 4)) c->r.dug += a;
+        else unknown(q);
+    } else if (!strncmp(q, "insert into craft_recipe (ID,recipe,tier) values ", 49)) {
+        struct craft_row *c;
+        int recipe;
+
+        for (p = q + 48; p && sscanf(p + 1, "(%d,%d,%d)", &ID, &recipe, &value) == 3; p = strstr(p + 1, "),"), p = p ? p + 1 : NULL) {
+            if (!(c = craft_row(ID, 1)) || recipe < 0 || recipe >= CRAFT_RECIPES) unknown(q);
+            c->r.tier[recipe] = max(c->r.tier[recipe], value);
+        }
+    } else if (!strncmp(q, "select mastery,changes,miner,dug from craft_account", 51)) {
+        struct craft_row *c;
+
+        number_after(where, "ID=", &ID);
+        if (!(c = craft_row(ID, 0))) return;
+        num(0, 0, c->r.mastery), num(0, 1, c->r.changes), num(0, 2, c->r.miner), num(0, 3, c->r.dug);
+        now.rows = 1;
+    } else if (!strncmp(q, "select recipe,tier from craft_recipe", 36)) {
+        struct craft_row *c;
+
+        number_after(where, "ID=", &ID);
+        if (!(c = craft_row(ID, 0))) return;
+        for (n = 0; n < CRAFT_RECIPES; n++)
+            if (c->r.tier[n]) num(now.rows, 0, n), num(now.rows, 1, c->r.tier[n]), now.rows++;
     } else if (!strncmp(q, "select sID,chr", 14)) { // who logs in is always the first one
         struct char_row *r = work.chars;
 
@@ -596,7 +650,7 @@ static void execute(const char *q) {
     } else if (!strncmp(q, "select ID,server,port", 21)) {
         num(0, 0, areaID), text(0, 1, "1"), text(0, 2, "1"), num(0, 3, time_now), text(0, 4, "1"), text(0, 5, "0");
         now.rows = 1;
-    } else if (strstr(q, " graves") || strstr(q, " depot") || strstr(q, " stash_tab") || strstr(q, " clans set") || strstr(q, " clubs set") || strstr(q, " clan_armory")) unknown(q);
+    } else if (strstr(q, " graves") || strstr(q, " depot") || strstr(q, " stash_tab") || strstr(q, " clans set") || strstr(q, " clubs set") || strstr(q, " clan_armory") || strstr(q, " craft_")) unknown(q);
 }
 
 static void to_disk(void) {
@@ -725,7 +779,8 @@ int __wrap_argon2id_verify_password(const char *stored, const char *pass, const 
 #define TAGS 8
 struct total {
     int item[TAGS];
-    int silver; // units of the metal
+    int silver; // units of the metal, and of what was made of it
+    int essences; // and what they paid for
     long long gold;
 };
 
@@ -733,6 +788,8 @@ static void count_item(struct total *t, const struct item *in) {
     if (!in->flags) return;
     if (in->flags & IF_MONEY) t->gold += in->value;
     else if (in->driver == IDR_ENHANCE) t->silver += market_units(in);
+    else if (in->flags & IF_MASTERWORK) t->silver += craft_gear[0].silver;
+    else if (in->driver == IDR_ESSENCE) t->essences += *(int *)in->drdata;
     else if (!strncmp(in->description, "tag ", 4)) t->item[atoi(in->description + 4)]++;
 }
 
@@ -752,6 +809,8 @@ static void count(struct total *t, const struct db *db) {
             for (m = 0; m < len / (int)sizeof(struct item); m++) count_item(t, (struct item *)buf + m);
         }
         if (d->ID) t->gold += d->gold;
+        t->essences += db->crafts[n].r.changes * CRAFT_CHANGE_ESSENCE;
+        if (craft_knows(&db->crafts[n].r, CRAFT_GEAR)) t->gold += CRAFT_LESSON_GEAR * 100; // what the lesson cost
         if (d->ID && d->data.len) {
             memset(buf, 0, sizeof(buf));
             uncompress_string(buf, (unsigned char *)d->data.data, sizeof(buf));
@@ -2469,6 +2528,61 @@ static void cleared_play(void) {
     step();
 }
 
+static int bar(int units) {
+    int in = create_item("silver");
+
+    it[in].value *= units;
+    *(unsigned int *)(it[in].drdata + 1) = units;
+    return in;
+}
+
+static void carries(int cn, int in) {
+    if (!in || !give_char_item(cn, in)) stop();
+    if (ch[cn].citem) store_citem(cn);
+}
+
+static void online_as(int nr, int cn);
+
+static void craft_start(void) {
+    two_players();
+    crafts_on = 1;
+    carries(A, bar(400));
+    carries(A, bar(300));
+    carries(A, essence_create(25));
+    craft_load(A, 0);
+    tick_login();
+}
+
+// A lesson, two mastery choices (the second for essences) and three helmets
+static void craft_play(void) {
+    char reply[900];
+
+    online_as(1, A);
+    needs(craft_of(A) != NULL, "her account's record is here");
+    needs(craft_teacher(A, P_SMITH, "Anna says: \"learn helmet\"", reply, sizeof(reply)) && craft_knows(craft_of(A), CRAFT_GEAR), "she learns to make helmets");
+    step();
+    craft_command(A, "mastery smith");
+    needs(craft_of(A)->mastery == CRAFT_NONE, "she is asked first");
+    craft_command(A, "mastery smith");
+    needs(craft_of(A)->mastery == CRAFT_SMITH, "she is a smith");
+    craft_command(A, "helmet 1 x2");
+    needs(craft_has(A, MAT_SILVER) == 700 - 240, "two helmets are paid");
+    step();
+    craft_command(A, "mastery enhancer");
+    craft_command(A, "mastery enhancer");
+    needs(craft_of(A)->mastery == CRAFT_ENHANCER && essence_count(A) == 5, "she changed it once");
+    step();
+    craft_command(A, "mastery smith");
+    craft_command(A, "mastery smith");
+    needs(craft_of(A)->mastery == CRAFT_ENHANCER, "and not twice");
+    craft_command(A, "helmet 1");
+    step();
+    player[1] = NULL;
+    ch[A].player = 0;
+    leaves(&A);
+    step();
+}
+
 #define MAY_VANISH 1 // the first item: lies on the ground, or was sold
 #define NO_GOLD 2 // gold is made and destroyed
 
@@ -2542,6 +2656,7 @@ static struct scenario {
     {"clan armory, save refused", armory_start, armory_refused_play, 0},
     {"clan armory, back from before", armory_back_start, armory_back_play, 0},
     {"server shutdown", two_players, shutdown_play, 0},
+    {"crafts", craft_start, craft_play, 0},
 };
 
 // Plays s in a process of its own. Returns its exit code: 0 it got to the end, 9 killed
@@ -2603,6 +2718,10 @@ static int right(struct scenario *s, const struct total *was, char *why, int siz
     }
     if (is.gold != was->gold && !(s->flags & NO_GOLD)) {
         snprintf(why, size, "%lld coins became %lld", was->gold, is.gold);
+        return 0;
+    }
+    if (is.essences != was->essences) {
+        snprintf(why, size, "%d essences became %d", was->essences, is.essences);
         return 0;
     }
     return 1;
@@ -2864,6 +2983,178 @@ static void old_hands(void) {
     printf("FAIL Hand to Hand comes back as experience: %d\n", status);
 }
 
+// ----- two characters of one account and its crafts -----
+
+static int count_made(int cn) {
+    int n, cnt = 0;
+
+    for (n = 30; n < INVENTORYSIZE; n++) cnt += ch[cn].item[n] && (it[ch[cn].item[n]].flags & IF_MASTERWORK);
+    return cnt;
+}
+
+static void ticks(int cnt) {
+    for (; cnt > 0; cnt--, ticker++) {
+        craft_tick(1);
+        craft_tick(2);
+        tick_login();
+    }
+}
+
+// another server wrote it
+static struct craft_record *elsewhere(void) { return &craft_row(ch[A].sID, 1)->r; }
+
+static void craft_account_play(void) {
+    char *const line = "helmet 1";
+    int level, old, used, n;
+
+    next_tag = 0;
+    crafts_on = 1;
+    two_players();
+    online_as(1, A), online_as(2, B);
+    carries(A, bar(1000)), carries(B, bar(1000));
+    ch[B].sID = work.chars[1].sID = ch[A].sID; // B is another character of A's account
+
+    // nothing is known before it is read, and what he typed happens by itself then
+    if (craft_of(A) || craft_of(B)) _exit(1);
+    craft_command(B, line);
+    ticks(TICKS);
+    if (!craft_of(A) || craft_of(A) != craft_of(B) || craft_knows(craft_of(A), CRAFT_GEAR)) _exit(2);
+
+    // what one learns, the other knows at once, and the database with the next save
+    if (!craft_add_recipe(A, CRAFT_GEAR, CRAFT_ALL) || craft_add_recipe(B, CRAFT_GEAR, CRAFT_ALL)) _exit(3);
+    craft_command(B, line);
+    if (count_made(B) != 1 || craft_has(B, MAT_SILVER) != 880) _exit(4);
+    if (craft_row(ch[A].sID, 0)) _exit(5);
+    save_char(B, 0);
+    tick_login();
+    if (craft_row(ch[A].sID, 0)) _exit(6); // B has nothing new
+    ch[A].level = 30;
+    craft_command(A, "mastery smith"), craft_command(A, "mastery smith");
+    save_char(A, 0);
+    tick_login();
+    if (elsewhere()->tier[CRAFT_GEAR] != CRAFT_ALL || elsewhere()->mastery != CRAFT_SMITH) _exit(7);
+    if (craft_master(B, CRAFT_SMITH) != B || get_support_prof(B, P_SMITH) != CRAFT_PROF || get_support_prof(B, P_ENHANCER)) _exit(8);
+
+    // both dig here, and a third one in another area: every wall counts once
+    for (n = 0; n < craft_walls(3); n++) craft_dug(n & 1 ? A : B);
+    if (craft_miner(A) != 3 || craft_miner(B) != 3) _exit(9);
+    elsewhere()->dug += 500;
+    elsewhere()->tier[1] = CRAFT_ALL;
+    save_char(A, 0), save_char(B, 0);
+    save_char(A, 0), save_char(B, 0);
+    tick_login();
+    if (elsewhere()->dug != craft_walls(3) + 500) _exit(14);
+    ticks(TICKS * 65);
+    if (craft_of(A)->dug != craft_walls(3) + 500 || !craft_knows(craft_of(B), 1) || craft_of(B)->mastery != CRAFT_SMITH) _exit(16);
+
+    // he logs out, she still knows everything
+    player[2] = NULL, ch[B].player = 0;
+    leaves(&B);
+    tick_login();
+    craft_command(A, line);
+    if (count_made(A) != 1) _exit(17);
+    memset(elsewhere(), 0, sizeof(struct craft_record));
+    elsewhere()->tier[CRAFT_GEAR] = CRAFT_ALL;
+    ch[A].sID = 99999; // another account: nothing of the first
+    ticks(TICKS);
+    if (!craft_of(A) || craft_of(A)->dug || craft_knows(craft_of(A), 1)) _exit(23);
+    craft_add_recipe(A, CRAFT_GEAR, CRAFT_ALL);
+    craft_command(A, line);
+    if (count_made(A) != 2) _exit(24);
+
+    // a save is refused: what she learnt is not in the database, and with the next reading nobody knows it
+    craft_add_recipe(A, 2, CRAFT_ALL);
+    craft_dug(A);
+    work.chars[0].area = areaID + 7;
+    save_char(A, 0);
+    tick_login();
+    work.chars[0].area = areaID;
+    if (craft_row(99999, 0) && craft_row(99999, 0)->r.tier[2]) _exit(25);
+    ticks(TICKS * 65);
+    if (!craft_of(A) || craft_knows(craft_of(A), 2) || craft_of(A)->dug) _exit(26);
+    craft_add_recipe(A, CRAFT_GEAR, CRAFT_ALL);
+
+    // what waits for a save stays through a reading, and one that crosses a save is not believed
+    craft_add_recipe(A, 2, CRAFT_ALL);
+    craft_dug(A);
+    ticks(TICKS * 65);
+    if (!craft_knows(craft_of(A), 2) || craft_of(A)->dug != 1) _exit(27);
+    ticker += TICKS * 10;
+    craft_load(A, 0);
+    craft_dug(A);
+    craft_save(A);
+    if (craft_of(A)->dug != 2) _exit(28);
+    tick_login();
+    if (craft_of(A)->dug != 2) _exit(29);
+    craft_row(99999, 1)->r.dug = 2, craft_row(99999, 1)->r.tier[2] = craft_row(99999, 1)->r.tier[CRAFT_GEAR] = CRAFT_ALL; // that save
+
+    // points of 3.5 come back as experience, once, and a Miner keeps what he found in the mines
+    ch[A].value[1][V_PROFESSION] = max(1, ch[A].value[1][V_PROFESSION]);
+    for (level = 0; level < 30; level++) {
+        ch[A].exp += raise_cost(V_PROFESSION, ch[A].value[1][V_PROFESSION]);
+        raise_value(A, V_PROFESSION);
+    }
+    old = ch[A].value[1][V_PROFESSION];
+    used = ch[A].exp_used;
+    ch[A].prof[P_MINER] = 15;
+    ch[A].prof[P_TRADER] = 10;
+    ticks(10);
+    if (ch[A].prof[P_MINER] || ch[A].prof[P_TRADER] != 10 || ch[A].value[1][V_PROFESSION] != old - 15 || ch[A].exp_used >= used) _exit(10);
+    if (craft_miner(A) != 15) _exit(11);
+    used = ch[A].exp_used;
+    ticks(10);
+    if (ch[A].exp_used != used || ch[A].value[1][V_PROFESSION] != old - 15) _exit(12);
+    ch[A].prof[P_MINER] = 20; // bought where crafts are off: gone, and worth nothing here
+    ticks(10);
+    if (ch[A].prof[P_MINER] || craft_miner(A) != 15) _exit(15);
+
+    // studying: a plain piece at once, up to its tier, one with stats only the second time
+    ch[A].citem = create_item("sword3q3");
+    it[ch[A].citem].carried = A;
+    craft_command(A, "study");
+    if (ch[A].citem || craft_tier(craft_of(A), 4) != 3 || craft_knows_all(craft_of(A), CRAFT_GEAR + 4)) _exit(18);
+    ch[A].citem = create_item("sword5q3");
+    it[ch[A].citem].carried = A;
+    for (n = 0; n < MAXMOD && it[ch[A].citem].mod_index[n]; n++);
+    it[ch[A].citem].mod_index[n] = V_PARRY, it[ch[A].citem].mod_value[n] = 4;
+    craft_command(A, "study");
+    if (!ch[A].citem || craft_tier(craft_of(A), 4) != 3) _exit(19);
+    craft_command(A, "study");
+    if (ch[A].citem || craft_tier(craft_of(A), 4) != 5) _exit(20);
+    carries(A, bar(2000));
+    old = craft_has(A, MAT_SILVER);
+    craft_command(A, "sword 6");
+    if (craft_has(A, MAT_SILVER) != old || count_made(A) != 2) _exit(21);
+    craft_command(A, "sword 5 x2");
+    if (craft_has(A, MAT_SILVER) != old - 2000 || count_made(A) != 4) _exit(22);
+
+    // no room, no silver, an unknown recipe: nothing is used up
+    old = craft_has(A, MAT_SILVER);
+    craft_command(A, "two-handed sword 1");
+    craft_command(A, "helmet 10");
+    craft_command(A, "helmet 11");
+    craft_command(A, "helmet 1 x0");
+    craft_command(A, "helmet 1 x51");
+    craft_command(A, "helmet -1");
+    for (level = 30; level < INVENTORYSIZE; level++)
+        if (!ch[A].item[level]) carries(A, create_item("torch"));
+    craft_command(A, line);
+    if (craft_has(A, MAT_SILVER) != old || count_made(A) != 4) _exit(13);
+    _exit(0);
+}
+
+static void craft_account(void) {
+    int status;
+
+    fflush(stdout);
+    if (!fork()) craft_account_play();
+    wait(&status);
+    checks++;
+    if (!status) return;
+    failures++;
+    printf("FAIL crafts of an account: %d\n", WIFEXITED(status) ? WEXITSTATUS(status) : -status);
+}
+
 // ----- everybody's turn (backup_players) -----
 
 static void online_as(int nr, int cn) {
@@ -3104,6 +3395,7 @@ int main(int argc, char *argv[]) {
     refused();
     old_capes();
     old_hands();
+    craft_account();
     turns();
     lagged();
 

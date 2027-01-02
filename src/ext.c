@@ -25,6 +25,7 @@
 #include "classpick.h"
 #include "demonkind.h"
 #include "questtrack.h"
+#include "craft.h"
 #include "options.h"
 #include "stash.h"
 #include "trade.h"
@@ -77,6 +78,9 @@ void ext_receive(int nr, int sub, const unsigned char *data, int len) {
         break;
     case EXT_CL_QUESTS:
         questtrack_receive(nr, data, len);
+        break;
+    case EXT_CL_CRAFT:
+        craft_receive(nr, data, len);
         break;
     case EXT_CL_TRADE:
         trade_receive(nr, data, len);

@@ -57,6 +57,8 @@ int log_char(int cn, int type, int dat1, char *format, ...) {
     va_end(args);
     return 1;
 }
+int trade_locked(int cn, int in) { return 0; }
+int trade_refuses(int cn, int in) { return 0; }
 int dlog(int cn, int in, char *format, ...) { return 1; }
 int elog(const char *format, ...) { return 1; }
 void tel(const char *event, const char *format, ...) {}

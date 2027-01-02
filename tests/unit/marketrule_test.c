@@ -121,6 +121,22 @@ static void alike(void) {
     b = silver(1, 0);
     expect("nothing is nothing", market_units(&b), 0);
 
+    // what the crafts take
+    a = thing("Hide", IDR_CRAFT), a.ID = IID_CRAFT_HIDE, a.drdata[0] = 1, a.value = 20;
+    b = a, b.drdata[0] = 25, b.value = 500, strcpy(b.description, "25 Hides.");
+    expect("two stacks of hides", same(&a, &b), 1);
+    expect("hides", market_units(&b), 25);
+    market_unit(&p, &b);
+    expect("one hide is worth", p.value, 20);
+    expect("and says so", strcmp(p.description, "1 Hide."), 0);
+    b.ID = IID_CRAFT_PART;
+    expect("demon parts aren't hides", same(&a, &b), 0);
+    expect("they are material", market_category(&b), MARKET_MATERIALS);
+    a.ID = b.ID = IID_CRAFT_BOOK;
+    expect("recipe books are read, not counted", market_units(&b), 1);
+    expect("each has its recipe", same(&a, &b), 0);
+    expect("and lies with the scrolls", market_category(&b), MARKET_SCROLLS);
+
     // gear
     a = thing("Ring", 0);
     a.flags |= IF_WNLRING;

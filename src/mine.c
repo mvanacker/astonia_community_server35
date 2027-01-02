@@ -18,6 +18,7 @@
 #include "database.h"
 #include "map.h"
 #include "create.h"
+#include "craft.h"
 #include "drvlib.h"
 #include "tool.h"
 #include "light.h"
@@ -126,7 +127,7 @@ void minewall(int in, int cn) {
             player_driver_dig_off(cn);
             return;
         }
-        ch[cn].endurance -= POWERSCALE / 4 - (ch[cn].prof[P_MINER] * POWERSCALE / (4 * 25));
+        ch[cn].endurance -= POWERSCALE / 4 - (craft_miner(cn) * POWERSCALE / (4 * 25));
 
         it[in].drdata[3]++;
         it[in].drdata[5] = 0;
@@ -138,6 +139,7 @@ void minewall(int in, int cn) {
             it[in].flags &= ~IF_USE;
             it[in].flags |= IF_VOID;
             call_item(it[in].driver, in, 0, ticker + TICKS * 60 * 5 + RANDOM(TICKS * 60 * 25));
+            craft_dug(cn);
 
             if (!RANDOM(15)) {
                 in2 = create_item("silver");
@@ -145,7 +147,7 @@ void minewall(int in, int cn) {
 
                 amount = RANDOM(it[in].drdata[0] * 2 + 1) + it[in].drdata[0];
                 dug = amount; // without the bonus of the Miner, an hour must pay everybody the same
-                if (ch[cn].prof[P_MINER]) amount += amount * ch[cn].prof[P_MINER] / 10;
+                amount += amount * craft_miner(cn) / 10;
                 if (!amount && in2) {
                     destroy_item(in2);
                 }
@@ -154,7 +156,7 @@ void minewall(int in, int cn) {
                 if (!in2) elog("gold not found");
 
                 amount = RANDOM(it[in].drdata[1] * 2 + 1) + it[in].drdata[1];
-                if (ch[cn].prof[P_MINER]) amount += amount * ch[cn].prof[P_MINER] / 10;
+                amount += amount * craft_miner(cn) / 10;
                 if (!amount && in2) {
                     destroy_item(in2);
                 }

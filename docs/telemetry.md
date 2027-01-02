@@ -23,6 +23,13 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `skillorb` | an orb of one skill (docs/skillorbs.md) | `what` (found or used), `id lvl`, `skill` (number of `src/server.h`); found: `lord` (his level); used: `plus` (the highest on the item), `stats` (how many it has now), `price` (strength paid on gear above +1, docs/skill-limit.md) |
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
+| `craft` | gear or potions are made (docs/crafts.md) | `id lvl what` (recipe: potions from 0, gear from 64), `tier n`, `master` (who lent his mastery, 0: nobody), `silver hide part` (used) |
+| `craftlearn` | an account learns a recipe | `id what how` (study, with `tier`: up to this one; book, teacher, try) |
+| `craftmaster` | an account chooses or changes its mastery | `id lvl craft was` (1 alchemist, 2 smith, 3 enhancer), `n` (essences paid) |
+| `craftorb` | three orbs become one (switched off) | `id from to` |
+| `craftdrop` | a monster leaves a hide, a demon part or a recipe book | `id lvl mob what` |
+| `craftmine` | an account's mining level goes up | `id lvl mining` |
+| `craftstart` | a character's professions of 3.5 become crafts at login | `id lvl prof` (points that went), `miner` (his skill), `exp` (given back) |
 | `trade` | two players traded in the trade window (docs/trade.md) | `id1 lvl1 items1 worth1 gold1` (what the first one gave: number of items, their value and the gold, both in silver), the same with 2, `secs` the window was open |
 | `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |
 | `dungeon` | random dungeons (docs/random-dungeons.md) | `what`, `nr` (the same for all lines of a dungeon), `depth size` (players). `slain` and `of` count an elite as three. `open`: `id lvl type` (0 crypt, 1 mine, 2 robbers' den) `seed tries monsters of`, `shrine` (0 none, 2 military, 3 enhancement, 4 welding, 5 old). `door`, the boss's door opens: `secs slain of`. `elite`, a line for each who helped to slay one: `id lvl secs kind` (6 fast, 7 knight, 8 warded, 9 fire, 10 lightning, 11 frost), `nth` (his how manieth in this dungeon), `exp gear orb`. `boss`, a line for each member: `id lvl secs slain of pay` (percent), `first exp pts gear orb`, and another with `later=1` if monsters slain afterwards brought him the first time, an item or an orb. `shrine`: `id lvl shrine` (as above), `pay amount`. `closed`: `why` (done or empty), `secs slain of done kept` (things for the grave keeper) |

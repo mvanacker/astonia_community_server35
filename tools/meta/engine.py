@@ -16,21 +16,23 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'builds'))
 import character as c  # noqa: E402
+import combat  # noqa: E402
 from combat import SKILL_SCALE, weapon_elsewhere  # noqa: E402
 
 V = c.V
 ROWS = 13
 STATS = ('hp endurance mana armor weapon offense defense speed immunity magicshield lightning fire freeze warcry heal '
-         'duration meditate regenerate stealth perception rage whirlwind charge banner fight surround').split()
+         'duration meditate regenerate stealth perception rage whirlwind charge banner staffbonus fight surround').split()
 POLICY = ('shield', 'heal', 'freeze', 'warcry', 'flash', 'fire', 'ball', 'ring', 'dist', 'reserve', 'fast', 'swing', 'hold', 'frost', 'whirl', 'charge', 'banner')
 RULES = dict(size=21, near=6, far=10, limit=90 * 24, react=4, potions=0, pot_hp=64, pot_mana=64, pot_end=64,
              fire_cost=6000, flash_cost=6000, freeze_cost=6000, warcry_cost=12000, fire_dmg=8, flash_dmg=5,
              heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1, regen_wait=240, class_skills=0,
-             frost_aura=50, strike=3, ball_beside=1, pierce=0, scale=SKILL_SCALE)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
+             frost_aura=50, strike=3, ball_beside=1, pierce=0, scale=SKILL_SCALE, staff=0)  # regen_wait: ticks after a fight between players, walking too (regen.h); 0 is 3.5, 4 s and only standing
 # frost_aura: percent of a Frostbolt's damage for whoever it passes (src/classskill.h FROST_AURA); strike: tiles lightning reaches (src/effect.h STRIKE_RANGE)
 # pierce=1: nobody stops a Lightning Ball, only walls do, as against monsters
 # ball_beside=0: no Lightning Ball while an enemy stands straight beside the caster, 3.5's rule
 # scale: src/nolimit.h SKILL_SCALE, 0 is 3.5
+# staff: percent of a staff's bonus that counts against players (src/balance.h STAFF_PVP)
 # class_skills=1: the class picks' rules (src/classskill.c): Frostbolt, the new Heal, resistance after a stun or freeze
 DONE = ('hp', 'shield', 'swings', 'hits', 'fireballs', 'flashes', 'balls', 'rings', 'freezes', 'warcries', 'shields',
         'heals', 'potions', 'steps', 'frostbolts', 'spins', 'charges', 'standards')
@@ -93,6 +95,7 @@ def table(cls, r, gear, level, weapon, fixed, dense=False):
             held = c.held_weapon(weapon, r.get(V[weapon], 0), f[V[weapon]])
             f[V['weapon']] += weapon_elsewhere(held, weapon == 'hand') - held
         row = [f.get(V.get(s), 0) for s in STATS]  # 'fight' is the weapon skill in use
+        row[-3] = combat.staff_percent(c.weapon_tier(r.get(V['staff'], 0)), level) if weapon == 'staff' and cls == 'mage' else 0  # not the skill
         row[-2] = f[V[weapon]]
         if row[-1]: row[-1] = f[V[weapon]] + 2 * f[V['surround']] - 20
         out += row

@@ -33,6 +33,7 @@
 #include "balance.h"
 #include "player.h"
 #include "clan.h"
+#include "craftrule.h"
 #include "act.h"
 #include "luck.h"
 #include "mem.h"
@@ -1660,6 +1661,7 @@ void hurt_item(int in, int cn, int divi) {
     if (!it[in].complexity) return;
 
     dam = item_full(it + in) / 250000.0 / divi;
+    if (it[in].flags & IF_MASTERWORK) dam /= CRAFT_WEAR;
 
     pv = 0.5 - clan_preservation_bonus(cn) / 100.0;
     dam = dam * pv;

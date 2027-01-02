@@ -131,6 +131,23 @@ CREATE TABLE area_exits (
   KEY to_area (to_area)
 );
 
+-- what accounts know of the crafts, docs/crafts.md; area servers also create them at start
+CREATE TABLE craft_account (
+  ID int NOT NULL,
+  mastery int NOT NULL default 0,
+  changes int NOT NULL default 0,
+  miner int NOT NULL default 0,
+  dug int NOT NULL default 0,
+  PRIMARY KEY  (ID)
+) ENGINE=InnoDB;
+
+CREATE TABLE craft_recipe (
+  ID int NOT NULL,
+  recipe int NOT NULL,
+  tier int NOT NULL,
+  PRIMARY KEY  (ID,recipe)
+) ENGINE=InnoDB;
+
 -- parties, their members and open invitations (src/party.c); area servers also create them at start
 CREATE TABLE party (
   ID int(11) NOT NULL auto_increment,

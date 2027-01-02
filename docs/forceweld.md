@@ -19,7 +19,7 @@ Brundar, the smith in Aston (next to Maren and Carlos), moves one stat from one 
 
 ## Unbinding
 
-The same smith, the item in the first place of the backpack: `unbind`, then `confirm unbind`. Every stat loses a quarter of its +, rounded up (+10 becomes +7, +20 becomes +15); it costs one essence per started 5 of the +. An item with nothing above +1 can't be unbound.
+The same smith, the item in the first place of the backpack: `unbind`, then `confirm unbind`. Every stat loses a quarter of its +, rounded up (+10 becomes +7, +20 becomes +15); it costs one essence per started 5 of the +. An item with nothing above +1 can't be unbound. With crafts on, a master enhancer beside you loses only 15%, and a master smith welds for a quarter fewer essences, both anywhere (docs/crafts.md).
 
 ## Shrines
 

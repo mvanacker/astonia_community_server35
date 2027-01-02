@@ -5,6 +5,7 @@
 #include "botcheck.h"
 
 #define MAXPLAYER 256
+#define CRAFT_PACK 45 // bytes of a message of craftnet.c
 
 #define ST_CONNECT 1
 #define ST_NORMAL 2
@@ -129,6 +130,10 @@ struct player {
     // dialogue window and markers (dialogue.h)
     int dlg_features; // what the client asked for, 0: nothing
     unsigned char dlgmark[TOTAL_MAXCHARS]; // marker the client was sent for character X, 0: none
+    unsigned char craft_wants; // the client has a crafting window (craftnet.c): 1 always, 2 it is open
+    unsigned int craft_told[4]; // the recipes it knows to be known, and whether it has the list
+    unsigned char craft_pack[CRAFT_PACK]; // what it was told of the backpack
+    unsigned char craft_sign[TOTAL_MAXCHARS]; // the sign of a craft it was sent for character X, 0: none
     unsigned char party_sent; // the client was told its party once (party.c)
     unsigned int shares_sent; // checksum of the last EXT_SV_LOOTSHARE, 0: none or an empty one (looting.c)
 

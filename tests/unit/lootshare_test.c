@@ -903,6 +903,8 @@ void notify_char(int cn, int type, int dat1, int dat2, int dat3) {}
 void set_sector(int x, int y) {}
 
 int showhurt;
+int staff_damage(int cn, int co, int dam) { return dam; }
+void craft_drops(int cn, int co) {}
 #include "pulse_cut.inc" // pulse_target() and pulse_damage() of src/tool.c
 int act(int cn); // act.c
 static void pulse(int size, int health) {

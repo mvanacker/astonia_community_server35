@@ -40,9 +40,9 @@ int unbind_essence(int plus) {
     return max(1, (plus + UNBIND_PLUS_PER_ESSENCE - 1) / UNBIND_PLUS_PER_ESSENCE);
 }
 
-int unbind_plus(int plus) {
+int unbind_plus(int plus, int loss) {
     if (plus < 2) return plus;
-    return plus - max(1, (plus * UNBIND_LOSS_PERCENT + 99) / 100);
+    return plus - max(1, (plus * loss + 99) / 100);
 }
 
 int shrine_orb_strength(int depth) {
@@ -302,12 +302,12 @@ static long long effort(const struct item *in) {
     return sum;
 }
 
-void unbind_apply(struct item *in) {
+void unbind_apply(struct item *in, int loss) {
     long long before = effort(in), after;
     int n;
 
     for (n = 0; n < MAXMOD; n++) {
-        if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n])) in->mod_value[n] = unbind_plus(in->mod_value[n]);
+        if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n])) in->mod_value[n] = unbind_plus(in->mod_value[n], loss);
     }
     after = effort(in);
     if (before > 0) {

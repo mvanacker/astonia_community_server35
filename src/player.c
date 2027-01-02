@@ -39,6 +39,7 @@
 #include "date.h"
 #include "skill.h"
 #include "depot.h"
+#include "craft.h"
 #include "stash.h"
 #include "store.h"
 #include "libload.h"
@@ -1933,6 +1934,7 @@ static void player_map(int nr) {
                     set_player_knows_name(nr, co, 1);
                     player[nr]->wornsig[co] = 0; // a name makes the client forget the gear, worn_send() follows
                     player[nr]->dlgmark[co] = 0; // and the marker
+                    player[nr]->craft_sign[co] = 0;
                 }
 
                 // char effects
@@ -2918,6 +2920,7 @@ void tick_player(void) {
                 if (player[n]) worn_send(n);
                 if (player[n]) dialogue_send_markers(n);
                 if (player[n]) questtrack_tick(n);
+                if (player[n]) craft_tick(n);
                 if (player[n]) options_tick(n);
                 if (player[n]) regen_send(n);
                 if (player[n]) pulse_tick(n);

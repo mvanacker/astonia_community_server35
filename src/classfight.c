@@ -638,7 +638,7 @@ static void frost_hit(int fn, int co, int percent) {
     if (!frost_may(cn, co)) return;
 
     regen_fight(cn, co);
-    str = frost_damage(str, immunity_of(co), slowed(co)) * percent / 100; // the slow of the hits before
+    str = staff_damage(cn, co, frost_damage(str, immunity_of(co), slowed(co)) * percent / 100); // the slow of the hits before
     frost(co, ef[fn].strength);
     hurt(co, str, cn, 10, 60, 85);
 }

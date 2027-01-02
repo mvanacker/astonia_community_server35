@@ -20,6 +20,7 @@
 #include "create.h"
 #include "drvlib.h"
 #include "tool.h"
+#include "trade.h"
 #include "effect.h"
 #include "light.h"
 #include "date.h"
@@ -40,6 +41,7 @@
 #include "transport.h"
 #include "clan.h"
 #include "prof.h"
+#include "craft.h"
 #include "stash.h"
 #include "note.h"
 #include "preconnect.h"
@@ -2260,7 +2262,7 @@ static void orb_all_stones(int in, int cn) {
 
     if (nr < 1 || nr >= MAXPLAYER) return;
     for (n = 30; n < INVENTORYSIZE; n++) {
-        if (!(in2 = ch[cn].item[n]) || !is_stone(in2)) continue;
+        if (!(in2 = ch[cn].item[n]) || !is_stone(in2) || trade_locked(cn, in2)) continue;
         add += it[in2].quality * more;
         cnt++;
     }
@@ -2279,7 +2281,7 @@ static void orb_all_stones(int in, int cn) {
     }
     asked[nr].cn = 0;
     for (n = 30; n < INVENTORYSIZE; n++) {
-        if (!(in2 = ch[cn].item[n]) || !is_stone(in2)) continue;
+        if (!(in2 = ch[cn].item[n]) || !is_stone(in2) || trade_locked(cn, in2)) continue;
         it[in].complexity += item_full(it + in2) * more;
         it[in].quality += it[in2].quality * more;
         it[in].flags |= it[in2].flags & IF_NEWWORTH;
@@ -3781,6 +3783,9 @@ int it_driver(int nr, int in, int cn) {
         return 1;
     case IDR_ESSENCE:
         essence_driver(in, cn);
+        return 1;
+    case IDR_CRAFT:
+        craft_driver(in, cn);
         return 1;
     case IDR_SKILLORB:
         skillorb_driver(in, cn);

@@ -116,6 +116,7 @@ TICKS = 24  # per second, server.h
 POWERSCALE = 1000  # server.h
 ATTACK_DIV = 10  # balance.h
 FIREBALL_DAMAGE = 85 // ATTACK_DIV  # balance.h: 8, the .5 is lost to integer division
+STAFF_BONUS, STAFF_BEHIND, STAFF_PVP = 10, 2, 0  # balance.h
 PENTFIRE_PERCENT, PENTFIRE_FROM, PENTFIRE_FULL = 50, 75, 95  # pentfire.h: extra fire damage against the demons of dense pents
 STRIKE_DAMAGE = 56 // ATTACK_DIV  # balance.h: 5, the .6 is lost
 RAGEMOD = 4  # balance.h
@@ -460,6 +461,12 @@ def fireball_hit(fire, immunity, armor, ring=False, pent=0):
     """effect.c ef_fireball_set, act.c act_firering: points after armor, before Magic
     Shield. Hits all in 3x3 tiles. Never misses."""
     return hurt_raw(fireball_raw(fire, immunity, pent), armor, 0, 'firering' if ring else 'fireball')[0] / POWERSCALE
+
+
+def staff_percent(tier, level, player=False):
+    """balance.c staff_damage: percent a mage's spells do more with a staff of this tier (crafts on). player: against one."""
+    p = max(0, STAFF_BONUS - max(0, min(10, level // 10 + 1) - tier) * STAFF_BEHIND)
+    return p * STAFF_PVP / 100 if player else p
 
 
 def strike_multi(targets):

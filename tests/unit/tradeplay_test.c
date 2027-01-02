@@ -21,12 +21,15 @@
 #include "client.h"
 #include "command.h"
 #include "container.h"
+#include "craft.h"
+#include "craftrule.h"
 #include "create.h"
 #include "date.h"
 #include "do.h"
 #include "drdata.h"
 #include "drvlib.h"
 #include "effect.h"
+#include "essence.h"
 #include "ext.h"
 #include "ignore.h"
 #include "libload.h"
@@ -573,6 +576,36 @@ static void locked(void) {
     count();
 }
 
+// what is on offer is no material and pays for nothing
+static void no_material(void) {
+    int cn = me[0].cn, slot[2], n, k;
+
+    begin("no material");
+    crafts_on = 1;
+    for (n = 30, k = 0; n < INVENTORYSIZE && k < 2; n++)
+        if (!ch[cn].item[n]) slot[k++] = n;
+    check(k == 2, "room for two things");
+    ch[cn].item[slot[0]] = create_item("silver1000");
+    ch[cn].item[slot[1]] = essence_create(5);
+    for (k = 0; k < 2; k++) it[ch[cn].item[slot[k]]].carried = cn;
+    check(craft_has(cn, MAT_SILVER) == 1000 && essence_count(cn) == 5, "he has silver and essences");
+    opens(0, 1);
+    offers(0, slot[0], 1);
+    offers(0, slot[1], 1);
+    check(!craft_has(cn, MAT_SILVER) && !essence_count(cn) && !essence_pay(cn, 1), "not while they are on offer");
+    offers(0, slot[0], 0);
+    offers(0, slot[1], 0);
+    check(craft_has(cn, MAT_SILVER) == 1000 && essence_count(cn) == 5, "and again when he took them back");
+    sends(0, "bi", 8, me[0].trade);
+    for (k = 0; k < 2; k++) {
+        n = ch[cn].item[slot[k]];
+        ch[cn].item[slot[k]] = 0;
+        destroy_item(n);
+    }
+    crafts_on = 0;
+    count();
+}
+
 static void refused(void) {
     int cn = me[0].cn, in = ch[cn].item[30], n, slot;
     static const unsigned long long flag[] = {IF_QUEST, IF_LABITEM, IF_NODROP, IF_BONDTAKE, IF_BONDWEAR, IF_BONDACCOUNT};
@@ -931,6 +964,7 @@ int main(int argc, char *argv[]) {
     condition();
     at_the_last_moment();
     locked();
+    no_material();
     refused();
     no_room();
     endings();
