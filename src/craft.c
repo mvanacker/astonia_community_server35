@@ -48,6 +48,7 @@
 #include "craft.h"
 
 #define FETCH_TRIES 6 // half a second apart
+#define LOOK_TICKS (TICKS * 60)
 #define FETCH_TICKS (TICKS / 2)
 #define CONFIRM_TIME 30 // seconds
 
@@ -55,6 +56,7 @@ static struct session {
     int cn, serial;
     char want[100]; // a command that waits for the record
     int tries, last; // at fetching it
+    int looked; // whether it is free, nobody asked for it
     char holder[40]; // who has it
     int asked, asked_time; // a mastery to confirm
     int had; // the client knows that he has the record
@@ -70,7 +72,7 @@ static struct session *session_of(int cn) {
         memset(s, 0, sizeof(*s));
         s->cn = cn;
         s->serial = ch[cn].serial;
-        s->last = ticker - TICKS * 60;
+        s->last = s->looked = ticker - TICKS * 60;
     }
     return s;
 }
@@ -784,6 +786,9 @@ void craft_tick(int nr) {
             if (s->holder[0]) tell(cn, "Thy account's craft knowledge is with %s right now. Nothing was done or lost. Try again in a moment.", s->holder);
             else tell(cn, "Thy account's craft knowledge is not here yet. Nothing was done or lost. Try again in a moment.");
         }
+    } else if (ticker - s->looked >= LOOK_TICKS) { // the character who had it may be gone: a master should lend his mastery without typing anything
+        s->looked = ticker;
+        load_depot_if_free(ch[cn].ID, ch[cn].sID);
     }
     if (!player[nr]) return;
     if (s->had != (r ? 1 : 2)) {

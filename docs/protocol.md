@@ -160,7 +160,7 @@ The crafting window and the signs over masters' heads (`docs/crafts.md`, `src/cr
 | `EXT_CL_CRAFT` kind | Payload after the kind |
 |---|---|
 | 0 subscribe | u8: 1 on, 0 off. Again after every area change |
-| 1 command | the text that would follow `/craft `, up to 99 bytes: `sword 3 x2`, `show fire edyak azmey`, `study`, `mastery smith` |
+| 1 command | the text that would follow `/craft `, up to 99 bytes: `sword 3 x2`, `show fire edyak azmey`, `study`, `mastery smith`. Empty: an overview. Send that when the window opens and flag 2 of the state is missing, it fetches the account's knowledge |
 
 | `EXT_SV_CRAFT` kind | Payload after the kind |
 |---|---|

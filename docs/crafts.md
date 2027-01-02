@@ -88,7 +88,7 @@ As in 3.5, but Miner belongs to the account and grows by digging: level n after 
 
 ## Data
 
-40 bytes in the account's depot record (`struct depot_ppd`, `craft`, before: `dummy[10]`, always 0), so no new save format. It is saved in one transaction with the character and his backpack: after a crash either both the material is gone and the piece there, or neither. Only one character of an account holds it at a time. It comes to whoever needs it: a second character types his command, waits a moment and it is done, and the first one fetches it back the same way. If it can't come (3 seconds of trying), he is told which character has it, and nothing is done or lost. Without it he lends no mastery. Logging out frees it; after a crash the area's start does.
+40 bytes in the account's depot record (`struct depot_ppd`, `craft`, before: `dummy[10]`, always 0), so no new save format. It is saved in one transaction with the character and his backpack: after a crash either both the material is gone and the piece there, or neither. Only one character of an account holds it at a time. It comes to whoever needs it: a second character types his command, waits a moment and it is done, and the first one fetches it back the same way. If it can't come (3 seconds of trying), he is told which character has it, and nothing is done or lost. Without it he lends no mastery. Whoever is without it looks once a minute whether it is free, so a master who logs in while another character is still leaving gets it without typing anything. Logging out frees it; after a crash the area's start does.
 
 | Field | |
 |---|---|

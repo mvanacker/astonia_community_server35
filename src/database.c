@@ -1284,6 +1284,16 @@ int load_depot_for_char(int cID, int sID) {
     return add_query(DT_LOADDEPOT, buf, buf2, 0);
 }
 
+// The same without taking it from the character who has it.
+int load_depot_if_free(int cID, int sID) {
+    char buf[80], buf2[80];
+
+    snprintf(buf, sizeof(buf), "%d", cID);
+    snprintf(buf2, sizeof(buf2), "%d", sID);
+
+    return add_query(DT_LOADDEPOT, buf, buf2, 0);
+}
+
 int do_rename(int masterID, char *from, char *to) {
     char buf[256];
 

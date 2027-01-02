@@ -1018,7 +1018,9 @@ def crafts():
     g = enter()
     check(g.wait_for(lambda: messages("recipes") and messages("state"), 5) and not state()["on"], "crafts are off until somebody switches them on")
     g.say("/crafts on")
-    check(g.wait_for(lambda: state()["on"] and state()["here"], 10), "crafts are on and the account's knowledge is here (%r)" % state())
+    g.wait_for(lambda: state()["on"], 10)
+    g.send_ext(ac.EXT_CL_CRAFT, b"\1")  # as the window does when it opens: fetches what the account knows from another character of it
+    check(g.wait_for(lambda: state()["on"] and state()["here"] and any("Mining: " in t for t in g.text), 10), "crafts are on and the account's knowledge is here (%r)" % state())
     recipes = messages("recipes")[-1]["recipes"]
     check(recipes.get(SWORD, ("",))[0] == "Sword" and len(recipes) > 40 and not any("Claw" in r[0] or "Glove" in r[0] for r in recipes.values()), "%d recipes to know" % len(recipes))
 
