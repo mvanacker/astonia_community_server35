@@ -12,7 +12,7 @@ It works for the area the god is in, until it is switched off there or that area
 | `/quiet on 26 51 2` | The same, but those in the 5x5 tiles around 26,51 stay. |
 | `/quiet call mad_knight 113 64` | A monster by the name of its template in the zone files, on exactly that tile. The answer has its number. It doesn't come back when slain. |
 | `/quiet hold`, `/quiet go` | Monsters stand still and do nothing, and then do as they like again. |
-| `/quiet put 712 113 64` | Monster 712 stands on that tile now. |
+| `/quiet put 712 113 64` | Number 712 stands on that tile now: a monster, or anybody else who is no player. |
 | `/quiet hits`, `/quiet dice` | Every blow of a player hits, and then by the dice again. |
 | `/quiet empty` | The god's own backpack and hand are empty. Unlike the bin it leaves nothing in the list of `/recover`. |
 | `/quiet off` | All of it ends. The monsters are back within a second, the pentagrams fill up as they always do. |
