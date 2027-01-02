@@ -1,5 +1,5 @@
 key11_13:
-name="Knoger Key 1"
+name="Gang Leader's Door Key"
 description="A finished key. Should open something now. A door, perhaps."
 value=5
 sprite=13413
@@ -21,7 +21,7 @@ arg="0089000013"
 ;
 
 Golem_key_part1:
-name="Key part"
+name="Gang Leader's Door Key Part"
 description="An orange key part. Might want to find all pieces."
 sprite=13414
 flag=IF_TAKE
@@ -33,7 +33,7 @@ arg="02"
 ;
 
 Golem_key_part2:
-name="Key part"
+name="Gang Leader's Door Key Part"
 description="An orange key part. Might want to find all pieces."
 sprite=13415
 flag=IF_TAKE
@@ -46,7 +46,7 @@ arg="02"
 
 
 Golem_key_part3:
-name="Key part"
+name="Gang Leader's Door Key Part"
 description="An orange key part. Might want to find all pieces."
 sprite=13416
 flag=IF_TAKE

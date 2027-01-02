@@ -499,7 +499,7 @@ arg="11000700"          # nr 9, istarget 0, direction 7 (up), usable 0
 ;
 
 mine_key1:
-name="Mine-Key-1"
+name="Mine Level 1 Chest Key"
 description="Treasure chest key from mine level 1."
 value=25
 sprite=50004
@@ -509,7 +509,7 @@ flag=IF_QUEST
 ;
 
 mine_key2:
-name="Mine-Key-2"
+name="Mine Level 2 Chest Key"
 description="Treasure chest key from mine level 2."
 value=25
 sprite=50004
@@ -519,7 +519,7 @@ flag=IF_QUEST
 ;
 
 mine_key3:
-name="Mine-Key-3"
+name="Mine Level 3 Chest Key"
 description="Treasure chest key from mine level 3."
 value=25
 sprite=50004
@@ -529,7 +529,7 @@ flag=IF_QUEST
 ;
 
 mine_key4:
-name="Mine-Key-4"
+name="Mine Level 4 Chest Key"
 description="Treasure chest key from mine level 4."
 value=25
 sprite=50004
@@ -539,7 +539,7 @@ flag=IF_QUEST
 ;
 
 mine_key5:
-name="Mine-Key-5"
+name="Mine Level 5 Chest Key"
 description="Treasure chest key from mine level 5."
 value=25
 sprite=50004
@@ -549,7 +549,7 @@ flag=IF_QUEST
 ;
 
 mine_key6:
-name="Mine-Key-6"
+name="Mine Level 6 Chest Key"
 description="Treasure chest key from mine level 6."
 value=25
 sprite=50004
@@ -559,7 +559,7 @@ flag=IF_QUEST
 ;
 
 mine_key7:
-name="Mine-Key-7"
+name="Mine Level 7 Chest Key"
 description="Treasure chest key from mine level 7."
 value=25
 sprite=50004
@@ -569,7 +569,7 @@ flag=IF_QUEST
 ;
 
 mine_key8:
-name="Mine-Key-8"
+name="Mine Level 8 Chest Key"
 description="Treasure chest key from mine level 8."
 value=25
 sprite=50004
@@ -803,7 +803,7 @@ arg="E700F200000001"   # x=238, y=243, a=12, quiet=1
 ;
 
 mine_gateway_key_part1:
-name="Mine gateway key part"
+name="Mine Gateway Key Part"
 description="One of four parts of the mine gateway key."
 value=10
 sprite=52201
@@ -815,7 +815,7 @@ arg="01"
 ;
 
 mine_gateway_key_part2:
-name="Mine gateway key part"
+name="Mine Gateway Key Part"
 description="One of four parts of the mine gateway key."
 value=10
 sprite=52202
@@ -827,7 +827,7 @@ arg="02"
 ;
 
 mine_gateway_key_part3:
-name="Mine gateway key part"
+name="Mine Gateway Key Part"
 description="One of four parts of the mine gateway key."
 value=10
 sprite=52203
@@ -839,7 +839,7 @@ arg="04"
 ;
 
 mine_gateway_key_part4:
-name="Mine gateway key part"
+name="Mine Gateway Key Part"
 description="One of four parts of the mine gateway key."
 value=10
 sprite=52204
