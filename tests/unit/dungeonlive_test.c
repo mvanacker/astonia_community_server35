@@ -219,11 +219,29 @@ static void gone(int cn) { // logs out
     remove_destroy_char(cn);
 }
 
+static double ms(void) {
+    struct timespec t;
+
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
+}
+
+static double make_most; // ms, the longest of one tick's tries
+
 static void say_to(int cn, const char *text) {
     char buf[200];
+    int n, k;
+    double t;
 
     snprintf(buf, sizeof(buf), "%s says: \"%s\"", ch[cn].name, text);
     dungeon_talk(master, cn, analyse_text_driver(master, LOG_TALK, buf, cn), buf);
+    for (k = 0; k < DUN_TRIES; k++) { // a layout is made in several ticks
+        for (n = 0; n < DUN_SLOTS && !(dungeon[n].number && dungeon[n].making.on); n++);
+        if (n == DUN_SLOTS) break;
+        t = ms();
+        dungeon_tick();
+        make_most = max(make_most, ms() - t);
+    }
 }
 
 static struct dungeon *mine(int cn) { return open_of(ch[cn].ID); }
@@ -1310,6 +1328,34 @@ static void rare(void) {
 }
 
 // The boss fights, marks the ground and calls help.
+// A dungeon is made in several ticks. Who is gone by then finds it when he comes back.
+static void leaves_early(void) {
+    char buf[] = "Ivo says: \"create 30\"";
+    struct dungeon *d;
+    int a, n;
+
+    where = "leaves early";
+    a = player_new("Ivo", 50);
+    shrines(a)->continuity = 50;
+    dungeon_talk(master, a, 0, buf);
+    d = mine(a);
+    CHECK(d && d->making.on, "not being made");
+    dungeon_talk(master, a, 0, buf);
+    strcpy(buf, "Ivo says: \"enter\"");
+    dungeon_talk(master, a, 0, buf);
+    CHECK(slot_at(ch[a].x, ch[a].y) < 0, "he is in before it is there");
+    ch[a].serial++; // somebody else in his place
+    for (n = 0; n < DUN_TRIES && d->making.on; n++) dungeon_tick();
+    CHECK(d->number && !d->making.on && d->l.rooms, "not made");
+    CHECK(slot_at(ch[a].x, ch[a].y) < 0, "the wrong one goes in");
+    ch[a].serial--;
+    say_to(a, "enter");
+    CHECK(slot_at(ch[a].x, ch[a].y) == d->slot, "he can't enter it later");
+    close_dungeon(d, "test");
+    tick(1);
+    gone(a);
+}
+
 static void boss_fight(void) {
     int a, n, k, next, hurt_at, low, helpers = 0;
     const struct dun_type *t;
@@ -1382,13 +1428,6 @@ static void hunted(void) {
     gone(a);
 }
 
-static double ms(void) {
-    struct timespec t;
-
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
-}
-
 // All places taken, with a player fighting in each.
 static void crowd(void) {
     static int p[DUN_SLOTS + 1];
@@ -1421,7 +1460,7 @@ static void crowd(void) {
     tick(TICKS * 20);
     busy = (ms() - t) / (TICKS * 20);
     most = used_chars;
-    printf("%d dungeons at once: %.2f ms a tick with a fight in each (%.3f ms with none), %d characters, %d items more, opening takes at most %.0f ms, %.1f MB for the state\n", DUN_SLOTS, busy, idle, most, used_items - items, open_most, sizeof(dungeon) / 1e6);
+    printf("%d dungeons at once: %.2f ms a tick with a fight in each (%.3f ms with none), %d characters, %d items more, opening takes at most %.0f ms, %.1f in one tick, %.1f MB for the state\n", DUN_SLOTS, busy, idle, most, used_items - items, open_most, make_most, sizeof(dungeon) / 1e6);
     CHECK(most < maxchars * 9 / 10, "%d characters of %d", most, maxchars);
     for (n = 0; n < DUN_SLOTS; n++)
         if (dungeon[n].number) close_dungeon(dungeon + n, "test");
@@ -1477,6 +1516,7 @@ int main(void) {
     elites_shared();
     comes_back();
     rare();
+    leaves_early();
     boss_fight();
     hunted();
     weld_twice();

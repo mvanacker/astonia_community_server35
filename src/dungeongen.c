@@ -942,10 +942,10 @@ int dun_check(const struct dun_layout *l) {
     return DUNC_GOOD;
 }
 
-int dun_generate(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int *refused) {
+int dun_generate_some(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int from, int tries, int *refused) {
     int n, why;
 
-    for (n = 0; n < DUN_TRIES; n++) {
+    for (n = from; n < from + tries; n++) {
         why = dun_make(l, type, seed + n * 7919u, size, extra);
         if (!why) why = dun_check(l);
         if (!why) {
@@ -956,3 +956,5 @@ int dun_generate(struct dun_layout *l, int type, unsigned int seed, int size, in
     }
     return 0;
 }
+
+int dun_generate(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int *refused) { return dun_generate_some(l, type, seed, size, extra, 0, DUN_TRIES, refused); }

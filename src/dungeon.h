@@ -222,6 +222,8 @@ extern const char *const dun_check_name[DUNC_CNT];
 
 // Makes a layout until one is good. refused[DUNC_CNT] (or NULL) counts the others by reason. 0: none in DUN_TRIES.
 #define DUN_TRIES 2000
+// The same, a few tries at a time: tries number from to from + tries - 1. 0: none of those
+int dun_generate_some(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int from, int tries, int *refused);
 int dun_generate(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int *refused);
 int dun_make(struct dun_layout *l, int type, unsigned int seed, int size, int extra); // one try, without the check: a DUNC_*
 int dun_check(const struct dun_layout *l); // knows nothing of how it was made
