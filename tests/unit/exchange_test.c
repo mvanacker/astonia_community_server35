@@ -108,7 +108,7 @@ struct char_row {
     struct blob chr, item, ppd;
 };
 struct depot_row {
-    int ID, area, mirror, cID, gold, tokens, graves, bought, owed, version;
+    int ID, area, mirror, cID, gold, graves, bought, version;
     struct blob data; // 3.5's
 };
 struct tab_row {
@@ -442,10 +442,9 @@ static void execute(const char *q) {
         affected = 1;
         if (strstr(q, "data=NULL")) r->data.len = 0;
         if (strstr(q, "set gold=")) {
-            number_after(q, "gold=", &r->gold), number_after(q, "tokens=", &r->tokens), number_after(q, "graves=", &r->graves);
+            number_after(q, "gold=", &r->gold), number_after(q, "graves=", &r->graves);
             number_after(q, "version=", &r->version);
         }
-        if (strstr(q, ",owed=0")) r->owed = 0;
         if ((p = strstr(q, "area=")) && p < where) {
             r->area = atoi(p + 5);
             number_after(p, "mirror=", &r->mirror);
@@ -464,16 +463,6 @@ static void execute(const char *q) {
         unhex(p, (unsigned char *)r->name, STASH_NAME);
         blob_after(p, "','", &r->items);
     } else if (!strncmp(q, "insert into depot (ID,", 22)) {
-        if (strstr(q, ",owed) ")) {
-            struct depot_row *r;
-
-            number_after(q, "values (", &ID);
-            if ((r = depot_row(ID))) {
-                number_after(q, "owed=owed+", &value);
-                r->owed += value;
-                return;
-            }
-        }
         for (n = 0; n < ROWS && work.depot[n].ID; n++);
         if (n == ROWS || sscanf(strstr(q, "values ("), "values (%d,%d,%d,%d,%d", &work.depot[n].ID, &work.depot[n].area, &work.depot[n].mirror, &work.depot[n].cID, &work.depot[n].version) != 5) unknown(q);
     } else if (!strncmp(q, "insert into depot_old ", 22)) { // nobody reads it
@@ -572,14 +561,14 @@ static void execute(const char *q) {
             num(now.rows, 0, r->tab), num(now.rows, 1, r->color), num(now.rows, 2, SAVE_VERSION);
             text(now.rows, 3, r->name), col(now.rows++, 4, r->items.data, r->items.len);
         }
-    } else if (!strncmp(q, "select data,area,mirror,cID,version,gold,tokens,graves,bought,owed from depot", 77)) {
+    } else if (!strncmp(q, "select data,area,mirror,cID,version,gold,graves,bought from depot", 65)) {
         struct depot_row *r;
 
         number_after(where, "ID=", &ID);
         if (!(r = depot_row(ID))) return;
         col(0, 0, r->data.len ? r->data.data : NULL, r->data.len);
         num(0, 1, r->area), num(0, 2, r->mirror), num(0, 3, r->cID), num(0, 4, r->version), num(0, 5, r->gold);
-        num(0, 6, r->tokens), num(0, 7, r->graves), num(0, 8, r->bought), num(0, 9, r->owed);
+        num(0, 6, r->graves), num(0, 7, r->bought);
         now.rows = 1;
     } else if (!strncmp(q, "select sID,chr", 14)) { // who logs in is always the first one
         struct char_row *r = work.chars;
@@ -725,7 +714,6 @@ int __wrap_argon2id_verify_password(const char *stored, const char *pass, const 
 struct total {
     int item[TAGS];
     int silver; // units of the metal
-    int tokens;
     long long gold;
 };
 
@@ -752,7 +740,6 @@ static void count(struct total *t, const struct db *db) {
             for (m = 0; m < len / (int)sizeof(struct item); m++) count_item(t, (struct item *)buf + m);
         }
         if (d->ID) t->gold += d->gold;
-        if (d->ID) t->tokens += d->tokens + d->owed;
         if (d->ID && d->data.len) {
             memset(buf, 0, sizeof(buf));
             uncompress_string(buf, (unsigned char *)d->data.data, sizeof(buf));
@@ -2307,10 +2294,6 @@ static int right(struct scenario *s, const struct total *was, char *why, int siz
     }
     if (is.gold != was->gold && !(s->flags & NO_GOLD)) {
         snprintf(why, size, "%lld coins became %lld", was->gold, is.gold);
-        return 0;
-    }
-    if (is.tokens != was->tokens) {
-        snprintf(why, size, "%d tokens became %d", was->tokens, is.tokens);
         return 0;
     }
     return 1;

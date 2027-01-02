@@ -240,6 +240,28 @@ static void strength(void) {
     nolimit_on = 0;
 }
 
+// Accounts that buy thousands from each other, among honest buyers of 20 at 100 to 139
+static void rings(void) {
+    static const int ring[] = {2, 3, 4, 6}, honest[] = {0, 1, 4, 40};
+    struct market_sale s[46];
+    int r, h, up, n, cnt, got, want;
+    char what[80];
+
+    for (r = 0; r < 4; r++)
+        for (h = 0; h < 4; h++)
+            for (up = 0; up < 2; up++) {
+                cnt = ring[r] + honest[h];
+                for (n = 0; n < cnt; n++) s[n] = (struct market_sale){n + 1, {100 + n, 100 + n}, n < honest[h] ? 100 + n : up ? 50000 : 11, n < honest[h] ? 20 : 100000};
+                got = market_suggest(s, cnt, 10);
+                if (cnt < MARKET_BUYERS) want = 0;
+                else if (ring[r] > honest[h] || (ring[r] == honest[h] && !up)) want = up ? 50000 : 11; // most accounts are theirs
+                else want = 100 + (up ? (cnt - 1) / 2 : (cnt - 1) / 2 - ring[r]);
+                snprintf(what, sizeof(what), "a ring of %d against %d honest buyers, %s", ring[r], honest[h], up ? "up" : "down");
+                expect(what, got, want);
+                if (honest[h] > ring[r] && (got < 100 || got > 99 + honest[h])) expect("stays within what the honest ones paid", got, 100);
+            }
+}
+
 // amounts: {buyer, {lowest seller, highest seller}, price, units}
 static void suggestions(void) {
     struct market_sale s[12] = {{1, {10, 10}, 200, 100}, {2, {10, 11}, 210, 100}, {3, {10, 10}, 220, 100}, {4, {10, 10}, 300, 100}};
@@ -258,11 +280,9 @@ static void suggestions(void) {
     expect("but as much", market_suggest(s, 4, 221), 210);
     expect("merchants pay 95% at most", market_merchants(221), 209);
 
-    // four honest buyers of 10 and two accounts that buy thousands from each other: what the two want doesn't count
-    for (n = 0; n < 6; n++) s[n] = (struct market_sale){n + 1, {10 + n, 10 + n}, n < 4 ? 100 + n : 50000, n < 4 ? 20 : 100000};
-    expect("two rich ones don't make the price", market_suggest(s, 6, 10), 103);
-    for (n = 4; n < 6; n++) s[n].price = 11;
-    expect("neither up nor down", market_suggest(s, 6, 10), 100);
+    // what somebody paid on several days is one price
+    for (n = 0; n < 8; n++) s[n] = (struct market_sale){n < 4 ? n + 1 : 4, {10, 11}, n < 3 ? 100 + n : 50 * (n - 3), n == 7 ? 300 : 100};
+    expect("one price for each buyer", market_suggest(s, 8, 10), 101);
 
     // one unit each from three helpers, and the rest from one
     for (n = 0; n < 4; n++) s[n] = (struct market_sale){n + 1, {10 + n, 10 + n}, 50000, n ? 1 : 100000};
@@ -315,6 +335,7 @@ static void prices(void) {
     expect("of something worthless", market_real_amount(0), 2);
 
     suggestions();
+    rings();
 }
 
 int main(void) {

@@ -2,7 +2,7 @@
 # The market (docs/marketplace.md) with real servers and a real MariaDB: six
 # players trade in three areas at once and come and go, while area servers are
 # killed and connections to the database cut. In the end every coin and every
-# unit of silver must be there. Takes about a minute after the build.
+# unit of silver must be there, and no server may have crashed by itself. Takes about a minute after the build.
 #
 # Usage: tests/stress/market.sh [seconds]   (from anywhere, default 60)
 #        KEEP=1 tests/stress/market.sh      (leave the stack running)

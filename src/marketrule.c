@@ -377,61 +377,32 @@ static int by_price(const void *a, const void *b) {
 
 int market_merchants(int value) { return value < 1 ? 0 : (int)(value * 95ll / 100); } // buyprice() in store.c
 
-static int by_amount(const void *a, const void *b) { // the most first
-    double x = *(const double *)a, y = *(const double *)b;
-
-    return x > y ? -1 : x < y;
-}
-
-// How much one buyer can count, so that nobody is more than a fifth of all
-// that counts. With only four of them all count the same.
-static double most_of_one(double *bought, int buyers) {
-    double rest = 0;
-    int n;
-
-    qsort(bought, buyers, sizeof(*bought), by_amount);
-    for (n = 0; n < buyers; n++) rest += bought[n];
-    for (n = 0; n < min(buyers, 5); n++) {
-        if (bought[n] <= rest / (5 - n)) return rest / (5 - n);
-        rest -= bought[n];
-    }
-    return buyers ? bought[buyers - 1] : 0;
-}
-
 unsigned int market_suggest(const struct market_sale *sale, int sales, int merchant_value) {
-    static __thread struct market_sale s[MARKET_SALES];
-    static __thread double by_buyer[MARKET_SALES], weight[MARKET_SALES];
-    double sum = 0, half = 0, most;
-    int n, m, buyers = 0, sellers = 0;
+    static __thread struct market_sale own[MARKET_SALES]; // what each of them bought, and the price it cost on average
+    int n, m, buyers = 0, sellers = 0, real = market_real_amount(merchant_value), part = (real + MARKET_BUYERS - 1) / MARKET_BUYERS;
+    long long amount = 0;
 
     sales = min(sales, MARKET_SALES);
-    if (sales < 1) return 0;
-    memcpy(s, sale, sizeof(*s) * sales);
-    qsort(s, sales, sizeof(*s), by_price);
-
     for (n = 0; n < sales; n++) {
-        double bought = 0;
+        long long units = 0;
+        double paid = 0;
 
-        sellers |= s[n].seller[0] != s[0].seller[0] || s[n].seller[1] != s[0].seller[0];
-        for (m = 0; m < n && s[m].buyer != s[n].buyer; m++);
-        if (m < n) continue;
-        for (; m < sales; m++)
-            if (s[m].buyer == s[n].buyer) bought += s[m].amount;
-        by_buyer[buyers++] = bought;
+        sellers |= sale[n].seller[0] != sale[0].seller[0] || sale[n].seller[1] != sale[0].seller[0];
+        for (m = 0; m < buyers && own[m].buyer != sale[n].buyer; m++);
+        if (m < buyers) continue;
+        for (m = n; m < sales; m++) {
+            if (sale[m].buyer != sale[n].buyer) continue;
+            units += sale[m].amount;
+            paid += (double)sale[m].amount * sale[m].price;
+        }
+        if (units < 1) continue;
+        own[buyers].buyer = sale[n].buyer;
+        own[buyers++].price = (unsigned int)(paid / units);
+        amount += min(units, part); // or one who buys a lot would be enough, with some helpers
     }
-    if (buyers < MARKET_BUYERS || !sellers) return 0;
-    most = most_of_one(by_buyer, buyers);
+    if (buyers < MARKET_BUYERS || !sellers || amount < real) return 0;
 
-    for (n = 0; n < sales; n++) {
-        double bought = 0;
-
-        for (m = 0; m < sales; m++)
-            if (s[m].buyer == s[n].buyer) bought += s[m].amount;
-        sum += weight[n] = bought > most ? s[n].amount * most / bought : s[n].amount;
-    }
-    if (sum + 1e-6 < market_real_amount(merchant_value)) return 0;
-    for (n = 0; n < sales - 1; n++)
-        if ((half += weight[n]) * 2 >= sum - 1e-6) break;
-
-    return s[n].price < (unsigned int)market_merchants(merchant_value) ? 0 : s[n].price;
+    qsort(own, buyers, sizeof(*own), by_price);
+    n = (buyers - 1) / 2;
+    return own[n].price < (unsigned int)market_merchants(merchant_value) ? 0 : own[n].price;
 }

@@ -63,7 +63,7 @@
 #define ARMORY_TABLE "create table if not exists clan_armory (ID int not null auto_increment, clan int not null, clan_serial int not null, donor int not null, donated int not null, borrower int not null default 0, loan int not null default 0, lent int not null default 0, save_version int not null, item blob not null, primary key (ID), key clan (clan,clan_serial), key borrower (borrower)) engine=InnoDB"
 // The stash of an account (stash.c). The table depot has one row for it: gold and the like, and which area has it.
 // depot.data is 3.5's, moved to stash_tab when the account uses it next, with a copy in depot_old
-#define DEPOT_COLUMNS "alter table depot add column if not exists version int not null default 1, add column if not exists gold int not null default 0, add column if not exists tokens int not null default 0, add column if not exists graves int not null default 0, add column if not exists bought int not null default 0, add column if not exists owed int not null default 0"
+#define DEPOT_COLUMNS "alter table depot add column if not exists version int not null default 1, add column if not exists gold int not null default 0, add column if not exists graves int not null default 0, add column if not exists bought int not null default 0"
 
 #define STASH_TAB_TABLE "create table if not exists stash_tab (ID int not null, tab int not null, color int not null default 0, save_version int not null, name varbinary(40) not null, items blob not null, primary key (ID,tab)) engine=InnoDB"
 #define DEPOT_OLD_TABLE "create table if not exists depot_old (nr int not null auto_increment, ID int not null, moved int not null, data blob not null, primary key (nr), key ID (ID)) engine=InnoDB"
@@ -609,10 +609,10 @@ static void text_stash_tab(struct text *t, const struct stash *st, int nr) {
 }
 
 static void text_stash_head(struct text *t, const struct stash *st) {
-    text_add(t, "gold=%d,tokens=%d,graves=%d,version=%d", st->gold, st->tokens, st->graves, STASH_VERSION);
+    text_add(t, "gold=%d,graves=%d,version=%d", st->gold, st->graves, STASH_VERSION);
 }
 
-// The stash of an account. Not written: bought and owed, which others change
+// The stash of an account. Not written: bought, which others change
 void batch_stash(struct stash *st, int leaves) {
     unsigned long long tabs = st->changed;
     int n, head = st->head;

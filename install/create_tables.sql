@@ -345,10 +345,8 @@ CREATE TABLE depot (
   data blob default null,
   version int NOT NULL default 1,
   gold int NOT NULL default 0,
-  tokens int NOT NULL default 0,
   graves int NOT NULL default 0,
   bought int NOT NULL default 0,
-  owed int NOT NULL default 0,
   PRIMARY KEY  (ID)
 ) ENGINE=InnoDB;
 

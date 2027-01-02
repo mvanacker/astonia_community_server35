@@ -124,10 +124,10 @@ int market_real_amount(int merchant_value);
 // What the best trader gets for one from a merchant
 int market_merchants(int value);
 
-// The suggested price for one unit: the price in the middle of what was sold.
-// 0, no suggestion: fewer than MARKET_BUYERS bought, only one sold, it was a
-// trifle, or merchants pay more. Nobody counts for more than a fifth, or as
-// much as the others if there are only four.
+// The suggested price for one unit: what the buyer in the middle paid. Every
+// account counts the same, however much it bought, so a ring has to be as many
+// as all the others to move it. 0, no suggestion: fewer than MARKET_BUYERS
+// bought, only one sold, it was a trifle, or merchants pay more.
 #define MARKET_BUYERS 4
 unsigned int market_suggest(const struct market_sale *sale, int sales, int merchant_value);
 

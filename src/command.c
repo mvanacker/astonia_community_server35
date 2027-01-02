@@ -1324,14 +1324,7 @@ void cmd_renclub(int cn, char *ptr) {
 static void show_account(int cn, struct stash *st, const unsigned char *data, int len) {
     if (st) {
         log_char(cn, LOG_SYSTEM, 0, "Your bank account contains %d gold.", st->gold / 100);
-        log_char(cn, LOG_SYSTEM, 0, "You own %d payment tokens.", st->tokens);
     } else log_char(cn, LOG_SYSTEM, 0, "Your bank account can't be reached right now. Please try again in a moment.");
-}
-
-static void set_tokens(int cn, struct stash *st, const unsigned char *data, int len) {
-    if (!st) return;
-    memcpy(&st->tokens, data, sizeof(st->tokens));
-    stash_changed(st, -1, cn);
 }
 
 int command(int cn, char *ptr) // 1=ok, 0=repeat
@@ -2754,13 +2747,6 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
             }
         }
 
-        return 1;
-    }
-
-    if ((len = cmdcmp(ptr, "settoken", 8)) && (ch[cn].flags & (CF_GOD))) {
-        int cnt = atoi(ptr + len);
-
-        stash_when(cn, set_tokens, &cnt, sizeof(cnt));
         return 1;
     }
 
