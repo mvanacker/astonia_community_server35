@@ -211,7 +211,7 @@
 #define DRD_DUNGEONMOB MAKE_DRD(DEV_ID_A4, 21) // on their monsters
 #define DRD_STARTER_PPD MAKE_DRD(DEV_ID_A4, 22 | PERSISTENT_PLAYER_DATA) // gear for new characters (starter.h)
 #define DRD_HINTS_PPD MAKE_DRD(DEV_ID_A4, 23 | PERSISTENT_PLAYER_DATA) // hints for newcomers (hints.h)
-#define DRD_CRAFT_PPD MAKE_DRD(DEV_ID_A4, 41 | PERSISTENT_PLAYER_DATA) // when he last had his account's craft knowledge, time_now (craft.c)
+#define DRD_CRAFT_NEW MAKE_DRD(DEV_ID_A4, 41) // on players: what they learnt of the crafts since they came (craftstore.c)
 #define DRD_RARELUCK_PPD MAKE_DRD(DEV_ID_A4, 16 | PERSISTENT_PLAYER_DATA) // luck with rare drops (rareluck.h)
 
 void *set_data(int cn, int ID, int size); // create buffer of size at "position" ID of cn

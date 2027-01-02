@@ -74,5 +74,4 @@ int summary(char *key, int sID);
 void log_dc(int cn);
 struct depot_ppd;
 int load_depot_for_char(int cID, int sID);
-int load_depot_if_free(int cID, int sID);
 void release_depot(int sID, int cID);

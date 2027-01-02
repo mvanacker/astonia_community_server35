@@ -45,7 +45,6 @@
 #include "club.h"
 #include "badip.h"
 #include "depot.h"
-#include "craft.h"
 #include "container.h"
 #include "note.h"
 #include "argon.h"
@@ -1291,16 +1290,6 @@ int load_depot_for_char(int cID, int sID) {
 
     snprintf(buf3, sizeof(buf3), "%10d:%10d", sID, cID);
     server_chat(1039, buf3);
-
-    return add_query(DT_LOADDEPOT, buf, buf2, 0);
-}
-
-// The same without taking it from the character who has it.
-int load_depot_if_free(int cID, int sID) {
-    char buf[80], buf2[80];
-
-    snprintf(buf, sizeof(buf), "%d", cID);
-    snprintf(buf2, sizeof(buf2), "%d", sID);
 
     return add_query(DT_LOADDEPOT, buf, buf2, 0);
 }
@@ -4304,31 +4293,8 @@ void db_update_global(void) {
     update_global_online();
 }
 
-// The character of the account who has its depot now, "" if nobody or if it can't be told, and what the
-// account knew of the crafts when he was saved last
-static void depot_holder(int sID, char *name, int size, struct craft_record *craft) {
-    static struct depot_ppd depot;
-    char query[160];
-    MYSQL_RES *result;
-    MYSQL_ROW row;
-
-    name[0] = 0;
-    bzero(craft, sizeof(*craft));
-    snprintf(query, sizeof(query), "select chars.name,depot.data from depot, chars where depot.ID=%d and chars.ID=depot.cID", sID);
-    if (mysql_query_con(&mysql, query) || !(result = mysql_store_result_cnt(&mysql))) return;
-    if ((row = mysql_fetch_row(result)) && row[0]) snprintf(name, size, "%s", row[0]);
-    if (row && row[1]) {
-        bzero(&depot, sizeof(depot));
-        uncompress_string((unsigned char *)&depot, (unsigned char *)row[1], sizeof(depot));
-        *craft = depot.craft;
-    }
-    mysql_free_result_cnt(result);
-}
-
 void db_load_depot_for_char(int cID, int sID) {
     struct depot_ppd *ppd;
-    struct craft_record craft;
-    char holder[40];
     int co;
 
     lock_server();
@@ -4352,8 +4318,6 @@ void db_load_depot_for_char(int cID, int sID) {
         ppd->loaded = 1;
     } else {
         xlog("Could not load depot for %s (sID=%d, this is not an error)", ch[co].name, sID);
-        depot_holder(sID, holder, sizeof(holder), &craft);
-        craft_held(co, holder, &craft);
     }
 
     unlock_server();

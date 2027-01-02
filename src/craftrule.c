@@ -108,34 +108,22 @@ int craft_recipe_find(const char *const word[], int words, int *used) {
     return -1;
 }
 
-int craft_knows_all(const struct craft_record *r, int recipe) {
-    return craft_recipe_ok(recipe) && (r->recipe[recipe / 32] >> (recipe & 31) & 1);
-}
+int craft_knows(const struct craft_record *r, int recipe) { return craft_recipe_ok(recipe) && r->tier[recipe]; }
 
 int craft_tier(const struct craft_record *r, int gear) {
     if (gear < 0 || gear >= craft_gears) return 0;
-    if (craft_knows_all(r, CRAFT_GEAR + gear)) return craft_gear[gear].tiers;
-    return gear < CRAFT_TIERED ? r->tier[gear / 2] >> (gear & 1) * 4 & 15 : 0;
+    return min(r->tier[CRAFT_GEAR + gear], craft_gear[gear].tiers);
 }
 
-int craft_knows(const struct craft_record *r, int recipe) {
-    return recipe >= CRAFT_GEAR ? craft_tier(r, recipe - CRAFT_GEAR) > 0 : craft_knows_all(r, recipe);
+int craft_knows_all(const struct craft_record *r, int recipe) {
+    if (!craft_knows(r, recipe)) return 0;
+    return r->tier[recipe] == CRAFT_ALL || recipe < CRAFT_GEAR || craft_tier(r, recipe - CRAFT_GEAR) == craft_gear[recipe - CRAFT_GEAR].tiers;
 }
 
-int craft_learn(struct craft_record *r, int recipe) {
-    if (!craft_recipe_ok(recipe) || craft_knows_all(r, recipe)) return 0;
-    r->version = CRAFT_VERSION;
-    r->recipe[recipe / 32] |= 1u << (recipe & 31);
-    return 1;
-}
-
-int craft_study(struct craft_record *r, int gear, int tier) {
-    int shift = (gear & 1) * 4;
-
-    if (gear < 0 || gear >= craft_gears || tier < 1 || craft_tier(r, gear) >= tier) return 0;
-    if (tier >= craft_gear[gear].tiers) return craft_learn(r, CRAFT_GEAR + gear);
-    r->version = CRAFT_VERSION;
-    r->tier[gear / 2] = (r->tier[gear / 2] & ~(15 << shift)) | tier << shift;
+int craft_learn(struct craft_record *r, int recipe, int tier) {
+    if (!craft_recipe_ok(recipe) || tier < 1 || tier > CRAFT_ALL || r->tier[recipe] >= tier) return 0;
+    if (craft_knows_all(r, recipe)) return 0; // studied up to the last tier is as good as taught
+    r->tier[recipe] = tier;
     return 1;
 }
 

@@ -48,25 +48,21 @@ extern const char *const craft_material[MATS];
 #define MINER_WALLS 8 // mining level n after this many walls times n * n
 #define MINER_MOST 25
 
-// ---- what an account knows, in its depot (struct depot_ppd) ----
+// ---- what an account knows (craftstore.c) ----
 
-#define CRAFT_VERSION 1
 #define CRAFT_GEAR 64 // recipes: potions from 0 (potionrule.h), gear from here
 #define CRAFT_RECIPES 96
-#define CRAFT_TIERED 16 // only so many kinds of gear can have tiers
+#define CRAFT_ALL 255 // tier of a recipe he knows whole, also if there are more tiers one day
 
 struct craft_record {
-    unsigned char version; // 0: never used, all zero
     unsigned char mastery; // CRAFT_...
     unsigned char changes; // of the mastery
     unsigned char miner; // 1: a Miner's points of 3.5 were counted, that happens once
-    unsigned int recipe[CRAFT_RECIPES / 32];
     int dug; // walls in the mines
-    unsigned char tier[CRAFT_TIERED / 2]; // 4 bits for each of the first kinds of gear: studied up to this tier. Who knows the whole kind has its bit in recipe[]
-    int later[3]; // 0, for the gathering skills
+    unsigned char tier[CRAFT_RECIPES]; // 0: unknown, CRAFT_ALL, or the highest tier he can make
 };
 
-// The order is saved in recipe[], only ever add at the end.
+// Their numbers are saved, only ever add at the end.
 struct craft_gear {
     const char *name;
     const char *item; // template, with %d for the tier if there are tiers
@@ -87,8 +83,7 @@ int craft_recipe_price(int recipe); // of a lesson, in gold
 int craft_knows(const struct craft_record *r, int recipe); // gear: at least one tier of it
 int craft_knows_all(const struct craft_record *r, int recipe);
 int craft_tier(const struct craft_record *r, int gear); // the highest he can make, 0: none
-int craft_learn(struct craft_record *r, int recipe); // the whole kind. 0: he knew
-int craft_study(struct craft_record *r, int gear, int tier); // up to this tier. 0: he knew
+int craft_learn(struct craft_record *r, int recipe, int tier); // up to this tier, CRAFT_ALL: the whole kind. 0: he knew
 
 void craft_price(int gear, int tier, int need[MATS]);
 int craft_value(int gear, int tier); // what a shop thinks of it, in silver

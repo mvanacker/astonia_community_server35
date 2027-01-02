@@ -3,13 +3,11 @@
  *
  * Crafts in the game, see craft.h.
  *
- * What an account knows is a part of its depot, which one character of it
- * holds at a time. A character without it asks for it (as the bank does) and
- * his command waits until it is there. The others can read it: who digs without
- * it has the same mining level, and his walls count if the one who has it is in
- * the same area. Everything that is made is checked,
- * paid and made in one go in one tick, and depot, backpack and character are
- * saved in one transaction, so nothing can be had twice or lost by a crash.
+ * What an account knows is read when one of its characters comes, and belongs
+ * to all of them at once (craftstore.c). Everything that is made is checked,
+ * paid and made in one go in one tick, and backpack, character and what he
+ * learnt are saved in one transaction, so nothing can be had twice or lost by
+ * a crash.
  */
 
 #include <ctype.h>
@@ -29,12 +27,10 @@
 #include "database.h"
 #include "date.h"
 #include "death.h"
-#include "depot.h"
 #include "drdata.h"
 #include "drvlib.h"
 #include "econ.h"
 #include "essence.h"
-#include "exchange.h"
 #include "gearrule.h"
 #include "item_id.h"
 #include "log.h"
@@ -52,29 +48,19 @@
 #include "trade.h"
 #include "craft.h"
 
-#define FETCH_TRIES 6 // half a second apart
-#define LOOK_TICKS (TICKS * 60)
-#define FETCH_TICKS (TICKS / 2)
+#define WAIT_TICKS (TICKS * 8) // for the record
+#define READ_TICKS (TICKS * 60) // other characters may have learnt something in another area
+#define FRESH_TICKS (TICKS * 10) // for the mastery
 #define CONFIRM_TIME 30 // seconds
-#define ARRIVE_TIME 60 // seconds: who had the record this short ago comes from another area with it
-
-struct craft_ppd { // DRD_CRAFT_PPD
-    int had; // time_now
-};
 
 static struct session {
     int cn, serial;
     char want[100]; // a command that waits for the record
-    int tries, last; // at fetching it
-    int looked; // whether it is free, nobody asked for it
-    char holder[40]; // who has it
-    int mining; // his level, as it was saved last
-    int digs, told; // walls that count for nobody, and that he heard so
-    int arrived; // he had the record in the last area and gets it back
+    int since; // ticker
     unsigned int study; // serial of the piece to take apart, to confirm
     int study_time;
     int asked, asked_time; // a mastery to confirm
-    int had; // the client knows that he has the record
+    int told; // craft_changes() the client knows of
 } sessions[MAXPLAYER];
 
 static struct session *session_of(int cn) {
@@ -87,7 +73,7 @@ static struct session *session_of(int cn) {
         memset(s, 0, sizeof(*s));
         s->cn = cn;
         s->serial = ch[cn].serial;
-        s->last = s->looked = ticker - TICKS * 60;
+        s->told = -1;
     }
     return s;
 }
@@ -104,74 +90,20 @@ static void tell(int cn, const char *format, ...) {
     craft_send_reply(cn, buf);
 }
 
-static struct depot_ppd *depot_of(int cn) {
-    struct depot_ppd *ppd;
-
-    if (!crafts_on || !(ch[cn].flags & CF_PLAYER)) return NULL;
-    ppd = get_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    return ppd && ppd->loaded ? ppd : NULL;
-}
-
-// The character of his account in this area who has the record, 0: nobody here
-static int holder_here(int cn) {
-    const int *list;
-    int n, all;
-
-    if (!crafts_on || !(ch[cn].flags & CF_PLAYER)) return 0;
-    if (depot_of(cn)) return cn;
-    all = exchange_players(&list);
-    for (n = 0; n < all; n++)
-        if (ch[list[n]].sID == ch[cn].sID && depot_of(list[n])) return list[n];
-    return 0;
-}
-
-struct craft_record *craft_of(int cn) {
-    struct depot_ppd *ppd = depot_of(cn);
-
-    return ppd ? &ppd->craft : NULL;
-}
-
-// The depot is only written if this says so.
-static void changed(int cn) {
-    struct depot_ppd *ppd = depot_of(cn);
-
-    if (!ppd) return;
-    ppd->craft.version = CRAFT_VERSION;
-    ppd->changes++;
-}
-
-// ---- getting the record ----
-
-static void fetch(int cn, struct session *s) {
-    if (ticker - s->last < FETCH_TICKS) return;
-    s->last = ticker;
-    s->tries++;
-    load_depot_for_char(ch[cn].ID, ch[cn].sID);
-}
-
-// His command, for later. want "": nothing, he only should have the record
+// His command, for when the record is here. "": nothing
 static void wait_for_record(int cn, const char *want) {
     struct session *s = session_of(cn);
 
-    if (!s) return;
-    if (want[0]) snprintf(s->want, sizeof(s->want), "%s", want);
-    s->tries = 0;
-    s->holder[0] = 0;
-    fetch(cn, s);
-}
-
-void craft_held(int cn, const char *name, const struct craft_record *r) {
-    struct session *s = session_of(cn);
-
-    if (!s) return;
-    snprintf(s->holder, sizeof(s->holder), "%s", name);
-    s->mining = craft_mining(r->dug);
+    craft_load(cn, 0);
+    if (!s || !want[0]) return;
+    snprintf(s->want, sizeof(s->want), "%s", want);
+    s->since = ticker;
 }
 
 // ---- who can do what ----
 
 int craft_master(int cn, int craft) {
-    struct craft_record *r;
+    const struct craft_record *r;
     int x, y, co;
 
     if (!crafts_on || craft == CRAFT_NONE || !(ch[cn].flags & CF_PLAYER)) return 0;
@@ -196,18 +128,16 @@ int craft_prof(int cn, int p) {
 }
 
 int craft_miner(int cn) {
-    struct session *s;
-    int co;
+    const struct craft_record *r;
 
     if (!crafts_on) return ch[cn].prof[P_MINER];
-    if ((co = holder_here(cn))) return craft_mining(craft_of(co)->dug);
-    return (s = session_of(cn)) ? s->mining : 0; // it is in another area
+    return (r = craft_of(cn)) ? craft_mining(r->dug) : 0;
 }
 
 // What was points in 3.5: the experience comes back. The first Miner of the
 // account sets its mining, and nobody after him: the points are back, so they
 // could be spent on another one where crafts are off.
-static void convert(int cn, struct craft_record *r) {
+static void convert(int cn) {
     static const int gone[] = {P_SMITH, P_ALCHEMIST, P_MINER, P_ENHANCER};
     int n, points = 0, back = 0, old = ch[cn].value[1][V_PROFESSION], miner = ch[cn].prof[P_MINER];
     char was[120];
@@ -216,11 +146,7 @@ static void convert(int cn, struct craft_record *r) {
     if (!points) return;
 
     show_prof_info(cn, cn, was, sizeof(was));
-    if (miner && !r->miner) {
-        r->miner = 1;
-        r->dug = max(r->dug, craft_walls(min(miner, MINER_MOST)));
-        changed(cn);
-    }
+    if (miner) craft_add_miner(cn, craft_walls(min(miner, MINER_MOST)));
     for (n = 0; n < (int)ARRAYSIZE(gone); n++) ch[cn].prof[gone[n]] = 0;
     while (points-- > 0 && ch[cn].value[1][V_PROFESSION] > max(1, skill[V_PROFESSION].start)) back += raise_cost(V_PROFESSION, --ch[cn].value[1][V_PROFESSION]);
     back = min(back, ch[cn].exp_used);
@@ -318,7 +244,7 @@ static int free_slots(int cn, int *slot, int most) {
 
 int craft_make(int cn, int gear, int tier, int count) {
     const struct craft_gear *g = craft_gear + gear;
-    struct craft_record *r = craft_of(cn);
+    const struct craft_record *r = craft_of(cn);
     int need[MATS], slot[CRAFT_MOST], n, k, in, master, can = count;
     char name[40], text[120];
 
@@ -414,7 +340,7 @@ static int is_precious(int in, int gear, int tier) {
 }
 
 static void study(int cn) {
-    struct craft_record *r = craft_of(cn);
+    const struct craft_record *r = craft_of(cn);
     struct session *s = session_of(cn);
     int in = ch[cn].citem, gear, tier;
     char upto[40] = "";
@@ -438,8 +364,7 @@ static void study(int cn) {
         return;
     }
     s->study = 0;
-    if (!craft_study(r, gear, tier)) return;
-    changed(cn);
+    if (!craft_add_recipe(cn, CRAFT_GEAR + gear, tier)) return;
     dlog(cn, in, "taken apart to learn %s%s", craft_gear[gear].name, upto);
     ch[cn].citem = 0;
     ch[cn].flags |= CF_ITEMS;
@@ -461,10 +386,7 @@ void craft_sky(int cn, struct potion_sky *sky) {
 }
 
 void craft_tried(int cn, int recipe) {
-    struct craft_record *r = craft_of(cn);
-
-    if (recipe < 0 || !r || !craft_learn(r, recipe)) return;
-    changed(cn);
+    if (recipe < 0 || !craft_add_recipe(cn, recipe, CRAFT_ALL)) return;
     tel("craftlearn", "id=%d what=%d how=try", ch[cn].ID, recipe);
     log_char(cn, LOG_SYSTEM, 0, "\260c2Thou wilt remember these flowers: %s. See /craft.", craft_recipe_name(recipe));
     craft_send(cn);
@@ -562,7 +484,7 @@ int craft_brew(int cn, int recipe, const unsigned char *extra, int count) {
 // ---- mastery ----
 
 static void choose(int cn, const char *name) {
-    struct craft_record *r = craft_of(cn);
+    const struct craft_record *r = craft_of(cn);
     struct session *s = session_of(cn);
     int craft, price;
 
@@ -599,12 +521,10 @@ static void choose(int cn, const char *name) {
     s->asked = 0;
     if (price) {
         if (!essence_pay(cn, price)) return;
-        r->changes++;
     }
     dlog(cn, 0, "crafts: master %s, was %s, %d essences", craft_name[craft], craft_name[r->mastery], price);
     tel("craftmaster", "id=%d lvl=%d craft=%d was=%d n=%d", ch[cn].ID, ch[cn].level, craft, r->mastery, price);
-    r->mastery = craft;
-    changed(cn);
+    craft_add_master(cn, craft, price > 0);
     tell(cn, "Thou art a master %s now. Whoever stands within %d tiles can use thy mastery too.", craft_name[craft], CRAFT_RANGE);
     craft_send(cn);
 }
@@ -670,7 +590,7 @@ static void stat_text(const struct potion *p, char *buf, size_t size) {
 
 static void show(int cn, int recipe, int tier, const unsigned char *extra) {
     static const char *const when[] = {"Now", "Full moon", "Equinox", "Solstice"};
-    struct craft_record *r = craft_of(cn);
+    const struct craft_record *r = craft_of(cn);
     unsigned char n[POTION_TYPES];
     struct potion_sky sky;
     struct potion p[4];
@@ -720,7 +640,7 @@ static void show(int cn, int recipe, int tier, const unsigned char *extra) {
 }
 
 static void overview(int cn, int craft) {
-    struct craft_record *r = craft_of(cn);
+    const struct craft_record *r = craft_of(cn);
     int n, c;
     char text[700];
     size_t len;
@@ -826,14 +746,15 @@ static void run(int cn, const char *args) {
 }
 
 int craft_command(int cn, const char *args) {
-    struct craft_record *r;
+    int fresh;
 
     if (!crafts_on || !(ch[cn].flags & CF_PLAYER)) return 0;
     while (isspace((unsigned char)*args)) args++;
 
-    if (!(r = craft_of(cn))) wait_for_record(cn, args[0] ? args : " ");
+    fresh = strncasecmp(args, "mastery", 7) ? READ_TICKS * 2 : FRESH_TICKS; // another character may just have chosen one
+    if (!craft_of(cn) || !craft_load(cn, fresh)) wait_for_record(cn, args[0] ? args : " ");
     else {
-        convert(cn, r);
+        convert(cn);
         run(cn, args);
     }
     return 1;
@@ -851,51 +772,24 @@ void craft_switch(int cn, const char *args) {
 }
 
 void craft_tick(int nr) {
-    struct craft_record *r;
-    struct craft_ppd *ppd;
     struct session *s;
     char want[100];
-    int cn;
+    int cn, here;
 
     if (!crafts_on || (ticker + nr) % 6 || !player[nr] || !(cn = player[nr]->cn) || !(s = session_of(cn))) return;
 
-    r = craft_of(cn);
-    if ((ppd = set_data(cn, DRD_CRAFT_PPD, sizeof(*ppd)))) {
-        if (!s->arrived) s->arrived = !r && ppd->had && time_now - ppd->had < ARRIVE_TIME ? 1 : 2;
-        if (r) ppd->had = time_now;
-        else if (s->arrived == 2) ppd->had = 0; // another one took it here
-    }
-    if (r) {
-        s->arrived = 2;
-        s->digs = s->told = 0;
-        convert(cn, r);
-        if (s->want[0]) {
-            strcpy(want, s->want);
-            s->want[0] = 0;
-            run(cn, want);
-        }
-    } else if (s->want[0]) {
-        if (s->tries < FETCH_TRIES) fetch(cn, s);
-        else if (ticker - s->last >= FETCH_TICKS) {
-            s->want[0] = 0;
-            if (s->holder[0]) tell(cn, "Thy account's craft knowledge is with %s right now. Nothing was done or lost. Try again in a moment.", s->holder);
-            else tell(cn, "Thy account's craft knowledge is not here yet. Nothing was done or lost. Try again in a moment.");
-        }
-    } else if (s->arrived == 1) { // his knowledge comes along, also if an idle character of his was quicker
-        s->looked = ticker;
-        if (s->tries < FETCH_TRIES) fetch(cn, s);
-        else s->arrived = 2;
-    } else if (ticker - s->looked >= LOOK_TICKS) { // the character who had it may be gone: a master should lend his mastery without typing anything
-        s->looked = ticker;
-        load_depot_if_free(ch[cn].ID, ch[cn].sID);
-    }
-    if (!r && s->digs && !s->told && s->holder[0]) {
-        s->told = 1;
-        log_char(cn, LOG_SYSTEM, 0, "%s is in another area with what thy account knows of the crafts. Thou digst with the same mining, %d, but thy walls do not count for the next level. Type /craft to have it here.", s->holder, s->mining);
+    craft_check(cn);
+    here = craft_load(cn, s->want[0] ? ticker - s->since : READ_TICKS);
+    if (craft_of(cn)) convert(cn);
+    if (s->want[0] && (here || ticker - s->since > WAIT_TICKS)) {
+        strcpy(want, s->want);
+        s->want[0] = 0;
+        if (craft_of(cn)) run(cn, want);
+        else tell(cn, "It cannot be read now what thy account knows of the crafts. Nothing was done or lost. Try again in a moment.");
     }
     if (!player[nr]) return;
-    if (s->had != (r ? 1 : 2)) {
-        s->had = r ? 1 : 2;
+    if (s->told != craft_changes(cn)) {
+        s->told = craft_changes(cn);
         craft_send(cn);
     }
     if (player[nr]) craft_send_signs(nr);
@@ -939,7 +833,7 @@ static void stack(int in, int cn, int material) {
 }
 
 static void read_book(int in, int cn) {
-    struct craft_record *r = craft_of(cn);
+    const struct craft_record *r = craft_of(cn);
     int recipe = it[in].drdata[0];
 
     if (!crafts_on) {
@@ -951,11 +845,10 @@ static void read_book(int in, int cn) {
         log_char(cn, LOG_SYSTEM, 0, "It takes a moment to remember what thy account knows. Try again.");
         return;
     }
-    if (!craft_learn(r, recipe)) { // whoever only studied a piece learns the other tiers
+    if (!craft_add_recipe(cn, recipe, CRAFT_ALL)) { // whoever only studied a piece learns the other tiers
         log_char(cn, LOG_SYSTEM, 0, "Thou knowest this already. Somebody else may want the book.");
         return;
     }
-    changed(cn);
     dlog(cn, in, "read, learnt %s", craft_recipe_name(recipe));
     tel("craftlearn", "id=%d what=%d how=book", ch[cn].ID, recipe);
     remove_item_char(in);
@@ -1012,19 +905,12 @@ void craft_drops(int cn, int co) {
 }
 
 void craft_dug(int cn) {
-    struct session *s;
-    struct craft_record *r;
-    int old, co = holder_here(cn);
+    const struct craft_record *r = craft_of(cn);
+    int old;
 
-    if (!co) {
-        if ((s = session_of(cn))) s->digs = 1;
-        return;
-    }
-    r = craft_of(co);
-    if (r->dug >= craft_walls(MINER_MOST)) return;
+    if (!r || r->dug >= craft_walls(MINER_MOST)) return;
     old = craft_mining(r->dug);
-    r->dug++;
-    changed(co);
+    craft_add_wall(cn);
     if (craft_mining(r->dug) > old) {
         log_char(cn, LOG_SYSTEM, 0, "\260c2Thy mining is %d now. Thou findst more and tirest less.", old + 1);
         tel("craftmine", "id=%d lvl=%d mining=%d", ch[cn].ID, ch[cn].level, old + 1);
@@ -1035,7 +921,7 @@ void craft_dug(int cn) {
 
 int craft_teacher(int cn, int prof_nr, const char *line, char *reply, size_t size) {
     static const int craft[] = {[P_SMITH] = CRAFT_SMITH, [P_ALCHEMIST] = CRAFT_ALCHEMIST, [P_MINER] = CRAFT_NONE, [P_ENHANCER] = CRAFT_ENHANCER};
-    struct craft_record *r;
+    const struct craft_record *r;
     const char *word[20], *p;
     char said[100], *w;
     int n = 0, words = 0, k, price;
@@ -1092,8 +978,7 @@ int craft_teacher(int cn, int prof_nr, const char *line, char *reply, size_t siz
         ch[cn].gold -= price;
         ch[cn].flags |= CF_ITEMS;
         econ_gold(cn, ECON_FEE, -price);
-        craft_learn(r, k);
-        changed(cn);
+        craft_add_recipe(cn, k, CRAFT_ALL);
         dlog(cn, 0, "learnt %s for %dG", craft_recipe_name(k), price / 100);
         tel("craftlearn", "id=%d what=%d how=teacher", ch[cn].ID, k);
         snprintf(reply, size, "For %dG I have taught thee: %s%s.", price / 100, craft_recipe_name(k), k >= CRAFT_GEAR && craft_gear[k - CRAFT_GEAR].tiers > 1 ? ", of every tier" : "");

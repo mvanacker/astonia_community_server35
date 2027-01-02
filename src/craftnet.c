@@ -35,6 +35,7 @@ enum { CL_SUBSCRIBE,
        CL_COMMAND };
 
 #define WANTS_PACK 2
+#define TIERED 16 // the state tells the tier of the first so many kinds of gear; the others have only one
 
 struct wire {
     int len;
@@ -56,6 +57,15 @@ static int listens(int cn) {
     int nr = ch[cn].player;
 
     return (ch[cn].flags & CF_PLAYER) && nr > 0 && nr < MAXPLAYER && player[nr] && player[nr]->cn == cn && player[nr]->craft_wants;
+}
+
+// a bit for every recipe he knows whole
+static void known_bits(const struct craft_record *r, unsigned int *bits) {
+    int n;
+
+    memset(bits, 0, CRAFT_RECIPES / 8);
+    for (n = 0; n < CRAFT_RECIPES; n++)
+        if (craft_knows_all(r, n)) bits[n / 32] |= 1u << (n & 31);
 }
 
 // Every recipe there is. Which flowers a potion takes is only told of the
@@ -87,19 +97,21 @@ static void send_recipes(int cn, const struct craft_record *r) {
         put_text(&w, craft_recipe_name(n));
     }
     w.buf[1] = cnt;
-    memcpy(player[nr]->craft_told, r->recipe, sizeof(r->recipe));
+    known_bits(r, player[nr]->craft_told);
     player[nr]->craft_told[CRAFT_RECIPES / 32] = 1;
     ext_send(nr, EXT_SV_CRAFT, w.buf, w.len);
 }
 
 void craft_send(int cn) {
-    struct craft_record none = {0}, *r = craft_of(cn);
+    const struct craft_record none = {0}, *r = craft_of(cn);
+    unsigned int bits[CRAFT_RECIPES / 32];
     struct wire w = {0};
     int n;
 
     if (!listens(cn)) return;
     n = ch[cn].player;
-    if (!player[n]->craft_told[CRAFT_RECIPES / 32] || memcmp(player[n]->craft_told, r ? r->recipe : none.recipe, sizeof(none.recipe))) {
+    known_bits(r ? r : &none, bits);
+    if (!player[n]->craft_told[CRAFT_RECIPES / 32] || memcmp(player[n]->craft_told, bits, sizeof(bits))) {
         send_recipes(cn, r ? r : &none);
         if (!listens(cn)) return;
     }
@@ -110,8 +122,8 @@ void craft_send(int cn) {
     put(&w, r->changes >= CRAFT_CHANGES ? 0 : CRAFT_CHANGES - r->changes, 1);
     put(&w, craft_mining(r->dug), 1);
     put(&w, r->dug, 4);
-    for (n = 0; n < CRAFT_RECIPES / 32; n++) put(&w, r->recipe[n], 4);
-    for (n = 0; n < CRAFT_TIERED; n++) put(&w, craft_tier(r, n), 1);
+    for (n = 0; n < CRAFT_RECIPES / 32; n++) put(&w, bits[n], 4);
+    for (n = 0; n < TIERED; n++) put(&w, craft_tier(r, n), 1);
     ext_send(ch[cn].player, EXT_SV_CRAFT, w.buf, w.len);
 }
 
@@ -158,7 +170,7 @@ void craft_send_reply(int cn, const char *text) {
 
 // The sign of his craft above the head of every master he sees.
 void craft_send_signs(int nr) {
-    struct craft_record *r;
+    const struct craft_record *r;
     struct wire w;
     int cn, co, x, y, sign;
 
@@ -237,6 +249,7 @@ void craft_receive(int nr, const unsigned char *data, int len) {
         }
         bzero(player[nr]->craft_pack, sizeof(player[nr]->craft_pack));
         player[nr]->craft_wants = data[1];
+        craft_load(cn, TICKS * 5);
         craft_send(cn);
         if (player[nr]) craft_send_pack(nr);
         break;

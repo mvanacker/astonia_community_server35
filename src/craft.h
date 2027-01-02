@@ -13,20 +13,18 @@
 
 struct craft_record;
 struct item;
-struct depot_ppd;
 struct potion;
 struct potion_sky;
 
 extern int crafts_on; // config: crafts. 0: 3.5's professions
 
-struct craft_record *craft_of(int cn); // what his account knows, NULL: another character of it has the record now
+const struct craft_record *craft_of(int cn); // what his account knows, NULL: not read yet
 int craft_master(int cn, int craft); // he himself or who lends it to him, 0: nobody
 int craft_prof(int cn, int p); // the profession p (P_...) as 3.5 would count it
 int craft_miner(int cn); // 0 .. 25, for the mines
 
 int craft_command(int cn, const char *args); // /craft
 void craft_switch(int cn, const char *args); // /crafts, for gods
-void craft_held(int cn, const char *name, const struct craft_record *r); // the record couldn't be fetched, this character has it. r: as it was saved last
 void craft_tick(int nr); // for every player in the game
 
 void craft_driver(int in, int cn); // hides, demon parts, recipe books
@@ -42,6 +40,17 @@ int craft_has(int cn, int material);
 int craft_empty_flask(int in);
 int craft_make(int cn, int gear, int tier, int count); // returns how many, tells him why not more
 int craft_brew(int cn, int recipe, const unsigned char *extra, int count); // extra: mushrooms, berry, stones
+
+// craftstore.c: the account's record
+int craft_load(int cn, int age); // is it here and not older than so many ticks? If not, it is asked for
+int craft_changes(int cn); // another number whenever something of it is different
+void craft_check(int cn); // now and then for everybody here
+int craft_add_recipe(int cn, int recipe, int tier); // as craft_learn()
+void craft_add_wall(int cn);
+void craft_add_master(int cn, int craft, int change); // change: it is not the first
+void craft_add_miner(int cn, int walls); // what the points of 3.5 are worth
+void craft_save(int cn); // in the transaction that saves him
+void craft_db(const char *account); // database thread
 
 // craftnet.c
 void craft_send(int cn); // EXT_SV_CRAFT: all he knows
