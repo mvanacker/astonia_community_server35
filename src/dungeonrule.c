@@ -12,6 +12,7 @@
 #include "dungeon.h"
 #include "nolimit.h"
 #include "killshare.h"
+#include "mission.h"
 
 #define LENGTH(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -109,17 +110,37 @@ int dun_class(int level) { return level <= 100 ? 500 + level : 600 + level; }
 
 // ---- pay ----
 
-// What an hour in the pentagrams gives a normal player with typical gear and the normal
-// rank, missions included: the table of docs/missions.md.
+// What an hour in the pentagrams brings a normal player with typical gear who always has a
+// mission (docs/missions.md, the lord included): exp of the kills and pentagrams, and demons
+// that count for the mission. What those pay goes by his rank, by the same rule as the
+// governor's. From level 40 on the number of demons hardly changes, so it stays above 100.
 static const struct {
-    int level, exp;
-} rate[] = {{1, 3000}, {10, 17000}, {20, 32000}, {30, 50000}, {40, 78000}, {50, 120000}, {60, 164000}, {70, 229000}, {80, 290000}, {90, 312000}, {100, 289000}, {150, 361000}}; // above 100 a quarter percent more a level, less than the pentagrams of Hell
+    int level, other, demons;
+} pace[] = {{1, 2000, 100}, {10, 15000, 160}, {20, 23000, 154}, {30, 32000, 142}, {40, 41000, 133}, {50, 58000, 130}, {60, 62000, 134}, {70, 84000, 138}, {80, 100000, 138}, {90, 88000, 138}, {100, 60000, 138}, {DUN_TOP, 60000, 138}};
 
-int dun_rate(int level) {
+// Members of a party slay more demons an hour for their missions than somebody alone, percent (tools/builds/partymore.py).
+static const int party_pace[PARTY_MAX + 1] = {100, 100, 120, 125, 135, 150, 160};
+
+static int pace_other(int level) {
     int n;
 
-    for (n = 0; n < LENGTH(rate) - 2 && level > rate[n + 1].level; n++);
-    return onward(level, rate[n].level, rate[n].exp, rate[n + 1].level, rate[n + 1].exp);
+    for (n = 0; n < LENGTH(pace) - 2 && level > pace[n + 1].level; n++);
+    return between(level, pace[n].level, pace[n].other, pace[n + 1].level, pace[n + 1].other);
+}
+
+static int pace_demons(int level, int players) { // in hundredths
+    int n;
+
+    for (n = 0; n < LENGTH(pace) - 2 && level > pace[n + 1].level; n++);
+    return between(level, pace[n].level, pace[n].demons, pace[n + 1].level, pace[n + 1].demons) * party_pace[max(1, min(PARTY_MAX, players))];
+}
+
+static int pace_demon(int level) { return min(level + DUN_DEMON_ABOVE, MISSION_MAX_LEVEL); } // the demons he would hunt
+
+static int whole(long long exp) { return exp > DUN_EXP_MOST ? DUN_EXP_MOST : (int)exp; }
+
+int dun_rate(int level, int have, int worth, int players) {
+    return whole(pace_other(level) + (long long)pace_demons(level, players) * mission_exp_for(pace_demon(level), have) / 10000 * worth / 100);
 }
 
 int dun_pay_level(int depth, int level) { return max(1, min(depth, level + DUN_PAY_ABOVE)); }
@@ -133,17 +154,18 @@ int dun_percent(int slain, int monsters) {
     return slain >= want ? 100 : slain * 100 / want;
 }
 
-int dun_run_exp(int depth, int level) { return (long long)dun_rate(dun_pay_level(depth, level)) * DUN_RUN_TIME / 3600; }
+// What missions pay goes by rank and not by the demons, so in easy dungeons it shrinks like points and strength
+int dun_run_exp(int depth, int level, int have, int players) { return (long long)dun_rate(dun_pay_level(depth, level), have, dun_worth(depth, level), players) * DUN_RUN_TIME / 3600; }
 
 int dun_kill_part(int depth, int level, int monsters, int players) {
     if (depth + 10 < level) return 0; // death.c kill_score_level()
     return monsters * depth * (100 + KILLSHARE_BONUS * (players - 1)) / (100 * players); // combat.c killshare_split()
 }
 
-int dun_pot(int depth, int level, int monsters, int players) {
-    int all = dun_run_exp(depth, level);
+int dun_pot(int depth, int level, int have, int monsters, int players) {
+    int all = dun_run_exp(depth, level, have, players);
 
-    return max(all * DUN_POT_LEAST / 100, all - dun_kill_part(depth, level, monsters * DUN_USUAL / 100, players));
+    return max(all / 100 * DUN_POT_LEAST, all - dun_kill_part(depth, level, monsters * DUN_USUAL / 100, players));
 }
 
 int dun_boss_exp(int pot, int percent) { return (long long)pot * DUN_BOSS_SHARE * percent / 10000; }
@@ -154,34 +176,25 @@ int dun_elite_exp(int pot, int nth) { return (long long)pot * (100 - DUN_BOSS_SH
 
 int dun_level_value(int level) { return ((4 * level + 6) * level + 4) * level + 1; } // (level + 1)^4 - level^4, which an int can't hold from 215 on
 
-int dun_first_exp(int depth, int level) {
-    return max(dun_level_value(dun_pay_level(depth, level)) / DUN_FIRST_LEVEL, dun_run_exp(depth, level) * DUN_FIRST_EXP / 100);
+int dun_first_exp(int depth, int level, int have) {
+    return max(dun_level_value(dun_pay_level(depth, level)) / DUN_FIRST_LEVEL, (int)((long long)dun_run_exp(depth, level, have, 1) * DUN_FIRST_EXP / 100));
 }
 
-// Fair military points an hour, in hundredths, by level of the dungeon: the table of
-// docs/missions.md. When that changes, these two tables are all there is to change here.
-static const struct {
-    int level, points;
-} point_rate[] = {{10, 1300}, {20, 1300}, {30, 1500}, {40, 2100}, {50, 2500}, {60, 2900}, {70, 3300}, {80, 3400}, {90, 3400}, {100, 3400}};
+// Military points of a run in hundredths: those of the demons he would have slain for missions in that time
+static int run_points(int level, int players) { return (long long)pace_demons(level, players) * mission_points_for(pace_demon(level)) / 100 * DUN_RUN_TIME / 3600; }
 
-static int run_points(int level) {
-    int n;
+// Like the governor, who sends whoever is above his strongest demons against those: from there on a dungeon as hard as they are is enough
+int dun_worth(int depth, int level) { return max(0, min(100, 100 - (min(level, MISSION_MAX_LEVEL) - DUN_WORTH_BELOW - depth) * DUN_WORTH_LESS)); }
 
-    for (n = 0; n < LENGTH(point_rate) - 2 && level > point_rate[n + 1].level; n++);
-    return between(level, point_rate[n].level, point_rate[n].points, point_rate[n + 1].level, point_rate[n + 1].points) * DUN_RUN_TIME / 3600;
-}
+int dun_military(int depth, int level, int players) { return run_points(dun_pay_level(depth, level), players) * dun_worth(depth, level) / 100; }
 
-int dun_worth(int depth, int level) { return max(0, min(100, 100 - (level - DUN_WORTH_BELOW - depth) * DUN_WORTH_LESS)); }
-
-int dun_military(int depth, int level) { return run_points(dun_pay_level(depth, level)) * dun_worth(depth, level) / 100; }
-
-int dun_shrine_military(int depth, int level) { return dun_military(depth, level) * 1000 / DUN_SHRINE_ARMY; }
+int dun_shrine_military(int depth, int level, int players) { return dun_military(depth, level, players) * 1000 / DUN_SHRINE_ARMY; }
 
 // the first time like its exp: so many runs' worth, and not less than this
 int dun_first_military(int depth, int level) {
     int pay = dun_pay_level(depth, level);
 
-    return max(5 + pay / 3, run_points(pay) * DUN_FIRST_EXP / 10000);
+    return max(5 + pay / 3, run_points(pay, 1) * DUN_FIRST_EXP / 10000);
 }
 
 // Stones found in the pentagrams in an hour, and the strength of one: earth, fire, ice, Hell (create.c)

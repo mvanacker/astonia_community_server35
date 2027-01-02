@@ -4,6 +4,7 @@
     python tools/builds/dungeonrate.py            the table for the crypt, about two minutes
     python tools/builds/dungeonrate.py mine       and for another type, mine or den
     python tools/builds/dungeonrate.py hours      hours from level 10 to 100 with and without the dungeons
+    python tools/builds/dungeonrate.py pents      what an hour of dungeons pays against an hour of pentagrams with missions, alone and in parties
 
 The fights are those of exprate.py (a model, not a measurement), with the monsters of src/dungeonrule.c and the groups of
 src/dungeongen.c: a player fights group after group, walks from one to the next, rests when he needs to, then the boss.
@@ -18,6 +19,7 @@ import character as c
 import combat as k
 import demons as dm
 import exprate as e
+import partymore
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 V = c.V
@@ -37,14 +39,16 @@ def source():
     nums = lambda text: [tuple(map(int, re.findall(r'-?\d+', line.split('//')[0]))) for line in text.splitlines() if line.strip().startswith('{')]
     kinds = nums(row(rule, r'dun_kind\[DUNK_KINDS\]'))
     values = nums(re.search(r'\} dun_value\[\] = \{\n(.*?)\n\};', rule, re.S)[1])
-    rate = [tuple(map(int, x)) for x in re.findall(r'\{(\d+), (\d+)\}', re.search(r'\} rate\[\] = \{(.*?)\};', rule, re.S)[1])]
+    line = re.search(r'\} pace\[\] = \{(.*?)\};', rule, re.S)[1].replace('DUN_TOP', re.search(r'#define DUN_TOP (\d+)', head)[1])
+    pace = [tuple(map(int, x)) for x in re.findall(r'\{(\d+), (\d+), (\d+)\}', line)]
+    party = [int(x) for x in re.search(r'party_pace\[[^]]*\] = \{(.*?)\}', rule)[1].split(',')]
     names = NAMES
     groups = {t: [(int(w), [names.index(x) for x in re.findall(r'DUNK_(\w+)', g)]) for w, g in re.findall(r'^    \{(\d+), \{(DUNK[^}]*)\}\}', rows, re.M)]
               for t, rows in re.findall(r'struct dun_group (\w+)_group\[\] = \{\n(.*?)\n\};', gen, re.S)}
-    return kinds, values, rate, groups, {n: int(v) for n, v in re.findall(r'^#define (\w+) (-?\d+)\b', head, re.M)}
+    return kinds, values, pace, party, groups, {n: int(v) for n, v in re.findall(r'^#define (\w+) (-?\d+)\b', head, re.M)}
 
 
-KINDS, VALUES, RATE, GROUPS, DEF = source()
+KINDS, VALUES, PACE, PARTY, GROUPS, DEF = source()
 # how a type differs besides its groups: seconds from the boss's marks to the blow (lordattack.h), longer ways
 BOSS_WINDUP = {'mine': 1.5, 'den': 1.5}
 WAYS = {'mine': 1.25, 'den': 1.1}
@@ -176,11 +180,32 @@ def best(cls, level, depth, runs=12, dungeon='crypt'):
 
 
 def level_value(n): return (n + 1) ** 4 - n ** 4
-def rate(level): return table(RATE, level, 1)
+
+
+def rate(level, size=1, rank=None):
+    """Exp an hour the dungeons pay a member of so many with this rank, that of his level if it isn't given: dungeonrule.c dun_rate"""
+    demon = min(level + DEF['DUN_DEMON_ABOVE'], 118)
+    return table(PACE, level, 1) + table(PACE, level, 2) * PARTY[size] / 100 * e.mission_exp(demon, e.normal_rank(level) if rank is None else rank)
+
+
+def pents():
+    """Members of a party against the same in the pentagrams, with the kept builds"""
+    sizes = (1, 2, 3, 6)
+    print('Exp an hour at the rank of the level: a normal player in typical gear in the pentagrams, lords included, and in dungeons of his level')
+    rows = []
+    for level in (30, 50, 75, 100):
+        for size in sizes:
+            runs = [r for cls in ('warrior', 'mage') if (r := partymore.place(cls, level, 'typical', size, 0 if size == 1 else partymore.server_numbers()[size - 2]))]
+            if not runs: continue
+            one = sum(r['exp'] + r['exp_mission'] * e.lord_share(400, r['demon'], level) for r in runs) / len(runs)
+            one /= 1 + sum(r['missions'] for r in runs) / len(runs) * e.LORD_TIME / 3600
+            rows.append([level, size, f'{one:,.0f}', f'{rate(level, size):,.0f}', f'{rate(level, size) / one:.0%}'])
+    e.table(['level', 'members', 'pentagrams', 'dungeons', 'share'], rows)
 
 
 def main():
     if sys.argv[1:] == ['hours']: return hours()
+    if sys.argv[1:] == ['pents']: return pents()
     dungeon = sys.argv[1] if sys.argv[1:] else 'crypt'
     print('level class      dungeon  seconds  build    lowest hp')
     for level in (10, 20, 30, 40, 50, 60, 70, 80, 90):
