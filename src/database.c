@@ -399,11 +399,37 @@ int init_database(void) {
     else return 1;
 }
 
+// mysql_real_escape_string() without its connection: the game thread writes its
+// queries while the database thread may just be closing and opening that one.
+// What it makes is the same with every character set the server uses, in which no
+// byte of a longer character looks like one of these.
+unsigned long db_escape(char *to, const char *from, unsigned long len) {
+    const char *start = to;
+    char c;
+
+    for (; len; len--, from++) {
+        switch (*from) {
+        case 0: c = '0'; break;
+        case '\n': c = 'n'; break;
+        case '\r': c = 'r'; break;
+        case 26: c = 'Z'; break;
+        case '\\':
+        case '\'':
+        case '"': c = *from; break;
+        default: *to++ = *from; continue;
+        }
+        *to++ = '\\';
+        *to++ = c;
+    }
+    *to = 0;
+    return to - start;
+}
+
 #define MAXDRDATA (1024 * 64)
 
 #define COMPRESS_MAGIC 0x84736251
 
-int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, int ilen, int *xlen) {
+int compress_escape_string(unsigned char *dst, unsigned char *src, int ilen, int *xlen) {
     struct z_stream_s zs;
     int ret, olen, rlen;
     unsigned char buf[ilen * 2 + 64]; // room for the header and an empty block: a character may carry nothing at all
@@ -439,7 +465,7 @@ int compress_escape_string(MYSQL *my, unsigned char *dst, unsigned char *src, in
     *(unsigned int *)(buf + 4) = ilen;
     *(unsigned int *)(buf + 8) = olen;
 
-    mysql_real_escape_string(my, dst, buf, olen + 12);
+    db_escape((char *)dst, (char *) buf, olen + 12);
 
     rlen = strlen(dst);
 
@@ -530,12 +556,12 @@ static void text_add(struct text *t, const char *format, ...) {
 
 static void text_raw(struct text *t, const void *data, int len) {
     text_need(t, len * 2 + 1);
-    t->len += mysql_real_escape_string(&mysql, t->buf + t->len, data, len);
+    t->len += db_escape(t->buf + t->len, data, len);
 }
 
 static void text_packed(struct text *t, void *data, int len) {
     text_need(t, len * 4 + 256); // compress_escape_string() packs into twice the size, each byte may need two
-    t->len += compress_escape_string(&mysql, (unsigned char *)t->buf + t->len, data, len, NULL);
+    t->len += compress_escape_string((unsigned char *)t->buf + t->len, data, len, NULL);
 }
 
 static void text_end(struct text *t) {
@@ -1086,7 +1112,7 @@ char *sql_esc(char *dst, size_t dstsize, const char *src) {
 
     if (dstsize == 0) return dst;
     if (len > (dstsize - 1) / 2) len = (dstsize - 1) / 2;
-    mysql_real_escape_string(&mysql, dst, src, len);
+    db_escape(dst, src, len);
     return dst;
 }
 
@@ -1094,7 +1120,7 @@ int add_task(void *task, int len) {
     char buf[len * 4 + 256];
     char data[len * 4];
 
-    mysql_real_escape_string(&mysql, data, task, len);
+    db_escape(data, task, len);
 
     snprintf(buf, sizeof(buf), "insert into task values(0,'%s')", data);
 
@@ -1221,7 +1247,7 @@ int add_clanlog(int clan, int serial, int cID, int prio, char *format, ...) {
     vsnprintf(buf, 250, format, args);
     va_end(args);
 
-    mysql_real_escape_string(&mysql, ebuf, buf, strlen(buf));
+    db_escape(ebuf, buf, strlen(buf));
 
     snprintf(qbuf, sizeof(qbuf), "insert into clanlog values(0,%d,%d,%d,%d,%d,'%s')",
              time_now,
@@ -3139,7 +3165,7 @@ void db_exterminate(char *who, char *desc) {
     }
     nrb = mysql_affected_rows(&mysql);
 
-    mysql_real_escape_string(&mysql, buf2, desc, strlen(desc));
+    db_escape(buf2, desc, strlen(desc));
     snprintf(buf, sizeof(buf), "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_WARN, time_now, buf2);
     if (mysql_query(&mysql, buf)) {
         elog("db_punish5: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -3308,7 +3334,7 @@ void db_rescue_char(char *IDstring) {
         return;
     }
 
-    mysql_real_escape_string(&mysql, cbuf, (void *)tmp, sizeof(struct character));
+    db_escape(cbuf, (void *)tmp, sizeof(struct character));
     snprintf(buf, sizeof(buf), "update chars set current_area=%d,allowed_area=%d,current_mirror=%d,chr='%s' where ID=%d",
              current_area,
              allowed_area,
@@ -3849,7 +3875,7 @@ void db_punish(char *who, char *desc) {
     }
     mysql_query(&mysql, "unlock tables");
 
-    mysql_real_escape_string(&mysql, buf2, desc, strlen(desc));
+    db_escape(buf2, desc, strlen(desc));
     snprintf(buf, sizeof(buf), "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_PUNISH, time_now, buf2);
     if (mysql_query(&mysql, buf)) {
         elog("db_punish5: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
@@ -3895,7 +3921,7 @@ void db_warn(char *who, char *desc) {
     sID = atoi(row[0]);
     mysql_free_result(result);
 
-    mysql_real_escape_string(&mysql, buf2, desc, strlen(desc));
+    db_escape(buf2, desc, strlen(desc));
 
     snprintf(buf, sizeof(buf), "insert sub_note values(0,%d,%d,%d,'%s')", sID, NOTE_WARN, time_now, buf2);
     if (mysql_query(&mysql, buf)) {

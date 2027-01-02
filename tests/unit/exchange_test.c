@@ -187,10 +187,13 @@ static int number_after(const char *q, const char *what, int *value) {
     return p != NULL;
 }
 
+// x'...' has hex digits, '...' what db_escape() made
 static int unhex(const char *p, unsigned char *to, int size) {
     int n;
 
-    for (n = 0; p[0] != '\'' && n < size; n++, p += 2) {
+    if (p[-2] != 'x') {
+        for (n = 0; *p != '\'' && n < size; n++, p++) to[n] = *p != '\\' ? *p : *++p == '0' ? 0 : *p == 'n' ? '\n' : *p == 'r' ? '\r' : *p == 'Z' ? 26 : *p;
+    } else for (n = 0; p[0] != '\'' && n < size; n++, p += 2) {
         to[n] = (p[0] > '9' ? p[0] - 'a' + 10 : p[0] - '0') * 16 + (p[1] > '9' ? p[1] - 'a' + 10 : p[1] - '0');
     }
     if (*p != '\'') {
@@ -227,9 +230,10 @@ static void unknown(const char *q) {
 
 static void execute(const char *q) {
     int n, ID = 0, area = 0, mirror = 0, cID = 0, keep = 0, value;
-    const char *p, *where = strstr(q, " where ");
+    const char *p, *where = NULL;
 
     affected = 0;
+    for (p = strstr(q, " where "); p; p = strstr(p + 1, " where ")) where = p; // the last: blobs may say so as well
     if (!where) where = "";
 
     if (!strncmp(q, "update chars set chr='", 22)) {
@@ -490,26 +494,9 @@ void __wrap_mysql_close(MYSQL *my) {}
 MYSQL *__wrap_mysql_real_connect(MYSQL *my, const char *host, const char *user, const char *pass, const char *db, unsigned int port, const char *sock, unsigned long flags) { return my; }
 unsigned int __wrap_sleep(unsigned int seconds) { return 0; }
 unsigned long __wrap_mysql_real_escape_string(MYSQL *my, char *to, const char *from, unsigned long len) {
-    static const char hex[] = "0123456789abcdef";
-    unsigned long n;
-    char *start = to;
-
-    if (bench) { // as MariaDB does it
-        for (n = 0; n < len; n++) {
-            const char *p = memchr("\0\n\r\\'\"\032", from[n], 7);
-
-            if (p) *to++ = '\\';
-            *to++ = p ? "0nr\\'\"Z"[p - "\0\n\r\\'\"\032"] : from[n];
-        }
-        *to = 0;
-        return to - start;
-    }
-    for (n = 0; n < len; n++) {
-        *to++ = hex[(unsigned char)from[n] / 16];
-        *to++ = hex[(unsigned char)from[n] % 16];
-    }
-    *to = 0;
-    return len * 2;
+    printf("FAIL the connection is used outside the database thread, which may just be closing it\n");
+    stop();
+    return 0;
 }
 int __wrap_argon2id_verify_password(const char *stored, const char *pass, const char *pepper) { return 1; }
 
@@ -847,7 +834,7 @@ static void alts_play(void) {
 static void old_start(void) {
     static struct depot_ppd old;
     static char text[sizeof(old) * 4 + 256];
-    int compress_escape_string(MYSQL * my, unsigned char *dst, unsigned char *src, int ilen, int *xlen);
+    int compress_escape_string(unsigned char *dst, unsigned char *src, int ilen, int *xlen);
 
     two_players();
     store_citem(A);
@@ -855,8 +842,8 @@ static void old_start(void) {
     snprintf(old.itm[5].description, sizeof(old.itm[5].description), "tag %d", next_tag++);
     snprintf(old.itm[119].description, sizeof(old.itm[119].description), "tag %d", next_tag++);
     old.gold = 2500;
-    text[compress_escape_string(NULL, (unsigned char *)text, (unsigned char *)&old, sizeof(old), NULL)] = '\'';
-    work.depot[0].data.len = unhex(text, work.depot[0].data.data, BLOB);
+    text[2 + compress_escape_string((unsigned char *)text + 2, (unsigned char *)&old, sizeof(old), NULL)] = '\'';
+    work.depot[0].data.len = unhex(text + 2, work.depot[0].data.data, BLOB);
     work.depot[0].version = 1;
     work.depot[0].gold = 0;
 }
