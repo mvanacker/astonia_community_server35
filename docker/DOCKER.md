@@ -95,6 +95,7 @@ It is installed, updated, backed up and rolled back by `tools/deploy_play.sh` in
 | `AS35_CHATHOST` | `localhost` | Chat server hostname |
 | `AS35_MIN_CLIENT_VERSION` | `3` | Clients with an older protocol version are refused at login with a "please update" message |
 | `AS35_DENSE_PENTS` | `1` | `1`: groups of weaker demons at every pentagram, `0`: 3.5's one demon with 3.5's rules (`docs/pentagram_quest.md`). A god can change it for one area with `/pents dense` and `/pents old` |
+| `AS35_PARTY_PENTS` | `1` | `1`: a pentagram calls more groups of demons when a party touches it, `0`: one for everybody (`docs/pentagram_quest.md`). A god can change it for one area with `/pents party 1` and `/pents party 0` |
 | `AS35_LORD_ATTACKS` | `1` | `1`: demon lords mark the ground for big attacks, `0`: they only strike (`docs/pentagram_quest.md`). A god can change it for one area with `/lords mark` and `/lords plain` |
 | `AS35_HELL_PENTS` | `0` | `1`: the door in Brannington leads to the pentagrams of Hell and governors send there, `0`: it is shut (`docs/hell.md`) |
 | `AS35_MIRROR_CAP` | `200` | Players in an area mirror before arrivals go to the next running mirror (mirror 1 fills first) |

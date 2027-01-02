@@ -24,6 +24,7 @@
 #define PARTY_AWAY_SECONDS 600 // a member who is offline longer than this has left
 #define PARTY_SEEN_SECONDS 60 // how often online members are written down as seen
 #define PARTY_HELP_SECONDS 120 // a blow, a spell or a heal counts this long: later, no share of kills others make
+#define PARTY_FIGHT_SECONDS 30 // and this long he is fighting: pentagrams call more demons for him (demonkind.h)
 #define PARTY_VIEW_TILES DISTMAX // clients get the position of members this near
 
 #define PARTY_CHANNEL 14 // chat channel, see cname[] in chat.c
@@ -113,6 +114,9 @@ int party_members(int cn, int cID[PARTY_MAX]);
 // share in it: online in this area, alive, connected, has helped lately, near
 // by killshare_party_near(). Fills who[] with character numbers, returns how many.
 int party_near(int ID, int co, int who[PARTY_MAX]);
+
+// The members who are near a place and have helped within PARTY_FIGHT_SECONDS.
+int party_fighting(int ID, int x, int y, int who[PARTY_MAX]);
 
 // Player cn struck at co, hit or miss, cast something at him or healed him.
 // Counts as help if co is a monster or a member of his party.

@@ -2291,6 +2291,14 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
             return 1;
         }
 
+        if (!strncasecmp(ptr, "party", 5)) {
+            int on;
+
+            if (sscanf(ptr + 5, "%d", &on) == 1) party_pents = on != 0;
+            log_char(cn, LOG_SYSTEM, 0, "Pentagrams here call %s for parties. Change with /pents party 1 or /pents party 0.", party_pents ? "more demons" : "no more demons");
+            return 1;
+        }
+
         pentstat_flush(); // the telemetry of the two doesn't mix
         if (!strncasecmp(ptr, "dense", 5)) pents_dense = 1;
         else if (!strncasecmp(ptr, "old", 3)) pents_dense = 0;

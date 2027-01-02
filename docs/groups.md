@@ -65,6 +65,8 @@ Why 20: the 3D client shows about 10 tiles to either side and 14 ahead at its us
 
 Why the line of sight: 20 tiles round a pentagram hold about 815 floor tiles instead of 140, but only 42% of them see the middle. Without it somebody could wait safely in the next corridor, or six could hunt in six rooms and share it all. Of the floor one can walk to in 20 steps 79% is in sight, so a party in one place loses little; whoever is round the corner is where he was with 8 tiles. In sight there are 3 to 5 pentagrams instead of 1 to 2, so a party can spread a bit and still share. An alt still has to help every 2 minutes, on top of it in the same area and within the 10 levels.
 
+**More demons.** Pentagrams call more groups for a party, docs/pentagram_quest.md "More demons for a party".
+
 **A group's last demon.** A group of dense pents counts for a mission and carries its loot once: the mission counts its last demon, the loot is on the first one called, whenever that falls. How often has a supporter no part in the last one? Modelled on the real maps of the three areas, walls counted, 20,000 groups in each; he stands anywhere up to so many steps from the pentagram, and how people really stand is a guess. The last column is how many of all groups a supporter misses though he was near another demon of it: what it would bring to credit everybody who was near any of them.
 
 | Demons fall | Supporter within | 8 tiles (before) | 16 tiles | 20 tiles | 20 tiles, but near another |

@@ -72,7 +72,7 @@ Who shares: the killer, and the members of his party who get exp for the kill (`
 | Quest items that are rolled (skulls, parchments, contraband) | rolled once at the usual chance, and then everybody gets one |
 | Money | rolled once, each gets the percentage below of it |
 | The demon lord of a mission | the body is the hunted's and his party's, whoever lands the last hit: all the stones for each, the essence and an orb of one skill (docs/skillorbs.md) for the hunted alone |
-| Dense pents (docs/pentagram_quest.md) | the first demon of a group carries what one demon would, so the others roll for it alone; the other demons give nobody anything. Magic items of any slot and demon armor at their own odds, times the percentage below |
+| Dense pents (docs/pentagram_quest.md) | the first demon of a group carries what one demon would, so the others roll for it alone; the other demons give nobody anything. Magic items of any slot and demon armor at their own odds. The percentage here is not the one below but that of the exp, 25% more a member: 63, 50, 44, 40 and 38% for 2 to 6, because pentagrams call more demons for a party |
 | Anything the monster came by some other way | exists once, and is the killer's |
 
 | Members who share | 1 | 2 | 3 | 4 | 5 | 6 |
@@ -80,7 +80,7 @@ Who shares: the killer, and the members of his party who get exp for the kill (`
 | chance and money for each, percent | 100 | 90 | 82 | 75 | 69 | 64 |
 | for all together, percent | 100 | 180 | 246 | 300 | 345 | 384 |
 
-These numbers are `LOOTSHARE_PERCENT` in `src/lootshare.h`, the only place.
+These numbers are `LOOTSHARE_PERCENT` in `src/lootshare.h`, the only place (dense pents: `percent_of()` in `src/lootshare.c`, from `KILLSHARE_BONUS`).
 
 - A quest item is something with an item ID that is no alchemy stone, or with `IF_QUEST` and without stats (the Ring of Light has the flag only so that it can't be sold, so it is rolled for each). The server can't tell who still has a quest open, so "needs it" means: could take it. Of the things one may carry only once (palace bomb and cap, clan jewel), who has one gets no second.
 - Monsters that leave no body but drop one thing on the ground (elementals, palace guards, golems) leave a bag in a party's kill (sprite 16174, "Left behind by ..."), a body like any other with a share for each. Killed alone they drop the thing itself, for everybody, as before.
