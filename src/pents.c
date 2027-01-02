@@ -321,7 +321,7 @@ void pentenhance_char(int cn) {
     }
 }
 
-#define SPAWN_RADIUS 3 // tiles around the pentagram
+#define SPAWN_RADIUS 4 // tiles around the pentagram at most, the nearest first: room for the 21 demons of a party of 6 at 96 of 100 in every area
 
 static int player_next_to(int x, int y) {
     int dx, dy, co;
@@ -498,20 +498,15 @@ static void pent_call(int in, int level, const struct demonkind_group *chosen, i
 static int idle_reserve(void) { return party_pents ? MORE_IDLE : DENSE_RESERVE; }
 
 // ----- more demons for a party, demonkind.h -----
-// Whoever touches a pentagram opens it for his party: the groups on top of the
-// usual one come now and while it fights there, at most MORE_AT_ONCE. None
-// come for members who rest, leave or only watch.
+// When a member touches a pentagram, the groups on top of the usual one come
+// with it, all in the same tick. None come for members who rest, leave or only
+// watch, and whoever else is near makes no difference.
 struct more_group {
     int cn[DEMONKIND_GROUP], serial[DEMONKIND_GROUP];
 };
 
 struct pent_more {
-    int ID; // the party, 0: no more will come
-    int toucher; // who hears why none come, 0: told already
-    int roll, came; // of demonkind_more(), and groups so far
-    int until; // no more after this tick
     int alone; // since when no player is near them, 0: somebody is
-    const struct demonkind_group *chosen;
     struct more_group group[MORE_GROUPS];
 };
 
@@ -544,19 +539,17 @@ static void more_remove(int in) {
     int n, m, co;
 
     if (!more_of || !more_of[in]) return;
-    more_of[in]->ID = 0;
     for (n = 0; n < MORE_GROUPS; n++)
         for (m = 0; m < DEMONKIND_GROUP; m++)
             if ((co = more_demon(more_of[in]->group + n, m))) remove_destroy_char(co);
 }
 
-// Is a player this near, somebody who isn't in this party? ID 0: anybody.
-static int more_player(int in, int dist, int ID) {
+// Is a player this near?
+static int more_player(int in, int dist) {
     int cn;
 
     for (cn = getfirst_char(); cn; cn = getnext_char(cn)) {
         if (!(ch[cn].flags & CF_PLAYER) || (ch[cn].flags & (CF_DEAD | CF_INVISIBLE))) continue;
-        if (ID && party_id(cn) == ID) continue;
         if (map_dist(ch[cn].x, ch[cn].y, it[in].x, it[in].y) <= dist) return 1;
     }
     return 0;
@@ -572,73 +565,39 @@ static int more_members(int in, int level, int ID) {
     return members;
 }
 
-// Call those that are due now.
-static void more_call(int in, int level) {
-    struct pent_more *p = more_of ? more_of[in] : NULL;
-    int n, m, cnt, here, members, most, came[DEMONKIND_GROUP];
-
-    if (!p || !p->ID) return;
-
-    for (n = here = 0; n < DEMONKIND_GROUP && !here; n++) here = pent_demon(in, n) != 0;
-    here += more_groups(in);
-    if (here) p->until = ticker + MORE_WAIT;
-    if (ticker > p->until || !party_pents || !pents_dense_here()) {
-        p->ID = 0;
-        return;
-    }
-
-    members = more_members(in, level, p->ID);
-    most = members * MORE_AT_ONCE / 100;
-    if (p->came >= demonkind_more(members, p->roll) || here >= most) return;
-    if (more_player(in, MORE_STRANGER, p->ID)) {
-        if (p->toucher && party_id(p->toucher) == p->ID) log_char(p->toucher, LOG_SYSTEM, 0, "Somebody who isn't in your party is near. The pentagram calls no more demons for you than for anybody else.");
-        p->toucher = 0;
-        return;
-    }
-
-    for (n = 0; n < MORE_GROUPS && here < most && p->came < demonkind_more(members, p->roll); n++) {
-        if (more_alive(p->group + n)) continue;
-        if (used_chars + DEMONKIND_GROUP + MORE_RESERVE > MAXCHARS) return; // tries again
-        if (!(cnt = pent_group(in, level, p->chosen ? p->chosen : demonkind_pick(RANDOM(100)), p->chosen != NULL, came))) return;
-
-        memset(p->group + n, 0, sizeof(p->group[n]));
-        for (m = 0; m < cnt; m++) {
-            p->group[n].cn[m] = came[m];
-            p->group[n].serial[m] = ch[came[m]].serial;
-        }
-        p->came++;
-        here++;
-        pentstat_more();
-    }
-}
-
-// Player cn has touched the pentagram and its own group came.
+// Player cn has touched the pentagram and its own group came: here are the
+// others. If the area is too full for all, some stay away for good.
 static void more_touch(int in, int level, int cn, const struct demonkind_group *chosen) {
     struct pent_more *p;
-    int ID = party_id(cn);
+    int ID = party_id(cn), n, m, cnt, more, came[DEMONKIND_GROUP];
 
     if (!ID || !party_pents || !pents_dense_here()) return;
     if (!more_of && !(more_of = xcalloc(sizeof(*more_of) * MAXITEM, IM_BASE))) return;
     if (!more_of[in] && !(more_of[in] = xcalloc(sizeof(struct pent_more), IM_BASE))) return;
 
     p = more_of[in];
-    p->ID = ID;
-    p->toucher = cn;
-    p->roll = RANDOM(100);
-    p->came = p->alone = 0;
-    p->until = ticker + MORE_WAIT;
-    p->chosen = chosen;
-    more_call(in, level);
+    memset(p, 0, sizeof(*p)); // the last ones are gone
+    more = min(MORE_GROUPS, demonkind_more(more_members(in, level, ID), RANDOM(100)));
+
+    for (n = 0; n < more; n++) {
+        if (used_chars + DEMONKIND_GROUP + MORE_RESERVE > MAXCHARS) return;
+        if (!(cnt = pent_group(in, level, chosen ? chosen : demonkind_pick(RANDOM(100)), chosen != NULL, came))) return;
+
+        for (m = 0; m < cnt; m++) {
+            p->group[n].cn[m] = came[m];
+            p->group[n].serial[m] = ch[came[m]].serial;
+        }
+        pentstat_more();
+    }
 }
 
 // Every 2 to 7 seconds. When nobody has been near for a while, those who came
 // for the party leave: whoever comes next finds the usual group.
-static void more_timer(int in, int level) {
+static void more_timer(int in) {
     struct pent_more *p = more_of ? more_of[in] : NULL;
 
     if (!p) return;
-    more_call(in, level);
-    if (!more_groups(in) || more_player(in, MORE_ALONE, 0)) p->alone = 0;
+    if (!more_groups(in) || more_player(in, MORE_ALONE)) p->alone = 0;
     else if (!p->alone) p->alone = ticker;
     else if (ticker - p->alone > MORE_LEAVE) more_remove(in);
 }
@@ -728,7 +687,7 @@ void pent_driver(int in, int cn) {
     } else { // if (!cn) ...
         call_item(it[in].driver, in, 0, ticker + RANDOM(TICKS * 5) + TICKS * 2);
         if (pent_switch(in, level)) return;
-        more_timer(in, level);
+        more_timer(in);
         if (status && status != solve_ser) { // pent is active, but quest has been solved
             if (ticker - lastsolve > TICKS * 60 || !RANDOM(10)) {
                 status = *(unsigned char *)(it[in].drdata + 1) = *(unsigned char *)(it[in].drdata + 4) = 0; // mark pent non-active

@@ -2045,8 +2045,8 @@ def party_missions():
 def party_pents():
     """More demons for a party (src/demonkind.h, src/pents.c): Fighttest and
     Healtest touch a pentagram that calls three small demons, and it calls two
-    more groups for them, unless a stranger is near, they haven't fought for
-    30 seconds or it is switched off. The numbers are in
+    more groups for them at once, unless
+    they haven't fought for 30 seconds or it is switched off. The numbers are in
     tests/unit/pents_test.c and tools/builds/partymore.py."""
     god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
     for c in clients:
@@ -2099,7 +2099,7 @@ def party_pents():
         """How many demons stand there once Fighttest has touched it."""
         group = set(call_group(a, x, y, 1, 20, 3, until))
         here = lambda: group | set(demons_at(a, x, y, 40, 20))
-        until(lambda: more and len(here()) >= 3 + more, 10 if more else 1)  # those that don't come at once come after 2 to 7 seconds
+        until(lambda: more and len(here()) >= 3 + more, 5 if more else 1)
         return len(here())
 
     arrive()
@@ -2115,14 +2115,7 @@ def party_pents():
     a.text.clear()
     a.say("/pents party 1")
     check(until(lambda: heard(a, "call more demons for parties")), "/pents party 1 again")
-    invisible(god, False)
-    go(god, (spot[0] - 4, spot[1]), 4)
     arrive()
-    a.text.clear()
-    n = called(0)
-    check(n == 3 and until(lambda: heard(a, "Somebody who isn't in your party is near"), 3), "and one with a stranger beside them (%d demons)" % n)
-    invisible(god, True)
-    go(god, (126, 179), 1)
     until(lambda: False, 31)
     n = called(0)
     check(n == 3, "one for a party that hasn't fought for half a minute (%d demons)" % n)
