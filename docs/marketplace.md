@@ -29,8 +29,8 @@ Not accepted (`market_accepts()`): bound to a character or an account, lent by a
 
 - **Order:** the cheapest offer first. Of offers with the same price, the oldest.
 - **The cut** is 5% of everything an offer has brought so far, rounded down. So selling one by one costs the same as selling all at once.
-- **The suggested price** (`market_suggest()`) is what the buyer in the middle paid in the last 14 days. First everybody's own price is worked out, all he paid divided by all he got; then these are put in order and the middle one counts (of an even number the lower). **Every account counts the same, however much it bought**, so a ring of friends who sell to each other moves the price beyond what the others paid only if they are as many accounts as all the others together. There is a suggestion only if at least four accounts bought from at least two, and together a real amount (worth 5G to a merchant, at least two pieces; nobody counts for more than a quarter of it). If the price is less than what merchants pay, there is none.
-- **Without a suggestion** the window shows what merchants pay (at most 95% of a thing's value, `market_merchants()`) and the cheapest offer, and the seller sets the price himself. It warns whoever asks for less than a merchant pays.
+- **The suggested price** (`market_suggest()`) is what it really sold for in the last 14 days: all units sold, in order of their price, and the one in the middle counts (of an even number the lower). It is there from the first sale on.
+- **Nothing sold yet:** the window shows what merchants pay (at most 95% of a thing's value, `market_merchants()`) and the cheapest offer, and the seller sets the price himself. It warns whoever asks for less than a merchant pays.
 - Highest price for one: 10,000,000G.
 
 ## Locked accounts and staff

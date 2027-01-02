@@ -667,17 +667,12 @@ static int find_worth(struct worth *wo, int sID, const char *hexkey, const struc
 
     memset(wo, 0, sizeof(*wo));
     wo->merchants = unit ? market_merchants(item_price(unit)) : 0;
-    // what somebody bought in a day is one line, or a lot of small purchases would push out all others
     if (db_do(&res,
-              "select buyer,sum(price*amount) div sum(amount),least(sum(amount),2000000000),min(seller),max(seller) from market_sale "
-              "where mkey=x'%s' and sold>%d group by buyer,sold div 86400 order by max(sold) desc limit %d",
+              "select price,least(sum(amount),2000000000) from market_sale where mkey=x'%s' and sold>%d group by price order by max(sold) desc limit %d",
               hexkey, (int)time(NULL) - MARKET_RECENT, MARKET_SALES) < 0) return 0;
     while (sales < ARRAYSIZE(sale) && (row = mysql_fetch_row(res))) {
-        sale[sales].buyer = atoi(row[0]);
-        sale[sales].price = strtoul(row[1], NULL, 10);
-        sale[sales].amount = atoi(row[2]);
-        sale[sales].seller[0] = atoi(row[3]);
-        sale[sales].seller[1] = atoi(row[4]);
+        sale[sales].price = strtoul(row[0], NULL, 10);
+        sale[sales].amount = atoi(row[1]);
         wo->sold += sale[sales++].amount;
     }
     mysql_free_result_cnt(res);
@@ -689,7 +684,7 @@ static int find_worth(struct worth *wo, int sID, const char *hexkey, const struc
     }
     mysql_free_result_cnt(res);
 
-    wo->price = market_suggest(sale, sales, item_price(unit ? unit : &(struct item){0}));
+    wo->price = market_suggest(sale, sales);
     wo->from = wo->price ? MARKET_FROM_SALES : MARKET_FROM_NOTHING;
     return 1;
 }

@@ -23,8 +23,7 @@ struct item;
 #define MARKET_MAX_PURSE 2000000000 // silver one character can carry
 #define MARKET_MAX_PARTS 100 // offers one purchase can be made up of
 #define MARKET_RECENT (14 * 24 * 60 * 60) // seconds a sale counts for the suggested price
-#define MARKET_SALES 500 // how many of them are looked at
-#define MARKET_REAL_SILVER 500 // what a real amount is worth to a merchant, for the suggested price
+#define MARKET_SALES 500 // how many different prices are looked at, the newest
 
 // ---- the goods ----
 
@@ -107,8 +106,7 @@ struct market_offer {
 // what they cost.
 int market_fill(const struct market_offer *offer, int cnt, int want, int *take, long long *total);
 
-struct market_sale { // what an account bought in one day
-    int buyer, seller[2]; // from whom: the lowest and the highest ID
+struct market_sale { // what was sold at one price
     unsigned int price;
     int amount;
 };
@@ -118,17 +116,11 @@ enum {
     MARKET_FROM_SALES, // what it really sold for lately
 };
 
-// How many units are more than a trifle
-int market_real_amount(int merchant_value);
-
 // What the best trader gets for one from a merchant
 int market_merchants(int value);
 
-// The suggested price for one unit: what the buyer in the middle paid. Every
-// account counts the same, however much it bought, so a ring has to be as many
-// as all the others to move it. 0, no suggestion: fewer than MARKET_BUYERS
-// bought, only one sold, it was a trifle, or merchants pay more.
-#define MARKET_BUYERS 4
-unsigned int market_suggest(const struct market_sale *sale, int sales, int merchant_value);
+// The suggested price for one unit: what the unit in the middle really sold
+// for, 0 if none was. Sorts the sales.
+unsigned int market_suggest(struct market_sale *sale, int sales);
 
 #endif
