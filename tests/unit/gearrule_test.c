@@ -136,6 +136,14 @@ static void test_orb(void) {
     expect("eight times a single +10", orb_price(&in, V_IMMUNITY), 110000);
     orb_apply(&in, V_IMMUNITY);
     expect("three at +10", gear_plus(&in) == 10 && gear_stats(&in, (int[MAXMOD]){0}) == 3, 1);
+    // a gift stays worth nothing and bound, whatever the stones put into it
+    in = gear(RING, 10, V_ATTACK, -1, -1);
+    in.flags |= IF_GIFT;
+    bond_item(&in, ME);
+    orb_apply(&in, V_PARRY);
+    expect("a gift takes the orb, too", orb_check(&in, V_PARRY, ME), GEAR_HAS_IT);
+    expect("and is worth nothing", in.value > 0 && !item_price(&in), 1);
+    expect("nor can it be unbound", unbind_check(&in, ME), GEAR_GIFT);
     nolimit_on = 0;
 }
 

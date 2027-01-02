@@ -2583,7 +2583,13 @@ void logain_driver(int cn, int ret, int lastact) {
                 if (realtime - ppd->logain_seen_timer > 120 && ppd->logain_state >= 6 && ppd->logain_state <= 8) {
                     ppd->logain_state = 6;
                 }
-                switch (ppd->logain_state) {
+                switch (dlg_aston_word(co, ppd->logain_state) ? -1 : ppd->logain_state) {
+                case -1: // Astonia 4: the quests go on in Aston
+                    quiet_say(cn, "Hail thee, %s. A rider from Aston sat at this table. Seymour, Staff Sergeant of the Seyan'Du, is looking for strong arms, and thine are strong enough by now.", ch[co].name);
+                    quiet_say(cn, "Take the road through the woods north-west of town and follow it to its very end. Aston lies behind them. Ask for Seymour there, he has work for thee, and a rank.");
+                    questlog_open(co, 10);
+                    didsay = 1;
+                    break;
                 case 0:
                     if (ppd->guiwynn_state < 11) break; // dont offer quest before mad mages is done
                     quiet_say(cn, "Hail thee, %s. Canst thou spare a moment?", ch[co].name);

@@ -37,6 +37,7 @@
 #define EXT_SV_QUESTS 16 // the open quests with their steps, places and the way there (questtrack.h)
 #define EXT_SV_DUNGEON 17 // the random dungeon the player is in: explored parts, marks, state (docs/random-dungeons.md)
 #define EXT_SV_LIMITS 18 // how far skills can be raised and items enhanced (nolimit.h)
+#define EXT_SV_OPTIONS 20 // what the player can switch (options.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
@@ -49,6 +50,7 @@
 #define EXT_CL_ARMORY 11 // the clan armory: list, give, borrow, return ... (armoryrule.h)
 #define EXT_CL_CLASS 12 // class picks and the skills that came with them (classpick.h)
 #define EXT_CL_QUESTS 13 // the quest log: subscribe, hide, guide, ask the way (questtrack.h)
+#define EXT_CL_OPTIONS 15 // ask for the options, set one (options.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below
 // protocol 4. Returns 1 if sent.

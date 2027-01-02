@@ -54,6 +54,7 @@
 #include "party.h"
 #include "exchange.h"
 #include "telemetry.h"
+#include "starter.h"
 #include "demonkind.h"
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
@@ -2261,6 +2262,7 @@ void tick_login(void) {
         ch[cn].hp = ch[cn].value[0][V_HP] * POWERSCALE;
         ch[cn].endurance = ch[cn].value[0][V_ENDURANCE] * POWERSCALE;
         ch[cn].mana = ch[cn].value[0][V_MANA] * POWERSCALE;
+        starter_new(cn); // his account is known by now
     }
     seam = preconnect_arrive(cn); // Astonia 4: walked across a paired edge: keep facing the way it walked
     if (!seam || ch[cn].dir < 1 || ch[cn].dir > 8) ch[cn].dir = DX_RIGHTDOWN;

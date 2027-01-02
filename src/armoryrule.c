@@ -15,6 +15,7 @@
 
 int armory_accepts(const struct item *in, unsigned int account) {
     if (in->armory || (in->flags & ON_LOAN)) return GEAR_SPECIAL;
+    if (in->flags & IF_GIFT) return GEAR_GIFT;
     return gear_normal(in, account);
 }
 
@@ -22,6 +23,8 @@ const char *armory_refusal(int code) {
     switch (code) {
     case GEAR_LEFT_HAND:
         return "The armory takes no shields or other things for the left hand.";
+    case GEAR_GIFT:
+        return "A gift of Ishtar is in that item, it can't be lent.";
     case GEAR_NOT_YOURS:
         return "That item is bound to another account.";
     default:
