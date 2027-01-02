@@ -431,6 +431,18 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 fi
 
+# the map of Hell, and who has to know its area
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/hell_test.py; then
+        echo "FAIL Hell's map"
+        exit 1
+    fi
+    echo "PASS Hell's map"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL Hell's map: python3 is missing"
+    exit 1
+fi
+
 # docs/story-texts.md against the source
 if command -v python3 > /dev/null; then
     if ! python3 tests/unit/story_texts_test.py; then

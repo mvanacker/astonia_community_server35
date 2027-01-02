@@ -65,7 +65,7 @@ sprite=20666    #50017
 flag=IF_USE
 flag=IF_MOVEBLOCK
 driver=10
-arg="35000300190001"   # x=53, y=3, a=25, quiet=1
+arg="350003001B0001"   # x=53, y=3, a=27, quiet=1
 ;
 
 link_ice_below:

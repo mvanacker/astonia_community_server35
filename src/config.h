@@ -11,6 +11,7 @@ struct config_data {
     int dense_pents; // 1: groups of weaker demons at every pentagram (demonkind.h), 0: 3.5's one demon
     int party_pents; // 1: pentagrams call more groups when a party touches them (demonkind.h), 0: one, as for everybody
     int lord_attacks; // 1: demon lords mark the ground for big attacks (lordattack.h), 0: they only strike
+    int hell_pents; // 1: the door in Brannington leads to Hell (area 27), 0: it is shut (docs/hell.md)
     int mirror_cap; // players per area mirror before the next mirror takes new arrivals
     int class_picks; // 1: characters pick their defining skills (classpick.h), 0: the classes of 3.5
     int hardcore; // 1: new characters may become hardcore (hardcore.h), 0: nobody is

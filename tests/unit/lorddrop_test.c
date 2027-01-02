@@ -221,7 +221,7 @@ static void test_orbs(void) {
 }
 
 int main(void) {
-    int n, cnt;
+    int n, k, cnt;
 
     ch = calloc(maxchars, sizeof(*ch));
     it = calloc(maxitem, sizeof(*it));
@@ -241,6 +241,18 @@ int main(void) {
         cnt += essences();
     }
     expect("after 50 demons one in ten", cnt > 1800 && cnt < 2200, 1);
+
+    for (n = 0; n < 4; n++) { // each area's own stone
+        static const int area[] = {4, 7, 9, 27};
+        char name[20];
+
+        areaID = area[n];
+        slay(500, HUNTED);
+        snprintf(name, sizeof(name), "alc_stone%d", n + 1);
+        for (cnt = 0, k = 30; k < INVENTORYSIZE; k++) cnt += !strcmp(it[ch[LORD].item[k]].name, name);
+        expect(name, cnt, 10);
+    }
+    areaID = 4;
 
     test_orbs();
 
