@@ -171,7 +171,7 @@ def hunt(team, level, plan, hours, seed):
     dist, total = pm.distances(pent), sum(len(t) for t in pm.area(pm.area_of(pent))[1].values())
     a = {q: v[0] for q, v in x.ASSUME.items()}
     spots, refill = len(dist), 1 - 1 / dm.kinds()[2]['DENSE_REFILL']
-    touch, mission = x.may_touch(level, pent), x.mission_demon(level, pent)
+    mission = x.mission_demon(level, pent)
     guard, state, color = [x.call(rng, pent) for _ in range(spots)], [0] * spots, [rng.randint(1, 3) for _ in range(spots)]
     purses, want, active, done = [x.Purse(rng) for _ in team], x.solve_count(rng, n, total), 0, 0
     t, solved_at, area_at, at, whose, end = 0.0, -999.0, -999.0, 0, 0, hours * 3600
@@ -235,7 +235,7 @@ def hunt(team, level, plan, hours, seed):
         if not p.alive():
             advance(5)
             continue
-        goals = [i for i in range(spots) if (not state[i] if touch else guard[i])]
+        goals = [i for i in range(spots) if not state[i]]
         if not goals:
             advance(3, True)
             continue
@@ -251,7 +251,7 @@ def hunt(team, level, plan, hours, seed):
         if near:
             if not battle([(guard[i], 3 + dist[goal][i]) for i in near]): continue
             for i in near: guard[i] = None
-        if touch and not state[goal]:
+        if not state[goal]:
             breathe()
             advance(a['touch'])
             state[goal], active, done = 1, active + 1, done + 1

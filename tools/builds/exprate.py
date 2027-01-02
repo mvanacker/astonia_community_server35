@@ -77,9 +77,6 @@ def kill_exp(demon, level, cap=None):
 def demon_levels(pent): return pent * 2 + 5, pent * 2 + 6  # pents.c pent_driver: penter(2n), penter(2n + 1)
 
 
-def may_touch(level, pent): return level <= pent * 2 + 18  # pents.c pent_driver
-
-
 def mission_demon(level, pent):
     """The demon level somebody hunting at this pentagram level asks the governor for, None if he offers neither. mission.c"""
     clamp = lambda x: max(MISSION_MIN, min(MISSION_MAX, x))
@@ -464,7 +461,6 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
     p.potion = a['potion'] if st['potions'] else 0
     refill = 1 - 1 / dm.kinds()[2]['DENSE_REFILL' if kinds else 'CLASSIC_REFILL']
     n, total = len(dist), sum(len(x) for x in pm.area(pm.area_of(pent))[1].values())
-    touch = may_touch(level, pent)
     guard, state, color = [call(rng, pent, kinds) for _ in range(n)], [0] * n, [rng.randint(1, 3) for _ in range(n)]  # state 1 active, 2 waits for reset
     purse, want, active, done = Purse(rng), solve_count(rng, a['online'], total), 0, 0
     t, solved_at, area_at, at, end = 0.0, -999, -999, 0, hours * 3600
@@ -535,7 +531,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             mission, trip_due, taken = [demons, lv, demons * (lv if missions != 'linear' else mission_exp(lv, normal_rank(level) if rank is None else rank))], False, int(t // DAY)
             count = demons
         if not moving: breathe()
-        goals = [i for i in range(n) if (not state[i] if touch else guard[i])]
+        goals = [i for i in range(n) if not state[i]]
         if not goals:
             r['wait'] += 3
             advance(3)
@@ -558,7 +554,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             battle([(guard[i], dist[goal][i]) for i in foes])
             if p.hp:
                 for i in foes: guard[i] = None
-        if p.hp and touch and not state[goal]:
+        if p.hp and not state[goal]:
             breathe()  # touching calls the next one
             r['wait'] += a['touch']
             advance(a['touch'])

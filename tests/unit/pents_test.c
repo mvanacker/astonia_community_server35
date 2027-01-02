@@ -710,7 +710,7 @@ static void more_demons(void) {
     ch[hero[2]].level = 60;
     fought[hero[2]] = ticker;
     touch(in, hero[0]);
-    check(more_groups(in) == 0, "nobody more for those who get no exp from them");
+    check(more_groups(in) >= 2, "whatever their level");
     ch[hero[1]].level = ch[hero[2]].level = 20;
     party_of[hero[1]] = party_of[hero[2]] = 8;
     remove_destroy_char(hero[2]);
@@ -746,6 +746,36 @@ static void more_demons(void) {
         more_timer(in);
     }
     check(more_groups(in) == 0 && base_here(in), "then only the usual group is left");
+
+    begin("touched again while some are left"); // the real driver: nobody it called is ever forgotten
+    memset(party_of, 0, sizeof(party_of));
+    in = pentagram(100, 100, 7);
+    fighters(4);
+    init_done = 1;
+    solve = 1000;
+    it[in].drdata[1] = 0;
+    ch[hero[0]].level = 110; // no level is too high to touch one
+    pent_driver(in, hero[0]);
+    check(it[in].drdata[1] && base_here(in) && more_groups(in) >= 3, "the touch calls them");
+    for (n = 0; n < DEMONKIND_GROUP; n++)
+        if ((m = pent_demon(in, n))) remove_destroy_char(m);
+    for (n = 1; n < MORE_GROUPS; n++)
+        for (m = 0; m < DEMONKIND_GROUP; m++)
+            if ((cnt = more_demon(more_of[in]->group + n, m))) remove_destroy_char(cnt);
+    for (m = 0; !(cnt = more_demon(more_of[in]->group, m)); m++);
+    remove_char(cnt); // led away
+    drop_char(cnt, 120, 120, 0);
+    n = heads();
+    it[in].drdata[1] = 0;
+    fought[hero[0]] = fought[hero[1]] = fought[hero[2]] = fought[hero[3]] = ticker;
+    pent_driver(in, hero[1]);
+    check(n && heads() == n && more_groups(in) == 1, "no others come while one of them lives");
+    for (n = 0; n < 4; n++) remove_destroy_char(hero[n]);
+    for (n = 0; n < 10; n++) {
+        ticker += TICKS * 5;
+        more_timer(in);
+    }
+    check(heads() == 0, "and the one who was led away goes with the rest");
 
     begin("a full area");
     memset(party_of, 0, sizeof(party_of));
