@@ -109,7 +109,7 @@ What an account knows belongs to all its characters at once, in every area (`src
 
 A server reads them when a character comes, once a minute, and when the crafting window opens, and keeps one copy per account. So what one character learns, another one in the same area knows at once, and one in another area within a minute.
 
-Only changes are written, never the whole: a wall more, a recipe up to this tier or what it was, the first mastery. So characters in several areas can dig and learn at the same time and it adds up. A change goes in the transaction that saves the character who made it, with his backpack: after a crash either the material is gone and the recipe there, or neither. If a save is refused, what was in it is forgotten: every copy is read again.
+Only changes are written, never the whole: a wall more, a recipe up to this tier or what it was, the first mastery. So characters in several areas can dig and learn at the same time and it adds up. A change goes in the transaction that saves the character who made it, with his backpack: after a crash either the material is gone and the recipe there, or neither. If a save is refused, the character goes back to his last one (docs/saves.md) and his changes with him: everybody reads again when he comes.
 
 Everything is done in one go in one tick: checked, paid, made. Nothing is used up if there is no room.
 

@@ -12,9 +12,12 @@ void batch_stash(struct stash *st, int leaves); // what changed in it since the 
 void batch_clan(int cnr);
 void batch_club(int cnr);
 int batch_things(int keep, int cID, const int *item, int cnt, int stored);
-void batch_bury(int keep);
-void batch_query(const char *query);
-int batch_refused(void); // how many saves were refused so far
+void batch_bury(int keep, int refused); // refused: only if this batch is refused
+void batch_tokens(int sID, int tokens); // payment tokens for an account, whose stash may be anywhere
+void batch_node(int node, int save); // what this save is called, see exchange.c,
+void batch_needs(int node, int save); // and one it builds on: refused with it
+int batch_empty(void);
+void batch_query(const char *query); // one more for the same transaction
 void batch_gift(const char *gift);
 int batch_end(void);
 int database_waits(void); // queries that the database thread hasn't begun
@@ -30,6 +33,7 @@ int db_transaction(int (*work)(void *), void *arg);
 int trx_stash(const struct stash *st); // part of one: what changed in the stash
 struct item;
 void convert_old_item(struct item *in, int version); // from a table that isn't converted with the character's save
+void db_bury(int keep); // batch_bury() on its own
 int release_char(int cn);
 void exit_database(void);
 void sweep_database(void);
@@ -50,6 +54,7 @@ int find_login(char *name, char *password, int *area_ptr, int *cn_ptr, int *mirr
 void tick_login(void);
 int query_ID(unsigned int ID);
 int query_name(char *name);
+unsigned long db_escape(char *to, const char *from, unsigned long len); // like mysql_real_escape_string(), in any thread
 char *sql_esc(char *dst, size_t dstsize, const char *src);
 int add_task(void *task, int len);
 int add_note(int sID, int kind, char *desc, ...);

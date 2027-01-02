@@ -39,7 +39,8 @@ int stash_gold(int cn, struct stash *st, int amount);
 // cn pays so much out of the bank (not into his purse)
 int stash_pay(int cn, struct stash *st, int amount);
 // Payment tokens for an account, whether its stash is here or not
-void stash_give_tokens(int sID, int cnt);
+// that an NPC held: with the save that ends the deal (exchange.h)
+void stash_give_tokens(int sID, int cnt, int deal);
 
 // A click in the old depot window, which shows the first two tabs. flag: 1
 // take, drop or swap with the cursor, 0 look; fast: from or to the backpack
@@ -67,11 +68,7 @@ void stash_shutdown(void);
 
 int stash_leaves_with(int cn); // the number of the stash if cn is the last of his account here, else 0; it goes with his next save
 void stash_save(int nr); // part of a save: batch_stash(), and the end of it if it leaves
-// Database thread: a save with this stash in it was refused. Whatever its
-// account did since the last one is undone: the stash is read again, and its
-// characters here are sent out without being saved.
-void stash_lost(int sID);
-int stash_is_lost(int sID); // until it is read again
+void stash_undo(int nr); // a save was refused: read it again
 void stash_db(char *opt1, char *opt2); // DT_STASH
 
 #endif

@@ -57,6 +57,7 @@ struct stash {
     int gold; // the bank account, in silver
     int tokens; // payment tokens
     int graves; // things the grave keeper brought that nobody was told about yet
+    unsigned long long grave_tabs; // and where he put them, a bit for each tab. Not saved
     int bought; // tabs beyond the free ones; only read here, whoever sells them writes the column
     struct stash_tab *tab[STASH_TABS]; // NULL: nothing in it and no name
 

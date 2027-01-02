@@ -8,9 +8,9 @@ All characters of an account share one depot and one bank account, and all of th
 - A tab can have a name of up to 20 characters and one of 12 colours. The client owns the palette, the server only keeps a number.
 - The bank's gold is the same gold the bankers and the depot window show. A pile of gold put into the depot goes to the bank.
 - If an account has fewer tabs than it has things in (a purchase was undone), the tabs beyond stay in sight while something is in them. Taking out works, putting in doesn't.
-- Refused: items with `IF_NODEPOT`, quest items and items bound to one character. Items bound to the account are fine (docs/binding.md).
+- Refused: items with `IF_NODEPOT`, quest items and items bound to one character. Items bound to the account are fine (docs/binding.md). What is on offer in a trade stays in the backpack until it is taken back (docs/trade.md).
 - `/depotsort` sorts every tab, `/depotsort 2` only the second. Nothing moves from one tab to another.
-- What the grave keeper brings goes into the first empty place. If there is none, the rest waits for the next login.
+- What the grave keeper brings goes into the first empty place, the first tabs first (older clients see only two), and his message names the tabs. If there is none, the rest waits for the next login.
 
 The depot of one character (the other kind of chest) and the clan's are not part of this and work as before.
 
@@ -26,7 +26,7 @@ So an item is in one place in the database at every moment, and only one process
 
 **Crashes.** Whoever changed something in the stash is linked with it (docs/saves.md, "Exchanges"): the next save of either writes both in one transaction. If the area dies before that, both are as they were. The row stays taken until the area starts again and sweeps, like its characters. `/rescue` of the staff frees it too, but only if the area it frees the character from is the one that has the stash.
 
-**A save that is refused.** Every save checks that the row still belongs to this area. If it doesn't (somebody changed the database by hand), nothing of the save is written, the stash is thrown away here and read again, and the characters of the account in this area are sent out without being saved. They are back at their last save, all of them, so nothing is there twice.
+**A save that is refused.** Every save checks that the row still belongs to this area. If it doesn't (somebody changed the database by hand), nothing of the save is written, and everybody who was in it or got something from it goes back to his last save, also players of other accounts (docs/saves.md, "When a save is refused"). The stash is read again.
 
 ## Using it in the code
 
@@ -39,7 +39,7 @@ if (!st && stash_coming(cn)) return;   // ask again in the next tick
 
 Never keep the pointer: after the tick the stash may be gone.
 
-`stash_give_tokens(sID, n)` works for accounts that are not here as well: the number goes to the column `owed`, and whoever takes the stash next finds them. Before, payment tokens of a trade were lost if the one who should get them had left.
+`stash_give_tokens(sID, n, deal)` is for tokens an NPC held. They are written in the save that ends the deal, together with the items: into the stash if it is here, else into the column `owed`, and whoever takes the stash next finds them. Before, payment tokens of a trade were lost if the one who should get them had left.
 
 ## Tables
 

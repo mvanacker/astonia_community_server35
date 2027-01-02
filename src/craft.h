@@ -44,7 +44,6 @@ int craft_brew(int cn, int recipe, const unsigned char *extra, int count); // ex
 // craftstore.c: the account's record
 int craft_load(int cn, int age); // is it here and not older than so many ticks? If not, it is asked for
 int craft_changes(int cn); // another number whenever something of it is different
-void craft_check(int cn); // now and then for everybody here
 int craft_add_recipe(int cn, int recipe, int tier); // as craft_learn()
 void craft_add_wall(int cn);
 void craft_add_master(int cn, int craft, int change); // change: it is not the first

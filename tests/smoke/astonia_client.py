@@ -1071,30 +1071,6 @@ class Client:
         """What the armory's window was told so far; None: the server asks whether the player is sure."""
         return [None if p[0] == 2 else p[1:].decode("latin-1") for sub, p in self.ext if sub == EXT_SV_ARMORY and p[0] in (1, 2)]
 
-    def trade_say(self, kind: int, fmt: str = "", *vals):
-        """EXT_CL_TRADE: 0 hello, 1 ask, 2 answer, and for the open trade 3 offer, 4 gold, 5 accept, 6 back, 7 confirm, 8 close, 9 look."""
-        head = b"" if kind < 3 or kind == 10 else struct.pack("<I", self.trade().get("trade", 0))
-        self.send_ext(EXT_CL_TRADE, bytes([kind]) + head + struct.pack("<" + fmt, *vals))
-
-    def trade_messages(self, kind: str) -> list:
-        return [m for m in (parse_trade(p) for sub, p in self.ext if sub == EXT_SV_TRADE) if m["kind"] == kind]
-
-    def trade(self) -> dict:
-        """The open trade as the messages tell it: the last state, and in "items" what each side offers by place ({}: none is open)."""
-        now = {}
-        for sub, p in self.ext:
-            if sub != EXT_SV_TRADE:
-                continue
-            m = parse_trade(p)
-            if m["kind"] == "state":
-                items = now["items"] if now.get("trade") == m["trade"] else ({}, {})
-                now = dict(m, items=items)
-            elif m["kind"] == "place" and now:
-                now["items"][m["side"]][m["place"]] = m["item"]
-            elif m["kind"] == "end":
-                now = {}
-        return now and dict(now, items=[{k: v for k, v in side.items() if v} for side in now["items"]])
-
     def stash(self, what: int, form: str = "", *more):
         """EXT_CL_STASH: 0 we have the window, 1 cursor, 2 take, 3 put, 4 tab, 5 deposit, 6 withdraw, 7 look, 8 sort, 9 close (docs/stash.md)."""
         self.send_ext(EXT_CL_STASH, bytes([what]) + struct.pack("<" + form, *more))
@@ -1139,6 +1115,30 @@ class Client:
     def click_container(self, slot: int):
         """A place of the open container against the cursor."""
         self.send(bytes([CL_CONTAINER, slot]))
+
+    def trade_say(self, kind: int, fmt: str = "", *vals):
+        """EXT_CL_TRADE: 0 hello, 1 ask, 2 answer, and for the open trade 3 offer, 4 gold, 5 accept, 6 back, 7 confirm, 8 close, 9 look."""
+        head = b"" if kind < 3 or kind == 10 else struct.pack("<I", self.trade().get("trade", 0))
+        self.send_ext(EXT_CL_TRADE, bytes([kind]) + head + struct.pack("<" + fmt, *vals))
+
+    def trade_messages(self, kind: str) -> list:
+        return [m for m in (parse_trade(p) for sub, p in self.ext if sub == EXT_SV_TRADE) if m["kind"] == kind]
+
+    def trade(self) -> dict:
+        """The open trade as the messages tell it: the last state, and in "items" what each side offers by place ({}: none is open)."""
+        now = {}
+        for sub, p in self.ext:
+            if sub != EXT_SV_TRADE:
+                continue
+            m = parse_trade(p)
+            if m["kind"] == "state":
+                items = now["items"] if now.get("trade") == m["trade"] else ({}, {})
+                now = dict(m, items=items)
+            elif m["kind"] == "place" and now:
+                now["items"][m["side"]][m["place"]] = m["item"]
+            elif m["kind"] == "end":
+                now = {}
+        return now and dict(now, items=[{k: v for k, v in side.items() if v} for side in now["items"]])
 
     def use(self, x: int, y: int):
         """Walk to (x, y) and use what is there."""

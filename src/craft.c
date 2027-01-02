@@ -57,6 +57,7 @@ static struct session {
     int cn, serial;
     char want[100]; // a command that waits for the record
     int since; // ticker
+    int came; // here, ticker
     unsigned int study; // serial of the piece to take apart, to confirm
     int study_time;
     int asked, asked_time; // a mastery to confirm
@@ -74,6 +75,7 @@ static struct session *session_of(int cn) {
         s->cn = cn;
         s->serial = ch[cn].serial;
         s->told = -1;
+        s->came = ticker;
     }
     return s;
 }
@@ -778,8 +780,7 @@ void craft_tick(int nr) {
 
     if (!crafts_on || (ticker + nr) % 6 || !player[nr] || !(cn = player[nr]->cn) || !(s = session_of(cn))) return;
 
-    craft_check(cn);
-    here = craft_load(cn, s->want[0] ? ticker - s->since : READ_TICKS);
+    here = craft_load(cn, min(READ_TICKS, ticker - (s->want[0] ? s->since : s->came))); // always again when he comes
     if (craft_of(cn)) convert(cn);
     if (s->want[0] && (here || ticker - s->since > WAIT_TICKS)) {
         strcpy(want, s->want);

@@ -26,8 +26,8 @@
 #include "questtrack.h"
 #include "craft.h"
 #include "options.h"
-#include "trade.h"
 #include "stash.h"
+#include "trade.h"
 
 int ext_send(int nr, int sub, const void *data, int len) {
     static char buf[4 + 65535];

@@ -42,6 +42,7 @@
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
+#include "trade.h"
 
 #define TRY_TICKS 3 // between two tries to take it from another area
 #define CHAT_TRIES 8 // so many tries until the other area is asked again
@@ -53,9 +54,9 @@
 #define MAXASK 8 // things one character waits with
 
 extern MYSQL mysql;
-extern volatile int db_store;
-MYSQL_RES *mysql_store_result_cnt(MYSQL *my);
+int trx_result(MYSQL_RES **result);
 void mysql_free_result_cnt(MYSQL_RES *result);
+int mysql_query_con(MYSQL *my, const char *query);
 int uncompress_string(unsigned char *dst, unsigned char *src, int maxout);
 
 // ----- letters from the database thread -----
@@ -63,7 +64,6 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout);
 enum { LETTER_HERE, // st: the stash is ours now
        LETTER_BUSY, // another area has it
        LETTER_BAD, // it can't be read
-       LETTER_LOST, // a save with it was refused
        LETTER_TABS }; // bought tabs of an account, for member of staff cID
 
 struct letter {
@@ -90,32 +90,6 @@ static void post(const struct letter *from) {
     pthread_mutex_unlock(&letter_mutex);
 }
 
-#define MAXLOST 64
-static int lost[MAXLOST]; // accounts, 0: none. Database thread only
-
-int stash_is_lost(int sID) {
-    int n;
-
-    for (n = 0; n < MAXLOST && lost[n] != sID; n++);
-    return n < MAXLOST;
-}
-
-static void found(int sID) {
-    int n;
-
-    for (n = 0; n < MAXLOST; n++)
-        if (lost[n] == sID) lost[n] = 0;
-}
-
-void stash_lost(int sID) {
-    struct letter l = {.type = LETTER_LOST, .sID = sID};
-    static int next;
-
-    if (stash_is_lost(sID)) return; // the letter is on its way
-    lost[next++ % MAXLOST] = sID;
-    post(&l);
-}
-
 // ----- database thread: taking a stash -----
 
 enum { LOAD_BUSY = TRX_REFUSED + 1,
@@ -131,9 +105,7 @@ static int ask_rows(MYSQL_RES **res, const char *query) {
     int ret;
 
     if ((ret = trx_query(query)) != TRX_OK) return ret;
-    if ((*res = mysql_store_result_cnt(&mysql))) return TRX_OK;
-    db_store--;
-    return TRX_REFUSED; // or again, if the connection is lost: db_transaction() looks
+    return trx_result(res);
 }
 
 static int read_tabs(struct stash *st) {
@@ -179,7 +151,8 @@ static int move_old_depot(struct stash *st, const unsigned char *data) {
     int n, ret;
 
     memset(&old, 0, sizeof(old));
-    if (uncompress_string((unsigned char *)&old, (unsigned char *)data, sizeof(old)) != sizeof(old)) {
+    // 3.5 took a shorter or longer one as well: what is missing is empty, what is too much was never used
+    if (uncompress_string((unsigned char *)&old, (unsigned char *)data, sizeof(old)) < 1) {
         elog("stash %d: cannot read the old depot", st->sID);
         return LOAD_BAD;
     }
@@ -224,6 +197,7 @@ static int deliver_graves(struct stash *st, int cID) {
         if (tmp.flags & IF_MONEY) st->gold += tmp.value;
         else {
             stash_set(st->tab[tab], place, &tmp);
+            st->grave_tabs |= 1ull << tab;
             st->changed |= 1ull << tab;
         }
         cnt++;
@@ -293,7 +267,6 @@ static void db_take(int sID, int cID) {
     struct letter l = {.sID = sID, .cID = cID};
     int ret;
 
-    found(sID);
     ret = db_transaction(load_stash, &job);
 
     if (ret == TRX_OK) {
@@ -354,7 +327,7 @@ static void give_free(int sID) {
     char query[120];
 
     snprintf(query, sizeof(query), "update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d", sID, areaID, areaM);
-    trx_query(query); // if this fails it stays taken until the restart, and nothing is doubled
+    mysql_query_con(&mysql, query);
 }
 
 void stash_db(char *opt1, char *opt2) {
@@ -459,6 +432,13 @@ static int new_slot(int sID) {
     return n;
 }
 
+static void db_give_free(int sID) {
+    char buf[40];
+
+    snprintf(buf, sizeof(buf), "F%d", sID);
+    db_stash(buf, NULL);
+}
+
 static void forget(int n) {
     exchange_forget_stash(n);
     stash_free(slot[n].st);
@@ -512,6 +492,7 @@ void stash_save(int n) {
     if (slot[n].state != HERE) return;
     batch_stash(slot[n].st, slot[n].leaving);
     if (!slot[n].leaving) return;
+    exchange_last_save_stash(n);
     stash_free(slot[n].st);
     memset(slot + n, 0, sizeof(slot[n]));
 }
@@ -531,6 +512,7 @@ void stash_shutdown(void) {
 
     for (n = 1; n <= top; n++)
         if (slot[n].state == HERE) let_go(n);
+        else if (slot[n].state == COMING) db_give_free(slot[n].sID); // after it came: nobody is here to let go of it
 }
 
 // ----- waiting for it -----
@@ -570,13 +552,17 @@ static void call_back(int sID, struct stash *st) {
 }
 
 static void grave_note(struct stash *st) {
-    int cn;
+    char where[120] = "";
+    int cn, n, len = 0;
+
+    for (n = 0; n < STASH_TABS; n++)
+        if (st->grave_tabs & 1ull << n && len < (int)sizeof(where) - 12) len += sprintf(where + len, "%s%d", len ? ", " : ", tab ", n + 1);
 
     if (!st->graves) return;
     for (cn = getfirst_char(); cn; cn = getnext_char(cn)) {
         if (!is_player(cn) || ch[cn].sID != st->sID || !ch[cn].player) continue;
-        log_char(cn, LOG_SYSTEM, 0, "The grave keeper found %d item%s on your body before it decayed and put %s in your depot.", st->graves, st->graves == 1 ? "" : "s", st->graves == 1 ? "it" : "them");
-        st->graves = 0;
+        log_char(cn, LOG_SYSTEM, 0, "The grave keeper found %d item%s on your body before it decayed and put %s in your depot%s.", st->graves, st->graves == 1 ? "" : "s", st->graves == 1 ? "it" : "them", where);
+        st->graves = st->grave_tabs = 0;
         stash_changed(st, -1, cn);
         return;
     }
@@ -659,31 +645,15 @@ static void ask_areas(int sID, int area, int mirror) {
     server_chat(STASH_CHAT_RELEASE, buf);
 }
 
-// A save was refused, so the database has none of what this account did since
-// the one before. Everything of it goes back to that: what moved between the
-// stash and a backpack is then where it was, once.
-static void undo(int sID, int n) {
-    char buf[40];
-    int cn, nr;
+// A save was refused, and everybody who shared something with this stash goes
+// back to his last one (exchange.c). So does the stash: it is read again.
+void stash_undo(int n) {
+    int sID = slot[n].sID;
 
+    if (slot[n].state != HERE) return;
     elog("stash %d: a save was refused, back to the last one", sID);
-    if (n && slot[n].state == HERE) {
-        forget(n);
-        snprintf(buf, sizeof(buf), "F%d", sID);
-        db_stash(buf, NULL);
-    }
-    while (1) {
-        for (cn = getfirst_char(); cn; cn = getnext_char(cn))
-            if (is_player(cn) && ch[cn].sID == sID) break;
-        if (!cn) break;
-        dlog(cn, 0, "sent out, back to the last save");
-        nr = ch[cn].player;
-        if (ch[cn].x) remove_char(cn);
-        release_char(cn);
-        tel_leave(cn);
-        destroy_char(cn);
-        if (nr) player_client_exit(nr, "Your character could not be saved. Please log in again.");
-    }
+    forget(n);
+    db_give_free(sID);
 }
 
 static void read_letter(struct letter *l) {
@@ -704,9 +674,6 @@ static void read_letter(struct letter *l) {
         break;
     case LETTER_BAD:
         if (n && slot[n].state == COMING) failed(n);
-        break;
-    case LETTER_LOST:
-        undo(l->sID, n);
         break;
     case LETTER_TABS:
         for (cn = getfirst_char(); cn; cn = getnext_char(cn))
@@ -733,6 +700,8 @@ static int in_use(int sID) {
 void stash_tick(void) {
     struct letter *l, *next;
     int n;
+
+    exchange_tick();
 
     pthread_mutex_lock(&letter_mutex);
     l = first_letter;
@@ -796,14 +765,15 @@ int stash_pay(int cn, struct stash *st, int amount) {
     return 1;
 }
 
-void stash_give_tokens(int sID, int cnt) {
+void stash_give_tokens(int sID, int cnt, int deal) {
     int n = find(sID);
 
     if (n && slot[n].state == HERE) {
         slot[n].st->tokens += cnt;
         slot[n].st->head = 1;
-        exchange_save_stash(n); // nobody is saved with it
-    } else db_stash_owed(sID, cnt); // whoever takes it next finds them
+        exchange_tokens(deal, 0, 0);
+        exchange_deal_stash(deal, n);
+    } else exchange_tokens(deal, sID, cnt);
 }
 
 // ----- things -----
@@ -902,7 +872,7 @@ static void from_backpack(int cn, struct stash *st, int pos, int tab, int place)
         tab = 0;
         last = stash_usable(st) - 1;
     }
-    if (tab >= STASH_TABS || !may_put(cn, st, tab, in)) return;
+    if (tab >= STASH_TABS || trade_refuses(cn, in) || !may_put(cn, st, tab, in)) return;
     if (place == STASH_ANY) {
         if (!stash_room(st, tab, last, &tab, &place)) {
             refuse(cn, tab == last ? "This tab is full." : "Your depot is full.");

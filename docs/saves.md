@@ -67,24 +67,34 @@ Characters, the stashes of accounts (depot and bank, docs/stash.md), clans, club
 |---|---|
 | `exchange(cn, co)` | from player to player: items, gold, anything in the save. The trade window calls it once for a whole trade (docs/trade.md) |
 | `exchange_left(cn, in)`, `exchange_got(cn, in)` | the item lies somewhere in between, or an NPC passes it on. `give_char_item()` and taking from the ground or a body already call the second one |
-| `exchange_clan(cn, cnr)`, `exchange_club(cn, cnr)` | gold or jewels into or out of the treasury. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
+| `exchange_clan(cn, cnr, money, jewels)`, `exchange_club(cn, cnr, money)` | gold or jewels into or out of the treasury, and how much. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
 | `stash_changed(st, tab, cn)` | something in the stash of his account changed. Links him to it with `exchange_stash()` |
 | `exchange_save_gift(cn, gift)` | something goes from him into a table of its own: he is saved with it at once. Only the clan armory (`src/armory.c`) does this |
-| `exchange_hold()`, `exchange_take()`, `exchange_end()` | an NPC keeps things for a player for a while, see `trader_driver()` |
+| `exchange_hold()`, `exchange_take()`, `exchange_end()` | an NPC keeps things for a player for a while, see `trader_driver()`. Payment tokens go along with `exchange_tokens()` |
 
 Change both sides first, in the same tick, then nothing can come between. An item in a new place needs a look at how that place is saved: if a loot roll holds items back from everybody, leave them in the monster's body until they are given.
 
 How it is written:
 
 - `save_char()`, `db_update_clan()` and `db_update_club()` all save the whole group. Backups, logouts, area changes and the shutdown need nothing of their own.
-- A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and somebody who was leaving is released with his last save. Those who stay are saved again later, without the link; what they got from the refused one may then exist twice, so look into every such line. The telemetry has each as `saverefused`, and the smoke test fails if there is one.
-- A lost connection or a deadlock repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
+- A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and everybody involved goes back to his last save (below). The telemetry has each as `saverefused`, and the smoke test fails if there is one.
+- A lost connection or a deadlock, also one that comes with the rows of a locking select, repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
 - All tables of a save must be InnoDB. Each area server checks at start and converts them if not.
-- A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. The trader's items are kept the same way, and go to whoever they were meant for if he has left. Things that are cleared away elsewhere (a random dungeon that collapses) go straight to the grave keeper with `exchange_grave()`, in one transaction with whoever put them down since his last save.
+- A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. The trader's items and payment tokens are kept the same way, and go to whoever they were meant for if he has left. Things that are cleared away elsewhere (a random dungeon that collapses) go straight to the grave keeper with `exchange_grave()`, in one transaction with whoever put them down since his last save.
 - `deliver_graves()` (`src/stash.c`) moves the items from `graves` to the stash in the transaction that takes the stash.
-- If a refused save had a stash in it, its account goes back to the last save: the stash is read again and its characters in this area are sent out (`stash_lost()`). So nothing between a stash and its own characters is ever there twice, not even then.
+- The text of a query is made without the connection (`db_escape()`): the database thread may be restoring it at that moment.
 
-What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. Payment tokens held by the trader are lost, as before. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".
+### When a save is refused
+
+Then the database has nothing of it, so nothing of it may stay in the game, or an item would be there twice. Everybody in that save is treated alike, and so is everybody who got something from one of them since.
+
+1. Every save has a list of who is in it, with his save number, and of the saves it builds on: the one before of each of them, and those others took something from. The database thread remembers the refused ones and refuses whatever builds on them (`why=earlier` in the telemetry). So no half of an exchange is written later.
+2. It tells the game (`exchange_refused()`), and `exchange_tick()` takes back what happened since: the characters are sent out without being saved, with "Your character could not be saved. Please log in again.", stashes are thrown away and read again, bodies and what the trader holds are removed and the grave keeper gets what the database has of them, things on the ground and a merchant's wares from them are gone.
+3. The treasury of a clan or club stays, only what these players put in or took out is corrected.
+
+It should never happen: a row belongs to somebody else only if it was changed by hand or an area was started twice. Look into every line.
+
+What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. A payment token is lost if the area crashes while the trader has it, and never doubled; at a normal shutdown its owner gets it back. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".
 
 Cost on the game thread, per save, with 40 items in the backpack and 80 in the depot: 0.28 ms for one player (0.27 ms before this), 0.6 ms for two, 1.6 ms for five, 3.3 ms for ten, 6.3 ms for twenty. A tick has 41.7 ms.
 

@@ -9,9 +9,11 @@
  * area at the same time, because only changes are written and they add up:
  * "one wall more", "this recipe up to tier 3 or what it was". A change is
  * written in the same transaction as the character who made it, so what he
- * paid for it is gone exactly if it is there. What the others changed comes
- * with the next reading. Nothing here ever gets less, so copies are merged
- * by taking the higher value.
+ * paid for it is gone exactly if it is there. If that save is refused he goes
+ * back to his last one (docs/saves.md), and his changes go with him.
+ *
+ * The copy is what the database has and what the characters here have changed
+ * since their last save.
  */
 
 #include <stdio.h>
@@ -24,6 +26,7 @@
 #include "craftrule.h"
 #include "database.h"
 #include "drdata.h"
+#include "exchange.h"
 #include "log.h"
 #include "tool.h"
 #include "craft.h"
@@ -35,16 +38,16 @@ static struct copy {
     int sID;
     int loaded;
     int asked, read, used; // ticker
+    int saved; // somebody's changes were written after we asked: that answer may be without them
     int changes; // counts them, for craft_changes()
     struct craft_record r;
 } copies[COPIES];
 
-// What a character added and the database may not have yet. In his data, not saved.
+// What a character changed since he was saved last. In his data, not saved.
 struct craft_new {
-    struct craft_record r; // all of it since he came: writing it twice does no harm
-    int dug; // but walls are only counted once
+    struct craft_record r; // dug: only what a Miner brought along
+    int dug; // walls
     int open; // there is something to write
-    int refused; // batch_refused() when it was written
 };
 
 static struct copy *copy_of(int sID) {
@@ -93,6 +96,7 @@ int craft_load(int cn, int age) {
     if (c->loaded && ticker - c->read <= age) return 1;
     if (ticker - c->asked < ASK_AGAIN) return 0;
     c->asked = ticker;
+    c->saved = 0;
     snprintf(buf, sizeof(buf), "%d", c->sID);
     db_craft(buf);
     return 0;
@@ -150,12 +154,12 @@ void craft_add_miner(int cn, int walls) {
 // In the transaction that saves him (batch_char()).
 void craft_save(int cn) {
     struct craft_new *p = news(cn, 0);
+    struct copy *c = mine(cn);
     char buf[200 + CRAFT_RECIPES * 24];
     int n, len, cnt, ID = ch[cn].sID;
 
-    if (!p || (!p->open && p->refused == batch_refused())) return;
-    p->refused = batch_refused();
-    p->open = 0;
+    if (!p || !p->open) return;
+    if (c) c->saved = 1;
 
     if (p->r.mastery) { // the first one, or a change if the account has one left
         snprintf(buf, sizeof(buf), "insert into craft_account (ID,mastery,changes) values (%d,%d,%d) on duplicate key update mastery=if(mastery=0 or changes<%d,%d,mastery),changes=greatest(changes,%d)", ID, p->r.mastery, p->r.changes, p->r.changes, p->r.mastery, p->r.changes);
@@ -168,50 +172,34 @@ void craft_save(int cn) {
     if (p->dug) {
         snprintf(buf, sizeof(buf), "insert into craft_account (ID,dug) values (%d,%d) on duplicate key update dug=dug+%d", ID, p->dug, p->dug);
         batch_query(buf);
-        p->dug = 0;
     }
     len = snprintf(buf, sizeof(buf), "insert into craft_recipe (ID,recipe,tier) values ");
     for (n = cnt = 0; n < CRAFT_RECIPES; n++)
         if (p->r.tier[n]) len += snprintf(buf + len, sizeof(buf) - len, "%s(%d,%d,%d)", cnt++ ? "," : "", ID, n, p->r.tier[n]);
     snprintf(buf + len, sizeof(buf) - len, " on duplicate key update tier=greatest(tier,values(tier))");
     if (cnt) batch_query(buf);
+    memset(p, 0, sizeof(*p));
 }
 
-// The same number of changes but another mastery: two characters chose at once. What the database took is right.
-static void merge(struct craft_record *to, const struct craft_record *from, int is_saved) {
-    int n, more = (from->mastery != CRAFT_NONE) + from->changes - (to->mastery != CRAFT_NONE) - to->changes;
+// what the characters here changed and the database doesn't have yet
+static void add_news(struct craft_record *r, int sID) {
+    const struct craft_new *p;
+    const int *list;
+    int n, k, cnt = exchange_players(&list);
 
-    if (more > 0 || (!more && is_saved)) {
-        to->mastery = from->mastery;
-        to->changes = from->changes;
-    }
-    to->miner |= from->miner;
-    to->dug = max(to->dug, from->dug);
-    for (n = 0; n < CRAFT_RECIPES; n++) to->tier[n] = max(to->tier[n], from->tier[n]);
-}
-
-// A save was refused: what it had is not in the database, whoever still has
-// it in memory would know too much. Everybody's copy is read again, and those
-// who are still here add what they did (craft_save() writes it again).
-void craft_check(int cn) {
-    static int seen;
-    struct craft_new *p;
-    struct copy *c;
-    struct craft_record old;
-    int n;
-
-    if (seen != batch_refused()) {
-        seen = batch_refused();
-        for (n = 0; n < COPIES; n++) {
-            memset(&copies[n].r, 0, sizeof(copies[n].r));
-            copies[n].loaded = 0;
-            copies[n].asked = ticker - ASK_AGAIN;
+    for (k = 0; k < cnt; k++) {
+        if (ch[list[k]].sID != sID || !(p = get_data(list[k], DRD_CRAFT_NEW, sizeof(struct craft_new))) || !p->open) continue;
+        if (p->r.mastery && (!r->mastery || r->changes < p->r.changes)) {
+            r->mastery = p->r.mastery;
+            r->changes = p->r.changes;
         }
+        if (p->r.miner && !r->miner) {
+            r->miner = 1;
+            r->dug = max(r->dug, p->r.dug);
+        }
+        r->dug += p->dug;
+        for (n = 0; n < CRAFT_RECIPES; n++) r->tier[n] = max(r->tier[n], p->r.tier[n]);
     }
-    if (!(c = mine(cn)) || !c->loaded || !(p = news(cn, 0))) return;
-    old = c->r;
-    merge(&c->r, &p->r, 0);
-    if (memcmp(&old, &c->r, sizeof(old))) c->changes++;
 }
 
 // ---- the database thread ----
@@ -234,11 +222,12 @@ static MYSQL_RES *ask(const char *query, int ID) {
 }
 
 void craft_db(const char *account) {
-    struct craft_record r = {0}, old;
+    struct craft_record r;
     MYSQL_RES *result;
     MYSQL_ROW row;
     int n, ID = atoi(account);
 
+    memset(&r, 0, sizeof(r));
     if (!(result = ask("select mastery,changes,miner,dug from craft_account where ID=%d", ID))) return;
     if ((row = mysql_fetch_row(result)) && row[0] && row[1] && row[2] && row[3]) {
         n = atoi(row[0]);
@@ -259,10 +248,11 @@ void craft_db(const char *account) {
 
     lock_server();
     for (n = 0; n < COPIES && copies[n].sID != ID; n++);
-    if (n < COPIES) {
-        old = copies[n].r;
-        merge(&copies[n].r, &r, 1);
-        if (!copies[n].loaded || memcmp(&old, &copies[n].r, sizeof(old))) copies[n].changes++;
+    if (n < COPIES && copies[n].saved) copies[n].asked = ticker - ASK_AGAIN;
+    else if (n < COPIES) {
+        add_news(&r, ID);
+        if (!copies[n].loaded || memcmp(&copies[n].r, &r, sizeof(r))) copies[n].changes++;
+        copies[n].r = r;
         copies[n].loaded = 1;
         copies[n].read = ticker;
     }
