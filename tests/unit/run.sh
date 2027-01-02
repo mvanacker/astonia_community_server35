@@ -73,6 +73,13 @@ if ! "$out/pulse_test"; then
 fi
 echo "PASS Pulse rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pulse_hook_test" tests/unit/pulse_hook_test.c src/pulse_hook.c -lz
+if ! "$out/pulse_hook_test"; then
+    echo "FAIL what a mage is told about Pulse"
+    exit 1
+fi
+echo "PASS what a mage is told about Pulse"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lordbody_test" tests/unit/lordbody_test.c src/lordbody.c src/effect.c src/los.c
 if ! "$out/lordbody_test"; then
     echo "FAIL demon lords as targets of spells"

@@ -1216,14 +1216,11 @@ static int act_freeze(int cn) {
 }
 
 // Pulse: whoever is weak enough dies, see pulse.h
-static void pulse_someone(int cn, int co) {
-    int power, has, fn;
+static int pulse_someone(int cn, int co) {
+    int fn, has = ch[co].hp + ch[co].lifeshield;
+    int power = pulse_damage(cn, co, ch[cn].act1);
 
-    if (!pulse_target(cn, co)) return;
-
-    power = pulse_damage(cn, co, ch[cn].act1);
-    has = ch[co].hp + ch[co].lifeshield;
-    if (!pulse_kills(power, has, ch[co].value[0][V_HP] * POWERSCALE + get_lifeshield_max(co) * POWERSCALE, PULSE_WEAK)) return;
+    if (!pulse_finishes(cn, co, ch[cn].act1)) return 0;
 
     ch[cn].mana = min(ch[cn].mana + has, ch[cn].value[0][V_MANA] * POWERSCALE);
 
@@ -1237,10 +1234,11 @@ static void pulse_someone(int cn, int co) {
         notify_char(co, NT_GOTHIT, cn, 0, 0);
         notify_area(ch[co].x, ch[co].y, NT_SEEHIT, cn, co, 0);
     }
+    return 1;
 }
 
 static int act_pulse(int cn) {
-    int co, x, y, n = 0;
+    int co, x, y, n = 0, slain = 0;
 
     if ((ch[cn].flags & CF_NOMAGIC) && !(ch[cn].flags & CF_NONOMAGIC)) return 0;
 
@@ -1248,12 +1246,13 @@ static int act_pulse(int cn) {
 
     for (y = max(1, ch[cn].y - PULSE_RANGE); y <= min(MAXMAP - 2, ch[cn].y + PULSE_RANGE); y++) {
         for (x = max(1, ch[cn].x - PULSE_RANGE); x <= min(MAXMAP - 2, ch[cn].x + PULSE_RANGE); x++) {
-            if ((co = map[x + y * MAXMAP].ch) && co != cn && !lordbody_is(co)) pulse_someone(cn, co);
+            if ((co = map[x + y * MAXMAP].ch) && co != cn && !lordbody_is(co)) slain += pulse_someone(cn, co);
         }
     }
     while ((co = lordbody_next(&n))) {
-        if (co != cn && lordbody_reached(co, ch[cn].x, ch[cn].y, PULSE_RANGE)) pulse_someone(cn, co);
+        if (co != cn && pulse_reaches(cn, co)) slain += pulse_someone(cn, co);
     }
+    if (!slain) pulse_nobody(cn);
 
     create_pulse(ch[cn].x, ch[cn].y, ch[cn].value[1][V_PULSE]);
 

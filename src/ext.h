@@ -37,6 +37,7 @@
 #define EXT_SV_QUESTS 16 // the open quests with their steps, places and the way there (questtrack.h)
 #define EXT_SV_DUNGEON 17 // the random dungeon the player is in: explored parts, marks, state (docs/random-dungeons.md)
 #define EXT_SV_OPTIONS 20 // what the player can switch (options.h)
+#define EXT_SV_PULSE 24 // demons in view that a Pulse would slay now (pulse.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed

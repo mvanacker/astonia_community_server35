@@ -123,6 +123,7 @@ struct player {
     unsigned char nameflag[TOTAL_MAXCHARS / 8]; // flag is set if client has the name for character X
     unsigned int wornsig[TOTAL_MAXCHARS]; // worn_signature() the client was sent for character X, 0: nothing yet
     unsigned char combat_sent; // REGEN_* state the client was told last
+    unsigned int pulse_sent; // checksum of the last EXT_SV_PULSE, 0: none (pulse_hook.c)
 
     // dialogue window and markers (dialogue.h)
     int dlg_features; // what the client asked for, 0: nothing
