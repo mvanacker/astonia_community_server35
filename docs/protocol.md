@@ -54,6 +54,10 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
 | 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
 | 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
+| 21 | `EXT_SV_TRADE`: the trade window between two players | |
+| 16 | | `EXT_CL_TRADE`: the trade window: ask, answer, offer, accept |
+
+SV 18 and 19 and CL 14 belong to branches that aren't merged yet, SV 22 and CL 17 are reserved for the marketplace.
 
 Add new sub-codes at the end of the lists in `ext.h` and here, and describe each payload in this file when it lands.
 
@@ -387,6 +391,48 @@ Kind 2, close: kind u8, window id u32, reason u8.
 An open that fails is answered with a close and a new window id, so every open gets exactly one page or close (after up to 3 seconds while the NPC finishes a step). An area change or logout ends the window without a message.
 
 What the NPC says for the first time also arrives as normal chat text (`SV_TEXT`), so a client may want to hide lines in the chat that it shows in the window. Repeated lines only come in the page.
+
+### Trade window (`EXT_SV_TRADE` 21, `EXT_CL_TRADE` 16)
+
+Two players trade with each other (rules and reasons: docs/trade.md). Rules in `src/traderule.c`, the game's side in `src/trade.c`. All values are little-endian, ticks are 24 a second. A string is its length (u8) and that many bytes in Latin-1, without a zero. Read by position and ignore extra bytes at the end.
+
+The server decides everything: a client only says what its player would like. Nothing but invitations is ever pushed on somebody, and only on a client that said it has the window (kind 0). The community client speaks version 4 too, so the version can't tell.
+
+`EXT_CL_TRADE` (client to server), by the first byte. A message of the wrong length, for another trade than the open one, or that isn't possible at the moment is ignored or answered with a notice:
+
+| Kind | Size | Fields |
+|---|---|---|
+| 0 hello | 2 | kind u8, version u8 (1). This client has the window. After every login and area change (at `SV_LOGINDONE`). The answer is kind 7 with `cn` 0 and 0 ticks: this server has the trade window |
+| 1 ask | 3 | kind u8, `cn` u16: invite this character |
+| 2 answer | 6 | kind u8, id u32 of who invites, yes u8 (1 yes, 0 no) |
+| 3 offer | 7 | kind u8, trade u32, slot u8 (backpack, 30 to 69), on u8 (1 offer, 0 take back). Says what shall be, not "the other way round", so a click that is sent twice does no harm |
+| 4 gold | 9 | kind u8, trade u32, amount u32 in silver: all he offers now, 0 none |
+| 5 accept | 9 | kind u8, trade u32, revision u32. On the first screen |
+| 6 back | 5 | kind u8, trade u32. From the second screen to the first |
+| 7 confirm | 9 | kind u8, trade u32, revision u32. On the second screen |
+| 8 close | 5 | kind u8, trade u32 |
+| 9 look | 7 | kind u8, trade u32, side u8 (0 his own, 1 the other's), place u8 (0 to 11). The full description comes as text like any other, with `ITEMDESC` 6000 + 12 x side + place. At most 24 a second |
+| 10 withdraw | 1 | kind u8: takes his own invitation back |
+
+`accept` and `confirm` carry the revision the player was looking at. If anything on offer has changed since, the numbers differ and the click does nothing. So nobody can swap something in the instant before the other one clicks.
+
+`EXT_SV_TRADE` (server to client), by the first byte:
+
+| Kind | Fields after the kind |
+|---|---|
+| 1 invited | id u32 (character id, as in the party), `cn` u16, ticks left u16, level u8, name string |
+| 2 invitation over | id u32, why u8: 1 time is up, 2 the other left or took it back, 3 answered |
+| 3 state | trade u32, revision u32, stage u8 (1 offer, 2 confirm), flags u8, lock u16 (ticks until accept or confirm works), `cn` of the other u16, his id u32, his level u8, his class u8 (1 warrior, 2 mage, 4 arch), his name string, then for himself and then for the other: accepted u8, gold u32 in silver, mark u16 |
+| 4 place | trade u32, side u8 (0 his own, 1 the other's), place u8 (0 to 11), mark u16, there u8 (0: empty now, nothing follows), slot u8 (backpack slot of his own item, 0 for the other's), sprite u32, name string, description string, lines u8, and for each: type u8 (1 bonus, 2 requirement, 3 note), text string |
+| 5 end | trade u32, why u8, text string |
+| 6 notice | trade u32, text string: why something didn't work |
+| 7 asked | `cn` u16, ticks left u16: his own invitation is on its way; 0 ticks: it is over, or there is none (the answer to hello) |
+
+- A new trade starts with a state; its number differs from the last one's, all places are empty.
+- When something changes, the places that changed come first and the state last, all in one tick. Show it when the state arrives.
+- `mark`: for so many ticks this place, or this gold, counts as changed a moment ago. An empty place can have a mark too: something was taken away there.
+- Flags of a state: 1 he gets nothing, 2 he gives nothing, 4 the other took something back, exchanged it or lowered his gold since the trade began, 8 the other's offer changed since the second screen was shown last.
+- Why it ended: 1 done, 2 he closed it, 3 the other closed it, 4 too far apart or out of sight, 5 a fight, 6 somebody died, 7 the other is gone, 8 not possible here. The text is a whole sentence for the window; the same is in the chat.
 
 ## Area changes
 

@@ -326,6 +326,26 @@ else
     echo "SKIP gold and items: no finished build here, run make first"
 fi
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/trade_test" tests/unit/trade_test.c src/traderule.c
+if ! "$out/trade_test"; then
+    echo "FAIL trade rules"
+    exit 1
+fi
+echo "PASS trade rules"
+
+if make -q server35 runtime/generic/base.dll 2> /dev/null; then
+    if ! CC=$CC tests/unit/tradeplay_test.sh; then
+        echo "FAIL players trading"
+        exit 1
+    fi
+    echo "PASS players trading"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL players trading: run make first"
+    exit 1
+else
+    echo "SKIP players trading: no finished build here, run make first"
+fi
+
 if make -q server35 runtime/generic/clubmaster.dll runtime/generic/base.dll 2> /dev/null; then
     if ! CC=$CC tests/unit/exchange_test.sh; then
         echo "FAIL exchanges: a crash doubles or loses something"
