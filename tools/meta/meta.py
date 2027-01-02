@@ -45,6 +45,9 @@ def judge(a, pa, b, pb, n, s, rule):
     return x['win'] + 0.1 * (1 - x['win']) * max(-1.0, min(1.0, did))
 
 
+FINER = [40]  # so many changes of the finer orders are tried
+
+
 def best_play(a, b, plays, start, rule, n=40):
     """The best way for a to play against b, who mixes plays [(share, policy)]."""
     s = seed()
@@ -65,6 +68,12 @@ def best_play(a, b, plays, start, rule, n=40):
                 p = best[:i] + (v,) + best[i + 1:]
                 x = score(p)
                 if x > top + 0.004: best, top, better = p, x, True
+    if a.cls != 'warrior' and FINER[0]:  # the order of the spells, the distance while he is frozen, when to rest: too many to go through
+        rng = random.Random(s)
+        for _ in range(FINER[0]):
+            p = bld.finer(a, best, rng)
+            x = score(p)
+            if x > top + 0.01: best, top = p, x
     return best
 
 

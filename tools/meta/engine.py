@@ -22,7 +22,8 @@ V = c.V
 ROWS = 13
 STATS = ('hp endurance mana armor weapon offense defense speed immunity magicshield lightning fire freeze warcry heal '
          'duration meditate regenerate stealth perception rage whirlwind charge banner fight surround').split()
-POLICY = ('shield', 'heal', 'freeze', 'warcry', 'flash', 'fire', 'ball', 'ring', 'dist', 'reserve', 'fast', 'swing', 'hold', 'frost', 'whirl', 'charge', 'banner')
+POLICY = ('shield', 'heal', 'freeze', 'warcry', 'flash', 'fire', 'ball', 'ring', 'dist', 'reserve', 'fast', 'swing', 'hold', 'frost', 'whirl', 'charge', 'banner',
+          'order', 'coldorder', 'colddist', 'drinkhp', 'drinkmana', 'refill', 'restdist', 'shmana')  # fight.c decide
 RULES = dict(size=21, near=6, far=10, limit=90 * 24, react=4, potions=0, pot_hp=64, pot_mana=64, pot_end=64,
              fire_cost=6000, flash_cost=6000, freeze_cost=6000, warcry_cost=12000, fire_dmg=8, flash_dmg=5,
              heal_part=50, heal_slot=0, freeze_time=6 * 24, warcry_time=10 * 24, extra_hp=0, hold=1, regen_wait=240, class_skills=0,
@@ -76,7 +77,7 @@ def rules(**change):
 
 
 def policy(**change):
-    p = dict(shield=0, heal=0, freeze=0, warcry=0, flash=0, fire=0, ball=0, ring=0, dist=1, reserve=0, fast=1, swing=1, hold=1, frost=0, whirl=0, charge=0, banner=0)
+    p = dict(dict.fromkeys(POLICY, 0), shield=0, heal=0, freeze=0, warcry=0, flash=0, fire=0, ball=0, ring=0, dist=1, reserve=0, fast=1, swing=1, hold=1, frost=0, whirl=0, charge=0, banner=0)
     p.update(change)
     return tuple(p[k] for k in POLICY)
 

@@ -214,6 +214,32 @@ def choices(b):
     return [x for x in out if x[0] not in b.without]
 
 
+PLAIN = 123456789  # fight.c act_now: shield, heal, freeze, warcry, flash, fire, ball, move, swing
+
+
+def reorder(order, rng):
+    """The list with one thing moved to another place."""
+    x = list(str(order or PLAIN))
+    x.insert(rng.randrange(9), x.pop(rng.randrange(9)))
+    return int(''.join(x))
+
+
+def finer(b, p, rng):
+    """One change of the finer orders of somebody with spells (fight.c decide), and now and then of two at once."""
+    f, new = b.f, dict(zip(e.POLICY, p))
+    ways = [('order', 0), ('dist', (0, 1, 2, 3, 4, 5, 6, 8)), ('drinkhp', (0, 5, 30, 90, 120, 200)), ('drinkmana', (0, 5, 30, 60, 100, 150)), ('reserve', (0, 10, 25, 50, 100)),
+            ('refill', (0, 20, 35, 50, 70, 95)), ('restdist', (0, 1, 2, 4, 6, 9)), ('swing', (0, 1))]
+    if f['magicshield']: ways += [('shield', (0, 15, 30, 45, 60, 75, 90, 100)), ('shmana', (0, 15, 30, 50, 80))] * 2
+    if f['heal']: ways.append(('heal', (0, 30, 50, 70, 90)))
+    if f['freeze']: ways += [('freeze', (0, 1)), ('coldorder', 0), ('colddist', (0, 1, 2, 3, 4, 6, 9))]
+    if f['lightning']: ways += [('flash', (0, 1)), ('ball', (0, 1, 2))]
+    if f['fire']: ways += [('fire', (0, 1)), ('ring', (0, 1, 2))]
+    for _ in range(rng.choice((1, 1, 2, 3))):
+        n, v = rng.choice([w for w in ways if w[0] not in b.without])
+        new[n] = rng.choice(v) if v else reorder(new[n] or new['order'], rng)
+    return tuple(new[n] for n in e.POLICY)
+
+
 def nudges(b, rng, count):
     """Builds a small or not so small step away: exp moved, items swapped, other weapon or armor."""
     stats = useful(b.cls, b.weapon, b.arch, b.picks)

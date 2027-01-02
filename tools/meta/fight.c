@@ -24,7 +24,8 @@
 enum { HP, END, MANA, ARMOR, WEAPON, OFFENSE, DEFENSE, SPEED, IMMUNITY, SHIELD, FLASH, FIRE, FREEZE, WARCRY, HEAL,
        DURATION, MEDITATE, REGEN, STEALTH, PERCEPT, RAGE, WHIRL, CHARGE, BANNER, FIGHT, SURROUND, NSTAT };
 // how a fighter plays; the order is engine.POLICY
-enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_DIST, P_RESERVE, P_FAST, P_SWING, P_HOLD, P_FROST, P_WHIRL, P_CHARGE, P_BANNER, NPOL };
+enum { P_SHIELD, P_HEAL, P_FREEZE, P_WARCRY, P_FLASH, P_FIRE, P_BALL, P_RING, P_DIST, P_RESERVE, P_FAST, P_SWING, P_HOLD, P_FROST, P_WHIRL, P_CHARGE, P_BANNER,
+       P_ORDER, P_COLDORDER, P_COLDDIST, P_DRINKHP, P_DRINKMANA, P_REFILL, P_RESTDIST, P_SHMANA, NPOL }; // see decide(); 0 is always the plain way
 // the rules of the fight; the order is engine.RULES
 enum { R_SIZE, R_NEAR, R_FAR, R_LIMIT, R_REACT, R_POTIONS, R_POTHP, R_POTMANA, R_POTEND, R_FIRECOST, R_FLASHCOST,
        R_FREEZECOST, R_WARCRYCOST, R_FIREDMG, R_FLASHDMG, R_HEALPART, R_HEALSLOT, R_FREEZETIME, R_WARCRYTIME,
@@ -43,7 +44,7 @@ typedef struct {
     int hstr2, mstr2, estr2, hleft2, hnext2; // potions, if heals have a slot of their own
     int flash_end, flash_near, fire_block, ball_block, regen_from, fought, escape, engaged, idled, potions;
     // with the class picks: Frostbolt's slow, no new stun or freeze before resist, when Charge and Battle Standard are ready again
-    int fstack, frslow, frend, resist, charge_at, plant_at, spins, bonus, bend, bx, by;
+    int fstack, frslow, frend, resist, charge_at, plant_at, spins, bonus, bend, bx, by, resting; // resting: spent, until his mana is back to P_REFILL
     unsigned char bag[10];
     int next;
 } Char;
@@ -452,6 +453,144 @@ static int stunned(Fight *g, Char *c, int duration) {
 }
 
 // what he does next
+/* What a fighter can do next, one thing each; act_now begins it if it can be
+ * done and is ordered, and says so. A_WARCRY: with the skills of the class
+ * picks. A_BALL: a Frostbolt or a Lightning Ball */
+enum { A_SHIELD = 1, A_HEAL, A_FREEZE, A_WARCRY, A_FLASH, A_FIRE, A_BALL, A_MOVE, A_SWING };
+
+static int act_now(Fight *g, int i, int what, int dist, int spare) {
+    Char *c = &g->c[i], *e = &g->c[c->target];
+    const int32_t *p = c->p, *r = g->r, *f = row(c);
+    int d = cheb(c, e), beside = iabs(c->x - e->x) + iabs(c->y - e->y) == 1, now = g->tick, full = shield_max(c);
+    int cx, cy;
+    switch (what) {
+    case A_SHIELD:
+        if (full && p[P_SHIELD] && c->mana >= imax(1000, full / 100 * p[P_SHMANA]) && c->shield < full / 100 * p[P_SHIELD] && full - c->shield >= 1000) {
+            begin(g, c, SHIELDC, 12, 250, 1);
+            c->aim = imin(imin(full * 2, c->mana), full - c->shield);
+            c->mana -= c->aim;
+            stats(g, i)[S_SHIELDS]++;
+            return 1;
+        }
+        return 0;
+    case A_HEAL:
+        if (f[HEAL] && p[P_HEAL] && c->mana >= 1000 && !c->hleft && c->hp < f[HP] * 10 * p[P_HEAL]) {
+            begin(g, c, HEALC, 12, 250, 1);
+            c->aim = r[R_CLASS] ? classheal_points(f[HEAL], c->mana, 1) : imin(f[HEAL] * 1000, c->mana);
+            c->mana -= r[R_CLASS] ? classheal_mana(c->aim, 1) : c->aim;
+            if (!r[R_CLASS]) c->aim = c->aim / 100 * r[R_HEALPART];
+            stats(g, i)[S_HEAL]++;
+            return 1;
+        }
+        return 0;
+    case A_FREEZE:
+        if (f[FREEZE] && p[P_FREEZE] && d <= 3 && spare >= r[R_FREEZECOST] && e->fend < now + 12 && !resists(g, e, 12) && f[FREEZE] - immunity(e) >= -50) {
+            begin(g, c, FREEZEC, 12, 250, 1);
+            c->mana -= r[R_FREEZECOST];
+            stats(g, i)[S_FREEZE]++;
+            return 1;
+        }
+        return 0;
+    case A_WARCRY:
+        if (f[WARCRY] && p[P_WARCRY] && d <= 8 && c->endu >= r[R_WARCRYCOST] && !e->wslow && !resists(g, e, 12) && f[WARCRY] - immunity(e) >= -50) {
+            begin(g, c, WARCRYC, 12, 250, 1);
+            c->endu -= r[R_WARCRYCOST];
+            stats(g, i)[S_WARCRY]++;
+            return 1;
+        }
+        if (f[BANNER] && p[P_BANNER] && d <= 3 && c->plant_at <= now && c->endu >= BANNER_COST * 1000) {
+            begin(g, c, BANNERC, 12, 500, 0);
+            stats(g, i)[S_BANNER]++;
+            return 1;
+        }
+        if (f[CHARGE] && p[P_CHARGE] && d <= CHARGE_RANGE && (d > 1 || p[P_CHARGE] > 1) && c->charge_at <= now && c->endu >= CHARGE_COST * 1000 && charge_tile(g, i, e, &cx, &cy)) {
+            begin(g, c, CHARGEC, 12, 500, 0);
+            c->endu -= CHARGE_COST * 1000, c->charge_at = now + CHARGE_WAIT;
+            stats(g, i)[S_CHARGE]++;
+            return 1;
+        }
+        if (f[WHIRL] && p[P_WHIRL] && c->endu >= WHIRL_COST * 1000) {
+            int near = 0;
+            for (int j = 0; j < g->n; j++) near += enemy(g, i, j) && cheb(c, &g->c[j]) <= WHIRL_RANGE;
+            if (near >= p[P_WHIRL]) {
+                begin(g, c, WHIRLC, 12, 500, 0);
+                c->endu -= WHIRL_COST * 1000, c->spins = whirl_spins(power_of(c, WHIRL));
+                return 1;
+            }
+        }
+        return 0;
+    case A_FLASH:
+        if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= g->strike && spare >= r[R_FLASHCOST]) {
+            begin(g, c, FLASHC, 12, 250, 1);
+            c->mana -= r[R_FLASHCOST];
+            stats(g, i)[S_FLASH]++;
+            return 1;
+        }
+        return 0;
+    case A_FIRE:
+        if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST]) {
+            if (p[P_FIRE] && d >= 2) {
+                begin(g, c, FIRE1, 6, 250, 1);
+                c->mana -= r[R_FIRECOST];
+                c->ax = e->act == WALK ? e->tox : e->x, c->ay = e->act == WALK ? e->toy : e->y;
+                stats(g, i)[S_FIRE]++;
+                return 1;
+            }
+            if (p[P_RING] && d == 1 && (c->flash_end <= now || p[P_RING] > 1)) {
+                begin(g, c, RING, 12, 250, 1);
+                c->mana -= r[R_FIRECOST];
+                stats(g, i)[S_RING]++;
+                return 1;
+            }
+        }
+        return 0;
+    case A_BALL:
+        if (f[FREEZE] && p[P_FROST] && r[R_CLASS] && c->fire_block <= now && spare >= FROST_COST * 1000 && d <= FROST_RANGE) {
+            begin(g, c, FROST1, 6, 250, 1);
+            c->mana -= FROST_COST * 1000;
+            c->ax = e->act == WALK ? e->tox : e->x, c->ay = e->act == WALK ? e->toy : e->y;
+            if (c->ax == c->x && c->ay == c->y) c->ax = e->x, c->ay = e->y;
+            stats(g, i)[S_FROST]++;
+            return 1;
+        }
+        // ball 1: at him, which bursts on him. 2: past him, where it strikes longest
+        if (f[FLASH] && p[P_BALL] && (!beside || r[R_BALLBESIDE]) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
+            int ex = e->act == WALK ? e->tox : e->x, ey = e->act == WALK ? e->toy : e->y;
+            begin(g, c, BALL1, 6, 250, 1);
+            c->mana -= r[R_FLASHCOST];
+            c->ax = e->x, c->ay = e->y;
+            if (p[P_BALL] > 1) ball_past(g, i, c->x, c->y, ex, ey, &c->ax, &c->ay);
+            stats(g, i)[S_BALL]++;
+            return 1;
+        }
+        return 0;
+    case A_MOVE:
+        if (dist > 1) {
+            if (d < dist && walk(g, i, e, 1)) return 1;
+            if (d > dist && walk(g, i, e, 0)) return 1;
+        } else if (dist && !beside && !(e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1) && walk(g, i, e, 0)) return 1;
+        return 0;
+    case A_SWING:
+        if (p[P_SWING] && (beside || (e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1))) {
+            begin(g, c, ATTACK, 12, 500, 0);
+            c->dx = beside ? e->x - c->x : e->tox - c->x, c->dy = beside ? e->y - c->y : e->toy - c->y;
+            e->engaged |= 1 << i;
+            return 1;
+        }
+        return 0;
+    }
+    return 0;
+}
+
+/* A fighter's hands are free: the first thing on his list that can be done.
+ * P_ORDER: the list, its first thing the first digit (A_*), 0: as they are
+ * numbered. P_COLDORDER, P_COLDDIST: the list and the distance + 1 while his
+ * enemy is frozen. P_RESERVE: spells to attack with leave so many percent of a
+ * full shield in mana. P_REFILL: when the mana doesn't do for a spell he casts
+ * none to attack until he has so many percent again, and keeps P_RESTDIST - 1.
+ * P_SHMANA: Magic Shield only with so many percent of a full one in mana.
+ * P_DRINKHP, P_DRINKMANA: he drinks when so many percent of what a potion
+ * gives are missing (60 and 80) */
 static void decide(Fight *g, int i) {
     Char *c = &g->c[i];
     const int32_t *p = c->p, *r = g->r, *f = row(c);
@@ -463,9 +602,8 @@ static void decide(Fight *g, int i) {
     }
     if (t < 0) return;
     Char *e = &g->c[t];
-    d = cheb(c, e);
-    int beside = iabs(c->x - e->x) + iabs(c->y - e->y) == 1, now = g->tick;
-    int full = shield_max(c), two = r[R_HEALSLOT] || r[R_CLASS], spare = c->mana - full / 100 * p[P_RESERVE];
+    int now = g->tick, two = r[R_HEALSLOT] || r[R_CLASS], spare = c->mana - shield_max(c) / 100 * p[P_RESERVE], cold = e->fend > now && e->fslow;
+    int order = cold && p[P_COLDORDER] ? p[P_COLDORDER] : p[P_ORDER] ? p[P_ORDER] : 123456789, dist = cold && p[P_COLDDIST] ? p[P_COLDDIST] - 1 : p[P_DIST];
     c->target = t;
 
     if (p[P_DIST] < 0) goto idle; // a dummy for the tests
@@ -473,109 +611,22 @@ static void decide(Fight *g, int i) {
     // a potion costs no time. base.c potion_driver, act.c heal_someone
     if (c->potions > 0) {
         int busy = two ? c->hleft2 : c->hleft, max = (*c->f)[0][HP] * 1000;
-        if (!busy && (c->hp + r[R_POTHP] * 600 < max || c->mana + r[R_POTMANA] * 800 < f[MANA] * 1000)) {
+        if (!busy && (c->hp + r[R_POTHP] * (p[P_DRINKHP] ? p[P_DRINKHP] * 10 : 600) < max || c->mana + r[R_POTMANA] * (p[P_DRINKMANA] ? p[P_DRINKMANA] * 10 : 800) < f[MANA] * 1000)) {
             c->potions--;
             stats(g, i)[S_POTION]++;
             if (two) c->hstr2 = r[R_POTHP] * 1000, c->mstr2 = r[R_POTMANA] * 1000, c->estr2 = r[R_POTEND] * 1000, c->hleft2 = 31, c->hnext2 = now + 6;
             else c->hstr = r[R_POTHP] * 1000, c->mstr = r[R_POTMANA] * 1000, c->estr = r[R_POTEND] * 1000, c->hleft = 31, c->hnext = now + 6;
         }
     }
-    if (full && p[P_SHIELD] && c->mana >= 1000 && c->shield < full / 100 * p[P_SHIELD] && full - c->shield >= 1000) {
-        begin(g, c, SHIELDC, 12, 250, 1);
-        c->aim = imin(imin(full * 2, c->mana), full - c->shield);
-        c->mana -= c->aim;
-        stats(g, i)[S_SHIELDS]++;
-        return;
+    if (p[P_REFILL]) {
+        if (spare < 6000) c->resting = 1;
+        if (c->mana >= f[MANA] * 10 * p[P_REFILL]) c->resting = 0;
+        if (c->resting && p[P_RESTDIST]) dist = p[P_RESTDIST] - 1;
     }
-    if (f[HEAL] && p[P_HEAL] && c->mana >= 1000 && !c->hleft && c->hp < f[HP] * 10 * p[P_HEAL]) {
-        begin(g, c, HEALC, 12, 250, 1);
-        c->aim = r[R_CLASS] ? classheal_points(f[HEAL], c->mana, 1) : imin(f[HEAL] * 1000, c->mana);
-        c->mana -= r[R_CLASS] ? classheal_mana(c->aim, 1) : c->aim;
-        if (!r[R_CLASS]) c->aim = c->aim / 100 * r[R_HEALPART];
-        stats(g, i)[S_HEAL]++;
-        return;
-    }
-    if (f[FREEZE] && p[P_FREEZE] && d <= 3 && spare >= r[R_FREEZECOST] && e->fend < now + 12 && !resists(g, e, 12) && f[FREEZE] - immunity(e) >= -50) {
-        begin(g, c, FREEZEC, 12, 250, 1);
-        c->mana -= r[R_FREEZECOST];
-        stats(g, i)[S_FREEZE]++;
-        return;
-    }
-    if (f[WARCRY] && p[P_WARCRY] && d <= 8 && c->endu >= r[R_WARCRYCOST] && !e->wslow && !resists(g, e, 12) && f[WARCRY] - immunity(e) >= -50) {
-        begin(g, c, WARCRYC, 12, 250, 1);
-        c->endu -= r[R_WARCRYCOST];
-        stats(g, i)[S_WARCRY]++;
-        return;
-    }
-    if (f[BANNER] && p[P_BANNER] && d <= 3 && c->plant_at <= now && c->endu >= BANNER_COST * 1000) {
-        begin(g, c, BANNERC, 12, 500, 0);
-        stats(g, i)[S_BANNER]++;
-        return;
-    }
-    int cx, cy;
-    if (f[CHARGE] && p[P_CHARGE] && d <= CHARGE_RANGE && (d > 1 || p[P_CHARGE] > 1) && c->charge_at <= now && c->endu >= CHARGE_COST * 1000 && charge_tile(g, i, e, &cx, &cy)) {
-        begin(g, c, CHARGEC, 12, 500, 0);
-        c->endu -= CHARGE_COST * 1000, c->charge_at = now + CHARGE_WAIT;
-        stats(g, i)[S_CHARGE]++;
-        return;
-    }
-    if (f[WHIRL] && p[P_WHIRL] && c->endu >= WHIRL_COST * 1000) {
-        int near = 0;
-        for (int j = 0; j < g->n; j++) near += enemy(g, i, j) && cheb(c, &g->c[j]) <= WHIRL_RANGE;
-        if (near >= p[P_WHIRL]) {
-            begin(g, c, WHIRLC, 12, 500, 0);
-            c->endu -= WHIRL_COST * 1000, c->spins = whirl_spins(power_of(c, WHIRL));
-            return;
-        }
-    }
-    if (f[FLASH] && p[P_FLASH] && c->flash_end <= now && d <= g->strike && spare >= r[R_FLASHCOST]) {
-        begin(g, c, FLASHC, 12, 250, 1);
-        c->mana -= r[R_FLASHCOST];
-        stats(g, i)[S_FLASH]++;
-        return;
-    }
-    if (f[FIRE] && c->fire_block <= now && spare >= r[R_FIRECOST]) {
-        if (p[P_FIRE] && d >= 2) {
-            begin(g, c, FIRE1, 6, 250, 1);
-            c->mana -= r[R_FIRECOST];
-            c->ax = e->act == WALK ? e->tox : e->x, c->ay = e->act == WALK ? e->toy : e->y;
-            stats(g, i)[S_FIRE]++;
-            return;
-        }
-        if (p[P_RING] && d == 1 && (c->flash_end <= now || p[P_RING] > 1)) {
-            begin(g, c, RING, 12, 250, 1);
-            c->mana -= r[R_FIRECOST];
-            stats(g, i)[S_RING]++;
-            return;
-        }
-    }
-    if (f[FREEZE] && p[P_FROST] && r[R_CLASS] && c->fire_block <= now && spare >= FROST_COST * 1000 && d <= FROST_RANGE) {
-        begin(g, c, FROST1, 6, 250, 1);
-        c->mana -= FROST_COST * 1000;
-        c->ax = e->act == WALK ? e->tox : e->x, c->ay = e->act == WALK ? e->toy : e->y;
-        if (c->ax == c->x && c->ay == c->y) c->ax = e->x, c->ay = e->y;
-        stats(g, i)[S_FROST]++;
-        return;
-    }
-    // ball 1: at him, which bursts on him. 2: past him, where it strikes longest
-    if (f[FLASH] && p[P_BALL] && (!beside || r[R_BALLBESIDE]) && d <= 8 && c->ball_block <= now && spare >= r[R_FLASHCOST]) {
-        int ex = e->act == WALK ? e->tox : e->x, ey = e->act == WALK ? e->toy : e->y;
-        begin(g, c, BALL1, 6, 250, 1);
-        c->mana -= r[R_FLASHCOST];
-        c->ax = e->x, c->ay = e->y;
-        if (p[P_BALL] > 1) ball_past(g, i, c->x, c->y, ex, ey, &c->ax, &c->ay);
-        stats(g, i)[S_BALL]++;
-        return;
-    }
-    if (p[P_DIST] > 1) {
-        if (d < p[P_DIST] && walk(g, i, e, 1)) return;
-        if (d > p[P_DIST] && walk(g, i, e, 0)) return;
-    } else if (p[P_DIST] && !beside && !(e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1) && walk(g, i, e, 0)) return;
-    if (p[P_SWING] && (beside || (e->act == WALK && iabs(e->tox - c->x) + iabs(e->toy - c->y) == 1))) {
-        begin(g, c, ATTACK, 12, 500, 0);
-        c->dx = beside ? e->x - c->x : e->tox - c->x, c->dy = beside ? e->y - c->y : e->toy - c->y;
-        e->engaged |= 1 << i;
-        return;
+    for (int k = 100000000; k; k /= 10) {
+        int what = order / k % 10;
+        if (c->resting && (what == A_FLASH || what == A_FIRE || what == A_BALL)) continue;
+        if (act_now(g, i, what, dist, spare)) return;
     }
     if (p[P_HOLD] && !zone(g, c->x, c->y) && walk(g, i, e, 2)) return;
 idle:

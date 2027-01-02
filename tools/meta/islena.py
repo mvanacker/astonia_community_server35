@@ -116,14 +116,17 @@ def hero(b, flask):
 
 def worth(b, p, n, seed, rule, flask=True):
     """Win rate plus a slope for what she has left, so that a search finds its way from far below. A win counts for
-    more the fewer potions it takes: without that a search stops at the first build that wins."""
+    more the fewer potions it takes, or with AIM[0] 'seconds' the sooner it comes: without that a search stops at the
+    first build that wins."""
     x = fight(hero(b, flask), p, n, seed, rule)
+    if AIM[0] == 'seconds': return x['win'] * (1 + max(0, 1 - x['seconds'] / 900)) + 0.3 * (1 - x['left']) * (1 - x['win'])
     return x['win'] * (1 + max(0, 1 - x['potions'] / SUPPLY)) + 0.3 * (1 - x['left']) * (1 - x['win'])
 
 
 BALL = e.POLICY.index('ball')
 
 
+AIM = ['potions']
 FIXED = {}  # orders the search may not touch
 
 
@@ -171,6 +174,9 @@ def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0, 
         p = bld.usual(b)
         p = tuple(FIXED.get(n, v) for n, v in zip(e.POLICY, p))
         ways = [p] + ([p[:BALL] + (2,) + p[BALL + 1:]] if b.f['lightning'] else [])
+        if b.f['lightning'] + b.f['fire'] > 300 or cls == 'mage':  # casts all he has, drinks as soon as he can, renews his shield when it is nearly gone
+            hard = dict(zip(e.POLICY, ways[-1]), flash=1, ball=2, reserve=0, drinkhp=30, drinkmana=5, shield=30, shmana=30, dist=1, ring=int(b.f['fire'] > b.f['lightning'] * 0.8))
+            ways += [tuple(hard[n] for n in e.POLICY), tuple({**hard, 'dist': 3, 'heal': 50}[n] for n in e.POLICY)]
         ways += [tuple(1 if n in ('flash', 'swing') else 0 if n == 'dist' else v for n, v in zip(e.POLICY, w)) for w in ways[1:]]
         return max(((good(b, w, 40, 3), -i, w) for i, w in enumerate(ways)))
     extra = dict(warrior='immunity attack parry tactics warcry rage', mage='fire lightning lightning mana meditate freeze heal immunity magicshield', seyan='immunity attack parry tactics freeze lightning lightning mana meditate fire heal warcry')[cls].split()
@@ -192,7 +198,9 @@ def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0, 
         if time.time() > until: break
         s = k * 17
         now = good(x[1], x[2], 80, s)
-        if rng.random() < 0.35:
+        if cls != 'warrior' and rng.random() < 0.45:
+            b, p = x[1], tuple(FIXED.get(n, v) for n, v in zip(e.POLICY, bld.finer(x[1], x[2], rng)))
+        elif rng.random() < 0.35:
             n, v = rng.choice(choices(x[1]))
             i, b = e.POLICY.index(n), x[1]
             p = x[2][:i] + (rng.choice(v),) + x[2][i + 1:]
@@ -294,9 +302,32 @@ def freezers(levels, seconds, seed, out):
     FIXED.clear()
 
 
+MAGES = ('lightning magicshield', 'lightning magicshield immunity', 'lightning mana meditate', 'lightning freeze', 'lightning fire', 'fire lightning immunity', 'fire magicshield', 'fire mana immunity',
+         'freeze lightning mana', 'lightning heal immunity', 'lightning mana magicshield', 'lightning immunity')
+
+
+def player(cls, levels, seconds, seed, out, pack=PACK):
+    """How well can it be played? Builds and the finer orders together, once for the soonest win with a pack and once for the fewest potions."""
+    data = json.load(open(out)) if os.path.exists(out) else {}
+    for level in levels:
+        for gear in ('max', 'typical'):
+            for aim in ('seconds', 'potions'):
+                wear(level, gear)
+                AIM[0], SPOT[0] = aim, 75 if cls == 'mage' else 0
+                rule = rules(pack if aim == 'seconds' else SUPPLY)
+                b, p = breed(cls, level, rule, random.Random(f'{seed} {level} {cls} {gear} {aim}'), seconds, False, MAGES if cls == 'mage' else None)
+                x = {k: fight(hero(b, True), p, 200, 99, rules(k), True) for k in (PACK, PACK3, 400)}
+                f = hero(b, True)
+                data[f'{cls} {level} {gear} {aim} seed {seed}'] = dict(result=x, build=b.data(), show=b.show(), orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed, limit=c.SKILL_LIMIT)
+                print(cls, level, gear, f'for {aim} seed {seed}', *(f'| {k}: {100 * v["win"]:.0f}% {v["potions"]:.0f} drunk {v["seconds"]:.0f}s left {100 * v["left"]:.0f}%' for k, v in x.items()), '|', {k: round(v) for k, v in x[400]['he'].items() if v > 0.5},
+                      {n: v for n, v in zip(e.POLICY, p) if v and n not in ('fast', 'hold')}, {n: f[e.STATS.index(n)] for n in ('hp', 'mana', 'offense', 'immunity', 'magicshield', 'lightning', 'fire', 'freeze', 'meditate')}, flush=True)
+                json.dump(data, open(out, 'w'), indent=0)
+    AIM[0] = 'potions'
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('her', 'run', 'freeze'))
+    ap.add_argument('what', choices=('her', 'run', 'freeze', 'play'))
     ap.add_argument('--level', type=int, nargs='*', default=LEVELS)
     ap.add_argument('--class', dest='classes', nargs='*', default=('warrior', 'mage', 'seyan'))
     ap.add_argument('--seconds', type=float, default=120, help='per build bred')
@@ -305,6 +336,8 @@ def main():
     a = ap.parse_args()
     if a.what == 'her': print('level', LEVEL, ', '.join(f'{n} {v}' for n, v in zip(e.STATS, HER) if v))
     elif a.what == 'freeze': freezers(a.level, a.seconds, a.seed, a.out)
+    elif a.what == 'play':
+        for cls in a.classes: player(cls, a.level, a.seconds, a.seed, a.out)
     else: run(a.level, a.classes, a.seconds, a.seed, a.out)
 
 
