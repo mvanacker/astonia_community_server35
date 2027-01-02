@@ -42,6 +42,7 @@
 #define EXT_SV_MARKET 22 // the market (market.h)
 #define EXT_SV_TRADE 21 // the trade window between two players (trade.h)
 #define EXT_SV_PULSE 24 // demons in view that a Pulse would slay now (pulse.h)
+#define EXT_SV_EFFECTS 25 // which effect places above the first 64 are in use (effectpick.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
@@ -58,6 +59,7 @@
 #define EXT_CL_OPTIONS 15 // ask for the options, set one (options.h)
 #define EXT_CL_MARKET 17 // the market (market.h)
 #define EXT_CL_TRADE 16 // the trade window: ask, answer, offer, accept (trade.h)
+#define EXT_CL_EFFECTS 19 // how many effects the client can hold at once (effectpick.h)
 
 // Send an SV_EXT message to player nr; does nothing for clients below
 // protocol 4. Returns 1 if sent.

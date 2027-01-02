@@ -36,7 +36,8 @@
 #define PAC_BANNER 22
 #define PAC_FROSTBOLT 23
 
-#define MAXEF 64
+#include "effectpick.h"
+#define MAXEF EFFECT_PLACES // effects a client can be told of at once, see places
 
 #ifdef NEED_PLAYER_STRUCT
 #define OBUFSIZE (16384 * 2) // 32K should be fine for everything. protocol 3 can handle up to 64K if needed.
@@ -145,7 +146,8 @@ struct player {
 
     union ceffect ceffect[MAXEF];
     unsigned int seffect[MAXEF];
-    unsigned long long uf;
+    unsigned int uf[MAXEF / 32]; // places in use, a bit for each
+    int places; // how many of them the client has: EFFECT_PLACES_OLD unless it said more
 
     // player character driver
     int action; // action
@@ -196,6 +198,7 @@ void player_limits(void); // tell everybody again how far skills and items go (n
 void exit_char_player(int cn);
 unsigned int get_player_addr(int nr);
 void sendquestlog(int cn, int nr);
+void player_effects_known(int nr, const unsigned char *data, int len); // EXT_CL_EFFECTS
 int get_player_version(int nr);
 int get_char_version(int cn);
 int get_char_viewdist(int cn);

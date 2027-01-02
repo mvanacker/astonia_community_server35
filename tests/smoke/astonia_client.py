@@ -107,6 +107,8 @@ EXT_CL_MARKET = 17
 EXT_SV_DUNGEON = 17  # the random dungeon we are in (docs/random-dungeons.md)
 
 EXT_SV_TRADE = 21  # the trade window (docs/protocol.md, docs/trade.md)
+EXT_CL_EFFECTS = 19  # how many effects we can hold at once (src/effectpick.h)
+EXT_SV_EFFECTS = 25
 EXT_CL_TRADE = 16
 EXT_SV_PARTY = 10  # the party, see docs/protocol.md
 ITEMIMPACT_CURSOR = 255  # request slot: the item on the mouse cursor
@@ -592,6 +594,8 @@ class Client:
         self.names = {}  # cn -> (name, level) from SV_NAME
         self.mana = None
         self.effects = []  # types of the effects shown (SV_CEFFECT), in order
+        self.places = {}  # place -> (effect number, type), as last told
+        self.places_used = 0  # a bit for each place in use (SV_UEFFECT, EXT_SV_EFFECTS)
         self.values = {}  # value number -> bought value (SV_SETVAL1)
         self.totals = {}  # with gear, spells and attributes (SV_SETVAL0)
         self.ext = []  # SV_EXT messages as (sub-code, payload), oldest first
@@ -801,11 +805,18 @@ class Client:
                 ln = struct.unpack_from("<H", buf, p + 2)[0]
                 n = 4 + ln
                 self.ext.append((buf[p + 1], bytes(buf[p + 4:p + n])))
+                if buf[p + 1] == EXT_SV_EFFECTS:
+                    for group, bits in struct.iter_unpack("<BI", bytes(buf[p + 4:p + n])):
+                        self.places_used = self.places_used & ~(0xFFFFFFFF << 32 * group) | bits << 32 * group
+            elif c == SV_UEFFECT:
+                n = 9
+                self.places_used = self.places_used >> 64 << 64 | struct.unpack_from("<Q", buf, p + 1)[0]
             elif c == SV_CEFFECT:
                 etype = struct.unpack_from("<i", buf, p + 6)[0]
                 if etype not in CEFFECT_LEN:
                     raise ProtocolError("unknown effect type %d" % etype)
                 self.effects.append(etype)
+                self.places[buf[p + 1]] = (struct.unpack_from("<i", buf, p + 2)[0], etype)
                 n = 2 + CEFFECT_LEN[etype]
             else:
                 raise ProtocolError("unknown server command %d at offset %d" % (c, p))
@@ -983,6 +994,14 @@ class Client:
         if len(payload) > 250:
             raise ValueError("CL_EXT payload too long")
         self.send(struct.pack("<BBB", CL_EXT, sub, len(payload)) + payload)
+
+    def hold_effects(self, places: int = 256):
+        """Say that we have room for so many effects at once (EXT_CL_EFFECTS)."""
+        self.send_ext(EXT_CL_EFFECTS, struct.pack("<H", places))
+
+    def shown_effects(self) -> list:
+        """(number, type) of every effect in a place that is in use."""
+        return [self.places[n] for n in range(256) if self.places_used >> n & 1]
 
     def ask_hitchance(self, cn: int):
         """Ask for our melee hit chance against character cn (EXT_CL_HITCHANCE)."""

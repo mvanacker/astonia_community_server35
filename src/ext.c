@@ -84,6 +84,9 @@ void ext_receive(int nr, int sub, const unsigned char *data, int len) {
     case EXT_CL_KINDS:
         demonkind_knows(nr, data, len);
         break;
+    case EXT_CL_EFFECTS:
+        player_effects_known(nr, data, len);
+        break;
     case EXT_CL_OPTIONS:
         options_receive(nr, data, len);
         break;

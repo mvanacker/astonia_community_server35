@@ -3173,6 +3173,7 @@ def pulse():
     quiet(m, "off")
     me = m.find_character("Pulsetest")
     log("he is level %s after %d pentagrams and %d potions, mana %s" % (me and me["level"], n, drunk, m.mana))
+    check(m.effects and len(set(m.shown_effects())) == len(m.shown_effects()), "a client with room for 256 effects has each in one place only")
     check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
     check(byitself, "with /autopulse it is cast by itself")
     check(tooearly, "the server said that nobody was weak enough at first")
