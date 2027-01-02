@@ -33,14 +33,14 @@ Normal player, typical gear, alone, dense pentagrams and missions, from `python 
 
 | Level | Normal loss | Exp/h | One death | Hardcore loss | Of all exp | Exp/h with the bonus | One death | Pays off if he dies less than once in |
 |---|---|---|---|---|---|---|---|---|
-| 10 | 800 | 16,800 | 3 min | 9,999 | 100% | 22,700 | 26 min | 1.6 h |
-| 25 | 5,000 | 41,900 | 7 min | 125,000 | 32% | 56,500 | 2.2 h | 8 h |
-| 50 | 20,000 | 105,900 | 11 min | 500,000 | 8% | 143,000 | 3.5 h | 13 h |
-| 75 | 33,600 | 233,500 | 9 min | 840,000 | 2.7% | 315,200 | 2.7 h | 10 h |
-| 100 | 33,600 | 258,000 | 8 min | 840,000 | 0.8% | 348,300 | 2.4 h | 9 h |
+| 10 | 800 | 17,200 | 3 min | 9,999 | 100% | 23,200 | 26 min | 1.5 h |
+| 25 | 5,000 | 39,400 | 8 min | 125,000 | 32% | 53,200 | 2.4 h | 9 h |
+| 50 | 20,000 | 102,100 | 12 min | 500,000 | 8% | 137,800 | 3.6 h | 13 h |
+| 75 | 33,600 | 217,600 | 9 min | 840,000 | 2.7% | 293,800 | 2.9 h | 11 h |
+| 100 | 33,600 | 336,400 | 6 min | 840,000 | 0.8% | 454,200 | 1.8 h | 7 h |
 
 - All modelled, nothing measured. 75 is the mean of 70 and 80.
-- The decision was made with 4, 7, 9 and 21 hours for a death, before missions paid by rank (docs/missions.md). Now it is 3 to 5 hours without the bonus, which is what the game tells players, and 2 to 4 with it.
+- The decision was made with 4, 7, 9 and 21 hours for a death, before missions paid by rank (docs/missions.md). Now it is 2.5 to 5 hours without the bonus, which is what the game tells players, and 2 to 4 with it.
 - The bonus is 35% at every level, also at 100, where most exp comes from missions. So every level takes 1/1.35 of the time: 26% fewer hours to any level.
 - The last column leaves saves out: a normal character has up to three, so many of his deaths cost nothing.
 
