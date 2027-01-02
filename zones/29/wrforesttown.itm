@@ -572,7 +572,7 @@ driver=2
 
 # ----------------------- forest area key
 WS_Robber_Key_Area2:
-name="Robber Key Area 2"
+name="Brannington Sewer Key"
 description="Key for Robbers Area 2 in Brannington"
 sprite=50004
 ID=08000002             #Dev 8 ID 1

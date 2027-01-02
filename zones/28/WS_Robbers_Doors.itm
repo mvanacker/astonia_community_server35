@@ -64,7 +64,7 @@ arg="0002000008"
 ;
 
 WS_Robber_Key_Area1:
-name="Robber Key Area 1"
+name="Brannington Robbers' Door Key"
 description="Key for Robbers Area 1 in Brannington"
 sprite=50004
 ID=08000001             #Dev 8 ID 1
@@ -73,7 +73,7 @@ flag=IF_QUEST
 ;
 
 WS_Robber_Key_Area2:
-name="Robber Key Area 2"
+name="Brannington Sewer Key"
 description="Key for Robbers Area 2 in Brannington"
 sprite=50004
 ID=08000002             #Dev 8 ID 1

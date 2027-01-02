@@ -9,7 +9,7 @@ flag=IF_QUEST
 ;
 
 warlock_key:
-name="Warlock-Key-1"
+name="Evil Magician's Chest Key"
 description="A key from the evil magician's hideout."
 value=25
 sprite=50004

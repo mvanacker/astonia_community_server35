@@ -586,7 +586,7 @@ driver=101
 ;
 
 carlos_key:
-name="Carlos-Key"
+name="Carlos' Key to the Crypt Stairs"
 description="A key from Carlos."
 value=5
 sprite=50006

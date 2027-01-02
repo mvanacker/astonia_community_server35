@@ -499,6 +499,23 @@ elif [ -n "${CI:-}" ]; then
     exit 1
 fi
 
+# the keys' names: the same in the zone files and for keys from old saves
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/keyname_test" tests/unit/keyname_test.c
+if ! "$out/keyname_test"; then
+    echo "FAIL names of keys from old saves"
+    exit 1
+fi
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/keyname_test.py; then
+        echo "FAIL names of keys"
+        exit 1
+    fi
+    echo "PASS names of keys"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL names of keys: python3 is missing"
+    exit 1
+fi
+
 # the map of Hell, and who has to know its area
 if command -v python3 > /dev/null; then
     if ! python3 tests/unit/hell_test.py; then
