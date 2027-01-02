@@ -37,7 +37,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 
 The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
 
-What random dungeons have paid (`docs/random-dungeons.md`) needed none: `struct dungeon_ppd` (src/dungeon.h) is a new block, and the level reached stays in 3.5's `struct shrine_ppd`. An older server keeps the block and ignores it.
+What random dungeons have paid (`docs/random-dungeons.md`) needed none: `struct dungeon_ppd` (src/dungeon.h) is a new block, and the level reached stays in 3.5's `struct shrine_ppd`, a byte, so the levels end at 250. The block grew by 16 bytes at its end for the levels from 128 on; a shorter one from before is filled up with zeros. An older server keeps the block and ignores it.
 
 The luck with rare drops (`docs/fair-randomness.md`) needed no new version either: `struct rareluck_ppd` (src/rareluck.h) is a new block. A character without it, or with one too short, starts its tracks anywhere, as a new one does (the one for orbs of one skill halfway). An older server keeps the block and ignores it.
 
@@ -49,7 +49,9 @@ A character saved by a newer version cannot log in on an older server, so going 
 
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
-The account depot (`depot` table) has no version, so `load_depot()` converts its weapons and capes every time; converting a converted item does nothing. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
+The account depot (`depot` table) has no version, so `load_depot()` converts its weapons, capes and gloves every time; converting a converted item does nothing. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
+
+Hand to Hand went without a new version as well (docs/no-hand-to-hand.md): `forget_hands()` gives back the experience at every login that finds some, `weaponrule_handless()` turns the gloves into daggers in `update_fix_item()`, and both find nothing the second time.
 
 Item IDs are the same kind of change. Two key parts once had the ID of another quest's item (Homden's ring and the palace chest's key parts, the dictionary and the first part of the golems' key), so one NPC could take the other's item. The key parts have IDs of their own now. `update_fix_item()` (`src/tool.c`) tells the old ones by their driver and gives them the new ID: when a character loads, and when something is taken out of a depot. It can run as often as it likes. An ID must never be used twice; `tests/unit/item_ids_test.py` checks `src/item_id.h`.
 

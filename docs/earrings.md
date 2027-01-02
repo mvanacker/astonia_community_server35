@@ -5,7 +5,7 @@ Worn gear is visible now, and arches are known by their capes. So nobody wears a
 ## What changed
 
 - Slot 2 is `WN_EARRINGS` (was `WN_CLOAK`), the item flag `IF_WNEARRINGS` (was `IF_WNCLOAK`). The numbers are the same, slot 2 and bit 14, so old clients work as before.
-- Every cape became a pair of earrings with the same stats, requirements, price, ID and flags. Drop chances are the same: 1 in 6 of the magic items monsters carry, 2 in 21 of those of any slot in the pentagrams. Orbs, welds, clan armory and binding treat them like any other gear.
+- Every cape became a pair of earrings with the same stats, requirements, price, ID and flags. Drop chances are the same: 1 in 6 of the magic items monsters carry, 2 in 20 of those of any slot in the pentagrams. Orbs, welds, clan armory and binding treat them like any other gear.
 - Other players aren't told about earrings (`EXT_SV_WORN`), as with rings and necklaces.
 
 ## Item by item

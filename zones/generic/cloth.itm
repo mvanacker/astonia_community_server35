@@ -100,12 +100,3 @@ flag=IF_TAKE
 flag=IF_WNARMS
 ;
 
-gloves:
-name="Pair of Gloves"
-description="A pair of gloves."
-value=5
-sprite=51617
-flag=IF_TAKE
-flag=IF_WNRHAND
-;
-

@@ -57,9 +57,15 @@
 #define DEMONKIND_SPRITE 700 // small, big, caster of earth, then of fire (703), then of ice (706)
 #define DEMONLORD_SPRITE 709 // the lords of earth, fire (710) and ice (711)
 
+#define ELITE_SPRITE 720 // elites of the random dungeons: skeleton knight, mage of fire, of lightning, of frost, runner, warded skeleton
+#define ELITE_SPRITES 6
+
 // what a client says it can draw, the byte of EXT_CL_KINDS
 #define KNOWS_KINDS 1 // 700 to 708
 #define KNOWS_LORDS 2 // the lords' sprites too; clients from before them say 1
+#define KNOWS_ELITES 4 // 3 is taken. The crypt's elites: the knight and the mages, 720 to 723
+#define KNOWS_ELITES_2 5 // and the runner and the warded one, 724 and 725
+#define KNOWS_MOST KNOWS_ELITES_2
 
 struct demonkind_rule {
     int sprite; // for earth demons, 0: none of its own; see demonkind_sprite()

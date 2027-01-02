@@ -2937,7 +2937,11 @@ int get_fight_skill_skill(int cn) {
     }
 
     if (!in || !(it[in].flags & IF_WEAPON)) { // not wielding anything, or not wielding a weapon
-        return V_HAND;
+        int v, best = V_DAGGER;
+
+        for (v = V_DAGGER; v <= V_TWOHAND; v++)
+            if (ch[cn].value[1][v] > ch[cn].value[1][best]) best = v;
+        return best;
     }
 
     if (it[in].flags & IF_DAGGER) return V_DAGGER;

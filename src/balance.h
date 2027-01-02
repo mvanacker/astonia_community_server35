@@ -11,3 +11,4 @@
 
 int skilldiff2percent(int diff);
 int tactics2skill(int val);
+int unarmed_skill(int cn);

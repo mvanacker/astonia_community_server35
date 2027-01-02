@@ -22,7 +22,7 @@ Each player has a track for each kind of rare drop. A kill with a chance of 1 in
 | The same | dense pents: earth, fire, ice | 1 in 333, 267, 220 | 333, 267, 220 groups | 667, 534, 440 |
 | Magic item of any slot, of the tier of the demon's level | dense pents: earth, fire, ice | 1 in 1,000, 800, 660 | as many groups | 2,000, 1,600, 1,320 |
 | Demon armor | dense pents | 1 in 2,000 | 2,000 groups | 4,000 |
-| Orb of one skill (docs/skillorbs.md) | the boss of a random dungeon (docs/random-dungeons.md) | 1 in 100 with 90% of the monsters slain | about 14 hours of dungeons | twice that |
+| Orb of one skill (docs/skillorbs.md) | the boss and the elites of a random dungeon (docs/random-dungeons.md) | the boss 1 in 200, each of the first three elites 1 in 600, later ones 1 in 1,800 | 100 runs with three elites, about 12 hours | twice that |
 | The same with the old dungeons | the demon lord of a mission | 1 in 9 to 13 after 400 demons of the player's own level | about 40 hours | twice that |
 | Ring of Light | guards of the Ice Palace | 1 in 50 | 50 kills | 100 |
 

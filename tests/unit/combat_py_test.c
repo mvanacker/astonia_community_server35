@@ -313,7 +313,7 @@ static void test_values(void) {
     reset();
     for (n = 0; n < 4000; n++) {
         ch[ME].level = l = rnd(1, 120);
-        f = skill_in(ME, V_HAND, 1, 250); // no weapon in hand: Hand to Hand
+        f = skill_in(ME, V_HAND, 1, 250); // no weapon in hand: what a monster has
         a = skill_in(ME, V_ATTACK, rnd(0, 1), 250);
         p = skill_in(ME, V_PARRY, rnd(0, 1), 250);
         s = skill_in(ME, V_SURROUND, rnd(0, 1), 250);
@@ -335,7 +335,7 @@ static void test_values(void) {
         ch[ME].value[1][V_AGI] = rnd(1, 200);
         ch[ME].value[1][V_SPEEDSKILL] = rnd(0, 120);
         __real_update_char(ME);
-        printf("weapon_value %d %d = %d\n", ch[ME].value[1][V_WEAPON], ch[ME].value[0][V_STR], ch[ME].value[0][V_WEAPON]);
+        printf("weapon_value %d %d = %d\n", ch[ME].value[1][V_WEAPON], ch[ME].value[0][V_STR], ch[ME].value[0][V_WEAPON] - fist_weapon_value(ME)); // she holds nothing
         printf("speed_total %d %d %d = %d\n", ch[ME].value[0][V_AGI], ch[ME].value[0][V_STR], ch[ME].value[0][V_SPEEDSKILL],
                ch[ME].value[0][V_SPEED]);
     }
@@ -402,6 +402,7 @@ static void test_melee(void) {
 
     reset(); // surround: three neighbours, no position bonus, the surround value
     ch[ME].value[0][V_HAND] = 60;
+    ch[ME].value[1][V_HAND] = 1;
     ch[ME].value[1][V_SURROUND] = 1;
     ch[ME].value[0][V_SURROUND] = 400;
     ch[ME].value[0][V_WEAPON] = 100;
@@ -634,8 +635,12 @@ static void test_spells(void) {
         printf("flash %d %d %d %d %d = %d %d %d %d %d %d\n", pwr, imm, m, walking, duration, dur, cnt, pulse, hit[0].armordiv, hit[0].armorper, hit[0].shieldper);
     }
 
-    for (n = 2; n <= 12; n++) { // a ball flying at a target n tiles away: how many pulses
+    for (k = 2; k <= 25; k++) { // a ball flying at a target n tiles away: how many pulses, a player's and a monster's
+        int stops = k > 13;
+
+        n = stops ? k - 12 : k;
         reset();
+        if (stops) ch[ME].flags &= ~CF_PLAYER, ch[ME].group = 1;
         ch[ME].value[0][V_FLASH] = 100;
         map[101 + 100 * MAXMAP].ch = 0;
         map[101 + 100 * MAXMAP].flags = 0;
@@ -644,7 +649,7 @@ static void test_spells(void) {
         ch[ME].act2 = 100;
         act_ball(ME);
         tick(130);
-        printf("ball %d = %d\n", n, hits);
+        printf("ball %d %d = %d\n", n, stops, hits);
     }
 
     for (n = 0; n < 1000; n++) { // bless: strength and time
