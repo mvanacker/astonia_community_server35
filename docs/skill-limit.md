@@ -133,6 +133,22 @@ Eleven items with three equal bonuses, the highest the level can wear, for one c
 - **Silver and gold** go by the strength in an item, which grew, because the cheapest way with strong stones welds earlier and puts in more: 1.5 times as much at 50, 2 at 76, 2.3 at 100, 3.1 at 118, in typical gear 1.8, 2.5, 2.5 and 2.9. So a unit counts 2.5 times. 5 times would have made it half to a third of today's hours.
 - **Wear** goes by the same strength, and the same number keeps it where it is. Each blow or spell takes a 500,000th of an item, so a set loses about half a percent an hour. To make that good costs hours in the mine at the top, today and then: the last columns. A Smith needs less.
 
+## Who wins
+
+Duels between the best builds found, best gear, alone, `SKILL_LIMIT=120 python tools/meta/meta.py run` with two or three searches a level of 20 minutes each. Kinds of build are to be trusted, exact shares are not.
+
+**A fighter with Immunity against a mage whose only attack spell is Fire**, both bred against each other:
+
+| Level | The fighter wins, limit 120 | Without any limit | Best fighter |
+|---|---|---|---|
+| 76 | 77% | 3% | attack, Immunity, parry |
+| 100 | 79% | 29% | attack, Immunity, Warcry |
+| 118 | 72% | - | attack, Immunity, parry |
+
+So with the limit of 120 Immunity as second skill does its work, and **nothing has to be corrected**. Fire ends at 324 while Immunity goes on to 331 by 105. Fireballs a fighter of his own level takes from a fire mage, attack and parry first or attack and Immunity first: 8 / 8 at 50, 9 / 14 at 76, 10 / 24 at 84, 12 / 49 at 100, 14 / 57 at 118. In 3.5 attack and Immunity takes 40 at 76 already. Somebody whose limit is lifted brings the old question back.
+
+@WINS@
+
 ## Pentagrams, and hours to 100
 
 Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=120 python tools/builds/exprate.py missions`. Mages run on and burn what comes at them (Flash or Fire Ring, Pulse, one Fireball in passing), nobody stands and throws.
@@ -153,7 +169,7 @@ Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=12
 - From 105 on the last ice demons (102) are more than 10 levels below at some point; that is where Hell takes over. An earlier run, without an end at 120: in the best gear a warrior of 100 alone to demons of 110 and one of 110 to 118, mages 4 levels less.
 - **A death** costs a normal character 7, 12, 9 and 6 minutes at 25, 50, 75 and 100 (3.5's rules 7, 12, 9, 8), a hardcore one 2.3, 3.7, 2.9 and 1.9 hours with his bonus. Both only from the exp an hour; the loss itself is unchanged.
 
-**Groups** earn less each than somebody alone. With 3.5's rules, exp an hour for each, alone / 2 / 3 / 5: level 50 warriors 96 / 88 / 82 / 73 thousand, mages 125 / 95 / 83 / 77; level 76 warriors 224 / 180 / 152 / 128, mages 194 / 146 / 124 / 106; level 100 warriors 254 / 180 / 157 / 140, mages 125 / 145 / 115 / 104. Kill exp isn't the reason, the 25% more for each member keep a share about as large as alone. Missions are: a demon counts for one member only, and two, three or five together clear only 1.5, 1.5 to 2 and 1.9 to 2 times as many groups as one, because they walk more. What members do for each other (healing, freezing) isn't in the model. Nothing was changed.
+**Groups** earn less each than somebody alone. With 3.5's rules, exp an hour for each, alone / 2 / 3 / 5: level 50 warriors 96 / 88 / 82 / 73 thousand, mages 84 / 76 / 76 / 78; level 76 warriors 224 / 180 / 152 / 128, mages 191 / 134 / 128 / 104; level 100 warriors 254 / 180 / 157 / 140, mages 129 / 113 / 117 in groups, alone none lives. Kill exp isn't the reason, the 25% more for each member keep a share about as large as alone. Missions are: a demon counts for one member only, and two, three or five together clear only 1.5, 1.5 to 2 and 1.9 to 2 times as many groups as one, because they walk more. What members do for each other (healing, freezing) isn't in the model. Nothing was changed.
 
 ## Switching it on, and off again
 
@@ -165,8 +181,9 @@ Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=12
 
 For the user to decide:
 
-1. **Essences**: `LORD_ESSENCES` 3 brings a set of the best gear to 39 hours at 50, 42 at 76 and 81 to 93 from 100 on. Built, set to 1.
-@OPEN@
+1. **Essences**: proposed 3 in a demon lord's rare drop instead of 1 (`LORD_ESSENCES`, built, set to 1). A set of the best gear at 50 takes 60 hours, and the way from 50 to 60 takes 54, so it is outgrown before it is finished; with 3 it takes 39, 42 instead of 79 at 76 and 81 to 93 instead of 157 and 131 at 100 and 118. Essences hold a set back there, not stones. The duels say what it is worth: the best gear against typical gear makes the other need 1.7 times as long to kill.
+2. **Immunity against mages with one spell**: no correction proposed, see "Who wins".
+3. **The number 120**: one skill stands still from level 71 to 78. About 160 would keep it growing to 100, and Immunity would then need looking at again.
 
 ## Places that knew the limits
 
