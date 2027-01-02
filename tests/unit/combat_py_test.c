@@ -483,6 +483,9 @@ static int foe_hits(int *dam) {
     return cnt;
 }
 
+static int nobody, automatics;
+void pulse_nobody(int cn) { nobody++; }
+
 static void test_spells(void) {
     int n, k, pwr, imm, rage, raised, in, dam, cnt, dur, m;
 
@@ -586,7 +589,7 @@ static void test_spells(void) {
     }
 
     for (n = 0; n < 3000; n++) { // Pulse from the cast to what it hits, does and brings
-        int life, has, mana, cost, far, player;
+        int life, has, mana, cost, far, player, shown, automatic;
 
         reset();
         dense = rnd(0, 9) != 0;
@@ -601,15 +604,32 @@ static void test_spells(void) {
         far = rnd(1, 3);
         place(FOE, 100 - far, 100 + rnd(-far, far));
         cnt = dense; // a player casts nothing where it can't work
+        dense = cnt;
+        shown = pulse_finishes(ME, FOE, pulse_cast(ME)) && pulse_reaches(ME, FOE);
+        automatic = fight_driver_pulse_value(ME);
         dense = 1;
         do_pulse(ME);
         dense = cnt;
         cost = mana - ch[ME].mana;
+        nobody = 0;
         act_pulse(ME);
         cnt = foe_hits(&dam);
+        if (shown != (cnt > 0) || nobody != !cnt) {
+            fprintf(stderr, "FAIL Pulse: the client would show %d, the spell slew %d, and said %d times that it slew nobody\n", shown, cnt, nobody);
+            exit(1);
+        }
+        if (automatic && (!cnt || ch[ME].mana < mana)) {
+            fprintf(stderr, "FAIL Auto-Pulse wasted mana: %d before, %d after, %d slain\n", mana, ch[ME].mana, cnt);
+            exit(1);
+        }
+        automatics += automatic > 0;
         printf("pulse %d %d %d %d %d %d %d = %d %d %d %d %d %d %d\n", pwr, imm, mana, life, has, far, dense, cost, cnt, cnt ? dam : 0,
                cnt ? hit[0].armordiv : 1, cnt ? hit[0].armorper : 0, cnt ? hit[0].shieldper : 100, ch[ME].mana);
         dense = 0;
+    }
+    if (automatics < 30) {
+        fprintf(stderr, "FAIL Auto-Pulse cast only %d times of 3000\n", automatics);
+        exit(1);
     }
 
     for (n = 0; n < 300; n++) { // a whole flash on 1..6 targets, standing or walking

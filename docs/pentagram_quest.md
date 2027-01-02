@@ -139,12 +139,13 @@ Mages and Seyan'Du have Astonia 3's Pulse again, with its numbers (`src/pulse.h`
 - **Who**: whoever has at most 75% of his life left, if the spell takes all of the rest. Everybody else around isn't touched.
 - **Power**: a tenth of the strength against as much Immunity as the caster has Pulse, as much again for every 25 points more, never less than a hundredth. The strength is the caster's Pulse, or 8 per point of mana if he has less.
 - **Cost**: an eighth of the strength in mana, so 12.5 at 100.
+- **What he is told**: the client gets the demons that a Pulse would slay now (`EXT_SV_PULSE`, docs/protocol.md), by the same rule as the spell (`pulse_finishes()`). A Pulse that finds nobody costs the same and tells him in a line, at most every 5 seconds. `/autopulse` never casts such a one, it asks the same rule.
 - **Where**: only against the demons of dense pents, demon lords included (their last bit of life). Never against players or other monsters. Elsewhere, and with `/pents old`, it is refused and costs nothing. `PULSE_ELSEWHERE` widens that: 1 other monsters, 2 players too.
 - **Sound**: Freeze's (31). In Astonia 3 Pulse was silent.
 - **The skill** costs as much to raise as Bless and starts at 1. New mages and Seyan'Du have it, others get it at their next login. Magic items "of Pulse" drop again (as rare as those of Freeze), and Astonia 3's five potions with Pulse can be brewed: 2 Strength and 1 Endurance; Lightning or Fire with Magic Shield and Pulse; Lightning or Fire with Immunity and Pulse (the recipes are listed in `src/alchemy.c`).
-- **Commands**: `/autopulse` casts it by itself when it brings more mana than it costs (off at first), `/nopulse` keeps it out of the fight a lost connection goes on with.
+- **Commands**: `/autopulse` casts it by itself as soon as it would slay one demon (off at first). It doesn't wait for more, even if the one brings less mana than the spell costs. In the model, against casting only when it pays, that is 24% less exp per hour at level 40, 16% less at 50 and 9% less at 60, then 11% more at 70, 14% more at 80 and 10% more at 90 (`PULSE_WORTH` in `tools/builds/exprate.py`), so a young mage gains most by casting it himself. (Until January 2027 it waited until it brought more mana than it cost. The fight a lost connection goes on with still does.) `/nopulse` keeps it out of the fight a lost connection goes on with.
 
-**Exp per hour** in the model (`tools/builds`, `python exprate.py pulse`): typical gear, 8 hours at a time, each with the build and pentagram that pay him most while he practically never dies, missions included, and Pulse cast by the rule of `/autopulse`. In brackets the skill in Pulse. "Lord" is the time for the demon lord after 100 demons of his own level.
+**Exp per hour** in the model (`tools/builds`, `python exprate.py pulse`): typical gear, 8 hours at a time, each with the build and pentagram that pay him most while he practically never dies, missions included, and Pulse cast by the old rule of `/autopulse`, when it brings more mana than it costs. In brackets the skill in Pulse. "Lord" is the time for the demon lord after 100 demons of his own level.
 
 | Level | Warrior | Mage without Pulse | Mage with Pulse | Lord: warrior | Lord: mage with Pulse |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -173,7 +174,7 @@ From demon level 75 on, Fireball and Fire Ring do more damage to the demons of d
 - **Where**: whom Pulse works on, so only demons of dense pents. Other monsters, players, and `/pents old` are as before, and so are Lightning and the lord's own attacks.
 - **Who**: whoever casts Fire, so Seyan'Du as well.
 
-Exp per hour of a mage with Pulse as a share of a warrior's in the same gear, and the time for the lord after 100 demons of his own level; each pair is without / with the extra damage. "Auto" plays by the rule of `/autopulse`, "well" sets off a Flash in the group first and never makes a mistake, so real players are between the two.
+Exp per hour of a mage with Pulse as a share of a warrior's in the same gear, and the time for the lord after 100 demons of his own level; each pair is without / with the extra damage. "Auto" casts Pulse when it brings more mana than it costs, as `/autopulse` did until January 2027, "well" sets off a Flash in the group first and never makes a mistake, so real players are between the two.
 
 | Level | Gear | Warrior | Mage, auto | Mage, well | Lord: warrior | Lord: mage, well |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |

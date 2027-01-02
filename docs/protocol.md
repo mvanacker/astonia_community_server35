@@ -53,6 +53,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
 | 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
+| 24 | `EXT_SV_PULSE`: the demons in view that a Pulse would slay now | |
 | 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
 | 21 | `EXT_SV_TRADE`: the trade window between two players | |
 | 16 | | `EXT_CL_TRADE`: the trade window: ask, answer, offer, accept |
@@ -97,9 +98,20 @@ Mages and Seyan'Du have the skill Pulse again (`src/pulse.h`, `docs/pentagram_qu
 | What he is doing | `SV_ACT` with 19 (`PAC_PULSE`), no coordinates. On the map the action is 22, the gesture of Freeze |
 | Effect 21, `cef_pulse` (`nr`, `type`, `start`) | the wave, at the caster's tile (`SV_UEFFECT`), 6 ticks from `start`, out to 2 tiles |
 | Effect 22, `cef_pulseback` (`nr`, `type`, `cn`, `x`, `y`) | life drawn from the slain character `cn` to the caster on tile `x`, `y`, 7 ticks. One for each demon it slew: the sign that it worked |
-| Settings | text commands `/autopulse` (cast by itself whenever it brings more mana than it costs) and `/nopulse` (not while the lost connection fights on) |
+| Settings | text commands `/autopulse` (cast by itself as soon as it would slay one demon) and `/nopulse` (not while the lost connection fights on) |
 
 Useful on the action bar: it reaches demons within 2 tiles (a square) that have at most 75% of their life left, and slays those with less than its power. Power in points of life = strength x (100 + 4 x (Pulse - Immunity)) / 1000, at least strength / 100, where strength is Pulse, or 8 x mana if that is less. It costs strength / 8 mana.
+
+### `EXT_SV_PULSE` (24): whom a Pulse would slay now
+
+Life in percent doesn't tell it: a Pulse must take all the life a demon has left, and a big demon at 70% has three times what it takes. So the server says it, by the rule the spell itself uses (`pulse_finishes()` in `src/tool.c`), with the caster's Pulse and mana of this moment. To protocol 4 clients whose character has Pulse, when it changed, looked at 6 times a second; once after every login even if it is empty, so a client knows that the server sends it.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | bit 0: Pulse works where he is (dense pentagrams). Bit 1: a Pulse cast now would slay somebody. Ignore the others |
+| 1 | 2 each | character numbers, little-endian: every demon in view that a Pulse would slay if he were in reach. At most 64 |
+
+It is the whole list every time. Mark these demons and no others; light the button while bit 1 is set. With less mana than the full cost (Pulse / 8) the spell is weaker and the list is for that weaker spell. A Pulse that slays nobody costs the same and says so in a line of text, at most every 5 seconds.
 
 ### `EXT_SV_COMBAT` (7): in combat
 
