@@ -261,7 +261,8 @@ int killshare_most(int victim, int killer) {
     return best;
 }
 
-// Whose governor's mission the kill counts for: always one player, so a
+// Whose governor's mission the kill counts for outside dense pents (there:
+// killshare_fighters()): always one player, so a
 // party finishes no more missions than its kills are worth. If the one who
 // did most of the damage is in a party, its members who get exp for the kill
 // and whose mission wants it take turns; the one whose last turn is longest
@@ -286,4 +287,21 @@ int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)) 
 
     party_take_turn(best);
     return best;
+}
+
+int killshare_fighters(int victim, int killer, int who[]) {
+    struct sharer s[KILLSHARE_SLOTS + 1];
+    struct party_share p;
+    int n, cnt, total, fighters = 1;
+
+    who[0] = killshare_most(victim, killer);
+    bzero(&p, sizeof(p));
+    if (!(p.ID = party_id(who[0]))) return fighters;
+
+    cnt = sharers(victim, killer, s, &total);
+    share_party(&p, victim, s, cnt, total);
+    for (n = 0; n < p.cnt && fighters < PARTY_MAX; n++)
+        if (p.cn[n] != who[0] && p.score[n] && party_fights(p.cn[n])) who[fighters++] = p.cn[n];
+
+    return fighters;
 }
