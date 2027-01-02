@@ -701,7 +701,7 @@ def looting(g):
     def switches(flags):
         g.ext.clear()
         g.loot(0, bytes([flags]))
-        return g.wait_for(lambda: g.loot_answers(0) == [bytes([flags])], 5)
+        return g.wait_for(lambda: g.loot_answers(0) == [bytes([flags, ac.LOOT_ALL])], 5)
 
     def fight(cn):
         """Attacks until it is gone, returns where it was last. It takes as
@@ -758,7 +758,7 @@ def looting(g):
     g.say("/setskill Godtest Sword 60")
     g.say("/setskill Godtest Attack 60")
     g.loot(0)
-    check(g.wait_for(lambda: g.loot_answers(0) == [bytes([ac.LOOT_AREA])], 5), "a new character has area looting and nothing else (%r)" % g.loot_answers(0))
+    check(g.wait_for(lambda: g.loot_answers(0) == [bytes([ac.LOOT_AREA, ac.LOOT_ALL])], 5), "a new character has area looting and nothing else (%r)" % g.loot_answers(0))
 
     # trash stays on the body, then without the switch it is taken
     check(switches(ac.LOOT_AREA | ac.LOOT_JUNK), "the server keeps the looting switches")
@@ -776,7 +776,14 @@ def looting(g):
         check(g.wait_for(lambda: len(g.items) > len(bag), 5), "into the backpack")
 
     # one item put straight into the backpack, as older clients do
-    switches(ac.LOOT_JUNK)
+    switches(ac.LOOT_JUNK | ac.LOOT_AUTO | ac.LOOT_DESTROY)
+    n = len(g.text)
+    bag = dict(g.items)
+    if bear():
+        check(g.wait_for(lambda: said("Destroyed: Tooth", n), 5), "auto looting destroys the tooth as trash (%r)" % g.text[n:])
+        g.pump(0.5)
+        check(g.items == bag, "and it isn't in the backpack")
+    switches(ac.LOOT_JUNK | ac.LOOT_DESTROY)
     at = bear()
     if at:
         g.use(*at)
@@ -784,9 +791,7 @@ def looting(g):
         bag, n = dict(g.items), len(g.text)
         for slot in list(g.container):
             g.take_fast(slot)
-        check(g.wait_for(lambda: said("Destroyed: Tooth", n), 5), "a tooth picked up is destroyed as trash (%r)" % g.text[n:])
-        g.pump(0.5)
-        check(g.items == bag and g.citem is None, "and isn't in the backpack")
+        check(g.wait_for(lambda: len(g.items) > len(bag), 5) and not said("Destroyed", n), "without auto looting a tooth picked up is kept (%r)" % g.text[n:])
 
     # nothing to click
     switches(ac.LOOT_AUTO)
@@ -4020,7 +4025,7 @@ def fight_and_loot():
     check(t.get("map_full") is not None and t["map_full"] < 5000, "the area change shows the full Aston map within 5 s (%s ms)" % t.get("map_full"))
 
     g.loot(0)
-    check(g.wait_for(lambda: g.loot_answers(0) and g.loot_answers(0)[-1] == bytes([ac.LOOT_AUTO]), 5), "the looting switches came along to Aston")
+    check(g.wait_for(lambda: g.loot_answers(0) and g.loot_answers(0)[-1] == bytes([ac.LOOT_AUTO, ac.LOOT_ALL]), 5), "the looting switches came along to Aston")
 
     gold = g.gold
     sword = g.values.get(V_SWORD, 0)

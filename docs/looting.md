@@ -14,6 +14,7 @@ Until a character first sets them only `LOOT_AREA` is on, which changes nothing 
 | 8 | `LOOT_NOSTATS` | trash: iron, steel or mithril gear whose only modifiers are armor, weapon, speed, offense, defense or light |
 | 16 | `LOOT_FLASKS` | trash: empty flasks |
 | 32 | `LOOT_JUNK` | trash: used potions, small teeth without a quest, ale and food |
+| 64 | `LOOT_DESTROY` | trash is destroyed instead of left on the body. Only works while `LOOT_AUTO` is on. Nobody has it on who didn't switch it on: the bit wasn't kept before |
 
 ## Reach
 
@@ -25,8 +26,9 @@ The window stays open while there is something left: when the body that was open
 
 `loot_trash()` is the one judgement. Never trash: quest items, money, bonded items, anything flagged `IF_NOJUNK`, `IF_NODROP` or `IF_NODEPOT`, anything with an item ID (keys, heads, stones), orbs and potions, anything worth more than 25 gold (only the player can destroy that, with the trash bin), and any kind of item not listed above.
 
-- "Take all" and auto looting leave trash on the body.
-- A single item put straight into the backpack (`CL_CONTAINER_FAST`, what older clients use) is destroyed if it is trash, with a line in the chat. Nothing is paid for it.
+- "Take all" and auto looting leave trash on the body. With `LOOT_AUTO` and `LOOT_DESTROY` both on they destroy what `loot_destroys()` allows, with a line in the chat.
+- `loot_destroys()` is the one rule for that: trash by a switch the player has on, no gear with stats ("iron and steel gear" with stats stays on the body), nothing worth more than `LOOT_TRIFLE` (10 gold). What `recovery_keeps()` accepts can be taken back (docs/recovery.md).
+- A single item put straight into the backpack (`CL_CONTAINER_FAST`, what older clients use) goes through the same rule, so without those two switches it is kept. Nothing is paid for it.
 - An item taken onto the pointer is kept: that is a choice. So is everything from a player's body, and whatever was bought, given or already owned.
 
 ## Auto looting
@@ -49,7 +51,7 @@ Four times a second the server looks for the nearest body in reach with somethin
 
 | Byte | Payload | Meaning |
 |---|---|---|
-| 0 | flags (1) | what is switched on |
+| 0 | flags (1), known flags (1) | what is switched on, and which bits this server knows. Older servers send only the first: don't show `LOOT_DESTROY` then |
 | 1 | x (2), y (2), count (1), then x (2), y (2) each | the bodies that would open together with the one at x, y |
 | 2 | count (1), then for each: x (2), y (2), items (1), then slot (1) and sprite (4) each | what is in the other open bodies, sent when it changes; count 0 closes them. The body that was clicked comes with `SV_CONTAINER` as ever |
 | 3 | x (2), y (2), 1, body x (2), y (2) | auto looting from x, y took something from this body |
