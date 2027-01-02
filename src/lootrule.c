@@ -55,6 +55,14 @@ int loot_trash(const struct item *in) {
     return 0;
 }
 
+int loot_destroys(const struct item *in, int flags) {
+    int kind = loot_trash(in);
+
+    if (!(flags & LOOT_AUTO) || !(flags & LOOT_DESTROY) || !(kind & flags) || in->value > LOOT_TRIFLE) return 0;
+
+    return !(in->flags & (IF_WEAR | IF_WEAPON)) || (kind & LOOT_NOSTATS);
+}
+
 void loot_reach(const unsigned char blocked[LOOT_SIDE][LOOT_SIDE], unsigned char reach[LOOT_SIDE][LOOT_SIDE]) {
     int step, x, y, dx, dy, nx, ny;
 
