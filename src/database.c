@@ -2493,7 +2493,6 @@ void tick_login(void) {
     ch[cn].player = 0;
     ch[cn].sID = login.sID;
     ch[cn].login_time = realtime;
-    ch[cn].escape_timer = 0;
     ch[cn].supported = 0;
     ch[cn].supporting = 0;
 

@@ -448,7 +448,7 @@ static void throw_sand(int cn, int co, struct dungeon_mob_data *dat) {
 static int runs(int cn, struct dungeon_mob_data *dat) {
     if (!dat->run_until) return 0;
     if (ticker < dat->run_until && (ch[cn].x != dat->run_x || ch[cn].y != dat->run_y)) {
-        bzero(ch[cn].enemy, sizeof(ch[cn].enemy)); // nobody's blows hold him now (escape.c). He doesn't hurry: a fighter who does keeps up with him
+        // He doesn't hurry: a fighter who does keeps up with him
         if (move_driver(cn, dat->run_x, dat->run_y, 0) || move_driver(cn, dat->run_x, dat->run_y, 1)) return 1;
         return 0; // they stand around him: he fights on and tries again
     }
