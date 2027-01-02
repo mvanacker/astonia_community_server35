@@ -46,6 +46,7 @@
 #include "looting.h"
 #include "exchange.h"
 #include "classfight.h"
+#include "quiet.h"
 
 void hurt_equipment(int cn, int divi);
 
@@ -372,6 +373,7 @@ void hitchance_gather(int cn, int co, int offense, int defense, int position, st
     }
 
     hitchance_sum(h);
+    if (quiet_hits && (ch[cn].flags & CF_PLAYER)) h->chance = 101;
 }
 
 // base values of a plain melee attack (act_attack)
@@ -1633,7 +1635,8 @@ void tick_char(void) {
         if (ch[n].step && ch[n].flags) {
             ch[n].duration = ch[n].step = ch[n].action = 0;
             prof = prof_start(19);
-            char_driver(ch[n].driver, CDT_DRIVER, n, ret, lastact);
+            if (quiet_holds(n)) do_idle(n, TICKS / 4);
+            else char_driver(ch[n].driver, CDT_DRIVER, n, ret, lastact);
             prof_stop(19, prof);
         }
 

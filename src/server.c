@@ -41,6 +41,7 @@
 #include "clan.h"
 #include "motd.h"
 #include "respawn.h"
+#include "quiet.h"
 #include "consistency.h"
 #include "talk.h"
 #include "club.h"
@@ -233,6 +234,7 @@ int main(int argc, char *args[]) {
     party_pents = config_data.party_pents != 0;
     lord_attacks = config_data.lord_attacks != 0;
     hell_open = config_data.hell_pents != 0;
+    quiet_allowed = config_data.test_server != 0;
     hardcore_on = config_data.hardcore != 0;
     nolimit_on = config_data.no_skill_limit != 0;
 
