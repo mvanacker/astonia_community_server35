@@ -81,6 +81,7 @@ $COMPOSE exec -T server /entrypoint.sh create_character 1 Hinttest MWG # first_h
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Newwarrior MW # the three of starter_gear()
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Newmage FM
 $COMPOSE exec -T server /entrypoint.sh create_character 1 Newseyan MS
+$COMPOSE exec -T server /entrypoint.sh create_character 1 Opttest MW # player_options(): no god, never logs in before
 
 mirrors=$($COMPOSE exec -T db mariadb -uroot -pastonia merc35 -N -e "select distinct mirror from chars")
 if [ "$mirrors" = "1" ]; then

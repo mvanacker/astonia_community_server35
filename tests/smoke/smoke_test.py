@@ -3790,6 +3790,116 @@ def starter_gear():
     logout(god)
 
 
+def player_options():
+    """What a player can switch (src/options.h, docs/protocol.md "Options"), by
+    his client and by command, and gifts of Ishtar: off, on again, enhanced
+    and then his own."""
+    GIFTS, HINTS, MAXLAG, LIFE, PULSE, BLESS, FOLLOW = 1, 2, 3, 4, 10, 11, 14
+    RING = 9  # with Attack
+
+    def enter(name):
+        c = ac.Client(HOST, name, PASSWORD, log=log)
+        c.connect(timeout=30)
+        c.pump(1.0)
+        return c
+
+    god, c = enter("Godtest"), enter("Opttest")
+    gifts = lambda: sum("sends thee gifts" in t for t in c.text)
+    value = lambda nr: (c.options() or {}).get(nr, (None,))[0]
+    lists = lambda: sum(sub == ac.EXT_SV_OPTIONS for sub, _ in c.ext)
+
+    def both(cond, timeout=10):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            god.pump(0.03)
+            c.pump(0.03)
+        return bool(cond())
+
+    def put(nr, v):
+        """Set one and wait for the answer."""
+        n = lists()
+        c.set_option(nr, v)
+        both(lambda: lists() > n, 5)
+        return value(nr)
+
+    def level(n):
+        god.say("/exp Opttest %d" % (n ** 4 - c.exp))
+        return both(lambda: c.exp >= n ** 4)
+
+    def look(slot):
+        n = len(c.text)
+        c.look_inv(slot)
+        both(lambda: len(c.text) > n, 3)
+        both(lambda: False, 0.3)
+        return " ".join(c.text[n:])
+
+    both(lambda: False, 1.5)
+    check(c.options() is None, "nobody hears of options who didn't ask")
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([1]))
+    check(both(lambda: c.options() is not None, 5), "the options come when asked for")
+    have = c.options() or {}
+    check({GIFTS, HINTS, LIFE, FOLLOW} <= set(have) and all(have[n][0] == 1 for n in (GIFTS, HINTS, LIFE, FOLLOW)), "gifts, hints, potions and following are on (%r)" % have)
+    check(have.get(MAXLAG) == (10, 3, 20), "ten seconds of lag, 3 to 20 allowed (%r)" % (have.get(MAXLAG),))
+    check(PULSE not in have and BLESS not in have, "no spells for a warrior")
+
+    check(put(LIFE, 0) == 0 and put(FOLLOW, 0) == 0 and put(MAXLAG, 15) == 15, "three of them set (%r)" % c.options())
+    c.say("/status")
+    check(both(lambda: any("/NOLIFE]: On" in t for t in c.text) and any("/NOMOVE]: Yes" in t for t in c.text) and any("/MAXLAG]: 15" in t for t in c.text), 5), "and /status agrees")
+    check(put(MAXLAG, 99) == 15 and put(MAXLAG, -1) == 15 and put(LIFE, 2) == 0 and put(PULSE, 1) is None and put(200, 1) is None, "nonsense is answered with what is (%r)" % c.options())
+    c.send_ext(ac.EXT_CL_OPTIONS, b"")
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([2, LIFE]))
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([77, 1, 1, 1]))
+    c.say("/nolife")
+    check(both(lambda: value(LIFE) == 1, 5), "a typed command reaches the client by itself")
+
+    check(put(GIFTS, 0) == 0, "gifts off")
+    level(5)
+    both(lambda: False, 4)
+    check(not gifts(), "then none come at level 5")
+    logout(c)
+    c = enter("Opttest")
+    c.send_ext(ac.EXT_CL_OPTIONS, bytes([1]))
+    check(both(lambda: value(GIFTS) == 0, 5) and value(MAXLAG) == 15 and value(FOLLOW) == 0, "a new login keeps them (%r)" % c.options())
+    c.say("/gifts on")
+    check(both(lambda: gifts() == 1, 15) and value(GIFTS) == 1, "on again brings one")
+    both(lambda: False, 1.5)
+    check(gifts() == 1 and any("/gifts off" in t for t in c.text), "only one, and says how to switch it off")
+    check("Attack +2" in look(RING) and "no merchant pays" in look(RING) and "Base Value" not in look(RING), "it is the newest, and worth nothing (%r)" % look(RING))
+
+    # an orb: from then on it is his own
+    god.say("/goto %d %d 1" % (c.x, c.y))
+    both(lambda: god.find_character("Opttest"), 5)
+    god.say("/create orb100000")
+    both(lambda: god.citem is not None)
+    who = god.find_character("Opttest")
+    if who:
+        god.give(who["cn"])
+    if not check(both(lambda: c.citem is not None), "gets an orb"):
+        return
+    orb = free_slot(c)
+    c.swap(orb)
+    both(lambda: c.citem is None)
+    c.swap(RING)
+    both(lambda: c.citem is not None)
+    n = len(c.text)
+    c.use_inv(orb)
+    check(both(lambda: any("Attack +3" in t for t in c.text[n:]), 5), "a gift can be enhanced (%r)" % c.text[n:])
+    c.swap(RING)
+    both(lambda: c.citem is None)
+    check("Base Value" not in look(RING), "and is still worth nothing (%r)" % look(RING))
+
+    level(10)
+    check(both(lambda: gifts() == 2, 15), "the next gift comes")
+    both(lambda: False, 1.0)
+    check("Attack +3" in look(RING) and "a gift of Ishtar" not in look(RING), "and leaves the ring he enhanced on his finger (%r)" % look(RING))
+    other = [look(s) for s in (11, 0)]
+    check(all("+3" in t and "a gift of Ishtar" in t for t in other), "the others are replaced (%r)" % other)
+    bag = [look(s) for s in sorted(c.items) if s >= BACKPACK_FIRST_SLOT]
+    check(any("Attack +3" in t and "a gift of Ishtar" in t for t in bag), "the new ring is in the backpack")
+    logout(c)
+    logout(god)
+
+
 def by_day():
     daylight(255)
 
@@ -3806,7 +3916,7 @@ GROUPS = {
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
-    "pentagrams": (grown_up, starter_gear, demon_kinds, pulse, dense_pents, death, crash),
+    "pentagrams": (grown_up, starter_gear, player_options, demon_kinds, pulse, dense_pents, death, crash),
 }
 
 

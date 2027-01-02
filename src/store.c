@@ -20,6 +20,7 @@
 #include "clan.h"
 #include "prof.h"
 #include "bond.h"
+#include "bondrule.h"
 #include "econ.h"
 
 struct store **store;
@@ -88,7 +89,7 @@ int buyprice(int cn, int in) {
         return 0;
     }
 
-    price = it[in].value;
+    price = item_price(it + in);
 
     if (!(it[in].flags & IF_MONEY)) {
         skill = ch[cn].value[0][V_BARTER] + get_support_prof(cn, P_TRADER) * 5 + clan_trade_bonus(cn);

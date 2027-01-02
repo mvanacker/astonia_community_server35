@@ -45,6 +45,7 @@
 #include "essence.h"
 #include "skillorb.h"
 #include "bond.h"
+#include "bondrule.h"
 #include "classfight.h"
 #include "econ.h"
 #include "exchange.h"
@@ -2321,6 +2322,7 @@ void enchant_item(int in, int cn) {
     cost2 = fraction * it[in].complexity;
     it[in].quality -= cost;
     it[in].complexity -= cost2;
+    gift_worked_on(it + in2);
     it[in2].quality += cost;
     it[in2].complexity += cost2;
 

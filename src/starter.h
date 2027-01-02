@@ -6,8 +6,11 @@
  * 20: jewellery and a weapon for what he trained, armor of better metal,
  * potions and a recall scroll. Each once in a character's life.
  *
- * A gift is bound to the account, can't be enhanced and is worth nothing, and
- * its bonuses stay below the best a character of that level may wear.
+ * A gift is bound to the account, is worth nothing, and its
+ * bonuses stay below the best a character of that level may wear.
+ *
+ * It can be enhanced and welded like gear he found. From then on it is his own,
+ * and no later gift takes its place.
  *
  * starter.c holds the rules and every number (tests/unit/starter_test.c),
  * starter_hook.c gives the things. docs/starter-gear.md
@@ -23,6 +26,7 @@ struct item;
 
 struct starter_ppd {
     int given; // how many of the gifts below he has had or missed, the start counts as the first. 0: a character from before
+    int off; // /gifts off: nothing comes and nothing counts as given
 };
 
 struct starter_tier {
@@ -61,9 +65,10 @@ int starter_caster(const struct starter_hero *h);
 int starter_gear(const struct starter_hero *h, int tier, struct starter_piece piece[STARTER_PIECES]);
 int starter_things(const struct starter_hero *h, int tier, char thing[STARTER_THINGS][40]);
 
-// Make any item a gift: bound, worth nothing, not to be enhanced
+// Make any item a gift: bound and worth nothing
 void starter_mark(struct item *in, unsigned int account);
-int starter_is_gift(const struct item *in); // gear that was given, which a better gift replaces
+void starter_convert(struct item *in); // the first gifts couldn't be enhanced
+int starter_is_gift(const struct item *in); // gear that was given and not worked on, which a better gift replaces
 
 // What he wears is as good as the gift in every respect, so he needs no gift
 int starter_as_good(const struct item *worn, const struct item *gift);
@@ -76,5 +81,6 @@ int starter_may_replace(const struct item *worn, const struct item *gift);
 
 void starter_new(int cn); // just created, with what zones/generic/player.chr gives him
 void starter_check(int cn); // from the player driver: gives what is due, out of combat
+void starter_cmd(int cn, const char *cmd); // /gifts on, off
 
 #endif

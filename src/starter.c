@@ -10,6 +10,7 @@
 #include "server.h"
 #include "bondrule.h"
 #include "drvlib.h"
+#include "gearrule.h"
 #include "item_id.h"
 #include "tool.h"
 #include "starter.h"
@@ -132,13 +133,35 @@ int starter_things(const struct starter_hero *h, int tier, char thing[STARTER_TH
     return cnt;
 }
 
+// What orbs would have wanted for its one bonus, so that orbs, silver and gold
+// work on it. Exactly 100%: what is found has 110%, and +5 would give 6.
+static void strength(struct item *in) {
+    int n;
+
+    for (n = in->complexity = 0; n < MAXMOD; n++)
+        if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n])) in->complexity += in->mod_value[n] * (in->mod_value[n] + 1) * 125;
+    in->quality = in->complexity;
+}
+
 void starter_mark(struct item *in, unsigned int account) {
     if (account) bond_item(in, account);
-    in->flags |= IF_NOENHANCE;
+    in->flags |= IF_GIFT;
     in->value = 0;
     in->quality = in->complexity = 0;
     if (in->driver == IDR_POTION) in->drdata[0] = 0; // no empty flask to sell
-    if ((in->flags & IF_WEAR) && !in->driver) in->ID = IID_STARTER_GIFT; // not the torch, it is used up
+    if (!(in->flags & IF_WEAR) || in->driver) { // the torch is used up, no gear
+        in->flags |= IF_NOENHANCE;
+        return;
+    }
+    in->ID = IID_STARTER_GIFT;
+    strength(in);
+}
+
+void starter_convert(struct item *in) {
+    if (in->ID != IID_STARTER_GIFT || !(in->flags & IF_NOENHANCE)) return;
+    in->flags &= ~IF_NOENHANCE;
+    in->flags |= IF_GIFT;
+    strength(in);
 }
 
 int starter_is_gift(const struct item *in) {

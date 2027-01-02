@@ -208,10 +208,18 @@ static void gifts(void) {
     expect("normal gear can be enhanced", 0, gear_normal(&boots, 7), GEAR_OK);
     starter_mark(&boots, 7);
     expect("a gift is known as one", 0, starter_is_gift(&boots), 1);
-    expect("worth nothing", 0, boots.value + boots.quality + boots.complexity, 0);
+    expect("worth nothing", 0, item_price(&boots), 0);
+    expect("as strong as what orbs make", 0, boots.complexity, 750);
     expect("for his account", 0, bond_allows(&boots, 7), 1);
     expect("and nobody else", 0, bond_allows(&boots, 8), 0);
-    expect("no donor for a weld, nothing for orbs", 0, gear_normal(&boots, 7), GEAR_SPECIAL);
+    expect("and it can be worked on", 0, gear_normal(&boots, 7), GEAR_OK);
+    expect("which no silver in it means yet", 0, boots.quality == boots.complexity, 1);
+    boots.ID = IID_STARTER_GIFT;
+    boots.flags |= IF_NOENHANCE;
+    boots.flags &= ~IF_GIFT;
+    boots.quality = boots.complexity = 0;
+    starter_convert(&boots);
+    expect("one of the first gifts becomes the same", 0, !(boots.flags & IF_NOENHANCE) && (boots.flags & IF_GIFT) && boots.quality == 750 && boots.complexity == 750, 1);
 
     potion.driver = IDR_POTION;
     potion.drdata[0] = 1;
@@ -248,6 +256,55 @@ static void gifts(void) {
     expect("no sword for a two-hander", 0, starter_may_replace(&worn, &boots), 0);
 }
 
+// What somebody put into a gift is his, and never money or free for others.
+static void worked_on(void) {
+    struct item gift, own, next = plain(IF_WNFEET, 30, V_STR, 5);
+
+    starter_mark(&next, 7);
+
+    gift = plain(IF_WNFEET, 30, V_STR, 2);
+    starter_mark(&gift, 7);
+    expect("an untouched gift makes place", 0, starter_may_replace(&gift, &next), 1);
+    gift_worked_on(&gift);
+    gift.value = 7500; // what every orb, metal and blow sets anew
+    expect("not one he enhanced", 0, starter_may_replace(&gift, &next), 0);
+    expect("which is still worth nothing", 0, item_price(&gift), 0);
+    expect("can be worked on again", 0, gear_normal(&gift, 7), GEAR_OK);
+    expect("and never unbound", 0, unbind_check(&gift, 7), GEAR_GIFT);
+
+    // the gift goes into his own
+    gift = plain(IF_WNFEET, 30, V_ATTACK, 2);
+    starter_mark(&gift, 7);
+    own = plain(IF_WNFEET, 30, V_PARRY, 2);
+    own.ID = IID_HARDKILL;
+    expect("a weld with a gift", 0, weld_check(&own, &gift, V_ATTACK, 0, 7), GEAR_OK);
+    weld_apply(&own, &gift, V_ATTACK);
+    bond_item(&own, 7);
+    expect("gives something worth nothing", 0, item_price(&own), 0);
+    expect("bound for good", 0, unbind_check(&own, 7), GEAR_GIFT);
+    expect("that is his own", 0, starter_may_replace(&own, &next), 0);
+    expect("and stays what it was", 0, own.ID, IID_HARDKILL);
+
+    // his own goes into the gift
+    own = plain(IF_WNFEET, 30, V_PARRY, 2);
+    expect("the other way round", 0, weld_check(&gift, &own, V_PARRY, 0, 7), GEAR_OK);
+    weld_apply(&gift, &own, V_PARRY);
+    expect("the same", 0, item_price(&gift), 0);
+    expect("and no later gift replaces it", 0, starter_may_replace(&gift, &next), 0);
+
+    // plain gear with an orb of one skill
+    gift = plain(IF_WNFEET, 30, 0, 0);
+    starter_mark(&gift, 7);
+    expect("plain has no strength", 0, gift.quality + gift.complexity, 0);
+    expect("an orb of one skill", 0, orb_check(&gift, V_PARRY, 7), GEAR_OK);
+    orb_apply(&gift, V_PARRY);
+    expect("makes it his", 0, starter_may_replace(&gift, &next), 0);
+
+    own = plain(IF_WNFEET, 30, V_PARRY, 2);
+    gift_worked_on(&own);
+    expect("nothing happens to what is no gift", 0, own.ID == 0 && item_price(&own) == 500, 1);
+}
+
 int main(void) {
     load("zones/generic/cloth.itm");
     load("zones/generic/ring.itm");
@@ -260,6 +317,7 @@ int main(void) {
     fits();
     chosen();
     gifts();
+    worked_on();
 
     printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

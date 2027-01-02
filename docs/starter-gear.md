@@ -24,11 +24,27 @@ Rules and numbers: `src/starter.h`, `src/starter.c` (`tests/unit/starter_test.c`
 
 - Out of combat only (`regen_is_free()`), and with 19 free places in the backpack. Else it waits, and he is told once that his backpack is full.
 - A gift is put on when the place is empty, when an older gift is there (which is gone then), or when he wears plain gear that is no better (which goes into his backpack). Anything else stays on and the gift goes into the backpack. Where he wears something as good, he gets nothing.
-- Bound to the account, worth nothing to merchants, never enhanced, welded or lent, and the potions leave no flask. So nobody makes characters to sell it. That goes for the first set too, torches included.
+- Bound to the account for good, worth nothing to merchants, never lent, and the potions leave no flask. So nobody makes characters to sell it. That goes for the first set too, torches included.
+- **Switched off** in the client's settings or with `/gifts off`: nothing comes, and nothing counts as given. `/gifts on` brings the newest one that is due. The first gift says so.
+- **Enhanced and welded** like gear he found, see below. From then on the piece is his own: no later gift replaces it, the new one goes into the backpack.
 - A spawner alt with proper gear gains nothing, since every piece is weaker than his. One without gear does get some.
 - Once in a character's life (`DRD_STARTER_PPD`). Starting over as a Seyan'Du brings nothing again: he keeps his things and comes back to them level by level.
 - A character from before this existed gets the gift of his level once if he is level 20 or below. Above that nothing changes for him.
 - Hardcore characters get the same. Gods get none.
+
+### Enhancing gifts
+
+Orbs, orbs of one skill, silver, gold and welds work on them. `IF_GIFT` stays on the item whatever is done to it, and goes over to whatever a gift is welded into. Such an item can't be unbound or lent (`GEAR_GIFT`), and is worth nothing: orbs, metal, welds and wear all write a price into the item, so merchants, the trash bin and the tooltip ask `item_price()` instead of reading it. `gift_worked_on()` takes the mark off by which a later gift knows an older one.
+
+A gift has the strength orbs would have put into it, at 100% (a find has 110%), so it wears like other gear, and silver and gold bring it to 105% and 120%. Plain armor and weapons have none, like those from the smith.
+
+What somebody gets for nothing:
+
+- *Out of the game: nothing.* No way leads from an item back to an orb or a stone, unbinding is refused, and the price is 0.
+- *The first points.* A +5 piece holds 3,750 strength, the six of level 20 together 22,500. Who takes off every gift before the next one comes, or puts something into it, can keep all five sets, 52,500 in all. That is once per character, only for the account, in the stats and places of his class. Enhanced to +20 a piece takes 52,500, so a gift saves 7% of it.
+- *Welds.* Three gifts at +5 from several characters make one piece with three stats, which an orb would ask 45,000 for. Pieces he enhanced himself do the same, at the same price in essence.
+
+If that turns out too much, `{20, 5, ...}` in `starter_tier[]` is the number to lower.
 
 ## Why
 

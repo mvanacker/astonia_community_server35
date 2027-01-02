@@ -4,8 +4,10 @@
  * Gear for new characters in the game, see starter.h.
  */
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "server.h"
 #include "client.h"
@@ -97,7 +99,7 @@ static int free_places(int cn) {
     return cnt;
 }
 
-static void give(int cn, int tier) {
+static void give(int cn, int tier, int first) {
     struct starter_hero h;
     struct starter_piece piece[STARTER_PIECES];
     char thing[STARTER_THINGS][40], worn[400] = "", packed[400] = "";
@@ -136,6 +138,7 @@ static void give(int cn, int tier) {
     if (on || pack) log_char(cn, LOG_SYSTEM, 0, "\260c3Ishtar sees how far thou hast come, and sends thee gifts.");
     if (on) log_char(cn, LOG_SYSTEM, 0, "Thou wearest now: %s.", worn);
     if (pack) log_char(cn, LOG_SYSTEM, 0, "In thy backpack: %s.", packed);
+    if (first && (on || pack)) log_char(cn, LOG_SYSTEM, 0, "If you don't want such gifts, switch them off in the settings or with /gifts off.");
     tel("starter", "id=%d lvl=%d tier=%d worn=%d packed=%d spare=%d", ch[cn].ID, ch[cn].level, starter_tier[tier].level, on, pack, spare);
 }
 
@@ -144,11 +147,11 @@ void starter_check(int cn) {
         int serial, tier;
     } told[MAXPLAYER]; // that his backpack is full
     struct starter_ppd *p;
-    int tier, nr = ch[cn].player;
+    int tier, cnt, nr = ch[cn].player;
 
     if (!(ch[cn].flags & CF_PLAYER) || (ch[cn].flags & (CF_GOD | CF_DEAD))) return; // a god makes his own things
     if (!(p = set_data(cn, DRD_STARTER_PPD, sizeof(struct starter_ppd)))) return;
-    if (p->given >= starter_tiers) return;
+    if (p->off || p->given >= starter_tiers) return;
 
     if ((tier = starter_due(ch[cn].level, p->given)) == -1) {
         if (!p->given) p->given = starter_tiers; // from before, and past all of them
@@ -163,6 +166,23 @@ void starter_check(int cn) {
         log_char(cn, LOG_SYSTEM, 0, "\260c3Ishtar has gifts for thee, but thy backpack is too full. Make %d places free.", STARTER_PIECES + STARTER_THINGS);
         return;
     }
+    cnt = p->given;
     p->given = tier + 1;
-    give(cn, tier);
+    give(cn, tier, cnt <= 1);
+}
+
+void starter_cmd(int cn, const char *cmd) {
+    struct starter_ppd *p = set_data(cn, DRD_STARTER_PPD, sizeof(struct starter_ppd));
+
+    if (!p) return;
+    while (isspace((unsigned char)*cmd)) cmd++;
+
+    if (!strncasecmp(cmd, "on", 2)) p->off = 0;
+    else if (!strncasecmp(cmd, "off", 3)) p->off = 1;
+    else if (*cmd) {
+        log_char(cn, LOG_SYSTEM, 0, "/gifts on or /gifts off.");
+        return;
+    }
+    if (p->off) log_char(cn, LOG_SYSTEM, 0, "Gifts of Ishtar are off. /gifts on brings the newest one that is due.");
+    else log_char(cn, LOG_SYSTEM, 0, "Gifts of Ishtar are on. The last one comes at level %d.", starter_tier[starter_tiers - 1].level);
 }
