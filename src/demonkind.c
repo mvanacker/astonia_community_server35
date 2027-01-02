@@ -116,12 +116,29 @@ int demonkind_is_sprite(int sprite) {
     return sprite == DEMON_SPRITE || (sprite >= DEMONKIND_SPRITE && sprite < DEMONLORD_SPRITE + 3);
 }
 
-// what clients get for an elite of the crypt that they can't draw: 3.5's skeleton, and the one that casts
-static const int classic_elite[ELITE_SPRITES] = {299, 8, 8, 8, 299, 299};
+// What clients have to know for the elites and bosses of the random dungeons, and what the others
+// get: 3.5's skeletons, and its golems and a spider
+static const struct {
+    int sprite, knows;
+} elite[ELITE_SPRITES] = {
+    {299, KNOWS_ELITES},
+    {8, KNOWS_ELITES},
+    {8, KNOWS_ELITES},
+    {8, KNOWS_ELITES},
+    {299, KNOWS_ELITES_2},
+    {299, KNOWS_ELITES_2}, // 720
+    {250, KNOWS_MINE},
+    {190, KNOWS_MINE},
+    {258, KNOWS_MINE},
+    {226, KNOWS_MINE},
+    {21, KNOWS_MINE},
+    {247, KNOWS_MINE},
+    {412, KNOWS_MINE}, // 726
+};
 
 int demonkind_look(int sprite, int knows) {
     if (sprite >= ELITE_SPRITE && sprite < ELITE_SPRITE + ELITE_SPRITES)
-        return knows >= (sprite < ELITE_SPRITE + 4 ? KNOWS_ELITES : KNOWS_ELITES_2) ? sprite : classic_elite[sprite - ELITE_SPRITE];
+        return knows >= elite[sprite - ELITE_SPRITE].knows ? sprite : elite[sprite - ELITE_SPRITE].sprite;
     if (sprite < DEMONKIND_SPRITE || sprite >= DEMONLORD_SPRITE + 3) return sprite;
     if (sprite >= DEMONLORD_SPRITE) return knows >= KNOWS_LORDS ? sprite : classic[sprite - DEMONLORD_SPRITE];
     return knows ? sprite : classic[(sprite - DEMONKIND_SPRITE) / 3];

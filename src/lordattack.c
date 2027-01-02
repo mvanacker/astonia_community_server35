@@ -169,6 +169,33 @@ static void ice(struct sketch *s, int nr, int lx, int ly, int px, int py) {
     }
 }
 
+static void stone(struct sketch *s, int nr, int lx, int ly, int px, int py) {
+    int n, dx = px - lx, dy = py - ly, far = larger(abs(dx), abs(dy));
+
+    if (!far) return;
+    dx = rounded(dx, far); // one of eight directions
+    dy = rounded(dy, far);
+    square(s, px, py, 0, INTENT_STRIKE);
+    switch (nr) {
+    case 1: // the crack runs on behind him
+        for (n = 1; n <= 2 && !s->wall(px + n * 3 * dx, py + n * 3 * dy); n++) square(s, px + n * 3 * dx, py + n * 3 * dy, n, INTENT_STRIKE);
+        break;
+    case 2: // the five of a die
+        for (n = 0; n < 4; n++) square(s, px + (n & 1 ? 3 : -3), py + (n & 2 ? 3 : -3), 0, INTENT_STRIKE);
+        break;
+    case 3: // and then around it
+        square(s, px + 3, py, 1, INTENT_STRIKE);
+        square(s, px - 3, py, 1, INTENT_STRIKE);
+        square(s, px, py + 3, 1, INTENT_STRIKE);
+        square(s, px, py - 3, 1, INTENT_STRIKE);
+        break;
+    }
+    for (n = 0; n < s->cnt; n++) {
+        s->m[n].ticks += LORD_QUICK - LORD_WINDUP;
+        s->m[n].stay = 0;
+    }
+}
+
 int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m) {
     struct sketch s = {.m = m, .cnt = 0, .wall = wall};
 
@@ -182,6 +209,9 @@ int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall
         break;
     case LORD_ICE:
         ice(&s, nr, lx, ly, px, py);
+        break;
+    case LORD_STONE:
+        stone(&s, nr, lx, ly, px, py);
         break;
     }
     return s.cnt;

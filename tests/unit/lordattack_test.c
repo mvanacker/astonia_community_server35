@@ -79,9 +79,10 @@ static int walk_out(const struct lord_mark *m, int cnt, int px, int py) {
 static void test_patterns(void) {
     struct lord_mark m[LORD_MARKS];
     unsigned char buf[1 + LORD_MARKS * LORD_MARK_LEN];
-    int element, nr, dx, dy, n, cnt, hit, fits;
+    int element, nr, dx, dy, n, cnt, hit, fits, first;
 
-    for (element = LORD_EARTH; element <= LORD_ICE; element++) {
+    for (element = LORD_EARTH; element <= LORD_STONE; element++) {
+        first = element == LORD_STONE ? LORD_QUICK : LORD_WINDUP;
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             for (dy = -LORD_REACH; dy <= LORD_REACH; dy++) {
                 for (dx = -LORD_REACH; dx <= LORD_REACH; dx++) {
@@ -89,8 +90,8 @@ static void test_patterns(void) {
                     cnt = lord_pattern(element, nr, MID, MID, MID + dx, MID + dy, open_ground, m);
                     expect(cnt > 0 && cnt <= LORD_MARKS, "marks something", element, nr, dx, dy);
                     for (n = hit = 0, fits = 1; n < cnt; n++) {
-                        if (m[n].ticks == LORD_WINDUP && lord_mark_hits(m + n, MID + dx, MID + dy)) hit = 1;
-                        if (m[n].ticks < LORD_WINDUP || m[n].ticks + m[n].stay > 255) fits = 0;
+                        if (m[n].ticks == first && lord_mark_hits(m + n, MID + dx, MID + dy)) hit = 1;
+                        if (m[n].ticks < first || m[n].ticks + m[n].stay > 255) fits = 0;
                         if (abs(m[n].x1 - MID - dx) > 127 || abs(m[n].y2 - MID - dy) > 127) fits = 0;
                     }
                     expect(hit, "the first wave marks the hunted", element, nr, dx, dy);
@@ -109,7 +110,7 @@ static void test_walls(void) {
     int element, nr, n, i, cnt, x, y;
 
     wall_x = MID + 4;
-    for (element = LORD_EARTH; element <= LORD_ICE; element++) {
+    for (element = LORD_EARTH; element <= LORD_STONE; element++) {
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             cnt = lord_pattern(element, nr, MID, MID, MID + 3, MID + 1, one_wall, m);
             for (n = 0; n < cnt; n++) {
@@ -156,7 +157,7 @@ static void test_standing_still(void) {
     struct lord_once once;
     int element, nr, dx, dy, n, cnt, hits, marks, most = 0;
 
-    for (element = LORD_FIRE; element <= LORD_ICE; element++) {
+    for (element = LORD_FIRE; element <= LORD_STONE; element++) {
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             for (dy = -LORD_REACH; dy <= LORD_REACH; dy++) {
                 for (dx = -LORD_REACH; dx <= LORD_REACH; dx++) {

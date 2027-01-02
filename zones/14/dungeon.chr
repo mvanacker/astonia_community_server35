@@ -1,6 +1,6 @@
 # Monsters of the random dungeons of Astonia 4. Only names, looks and drivers are
 # here: the values for the level are set by src/dungeonmob.c from the tables in
-# src/dungeonrule.c. Another type of dungeon needs five of these and an entry in
+# src/dungeonrule.c. Another type of dungeon needs all of these and an entry in
 # dun_type[], src/dungeongen.c.
 
 crypt_swarm:
@@ -223,6 +223,249 @@ sprite=723
 sound=1
 flag=CF_INFRARED
 flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+# The mine: spiders and golems. Sprites 726 to 732: src/demonkind.h says what older clients see.
+
+mine_swarm:
+name="Cave Spider"
+description="It lives on what miners leave behind, and on miners."
+sprite=308
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_plain:
+name="Silver Golem"
+description="Silver ore that has learned to walk. Somebody dug too deep here."
+sprite=246
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_brute:
+name="Gold Golem"
+description="A heavy thing of rock and gold. Its blows are slow, but they break stone."
+sprite=256
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_caster:
+name="Fire Golem"
+description="It glows from within and hurls its own embers."
+sprite=190
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_small:
+name="Small Golem"
+description="A piece of the Stone Golem that has a will of its own."
+sprite=243
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_lord:
+name="Stone Golem"
+description="The mountain itself, and it is angry. When it raises its arms, do not stand where it looks."
+sprite=732
+sound=1
+flag=CF_INFRARED
+flag=CF_HASNAME
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=159
+;
+
+mine_fast:
+name="Tunnel Stalker"
+description="A spider as large as a pony. It knows every tunnel here and is never still."
+sprite=730
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_knight:
+name="Iron Golem"
+description="Plates of raw iron. It turns aside almost every blow."
+sprite=726
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_warded:
+name="Crystal Golem"
+description="Grown out of crystal. Spells break in it like light."
+sprite=731
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_fire:
+name="Ember Golem"
+description="Molten rock under a thin crust. Its embers burn through what stops those of other golems."
+sprite=727
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_storm:
+name="Lodestone Golem"
+description="Nails and broken picks stick to it. Sparks jump wherever it goes."
+sprite=728
+sound=1
+flag=CF_INFRARED
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+mine_frost:
+name="Frost Golem"
+description="Ice has grown through its rock. Near it every step becomes slow."
+sprite=729
+sound=1
+flag=CF_INFRARED
 V_HP=3
 V_ENDURANCE=3
 V_WIS=3

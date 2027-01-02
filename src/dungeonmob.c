@@ -4,7 +4,7 @@
  * Random dungeons: the monsters and the boss, see dungeonlive.h. Their values
  * are in dungeonrule.c. Monsters fight like those of the pentagrams
  * (demonkind.h). The boss strikes, marks the ground like a demon lord
- * (lordattack.h), and calls help twice.
+ * (lordattack.h), and calls help, how often and whom is in dun_type[].
  */
 
 #include <stdio.h>
@@ -44,7 +44,6 @@
 #define BOSS_PAUSE (TICKS * 7) // between two marked attacks
 #define BOSS_FIRST (TICKS * 3)
 #define BOSS_HEAL (TICKS * 12) // so long without a fight: he is as good as new
-#define BOSS_HELP 3 // monsters he calls for one player, at two thirds and at one third of his life
 #define BOSS_RISE (TICKS * 3 / 2) // from the marks where they will stand until they do
 #define MOB_POTION 60 // a group in so many has something on it, as in the pentagrams (special_prob)
 
@@ -63,13 +62,13 @@ static void carry(int cn, int in) {
     it[in].carried = cn;
 }
 
-int dungeon_mob_create(int type, int kind, int level, int size, int x, int y) {
+static int create(const char *template, int kind, int level, int size, int x, int y) {
     static char *balance[] = {"base_balance", "warrior_balance", "mage_balance", "misc_balance"};
     const struct dun_kind *k = dun_kind + kind;
     struct dungeon_mob_data *dat;
     int cn, in, n, m;
 
-    if (!(cn = create_char((char *)dun_type[type].monster[kind], 0))) return 0;
+    if (!(cn = create_char((char *)template, 0))) return 0;
     if (!(dat = set_data(cn, DRD_DUNGEONMOB, sizeof(struct dungeon_mob_data)))) {
         destroy_char(cn);
         return 0;
@@ -108,6 +107,8 @@ int dungeon_mob_create(int type, int kind, int level, int size, int x, int y) {
 
     return cn;
 }
+
+int dungeon_mob_create(int type, int kind, int level, int size, int x, int y) { return create(dun_type[type].monster[kind], kind, level, size, x, y); }
 
 // The first of a group has now and then a potion, or a ring and the like.
 static void luck(int cn) {
@@ -185,6 +186,11 @@ static void strike(int cn, int serial, int where, int how, int marked) {
         str = ch[cn].value[0][V_FIRE] * LORD_POWER / 100;
         create_show_missile(EF_FIREBALL, cn, m.x1, m.y1, m.x2, m.y2, len);
         sound_area(m.x1, m.y1, 5);
+    } else if (m.kind == INTENT_STRIKE) { // the ground bursts
+        str = ch[cn].value[0][V_FLASH] * LORD_POWER / 100;
+        for (n = 0; n < 9; n++)
+            if (!(n & 1) && !wall(m.x1 + n % 3 - 1, m.y1 + n / 3 - 1)) create_mist(m.x1 + n % 3 - 1, m.y1 + n / 3 - 1);
+        sound_area(m.x1, m.y1, 5);
     } else {
         str = ch[cn].value[0][V_FLASH] * LORD_POWER / 100;
         for (n = 0; n < len; n += 3) {
@@ -257,7 +263,7 @@ static void rise(int cn, int serial, int where, int co, int coserial) { // one s
         int tx = x + (n + 4) % 9 % 3 - 1, ty = y + (n + 4) % 9 / 3 - 1;
 
         if (wall(tx, ty) || map[tx + ty * MAXMAP].ch) continue;
-        if ((in = dungeon_mob_create(dungeon_type(dat), DUNK_SWARM, ch[cn].level, 1, tx, ty))) create_mist(tx, ty);
+        if ((in = create(dun_type[dungeon_type(dat)].helper, DUNK_SWARM, ch[cn].level, 1, tx, ty))) create_mist(tx, ty);
     }
     if (!in) return;
     new = get_data(in, DRD_DUNGEONMOB, sizeof(struct dungeon_mob_data));
@@ -271,7 +277,8 @@ static void rise(int cn, int serial, int where, int co, int coserial) { // one s
 // He stands still and shows where his servants will rise: time to step out of their middle.
 static void call_help(int cn, int co, struct dungeon_mob_data *dat) {
     struct lord_mark m[LORD_MARKS];
-    int want = BOSS_HELP * dun_size_count[dungeon_players(dat)] / 100, tries, x, y, n, cnt = 0;
+    const struct dun_type *t = dun_type + dungeon_type(dat);
+    int want = t->helpers * dun_size_count[dungeon_players(dat)] / 100, tries, x, y, n, cnt = 0;
 
     for (tries = 0; cnt < want && cnt < LORD_MARKS && tries < 60; tries++) {
         x = ch[cn].x + RANDOM(7) - 3;
@@ -282,7 +289,7 @@ static void call_help(int cn, int co, struct dungeon_mob_data *dat) {
         m[cnt++] = (struct lord_mark){.x1 = x, .y1 = y, .x2 = x, .y2 = y, .ticks = BOSS_RISE, .kind = INTENT_CALL};
         set_timer(ticker + BOSS_RISE, rise, cn, ch[cn].serial, coords(x, y, x, y), co, ch[co].serial);
     }
-    say(cn, "Rise, my servants!");
+    say(cn, "%s", t->call);
     intent_send_marks(cn, co, ch[co].x, ch[co].y, m, cnt);
     dat->over = ticker + BOSS_RISE;
     dat->next = max(dat->next, dat->over + BOSS_FIRST); // not both at once
@@ -291,12 +298,14 @@ static void call_help(int cn, int co, struct dungeon_mob_data *dat) {
 
 void dungeon_boss(int cn, int ret, int lastact) {
     struct dungeon_mob_data *dat = get_data(cn, DRD_DUNGEONMOB, sizeof(struct dungeon_mob_data));
+    const struct dun_type *t;
     int co, dist;
 
     if (!dat) {
         remove_destroy_char(cn);
         return;
     }
+    t = dun_type + dungeon_type(dat);
     messages(cn);
     ch[cn].mana = ch[cn].endurance = 0; // he casts only what he marks
 
@@ -308,7 +317,7 @@ void dungeon_boss(int cn, int ret, int lastact) {
     if ((co = fight_driver_nearest(cn))) {
         if (ticker - dat->fought > BOSS_HEAL) dat->next = ticker + BOSS_FIRST;
         dat->fought = ticker;
-        if (dat->called < 2 && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE / 3 * (2 - dat->called)) {
+        if (dat->called < t->calls && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE / (t->calls + 1) * (t->calls - dat->called)) {
             dat->called++;
             call_help(cn, co, dat);
             return;

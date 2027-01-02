@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """What a run through a random dungeon takes and pays, next to the same time in the pentagrams.
 
-    python tools/builds/dungeonrate.py            the table, about two minutes
+    python tools/builds/dungeonrate.py            the table for the crypt, about two minutes
+    python tools/builds/dungeonrate.py mine       and for another type
     python tools/builds/dungeonrate.py hours      hours from level 10 to 100 with and without the dungeons
 
 The fights are those of exprate.py (a model, not a measurement), with the monsters of src/dungeonrule.c and the groups of
@@ -38,11 +39,15 @@ def source():
     values = nums(re.search(r'\} dun_value\[\] = \{\n(.*?)\n\};', rule, re.S)[1])
     rate = [tuple(map(int, x)) for x in re.findall(r'\{(\d+), (\d+)\}', re.search(r'\} rate\[\] = \{(.*?)\};', rule, re.S)[1])]
     names = NAMES
-    groups = [(int(w), [names.index(x) for x in re.findall(r'DUNK_(\w+)', g)]) for w, g in re.findall(r'^    \{(\d+), \{(DUNK[^}]*)\}\}', gen, re.M)]
+    groups = {t: [(int(w), [names.index(x) for x in re.findall(r'DUNK_(\w+)', g)]) for w, g in re.findall(r'^    \{(\d+), \{(DUNK[^}]*)\}\}', rows, re.M)]
+              for t, rows in re.findall(r'struct dun_group (\w+)_group\[\] = \{\n(.*?)\n\};', gen, re.S)}
     return kinds, values, rate, groups, {n: int(v) for n, v in re.findall(r'^#define (\w+) (-?\d+)\b', head, re.M)}
 
 
 KINDS, VALUES, RATE, GROUPS, DEF = source()
+# how a type differs besides its groups: seconds from the boss's marks to the blow (lordattack.h), longer ways
+BOSS_WINDUP = {'mine': 1.5}
+WAYS = {'mine': 1.25}
 # our kinds as those fight() knows: 1 small, 2 big with a heavy blow, 3 caster
 FIGHTS_AS = {1: 1, 2: 1, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 3, 10: 1, 11: 1}
 
@@ -70,10 +75,10 @@ def monster(kind, level):
     return dict({'mana': 0, 'endurance': 0, 'offense': 0, 'weapon': 0, 'armor': 0, 'speed': 0}, **{c.NAME[n]: x for n, x in f.items() if x}, kind=FIGHTS_AS[kind], level=level)
 
 
-def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, log=None):
+def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, log=None, kind='crypt'):
     """One dungeon: seconds, lowest share of hp, died. count: units of the bar until the boss's door opens, with those that come along"""
     rng = random.Random(seed * 100 + depth)
-    weight = DEF['DUN_ELITE_WEIGHT']
+    weight, table, walk = DEF['DUN_ELITE_WEIGHT'], GROUPS[kind], int(WALK * WAYS.get(kind, 1))
     if not count: count = (78 + DEF['DUNG_ELITES'] * (weight - 1)) * DEF['DUN_USUAL'] // 100
     elites = rng.sample([6, 7, 8, 9, 10, 11], 3)
     due = sorted(rng.sample(range(1, 11), 3))  # the groups they lead
@@ -81,7 +86,7 @@ def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, lo
     p = e.Player(cls, {'speed': 0, 'offense': 0, **stats}, rng)
     a = {n: v[0] for n, v in e.ASSUME.items()}
     p.potion = a['potion'] if e.STYLES[style]['potions'] else 0
-    for kind in range(1, 12): cache.setdefault((kind, depth), monster(kind, depth))
+    for x in range(1, 12): cache.setdefault((x, depth), monster(x, depth))
     t, low, slain = 0.0, 1.0, 0
 
     def go(steps):
@@ -95,12 +100,12 @@ def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, lo
     while slain < count:
         foes = []
         for _ in range(1 + (rng.random() < EXTRA_PULL)):
-            group = rng.choices([g for _, g in GROUPS], [w for w, _ in GROUPS])[0]
+            group = rng.choices([g for _, g in table], [w for w, _ in table])[0]
             groups += 1
             if groups in due: group = [elites[due.index(groups)]] + group[1:]
             foes += [dict(cache[x, depth], elite=x in ELITES, what=x) for x in group]
         before = p.calm
-        go(WALK)
+        go(walk)
         rest = p.rest(e.STYLES[style]['rest'], 'short')
         p.moved(rest)
         t += rest
@@ -117,20 +122,20 @@ def run(cls, stats, level, depth, seed, style='normal', count=None, cache={}, lo
     rest = p.rest(0.95, 'short')
     p.moved(rest)
     t += rest
-    sec, won = boss(p, depth, rng)
+    sec, won = boss(p, depth, rng, BOSS_WINDUP.get(kind, e.LORD_WINDUP))
     if log is not None: log.append((['boss'], sec, max(0, p.hp) / p.maxhp))
     t += sec
     low = min(low, max(0, p.hp) / p.maxhp)
     return t + SHRINE, low, not won
 
 
-def boss(p, depth, rng):
+def boss(p, depth, rng, windup):
     s = monster(5, depth)
     s.pop('lightning', 0)
     power = int(s.pop('fire') * e.LORD_POWER)  # of his marked attacks: nothing else of him casts
     lord, sec = e.Demon(s, 12, depth), 0.0
     while sec < 900:
-        sec += e.LORD_WINDUP + 0.5
+        sec += windup + 0.5
         if rng.random() < e.LORD_DODGE['normal']:
             p.hp = min(p.maxhp, p.hp + p.maxhp * e.LORD_BREATH_HP / 100)
             p.mana = min(p.maxmana, p.mana + p.maxmana * e.LORD_BREATH_MANA / 100)
@@ -142,13 +147,13 @@ def boss(p, depth, rng):
     return sec, False
 
 
-def best(cls, level, depth, runs=12):
+def best(cls, level, depth, runs=12, dungeon='crypt'):
     """The build that is through first and dies at most once in ten runs"""
     out = []
     for kind in e.STYLES['normal']['kinds']:
         stats = e.BUILDS.get(f'{cls} {level} typical {kind}')
         if not stats: continue
-        r = [run(cls, stats, level, depth, n) for n in range(runs)]
+        r = [run(cls, stats, level, depth, n, kind=dungeon) for n in range(runs)]
         done = [x for x in r if not x[2]]
         if len(done) < runs:
             out.append((1e9 - len(done), kind, len(done) / runs, 0))
@@ -163,11 +168,12 @@ def rate(level): return table(RATE, level, 1)
 
 def main():
     if sys.argv[1:] == ['hours']: return hours()
+    dungeon = sys.argv[1] if sys.argv[1:] else 'crypt'
     print('level class      dungeon  seconds  build    lowest hp')
     for level in (10, 20, 30, 40, 50, 60, 70, 80, 90):
         for cls in ('warrior', 'mage'):
             for depth in (level, level + 5):
-                b = best(cls, level, depth)
+                b = best(cls, level, depth, dungeon=dungeon)
                 if not b: continue
                 print(f'{level:5} {cls:10} {depth:6} {b[0]:8.0f}  {b[1]:10} {b[3]:.2f}' if b[0] < 1e8 else f'{level:5} {cls:10} {depth:6}     dies, lives in {b[2]:.0%}')
 

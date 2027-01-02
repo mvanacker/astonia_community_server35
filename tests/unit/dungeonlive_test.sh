@@ -14,7 +14,7 @@ $CC -m32 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missi
 objs=$(ls .obj/*.o | grep -v -E '/(chatserver|server)\.o$')
 objcopy --redefine-sym main=server_main .obj/server.o "$out/server.o"
 # the test's own random.dll: its names stay its own, or the other libraries would call its driver()
-ld -m elf_i386 -r --force-group-allocation -o "$out/all.o" "$out/test.o" .dllobj/random.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeonrule.o
+ld -m elf_i386 -r --force-group-allocation -o "$out/all.o" "$out/test.o" .dllobj/random.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeoncave.o .dllobj/dungeonrule.o
 # and the gatekeeper's for the one thing he has to forget
 ld -m elf_i386 -r --force-group-allocation -o "$out/gatekeeper.o" .dllobj/gatekeeper.o
 objcopy --keep-global-symbol=turn_seyan "$out/gatekeeper.o"

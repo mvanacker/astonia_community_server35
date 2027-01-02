@@ -19,6 +19,9 @@
 static int wanted = -1; // the shrine of the next dungeon, -1: by chance
 static int test_shrine(int depth, int worth, int old, int roll) { return wanted >= 0 ? wanted : dun_shrine(depth, worth, old, roll); }
 #define dun_shrine test_shrine
+static int only = -1; // TYPE=1: only this type of dungeon, -1: by chance
+static int test_type(int roll) { return only >= 0 ? only : dun_draw_type(roll); }
+#define dun_draw_type test_type
 #include "../../src/dungeonlive.c"
 
 #include "direction.h"
@@ -437,14 +440,12 @@ static int bar(int cn) { return last(cn, 4) ? last(cn, 4)[10] : -1; }
 static void before_door(struct dungeon *d, int cn) { // on the side where one comes from
     static const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
     int n, k, x, y;
-    const struct dun_room *b;
 
     for (k = 0; !d->l.room[k].boss; k++);
-    b = d->l.room + k;
     for (n = 0; n < 4; n++) {
         x = d->l.seal_x[0] + dx[n];
         y = d->l.seal_y[0] + dy[n];
-        if (d->l.tile[y][x] == DUN_FLOOR && (x < b->x1 || x > b->x2 || y < b->y1 || y > b->y2)) break;
+        if (d->l.tile[y][x] == DUN_FLOOR && dun_room_at(&d->l, x, y) != k) break;
     }
     CHECK(n < 4 && teleport_char_driver_extended(cn, edge_x(d->slot) + x, edge_y(d->slot) + y, 3), "no place before the door");
     look_around(d, member_of(d, ch[cn].ID));
@@ -1310,7 +1311,8 @@ static void rare(void) {
 
 // The boss fights, marks the ground and calls help.
 static void boss_fight(void) {
-    int a, n, hurt_at, low, helpers = 0;
+    int a, n, k, next, hurt_at, low, helpers = 0;
+    const struct dun_type *t;
     struct dungeon *d;
     struct dungeon_mob_data *dat;
 
@@ -1318,6 +1320,7 @@ static void boss_fight(void) {
     a = player_new("Hans", 50);
     shrines(a)->continuity = 50;
     d = open_it(a, 50);
+    t = dun_type + d->l.type;
     open_door(d);
     teleport_char_driver_extended(a, edge_x(d->slot) + d->l.mark[1].x + 2, edge_y(d->slot) + d->l.mark[1].y, 3);
     look_around(d, d->m);
@@ -1328,14 +1331,30 @@ static void boss_fight(void) {
     tick(TICKS * 6);
     CHECK(ch[a].hp < hurt_at, "does not hurt");
     low = ch[d->boss].value[0][V_HP] * POWERSCALE;
-    hurt(d->boss, low / 2 + POWERSCALE, a, 1, 0, 0);
+    hurt(d->boss, low / (t->calls + 1) + POWERSCALE, a, 1, 0, 0);
     for (n = 0; n < TICKS * 8 && !dat->called; n++) tick(1);
-    CHECK(dat->called == 1, "calls nobody");
+    CHECK(dat->called == 1, "%d calls, not one", dat->called);
     for (n = getfirst_char(); n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB && ch[n].class == 0;
     CHECK(!helpers, "%d helpers without a warning", helpers);
     tick(TICKS * 10);
     for (n = getfirst_char(); n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB && ch[n].class == 0;
     CHECK(helpers >= 2, "%d helpers", helpers);
+    for (k = 2; k <= t->calls; k++) { // and every time his life falls by another even part
+        for (n = getfirst_char(); n; n = next) {
+            next = getnext_char(n);
+            if (ch[n].driver == CDR_DUNGEONMOB && ch[n].class == 0) remove_destroy_char(n);
+        }
+        ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
+        ch[d->boss].hp = low / (t->calls + 1) * (t->calls + 1 - k) - low / 20; // he regenerates while he marks the ground
+        for (n = 0; n < TICKS * 20 && dat->called < k; n++) {
+            ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
+            tick(1);
+        }
+        CHECK(dat->called == k, "%d calls, not %d", dat->called, k);
+        for (n = 0; n < TICKS * 2; n++) ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE, tick(1);
+        for (n = getfirst_char(), helpers = 0; n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB && ch[n].class == 0;
+        CHECK(helpers == t->helpers, "%d helpers at call %d", helpers, k);
+    }
     close_dungeon(d, "test");
     for (n = getfirst_char(), helpers = 0; n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB || ch[n].driver == CDR_DUNGEONBOSS;
     CHECK(!helpers, "%d monsters left", helpers);
@@ -1436,6 +1455,7 @@ int main(void) {
     areaM = 1;
     new_dungeons = 1;
     srand(getenv("SEED") ? atoi(getenv("SEED")) : 1); // SEED=7: another run of the dice
+    if (getenv("TYPE")) only = atoi(getenv("TYPE"));
     ticker = 100000;
     player = nobody;
 

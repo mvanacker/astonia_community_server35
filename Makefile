@@ -261,9 +261,9 @@ runtime/11/palace.dll:	.dllobj/palace.o
 	$(CC) $(DDFLAGS) -o palace.tmp .dllobj/palace.o
 	@mv palace.tmp runtime/11/palace.dll
 
-runtime/14/random.dll:	.dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeonrule.o
+runtime/14/random.dll:	.dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeoncave.o .dllobj/dungeonrule.o
 	@mkdir -p runtime/14
-	$(CC) $(DDFLAGS) -o random.tmp .dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeonrule.o
+	$(CC) $(DDFLAGS) -o random.tmp .dllobj/random.o .dllobj/dungeonlive.o .dllobj/dungeonmob.o .dllobj/dungeongen.o .dllobj/dungeoncave.o .dllobj/dungeonrule.o
 	@mv random.tmp runtime/14/random.dll
 
 runtime/15/swamp.dll:	.dllobj/swamp.o

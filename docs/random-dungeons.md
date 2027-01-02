@@ -1,8 +1,8 @@
 # Random dungeons
 
-Area 14. The Apprentice opens one for a player and his group: rooms full of undead, six elites among them, the Skelly Lord behind a sealed door, and now and then a shrine that wakes when he is dead. Every dungeon is new. The mazes of 3.5 are still in the code, see "The switch".
+Area 14. The Apprentice opens one for a player and his group: a crypt full of undead or a mine full of golems, six elites in it, its lord behind a sealed door, and now and then a shrine that wakes when he is dead. Every dungeon is new. The mazes of 3.5 are still in the code, see "The switch".
 
-Code: `src/dungeon.h` (every number there is to tune), `src/dungeongen.c` (layouts and their checker, types), `src/dungeonrule.c` (monsters, pay, who may what, messages), `src/dungeonlive.c` (the dungeons on the map), `src/dungeonmob.c` (monsters and boss), `zones/14/dungeon.itm` and `dungeon.chr`. 3.5's: `src/random.c`.
+Code: `src/dungeon.h` (every number there is to tune), `src/dungeongen.c` (types, rooms, what stands in them, the checker), `src/dungeoncave.c` (tunnels and caves), `src/dungeonrule.c` (monsters, pay, who may what, messages), `src/dungeonlive.c` (the dungeons on the map), `src/dungeonmob.c` (monsters and boss), `zones/14/dungeon.itm` and `dungeon.chr`. 3.5's: `src/random.c`.
 
 ## For players
 
@@ -12,6 +12,7 @@ Said to the Apprentice: `create 20` (or `open`; without a number the highest lev
 - **One at a time:** nobody opens another while he, or anybody in his group, belongs to one whose boss lives. There is no starting anew. An unfinished one is given up by staying out of it until it collapses.
 - **Coming back** is allowed, after death too: `enter`.
 - **It collapses** when nobody has been inside for 10 minutes, or 1 minute after the boss is dead and everybody has used the shrine, 1 minute after the boss's death if there is none. Those inside are told at 60, 30 and 10 seconds and then stand in the hall, so nobody needs a recall. It waits while a player in there is dying. What is left behind: see "Left behind". A rare shrine still unused, or a shrine of enhancement waiting for an orb, gives 4 more minutes, also while he is outside to fetch something, and a member who left or died less than 5 minutes ago is waited for while he has rewards left.
+- **The type** is drawn at the opening, each as often as the others, and nobody hears which before he is inside. All pay the same.
 - **Levels** from 10 on, without a last one. The dead boss opens the next one, for everybody inside (or there before it collapses, whether he slew anything or not) for whom he was at most one level above what they could open. What was reached in the old mazes counts. Behind the boss of 99 the gate opens that the shrine of 99 opened: the hall with the Wizard of Yendor. If somebody or something is on its place, it opens on a free tile beside it, and if there is none, as soon as there is. (The Warped World was never behind it, it is open from the hall.) The code ends at 250 (`DUN_TOP`), because what is saved and sent holds a byte; the exp of a character ends below level 215, so nobody gets there.
 
 **The boss's door** is sealed until 60% of the monsters are slain (`DUN_SEAL`); an elite counts as three. The client shows a bar that fills, without a number. Until then he is not in the world at all, so nobody can hit, lure or cast at him, or reach his room. Then everybody inside hears that the seal breaks, and the map shows him. The door is where one has usually slain about that many on the way.
@@ -88,13 +89,17 @@ Six elites in each dungeon, each at the head of a group in a room of its own, us
 | Skeleton Runner | 724 | fast |
 | Warded Skeleton | 725 | Immunity of 120%: a mage takes up to three times as long as for others |
 
+The mine's have the same strength, in the same order: Iron Golem 726, Ember Golem 727, Lodestone Golem 728, Frost Golem 729, Tunnel Stalker 730, Crystal Golem 731.
+
 At most one knight and one warded one in a dungeon, and each can be beaten alone by the class he is bad for. In the model an elite and his group take 10 to 30 seconds, for a mage up to 45 against the warded one.
 
-The sprites are sent to clients that say with `EXT_CL_KINDS` that they know them: 4 for 720 to 723, 5 for all six. Others get the skeletons of 3.5 (299, the mages 8).
+The sprites are sent to clients that say with `EXT_CL_KINDS` that they know them: 4 for 720 to 723, 5 for all of the crypt, 6 for the mine and its boss, too. Others get a sprite of 3.5, see "What each type looks like".
 
 **Rules for bosses:** one or two special attacks; every big hit is shown beforehand and can be stepped out of, hand to hand too; nobody dies from full health by one; 30 to 60 seconds at one's own level.
 
 **Skelly Lord:** marks lanes of lightning on the ground two seconds before they strike (`src/lordattack.c`), at most 14% of a player's hitpoints each. At two thirds and one third of his life he stands still and calls servants: marks show for one and a half seconds where they will rise (`INTENT_CALL`, docs/protocol.md). 27 to 67 seconds in the model.
+
+**Stone Golem:** raises his arms, the ground lights up under the one he hunts, and one and a half seconds later it bursts there: squares of 3 x 3, from level 30 and 60 on also the next ones behind it, the corners around it, or the sides a moment later. Stepping out to the side always helps, in melee too (`tests/unit/lordattack_test.c` walks out of every one, slower than any character). As strong as the Skelly Lord's lightning. At three quarters, half and a quarter of his life two small golems come, shown as the crypt's servants are. 24 to 59 seconds in the model (middle of 40 runs each, levels 50 to 90), and runs take about 5% longer than in the crypt, with the same share of deaths.
 
 ## Groups
 
@@ -104,7 +109,7 @@ Monsters for 1 to 6 players: 100, 130, 155, 175, 190, 200% as many, with 100, 13
 
 34 x 34 tiles, cut into rooms again and again, a tree of doors and a few more that don't shorten the way to the boss, six shapes of rooms, groups of monsters with one always in the way out of a room, the shrine anywhere but near the entrance. Every way is at least 3 tiles wide and every door 2, sometimes 3, so nobody is held up by one monster in a gap: who is surrounded too much takes a lower level. A shrine stands at a wall, beside the ways. `dun_check()` refuses what isn't good, and the next seed is tried:
 
-| Refused because | of 13,161 |
+| Crypts refused because | of 13,161 |
 |---|---|
 | no room fit for the boss | 29.1% |
 | less than 48% or more than 80% of the monsters in the rooms on the shortest way to the boss | 17.4% |
@@ -114,11 +119,13 @@ Monsters for 1 to 6 players: 100, 130, 155, 175, 190, 200% as many, with 100, 13
 | the boss less than 40 steps from the entrance | 2.2% |
 | together | 77.2% |
 
-It also wants everything reachable, no narrow ways, no empty rooms, no way to the boss but his door, and nobody within 8 steps of the entrance; the generator never failed those. At most 53 were refused in a row, which takes a few milliseconds.
+**Mines** have no doors. A square of 3 x 3 tiles digs them, a tile at a time, so no way can be narrower: first the boss's cave at an edge with one tunnel out of it, closed by the seal, then tunnel after tunnel, each with a cave at its end as large as the rock around allows, until no more fits. Then second ways are dug out of dead ends, where that doesn't shorten the way to the boss by more than a tenth, and pillars of rock stay in the middle of wide caves. The entrance is a small cave far away at the edge. A cave and the tunnel to it count as a room (`zone`), 13.5 of them on average, 626 tiles of floor against the crypt's 834, with as many monsters. Of 25,926 made 88.4% were refused, 35.0% for dead ends of more than 22 steps, 21.9% for the way to the boss, at most 88 in a row: 4 ms on average, once in thousands of times 60.
+
+For both the checker also wants everything reachable, no narrow ways, no empty rooms, no way to the boss but his door, and nobody within 8 steps of the entrance; the generator never failed those. At most 53 were refused in a row, which takes a few milliseconds.
 
 ## On the map
 
-49 at once in one process of area 14 (7 x 7). Monsters are made when a player sees their group within 14 tiles or comes within 6, and go back into the layout when nobody has been near for 20 seconds and they are unhurt. Measured with all 49 open and a player fighting in the middle of each: 5 to 8 ms of work a tick (41.7 ms is all there is), 1,300 to 1,700 of the area's 2,048 characters, up to 10,100 items. Opening takes up to 14 ms. Beyond four fifths of the characters the Apprentice opens no more. For more players, run a mirror of area 14, but not before the rule of one open dungeon is kept in the database: it is checked only within one process.
+49 at once in one process of area 14 (7 x 7). Monsters are made when a player sees their group within 14 tiles or comes within 6, and go back into the layout when nobody has been near for 20 seconds and they are unhurt. In mines within 12, as no doors close the view there. Measured with all 49 open and a player fighting in the middle of each: 5 to 8 ms of work a tick (41.7 ms is all there is), 1,300 to 1,750 of the area's 2,048 characters, up to 10,700 items. Opening takes up to 14 ms, a mine now and then more. Beyond four fifths of the characters the Apprentice opens no more. For more players, run a mirror of area 14, but not before the rule of one open dungeon is kept in the database: it is checked only within one process.
 
 In a dungeon worn items give at most what is reasonable for its level (docs/binding.md).
 
@@ -132,9 +139,9 @@ For the client. The type is drawn at the opening and nobody hears it before he i
 | Floor | 15237 to 15245 | 15020 to 15028 | 12010 to 12018, trodden earth |
 | Shape | rooms and doors | winding tunnels 3 tiles wide and caves up to 10 wide, no doors, no straight edges; single stones and blocks of up to 2 x 2 in the caves are pillars of rock | few large halls, doors 3 wide, two and more to most of them |
 | Things on the floor, nothing blocks the way | skulls 15279, 15280 | rubble 15077, pickaxes 15108 and 15110, a bucket 15104 | sacks 16173 and 16174 |
-| Things that block the way, but neither sight nor shots | | mine carts 15095 to 15098, at walls only | crates 16166, barrels 21115 |
+| Things that block the way and shots, but not sight | | mine carts 15095 to 15098, at walls only | crates 16166, barrels 21115 |
 | Things that block both | | | tents: 3 x 3 tiles of sprite 16168 (tall crates for old clients). In the den 16168 stands for nothing else, so draw one tent over the nine, its opening to any side |
-| Light | candles 21086, warm and small | candles 21090: miners' lamps. Few of them, cold grey rock between, dust in their light | fires 13232 in the middle of the halls, wide and orange, candles 21090 |
+| Light | candles 21086, warm and small | candles 21090: miners' lamps. Cold grey rock between them, dust in their light | fires 13232 in the middle of the halls, wide and orange, candles 21090 |
 | The boss's door | item 20124 on 2 or 3 tiles, sealed, gone at 60% | the same, 3 tiles across a tunnel: a wall of heaped rock that bursts would fit | the same, 3 tiles: a barricade |
 
 **Models.** Elites and bosses have sprite numbers of their own. They are meant to be bigger than the others and made for the part, not recoloured. Each stands on one tile. Who says 6 with `EXT_CL_KINDS` gets those of the mine, with 7 those of the den too; others get the stand-in, a sprite of 3.5.
@@ -167,14 +174,14 @@ The common ones have models already: in the mine the Cave Spider 308, Silver Gol
 
 | Kind | | Marks |
 |---|---|---|
-| 12 strike | the Stone Golem's: both arms go up, the ground glows along the cracks where it will burst, and bursts | squares of 3 x 3, 36 ticks (1.5 s) ahead; some attacks have later waves, 12 ticks apart, running on from him |
+| 12 strike | the Stone Golem's: both arms go up, the ground glows along the cracks where it will burst, and bursts | squares of 3 x 3, 36 ticks (1.5 s) ahead; some attacks have later waves, 18 ticks apart, running on behind the one he hunts or around him |
 | 11 call | known: a small golem climbs out of the ground here, 36 ticks ahead. At three quarters, half and a quarter of the boss's life, two for one player | single tiles |
 | 13 sand | the Chief's, once, at half his life: a cloud of sand over the tiles. Whoever stands in it is slowed for a moment, and the Chief runs to another corner | a square of 5 x 5 around him, 36 ticks |
 | 14 missile | the Chief's knives and the guard's bolt: something thin flies along the line when its time is up | lines one tile wide, 36 ticks |
 
 ## A new type
 
-An entry in `dun_type[]` (`src/dungeongen.c`): name, boss with his template and the kind of his marked attacks, wall and floor sprites, size of the rooms, table of groups, and the template of each kind of monster and elite in `zones/14`. `RANDOM(dun_types)` picks one at the opening. `tests/unit/dungeon_test.c` checks every type in the table.
+An entry in `dun_type[]` (`src/dungeongen.c`): name, boss with the kind of his marked attacks and whom he calls how often, layout (rooms or caves) and size of the rooms, sprites of walls, floor and things, table of groups, and the template of each kind of monster and elite in `zones/14`. `tests/unit/dungeon_test.c` checks every type in the table, `TYPE=1 tests/unit/dungeonlive_test.sh` plays one of them, `python tools/builds/dungeonrate.py mine` models it, and a god gets the type he names: `create 50 mine`. Sprites for the elites and the boss: `elite[]` in `src/demonkind.c`, with a stand-in for older clients.
 
 ## The switch
 
