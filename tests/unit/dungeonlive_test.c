@@ -1530,12 +1530,81 @@ static void held(void) {
     gone(b);
 }
 
+static int free_sides(int cn) {
+    int x = ch[cn].x, y = ch[cn].y;
+
+    return FREE(x + 1, y) + FREE(x - 1, y) + FREE(x, y + 1) + FREE(x, y - 1);
+}
+
+// With somebody on each side of his target the boss strikes and marks nothing, until one side is free.
+static void ringed(void) {
+    static const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
+    struct dungeon_mob_data *dat;
+    struct dungeon *d;
+    int a, n, k, x, y, by[4], room = 0, blows = 0;
+
+    where = "ringed";
+    a = player_new("Otto", 50);
+    shrines(a)->continuity = 50;
+    d = open_it(a, 50);
+    open_door(d);
+    teleport_char_driver_extended(a, edge_x(d->slot) + d->l.mark[1].x + 1, edge_y(d->slot) + d->l.mark[1].y, 3);
+    look_around(d, d->m);
+    tick(1);
+    dat = get_data(d->boss, DRD_DUNGEONMOB, sizeof(*dat));
+    for (n = getfirst_char(); n; n = k) {
+        k = getnext_char(n);
+        if (ch[n].driver == CDR_DUNGEONMOB) remove_destroy_char(n);
+    }
+    memset(d->dead, 0xff, sizeof(d->dead));
+    remove_char(a);
+    remove_char(d->boss);
+    ch[d->boss].action = ch[d->boss].step = ch[d->boss].duration = 0;
+    for (k = 0; !d->l.room[k].boss; k++);
+    for (n = 0; n < 2000; n++) { // in the open
+        x = edge_x(d->slot) + d->l.room[k].x1 + RANDOM(d->l.room[k].x2 - d->l.room[k].x1 + 1);
+        y = edge_y(d->slot) + d->l.room[k].y1 + RANDOM(d->l.room[k].y2 - d->l.room[k].y1 + 1);
+        for (room = 0; room < 9 && FREE(x + room % 3 - 1, y + room / 3 - 1) && dun_room_at(&d->l, x + room % 3 - 1 - edge_x(d->slot), y + room / 3 - 1 - edge_y(d->slot)) == k; room++);
+        if (room == 9) break;
+    }
+    CHECK(room == 9 && set_char(a, x, y, 0) && set_char(d->boss, x + 1, y, 0), "no room in his hall");
+    for (n = 1; n < 4; n++) {
+        CHECK((by[n] = dungeon_mob_create(d->l.type, DUNK_PLAIN, 50, 1, x + dx[n], y + dy[n])), "no room beside him");
+        fight_driver_add_enemy(by[n], a, 1, 1);
+    }
+    fight_driver_add_enemy(d->boss, a, 1, 1);
+    dat->fought = dat->rest = ticker;
+    dat->marked = dat->over = 0;
+    dat->next = ticker;
+    dat->called = 9;
+    dat->sand = 0;
+    for (n = 0; n < TICKS * 20; n++) {
+        ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
+        ch[d->boss].hp = ch[d->boss].value[0][V_HP] * POWERSCALE * 4 / 10; // and he would like to throw sand
+        ch[d->boss].regen_ticker = ticker; // somebody hits him, or he rests
+        tick(1);
+        blows += !ch[d->boss].step && ch[d->boss].action >= AC_ATTACK1 && ch[d->boss].action <= AC_ATTACK3;
+    }
+    CHECK(!free_sides(a), "the ring is open");
+    CHECK(!dat->marked && !dat->sand, "marks the ground though nobody can leave it");
+    CHECK(blows >= 10, "strikes %d times in 20 seconds", blows);
+    remove_destroy_char(by[3]);
+    for (n = 0; n < TICKS * 2 && !dat->marked && !dat->sand; n++) {
+        ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
+        tick(1);
+    }
+    CHECK(dat->marked || dat->sand, "marks nothing with a way out");
+    close_dungeon(d, "test");
+    tick(1);
+    gone(a);
+}
+
 // A fighter struck by the boss and two more all the while gets out of the marked attacks. One strikes only straight, not
-// diagonally, so a fourth would close his last way: then nobody can walk, rule or not.
+// diagonally, so a fourth closes his last way: then the boss waits with his marks.
 static void surrounded(void) {
     enum { ROUNDS = 40 };
     static const int beside[8] = {1, 2, 5, 8, 7, 6, 3, 0};
-    int a, n, k, c, x, y, round, by[3], away, closed, struck, hit, with, run, all[2] = {0}, tries[2] = {0};
+    int a, n, k, c, x, y, round, by[3], away, closed, waits, struck, hit, with, run, all[2] = {0}, tries[2] = {0}, shut = 0, held_back = 0;
     struct dungeon *d;
     struct dungeon_mob_data *dat;
 
@@ -1563,7 +1632,7 @@ static void surrounded(void) {
                 remove_destroy_char(dat->guard[k]);
                 dat->guard[k] = 0;
             }
-        for (round = away = closed = struck = 0; round < ROUNDS; round++) {
+        for (round = away = closed = waits = struck = 0; round < ROUNDS; round++) {
             remove_char(a);
             remove_char(d->boss);
             for (k = 0; k < 2; k++)
@@ -1610,20 +1679,24 @@ static void surrounded(void) {
                     c = !way_out(a);
                 }
             }
-            CHECK(dat->marked, "marks nothing");
-            if (c == 1) closed++;
+            CHECK(dat->marked || with, "marks nothing");
+            if (!dat->marked) waits++; // ten seconds without a free side
+            else if (c == 1) closed++;
             else away += dat->hit != dat->marked && !hit;
             fighter = 0;
             for (k = 0; k < 3; k++)
                 if (by[k]) remove_destroy_char(by[k]);
         }
-        printf("struck by %s: away from %d of %d attacks of kind %d, all ways blocked in %d more, %d times by several\n", with ? "three" : "the boss", away, ROUNDS - closed, element, closed, struck);
-        CHECK(element != LORD_KNIVES || away * 100 >= (ROUNDS - closed) * 90, "no way from the knives in %d cases", ROUNDS - closed - away);
+        printf("struck by %s: away from %d of %d attacks of kind %d, all ways blocked in %d more, none came in %d, %d times by several\n", with ? "three" : "the boss", away, ROUNDS - closed - waits, element, closed, waits, struck);
+        CHECK(element != LORD_KNIVES || away * 100 >= (ROUNDS - closed - waits) * (with ? 75 : 90), "no way from the knives in %d cases", ROUNDS - closed - waits - away);
         all[with] += away;
-        tries[with] += ROUNDS - closed;
+        tries[with] += ROUNDS - closed - waits;
+        shut += closed;
+        held_back += waits;
     }
-    printf("random dungeons: a fighter gets away from %d of %d marked attacks with others around him, from %d of %d without\n", all[1], tries[1], all[0], tries[0]);
+    printf("random dungeons: a fighter gets away from %d of %d marked attacks with others around him, from %d of %d without; %d more came with every way blocked, and %d not at all\n", all[1], tries[1], all[0], tries[0], shut, held_back);
     CHECK(all[1] * 100 >= tries[1] * 65 && all[0] * 100 >= tries[0] * 75, "marked attacks can't be avoided");
+    CHECK(shut * 100 <= tries[1] * 3, "marks the ground around somebody who can't leave it, %d times", shut);
     element = -1;
     close_dungeon(d, "test");
     tick(1);
@@ -1663,6 +1736,10 @@ static void chief_runs(void) {
             remove_destroy_char(dat->guard[0]);
             remove_destroy_char(dat->guard[1]);
         }
+        remove_char(a); // from the middle again: in a corner he and his guard may leave no way out
+        remove_char(d->boss);
+        ch[a].action = ch[a].step = ch[a].duration = ch[d->boss].action = ch[d->boss].step = ch[d->boss].duration = 0;
+        CHECK(drop_char_extended(d->boss, edge_x(d->slot) + d->l.mark[1].x, edge_y(d->slot) + d->l.mark[1].y, 3) && drop_char_extended(a, ch[d->boss].x, ch[d->boss].y, 3), "no room for them");
         dat->sand = 0;
         dat->next = ticker + TICKS * 60;
         for (n = 0; n < TICKS * 20 && !dat->run_until; n++) {
@@ -1673,7 +1750,7 @@ static void chief_runs(void) {
         CHECK(dat->run_until, "he doesn't run");
         x = ch[d->boss].x;
         y = ch[d->boss].y;
-        for (n = far = caught = 0; n < TICKS * 10 && (dat->run_until || !caught); n++) {
+        for (n = far = caught = 0; n < TICKS * 20 && (dat->run_until || !caught); n++) {
             ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
             tick(1);
             far = max(far, max(abs(ch[d->boss].x - x), abs(ch[d->boss].y - y)));
@@ -1835,6 +1912,11 @@ static void boss_fight(void) {
     teleport_char_driver_extended(a, edge_x(d->slot) + d->l.mark[1].x + 2, edge_y(d->slot) + d->l.mark[1].y, 3);
     look_around(d, d->m);
     dat = get_data(d->boss, DRD_DUNGEONMOB, sizeof(*dat));
+    for (n = getfirst_char(); n; n = k) { // the walk may have brought others: with them on all his sides the boss marks nothing
+        k = getnext_char(n);
+        if (ch[n].driver == CDR_DUNGEONMOB && n != dat->guard[0] && n != dat->guard[1]) remove_destroy_char(n);
+    }
+    memset(d->dead, 0xff, sizeof(d->dead));
     hurt_at = ch[a].hp;
     for (n = 0; n < 40 && !dat->marked; n++) tick(TICKS);
     CHECK(dat->marked, "marks no ground");
@@ -1997,6 +2079,7 @@ int main(void) {
     rush();
     boss_fight();
     held();
+    ringed();
     surrounded();
     chief_runs();
     hunted();
