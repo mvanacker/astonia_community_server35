@@ -116,6 +116,8 @@ const char *gear_text(int code) {
         return "That item isn't bound to your account.";
     case GEAR_TOO_WEAK:
         return "There is no enhancement in that item to pay for it with.";
+    case GEAR_GIFT:
+        return "A gift of Ishtar is in that item, so it stays with your account for good.";
     case GEAR_TOO_STRONG:
         return "New stats can only be added while no stat is above +1.";
     }
@@ -134,7 +136,7 @@ static int slots(const struct item *in) {
 // Normal gear, or why not. Shrines of welding always had the same rule for ID and driver.
 int gear_normal(const struct item *in, unsigned int account) {
     if (!(in->flags & IF_USED) || !(in->flags & IF_WEAR) || in->driver) return GEAR_SPECIAL;
-    if (in->ID && in->ID != IID_GENERIC_SPECIAL && in->ID != IID_HARDKILL) return GEAR_SPECIAL;
+    if (in->ID && in->ID != IID_GENERIC_SPECIAL && in->ID != IID_HARDKILL && in->ID != IID_STARTER_GIFT) return GEAR_SPECIAL;
     if (in->flags & (IF_NOENHANCE | IF_QUEST | IF_LABITEM | IF_BONDTAKE | IF_BONDWEAR | IF_MONEY | IF_VOID)) return GEAR_SPECIAL;
     if (in->flags & IF_WNLHAND) return GEAR_LEFT_HAND;
     if (!bond_allows(in, account)) return GEAR_NOT_YOURS;
@@ -209,6 +211,8 @@ void weld_apply(struct item *keep, const struct item *donor, int stat) {
     keep->quality += donor->quality / cnt;
     keep->complexity += donor->complexity / cnt;
     keep->value = keep->quality * 10;
+    keep->flags |= donor->flags & IF_GIFT;
+    gift_worked_on(keep);
 }
 
 int orb_check(const struct item *in, int stat, int account) {
@@ -232,6 +236,7 @@ void orb_apply(struct item *in, int stat) {
     in->quality += 275;
     in->complexity += 250;
     in->value = in->quality * 10;
+    gift_worked_on(in);
 }
 
 int unbind_check(const struct item *in, int account) {
@@ -240,6 +245,7 @@ int unbind_check(const struct item *in, int account) {
     if (!in) return GEAR_NO_ITEMS;
     if ((code = gear_normal(in, account))) return code;
     if (!(in->flags & IF_BONDACCOUNT)) return GEAR_NOT_BOUND;
+    if (in->flags & IF_GIFT) return GEAR_GIFT;
     if (gear_highest(in) < 2) return GEAR_TOO_WEAK;
     return GEAR_OK;
 }

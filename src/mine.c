@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "server.h"
+#include "bondrule.h"
 #include "lootshare.h"
 #include "log.h"
 #include "notify.h"
@@ -304,6 +305,7 @@ void collect_item(int in, int cn) {
             }
             if (*(unsigned int *)(it[in].drdata + 1) <= maxsilver) {
                 val = (*(unsigned int *)(it[in].drdata + 1)) * (1.0 + pv / 100.0);
+                gift_worked_on(it + in2);
                 it[in2].quality += val;
                 if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = it[in2].quality * 10;
                 log_char(cn, LOG_SYSTEM, 0, "You use %s units of silver to enhance your %s by %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in2].name, bignumber(val));
@@ -315,6 +317,7 @@ void collect_item(int in, int cn) {
                 log_char(cn, LOG_SYSTEM, 0, "You use %s of the %s silver to enhance your %s by %s.", bignumber(maxsilver), bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in2].name, bignumber(givesilver));
                 *(unsigned int *)(it[in].drdata + 1) -= maxsilver;
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * base;
+                gift_worked_on(it + in2);
                 it[in2].quality += givesilver;
                 if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = it[in2].quality * 10;
                 snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
@@ -329,6 +332,7 @@ void collect_item(int in, int cn) {
             }
             if (*(unsigned int *)(it[in].drdata + 1) <= maxgold) {
                 val = (*(unsigned int *)(it[in].drdata + 1)) * (1.0 + pv / 100.0);
+                gift_worked_on(it + in2);
                 it[in2].quality += val;
                 if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = it[in2].quality * 10;
                 log_char(cn, LOG_SYSTEM, 0, "You use %s units of gold to enhance your %s by %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in2].name, bignumber(val));
@@ -340,6 +344,7 @@ void collect_item(int in, int cn) {
                 log_char(cn, LOG_SYSTEM, 0, "You use %s of the %s gold to enhance your %s by %s.", bignumber(maxgold), bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in2].name, bignumber(givegold));
                 *(unsigned int *)(it[in].drdata + 1) -= maxgold;
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * base;
+                gift_worked_on(it + in2);
                 it[in2].quality += givegold;
                 if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = it[in2].quality * 10;
                 snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
