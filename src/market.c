@@ -50,6 +50,7 @@
 #include "market.h"
 #include "marketrule.h"
 #include "mem.h"
+#include "nolimit.h"
 #include "save.h"
 #include "talk.h"
 #include "telemetry.h"
@@ -309,6 +310,7 @@ static int read_item(struct item *in, MYSQL_RES *res, MYSQL_ROW row, int c) {
     in->name[sizeof(in->name) - 1] = in->description[sizeof(in->description) - 1] = 0;
     earrings_convert(in);
     weaponrule_handless(in);
+    strength_convert(in);
 
     return 1;
 }
@@ -623,7 +625,6 @@ static void db_list(const struct question *q) {
     char cond[1000], text[42] = "";
     struct wire *w = need(sizeof(*w));
     struct item in;
-    unsigned char key[MARKET_KEY];
     MYSQL_RES *res;
     MYSQL_ROW row;
     int len, pos = 0, n, cnt, at;
@@ -647,7 +648,7 @@ static void db_list(const struct question *q) {
     put(w, 0, 2); // more, how many
 
     n = db_do(&res,
-              "select o.ID,o.save_version,o.item,o.pooled,ifnull(g.price,g.own_price) as cost,g.amount,g.own from "
+              "select o.ID,o.save_version,o.item,o.pooled,ifnull(g.price,g.own_price) as cost,g.amount,g.own,o.mkey from "
               "(select min(ID) as id,min(if(sID=%d,null,price)) as price,min(price) as own_price,sum(if(sID=%d,0,amount)) as amount,sum(if(sID=%d,amount,0)) as own,max(level) as lvl,max(name) as nam "
               "from market_offer %s group by if(pooled=1,hex(mkey),ID)) g join market_offer o on o.ID=g.id order by %s,g.id limit %d,%d",
               q->sID, q->sID, q->sID, cond, sort_by[min(sort, ARRAYSIZE(sort_by) - 1)], page * PAGE, PAGE + 1);
@@ -656,8 +657,7 @@ static void db_list(const struct question *q) {
     } else {
         for (cnt = 0; cnt < PAGE && (row = mysql_fetch_row(res));) {
             if (!read_item(&in, res, row, 1)) continue;
-            market_key(key, &in);
-            put_key(w, key);
+            put_key(w, (unsigned char *)row[7]); // what the offers are found by
             put(w, atoi(row[3]) ? 0 : atoi(row[0]), 4);
             put(w, strtoul(row[4], NULL, 10), 4);
             put(w, min(atoll(row[5]), 0x7fffffffll), 4);
@@ -965,6 +965,28 @@ static void db_take(const struct question *q) {
     post(nt);
 }
 
+// Stones and orbs that were offered before the switch of docs/skill-limit.md
+// are what new ones are now, and alike with them. Every area server does it
+// when it starts, doing it twice changes nothing.
+static void db_convert(void) {
+    unsigned char key[MARKET_KEY];
+    char hexed[HEXED], hexkey[MARKET_KEY * 2 + 1];
+    struct item in;
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    int cnt = 0;
+
+    if (!nolimit_on || db_do(&res, "select ID,save_version,item,mkey from market_offer where cat in (%d,%d)", MARKET_MATERIALS, MARKET_ORBS) < 0) return;
+    while ((row = mysql_fetch_row(res))) {
+        if (!read_item(&in, res, row, 1)) continue;
+        market_key(key, &in);
+        if (!memcmp(key, row[3], sizeof(key))) continue;
+        if (db_do(NULL, "update market_offer set mkey=x'%s',item=x'%s',save_version=%d where ID=%d", hex(hexkey, key, sizeof(key)), hex(hexed, &in, sizeof(in)), SAVE_VERSION, atoi(row[0])) > 0) cnt++;
+    }
+    mysql_free_result_cnt(res);
+    if (cnt) xlog("market: converted %d offers of stones and orbs", cnt);
+}
+
 void market_db(const char *opt1, const char *opt2) {
     struct question q;
     int pos = 0;
@@ -1002,6 +1024,7 @@ void market_db(const char *opt1, const char *opt2) {
         break;
     case 'D': // once, when the server starts
         db_do(NULL, "delete from market_sale where sold<%d", (int)time(NULL) - KEEP_SALES);
+        db_convert();
         break;
     }
 }

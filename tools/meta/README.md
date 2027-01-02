@@ -14,6 +14,8 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 | Go on from earlier results | `python tools/meta/meta.py run out/46_1.json out/46_2.json --level 46 --seed 3`; the files `claims` writes work too |
 | How well does each known style (pure fire, attack/parry, ...) do against the mix? | `python tools/meta/meta.py claims out/46_1.json` |
 | Warriors against Seyan'Du, both at their best | `python tools/meta/meta.py classes --level 46 --pair warrior,seyan` |
+| Which teams win a clan spawner? | see [GROUPS.md](GROUPS.md) |
+| At which level does a player beat Islena alone? | see [ISLENA.md](ISLENA.md) |
 | Does every class pick win something (`docs/classes.md`)? | `python tools/meta/picks.py --level 50 --minutes 15 --seed 1` breeds a build for each of the 48 combinations, `--show` prints the file again, `--groups` lets the same builds fight four against four. Duels say nothing about Heal and Freeze, see the next line |
 | What are Heal and Freeze worth to a party? | `python tools/meta/support.py run --level 50 --seed 1` (`--goal lord` for a mission's lord), `polish` goes on from all seeds, `show tools/meta/out/support_*.json` prints them |
 | Another rule | `--set flash_cost=9000 heal_slot=1 potions=5` on `run` or `classes`; the names are `RULES` in `engine.py` |
@@ -32,6 +34,8 @@ Needs a C compiler and Python 3.9 or newer; `meta.py` also needs numpy.
 - Regeneration follows `src/regen.h`: hp and mana 10 seconds after the last hostile act, walking too. `--set regen_wait=0` is 3.5 (4 seconds, only standing), which the files in `mixes/` were found with. Over those mixes the change moves a matchup by 0 to 2 points on average, 30 at most. In the pairs that changed, 3.5's rule never paid anything; the largest changes (level 64) are all in fights that run out of time.
 - Movement picks the best next tile; no path finding.
 - `class_skills=1` (`picks.py` sets it) adds the class skills of `src/classskill.c`: Whirlwind, Charge, Battle Standard, Frostbolt, the new Heal and the resistance after a stun.
+- `SKILL_LIMIT=120 python ...` is the server with the switch of docs/skill-limit.md on, `none` a character whose limit is lifted, in all these tools.
+- Lightning Balls can be thrown past somebody (policy `ball` 2), also from right beside him (rule `ball_beside`, 0 for 3.5's ban). Balls and Frostbolts fly as `shot_tile()` and `shot_ends()` in `src/effect.c` say: two walls that meet at a corner stop them, any fighter does too, except with the rule `pierce` (monsters). `ball_test.py` runs them next to the server's own functions. Results from before that, all in `mixes/`, underrate them.
 - Lightning strikes from 3 tiles, as on the server: `los_can_see()` with 5 says yes up to 3. The results below and the files in `mixes/` were found with 5.
 - No potions unless `potions` is set; heals and potions share a slot as in 3.5.
 - Weapons of the best quality the raised skill allows, metal armor of the best at every level, arch from 25. No poison, demons, pulses or profession bonuses.

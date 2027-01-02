@@ -1873,13 +1873,13 @@ static void measure(int players) {
         ch[cn].level = 50;
         for (m = 30; m < 70; m++) {
             if (ch[cn].item[m]) continue;
-            in = create_special_item(1 + rand() % 60, 20, 10000);
+            in = create_special_item(1 + rand() % 60, 20, 10000, 50);
             ch[cn].item[m] = in;
             it[in].carried = cn;
         }
         depot = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
         for (m = 0; m < 80; m++) {
-            in = create_special_item(1 + rand() % 60, 20, 10000);
+            in = create_special_item(1 + rand() % 60, 20, 10000, 50);
             depot->itm[m] = it[in];
             free_item(in);
         }

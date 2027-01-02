@@ -24,6 +24,7 @@
 #include "demonkind.h"
 
 int pents_dense = 1; // server.c sets it from the config
+int party_pents = 1; // this too
 
 int pents_dense_here(void) {
     return pents_dense && pent_area(areaID);
@@ -109,7 +110,7 @@ void demonkind_knows(int nr, const unsigned char *data, int len) {
 }
 
 static struct pentstat {
-    int swings, hits, kills, groups, levels, exp;
+    int swings, hits, kills, groups, more, levels, exp;
 } pents;
 
 void pentstat_swing(int cn, int co, int dam, int direct) {
@@ -126,9 +127,13 @@ void pentstat_kill(int cn, int killer) {
     if (demonkind_counts(cn)) pents.groups++;
 }
 
+void pentstat_more(void) {
+    pents.more++;
+}
+
 void pentstat_flush(void) {
     if (!pents.kills) return;
-    tel("pents", "dense=%d players=%d kills=%d groups=%d swings=%d hits=%d demon=%d exp=%d", pents_dense, online, pents.kills, pents.groups, pents.swings, pents.hits, pents.levels / pents.kills, pents.exp);
+    tel("pents", "dense=%d players=%d kills=%d groups=%d more=%d swings=%d hits=%d demon=%d exp=%d", pents_dense, online, pents.kills, pents.groups, pents.more, pents.swings, pents.hits, pents.levels / pents.kills, pents.exp);
     memset(&pents, 0, sizeof(pents));
 }
 
@@ -141,7 +146,7 @@ int demonkind_special(int level) {
 }
 
 int demonkind_anyslot(int level) {
-    return create_special_item_any(demonkind_tier(level), 10000);
+    return create_special_item_any(demonkind_tier(level), 10000, level);
 }
 
 int demonkind_armor(int level) {

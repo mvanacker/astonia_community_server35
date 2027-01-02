@@ -1899,6 +1899,7 @@ def party_missions():
             for c in (a, b):
                 c.say("/goto %d %d 4" % beside_pentagram(4, "pents.map", x, y))
             until(lambda: all(c.login_done and abs(c.x - x) + abs(c.y - y) <= 6 for c in (a, b)), 30)
+            a.say("/pents party 0")  # one group is what this counts
             until(lambda: False, 0.5)
             group = call_group(a, x, y, 1, level, 3, until)
             if len(group) == 3:
@@ -1933,6 +1934,106 @@ def party_missions():
     for c in (b, a):
         c.say("/goto 126 179 1")  # a blue square
         until(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 2, 30)
+        c.say("/god " + c.name.decode())
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.say("/logout")
+    until(lambda: False, 1.0)
+    for c in clients:
+        c.close()
+
+
+def party_pents():
+    """More demons for a party (src/demonkind.h, src/pents.c): Fighttest and
+    Healtest touch a pentagram that calls three small demons, and it calls two
+    more groups for them, unless a stranger is near, they haven't fought for
+    30 seconds or it is switched off. The numbers are in
+    tests/unit/pents_test.c and tools/builds/partymore.py."""
+    god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
+    for c in clients:
+        c.connect(timeout=30)
+
+    def until(cond, timeout=8):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in clients:
+                c.pump(0.03)
+        return bool(cond())
+
+    def heard(c, text):
+        return sum(text in t for t in c.text)
+
+    for name in ("Fighttest", "Healtest"):
+        god.say("/god " + name)
+        check(until(lambda: heard(god, "Set %s god to on" % name) or heard(god, "Set flag on %s to on" % name), 20), "%s may use god commands" % name)
+    until(lambda: False, 0.5)
+    for c in clients:
+        c.text.clear()
+        c.say("/immortal")
+        until(lambda: heard(c, "Immortal is o"))
+        if heard(c, "Immortal is off"):
+            c.say("/immortal")
+        c.say("/invisible")  # nobody is fought here, they only count
+        check(until(lambda: heard(c, "Invisible is o")) and not heard(c, "Invisible is off"), "is invisible")
+    for c in (a, b):
+        c.say("/setlevel 20")
+    b.say("/invite Fighttest")
+    until(lambda: a.party_invites())
+    a.say("/accept")
+    check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party")
+
+    x, y = 175, 69  # no other pentagram within 7 tiles
+    spot = beside_pentagram(4, "pents.map", x, y)
+
+    def go(c, at, area):
+        c.say("/goto %d %d %d" % (*at, area))
+        return until(lambda: c.login_done and c.x is not None and max(abs(c.x - at[0]), abs(c.y - at[1])) <= 4, 30)
+
+    def arrive():
+        """By way of Cameron: whoever arrives in an area counts as fighting for a while."""
+        for c in (a, b):
+            go(c, (126, 179), 1)
+        check(go(a, spot, 4) and go(b, spot, 4), "both are at the pentagram")
+        until(lambda: False, 4)  # the area reads from the database who is in which party
+
+    def called(more):
+        """How many demons stand there once Fighttest has touched it."""
+        call_group(a, x, y, 1, 20, 3, until)
+        here = lambda: len(demons_at(a, x, y, 5, 20))
+        until(lambda: here() >= 3 + more, 10 if more else 4)  # those that don't come at once come after 2 to 7 seconds
+        return here()
+
+    arrive()
+    a.say("/pents party 1")  # party_missions() switched it off
+    check(until(lambda: heard(a, "call more demons for parties")), "/pents party 1")
+    n = called(6)
+    check(7 <= n <= 11, "two who fight together: three groups of three (%d demons)" % n)  # one may have walked off or come by
+    a.say("/pents party 0")
+    check(until(lambda: heard(a, "no more demons for parties")), "/pents party 0")
+    n = called(0)
+    check(3 <= n <= 5, "then it is one group (%d demons)" % n)
+    a.text.clear()
+    a.say("/pents party 1")
+    check(until(lambda: heard(a, "call more demons for parties")), "/pents party 1 again")
+    invisible(god, False)
+    go(god, (spot[0] - 4, spot[1]), 4)
+    arrive()
+    a.text.clear()
+    n = called(0)
+    check(3 <= n <= 5 and until(lambda: heard(a, "Somebody who isn't in your party is near"), 3), "and one with a stranger beside them (%d demons)" % n)
+    invisible(god, True)
+    go(god, (126, 179), 1)
+    until(lambda: False, 31)
+    n = called(0)
+    check(3 <= n <= 5, "one for a party that hasn't fought for half a minute (%d demons)" % n)
+
+    a.say("/party leave")
+    until(lambda: a.party() == {})
+    for c in clients:
+        c.say("/invisible")
+        c.say("/immortal")
+    for c in (b, a):
+        go(c, (126, 179), 1)  # a blue square
         c.say("/god " + c.name.decode())
     until(lambda: False, 0.5)
     for c in clients:
@@ -2386,7 +2487,7 @@ def dialogues_elsewhere():
     g.connect(timeout=30)
     g.pump(1.0)
 
-    slot = next(n for n in range(30, 110) if n not in g.items)
+    slot = next(n for n in range(30, 70) if n not in g.items)
     held = g.citem is not None
     if held:  # left over from the tests before: the papers need his hand
         g.swap(slot)
@@ -2895,11 +2996,24 @@ def pulse():
     m.wait_for(lambda: told("Immortal is"), 5)
     if told("Immortal is off"):
         m.say("/immortal")
+    potions = []  # nobody gets mana back in a fight, and the demons never leave him alone
+    for _ in range(3):
+        slot = free_slot(m)
+        m.say("/create mana_potion3")
+        m.pump(0.3)
+        m.swap(slot)
+        if m.wait_for(lambda: slot in m.items, 5):
+            potions.append(slot)
+    check(len(potions) == 3, "he has potions with him")
 
     spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41)]
     far = lambda c: max(abs(c["x"] - m.x), abs(c["y"] - m.y))
     demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
-    casts = gains = 0
+    # What he can finish: Pulse takes about 20 points of life, a small demon or a caster has up to 16, a big one 59. A Pulse
+    # at a demon it can't finish does nothing and costs as much, a few of them and he has no mana left to fight with.
+    small, caster = 703, 705  # sprites of the fire demons, src/demonkind.h
+    weakened = lambda size: [c for c in demons(size) if c["health"] <= (70 if c["sprite"] in (small, caster) else 25)]
+    casts = gains = drunk = returned = 0
     seen = set()
     exp, end, n = m.exp, time.time() + 400, 0  # lightning and luck: most runs need under 2 minutes
     while time.time() < end and gains < 3:
@@ -2907,7 +3021,9 @@ def pulse():
         n += 1
         m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
-            break
+            log("no room at the pentagram at %d, %d" % (x, y))
+            continue
+        m.send_ext(ac.EXT_CL_KINDS, b"\x01")  # he sees which demons are big
         m.say("/pents group 1")  # three small ones at each pentagram he touches in this area
         m.pump(0.3)
         m.use(x, y)
@@ -2918,8 +3034,13 @@ def pulse():
             near = sorted(demons(7), key=far)
             if not near:
                 break
-            weak = [c for c in demons(2) if c["health"] <= 70]
-            if weak and m.mana and m.mana > 16:  # it costs 16
+            if m.mana < 30 and potions:
+                m.use_inv(potions.pop())
+                m.wait_for(lambda: m.mana >= 30, 2)
+                drunk += 1
+            weak = weakened(2)
+            cost = m.totals.get(V_PULSE, 0) / 8
+            if weak and m.mana >= cost + 6:  # and enough for the next Flash
                 before, m.effects[:] = m.mana, []
                 m.self_spell(ac.CL_PULSE)
                 m.wait_for(lambda: 21 in m.effects, 2)
@@ -2928,6 +3049,7 @@ def pulse():
                 seen |= set(m.effects) & {21, 22}
                 if 22 in m.effects and not [c for c in demons(3) if c["cn"] in {w["cn"] for w in weak}]:
                     gains += 1
+                    returned = max(returned, m.mana - before + cost)
                     log("Pulse on %d weak ones: mana %s to %s" % (len(weak), before, m.mana))
                 continue
             if time.time() > flash:  # lightning wears them down slowly
@@ -2938,8 +3060,9 @@ def pulse():
             m.pump(0.2)
     m.say("/pents group 0")
     me = m.find_character("Pulsetest")
-    log("he is level %s after %d pentagrams" % (me and me["level"], n))
+    log("he is level %s after %d pentagrams and %d potions, mana %s" % (me and me["level"], n, drunk, m.mana))
     check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
+    check(returned >= 3, "their life becomes his mana (up to %.0f)" % returned)
     check(m.exp > exp, "and brings their exp (%d)" % (m.exp - exp))
 
     m.text.clear()
@@ -4127,6 +4250,76 @@ def by_day():
     daylight(255)
 
 
+def no_limit():
+    """Without the limit on skills and items (src/nolimit.h, docs/skill-limit.md),
+    which is off unless switched on: the client is told, and magic stones have
+    a strength only and go into an orb all at once."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and (g.x, g.y) == (126, 179), 30)
+    g.pump(1.0)
+    limits = lambda: [struct.unpack_from("<HH", p) for sub, p in g.ext if sub == ac.EXT_SV_LIMITS]
+    check(limits() and limits()[-1] == (100, 20), "the client is told that skills end at 100 and items at +20 (%r)" % limits())
+
+    def pack(what):
+        g.say("/create " + what)
+        g.wait_for(lambda: g.citem is not None, 5)
+        slot = next(n for n in range(30, 70) if n not in g.items)
+        g.swap(slot)
+        g.wait_for(lambda: g.citem is None and slot in g.items, 5)
+        return slot
+
+    def after(act, answer, what):
+        g.text.clear()
+        act()
+        return check(g.wait_for(lambda: any(answer in t for t in g.text), 5), "%s (%r)" % (what, g.text[-4:]))
+
+    if g.citem is not None:
+        g.junk()
+        g.wait_for(lambda: g.citem is None, 5)
+    after(lambda: g.say("/nolimit on"), "Skills go to 120 here in area 1", "a god switches the new limits on in Cameron")  # AS35_NO_SKILL_LIMIT does in all areas
+    check(g.wait_for(lambda: limits()[-1] == (120, 0), 5), "and the client hears of it (%r)" % limits())
+    orb, earth, ice = pack("orb1000"), pack("alc_stone1"), pack("alc_stone3")
+    after(lambda: g.look_inv(ice), "Strength: 500", "an ice stone has 500 strength")
+    check(not any("Complexity" in t for t in g.text), "and nothing else")
+    after(lambda: g.use_inv(orb), "magic stones in your backpack", "the orb used with an empty hand asks")
+    check(earth in g.items and ice in g.items, "and takes nothing yet")
+    after(lambda: g.use_inv(orb), "New Strength", "used again it takes them all")
+    check(g.wait_for(lambda: earth not in g.items and ice not in g.items, 5), "and they are gone")
+    g.swap(orb)
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.junk()
+    g.wait_for(lambda: g.citem is None, 5)
+
+    # an orb of one skill on a ring that is above +1 (docs/skillorbs.md): magic stones pay the difference
+    parry = pack("skillorb")
+    g.say("/create plain_gold_ring")
+    g.wait_for(lambda: g.citem is not None, 5)
+    after(lambda: g.say("/itemmod 0 Attack 2"), "Attack +2", "a ring at +2")  # before the orb is used on it
+    after(lambda: g.use_inv(parry), "takes 2,250 strength", "a stat on a ring at +2 has its price")
+    check(any("3 Hell Stones" in t for t in g.text) and parry in g.items, "in stones of each kind, and the orb stays (%r)" % g.text[-3:])
+    stow = next(n for n in range(30, 70) if n not in g.items)
+    g.swap(stow)
+    g.wait_for(lambda: stow in g.items, 5)
+    hell = [pack("alc_stone4") for _ in range(4)]
+    g.swap(stow)
+    g.wait_for(lambda: g.citem is not None, 5)
+    after(lambda: g.use_inv(parry), "backpack: 3 Hell Stones", "with four in the backpack it would take three")
+    check(any("Attack +2, Parry +2" in t for t in g.text) and all(n in g.items for n in hell), "and is shown first (%r)" % g.text[-3:])
+    g.pump(1.5)
+    g.use_inv(parry)
+    check(g.wait_for(lambda: parry not in g.items and sum(n in g.items for n in hell) == 1, 5), "then the orb and three stones are gone")
+    g.junk()
+    g.wait_for(lambda: g.citem is None, 5)
+    g.swap(next(n for n in hell if n in g.items))
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.junk()
+    after(lambda: g.say("/nolimit off"), "Skills go to 100 here in area 1", "switched back")
+    check(g.wait_for(lambda: limits()[-1] == (100, 20), 5), "which the client hears, too")
+    logout(g)
+
+
 def by_the_clock():
     daylight(0)
 
@@ -4320,7 +4513,7 @@ def login_as(name):
 GROUPS = {
     "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window, market),
     # lose_connection() a few minutes before come_back()
-    "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
+    "together": (grown_up, parties, party_missions, party_pents, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, no_limit, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
     "pentagrams": (grown_up, starter_gear, player_options, demon_kinds, pulse, piercing, dense_pents, death, hell, crash),
 }

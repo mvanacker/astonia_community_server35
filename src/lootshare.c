@@ -121,6 +121,14 @@ int lootshare_whole(const struct item *in) {
     return in->ID == IID_ALCHEMY_INGREDIENT || lootshare_quest(in);
 }
 
+static int source_of(int cn) { return kills[cn].source_serial == ch[cn].serial ? kills[cn].source : LOOTSRC_TEMPLATE; }
+
+// A party finds more demons in dense pents (PARTY_MORE), so there it wins as little by sharing as with the exp: 25% a member.
+static int percent_of(int cn, int members) {
+    if (source_of(cn) == LOOTSRC_TEMPLATE || members < 2) return lootshare_percent(members);
+    return (100 + KILLSHARE_BONUS * (members - 1) + members / 2) / members;
+}
+
 // Does it drop things on the ground instead of leaving a body?
 static int on_ground(int cn, const struct kill *k) {
     return (ch[cn].flags & CF_ITEMDEATH) || ((ch[cn].flags & CF_NOBODY) && k->ground == ch[cn].serial);
@@ -133,8 +141,6 @@ static int leaves(int cn, const struct kill *k) {
     if ((ch[cn].flags & CF_NOBODY) && !on_ground(cn, k)) return 0; // nothing, ever
     return !(ch[cn].flags & CF_ITEMDEATH) || !(in = ch[cn].item[30]) || (it[in].flags & IF_TAKE); // else a pool of blood: there for everybody
 }
-
-static int source_of(int cn) { return kills[cn].source_serial == ch[cn].serial ? kills[cn].source : LOOTSRC_TEMPLATE; }
 
 // A "ritem" that is gear with a stat (the Ring of Light)
 static int rare_rolled(int tmp) {
@@ -157,7 +163,7 @@ static int is_rare(int in, int cn) {
 // What member m wins of the rare things cn may drop: every roll at the
 // template's chance, times his percentage in a party.
 static int rare_wins(int cn, const struct kill *k, int m) {
-    int n, den, in, won = 0, level = ch[cn].level, co = k->cn[m], percent = lootshare_percent(k->cnt), source = source_of(cn);
+    int n, den, in, won = 0, level = ch[cn].level, co = k->cn[m], percent = percent_of(cn, k->cnt), source = source_of(cn);
     struct loot_table t;
 
     if (source == LOOTSRC_NOTHING) return 0;
@@ -235,13 +241,16 @@ static int wants(const struct kill *k, int m, int in) {
 }
 
 // The rolls of a template for member m, one item at most if it lies on the ground.
-static void roll(int m, const struct loot_table *t, int percent, int ground) {
-    int n;
+// level: of who had it
+static void roll(int m, const struct loot_table *t, int percent, int ground, int level) {
+    int n, in;
 
     for (n = 0; n < MAXLOOTRAND; n++) {
         if (ground && extra_cnt[m]) return;
         if (!t->item[n] || lootshare_quest(item_template(t->item[n])) || rare_rolled(t->item[n])) continue;
-        if (RANDOM(10000 * 100) < t->prob[n] * percent) give(m, create_item_nr(t->item[n]));
+        if (RANDOM(10000 * 100) >= t->prob[n] * percent) continue;
+        if ((in = create_item_nr(t->item[n]))) stone_from(in, level);
+        give(m, in);
     }
     if (ground && extra_cnt[m]) return;
     if (t->special_prob && RANDOM(t->special_prob) == 0 && RANDOM(LOOT_GEAR) && RANDOM(100) < percent) give(m, create_special_potion(t->special_str));
@@ -255,7 +264,7 @@ static int make_rare(int cn, const struct kill *k, int m, const struct loot_tabl
     for (; *n < MAXLOOTRAND + 3; (*n)++) {
         if (!(k->won[m] & (1 << *n))) continue;
         if (*n < MAXLOOTRAND) in = create_item_nr(t->item[*n]);
-        else if (1 << *n == WON_GEAR) in = create_special_item(t->special_str, 1, 10000);
+        else if (1 << *n == WON_GEAR) in = create_special_item(t->special_str, 1, 10000, level);
         else if (1 << *n == WON_ANYSLOT) in = demonkind_anyslot(level);
         else in = demonkind_piece(level);
         if (!in) continue;
@@ -295,7 +304,7 @@ int lootshare_die(int cn) {
 
     ground = on_ground(cn, k);
     cnt = k->cnt;
-    percent = lootshare_percent(cnt);
+    percent = percent_of(cn, cnt);
     char_loot_table(ch[cn].tmp, &t);
 
     // the rare things it was made with don't count: everybody had his own roll
@@ -356,7 +365,7 @@ int lootshare_die(int cn) {
         while ((in = make_rare(cn, k, m, &t, &made)))
             if (ground && extra_cnt[m]) free_item(in);
             else give(m, in);
-        roll(m, &t, percent, ground);
+        roll(m, &t, percent, ground, ch[cn].level);
     }
 
     if (ch[cn].gold) {

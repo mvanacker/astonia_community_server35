@@ -55,12 +55,18 @@ void killshare_record(int victim, int attacker, int dam) {
 // exp, loot, quests, turns of missions, and whether somebody hears that he
 // hasn't helped. Without the line of sight somebody could wait safely behind a
 // wall, or six could hunt in six rooms and share.
-int killshare_party_near(int victim, int cn) {
-    int dist = char_dist(victim, cn);
-
+static int near_enough(int dist, int cn, int x, int y) {
     if (dist <= KILLSHARE_RANGE) return 1;
     if (dist > KILLSHARE_PARTY_RANGE) return 0;
-    return los_can_see(cn, ch[cn].x, ch[cn].y, ch[victim].x, ch[victim].y, DISTMAX) != 0;
+    return los_can_see(cn, ch[cn].x, ch[cn].y, x, y, DISTMAX) != 0;
+}
+
+int killshare_party_near(int victim, int cn) {
+    return near_enough(char_dist(victim, cn), cn, ch[victim].x, ch[victim].y);
+}
+
+int killshare_place_near(int x, int y, int cn) {
+    return near_enough(map_dist(ch[cn].x, ch[cn].y, x, y), cn, x, y);
 }
 
 static int still_here(int victim, struct killshare_hit *h) {
@@ -168,7 +174,7 @@ int killshare_helped(int victim, int killer, int cn) {
 
 // val is his own share already
 static void kill_exp(int cn, int val) {
-    give_exp_bonus(cn, player_kill_exp(cn, val));
+    give_exp_bonus(cn, val); // and there more for a hardcore character, on his own part only
 }
 
 // Give the kill exp for victim: shared among the players who did at least

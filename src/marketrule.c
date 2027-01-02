@@ -14,6 +14,7 @@
 #include "essence.h"
 #include "item_id.h"
 #include "marketrule.h"
+#include "nolimit.h"
 #include "save.h"
 #include "skill.h"
 #include "tool.h"
@@ -166,7 +167,10 @@ void market_key(unsigned char *key, const struct item *in) {
         memset(it1.drdata, 0, sizeof(it1.drdata));
         it1.drdata[0] = size, it1.drdata[2] = 1, it1.drdata[3] = minutes;
     }
-    if (it1.flags & IF_WEAR) it1.quality = it1.value = 0;
+    if (it1.flags & IF_WEAR) {
+        it1.quality = it1.value = 0;
+        it1.flags &= ~IF_NEWWORTH; // only says how merchants count
+    }
 
     for (i = 0; i < sizeof(it1); i++) {
         a = (a ^ p[i]) * 0x100000001b3ull;
@@ -278,7 +282,7 @@ int market_lines(struct market_line *l, const struct item *in) {
         }
         // worn gear gives less, silver and gold give more: as look_item() tells it
         e = v;
-        if (in->complexity > 0 && s != V_LIGHT && s != V_SPEED && s != V_DEMON && s != V_COLD && s != V_OFFENSE && s != V_DEFENSE) e = (int)round(v * ((double)in->quality / in->complexity));
+        if (in->complexity > 0 && s != V_LIGHT && s != V_SPEED && s != V_DEMON && s != V_COLD && s != V_OFFENSE && s != V_DEFENSE) e = (int)round(v * ((double)in->quality / item_full(in)));
         if (e != v) line(l, &cnt, 1, "%s %+d (base %+d)", skill[s].name, e, v);
         else line(l, &cnt, 1, "%s %+d", skill[s].name, v);
     }
@@ -308,7 +312,13 @@ int market_lines(struct market_line *l, const struct item *in) {
         line(l, &cnt, 3, "%d%% of its time is used up", all ? 100 * used / all : 0);
     }
     if (in->driver == IDR_TORCH && in->drdata[2]) line(l, &cnt, 3, "%d%% burnt", 100 * in->drdata[1] / in->drdata[2]);
-    if (in->complexity) {
+    if (in->complexity && nolimit_on) { // as look_item() has it, but for an orb that was good before: it has less complexity
+        if (in->driver != IDR_ENCHANTITEM && in->ID != IID_ALCHEMY_INGREDIENT) line(l, &cnt, 3, "Condition %.0f%%", min(120.0, 100.0 * in->quality / item_full(in)));
+        else {
+            line(l, &cnt, 1, "Strength %s", commas(a, sizeof(a), in->quality));
+            if (in->complexity != in->quality) line(l, &cnt, 3, "From before, complexity %s", commas(b, sizeof(b), in->complexity));
+        }
+    } else if (in->complexity) {
         if (in->driver == IDR_ENCHANTITEM && in->quality == in->complexity) line(l, &cnt, 1, "Strength %s", commas(a, sizeof(a), in->quality));
         else line(l, &cnt, 3, "Magic strength %s of %s", commas(a, sizeof(a), in->quality), commas(b, sizeof(b), in->complexity));
     }

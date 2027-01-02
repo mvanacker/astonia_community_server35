@@ -12,9 +12,12 @@
 #include "drvlib.h"
 #include "item_id.h"
 #include "marketrule.h"
+#include "nolimit.h"
 #include "skill.h"
 
 struct skill skill[V_MAX] = {[V_HP] = {"Hitpoints"}, [V_WIS] = {"Wisdom"}, [V_ARMOR] = {"Armor"}, [V_ATTACK] = {"Attack"}, [V_PARRY] = {"Parry"}};
+
+int item_full(const struct item *in) { return nolimit_on ? 1000 : in->complexity; } // economy_test.c has the real one
 
 static int failures = 0, checks = 0;
 
@@ -196,6 +199,47 @@ static void looks(void) {
     expect("potions", market_category(&a), MARKET_POTIONS);
 }
 
+// the switch of docs/skill-limit.md: stones and orbs have a strength only, gear a condition
+static void strength(void) {
+    struct item old = thing("Earth Stone", 0), new, a, b;
+
+    old.ID = IID_ALCHEMY_INGREDIENT, old.drdata[0] = 0x17, old.quality = 23, old.complexity = 31;
+    new = old;
+    new.quality = new.complexity = 100, new.flags |= IF_NEWWORTH;
+    expect("an old stone isn't like a new one", same(&old, &new), 0);
+    a = old;
+    strength_convert(&a);
+    expect("without the switch it stays", same(&old, &a), 1);
+
+    nolimit_on = 1;
+    a = old;
+    strength_convert(&a);
+    expect("converted it is", same(&a, &new), 1);
+    b = a;
+    strength_convert(&b);
+    expect("twice changes nothing", memcmp(&a, &b, sizeof(a)), 0);
+    expect("a stone shows its strength", has_line(&a, 1, "Strength 100"), 1);
+    b.quality = b.complexity = 101;
+    expect("a stronger one isn't like it", same(&a, &b), 0);
+
+    a = thing("Orb", IDR_ENCHANTITEM);
+    a.quality = 800, a.complexity = 1200;
+    strength_convert(&a);
+    expect("an orb shows its strength", has_line(&a, 1, "Strength 1,200"), 1);
+    a.complexity = 900;
+    expect("and what is different in an old one", has_line(&a, 3, "From before, complexity 900"), 1);
+
+    a = thing("Ring", 0);
+    a.flags |= IF_WEAR | IF_WNLRING;
+    a.mod_index[0] = V_WIS, a.mod_value[0] = 10, a.quality = 900, a.complexity = 4000;
+    expect("gear shows its condition", has_line(&a, 3, "Condition 90%"), 1);
+    expect("and what it gives", has_line(&a, 1, "Wisdom +9 (base +10)"), 1);
+    b = a;
+    b.flags |= IF_NEWWORTH;
+    expect("how merchants count is no other piece", same(&a, &b), 1);
+    nolimit_on = 0;
+}
+
 static void prices(void) {
     struct market_offer o[4] = {{1, 10, 100, 1}, {2, 11, 250, 50}, {3, 12, 250, 50}, {4, 13, 400, 1000}};
     struct market_sale s[4] = {{1, 200, 100}, {2, 210, 100}, {3, 900, 1}, {4, 5, 1}};
@@ -240,6 +284,7 @@ static void prices(void) {
 int main(void) {
     alike();
     accepts();
+    strength();
     looks();
     prices();
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);

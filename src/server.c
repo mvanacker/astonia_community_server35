@@ -53,6 +53,7 @@
 #include "econ.h"
 #include "exchange.h"
 #include "hardcore.h"
+#include "nolimit.h"
 
 unsigned long long rdtsc(void);
 
@@ -229,9 +230,11 @@ int main(int argc, char *args[]) {
     if (!serverID) serverID = 1;
     new_dungeons = config_data.new_dungeons != 0;
     pents_dense = config_data.dense_pents != 0;
+    party_pents = config_data.party_pents != 0;
     lord_attacks = config_data.lord_attacks != 0;
     hell_open = config_data.hell_pents != 0;
     hardcore_on = config_data.hardcore != 0;
+    nolimit_on = config_data.no_skill_limit != 0;
 
     // set character number limit depending on area
     switch (areaID) {
@@ -245,7 +248,7 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // aston
     case 4:
-        maxchars = 2048; // 652 pentagrams call 2.95 demons each (demonkind.c), and 32 from the map
+        maxchars = TOTAL_MAXCHARS; // 652 pentagrams call 2.95 demons each (demonkind.c), and 32 from the map. Parties: MORE_IDLE
         break; // epents
     case 5:
         maxchars = 768;
@@ -254,13 +257,13 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // earth UG
     case 7:
-        maxchars = 1760; // 535 pentagrams
+        maxchars = 2016; // 535 pentagrams
         break; // fire pents
     case 8:
         maxchars = 384;
         break; // fire UG
     case 9:
-        maxchars = 1600; // 486 pentagrams
+        maxchars = 1856; // 486 pentagrams
         break; // ice pents
     case 10:
         maxchars = 512;
@@ -309,7 +312,7 @@ int main(int argc, char *args[]) {
         maxchars = 384;
         break; // below aston 2
     case 27:
-        maxchars = 768; // 202 pentagrams and 8 bosses
+        maxchars = 1024; // 202 pentagrams and 8 bosses
         break; // hell pents
     case 28:
         maxchars = 384;
@@ -345,6 +348,11 @@ int main(int argc, char *args[]) {
     // set item and effect limit
     if (!maxitem) maxitem = max(maxchars * 12 + 10240, 20480);
     if (!maxeffect) maxeffect = max(maxchars * 2, 1024);
+
+    if (maxchars > TOTAL_MAXCHARS) { // tables here and in the client end there
+        fprintf(stderr, "area %d: %d characters, %d is the most\n", areaID, maxchars, TOTAL_MAXCHARS);
+        exit(1);
+    }
 
     printf("serverID=%d, areaID=%d, areaM=%d, maxchars=%d, maxitem=%d, maxeffect=%d\n\n", serverID, areaID, areaM, maxchars, maxitem, maxeffect);
 

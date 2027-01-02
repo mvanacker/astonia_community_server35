@@ -19,7 +19,9 @@ Code: `src/marketrule.c` (rules and arithmetic, no world state), `src/market.c` 
 
 Silver, gold, Demon Essence and the keys of the warped world are stacks. One unit of a stack is the thing that is sold, so offers of 40 and 4,000 silver are in one line, and a pile from a chest is the same as what a miner digs. **A new kind of stack needs a line in `kinds[]` in `marketrule.c`**, or a stack of it is sold as one piece.
 
-**Gear (whatever can be worn) is sold piece by piece**, each in a line of its own with all its bonuses, requirements and its strength. Its key, used to find what the same piece was sold for, leaves out how worn it is.
+**Gear (whatever can be worn) is sold piece by piece**, each in a line of its own with all its bonuses, requirements and its condition. Its key, used to find what the same piece was sold for, leaves out how worn it is.
+
+**Stones and orbs of different strength are not alike**, so stones of demons of different levels are in lines of their own. With the switch of docs/skill-limit.md old ones are converted here as everywhere (`strength_convert()`): what is offered has been converted when its owner was loaded, what was offered before the switch when an area server starts, and what waits to be picked up when it is taken. So no old stone stays in the market.
 
 Not accepted (`market_accepts()`): bound to a character or an account, lent by a clan's armory, needed for a quest or the labyrinth, given by Ishtar, money, burning torches, and what can't be dropped, stored or thrown away.
 

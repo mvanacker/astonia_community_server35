@@ -130,7 +130,11 @@ void free_item(int in) {
 const struct item *item_template(int tmp) { return template + tmp; }
 void char_loot_table(int tmp, struct loot_table *t) { *t = table; }
 int create_item(char *name) { return create_item_nr(strncmp(name, "alc_stone", 9) ? T_BODY : T_STONE); }
-int create_special_item(int strength, int potionprob, int maxchance) { return create_item_nr(T_GEAR); }
+int item_full(const struct item *in) { return in->complexity; }
+void stone_from(int in, int level) {
+    (void)in, (void)level;
+}
+int create_special_item(int strength, int potionprob, int maxchance, int level) { return create_item_nr(T_GEAR); }
 int create_special_potion(int strength) { return create_item_nr(T_SPECIAL); }
 int demonkind_score(int cn, int score, int killer) { return score; }
 int demonkind_anyslot(int level) { return create_item_nr(T_ANY); }
@@ -783,10 +787,10 @@ static void groups(void) {
             armor[m] += finds(m, T_ARMOR);
         }
     }
-    for (m = 1; m <= 3; m++) { // the killer like the others, give or take one
-        near_to("magic items as from the template", gear[m], kills * 0.82 / 5 / LOOT_GEAR * (DENSE_ANYSLOT - 1) / DENSE_ANYSLOT, 1.3);
-        near_to("of any slot", any[m], kills * 0.82 / 5 / LOOT_GEAR / DENSE_ANYSLOT, 1.3);
-        near_to("demon armor", armor[m], kills * 0.82 / DENSE_GEAR, 1.3);
+    for (m = 1; m <= 3; m++) { // the killer like the others, give or take one; 50% for three as with the exp, not 82
+        near_to("magic items as from the template", gear[m], kills * 0.50 / 5 / LOOT_GEAR * (DENSE_ANYSLOT - 1) / DENSE_ANYSLOT, 1.3);
+        near_to("of any slot", any[m], kills * 0.50 / 5 / LOOT_GEAR / DENSE_ANYSLOT, 1.3);
+        near_to("demon armor", armor[m], kills * 0.50 / DENSE_GEAR, 1.3);
     }
 
     // the next monster with this number is an ordinary one

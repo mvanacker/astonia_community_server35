@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "mission.h"
+#include "nolimit.h"
 
 const int mission_length[MISSION_LENGTH_CNT] = MISSION_LENGTHS;
 const int mission_silver[MISSION_DEPTHS] = MISSION_SILVER;
@@ -151,7 +152,7 @@ static int exp_by_rank(int demon, int have) {
     if (rank > fits) rank = fits < 0 ? 0 : fits;
     n = rank + 500;
 
-    return MISSION_EXP_WORTH * (n * n * n * n) / (16 * 100000000LL);
+    return (nolimit_on ? MISSION_EXP_WORTH_NOLIMIT : MISSION_EXP_WORTH) * (n * n * n * n) / (16 * 100000000LL);
 }
 
 static int exp_or(int least, int demon, int have) {
