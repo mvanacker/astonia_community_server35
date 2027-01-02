@@ -35,18 +35,15 @@ struct stash *st = stash_get(cn);      // NULL: not here, but asked for now
 if (!st && stash_coming(cn)) return;   // ask again in the next tick
 ```
 
-`stash_when(cn, fn, data, len)` calls back instead, for commands. `stash_peek()` doesn't ask for it, for greetings and staff commands. After a change call `stash_changed(st, tab, cn)`, or it isn't saved; `tab` -1 is for gold, tokens and the like. For gold use `stash_gold()` and `stash_pay()`, which do that and the telemetry.
+`stash_when(cn, fn, data, len)` calls back instead, for commands. `stash_peek()` doesn't ask for it, for greetings and staff commands. After a change call `stash_changed(st, tab, cn)`, or it isn't saved; `tab` -1 is for gold and the like. For gold use `stash_gold()` and `stash_pay()`, which do that and the telemetry.
 
 Never keep the pointer: after the tick the stash may be gone.
-
-`stash_give_tokens(sID, n, deal)` is for tokens an NPC held. They are written in the save that ends the deal, together with the items: into the stash if it is here, else into the column `owed`, and whoever takes the stash next finds them. Before, payment tokens of a trade were lost if the one who should get them had left.
 
 ## Tables
 
 | Table | |
 |---|---|
-| `depot` | one row per account: `area mirror` (who has it), `version`, `gold` and `tokens`, `graves` (things the grave keeper brought that nobody was told about), `bought` (tabs), `owed` (tokens on the way). `data` is 3.5's blob, NULL once it is moved |
-| `held_tokens` | payment tokens the trader holds, until the trade is over (docs/saves.md) |
+| `depot` | one row per account: `area mirror` (who has it), `version`, `gold`, `graves` (things the grave keeper brought that nobody was told about), `bought` (tabs). `data` is 3.5's blob, NULL once it is moved |
 | `stash_tab` | one row per tab that was ever used: `name color items`, and the `save_version` of its items |
 | `depot_old` | a copy of every blob that was moved, with the time. Nothing reads it. It can be dropped when nobody misses anything |
 
@@ -56,7 +53,7 @@ Each area server adds missing columns and tables at its start.
 
 ## Version and migration
 
-`STASH_VERSION` is 2. Version 1 is 3.5's blob with 120 places. The first time an account uses its stash, everything is moved in the transaction that takes it: places 0 to 59 are the first tab, 60 to 119 the second, each in its place, with gold and tokens. Then the copy goes to `depot_old` and `data` becomes NULL. A blob that can't be read stays as it is and the stash stays closed (the log says so).
+`STASH_VERSION` is 2. Version 1 is 3.5's blob with 120 places. The first time an account uses its stash, everything is moved in the transaction that takes it: places 0 to 59 are the first tab, 60 to 119 the second, each in its place, with the gold. 3.5's payment tokens are left behind: only the trader used them, and the market took his place. Then the copy goes to `depot_old` and `data` becomes NULL. A blob that can't be read stays as it is and the stash stays closed (the log says so).
 
 If an older server was started in between and wrote a new blob, it is moved as well, into empty places. An older server does not see what is in `stash_tab`, so go back only with the backup.
 

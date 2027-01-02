@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <string.h>
+#include <limits.h>
 #include <math.h>
 
 #include "server.h"
@@ -27,6 +28,7 @@
 #include "drdata.h"
 #include "drvlib.h"
 #include "item_id.h"
+#include "keyname.h"
 #include "effect.h"
 #include "timer.h"
 #include "date.h"
@@ -530,7 +532,7 @@ int check_levelup(int cn) {
 // low level routine to give exp to a character
 // MUST USE
 static void add_exp(int cn, int val) {
-    if (ch[cn].exp < 200 * 200 * 200 * 200) ch[cn].exp += val;
+    if (ch[cn].exp < 200 * 200 * 200 * 200) ch[cn].exp = min((long long)ch[cn].exp + val, INT_MAX); // a level is counted in ints
 
     check_levelup(cn);
 }
@@ -961,13 +963,7 @@ int set_army_rank(int cn, int rank) {
     return 1;
 }
 
-// rank as the rules count it, at most ARMY_RANK_RULES
 int get_army_rank_int(int cn) {
-    return min(ARMY_RANK_RULES, get_army_rank_full(cn));
-}
-
-// rank with the titles above Warlord
-int get_army_rank_full(int cn) {
     struct rank_ppd *ppd;
 
     if (!(ppd = set_data(cn, DRD_RANK_PPD, sizeof(struct rank_ppd)))) return 0; // OOPS
@@ -976,7 +972,7 @@ int get_army_rank_full(int cn) {
 }
 
 char *get_army_rank_string(int cn) {
-    return (char *)army_rank_name(get_army_rank_full(cn));
+    return (char *)army_rank_name(get_army_rank_int(cn));
 }
 
 int bigdir(int dir) {
@@ -1607,7 +1603,7 @@ void army_promotion(int cn, int co) {
     if (!(ppd = set_data(co, DRD_MILITARY_PPD, sizeof(struct military_ppd)))) return;
 
     rank = army_rank_for(ppd->military_pts);
-    if (rank <= get_army_rank_full(co)) return;
+    if (rank <= get_army_rank_int(co)) return;
 
     set_army_rank(co, rank);
     if (cn) say(cn, "You've been promoted to %s. Congratulations, %s!", get_army_rank_string(co), ch[co].name);
@@ -2037,20 +2033,6 @@ void stone_from(int in, int level) {
     it[in].flags |= IF_NEWWORTH;
 }
 
-// A stone or an orb from before the switch. Doing it twice changes nothing.
-static void strength_convert(int in) {
-    int best = max(it[in].quality, it[in].complexity);
-
-    if (!nolimit_on) return;
-    if (it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0)) {
-        it[in].quality = it[in].complexity = max(best, stone_strength(it[in].drdata[0], 0));
-        it[in].flags |= IF_NEWWORTH;
-    } else if (it[in].driver == IDR_ENCHANTITEM && it[in].quality < best) {
-        it[in].quality = best;
-        set_worth(it + in);
-    }
-}
-
 int calculate_complexity(int in) {
     int cost;
 
@@ -2069,11 +2051,12 @@ void update_fix_item(int in, int cn) {
     earrings_convert(it + in);
     starter_convert(it + in);
     weaponrule_handless(it + in);
-    strength_convert(in);
+    strength_convert(it + in);
 
     // two kinds of key parts had the ID of another quest's item
     if (it[in].ID == IID_CALIGARHOMDENRING && it[in].driver == IDR_CALIGAR) it[in].ID = IID_CALIGARPALACEKEYPART;
     if (it[in].ID == IID_ARKHATA_DICTIONARY && it[in].driver == IDR_ARKHATA) it[in].ID = IID_ARKHATA_AKEY1;
+    keyname_convert(it + in); // after their IDs are right
 
     if (it[in].ID != IID_CLANJEWEL) return;
     if (it[in].driver == IDR_CLANJEWEL) return;

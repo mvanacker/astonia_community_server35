@@ -35,6 +35,7 @@
 #include "path.h"
 #include "sector.h"
 #include "timer.h"
+#include "quiet.h"
 
 extern int maxchars, maxitem, maxeffect;
 extern int dlight;
@@ -654,25 +655,8 @@ static void touch(int in, int cn) {
     more_touch(in, 7, cn, NULL);
 }
 
-// How many groups a touch brings in the end, when they fall one wave after the other.
-static int waves(int in, int cn, int members) {
-    int total = 1, n;
-
-    touch(in, cn);
-    check(base_here(in), "the usual group comes");
-    for (n = 0; n < 40; n++) {
-        total += more_groups(in);
-        if (1 + more_groups(in) > max(1, members * MORE_AT_ONCE / 100)) check(0, "too many groups at once");
-        all_gone();
-        for (int m = 0; m < members; m++) fought[hero[m]] = ticker;
-        ticker += TICKS * 5;
-        more_timer(in, 7);
-    }
-    return total;
-}
-
 static void more_demons(void) {
-    int in, n, m, size, stranger, counts, want, cnt;
+    int in, n, m, size, stranger, counts, want, cnt, near;
     long long total, sum;
     static const int more[] = PARTY_MORE;
 
@@ -682,8 +666,19 @@ static void more_demons(void) {
         in = pentagram(100, 100, 7);
         fighters(size);
         want = size < 2 ? 0 : more[size - 2];
-        for (n = 0, total = 0; n < 40; n++) total += waves(in, hero[0], size) - 1;
+        for (n = 0, total = 0; n < 40; n++) {
+            touch(in, hero[0]);
+            check(base_here(in), "the usual group comes");
+            total += more_groups(in); // all in the same tick
+            for (m = getfirst_char(), near = 1; m; m = getnext_char(m))
+                if (!(ch[m].flags & CF_PLAYER) && (abs(ch[m].x - 100) > SPAWN_RADIUS || abs(ch[m].y - 100) > SPAWN_RADIUS)) near = 0;
+            check(near, "close together");
+            cnt = heads();
+            more_timer(in);
+            check(heads() == cnt, "nobody comes later");
+        }
         sum = total * 100 / 40;
+        check(!size || want <= MORE_GROUPS * 100, "room for all groups");
         check(between(sum, want - 30, want + 30), "a touch brings the groups of the table");
         if (!between(sum, want - 30, want + 30)) printf("%d members: %lld, not %d\n", size, sum, want);
     }
@@ -709,8 +704,8 @@ static void more_demons(void) {
     touch(in, hero[0]);
     check(more_groups(in) == 0 && base_here(in), "nobody more for two who watch");
     fought[hero[1]] = ticker;
-    more_timer(in, 7);
-    check(more_groups(in) >= 1, "but when one of them fights");
+    touch(in, hero[0]);
+    check(more_groups(in) >= 1, "but for two of three who fight");
     ch[hero[1]].level = 60;
     ch[hero[2]].level = 60;
     fought[hero[2]] = ticker;
@@ -726,38 +721,29 @@ static void more_demons(void) {
     where = "strangers";
     stranger = spawn("Stranger", 100, 94, CF_PLAYER);
     touch(in, hero[0]);
-    check(more_groups(in) == 0 && base_here(in), "none come with a stranger beside them");
-    remove_char(stranger);
-    drop_char(stranger, 100, 80, 0);
-    more_timer(in, 7);
-    check(more_groups(in) >= 1, "they do once he has gone");
-    n = more_groups(in);
-    remove_char(stranger);
-    drop_char(stranger, 100, 94, 0);
-    fought[hero[0]] = fought[hero[1]] = ticker;
-    more_timer(in, 7);
-    check(more_groups(in) == n, "those who are there stay when he comes back");
+    check(more_groups(in) >= 1, "one beside them changes nothing");
+    remove_destroy_char(stranger);
 
     where = "a party that leaves";
-    remove_destroy_char(stranger);
+    fought[hero[0]] = fought[hero[1]] = ticker;
     touch(in, hero[0]);
     n = more_groups(in);
     remove_destroy_char(hero[1]);
     for (m = 0; m < 20; m++) {
         ticker += TICKS * 5;
-        more_timer(in, 7);
+        more_timer(in);
     }
     check(n && more_groups(in) == n, "they stay while one is there");
     remove_char(hero[0]);
     drop_char(hero[0], 100, 150, 0);
     for (m = 0; m < 5; m++) {
         ticker += TICKS * 5;
-        more_timer(in, 7);
+        more_timer(in);
     }
     check(more_groups(in) == n, "and a while longer");
     for (m = 0; m < 5; m++) {
         ticker += TICKS * 5;
-        more_timer(in, 7);
+        more_timer(in);
     }
     check(more_groups(in) == 0 && base_here(in), "then only the usual group is left");
 
@@ -775,7 +761,7 @@ static void more_demons(void) {
     more_touch(in, 7, hero[0], NULL);
     check(base_here(in) && more_groups(in) == 0, "the usual groups go first");
     used_chars -= cnt;
-    more_timer(in, 7);
+    touch(in, hero[0]);
     check(more_groups(in) >= 1, "the others come when there is room");
 
     where = "the switches";
@@ -789,6 +775,48 @@ static void more_demons(void) {
     check(pent_switch(in, 7) && more_groups(in) == 0 && heads() == 1, "/pents old: one demon");
     pents_dense = 1;
     memset(party_of, 0, sizeof(party_of));
+}
+
+// ----- a quiet place for tests, quiet.h -----
+
+static void quiet_place(void) {
+    int in, god, player, co, x, y;
+
+    begin("a quiet place");
+    in = pentagram(100, 100, 7);
+    god = spawn("god", 104, 100, CF_PLAYER | CF_GOD | CF_INVISIBLE);
+    player = spawn("player", 120, 120, CF_PLAYER | CF_INVISIBLE);
+    pent_call(in, 7, NULL, DENSE_RESERVE);
+    co = pent_demon(in, 0);
+    ch[co].flags |= CF_RESPAWN; // as one the map places
+
+    check(!quiet_command(god, " on") && heads() && !quiet_on, "not on a server with players, not even for a god");
+    quiet_allowed = 1;
+    check(!quiet_command(player, " on") && heads() && !quiet_on, "on a test server only for gods");
+    check(quiet_command(god, " on") && !heads() && ch[god].flags && ch[player].flags, "all monsters leave, the players stay");
+    pent_call(in, 7, NULL, DENSE_RESERVE);
+    tick(TICKS * 5);
+    check(!heads(), "nobody comes back or is called");
+    demonkind_choose(1, 0);
+    pent_call(in, 7, demonkind_chosen(), DENSE_RESERVE);
+    check(heads() == 3, "but for the group a god chose");
+    demonkind_choose(0, 0);
+
+    co = pent_demon(in, 0);
+    quiet_command(god, " hold");
+    x = ch[co].x;
+    y = ch[co].y;
+    ch[god].flags &= ~CF_INVISIBLE;
+    tick(TICKS * 5);
+    check(ch[co].x == x && ch[co].y == y && ch[god].hp == ch[god].value[0][V_HP] * POWERSCALE, "they stand still on hold");
+    ch[god].flags |= CF_INVISIBLE;
+
+    quiet_command(god, " on 110 110 1");
+    check(!heads(), "said again it sends those away too");
+    quiet_command(god, " off");
+    tick(TICKS * 2);
+    check(heads() == 1, "off: whom the map places is back");
+    quiet_allowed = 0;
 }
 
 int main(void) {
@@ -810,6 +838,7 @@ int main(void) {
     hell();
     find_the_way();
     more_demons();
+    quiet_place();
 
     printf("dense pents: %d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

@@ -13,6 +13,7 @@
 #include "recovery.h"
 #include "gearsmith.h"
 #include "armory.h"
+#include "market.h"
 #include "talk.h"
 #include "log.h"
 #include "tool.h"
@@ -42,6 +43,7 @@
 #include "clanlog.h"
 #include "tell.h"
 #include "respawn.h"
+#include "quiet.h"
 #include "swear.h"
 #include "misc_ppd.h"
 #include "libload.h"
@@ -975,6 +977,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/lastseen <player> - last time player logged into the game");
     log_char(cn, LOG_SYSTEM, 0, "/leave <nr> - leaves chat channel <nr>");
     log_char(cn, LOG_SYSTEM, 0, "/logout - logout when on blue square");
+    log_char(cn, LOG_SYSTEM, 0, "/market - what waits for you at the market");
     log_char(cn, LOG_SYSTEM, 0, "/maxlag <seconds> - set delay for lag control");
     log_char(cn, LOG_SYSTEM, 0, "/murmur <text> - like say, but only within close range");
     log_char(cn, LOG_SYSTEM, 0, "/notells - do not receive any tells (toggle)");
@@ -1324,14 +1327,7 @@ void cmd_renclub(int cn, char *ptr) {
 static void show_account(int cn, struct stash *st, const unsigned char *data, int len) {
     if (st) {
         log_char(cn, LOG_SYSTEM, 0, "Your bank account contains %d gold.", st->gold / 100);
-        log_char(cn, LOG_SYSTEM, 0, "You own %d payment tokens.", st->tokens);
     } else log_char(cn, LOG_SYSTEM, 0, "Your bank account can't be reached right now. Please try again in a moment.");
-}
-
-static void set_tokens(int cn, struct stash *st, const unsigned char *data, int len) {
-    if (!st) return;
-    memcpy(&st->tokens, data, sizeof(st->tokens));
-    stash_changed(st, -1, cn);
 }
 
 int command(int cn, char *ptr) // 1=ok, 0=repeat
@@ -2359,6 +2355,9 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         return 1;
     }
 
+    // for tests, quiet.h
+    if ((len = cmdcmp(ptr, "quiet", 5)) && quiet_command(cn, ptr + len)) return 1;
+
     // the switch for the demon lords' marked attacks, for this area until the server restarts
     if ((len = cmdcmp(ptr, "lords", 5)) && (ch[cn].flags & CF_GOD)) {
         ptr += len;
@@ -2377,6 +2376,19 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
     if ((len = cmdcmp(ptr, "armory", 4))) {
         armory_command(cn, ptr + len);
+        return 1;
+    }
+
+    if ((len = cmdcmp(ptr, "marketoffers", 7)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
+        market_staff(cn, ptr + len, 0);
+        return 1;
+    }
+    if ((len = cmdcmp(ptr, "marketremove", 12)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
+        market_staff(cn, ptr + len, 1);
+        return 1;
+    }
+    if ((len = cmdcmp(ptr, "market", 4))) {
+        market_command(cn);
         return 1;
     }
 
@@ -2748,13 +2760,6 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
             }
         }
 
-        return 1;
-    }
-
-    if ((len = cmdcmp(ptr, "settoken", 8)) && (ch[cn].flags & (CF_GOD))) {
-        int cnt = atoi(ptr + len);
-
-        stash_when(cn, set_tokens, &cnt, sizeof(cnt));
         return 1;
     }
 

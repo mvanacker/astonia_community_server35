@@ -12,7 +12,7 @@ arg="000100000A"        # developer 1, ID 1
 ;
 
 amazon_cell_key:
-name="Amazon Key 1"
+name="Amazon Den Cell Key"
 description="Key 1 from the Amazon den in Caligar."
 value=25
 sprite=50004
@@ -36,7 +36,7 @@ driver=2
 arg="000200000A"        # developer 1, ID 2
 ;
 amazon_queen_den_key:
-name="Amazon Key 2"
+name="Amazon Queen's Den Key"
 description="Key 2 from the Amazon den in Caligar."
 value=25
 flag=IF_TAKE

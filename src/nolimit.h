@@ -74,6 +74,7 @@ int drop_plus(int level, int stats); // + of gear with so many stats, found with
 int lord_essences(void);
 int orb_value(int strength, int new_worth);
 int gear_value(int strength, int new_worth);
+void strength_convert(struct item *in); // a stone or an orb from before the switch. Doing it twice changes nothing
 void set_worth(struct item *in); // the value of an orb or gear, after its strength has changed
 
 int skill_difference(int a, int b); // a - b, for skilldiff2percent()

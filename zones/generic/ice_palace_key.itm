@@ -1,7 +1,7 @@
 #------------- key --------------
 
 palace_key_full:
-name="Palace Key"
+name="Ice Palace Key"
 description="The key to the ice palace."
 value=25
 sprite=51014
@@ -12,7 +12,7 @@ driver=59
 ;
 
 palace_key_part1:
-name="Key Part"
+name="Ice Palace Key Part"
 description="A part of a key."
 value=25
 sprite=51015
@@ -24,7 +24,7 @@ driver=59
 ;
 
 palace_key_part2:
-name="Key Part"
+name="Ice Palace Key Part"
 description="A part of a key."
 value=25
 sprite=51016
@@ -36,7 +36,7 @@ driver=59
 ;
 
 palace_key_part3:
-name="Key Part"
+name="Ice Palace Key Part"
 description="A part of a key."
 value=25
 sprite=51017
@@ -48,7 +48,7 @@ driver=59
 ;
 
 palace_key_part4:
-name="Key Part"
+name="Ice Palace Key Part"
 description="A part of a key."
 value=25
 sprite=51018
@@ -60,7 +60,7 @@ driver=59
 ;
 
 palace_key_part5:
-name="Key Part"
+name="Ice Palace Key Part"
 description="A part of a key."
 value=25
 sprite=51019
@@ -72,7 +72,7 @@ driver=59
 ;
 
 palace_key_part6:
-name="Key Part"
+name="Ice Palace Key Part"
 description="A part of a key."
 value=25
 sprite=51020

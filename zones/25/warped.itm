@@ -82,7 +82,7 @@ driver=114
 ;
 
 warped_door_key:
-name="Green Key"
+name="Warped World Key"
 description="A green key, from Rodney's Warped World."
 sprite=59738
 flag=IF_TAKE

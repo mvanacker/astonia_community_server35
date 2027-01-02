@@ -13,16 +13,12 @@ void batch_clan(int cnr);
 void batch_club(int cnr);
 int batch_things(int keep, int cID, const int *item, int cnt, int stored);
 void batch_bury(int keep, int refused); // refused: only if this batch is refused
-void batch_bury_held(int keep); // the same with tokens: back to their owner
-void batch_tokens(int sID, int tokens); // payment tokens for an account, whose stash may be anywhere
-// An NPC holds tokens of account sID. The row goes with batch_held_done(), and back to him when a save is refused or the server starts
-void batch_held(int keep, int sID, int tokens);
-void batch_held_done(int keep);
 void batch_node(int node, int save); // what this save is called, see exchange.c,
 void batch_needs(int node, int save); // and one it builds on: refused with it
 int batch_empty(void);
 void batch_query(const char *query); // one more for the same transaction
 void batch_gift(const char *gift);
+void batch_market(const char *step);
 int batch_end(void);
 int database_waits(void); // queries that the database thread hasn't begun
 void tel_saves(int oldest); // the minute's telemetry line. oldest: seconds the most patient player waited
@@ -54,8 +50,8 @@ void db_check_password(char *name, char *password, unsigned int ip); // database
 int db_party(char *opt1, char *opt2); // queue party work for the database thread (party.c)
 int db_armory(char *opt1, char *opt2); // for armory.c
 int db_craft(char *account); // for craftstore.c
+int db_market(char *opt1, char *opt2); // for market.c
 int db_stash(char *opt1, char *opt2); // for stash.c
-void db_stash_owed(int sID, int tokens);
 int dlog(int cn, int in, char *format, ...) __attribute__((format(printf, 3, 4)));
 unsigned long long get_mail(int to, int from, char *buf, unsigned long long start);
 int send_mail(int to, int from, char *text);

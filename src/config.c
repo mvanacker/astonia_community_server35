@@ -89,6 +89,10 @@ void config_set_name(char *name, char *value) {
         config_data.no_skill_limit = atoi(value);
         return;
     }
+    if (!strcmp(name, "test_server")) {
+        config_data.test_server = atoi(value);
+        return;
+    }
     if (!strcmp(name, "hardcore")) {
         config_data.hardcore = atoi(value);
         return;
@@ -192,5 +196,6 @@ void config_getenv(void) {
     if ((tmp = getenv("AS35_CLASS_PICKS"))) config_data.class_picks = atoi(tmp);
     if ((tmp = getenv("AS35_CRAFTS"))) config_data.crafts = atoi(tmp);
     if ((tmp = getenv("AS35_NO_SKILL_LIMIT"))) config_data.no_skill_limit = atoi(tmp);
+    if ((tmp = getenv("AS35_TEST_SERVER"))) config_data.test_server = atoi(tmp);
     if ((tmp = getenv("AS35_HARDCORE"))) config_data.hardcore = atoi(tmp);
 }

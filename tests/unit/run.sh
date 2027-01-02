@@ -130,6 +130,12 @@ if ! "$out/craftrule_test"; then
     exit 1
 fi
 echo "PASS crafts and potions"
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/marketrule_test" tests/unit/marketrule_test.c src/marketrule.c src/nolimit.c -lm
+if ! "$out/marketrule_test"; then
+    echo "FAIL market rules"
+    exit 1
+fi
+echo "PASS market rules"
 
 GEAR="src/gearrule.c src/special_item.c src/bondrule.c src/nolimit.c"
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/gearrule_test" tests/unit/gearrule_test.c $GEAR
@@ -496,6 +502,23 @@ if command -v python3 > /dev/null; then
     echo "PASS item IDs"
 elif [ -n "${CI:-}" ]; then
     echo "FAIL item IDs: python3 is missing"
+    exit 1
+fi
+
+# the keys' names: the same in the zone files and for keys from old saves
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/keyname_test" tests/unit/keyname_test.c
+if ! "$out/keyname_test"; then
+    echo "FAIL names of keys from old saves"
+    exit 1
+fi
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/keyname_test.py; then
+        echo "FAIL names of keys"
+        exit 1
+    fi
+    echo "PASS names of keys"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL names of keys: python3 is missing"
     exit 1
 fi
 

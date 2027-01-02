@@ -38,10 +38,6 @@ void stash_changed(struct stash *st, int tab, int cn);
 int stash_gold(int cn, struct stash *st, int amount);
 // cn pays so much out of the bank (not into his purse)
 int stash_pay(int cn, struct stash *st, int amount);
-// Payment tokens for an account, whether its stash is here or not
-// that an NPC held: with the save that ends the deal (exchange.h)
-void stash_give_tokens(int sID, int cnt, int deal);
-
 // A click in the old depot window, which shows the first two tabs. flag: 1
 // take, drop or swap with the cursor, 0 look; fast: from or to the backpack
 void stash_container(int cn, int nr, int flag, int fast);

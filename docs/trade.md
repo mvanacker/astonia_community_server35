@@ -1,6 +1,6 @@
 # Trade between two players
 
-A window in which both see what they give and get, and nothing changes hands before both have said yes twice. Asked for by the user on 2027-01-02. Messages: docs/protocol.md, "Trade window". Rules: `src/traderule.h`, `src/traderule.c` (unit test `tests/unit/trade_test.c`), the game's side: `src/trade.c`. The trader NPCs stay until there are marketplaces.
+A window in which both see what they give and get, and nothing changes hands before both have said yes twice. Asked for by the user on 2027-01-02. Messages: docs/protocol.md, "Trade window". Rules: `src/traderule.h`, `src/traderule.c` (unit test `tests/unit/trade_test.c`), the game's side: `src/trade.c`. The trader NPCs are gone; who wants to sell to anybody uses the market (docs/marketplace.md).
 
 ## How it goes
 
@@ -33,7 +33,7 @@ Room in both backpacks and the most gold a purse holds here (20,000,000G, so no 
 
 ## Against cheats
 
-- **On offer is locked**: the item can't be moved, worn, used, dropped, sold, sorted or handed to an NPC (`trade_locked()`, asked by `swap()`, `use_item()`, `equip_item()`, the dialogue window and `/sort`). Crafts, welds, unbinding, Demon Essences and magic stones that pay for something leave it out too. Automatic potions and recalls take another one.
+- **On offer is locked**: the item can't be moved, worn, used, dropped, sold, sorted or handed to an NPC (`trade_locked()`, asked by `swap()`, `use_item()`, `equip_item()`, the dialogue window, the market and `/sort`). The gold on offer isn't spent at the market either (`trade_gold_offered()`). Crafts, welds, unbinding, Demon Essences and magic stones that pay for something leave it out too. Automatic potions and recalls take another one.
 - **And it is compared.** Plenty of scripts take things out of a backpack, and a lock in each of them would be forgotten in the next one. So the trade keeps a copy of every item on offer and compares number, serial, place and the whole content every tick and before every step. What is gone or different counts as a change by its owner: acceptances gone, marked, warned about, back to the first screen. The same for gold that isn't in the purse any more.
 - **Revisions**: who accepts says which offer he saw. A click that crosses a change on the way does nothing.
 - **One trade at a time**, found by the character, never by what the client says. The client's trade number only tells apart old messages.

@@ -11,7 +11,7 @@ arg="0010000014" # IID_VAULT_KEY1
 ;
 
 vault_key1:
-name="Vault Key 1"
+name="Imperial Treasury Key"
 description="Key 1 to the Imperial Vault."
 sprite=50006
 ID=14000010
@@ -31,7 +31,7 @@ arg="0011000014" # IID_VAULT_KEY2
 ;
 
 vault_key2:
-name="Vault Key 2"
+name="Emperor's Vault Key"
 description="Key 2 to the Imperial Vault."
 sprite=50006
 ID=14000011

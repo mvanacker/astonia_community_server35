@@ -1,5 +1,5 @@
 key15_13_big:
-name="Big key 1"
+name="Monsters' Lair Key 1"
 description="Seems to unlock something... A door maybe."
 value=5
 sprite=51075
@@ -20,7 +20,7 @@ arg="0015000013"        # developer 1, ID 24
 ;
 
 key16_13_big:
-name="Big key 2"
+name="Monsters' Lair Key 2"
 description="Seems to unlock something... A door maybe."
 value=5
 sprite=50004
@@ -41,7 +41,7 @@ arg="0016000013"
 ;
 
 key17_13_big:
-name="Big key 3"
+name="Monsters' Lair Key 3"
 description="Seems to unlock something... A door maybe."
 value=5
 sprite=50006

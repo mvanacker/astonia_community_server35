@@ -6,6 +6,7 @@
 
 #include "server.h"
 #include "drvlib.h"
+#include "item_id.h"
 #include "nolimit.h"
 
 int nolimit_on = 0;
@@ -89,6 +90,19 @@ void set_worth(struct item *in) {
     if (nolimit_on) in->flags |= IF_NEWWORTH;
     new_worth = (in->flags & IF_NEWWORTH) != 0;
     in->value = in->driver == IDR_ENCHANTITEM ? orb_value(in->quality, new_worth) : gear_value(in->quality, new_worth);
+}
+
+void strength_convert(struct item *in) {
+    int best = max(in->quality, in->complexity);
+
+    if (!nolimit_on) return;
+    if (in->ID == IID_ALCHEMY_INGREDIENT && stone_strength(in->drdata[0], 0)) {
+        in->quality = in->complexity = max(best, stone_strength(in->drdata[0], 0));
+        in->flags |= IF_NEWWORTH;
+    } else if (in->driver == IDR_ENCHANTITEM && in->quality < best) {
+        in->quality = best;
+        set_worth(in);
+    }
 }
 
 static int difference(int a, int b, int scale) {

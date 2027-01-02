@@ -21,6 +21,7 @@
 #include "dialogue.h"
 #include "recovery.h"
 #include "armory.h"
+#include "market.h"
 #include "classpick.h"
 #include "demonkind.h"
 #include "questtrack.h"
@@ -68,6 +69,9 @@ void ext_receive(int nr, int sub, const unsigned char *data, int len) {
         break;
     case EXT_CL_ARMORY:
         if (nr > 0 && nr < MAXPLAYER && player[nr] && player[nr]->cn > 0 && player[nr]->cn < MAXCHARS) armory_receive(player[nr]->cn, data, len);
+        break;
+    case EXT_CL_MARKET:
+        if (nr > 0 && nr < MAXPLAYER && player[nr] && player[nr]->cn > 0 && player[nr]->cn < MAXCHARS) market_receive(player[nr]->cn, data, len);
         break;
     case EXT_CL_CLASS:
         classchoice_receive(nr, data, len);

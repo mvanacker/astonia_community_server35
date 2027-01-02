@@ -497,7 +497,7 @@ arg="0011000002"        # developer 2, IID_LAB5_KEY1
 ;
 
 lab5_key1:
-name="Key"
+name="Labyrinth Workers' Key"
 description="A door key."
 value=5
 sprite=11019

@@ -71,7 +71,7 @@
 #define CDR_TWOSANWYN 69 // two cities: military quest giver
 #define CDR_TWOSKELLY 70 // two cities: quest giver
 #define CDR_TWOALCHEMIST 71 // two cities: quest giver
-#define CDR_TRADER 72 // player trade middleman
+#define CDR_MARKET 72 // market keeper (market.c). Was the trader, a middleman between two players
 #define CDR_NOMAD 73 // nomad: nomad
 #define CDR_LQNPC 74 // lq: standard NPC
 #define CDR_LQPARSER 75 // lq: parser for LQ commands
