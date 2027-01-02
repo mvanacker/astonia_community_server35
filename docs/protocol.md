@@ -56,6 +56,8 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
 | 21 | `EXT_SV_TRADE`: the trade window between two players | |
 | 16 | | `EXT_CL_TRADE`: the trade window: ask, answer, offer, accept |
+| 23 | `EXT_SV_STASH`: the depot and the bank of the account (docs/stash.md, "Messages") | |
+| 18 | | `EXT_CL_STASH`: the same: move, name, pay in and out (docs/stash.md, "Messages") |
 
 SV 18 and 19 and CL 14 belong to branches that aren't merged yet, SV 22 and CL 17 are reserved for the marketplace.
 
@@ -169,7 +171,7 @@ The crafting window and the signs over masters' heads (`docs/crafts.md`, `src/cr
 | `EXT_CL_CRAFT` kind | Payload after the kind |
 |---|---|
 | 0 subscribe | u8: 1 on, 3 with the window open (then kind 5 comes too), 0 off. Again after every login and area change |
-| 1 command | the text that would follow `/craft `, up to 99 bytes: `sword 3 x2`, `show fire edyak azmey`, `#68 3 x2` (by the recipe's number), `study`, `mastery smith`. Empty: an overview. Send that when the window opens and flag 2 of the state is missing, it fetches the account's knowledge |
+| 1 command | the text that would follow `/craft `, up to 99 bytes: `sword 3 x2`, `show fire edyak azmey`, `#68 3 x2` (by the recipe's number), `study`, `mastery smith`. Empty: an overview. The account's knowledge comes by itself, with flag 2 of the state |
 
 | `EXT_SV_CRAFT` kind | Payload after the kind |
 |---|---|

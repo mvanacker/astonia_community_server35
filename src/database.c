@@ -44,7 +44,8 @@
 #include "date.h"
 #include "club.h"
 #include "badip.h"
-#include "depot.h"
+#include "stash.h"
+#include "craft.h"
 #include "container.h"
 #include "note.h"
 #include "argon.h"
@@ -56,10 +57,18 @@
 #include "telemetry.h"
 #include "starter.h"
 #include "demonkind.h"
+// what an account knows of the crafts: craftstore.c, docs/crafts.md. Saves write here, so InnoDB
+#define CRAFT_ACCOUNT_TABLE "create table if not exists craft_account (ID int not null, mastery int not null default 0, changes int not null default 0, miner int not null default 0, dug int not null default 0, primary key (ID)) engine=InnoDB"
+#define CRAFT_RECIPE_TABLE "create table if not exists craft_recipe (ID int not null, recipe int not null, tier int not null, primary key (ID,recipe)) engine=InnoDB"
 #define PARTY_TABLE "create table if not exists party (ID int not null auto_increment, leader int not null, created int not null, primary key (ID))"
 #define PARTY_MEMBER_TABLE "create table if not exists party_member (cID int not null, party int not null, joined int not null, seen int not null, primary key (cID), key party (party))"
 #define PARTY_INVITE_TABLE "create table if not exists party_invite (cID int not null, from_cID int not null, created int not null, declined tinyint not null default 0, primary key (cID,from_cID), key from_cID (from_cID))"
 #define ARMORY_TABLE "create table if not exists clan_armory (ID int not null auto_increment, clan int not null, clan_serial int not null, donor int not null, donated int not null, borrower int not null default 0, loan int not null default 0, lent int not null default 0, save_version int not null, item blob not null, primary key (ID), key clan (clan,clan_serial), key borrower (borrower)) engine=InnoDB"
+// The stash of an account (stash.c). The table depot has one row for it: gold and the like, and which area has it.
+// depot.data is 3.5's, moved to stash_tab when the account uses it next, with a copy in depot_old
+#define DEPOT_COLUMNS "alter table depot add column if not exists version int not null default 1, add column if not exists gold int not null default 0, add column if not exists tokens int not null default 0, add column if not exists graves int not null default 0, add column if not exists bought int not null default 0, add column if not exists owed int not null default 0"
+#define STASH_TAB_TABLE "create table if not exists stash_tab (ID int not null, tab int not null, color int not null default 0, save_version int not null, name varbinary(40) not null, items blob not null, primary key (ID,tab)) engine=InnoDB"
+#define DEPOT_OLD_TABLE "create table if not exists depot_old (nr int not null auto_increment, ID int not null, moved int not null, data blob not null, primary key (nr), key ID (ID)) engine=InnoDB"
 #define AREA_EXITS_TABLE "create table if not exists area_exits (area int not null, x int not null, y int not null, to_area int not null, tx int not null, ty int not null, side int not null default 0, primary key (area,x,y), key to_area (to_area))"
 #define AREA_EXITS_COLUMNS "alter table area_exits add column if not exists side int not null default 0"
 #define PRECONNECT_TABLE "create table if not exists preconnect (ID int not null auto_increment, pass char(16) not null, cID int unsigned not null, name varchar(40) not null, from_area int not null, to_area int not null, to_mirror int not null, x int not null, y int not null, ip int unsigned not null, vflags int not null, created int not null, expires int not null, used tinyint not null default 0, light int not null default 0, x0 int not null default 0, y0 int not null default 0, x1 int not null default 0, y1 int not null default 0, primary key (ID), unique key pass (pass), key expires (expires))"
@@ -90,11 +99,12 @@
 #define DT_SHOWALTS 23
 #define DT_SUMMARY 24
 #define DT_UPDATEGLOBAL 25
-#define DT_LOADDEPOT 26
 #define DT_PRECONNECT 27 // Astonia 4: area pre-connect passes (preconnect.c)
 #define DT_PARTY 28 // Astonia 4: parties (party.c)
 #define DT_SAVE 29 // Astonia 4: a batch, everything in one transaction (exchange.c)
 #define DT_ARMORY 30 // Astonia 4: clan armories (armory.c)
+#define DT_CRAFT 33 // Astonia 4: what accounts know of the crafts (craftstore.c)
+#define DT_STASH 32 // Astonia 4: the stashes of accounts (stash.c)
 
 #define MAXAREA 60
 #define MAXMIRROR 27
@@ -130,7 +140,6 @@ void add_iplog(int ID, unsigned int ip);
 void db_read_clan_membercount(int cnr);
 void db_summary(char *key, int sID);
 void db_update_global(void);
-void db_load_depot_for_char(int cID, int sID);
 
 static pthread_t db_tid;
 static pthread_mutex_t data_mutex;
@@ -247,7 +256,7 @@ static void wait_db_thread(void) {
 
 // saves are transactions, which only InnoDB tables have (MariaDB's default)
 static int need_transactions(void) {
-    static const char *const table[] = {"chars", "depot", "graves", "clans", "clubs", "clan_armory", "last_save"};
+    static const char *const table[] = {"chars", "depot", "stash_tab", "graves", "clans", "clubs", "clan_armory", "last_save"};
     char query[256];
     MYSQL_RES *result;
     int n, cnt;
@@ -352,6 +361,10 @@ int init_database(void) {
         elog("Could not create table last_save: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
+    if (mysql_query(&mysql, DEPOT_COLUMNS) || mysql_query(&mysql, STASH_TAB_TABLE) || mysql_query(&mysql, DEPOT_OLD_TABLE)) {
+        elog("Could not create the tables of the stash: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
     if (!need_transactions()) return 0;
 
     // one-time passes for area pre-connect views (preconnect.c)
@@ -375,6 +388,11 @@ int init_database(void) {
     // parties, their members and open invitations (party.c)
     if (mysql_query(&mysql, PARTY_TABLE) || mysql_query(&mysql, PARTY_MEMBER_TABLE) || mysql_query(&mysql, PARTY_INVITE_TABLE)) {
         elog("Could not create the party tables: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
+        return 0;
+    }
+    // what accounts know of the crafts (craftstore.c)
+    if (mysql_query(&mysql, CRAFT_ACCOUNT_TABLE) || mysql_query(&mysql, CRAFT_RECIPE_TABLE)) {
+        elog("Could not create the tables of the crafts: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         return 0;
     }
     // items that clans lend to their members (armory.c)
@@ -484,6 +502,7 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout) {
 #define BATCH_QUERY 'q'
 #define BATCH_REFUSED 'r' // only when a guard failed
 #define BATCH_CHAR 'c' // "<ID>": this character is saved, armory.c may owe him something
+#define BATCH_STASH 's' // "<sID>": this stash is saved, see stash_lost()
 #define BATCH_GIFT 'a' // to the clan's armory, written and read by armory.c
 
 struct text {
@@ -494,8 +513,10 @@ struct text {
 static struct text batch, batch_chars, batch_depots;
 static int batch_char_cnt, batch_depot_cnt, batch_leaves;
 static unsigned long long batch_nr;
-static volatile int refused_cnt; // batches that were not written
 static char refused_why[24]; // the last one
+static volatile int refused_cnt; // batches that were not written
+
+int batch_refused(void) { return refused_cnt; }
 
 static void text_need(struct text *t, int len) {
     if (t->len + len <= t->size) return;
@@ -540,37 +561,73 @@ void batch_begin(void) {
     batch_char_cnt = batch_depot_cnt = batch_leaves = 0;
 }
 
-static void batch_depot(int cn, struct depot_ppd *dat, int leaving) {
-    static int *seen;
-    int sID = ch[cn].sID, cID = ch[cn].ID, refused = refused_cnt, changed;
+static void text_stash_tab(struct text *t, const struct stash *st, int nr) {
+    struct stash_tab *tab = st->tab[nr];
 
-    if (!seen && !(seen = xcalloc(sizeof(int) * MAXCHARS, IM_BASE))) return;
-    changed = dat->lastsave != dat->changes || seen[cn] != refused; // his last changes may have been in one of them
+    text_add(t, "replace into stash_tab (ID,tab,color,save_version,name,items) values (%d,%d,%d,%d,'", st->sID, nr, tab->color, SAVE_VERSION);
+    text_raw(t, tab->name, strlen(tab->name));
+    text_add(t, "','");
+    text_packed(t, tab->itm, sizeof(tab->itm));
+    text_add(t, "')");
+}
 
-    if (!dat->loaded || (!changed && !leaving)) return;
-    dat->lastsave = dat->changes;
-    seen[cn] = refused;
+static void text_stash_head(struct text *t, const struct stash *st) {
+    text_add(t, "gold=%d,tokens=%d,graves=%d,version=%d", st->gold, st->tokens, st->graves, STASH_VERSION);
+}
 
-    text_add(&batch_depots, "%s(ID=%d and cID=%d)", batch_depot_cnt++ ? " or " : "", sID, cID);
-    text_add(&batch, "%cupdate depot set ", BATCH_QUERY);
-    if (changed) {
-        text_add(&batch, "data='");
-        text_packed(&batch, dat, sizeof(struct depot_ppd));
-        text_add(&batch, "'%s", leaving ? "," : "");
-    }
-    if (leaving) text_add(&batch, "area=-1,mirror=-1,cID=-1");
-    text_add(&batch, " where ID=%d and area=%d and mirror=%d and cID=%d", sID, areaID, areaM, cID);
-    text_end(&batch);
+// The stash of an account. Not written: bought and owed, which others change
+void batch_stash(struct stash *st, int leaves) {
+    unsigned long long tabs = st->changed;
+    int n, head = st->head;
 
-    if (leaving) {
-        text_add(&batch, "%cupdate depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d and cID=%d", BATCH_REFUSED, sID, areaID, areaM, cID);
+    st->changed = st->head = 0;
+    if (!head && !tabs && !leaves) return;
+
+    if (head || tabs) text_add(&batch_depots, "%s%d", batch_depot_cnt++ ? "," : "", st->sID);
+    for (n = 0; n < STASH_TABS; n++) {
+        if (!(tabs & 1ull << n) || !st->tab[n]) continue;
+        text_add(&batch, "%c", BATCH_QUERY);
+        text_stash_tab(&batch, st, n);
         text_end(&batch);
     }
+    if (head || leaves) {
+        text_add(&batch, "%cupdate depot set ", BATCH_QUERY);
+        if (head) text_stash_head(&batch, st);
+        if (leaves) text_add(&batch, "%sarea=-1,mirror=-1,cID=-1", head ? "," : "");
+        text_add(&batch, " where ID=%d and area=%d and mirror=%d", st->sID, areaID, areaM);
+        text_end(&batch);
+    }
+    if (leaves) {
+        text_add(&batch, "%cupdate depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d", BATCH_REFUSED, st->sID, areaID, areaM);
+        text_end(&batch);
+    }
+    text_add(&batch, "%c%d", BATCH_STASH, st->sID);
+    text_end(&batch);
+}
+
+// The same in the database thread, for a stash that was just read
+int trx_stash(const struct stash *st) {
+    static struct text t;
+    int n, ret = TRX_OK;
+
+    for (n = 0; n < STASH_TABS && ret == TRX_OK; n++) {
+        if (!(st->changed & 1ull << n) || !st->tab[n]) continue;
+        t.len = 0;
+        text_stash_tab(&t, st, n);
+        text_end(&t);
+        ret = trx_query(t.buf);
+    }
+    if (ret != TRX_OK) return ret;
+    t.len = 0;
+    text_add(&t, "update depot set ");
+    text_stash_head(&t, st);
+    text_add(&t, " where ID=%d", st->sID);
+    text_end(&t);
+    return trx_query(t.buf);
 }
 
 // character cn with his items and data. area: 0 he stays, else he leaves for it.
-// depot_leaves: the depot of the account goes, he stays
-void batch_char(int cn, int area, int depot_leaves) {
+void batch_char(int cn, int area) {
     static unsigned char idata[sizeof(struct item) * (INVENTORYSIZE + 1)], ddata[MAXDRDATA];
     int n, in, ilen = 0, dlen = 0;
     struct item *itmp = (void *)(idata);
@@ -596,11 +653,6 @@ void batch_char(int cn, int area, int depot_leaves) {
     // drdata aka ppd
     for (dat = ch[cn].dat; dat; dat = dat->next) {
         if (!(dat->ID & PERSISTENT_PLAYER_DATA)) continue;
-        if (dat->ID == DRD_DEPOT_PPD) {
-            batch_depot(cn, (struct depot_ppd *)dat->data, area || depot_leaves);
-            continue;
-        }
-
         if (dlen + 8 + dat->size > (int)sizeof(ddata)) { // all blocks we know of fit, so this is a bug
             elog("save_char: no room for data block %X (%d bytes) of %s", dat->ID, dat->size, ch[cn].name);
             continue;
@@ -638,6 +690,7 @@ void batch_char(int cn, int area, int depot_leaves) {
 
     text_add(&batch, "%c%d", BATCH_CHAR, ch[cn].ID);
     text_end(&batch);
+    craft_save(cn);
 
     if (area) {
         // he can't stay online in an area he left; he comes back as he was last saved
@@ -697,6 +750,14 @@ void batch_club(int cnr) {
     text_end(&batch);
 }
 
+// one more query for the transaction that is being put together
+void batch_query(const char *query) {
+    text_need(&batch, strlen(query) + 2);
+    batch.buf[batch.len++] = BATCH_QUERY;
+    memcpy(batch.buf + batch.len, query, strlen(query) + 1);
+    batch.len += strlen(query) + 1;
+}
+
 void batch_gift(const char *gift) {
     text_need(&batch, strlen(gift) + 2);
     batch.buf[batch.len++] = BATCH_GIFT;
@@ -729,8 +790,7 @@ int batch_end(void) {
 
     if (!batch.len) return 1; // nothing changed
 
-    // The guards lock their rows, characters first, so nobody else can come between. load_char() locks the tables in
-    // the same order.
+    // The guards lock their rows, characters first, so nobody else can come between.
     size = batch.len + batch_chars.len + batch_depots.len + 1024;
     if (!(text = p = xmalloc(size, IM_QUERY))) return 0;
     if (batch_char_cnt) {
@@ -739,7 +799,7 @@ int batch_end(void) {
     }
     if (batch_depot_cnt) {
         text_end(&batch_depots);
-        p += sprintf(p, "%c%d select ID from depot where area=%d and mirror=%d and (%s) order by ID for update", BATCH_GUARD, batch_depot_cnt, areaID, areaM, batch_depots.buf) + 1;
+        p += sprintf(p, "%c%d select ID from depot where area=%d and mirror=%d and ID in (%s) order by ID for update", BATCH_GUARD, batch_depot_cnt, areaID, areaM, batch_depots.buf) + 1;
     }
     memcpy(p, batch.buf, batch.len);
     p += batch.len;
@@ -800,6 +860,7 @@ static void tel_refused(const char *text) {
         } else if (*p == BATCH_GIFT) gifts++;
         else if (*p == BATCH_REFUSED && !strncmp(p + 1, "update chars", 12)) leaving++;
     }
+    refused_cnt++;
     tel("saverefused", "why=%s chars=%d ids=%s leaving=%d gifts=%d", refused_why, chars, chars ? ids : "-", leaving, gifts);
 }
 
@@ -849,6 +910,36 @@ static int trx_run(const char *text) {
     return TRX_OK;
 }
 
+int db_transaction(int (*work)(void *), void *arg) {
+    int ret;
+
+    while (1) {
+        if ((ret = trx_query("start transaction")) == TRX_OK) ret = work(arg);
+        if (ret == TRX_OK) {
+            if (!mysql_query(&mysql, "commit")) return TRX_OK;
+            ret = TRX_AGAIN;
+        }
+        if (lost_connection()) {
+            reconnect(); // which rolls back
+            continue;
+        }
+        mysql_query(&mysql, "rollback");
+        if (ret != TRX_AGAIN) return ret;
+    }
+}
+
+// A save with this stash was refused, and the game doesn't know yet
+static int after_lost_stash(const char *text) {
+    const char *p;
+
+    for (p = text; *p; p += strlen(p) + 1) {
+        if (*p != BATCH_STASH || !stash_is_lost(atoi(p + 1))) continue;
+        snprintf(refused_why, sizeof(refused_why), "stash");
+        return 1;
+    }
+    return 0;
+}
+
 // called from the database thread
 static void run_batch(const char *text) {
     unsigned long long start = timel(), diff;
@@ -863,7 +954,7 @@ static void run_batch(const char *text) {
     if (last && (last = strrchr(last, ','))) snprintf(nr, sizeof(nr), "%.*s", (int)strcspn(last + 1, ")"), last + 1);
 
     while (1) {
-        ret = trx_run(text);
+        ret = after_lost_stash(text) ? TRX_REFUSED : trx_run(text);
         if (ret == TRX_OK) {
             if (!mysql_query(&mysql, "commit")) break;
             if (lost_connection()) {
@@ -885,8 +976,9 @@ static void run_batch(const char *text) {
         mysql_query(&mysql, "rollback");
         if (ret == TRX_AGAIN) continue;
 
-        refused_cnt++;
         written = 0;
+        for (p = text; *p; p += strlen(p) + 1)
+            if (*p == BATCH_STASH) stash_lost(atoi(p + 1));
         tel_refused(text);
         for (p = text; *p; p += strlen(p) + 1)
             if (*p == BATCH_REFUSED) mysql_query_con(&mysql, p + 1);
@@ -907,103 +999,16 @@ static void run_batch(const char *text) {
     }
 }
 
-// What the save migrations do with items, for tables without a version
-static void convert_old_item(struct item *in) {
-    weaponrule_convert(in);
+// What the save migrations do with items, for tables with items only
+void convert_old_item(struct item *in, int version) {
+    if (version < 3) weaponrule_convert(in);
     earrings_convert(in);
     weaponrule_handless(in);
 }
 
-static void reload_depot(int sID, struct depot_ppd *depot) {
-    char query[80];
-    MYSQL_RES *result;
-    MYSQL_ROW row;
-    int n;
-
-    snprintf(query, sizeof(query), "select data from depot where ID=%d", sID);
-    if (mysql_query_con(&mysql, query) || !(result = mysql_store_result_cnt(&mysql))) return;
-    if ((row = mysql_fetch_row(result)) && row[0] && uncompress_string((unsigned char *)depot, row[0], sizeof(struct depot_ppd))) depot->loaded = 1;
-    mysql_free_result_cnt(result);
-    for (n = 0; n < MAXDEPOT; n++) convert_old_item(depot->itm + n); // as load_depot()
-}
-
-// Move items the grave keeper kept for character cID into the depot, as
-// far as there is room, and save it with them. Called from the database
-// thread at login, after load_depot. Returns the number of items moved.
-static int deliver_graves(int sID, int cID, struct depot_ppd *depot) {
-    static struct depot_ppd tmp_depot;
-    static char buf[sizeof(struct depot_ppd) * 4 + 512];
-    char query[256];
-    MYSQL_RES *result;
-    MYSQL_ROW row;
-    unsigned long *len;
-    struct item tmp;
-    int slot = 0, cnt = 0, ret, off;
-
-    snprintf(query, sizeof(query), "select ID,item,save_version from graves where cID=%d and area=0 order by ID for update", cID);
-    if (trx_query("start transaction") != TRX_OK || trx_query(query) != TRX_OK) goto failed;
-    if (!(result = mysql_store_result_cnt(&mysql))) {
-        db_store--;
-        goto failed;
-    }
-
-    tmp_depot = *depot;
-    while ((row = mysql_fetch_row(result))) {
-        len = mysql_fetch_lengths(result);
-        if (!row[0] || !row[1] || !row[2] || atoi(row[2]) < SAVE_ITEM_VERSION || atoi(row[2]) > SAVE_VERSION || len[1] != sizeof(struct item)) {
-            elog("deliver_graves: cannot read grave item %s for cID %d (version %s), kept", row[0] ? row[0] : "?", cID, row[2] ? row[2] : "?");
-            continue;
-        }
-        memcpy(&tmp, row[1], sizeof(tmp));
-        if (atoi(row[2]) < 3) weaponrule_convert(&tmp);
-        earrings_convert(&tmp);
-        weaponrule_handless(&tmp);
-
-        if (!(tmp.flags & IF_MONEY)) {
-            while (slot < MAXDEPOT && tmp_depot.itm[slot].flags) slot++;
-            if (slot >= MAXDEPOT) break; // depot full, the rest waits for the next login
-        }
-
-        snprintf(query, sizeof(query), "delete from graves where ID=%d", atoi(row[0]));
-        if (trx_query(query) != TRX_OK) {
-            mysql_free_result_cnt(result);
-            goto failed;
-        }
-
-        if (tmp.flags & IF_MONEY) tmp_depot.gold += tmp.value;
-        else tmp_depot.itm[slot] = tmp;
-        cnt++;
-    }
-    mysql_free_result_cnt(result);
-
-    if (cnt) {
-        tmp_depot.grave_items += cnt;
-        tmp_depot.changes++;
-        off = sprintf(buf, "update depot set data='");
-        off += compress_escape_string(&mysql, (unsigned char *)buf + off, (unsigned char *)&tmp_depot, sizeof(tmp_depot), NULL);
-        sprintf(buf + off, "' where ID=%d and area=%d and mirror=%d and cID=%d", sID, areaID, areaM, cID);
-        if (trx_query(buf) != TRX_OK) goto failed;
-    }
-    if (mysql_query(&mysql, "commit")) goto failed;
-    if (cnt) {
-        *depot = tmp_depot;
-        depot->lastsave = depot->changes;
-    }
-    return cnt;
-
-failed:
-    ret = mysql_errno(&mysql);
-    elog("deliver_graves: Error: %s (%d)", mysql_error(&mysql), ret);
-    if (lost_connection()) reconnect();
-    else mysql_query(&mysql, "rollback");
-    // if only the answer to the commit was lost, the depot has them: it is what the database says
-    reload_depot(sID, depot);
-    return 0;
-}
-
 // save character cn to database, with everybody he shared something with
 // will mark cn as logged out if area is not zero
-int save_char(int cn, int area) { return exchange_save(cn, area, 0); }
+int save_char(int cn, int area) { return exchange_save(cn, area); }
 
 // mark char cn as not-online without saving any other data
 int release_char(int cn) {
@@ -1133,6 +1138,22 @@ int db_party(char *opt1, char *opt2) {
 
 int db_armory(char *opt1, char *opt2) {
     return add_query(DT_ARMORY, opt1, opt2, 0);
+}
+
+int db_stash(char *opt1, char *opt2) {
+    return add_query(DT_STASH, opt1, opt2, 0);
+}
+
+// Payment tokens for an account whose stash is somewhere else: whoever takes it next finds them
+void db_stash_owed(int sID, int tokens) {
+    char buf[200];
+
+    snprintf(buf, sizeof(buf), "insert into depot (ID,area,mirror,cID,version,owed) values (%d,-1,-1,-1,%d,%d) on duplicate key update owed=owed+%d", sID, STASH_VERSION, tokens, tokens);
+    add_query(DT_QUERY, buf, "stash_owed", 0);
+}
+
+int db_craft(char *account) {
+    return add_query(DT_CRAFT, account, "craft", 0);
 }
 
 int change_area(int cn, int area, int x, int y) {
@@ -1280,18 +1301,6 @@ int rescue_char(int ID) {
     snprintf(buf, sizeof(buf), "%d", ID);
 
     return add_query(DT_RESCUE, buf, "rescue char", 0);
-}
-
-int load_depot_for_char(int cID, int sID) {
-    char buf[80], buf2[80], buf3[80];
-
-    snprintf(buf, sizeof(buf), "%d", cID);
-    snprintf(buf2, sizeof(buf2), "%d", sID);
-
-    snprintf(buf3, sizeof(buf3), "%10d:%10d", sID, cID);
-    server_chat(1039, buf3);
-
-    return add_query(DT_LOADDEPOT, buf, buf2, 0);
 }
 
 int do_rename(int masterID, char *from, char *to) {
@@ -1606,17 +1615,20 @@ static void db_thread_sub(void) {
         case DT_UPDATEGLOBAL:
             db_update_global();
             break;
-        case DT_LOADDEPOT:
-            db_load_depot_for_char(atoi(opt1), atoi(opt2));
-            break;
         case DT_PRECONNECT:
             preconnect_db(opt1, opt2);
             break;
         case DT_PARTY:
             party_db(opt1, opt2);
             break;
+        case DT_CRAFT:
+            craft_db(opt1);
+            break;
         case DT_ARMORY:
             armory_db(opt1, opt2);
+            break;
+        case DT_STASH:
+            stash_db(opt1, opt2);
             break;
         }
 
@@ -1712,7 +1724,7 @@ struct login {
     unsigned char *ppd; // DB: persistent player data
     int ppd_len;
     int ip;
-    struct depot_ppd depot;
+    int graves; // the grave keeper has something for him
 
     // out
     int cn, new_area, mirror;
@@ -1734,8 +1746,7 @@ int find_login(char *name, char *password, int *area_ptr, int *cn_ptr, int *mirr
     if (login.status > LS_CREATE && ticker > login.age + 2) {
         if (login.status == LS_OK) { // character has been created but client did not pick it up - we must destroy it.
             if (!login.didusurp) {
-                // save him, don't just release him: the depot is his since load_char() and may hold what the grave
-                // keeper brought. save_char() needs the lock; nobody else touches login before it says LS_READ
+                // save_char() needs the lock; nobody else touches login before it says LS_READ
                 login.status = LS_EMPTY;
                 pthread_mutex_unlock(&data_mutex);
                 save_char(login.cn, areaID);
@@ -2051,9 +2062,6 @@ void tick_login(void) {
 
         ch[cn].channel |= (1 | 128 | 256); // make them join channel info, area and mirror
 
-        ppd = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-        memcpy(ppd, &login.depot, sizeof(struct depot_ppd));
-
         newbie = 1;
         classchoice_new(cn);
 
@@ -2172,9 +2180,6 @@ void tick_login(void) {
             }
             pos += ppd_size;
         }
-        ppd = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-        memcpy(ppd, &login.depot, sizeof(struct depot_ppd));
-
         // update legacy arches to have new skills
         if (ch[cn].flags & CF_ARCH) {
             if ((ch[cn].flags & (CF_WARRIOR | CF_MAGE)) == CF_WARRIOR) {
@@ -2292,7 +2297,7 @@ void tick_login(void) {
                 ch[cn].tmpy = ch[cn].resty;
                 xlog("sending %s back to the rest point %d,%d in area %d", ch[cn].name, ch[cn].tmpx, ch[cn].tmpy, ch[cn].tmpa);
                 save_char(cn, ch[cn].tmpa);
-            } else save_char(cn, areaID); // not just released: his depot would stay taken and what the grave keeper brought be lost
+            } else save_char(cn, areaID);
             destroy_char(cn);
             login_failed();
             return;
@@ -2301,6 +2306,7 @@ void tick_login(void) {
     }
 
     exchange_enter(cn);
+    if (login.graves) stash_expect(cn);
     login_ok(cn, 0);
 }
 
@@ -2447,70 +2453,18 @@ static int load_char_pwd(char *pass, int sID, int logout_time, int *ptimeleft) {
     return 0;
 }
 
-int load_depot(int sID, int cID, struct depot_ppd *dest) {
-    char query[80];
+// does the grave keeper have something for this character?
+static int graves_for(int cID) {
+    char query[100];
     MYSQL_RES *result;
     MYSQL_ROW row;
-    int n;
+    int cnt = 0;
 
-    if (!sID || !cID || !dest) {
-        elog("load_depot got illegal input: %d %d %p.", sID, cID, dest);
-        return 0;
-    }
-
-    // lock area table to avoid a race
-    if (mysql_query_con(&mysql, "lock tables depot write")) {
-        elog("Failed to lock depot table: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
-        return 0;
-    }
-
-    snprintf(query, sizeof(query), "select data,area,mirror,cID from depot where ID=%d", sID);
-    if (mysql_query_con(&mysql, query)) {
-        elog("Failed to select depot sID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
-        mysql_query_con(&mysql, "unlock tables");
-        return 0;
-    }
-    if (!(result = mysql_store_result_cnt(&mysql))) {
-        elog("Failed to store result: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
-        mysql_query_con(&mysql, "unlock tables");
-        return 0;
-    }
-    if (mysql_num_rows(result) == 0) {
-        mysql_free_result_cnt(result);
-        xlog("creating depot for sID=%d", sID);
-        snprintf(query, sizeof(query), "insert into depot values (%d,%d,%d,%d,NULL)", sID, areaID, areaM, cID);
-        if (mysql_query_con(&mysql, query)) {
-            elog("Failed to create depot sID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
-        }
-        bzero(dest, sizeof(login.depot));
-        mysql_query_con(&mysql, "unlock tables");
-        return 1;
-    }
-    if (!(row = mysql_fetch_row(result))) {
-        elog("load_depot: fetch_row returned NULL");
-        mysql_free_result_cnt(result);
-        mysql_query_con(&mysql, "unlock tables");
-        return 0;
-    }
-    if (!row[1] || atoi(row[1]) > 0 || !row[2] || atoi(row[2]) > 0 || !row[3] || atoi(row[3]) > 0) {
-        mysql_free_result_cnt(result);
-        mysql_query_con(&mysql, "unlock tables");
-        return 0;
-    }
-
-    bzero(dest, sizeof(login.depot));
-    if (row[0]) uncompress_string((unsigned char *)dest, row[0], sizeof(struct depot_ppd));
-    for (n = 0; n < MAXDEPOT; n++) convert_old_item(dest->itm + n); // this table has no save version, and converting twice does nothing
-
+    snprintf(query, sizeof(query), "select count(*) from graves where cID=%d and area=0", cID);
+    if (mysql_query_con(&mysql, query) || !(result = mysql_store_result_cnt(&mysql))) return 0;
+    if ((row = mysql_fetch_row(result)) && row[0]) cnt = atoi(row[0]);
     mysql_free_result_cnt(result);
-    snprintf(query, sizeof(query), "update depot set area=%d, mirror=%d, cID=%d where ID=%d", areaID, areaM, cID, sID);
-    if (mysql_query_con(&mysql, query)) {
-        elog("Failed to update depot sID=%d: Error: %s (%d)", sID, mysql_error(&mysql), mysql_errno(&mysql));
-        mysql_query_con(&mysql, "unlock tables");
-        return 0;
-    }
-    mysql_query_con(&mysql, "unlock tables");
-    return 1;
+    return cnt;
 }
 
 void update_global_online(void) {
@@ -2596,7 +2550,7 @@ static void load_char(char *name, char *password) {
     }
 
     // lock character and account table to avoid misshap
-    if (mysql_query_con(&mysql, "lock tables chars write, account write, iplog write, ipban write, depot write, summary write")) {
+    if (mysql_query_con(&mysql, "lock tables chars write, account write, iplog write, ipban write, summary write")) {
         elog("Failed to lock chars, account table: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         login_failed();
         return;
@@ -2805,14 +2759,6 @@ static void load_char(char *name, char *password) {
 
     if (!login.current) armory_saved(ID); // his row still has what the armory did not take
 
-    // somebody who is still in the game keeps what he has: the depot (and what the grave keeper brings) would be taken
-    // for a character that never gets it
-    if (login.current || !load_depot(login.sID, ID, &login.depot)) bzero(&login.depot, sizeof(login.depot));
-    else {
-        login.depot.loaded = 1;
-        deliver_graves(login.sID, ID, &login.depot);
-    }
-
     // mark character as online in database
     snprintf(buf, sizeof(buf), "update chars set current_area=%d, current_mirror=%d, allowed_area=%d, login_time=%d where ID=%d",
              areaID,
@@ -2832,6 +2778,7 @@ static void load_char(char *name, char *password) {
     }
     mysql_query_con(&mysql, "unlock tables");
 
+    if (!login.current) login.graves = graves_for(ID); // somebody who is still in the game was told already
     add_iplog(sID, login.ip);
     update_global_online();
 
@@ -3274,7 +3221,7 @@ void db_rescue_char(char *IDstring) {
     MYSQL_ROW row;
     unsigned char cbuf[sizeof(struct character) * 2];
     char buf[256 + sizeof(cbuf)];
-    int current_area, allowed_area, mirror, current_mirror, sID, time_dead;
+    int current_area, allowed_area, mirror, current_mirror, sID, time_dead, was_in, was_in_mirror;
     struct character *tmp;
     unsigned long *len;
 
@@ -3333,6 +3280,8 @@ void db_rescue_char(char *IDstring) {
     mirror = atoi(row[3]);
     current_mirror = atoi(row[4]);
     sID = atoi(row[5]);
+    was_in = current_area;
+    was_in_mirror = current_mirror;
     tmp = (void *)(row[0]);
 
     if (current_area) {
@@ -3403,7 +3352,8 @@ void db_rescue_char(char *IDstring) {
         return;
     }
 
-    snprintf(buf, sizeof(buf), "update depot set area=-1,mirror=-1,cID=-1 where ID=%d", sID);
+    // the stash of the account only if the area that is gone had it
+    snprintf(buf, sizeof(buf), "update depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d", sID, was_in, was_in_mirror);
     if (mysql_query_con(&mysql, buf)) {
         elog("rescue_char: Could not write depot: Error: %s (%d)", mysql_error(&mysql), mysql_errno(&mysql));
         mysql_query_con(&mysql, "unlock tables");
@@ -4291,53 +4241,4 @@ void db_summary(char *key, int sID) {
 
 void db_update_global(void) {
     update_global_online();
-}
-
-void db_load_depot_for_char(int cID, int sID) {
-    struct depot_ppd *ppd;
-    int co;
-
-    lock_server();
-
-    for (co = getfirst_char(); co; co = getnext_char(co)) {
-        if (ch[co].sID == sID && ch[co].ID == cID) break;
-    }
-    if (!co || !(ch[co].flags & CF_PLAYER)) {
-        unlock_server();
-        return;
-    }
-
-    ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    if (ppd->loaded) {
-        unlock_server();
-        return;
-    }
-
-    if (load_depot(sID, cID, ppd)) {
-        xlog("Loaded depot for %s (sID=%d)", ch[co].name, sID);
-        ppd->loaded = 1;
-    } else {
-        xlog("Could not load depot for %s (sID=%d, this is not an error)", ch[co].name, sID);
-    }
-
-    unlock_server();
-}
-
-void release_depot(int sID, int cID) {
-    struct depot_ppd *depot_ppd;
-    int co, in;
-
-    for (co = getfirst_char(); co; co = getnext_char(co)) {
-        if (ch[co].sID != sID) continue;
-        if (ch[co].ID == cID) continue;
-        depot_ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-        if (depot_ppd->loaded) {
-
-            if ((in = ch[co].con_in) && (it[in].flags & IF_DEPOT)) ch[co].con_in = 0;
-
-            exchange_save(co, 0, 1); // with his backpack: something may just have gone from one into the other
-            bzero(depot_ppd, sizeof(struct depot_ppd));
-            xlog("Released depot from %s (sID=%d)", ch[co].name, sID);
-        }
-    }
 }

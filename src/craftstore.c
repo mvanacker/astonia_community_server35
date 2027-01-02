@@ -20,6 +20,7 @@
 #include <mysql/mysql.h>
 
 #include "server.h"
+#include "player.h"
 #include "craftrule.h"
 #include "database.h"
 #include "drdata.h"
@@ -93,7 +94,7 @@ int craft_load(int cn, int age) {
     if (ticker - c->asked < ASK_AGAIN) return 0;
     c->asked = ticker;
     snprintf(buf, sizeof(buf), "%d", c->sID);
-    craft_query(buf);
+    db_craft(buf);
     return 0;
 }
 

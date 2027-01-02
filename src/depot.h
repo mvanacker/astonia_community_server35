@@ -2,6 +2,9 @@
  * Part of Astonia Server 3.5 (c) Daniel Brockhaus. Please read license.txt.
  */
 
+// What a single character keeps (DRD_CHARDEPOT_PPD). The account's depot and
+// bank were kept the same way until they became the stash (stash.h): the
+// table depot may still hold some, so the layout must not change.
 #define MAXDEPOT 120
 
 struct depot_ppd {
@@ -15,4 +18,3 @@ struct depot_ppd {
     struct item itm[MAXDEPOT]; // items in depot
 };
 void player_depot(int cn, int nr, int flag, int fast, int is_account_depot);
-void depot_sort(int cn);

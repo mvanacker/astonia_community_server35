@@ -112,3 +112,13 @@ int classchoice_trainer(int cn, const char *line, char *reply, int size) {
 
 // nobody trades here
 int trade_refuses(int cn, int in) { return 0; }
+// no bank here: fines are paid from the purse (src/stash.c)
+void *stash_get(int cn) {
+    return NULL;
+}
+int stash_coming(int cn) {
+    return 0;
+}
+int stash_pay(int cn, void *st, int amount) {
+    return 0;
+}

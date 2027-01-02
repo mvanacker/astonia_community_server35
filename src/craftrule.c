@@ -15,8 +15,6 @@
 #include "potionrule.h"
 #include "craftrule.h"
 
-_Static_assert(sizeof(struct craft_record) == 40, "struct craft_record is a part of struct depot_ppd and can't grow (docs/saves.md)");
-
 const char *const craft_name[CRAFTS] = {"none", "Alchemist", "Smith", "Enhancer"};
 const char *const craft_material[MATS] = {"Silver", "Hide", "Demon Part"};
 

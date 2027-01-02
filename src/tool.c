@@ -37,6 +37,7 @@
 #include "map.h"
 #include "notify.h"
 #include "nolimit.h"
+#include "craftrule.h"
 #include "tool.h"
 #include "trade.h"
 #include "weaponrule.h"
@@ -49,8 +50,8 @@
 #include "poison.h"
 #include "statistics.h"
 #include "area.h"
-#include "depot.h"
 #include "balance.h"
+#include "stash.h"
 #include "lab.h"
 #include "database.h"
 #include "sector.h"
@@ -1455,7 +1456,7 @@ int store_item(int cn, int in) {
 void look_values_bg(int cnID, int coID) {
     int co, n;
     char buf[512];
-    struct depot_ppd *ppd;
+    struct stash *st;
 
     for (co = getfirst_char(); co; co = getnext_char(co)) {
         if (ch[co].ID == coID) break;
@@ -1476,9 +1477,8 @@ void look_values_bg(int cnID, int coID) {
     snprintf(buf, sizeof(buf), "Playing for %d hours.", stats_online_time(co) / 60);
     tell_chat(0, cnID, 1, "%s", buf);
 
-    ppd = set_data(co, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
-    if (ppd && !ppd->loaded) ppd = NULL;
-    if (ppd) snprintf(buf, sizeof(buf), "Gold in hand: %.2fG, gold in bank: %.2fG", ch[co].gold / 100.0, ppd->gold / 100.0);
+    st = stash_peek(co);
+    if (st) snprintf(buf, sizeof(buf), "Gold in hand: %.2fG, gold in bank: %.2fG", ch[co].gold / 100.0, st->gold / 100.0);
     else snprintf(buf, sizeof(buf), "Gold in hand: %.2fG", ch[co].gold / 100.0);
     tell_chat(0, cnID, 1, "%s", buf);
 

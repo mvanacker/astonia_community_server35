@@ -6,11 +6,15 @@ int init_database(void);
 int save_char(int cn, int area);
 // what a transaction is made of, for exchange.c
 void batch_begin(void);
-void batch_char(int cn, int area, int depot_leaves);
+void batch_char(int cn, int area);
+struct stash;
+void batch_stash(struct stash *st, int leaves); // what changed in it since the last save
 void batch_clan(int cnr);
 void batch_club(int cnr);
 int batch_things(int keep, int cID, const int *item, int cnt, int stored);
 void batch_bury(int keep);
+void batch_query(const char *query);
+int batch_refused(void); // how many saves were refused so far
 void batch_gift(const char *gift);
 int batch_end(void);
 int database_waits(void); // queries that the database thread hasn't begun
@@ -20,6 +24,12 @@ enum { TRX_OK,
        TRX_AGAIN, // connection lost or deadlock, the whole transaction runs again
        TRX_REFUSED }; // nothing of it is written
 int trx_query(const char *query);
+// A transaction of its own: work() until it comes through, so it must be able to run again after it worked and only
+// the answer was lost. Returns what work() does if that isn't TRX_OK, and nothing of it is written then
+int db_transaction(int (*work)(void *), void *arg);
+int trx_stash(const struct stash *st); // part of one: what changed in the stash
+struct item;
+void convert_old_item(struct item *in, int version); // from a table that isn't converted with the character's save
 int release_char(int cn);
 void exit_database(void);
 void sweep_database(void);
@@ -30,6 +40,9 @@ int db_preconnect(char *opt1, char *opt2); // queue a pass write or check for th
 void db_check_password(char *name, char *password, unsigned int ip); // database thread: a password checked before its login, which then is quick
 int db_party(char *opt1, char *opt2); // queue party work for the database thread (party.c)
 int db_armory(char *opt1, char *opt2); // for armory.c
+int db_craft(char *account); // for craftstore.c
+int db_stash(char *opt1, char *opt2); // for stash.c
+void db_stash_owed(int sID, int tokens);
 int dlog(int cn, int in, char *format, ...) __attribute__((format(printf, 3, 4)));
 unsigned long long get_mail(int to, int from, char *buf, unsigned long long start);
 int send_mail(int to, int from, char *text);
@@ -72,6 +85,3 @@ int plrnotes(int victimID, int sID);
 int showalts(int masterID, int victimID);
 int summary(char *key, int sID);
 void log_dc(int cn);
-struct depot_ppd;
-int load_depot_for_char(int cID, int sID);
-void release_depot(int sID, int cID);

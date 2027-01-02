@@ -100,17 +100,16 @@ As in 3.5, but Miner belongs to the account and grows by digging: level n after 
 
 ## Data
 
-40 bytes in the account's depot record (`struct depot_ppd`, `craft`, before: `dummy[10]`, always 0), so no new save format. It is saved in one transaction with the character and his backpack: after a crash either both the material is gone and the piece there, or neither. Only one character of an account holds it at a time, the others can read it. So two of them can dig at once: both with the account's mining level, and every wall counts if they are in the same area. In another area than the holder's the walls don't count, and the digger is told once who has it. Digging never takes it from anybody.
+What an account knows belongs to all its characters at once, in every area (`src/craftstore.c`). Nobody holds it. It is in two tables of its own, which have nothing to do with the stash:
 
-It comes to whoever needs it: a second character types his command, waits a moment and it is done, and the first one fetches it back the same way. If it can't come (3 seconds of trying), he is told which character has it, and nothing is done or lost. Without it he lends no mastery. Whoever is without it looks once a minute whether it is free, so a master who logs in while another character is still leaving gets it without typing anything. Who comes from another area with it asks for it there as a command does (`DRD_CRAFT_PPD` has when he had it last), so an idle character can't keep it. Logging out frees it; after a crash the area's start does.
-
-| Field | |
+| Table | |
 |---|---|
-| mastery, changes, Miner counted | u8 each |
-| recipes | 96 bits: potions from 0, gear from 64, with every tier |
-| tiers | 4 bits for each of the first 16 kinds of gear: studied up to this tier |
-| dug | walls dug, for the mining level |
-| spare | 12 bytes, for the gathering skills |
+| `craft_account` | account ID, mastery (0 none, 1 alchemist, 2 smith, 3 enhancer), changes of it, whether a Miner's points were counted, walls dug |
+| `craft_recipe` | account ID, recipe (potions from 0, gear from 64), tier: the highest he can make, 255 for the whole kind. A new kind of recipe or a gathering skill needs no new layout |
+
+A server reads them when a character comes, once a minute, and when the crafting window opens, and keeps one copy per account. So what one character learns, another one in the same area knows at once, and one in another area within a minute.
+
+Only changes are written, never the whole: a wall more, a recipe up to this tier or what it was, the first mastery. So characters in several areas can dig and learn at the same time and it adds up. A change goes in the transaction that saves the character who made it, with his backpack: after a crash either the material is gone and the recipe there, or neither. If a save is refused, what was in it is forgotten: every copy is read again.
 
 Everything is done in one go in one tick: checked, paid, made. Nothing is used up if there is no room.
 

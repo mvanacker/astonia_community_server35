@@ -133,13 +133,13 @@ static void test_recipes(void) {
     int n, m, used, potion;
     char text[120];
 
-    check(potion_recipes < CRAFT_GEAR && CRAFT_GEAR + craft_gears <= CRAFT_RECIPES, "the bits in the record are enough");
+    check(potion_recipes < CRAFT_GEAR && CRAFT_GEAR + craft_gears <= CRAFT_RECIPES, "there is room in the record");
     for (n = -5; n < 200; n++) {
         if (!craft_recipe_ok(n)) {
-            check(!craft_learn(&r, n) && !craft_knows(&r, n), "%d is no recipe", n);
+            check(!craft_learn(&r, n, CRAFT_ALL) && !craft_knows(&r, n), "%d is no recipe", n);
             continue;
         }
-        check(!craft_knows(&r, n) && craft_learn(&r, n) && craft_knows(&r, n) && !craft_learn(&r, n), "%s is learnt once", craft_recipe_name(n));
+        check(!craft_knows(&r, n) && craft_learn(&r, n, CRAFT_ALL) && craft_knows(&r, n) && !craft_learn(&r, n, CRAFT_ALL), "%s is learnt once", craft_recipe_name(n));
         check(craft_recipe_price(n) >= 50, "%s has a price", craft_recipe_name(n));
         check(craft_recipe_craft(n) > CRAFT_NONE && craft_recipe_craft(n) < CRAFTS, "%s belongs to a craft", craft_recipe_name(n));
         potion = n < CRAFT_GEAR && potion_recipe[n].stat[1] == -1;
@@ -149,15 +149,15 @@ static void test_recipes(void) {
     }
     memset(&r, 0, sizeof(r));
     for (n = 0; n < craft_gears; n++) {
-        check(craft_gear[n].tiers == 1 || n < CRAFT_TIERED, "there is room in the record for the tiers of %s", craft_gear[n].name);
+        check(craft_gear[n].tiers == 1 || n < 16, "there is room in the message for the tiers of %s", craft_gear[n].name);
         for (m = 1; m <= craft_gear[n].tiers; m++) {
-            check(craft_tier(&r, n) == m - 1 && craft_study(&r, n, m) && craft_tier(&r, n) == m && craft_knows(&r, CRAFT_GEAR + n), "%s up to tier %d", craft_gear[n].name, m);
-            check(!craft_study(&r, n, m) && !craft_study(&r, n, m - 1), "once");
+            check(craft_tier(&r, n) == m - 1 && craft_learn(&r, CRAFT_GEAR + n, m) && craft_tier(&r, n) == m && craft_knows(&r, CRAFT_GEAR + n), "%s up to tier %d", craft_gear[n].name, m);
+            check(!craft_learn(&r, CRAFT_GEAR + n, m) && !craft_learn(&r, CRAFT_GEAR + n, m - 1), "once");
             check(craft_knows_all(&r, CRAFT_GEAR + n) == (m == craft_gear[n].tiers), "the best tier is all of it");
         }
         check(craft_gear[n].tiers == 1 || !(n & 1) || craft_tier(&r, n - 1) == craft_gear[n - 1].tiers, "the neighbour keeps his");
     }
-    check(r.version == CRAFT_VERSION && !r.mastery && !r.dug, "nothing else of the record changes");
+    check(!r.mastery && !r.dug, "nothing else of the record changes");
     check(find("#68 3", &used) == 68 && used == 1 && find("#63", NULL) == -1, "or by its number");
     check(find("fire", &used) != -1 && used == 1 && !strcmp(craft_recipe_name(find("fire edyak azmey", &used)), "Fire"), "one skill without 'potion'");
     check(!strcmp(craft_recipe_name(find("fire immunity", &used)), "Fire and Immunity") && used == 2, "without 'and'");

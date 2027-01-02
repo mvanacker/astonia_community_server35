@@ -49,9 +49,9 @@ A character saved by a newer version cannot log in on an older server, so going 
 
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
-What an account knows of the crafts is in the same row (`struct craft_record` in `struct depot_ppd`, 40 bytes that were always 0 and carry a version of their own; docs/crafts.md).
+What an account knows of the crafts is in tables of its own, `craft_account` and `craft_recipe` (docs/crafts.md, "Data"). Nobody holds them, only changes are written, in the same transaction as the character who made them.
 
-The account depot (`depot` table) has no version, so `load_depot()` converts its weapons, capes and gloves every time; converting a converted item does nothing. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
+Every tab of the account's depot has the version it was written with (`save_version` in `stash_tab`, docs/stash.md) and is converted when it is read (`convert_old_item()` in `src/database.c`): a migration that changes items has to be added there too. A tab older than `SAVE_ITEM_VERSION` or newer than this server is not opened. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
 
 Hand to Hand went without a new version as well (docs/no-hand-to-hand.md): `forget_hands()` gives back the experience at every login that finds some, `weaponrule_handless()` turns the gloves into daggers in `update_fix_item()`, and both find nothing the second time.
 
@@ -59,7 +59,7 @@ Item IDs are the same kind of change. Two key parts once had the ID of another q
 
 ## Exchanges: who is saved together
 
-Characters (with their depot), clans, clubs, bodies and what the trader holds are saved at different times. When something goes from one to the other and the area crashes after only one of them was saved, it would be there twice or not at all. So whoever shared something since the last save is saved together, in one database transaction (`src/exchange.c`).
+Characters, the stashes of accounts (depot and bank, docs/stash.md), clans, clubs, bodies and what the trader holds are saved at different times. When something goes from one to the other and the area crashes after only one of them was saved, it would be there twice or not at all. So whoever shared something since the last save is saved together, in one database transaction (`src/exchange.c`).
 
 **For a new feature: call `exchange(cn, co)` when two players gave each other something.** That is all. It may be called too often (a loop costs nothing), does nothing for NPCs, and doesn't save at once: it links the two, and the next save of either writes both and takes the link apart. Links add up: A with B and B with C makes all three one save.
 
@@ -68,6 +68,7 @@ Characters (with their depot), clans, clubs, bodies and what the trader holds ar
 | `exchange(cn, co)` | from player to player: items, gold, anything in the save. The trade window calls it once for a whole trade (docs/trade.md) |
 | `exchange_left(cn, in)`, `exchange_got(cn, in)` | the item lies somewhere in between, or an NPC passes it on. `give_char_item()` and taking from the ground or a body already call the second one |
 | `exchange_clan(cn, cnr)`, `exchange_club(cn, cnr)` | gold or jewels into or out of the treasury. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
+| `stash_changed(st, tab, cn)` | something in the stash of his account changed. Links him to it with `exchange_stash()` |
 | `exchange_save_gift(cn, gift)` | something goes from him into a table of its own: he is saved with it at once. Only the clan armory (`src/armory.c`) does this |
 | `exchange_hold()`, `exchange_take()`, `exchange_end()` | an NPC keeps things for a player for a while, see `trader_driver()` |
 
@@ -80,7 +81,8 @@ How it is written:
 - A lost connection or a deadlock repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
 - All tables of a save must be InnoDB. Each area server checks at start and converts them if not.
 - A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. The trader's items are kept the same way, and go to whoever they were meant for if he has left. Things that are cleared away elsewhere (a random dungeon that collapses) go straight to the grave keeper with `exchange_grave()`, in one transaction with whoever put them down since his last save.
-- `deliver_graves()` moves the items from `graves` to the depot in one transaction.
+- `deliver_graves()` (`src/stash.c`) moves the items from `graves` to the stash in the transaction that takes the stash.
+- If a refused save had a stash in it, its account goes back to the last save: the stash is read again and its characters in this area are sent out (`stash_lost()`). So nothing between a stash and its own characters is ever there twice, not even then.
 
 What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. Payment tokens held by the trader are lost, as before. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".
 
@@ -117,4 +119,4 @@ Somebody may still be saved in an area that is gone. `save_open_area()` and `sav
 ## Not covered yet
 
 - `db_rescue_char` (the admin rescue command) still checks only the blob size.
-- Clan, club and depot blobs are raw structs too and have no version.
+- Clan and club blobs are raw structs too and have no version.

@@ -104,7 +104,7 @@ What was there before the switch keeps its worth, and the better reading counts:
 | An item with more complexity than its bonuses cost | measured by what they cost, so in better condition |
 | An item with unusually little complexity (good orbs, welds) | keeps it, and with it the advantage: cheaper to bring to 120% |
 
-Stones and orbs are converted when they are loaded with their owner (`update_fix_item()`), items need nothing.
+Stones and orbs are converted when they are loaded with their owner or taken out of a tab of the stash (`update_fix_item()`; doing it again changes nothing), items need nothing.
 
 **What merchants pay** had to change with it. In 3.5 they pay 10 silver pieces for a point of strength, so a stone in an orb was worth what it was worth alone. With stones of 1,000 that would have been about 4,000G an hour at level 118, against 110G for all drops of an hour of pentagrams today. So a point in an orb counts 1, about the worth of a Hell stone itself, and in gear only the first 275 (any +1) count 10 as before and the rest a tenth: a found +21 is worth 91G, a +1 28G as today. Good gear from before loses worth for merchants as soon as it wears or is enhanced, not for players.
 
