@@ -55,6 +55,8 @@ Hand to Hand went without a new version as well (docs/no-hand-to-hand.md): `forg
 
 Item IDs are the same kind of change. Two key parts once had the ID of another quest's item (Homden's ring and the palace chest's key parts, the dictionary and the first part of the golems' key), so one NPC could take the other's item. The key parts have IDs of their own now. `update_fix_item()` (`src/tool.c`) tells the old ones by their driver and gives them the new ID: when a character loads, and when something is taken out of a depot. It can run as often as it likes. An ID must never be used twice; `tests/unit/item_ids_test.py` checks `src/item_id.h`.
 
+Names of items are saved with them too. The keys were renamed in 2027 ("Skel-Key-1" became "Skeleton Crypt Key 1"); `keyname_convert()` (`src/keyname.h`, called from `update_fix_item()`) gives a key from an old save its new name by its ID and old name. Nothing in the code may compare an item's name: quests, doors and chests go by the ID. The client does pick the picture of a key by its name and description, so a renamed or new key belongs into its list too (`tools/art/key_list.py` there).
+
 ## Exchanges: who is saved together
 
 Characters (with their depot), clans, clubs, bodies and what the trader holds are saved at different times. When something goes from one to the other and the area crashes after only one of them was saved, it would be there twice or not at all. So whoever shared something since the last save is saved together, in one database transaction (`src/exchange.c`).

@@ -2668,7 +2668,7 @@ void palace_key(int in, int cn) {
                 it[in].ID = IID_AREA11_PALACEKEY;
                 it[in].driver = 0;
                 it[in].flags &= ~(IF_USE);
-                strcpy(it[in].name, "Palace Key");
+                strcpy(it[in].name, "Ice Palace Key");
                 strcpy(it[in].description, "The key to the ice palace.");
             }
 
@@ -3871,7 +3871,7 @@ void minegatewaykey(int in, int cn) {
         it[in].sprite = 52200;
         it[in].flags &= ~IF_USE;
         it[in].ID = IID_MINEGATEWAY;
-        strcpy(it[in].name, "Mine gateway key");
+        strcpy(it[in].name, "Mine Gateway Key");
         strcpy(it[in].description, "A fully assembled key.");
         break;
     }
