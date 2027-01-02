@@ -1974,9 +1974,11 @@ def party_missions():
             if cn:
                 b.attack(cn)
                 if len(left()) == 1:  # she must have struck before the last one falls, and he struck the others
-                    together()
-                    b.attack(cn)
-                    until(lambda: cn not in left() or any((c["x"], c["y"]) == (b.x, b.y) and c["action"] in (4, 5, 6) for c in b.characters()), 8)
+                    for _ in range(16):
+                        if max(abs(a.x - b.x), abs(a.y - b.y)) > 2:  # he comes along, or he is too far off for his part
+                            a.say("/goto %d %d" % (b.x, b.y))
+                        if until(lambda: cn not in left() or any((c["x"], c["y"]) == (b.x, b.y) and c["action"] in (4, 5, 6) for c in b.characters()), 0.5):
+                            break
                     until(lambda: cn not in left(), 1)
                 a.attack(cn)
             for _ in range(10 if cn else 1):

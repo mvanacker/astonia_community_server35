@@ -119,17 +119,17 @@ What each member earns against somebody alone, exp with missions and drops, from
 
 Before is without added groups and with a group counting for one member's mission. The model is higher than the real server for big parties, probably because it lets a party find and split its fights without losing time.
 
-Scripted warriors with typical gear on a real server, seven minutes a round, in parties of 2, 3 and 5 against one alone, two or three rounds each. All exp is kill exp and the missions, which are counted from the groups slain. They drink when they are low:
+Scripted warriors with typical gear on a real server, seven minutes a round, in parties of 2, 3 and 5 against one alone, two to four rounds each. All exp is kill exp and the missions, which are counted from the groups slain. They drink when they are low:
 
 | Members | 2 | 3 | 5 |
 |---|---|---|---|
-| level 50, all exp of each | 99% | 88% | 102% |
-| level 75, all exp of each | 95% | 109% | 94% |
-| level 50, kill exp of each | 98% | 80% | 94% |
-| level 75, kill exp of each | 97% | 102% | 92% |
-| mission demons of each, 50 and 75 | 101 and 95% | 96 and 111% | 111 and 94% |
+| level 50, all exp of each | 101% | 89% | 104% |
+| level 75, all exp of each | 98% | 112% | 96% |
+| level 50, kill exp of each | 99% | 81% | 95% |
+| level 75, kill exp of each | 99% | 105% | 95% |
+| mission demons of each, 50 and 75 | 103 and 97% | 98 and 114% | 113 and 97% |
 
-Single rounds of one size lie up to 18 points apart, so this says about as much as alone, not which size is best. Left out are two rounds at level 50: one alone who died, and one of five that fought only a sixth of the time. Drops were measured earlier, at 93 to 103, 82 to 94 and 85 to 114% of alone.
+Single rounds of one size lie up to 19 points apart, so this says about as much as alone, not which size is best. Left out are two rounds at level 50: one alone who died, and one of five that fought only a sixth of the time. Nobody gains by a third who doesn't fight (one round each at 75): with one who never strikes by himself but hits back when he is hit each got 89%, with one the demons don't see the two who fought got 79% each, and a single demon counted for him. Drops were measured earlier, at 93 to 103, 82 to 94 and 85 to 114% of alone.
 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
