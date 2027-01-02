@@ -8,7 +8,7 @@ It works for the area the god is in, until it is switched off there or that area
 
 | Words | What happens |
 |---|---|
-| `/quiet on` | Every monster leaves, none comes back, and pentagrams call nobody by themselves or when touched. Chosen groups (`/pents group`) still come, and the demon lord of a mission. Said again, it sends away those the test called. Merchants, quest givers and everybody else who can't be attacked stay. |
+| `/quiet on` | Every monster leaves, none comes back, and pentagrams call nobody by themselves or when touched. Chosen groups (`/pents group`) still come, and the demon lord of a mission. Said again, it sends away those the test called. Outside it is bright day until `/quiet off` or `/dlight 0`; for caves there is `/infrared`. Merchants, quest givers and everybody else who can't be attacked stay. |
 | `/quiet on 26 51 2` | The same, but those in the 5x5 tiles around 26,51 stay. |
 | `/quiet call mad_knight 113 64` | A monster by the name of its template in the zone files, on exactly that tile. The answer has its number. It doesn't come back when slain. |
 | `/quiet hold`, `/quiet go` | Monsters stand still and do nothing, and then do as they like again. |

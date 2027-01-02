@@ -1770,9 +1770,9 @@ def lord_is_big(g, lord):
         g.say("/setskill Godtest %s %d" % (skill, value))
     check(g.wait_for(lambda: (g.mana or 0) >= 12, 60), "he has mana (%r)" % g.mana)  # with /lords plain the lord gives some every 9 seconds
     quiet(g, "hold")
+    quiet(g, "put %d %d %d" % (lord()["cn"] if lord() else 0, x + 3, y))  # first, or he may stand where the other goes
     g.say("/goto %d %d" % (x - 4, y))
     check(g.wait_for(lambda: (g.x, g.y) == (x - 4, y), 10), "stands in the hall (at %s)" % ((g.x, g.y),))
-    quiet(g, "put %d %d %d" % (lord()["cn"] if lord() else 0, x + 3, y))
     check(g.wait_for(lambda: lord() and (lord()["x"], lord()["y"]) == (x + 3, y), 10), "and the lord 7 tiles from him (%r)" % lord())
     was = lord()["health"] if lord() else 0
     g.fireball(x + 3, y + 1)
@@ -3013,6 +3013,7 @@ def piercing():
     m.say("/goto %d %d 7" % (x - 4, y))
     require(m.wait_for(lambda: m.login_done and (m.x, m.y) == (x - 4, y), 30), "in the fire pentagrams (at %s)" % ((m.x, m.y),))
     invisible(m, True)
+    infrared(m, True)  # no light down here but what somebody carries
     m.say("/classpicks on")  # for the bolt
     quiet(m, "on", "hold")
     a, b = (call(m, "penter34", at, y) for at in (x, x + 4))

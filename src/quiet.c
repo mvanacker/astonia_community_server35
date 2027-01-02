@@ -21,6 +21,8 @@
 #include "missionlord.h"
 #include "quiet.h"
 
+extern int dlight_override; // command.c: 0 goes by the clock
+
 int quiet_allowed = 0;
 int quiet_on = 0;
 int quiet_hits = 0;
@@ -124,10 +126,11 @@ int quiet_command(int cn, const char *ptr) {
     if (!strcasecmp(word, "on")) {
         sscanf(ptr, "%d %d %d", &a, &b, &c);
         quiet_on = 1;
+        dlight_override = 255; // at night nobody sees far
         a = empty_area(a, b, c);
         log_char(cn, LOG_SYSTEM, 0, "Quiet: on in area %d, %d monsters have left.", areaID, a);
     } else if (!strcasecmp(word, "off")) {
-        quiet_on = quiet_hold = quiet_hits = 0;
+        quiet_on = quiet_hold = quiet_hits = dlight_override = 0;
         log_char(cn, LOG_SYSTEM, 0, "Quiet: off in area %d, the monsters come back.", areaID);
     } else if (!strcasecmp(word, "hold") || !strcasecmp(word, "go")) {
         quiet_hold = !strcasecmp(word, "hold");
