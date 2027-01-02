@@ -42,6 +42,7 @@
 #include "clanlog.h"
 #include "tell.h"
 #include "respawn.h"
+#include "quiet.h"
 #include "swear.h"
 #include "misc_ppd.h"
 #include "libload.h"
@@ -2356,6 +2357,9 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         log_char(cn, LOG_SYSTEM, 0, "Skills go to %d here in area %d, %s. Change with /nolimit on or /nolimit off.", nolimit_on ? RAISE_MAX_NEW : RAISE_MAX, areaID, nolimit_on ? "items as far as their level" : "items to +20");
         return 1;
     }
+
+    // for tests, quiet.h
+    if ((len = cmdcmp(ptr, "quiet", 5)) && quiet_command(cn, ptr + len)) return 1;
 
     // the switch for the demon lords' marked attacks, for this area until the server restarts
     if ((len = cmdcmp(ptr, "lords", 5)) && (ch[cn].flags & CF_GOD)) {

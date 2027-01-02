@@ -43,11 +43,17 @@
 #include "clan.h"
 #include "exchange.h"
 #include "hardcore.h"
+#include "quiet.h"
 
 // respawn character tmp at tmpx,tmpy
 // if that place is occupied, try again in one second
 static void respawn_callback(int tmp, int tmpx, int tmpy, int tmpa, int dum) {
     int cn;
+
+    if (quiet_on) { // a test wants nobody here
+        set_timer(ticker + TICKS, respawn_callback, tmp, tmpx, tmpy, tmpa, 0);
+        return;
+    }
 
     cn = create_char_nr(tmp, tmpa);
 
@@ -77,6 +83,11 @@ static void respawn_callback(int tmp, int tmpx, int tmpy, int tmpa, int dum) {
     destroy_char(cn);
 
     set_timer(ticker + TICKS * 10, respawn_callback, tmp, tmpx, tmpy, tmpa, 0);
+}
+
+void respawn_later(int cn, int ticks) {
+    register_respawn_death(cn);
+    set_timer(ticker + ticks, respawn_callback, ch[cn].tmp, ch[cn].tmpx, ch[cn].tmpy, ch[cn].tmpa, 0);
 }
 
 void log_player_death(int cn, char *reason, int itemflag) {
@@ -235,10 +246,7 @@ int kill_char(int cn, int co) {
 
     char_driver(ch[cn].driver, CDT_DEAD, cn, co, 0);
 
-    if (ch[cn].flags & CF_RESPAWN) {
-        register_respawn_death(cn);
-        set_timer(ticker + ch[cn].respawn, respawn_callback, ch[cn].tmp, ch[cn].tmpx, ch[cn].tmpy, ch[cn].tmpa, 0);
-    }
+    if (ch[cn].flags & CF_RESPAWN) respawn_later(cn, ch[cn].respawn);
 
     ch[cn].flags |= CF_DEAD;
 

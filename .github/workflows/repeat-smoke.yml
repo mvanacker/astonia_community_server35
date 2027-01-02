@@ -1,0 +1,47 @@
+# The smoke test many times over, to find out whether a check depends on luck (docs/quiet.md).
+# Only by hand: gh workflow run repeat-smoke.yml --ref <branch> -f rounds=10
+name: Repeat smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: How many times each group is played in each of the two builds
+        default: "10"
+
+jobs:
+  plan:
+    runs-on: ubuntu-22.04
+    outputs:
+      rounds: ${{ steps.plan.outputs.rounds }}
+      groups: ${{ steps.plan.outputs.groups }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Rounds and groups
+        id: plan
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+        run: |
+          echo "rounds=$(seq "$ROUNDS" | jq -cs .)" >> "$GITHUB_OUTPUT"
+          echo "groups=$(sed -n 's/^groups="\([^"]*\)".*/\1/p' tests/smoke/run.sh | jq -cR 'split(" ")')" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: plan
+    name: ${{ matrix.group }}, ${{ matrix.sanitize == 1 && 'sanitizers' || 'normal' }}, ${{ matrix.round }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitize: [0, 1]
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}
+        round: ${{ fromJSON(needs.plan.outputs.rounds) }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Smoke test
+        run: SANITIZE=${{ matrix.sanitize }} tests/smoke/run.sh --group ${{ matrix.group }}

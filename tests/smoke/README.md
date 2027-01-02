@@ -12,7 +12,11 @@ tests/smoke/run.sh
 
 The checks are in three groups, which need nothing from each other: `play` (one character: login, fights, looting, the governor, dialogues, items, the clan armory, the stash), `together` (parties, lost connections, the borders between areas, class picks) and `pentagrams` (demons, Pulse, death, a crash, many players at once). CI plays each on a server of its own, about 10 minutes with the build; `tests/smoke/run.sh` plays all of them on one, `tests/smoke/run.sh --group play` one of them. A new check goes into `GROUPS` in `smoke_test.py`, into the shortest group where it fits: the log prints how long each took. `grown_up()` gives Godtest and Othertest what the other groups expect of them. A check of the server log in `run.sh` stands in `if only GROUP` when only that group makes its lines. `tests/unit/smoke_groups_test.py` fails when a check is in no group or CI leaves a group out.
 
-Set `KEEP=1` to leave the server running afterwards. The test uses the game ports 27584-27620, so stop any other local Astonia server first. CI runs it on every push and pull request.
+Set `KEEP=1` to leave the server running afterwards. The test uses the game ports 27584-27620, so stop any other local Astonia server first. Or give it another address of this computer, then any number of them run side by side: `SMOKE_HOST=127.0.0.31 tests/smoke/run.sh --group play`. CI runs it on every push and pull request.
+
+To see whether a check depends on luck, play everything many times on GitHub: `gh workflow run repeat-smoke.yml --ref <branch> -f rounds=10` (every group in both builds, side by side).
+
+Nothing in a check should depend on monsters that happen to be there, on the dice or on how fast the computer is: `/quiet` ([docs/quiet.md](../../docs/quiet.md)) empties an area, calls monsters onto a tile and lets them stand still.
 
 When the protocol changes, update `astonia_client.py`: its command lengths mirror `prefetch()` in the community client, and it stops with an error on any command it doesn't know.
 
@@ -56,7 +60,7 @@ Parties (docs/groups.md): Fighttest, Healtest and Oldtest (a protocol 3 client) 
 
 Area pre-connect (docs/protocol.md): Godtest stands next to the step trap from Cameron to Aston, gets the exit hint, opens a view of Aston with its pass (`Viewer` in `astonia_client.py`), checks the view and that no character appeared there, that reused, forged and malformed passes are refused, then steps through and prints how long the view stood in for the real map. `run.sh` checks from the server log that the view was not counted as a player online. `border()` then checks what makes the border invisible: the hint 44 tiles away, the view's eye following the player along the passage and never leaving it, an announced login that lands without a detour, and a player who left out of combat arriving out of combat.
 
-Piercing: among five small demons at a fire pentagram Pulsetest, invisible, throws a Frostbolt and a lightning ball through one demon at another 3 to 5 tiles behind it, and both must lose health (docs/classes.md, "How balls and bolts fly").
+Piercing: in an empty hall two demons stand in a line before Pulsetest, 4 tiles apart. A Frostbolt and a lightning ball through the first must hurt the second as well (docs/classes.md, "How balls and bolts fly").
 
 Many players at once (`crowd.py`, last, not with `SANITIZE=1`): 16 god characters go round the earth pentagrams for two and a half minutes, each touching pentagrams and slaying the groups that come. `run.sh` prints the tick times of those minutes from the telemetry (`ev=online`) and fails when the average is over 20,000 of the 41,666 us a tick has.
 

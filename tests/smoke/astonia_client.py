@@ -12,6 +12,7 @@ guessing.
 import socket
 import struct
 import time
+import weakref
 import zlib
 
 LOGIN_PORT = 27584
@@ -479,6 +480,10 @@ def _empty_tile() -> dict:
 
 
 class Client:
+    together = True  # read by whichever client is waiting, see _read_others()
+    open_clients = weakref.WeakSet()
+    others_read = 0.0
+
     def __init__(self, host: str, name: str, password: str, port: int = LOGIN_PORT, log=None, version: int = CLIENT_PROTOCOL_VERSION):
         self.host = host
         self.version = version
@@ -502,6 +507,8 @@ class Client:
 
     def reset_state(self):
         self.inbuf = b""
+        self.held = b""  # arrived while another client was waiting
+        self.open_clients.add(self)
         self.zs = zlib.decompressobj()
         self.login_done = False
         self.tick = 0
@@ -628,8 +635,10 @@ class Client:
         """Read and process server ticks for about `seconds`."""
         end = time.time() + seconds
         while self.sock and time.time() < end:
+            self._read_others()
             try:
-                data = self.sock.recv(65536)
+                data, self.held = self.held, b""
+                data = data or self.sock.recv(65536)
             except BlockingIOError:
                 time.sleep(0.01)
                 continue
@@ -644,6 +653,20 @@ class Client:
             if self.login_done and self.redirect_port:
                 self._change_area()
                 end = max(end, time.time() + 1)
+
+    def _read_others(self):
+        """Take what the server sent to the other clients of this test, without
+        looking at it: one that isn't read for some seconds fills the server's
+        buffer (OBUFSIZE), and is cut off."""
+        if not self.together or time.time() < Client.others_read + 0.2:
+            return
+        Client.others_read = time.time()
+        for c in list(self.open_clients):
+            if c is not self and c.together and c.sock:
+                try:
+                    c.held += c.sock.recv(65536)
+                except OSError:
+                    pass  # nothing there, or it finds out itself
 
     def _drain(self):
         while True:
@@ -1244,6 +1267,8 @@ class Viewer(Client):
     (docs/protocol.md, "Area pre-connect"): the server streams the map
     around the pass's arrival spot and ignores everything we send but
     keep-alives. tick_times holds when each tick arrived."""
+
+    together = False  # it has a thread of its own
 
     def __init__(self, host: str, port: int, name: str, pass_: bytes, log=None):
         super().__init__(host, name, "", port=port, log=log)

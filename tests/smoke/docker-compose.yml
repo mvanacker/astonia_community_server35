@@ -32,13 +32,14 @@ services:
       AS35_DBNAME: merc35
       AS35_CHATHOST: localhost
       AS35_NO_SKILL_LIMIT: ${AS35_NO_SKILL_LIMIT:-0} # run.sh switches it on at the end of the group play
+      AS35_TEST_SERVER: 1 # the command /quiet, docs/quiet.md: never on a server with players
       AS35_HELL_PENTS: 1 # shut unless it is asked for, docs/hell.md
       # Only used by the SANITIZE=1 build. LeakSanitizer doesn't run on 32-bit.
       ASAN_OPTIONS: detect_leaks=0:abort_on_error=0
       UBSAN_OPTIONS: print_stacktrace=1
     ports:
       # this computer only, and only 127.0.0.1: the play server (docker/play.yml) has the same ports on 127.0.0.2
-      - "127.0.0.1:27584-27620:27584-27620"
+      - "${SMOKE_HOST:-127.0.0.1}:27584-27620:27584-27620"
     healthcheck:
       # Healthy once every area server from the entrypoint's list is running.
       test: ["CMD-SHELL", "[ \"$$(pgrep -c server35)\" -ge 30 ]"]
