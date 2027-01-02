@@ -11,8 +11,9 @@ struct stash;
 void batch_stash(struct stash *st, int leaves); // what changed in it since the last save
 void batch_clan(int cnr);
 void batch_club(int cnr);
-int batch_things(int keep, int cID, const int *item, int cnt, int stored);
-void batch_bury(int keep, int refused); // refused: only if this batch is refused
+unsigned long long batch_number(void); // for a new keep
+int batch_things(unsigned long long keep, int cID, const int *item, int cnt, int stored);
+void batch_bury(unsigned long long keep, int refused); // refused: only if this batch is refused
 void batch_node(int node, int save); // what this save is called, see exchange.c,
 void batch_needs(int node, int save); // and one it builds on: refused with it
 int batch_empty(void);
@@ -36,7 +37,7 @@ void convert_old_item(struct item *in, int version); // from a table that isn't 
 // After a refused save: what the database has is right, and free for everybody again
 void batch_release_char(int cn);
 void batch_release_stash(int sID);
-void batch_release_things(int keep);
+void batch_release_things(unsigned long long keep);
 int db_late_stash(int sID); // database thread: does a save with this stash still wait?
 void exit_database(void);
 void sweep_database(void);
@@ -49,6 +50,8 @@ int db_party(char *opt1, char *opt2); // queue party work for the database threa
 int db_armory(char *opt1, char *opt2); // for armory.c
 int db_market(char *opt1, char *opt2); // for market.c
 int db_stash(char *opt1, char *opt2); // for stash.c
+void late_command(int cn, int giveup); // shows staff which saves wait, or gives up that one
+int late_alarm(void); // every second: has one been waiting for too long? 1: staff was told
 int dlog(int cn, int in, char *format, ...) __attribute__((format(printf, 3, 4)));
 unsigned long long get_mail(int to, int from, char *buf, unsigned long long start);
 int send_mail(int to, int from, char *text);

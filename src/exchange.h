@@ -82,6 +82,7 @@ void exchange_last_save_stash(int nr); // it leaves with the save that is just m
 // The database refused the save with these nodes ("<node> <save>,"...). Called
 // by its thread; exchange_tick() takes back what the game did since.
 void exchange_refused(const char *nodes);
+void exchange_written(int node, int save); // it is in the database. Called by its thread, too
 void exchange_tick(void);
 
 // Saves that the database couldn't do yet: pairs of node and save, late 1 or 0. Called by its thread
