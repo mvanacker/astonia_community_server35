@@ -7,7 +7,8 @@
 The builds are for characters without a limit on raised skills, where only the exp price holds them back. The demons are what
 zones/27 makes them, with zones/27/hell_strength.itm as the one table to change.
 
-Groups are a model of players of one kind who share every pentagram's demons evenly. Nobody heals, blesses or stands in front for
+Groups are a model of parties of one kind of player who share every fight evenly, with the demons the server sends a party on top (--apart: they
+stand together without being a party, and share the usual ones). Nobody heals, blesses or stands in front for
 another, and class skills are left out, so real groups do better, those with a mage most of all. The big demons of the ice
 strike their heavy blow here as on the server, unlike in the tables of exprate.py."""
 
@@ -22,6 +23,7 @@ import character as c
 import demons as dm
 import exprate as e
 import exprate_builds as eb
+import partymore
 import pentmap as pm
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hell_builds.json')
@@ -79,7 +81,11 @@ def share(size):
     return call
 
 
-def play(cls, stats, level, pent, size, hours=4.0, seed=1):
+def play(cls, stats, level, pent, size, hours=4.0, seed=1, party=True):
+    """party: as a party they get src/demonkind.h PARTY_MORE groups on top, all at once; without one they share the usual group."""
+    if size == 1 or party:
+        more = partymore.server_numbers()[size - 2] if size > 1 else 0
+        return e.simulate(cls, stats, level, pent, 'daring', hours, 'linear', seed, moving='short', kinds=True, size=size, more=more)
     e.call = share(size)
     try: r = e.simulate(cls, stats, level, pent, 'daring', hours, 'linear', seed, moving='short', kinds=True)
     finally: e.call = whole_group
@@ -88,9 +94,9 @@ def play(cls, stats, level, pent, size, hours=4.0, seed=1):
     return r
 
 
-def best(cls, level, gear, pent, size, hours=4.0):
+def best(cls, level, gear, pent, size, hours=4.0, party=True):
     """The build that earns most of those that live; if none does, the one that dies least"""
-    runs = [(play(cls, b, level, pent, size, hours), name) for name, b in own_builds().items() if name.startswith(f'{cls} {level} {gear} ')]
+    runs = [(play(cls, b, level, pent, size, hours, party=party), name) for name, b in own_builds().items() if name.startswith(f'{cls} {level} {gear} ')]
     return min(runs, key=lambda x: (x[0]['deaths'] > LIVES, x[0]['deaths'] if x[0]['deaths'] > LIVES else 0, -x[0]['exp']))
 
 
@@ -99,13 +105,13 @@ def sections(level):
     return [n for n in (48, *sorted(pm.area(27)[1])) if e.demon_levels(n)[1] + 10 >= level]
 
 
-def groups(level, gear, classes):
+def groups(level, gear, classes, party=True):
     rows = []
     for cls in classes:
         for pent in sections(level):
             row = [NAMES[cls], ('ice ' if pent < 49 else 'Hell ') + str(e.demon_levels(pent)[1])]
             for size in SIZES:
-                r, _ = best(cls, level, gear, pent, size)
+                r, _ = best(cls, level, gear, pent, size, party=party)
                 row.append(f"{r['exp']:,.0f} ({r['acts'] / max(1, r['demons']):.0f})" if r['deaths'] <= LIVES else f"dies {r['deaths']:.1f}")
             rows.append(row)
     print(f'Level {level}, {gear} gear: exp per hour (swings or casts a demon), or how often he dies in an hour')
@@ -202,10 +208,11 @@ def main():
     ap.add_argument('cmd', choices=('groups', 'v3', 'solve'))
     ap.add_argument('--level', type=int, choices=LEVELS, default=110)
     ap.add_argument('--gear', choices=GEARS, default='max')
+    ap.add_argument('--apart', action='store_true', help='they stand together without being a party, so no more demons come')
     ap.add_argument('--class', dest='cls', choices=tuple(NAMES))
     a = ap.parse_args()
     classes = [a.cls] if a.cls else list(NAMES)
-    if a.cmd == 'groups': groups(a.level, a.gear, classes)
+    if a.cmd == 'groups': groups(a.level, a.gear, classes, not a.apart)
     elif a.cmd == 'v3': v3()
     else: solve(classes)
 
