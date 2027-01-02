@@ -3720,6 +3720,7 @@ def hell():
         check(use_door(inside), "then the door lets him in (at %s)" % ((g.x, g.y),))
         boss = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon" and c["level"] == 104 and max(abs(c["x"] - 26), abs(c["y"] - 51)) <= 3), None)
         check(g.wait_for(lambda: boss() and boss()["sprite"] == 713, 10), "where a big one waits (%r)" % boss())
+        quiet(g, "on")  # the big one may stand right before the door
         g.use(*bossdoor)
         check(g.wait_for(lambda: g.y >= 55, 10), "and out again (at %s)" % ((g.x, g.y),))
 
