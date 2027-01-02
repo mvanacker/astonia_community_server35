@@ -2765,7 +2765,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
             return 1;
         }
         if (nr) dlog(cn, 0, "gives up late save %d", nr);
-        db_late_saves(ch[cn].ID, nr);
+        late_command(cn, nr);
         return 1;
     }
 

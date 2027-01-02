@@ -50,7 +50,8 @@ int db_party(char *opt1, char *opt2); // queue party work for the database threa
 int db_armory(char *opt1, char *opt2); // for armory.c
 int db_market(char *opt1, char *opt2); // for market.c
 int db_stash(char *opt1, char *opt2); // for stash.c
-int db_late_saves(int cnID, int giveup); // tells staff which saves wait, or gives up that one
+void late_command(int cn, int giveup); // shows staff which saves wait, or gives up that one
+int late_alarm(void); // every second: has one been waiting for too long? 1: staff was told
 int dlog(int cn, int in, char *format, ...) __attribute__((format(printf, 3, 4)));
 unsigned long long get_mail(int to, int from, char *buf, unsigned long long start);
 int send_mail(int to, int from, char *text);

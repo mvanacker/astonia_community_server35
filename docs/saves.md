@@ -90,7 +90,7 @@ Then the database has nothing of it, so nothing of it may stay in the game, or a
 
 1. Every save has a list of who is in it, with his save number, and of the saves it builds on: the one before of each of them, and those others took something from. The database thread remembers the refused ones and refuses whatever builds on them (`why=earlier` in the telemetry). So no half of an exchange is written later.
 2. It tells the game (`exchange_refused()`), and `exchange_tick()` takes back what happened since: the characters are sent out without being saved and are told that the last few minutes are gone and why, stashes are thrown away and read again, bodies are removed and the grave keeper gets what the database has of them, what they put on the ground, into a container or into an NPC's hand is gone, and so are a merchant's wares from them.
-3. The treasury of a clan or club stays, only what these players put in or took out is corrected, with a line in the clan's log. Its next save waits for an older one of its own that isn't through yet.
+3. The treasury of a clan or club stays, only what these players put in or took out is corrected, with a line in the clan's log. Every movement is kept until the save it belongs to is written, however many there are (`move` in `src/exchange.c`). Its next save waits for an older one of its own that isn't through yet.
 
 Only the check of the rows refuses a save (or one before it that was refused). Any other error is a save that waits, see below. So it should never happen: a row belongs to somebody else only if it was changed by hand or an area was started twice. Look into every line (`saverefused`).
 
@@ -104,8 +104,9 @@ Disk full, a table that is locked, missing or broken, a value it doesn't take: e
 
 - Whatever builds on a save that waits, waits behind it. Everybody else's go on. A character whose save waits gets no regular saves on top of it, so the list stays short.
 - **One save that is never written holds up others too**: everybody who shared something with that character since, from one to the next (a trade, a gift, a thing picked up, the same ware at one merchant, the same club or clan bank). They play on, but what they do isn't written either, and it is lost if the area stops.
-- Whoever of them leaves can't log in before his save is through ("Please try again"), and the stash of his account stays shut for his other characters in other areas. So nobody ever comes back from an older save while a newer one is on its way.
-- **How the operator sees it:** `SAVE FAILED: <error>, characters <numbers>, ...` in the area's log at the first failure, `SAVE WAITS` every 10 seconds as long as there is one, `SAVE ALARM` after 3 minutes and every 3 minutes from then on (`LATE_ALARM`), also in the staff channel of the chat (31), and `SAVE OVER` at the end; the error's own text is in the `save:` line above. The same as `savelate` in the telemetry. What to do: fix the database (free the disk, repair the table). Don't restart the area servers before that: the saves are only in their memory.
+- Whoever of them leaves can't log in before his save is through ("Please try again"), and the stash of his account stays shut for his other characters, also as long as only its release waits after a refusal (`BATCH_STASH` beside the queries says whose stash they change). So nobody ever comes back from an older save while a newer one is on its way.
+- **How the operator sees it:** `SAVE FAILED: <error>, characters <numbers>, ...` in the area's log at the first failure, `SAVE WAITS` every 10 seconds as long as there is one, `SAVE ALARM` once the oldest save has waited for 3 minutes and every 3 minutes from then on (`LATE_ALARM`), also in the staff channel of the chat (31), and `SAVE OVER` at the end; the error's own text is in the `save:` line above. The same as `savelate` in the telemetry. What to do: fix the database (free the disk, repair the table). Don't restart the area servers before that: the saves are only in their memory.
+- **The alarm comes from the game thread** (`late_alarm()`, every second), by the age of the oldest save that isn't written, wherever it is: in the list of those that wait, in the queue, or in the hands of the database thread. So it also comes when that thread hangs: the database is gone, or a table is locked and a query doesn't return. Then the reason is `no answer` (`noanswer` in the telemetry), and there is no `SAVE FAILED` or `SAVE WAITS` before it. `/latesaves` answers then too and says how many are in the queue; a `giveup` is done as soon as the database answers again.
 - **If one save can never be written** (the others go through, this one doesn't), a god can give it up. In the area the alarm names, `/latesaves` lists what waits there, with a number for each and behind which one it waits. `/latesaves giveup <number>` gives up that one, and then it counts as refused (above): everybody in it, and everybody who shared something with them since, is sent out to his last good save. Nothing is there twice, but their last minutes are gone. It only works for one that doesn't wait behind another. What frees the rows afterwards is a save too, so as long as the database takes nothing at all, they can't log in: repair it first.
 - If the area server is shut down all the same, it goes on trying for 20 seconds (`LATE_QUIT`), then it writes `SAVE LOST` for each and stops. That is like a crash for these characters: everybody is back at his last save that worked, and nothing is there twice.
 
@@ -114,6 +115,12 @@ What a crash can still cost: things lying loose on the ground, if the one who dr
 Cost on the game thread, per save, with 40 items in the backpack and 80 in the depot: 0.28 ms for one player (0.27 ms before this), 0.6 ms for two, 1.6 ms for five, 3.3 ms for ten, 6.3 ms for twenty. A tick has 41.7 ms.
 
 `tests/unit/exchange_test.c` plays every exchange and kills the server between any two steps and any two queries; add yours to its list. The smoke test does it once with a real server.
+
+Each body has a number of its own (`keep` in `graves`, 64 bits). The first start of an area server after the update widens the column: 42 seconds with 300,000 old rows on a small database, next to nothing with a few thousand, and only once.
+
+### The market's steps
+
+What is offered, paid and picked up at the market (docs/marketplace.md) is a step in the character's own save, done in its transaction, so it follows the same rule: it waits with the save, and if that is refused or given up there is no offer, no purchase, and the gold or the thing still lies at the market. Nobody is told that a step worked before its save is written (`market_trx_end()`).
 
 ## How often
 
