@@ -1415,7 +1415,8 @@ static void full_house(void) {
     for (n = 0; n < d->l.packs; n++) awake += d->cn[n][0] != 0; // those at the entrance
     was = used_chars;
     used_chars = maxchars;
-    teleport_char_driver_extended(a, edge_x(d->slot) + d->l.pack[0].m[0].x, edge_y(d->slot) + d->l.pack[0].m[0].y, 5);
+    for (n = 0; n < d->l.packs - 1 && d->near[n]; n++); // where they still sleep
+    teleport_char_driver_extended(a, edge_x(d->slot) + d->l.pack[n].m[0].x, edge_y(d->slot) + d->l.pack[n].m[0].y, 5);
     tick((DUN_LOST_TIME + 5) * TICKS);
     for (n = left = k = 0; n < d->l.packs; n++) left += d->cn[n][0] != 0, k += d->near[n] != 0;
     CHECK(left <= awake && k > awake && !d->slain, "%d groups made, %d awake, %d slain", left, k, d->slain);
