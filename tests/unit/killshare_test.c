@@ -94,9 +94,11 @@ void give_exp_bonus(int cn, int val) {
     exp_got[cn] += player_exp(cn, val); // as give_exp() in tool.c
 }
 
+static int noexp_above = 10; // levels above the monster from which there is no exp, 5 in dense pents (demonkind_exp())
+
 int kill_score(int cn, int cc) {
     if (ch[cn].flags & CF_PLAYER) return 0;
-    if (cc && ch[cc].level <= ch[cn].level + 10) return ch[cn].level;
+    if (cc && ch[cc].level <= ch[cn].level + noexp_above) return ch[cn].level;
     return 0;
 }
 
@@ -624,6 +626,18 @@ static void fighters(void) {
     expect("not who rests, idles, walked off or is too strong", cnt, 2);
     expect("those two", who[0] * 10 + who[1], 31);
     rests[2] = idle[4] = 0;
+
+    six(); // whoever has outgrown the demons gets no exp, so no part, and takes none from the others
+    noexp_above = 5;
+    make(M, 0, 40, 10);
+    ch[1].level = 46;
+    for (n = 3; n <= 6; n++) party[n] = 0;
+    killshare_record(M, 1, 1000);
+    killshare_record(M, 2, 5000);
+    expect("6 levels above", killshare_fighters(M, 1, who) * 10 + who[0], 12);
+    ch[1].level = 45;
+    expect("5 levels above", killshare_fighters(M, 1, who), 2);
+    noexp_above = 10;
 
     six(); // a strong one hunts far below himself: no exp, but his mission counts as alone
     ch[1].level = 60;
