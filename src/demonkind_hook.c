@@ -146,7 +146,7 @@ int demonkind_special(int level) {
 }
 
 int demonkind_anyslot(int level) {
-    return create_special_item_any(demonkind_tier(level), 10000);
+    return create_special_item_any(demonkind_tier(level), 10000, level);
 }
 
 int demonkind_armor(int level) {

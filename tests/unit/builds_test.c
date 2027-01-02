@@ -73,6 +73,9 @@ int gearcap(int cn) { // builds are for outside the dungeons
     return 0;
 }
 
+#include "nolimit.h"
+int item_full(const struct item *in) { return in->complexity; } // the test states the effectivity; economy_test.c has the real one
+
 #include "builds_cut.inc" // made by builds_test.sh
 #include "special_item.h"
 
@@ -98,18 +101,19 @@ int main(void) {
     it = calloc(40, sizeof(struct item));
     ef = calloc(1, sizeof(struct effect));
     srand(1);
+    nolimit_on = getenv("NOLIMIT") != NULL; // then the check wants SKILL_LIMIT=none
 
     for (n = 0; n < V_MAX; n++) {
         if (skill[n].name[0]) printf("S %d %d %d %d %d %d\n", n, skill[n].base1, skill[n].base2, skill[n].base3, skill[n].cost, skill[n].start);
         if (skill[n].cost)
-            for (m = skill[n].start; m <= 100; m++) printf("X %d %d %d\n", n, m, raise_cost(n, m));
+            for (m = skill[n].start; m <= 600; m++) printf("X %d %d %d\n", n, m, raise_cost(n, m));
     }
     for (n = 0; n < special_items; n++) printf("C %d %d %d\n", special_item[n].mod_index[0], special_item[n].mod_index[1], special_item[n].mod_index[2]);
     for (n = 0; n < 3000; n++) {
         bzero(it + 1, sizeof(struct item));
         for (m = 0; m < 1 + R(3); m++) {
             it[1].mod_index[m] = R(7);
-            it[1].mod_value[m] = 1 + R(24);
+            it[1].mod_value[m] = 1 + R(nolimit_on ? 40 : 24);
         }
         set_item_requirements_sub(1);
         printf("I %d %d %d %d %d %d\n", it[1].mod_value[0], it[1].mod_value[1], it[1].mod_value[2], it[1].min_level, !!(it[1].needs_class & 8), _get_complexity_cost(it + 1));
@@ -122,7 +126,7 @@ int main(void) {
         bzero(it, 40 * sizeof(struct item));
         cls = k % 3;
         arch = R(2);
-        most = R(4) ? (arch ? 100 : 50) : 12;
+        most = R(4) ? (arch ? (R(3) ? 100 : 450) : 50) : 12; // 450: without a skill limit
         ch[cn].flags = CF_USED | (cls != 1 ? CF_WARRIOR : 0) | (cls != 0 ? CF_MAGE : 0) | (arch ? CF_ARCH : 0);
         ch[cn].level = 1 + R(120);
         for (n = 0; n < 3; n++) ch[cn].value[1][n] = 25 + R(most > 25 ? most - 24 : 1);

@@ -18,6 +18,7 @@
 #include "create.h"
 #include "see.h"
 #include "hardcore.h"
+#include "nolimit.h"
 #define NEED_PLAYER_STRUCT
 #define NEED_PLAYER_DRIVER
 #include "player.h"
@@ -220,6 +221,24 @@ void decrypt(char *name, char *password) {
     }
 }
 
+// What a client has to know to offer the raises and enhancements there are.
+static void nolimit_enter(int nr) {
+    unsigned char buf[4];
+
+    int most = raise_limit(V_HP, ch[player[nr]->cn].flags | CF_ARCH); // before arch the client knows its 50
+
+    *(unsigned short *)buf = most >= RAISE_NO_LIMIT ? 0 : most;
+    *(unsigned short *)(buf + 2) = nolimit_on ? 0 : PLUS_MAX;
+    ext_send(nr, EXT_SV_LIMITS, buf, sizeof(buf));
+}
+
+void player_limits(void) {
+    int n;
+
+    for (n = 1; n < MAXPLAYER; n++)
+        if (player[n] && player[n]->state == ST_NORMAL) nolimit_enter(n);
+}
+
 static void read_login(int nr) {
     int cn, ret, mirror, area, ID, timeleft, magic;
     char password[MAXPASSWORD], name[sizeof(ch[0].name)], buf[16];
@@ -410,6 +429,7 @@ static void read_login(int nr) {
     stash_login(cn);
     classchoice_enter(cn);
     hardcore_enter(cn);
+    nolimit_enter(nr);
 
     log_items(cn);
 

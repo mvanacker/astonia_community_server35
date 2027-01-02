@@ -7,6 +7,7 @@
 #include "database.h"
 #include "tool.h"
 #include "skill.h"
+#include "nolimit.h"
 
 struct skill skill[V_MAX] = {
     //  Bases          Cost W M (0=not raisable, 1=skill, 2=attribute, 3=power)
@@ -107,14 +108,7 @@ int raise_value(int cn, int v) {
 
     if (!ch[cn].value[1][v]) return 0;
 
-    if (v == V_PROFESSION) {
-        if (!(ch[cn].flags & CF_ARCH) && ch[cn].value[1][v] > 24) return 0;
-        if (ch[cn].value[1][v] > 49) return 0;
-    }
-
-    if (!(ch[cn].flags & CF_ARCH) && ch[cn].value[1][v] > 49) return 0;
-
-    if (ch[cn].value[1][v] > 99) return 0;
+    if (ch[cn].value[1][v] >= raise_limit(v, ch[cn].flags)) return 0;
 
     cost = raise_cost(v, ch[cn].value[1][v]);
     if (ch[cn].exp_used + cost > ch[cn].exp) return 0;
@@ -167,7 +161,7 @@ int forget_hands(int cn) {
 
 // raise value v of cn by 1 and give exp for it, does error checking
 int raise_value_exp(int cn, int v) {
-    int cost;
+    int cost, limit;
 
     if (v < 0 || v >= V_MAX) return 0;
 
@@ -175,9 +169,9 @@ int raise_value_exp(int cn, int v) {
 
     if (!ch[cn].value[1][v]) return 0;
 
-    if (!(ch[cn].flags & CF_ARCH) && ch[cn].value[1][v] > 49) return 0;
-
-    if (ch[cn].value[1][v] > 99) return 0;
+    if (!nolimit_on && v == V_PROFESSION) limit = (ch[cn].flags & CF_ARCH) ? RAISE_MAX : RAISE_MAX_EARLY; // 3.5
+    else limit = raise_limit(v, ch[cn].flags);
+    if (ch[cn].value[1][v] >= limit) return 0;
 
     cost = raise_cost(v, ch[cn].value[1][v]);
 

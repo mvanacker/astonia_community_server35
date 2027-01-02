@@ -8,6 +8,7 @@
 #include "bondrule.h"
 #include "gearrule.h"
 #include "item_id.h"
+#include "nolimit.h"
 #include "special_item.h"
 #include "tool.h"
 
@@ -26,9 +27,11 @@ static const struct {
     {WELD_MAX_PLUS, 16},
 };
 
+// Beyond the table a weld saves more with the square of the +, as before.
 int weld_essence(int plus) {
     int n;
 
+    if (nolimit_on && plus > WELD_MAX_PLUS) return plus * (plus + 1) / WELD_PARTS;
     for (n = 0; n < (int)ARRAYSIZE(weld_price) - 1 && plus > weld_price[n].plus; n++);
     return weld_price[n].essence;
 }
@@ -118,6 +121,8 @@ const char *gear_text(int code) {
         return "There is no enhancement in that item to pay for it with.";
     case GEAR_GIFT:
         return "A gift of Ishtar is in that item, so it stays with your account for good.";
+    case GEAR_TOO_HIGH:
+        return "No one could ever wear the result, it would be too strong.";
     case GEAR_TOO_STRONG:
         return "New stats can only be added while no stat is above +1.";
     }
@@ -197,7 +202,11 @@ int weld_check(const struct item *keep, const struct item *donor, int stat, int 
     for (n = gear_stats(donor, given) - 1; n >= 0 && given[n] != stat; n--);
     if (n < 0) return GEAR_NOT_THERE;
 
-    return one_more(keep, stat);
+    if ((code = one_more(keep, stat))) return code;
+    // as item_requirements() in tool.c: all stats have the same +, and each but the first adds it
+    if (item_level_of(gear_plus(keep)) + gear_plus(keep) * gear_stats(keep, given) > ITEM_LEVEL_MAX) return GEAR_TOO_HIGH;
+
+    return GEAR_OK;
 }
 
 // Worth and repair costs are those of the enhancement that went in, not what
@@ -210,8 +219,8 @@ void weld_apply(struct item *keep, const struct item *donor, int stat) {
     keep->mod_value[n] = gear_highest(donor);
     keep->quality += donor->quality / cnt;
     keep->complexity += donor->complexity / cnt;
-    keep->value = keep->quality * 10;
-    keep->flags |= donor->flags & IF_GIFT;
+    keep->flags |= donor->flags & (IF_GIFT | IF_NEWWORTH);
+    set_worth(keep);
     gift_worked_on(keep);
 }
 
@@ -221,21 +230,53 @@ int orb_check(const struct item *in, int stat, int account) {
     if (!code) code = one_more(in, stat);
     // All stats first, then enhancing: raised one after the other, three would
     // cost a quarter of what they cost together.
-    if (!code && gear_highest(in) > 1) code = GEAR_TOO_STRONG;
+    // Without the limits he pays just that difference, see orb_price().
+    if (!code && gear_highest(in) > 1 && !nolimit_on) code = GEAR_TOO_STRONG;
     return code;
+}
+
+int orb_plus(const struct item *in) {
+    int n, low = 0;
+
+    for (n = 0; n < MAXMOD; n++) {
+        if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n]) && (!low || in->mod_value[n] < low)) low = in->mod_value[n];
+    }
+    return max(1, low);
+}
+
+// All orbs of enhancement an item like this takes, the same as
+// get_complexity_cost() in tool.c.
+static int orbs_cost(const struct item *in) {
+    int stat[MAXMOD], n, cost = 0, cnt = gear_stats(in, stat);
+
+    for (n = 0; n < MAXMOD; n++) {
+        if (in->mod_value[n] > 0 && is_gear_stat(in->mod_index[n])) cost += in->mod_value[n] * (in->mod_value[n] + 1) * 125;
+    }
+    return cost * (cnt >= 3 ? 4 : cnt == 2 ? 2
+                                           : 1);
+}
+
+int orb_price(const struct item *in, int stat) {
+    struct item with = *in;
+    int n = free_mod(in);
+
+    if (n < 0 || gear_highest(in) < 2) return 0;
+    with.mod_index[n] = stat;
+    with.mod_value[n] = orb_plus(in);
+    return orbs_cost(&with) - orbs_cost(in);
 }
 
 // Like a weld: worth and repair costs are those of a +1 alone, in the quality
 // things are found with, not what an orb would have wanted beside other stats.
 void orb_apply(struct item *in, int stat) {
-    int n = free_mod(in);
+    int n = free_mod(in), price = orb_price(in, stat), plus = orb_plus(in);
 
     if (n < 0) return;
     in->mod_index[n] = stat;
-    in->mod_value[n] = 1;
-    in->quality += 275;
-    in->complexity += 250;
-    in->value = in->quality * 10;
+    in->mod_value[n] = plus;
+    in->quality += price ? price : 275;
+    in->complexity += price ? price : 250;
+    set_worth(in);
     gift_worked_on(in);
 }
 
@@ -272,7 +313,7 @@ void unbind_apply(struct item *in) {
     if (before > 0) {
         in->quality = max(1, (int)(in->quality * after / before));
         in->complexity = max(1, (int)(in->complexity * after / before));
-        in->value = in->quality * 10;
+        set_worth(in);
     }
     if (gear_highest(in) < 10) in->needs_class &= ~8; // arches only from +10 on, see item_requirements()
     bond_clear(in);
@@ -283,29 +324,10 @@ void unbind_apply(struct item *in) {
 // The highest + a single-stat item can have for this level, the other way
 // round of item_requirements() in tool.c.
 int level2maxitem(int level) {
+    int plus = 0;
 
-    if (level < 2) return 0;
-    if (level < 3) return 1;
-    if (level < 5) return 2;
-    if (level < 10) return 3;
-    if (level < 15) return 4;
-    if (level < 17) return 5;
-    if (level < 20) return 6;
-    if (level < 23) return 7;
-    if (level < 26) return 8;
-    if (level < 30) return 9;
-    if (level < 33) return 10;
-    if (level < 36) return 11;
-    if (level < 40) return 12;
-    if (level < 43) return 13;
-    if (level < 46) return 14;
-    if (level < 50) return 15;
-    if (level < 53) return 16;
-    if (level < 56) return 17;
-    if (level < 60) return 18;
-    if (level < 63) return 19;
-
-    return 20;
+    while (plus_allowed(plus + 1) && item_level_of(plus + 1) <= level) plus++;
+    return plus;
 }
 
 int cap_in_dungeon(int depth) {

@@ -167,6 +167,7 @@ extern struct map *map;
 #define IF_FORCEUPDATE (1ull << 42) // item needs to be updated client-side, this invalidates the hover-description cache
 #define IF_BONDACCOUNT (1ull << 43) // only characters of the account in bond_account can have and wear it (bond.h)
 #define IF_GIFT (1ull << 45) // was given to a new character, or a gift was welded into it (bondrule.h). 44 is for a branch in work
+#define IF_NEWWORTH (1ull << 46) // has strength from the time without limits: merchants pay its new worth for good (nolimit.h)
 
 #define IF_WEAPON (IF_AXE | IF_DAGGER | IF_HAND | IF_STAFF | IF_SWORD | IF_TWOHAND)
 #define IF_WEAR (IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING)
@@ -276,6 +277,7 @@ extern struct item *it;
 #define CF_NOMOVE (1ull << 46) // fightback doesn't move the player
 #define CF_TUTOR (1ull << 47) // member of the tutor group
 #define CF_HARDCORE (1ull << 53) // Astonia 4: hardcore character (hardcore.h), the bit it had in Astonia 3
+#define CF_LIMITLESS (1ull << 54) // Astonia 4: raises his skills without an end (nolimit.h)
 #define CF_SEAMCROSS (1ull << 48) // Astonia 4: this area change crosses a paired edge (preconnect.c): keep facing, arrive on the mirrored spot
 
 // VALUES

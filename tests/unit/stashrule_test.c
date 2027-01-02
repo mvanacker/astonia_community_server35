@@ -18,6 +18,7 @@
 #undef free
 void *xcalloc(int size, int ID) { return calloc(1, size); }
 void xfree(void *ptr) { free(ptr); }
+int item_full(const struct item *in) { return in->complexity; } // tool.c has the real one
 
 static int failures = 0, checks = 0;
 

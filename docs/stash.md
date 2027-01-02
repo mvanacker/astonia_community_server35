@@ -61,6 +61,8 @@ If an older server was started in between and wrote a new blob, it is moved as w
 
 A new version: raise `STASH_VERSION`, add the step to `load_stash()`, and a test to `tests/unit/stashrule_test.c`. A server does not open a stash with a newer version than its own.
 
+Items lie in a tab as they were put in. What has to become something else, such as 3.5's stones (docs/skill-limit.md), is converted in one place when it is taken out, whatever the tab, the window or the way (`lift()` in `src/stash.c`, `update_fix_item()`).
+
 ## Staff
 
 `/stashtabs <character>` shows how many tabs the account has bought, `/stashtabs <character> <n>` sets it. For gods, also when nobody of the account is online.
@@ -103,5 +105,5 @@ After the window opens all tabs are sent, a few per tick, so the client can sear
 ## Tests
 
 - `tests/unit/stashrule_test.c`: rules, and 3.5's depot moved.
-- `tests/unit/exchange_test.c`: the stash between two areas, two characters of one account at one place, the old depot, the grave keeper, a refused save, each with the server killed between any two steps and any two queries. Nothing may be there twice or be gone.
+- `tests/unit/exchange_test.c`: the stash between two areas, two characters of one account at one place, the old depot, the grave keeper, a refused save, old stones out of two tabs, each with the server killed between any two steps and any two queries. Nothing may be there twice or be gone.
 - The smoke test (`stash` in `tests/smoke/smoke_test.py`) with a real server and real characters.

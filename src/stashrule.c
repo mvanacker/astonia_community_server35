@@ -14,6 +14,7 @@
 #include "mem.h"
 #include "depot.h"
 #include "item_id.h"
+#include "tool.h"
 #include "stashrule.h"
 
 // The old depots are read as raw memory: never change these, see docs/stash.md
@@ -100,8 +101,8 @@ static int item_cmp(const void *a, const void *b) {
         ((struct item *)(b))->ID == IID_ALCHEMY_INGREDIENT &&
         ((struct item *)(a))->complexity > 0 &&
         ((struct item *)(b))->complexity > 0) {
-        qual_a = ((struct item *)(a))->quality * 100 / ((struct item *)(a))->complexity;
-        qual_b = ((struct item *)(b))->quality * 100 / ((struct item *)(b))->complexity;
+        qual_a = ((struct item *)(a))->quality * 100 / item_full(a);
+        qual_b = ((struct item *)(b))->quality * 100 / item_full(b);
 
         if (qual_b < qual_a) return -1;
         if (qual_b > qual_a) return 1;

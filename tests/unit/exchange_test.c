@@ -43,12 +43,14 @@
 #include "earrings.h"
 #include "effect.h"
 #include "exchange.h"
+#include "item_id.h"
 #include "libload.h"
 #include "log.h"
 #include "los.h"
 #include "map.h"
 #include "mem.h"
 #include "misc_ppd.h"
+#include "nolimit.h"
 #include "notify.h"
 #include "path.h"
 #define NEED_PLAYER_STRUCT
@@ -58,6 +60,7 @@
 #include "savepace.h"
 #include "sector.h"
 #include "stash.h"
+#include "stashrule.h"
 #include "skill.h"
 #include "store.h"
 #include "talk.h"
@@ -869,6 +872,71 @@ static void old_play(void) {
     step();
 }
 
+// Stones from before the strength-only ones (docs/skill-limit.md) lie in the
+// first and the last free tab and become new ones on the way out, once
+static int old_stone(int place) {
+    int in = create_item("alc_stone1");
+
+    it[in].quality = 40;
+    it[in].complexity = 60;
+    snprintf(it[in].description, sizeof(it[in].description), "tag %d", next_tag++);
+    it[in].carried = A;
+    return ch[A].item[place] = in;
+}
+static int old_depot;
+static void stones_start(void) {
+    nolimit_on = 0;
+    two_players();
+    store_citem(A);
+    old_stone(40);
+    old_stone(41);
+    old_depot = create_item("torch");
+    it[old_depot].flags |= IF_DEPOT;
+    needs(set_item_map(old_depot, 30, 31), "a depot stands there");
+}
+static void asks(int cn, int what, int a, int b, int c) {
+    unsigned char data[7] = {what, a, b, c};
+    struct stash *st = stash_peek(cn);
+
+    ch[cn].action = AC_IDLE;
+    ch[cn].dir = DX_DOWN; // looks at it
+    ch[cn].con_in = old_depot;
+    if (what != STASH_CL_PUT && st && st->tab[a]) memcpy(data + 3, &st->tab[a]->nr[b], 4);
+    stash_receive(cn, data, what == STASH_CL_PUT ? 4 : 7);
+}
+static int strength(int in) {
+    return it[in].quality == it[in].complexity ? it[in].quality : -1;
+}
+static void stones_play(void) {
+    struct stash *st;
+    int n;
+
+    asks(A, STASH_CL_KNOWS, 0, 0, 0);
+    needs(stash_of(A) != NULL, "her depot is here");
+    asks(A, STASH_CL_PUT, 40, 0, 7);
+    asks(A, STASH_CL_PUT, 41, STASH_FREE - 1, 9);
+    needs(!ch[A].item[40] && !ch[A].item[41], "the old stones lie in two tabs");
+    step();
+    nolimit_on = 1;
+    needs((st = stash_of(A)) != NULL && st->tab[0]->itm[7].quality == 40 && st->tab[STASH_FREE - 1]->itm[9].quality == 40, "and lie there as they were");
+    asks(A, STASH_CL_TAKE, STASH_FREE - 1, 9, 0);
+    for (n = 30; n < INVENTORYSIZE && it[ch[A].item[n]].ID != IID_ALCHEMY_INGREDIENT; n++);
+    needs(n < INVENTORYSIZE && strength(ch[A].item[n]) == 100, "a new one comes into the backpack");
+    stash_container(A, 7, 1, 0);
+    needs(ch[A].citem && strength(ch[A].citem) == 100, "and by the old window onto the cursor");
+    step();
+    needs(stash_of(A) != NULL, "her depot is still here");
+    it[ch[A].citem].quality = it[ch[A].citem].complexity = 130; // as from a stronger demon
+    asks(A, STASH_CL_CURSOR, 2, 3, 0);
+    needs(!ch[A].citem, "a new stone goes in");
+    asks(A, STASH_CL_CURSOR, 2, 3, 0);
+    needs(ch[A].citem && strength(ch[A].citem) == 130, "and comes out unchanged");
+    step();
+    nolimit_on = 0;
+    leaves(&A);
+    step();
+}
+
 // Somebody else's row is wrong, or hers: the save is refused, and everything
 // of the account goes back to the last one that worked
 static void stash_refused_play(void) {
@@ -1223,6 +1291,7 @@ static struct scenario {
     {"depot goes elsewhere and back", two_players, release_play, 0},
     {"depot, two of the account", alts_start, alts_play, 0},
     {"depot from before the stash", old_start, old_play, 0},
+    {"depot, old stones", stones_start, stones_play, 0},
     {"depot, save refused", two_players, stash_refused_play, 0},
     {"the grave keeper delivers", deliver_start, deliver_play, 0},
     {"death and looting", death_start, loot_play, 0},
@@ -1686,7 +1755,7 @@ static void measure(int players) {
         ch[cn].level = 50;
         for (m = 30; m < 70; m++) {
             if (ch[cn].item[m]) continue;
-            in = create_special_item(1 + rand() % 60, 20, 10000);
+            in = create_special_item(1 + rand() % 60, 20, 10000, 50);
             ch[cn].item[m] = in;
             it[in].carried = cn;
         }
@@ -1696,7 +1765,7 @@ static void measure(int players) {
             exit(1);
         }
         for (m = 0; m < 80; m++) {
-            in = create_special_item(1 + rand() % 60, 20, 10000);
+            in = create_special_item(1 + rand() % 60, 20, 10000, 50);
             stash_set(stash_tab(st, m / STASH_SIZE), m % STASH_SIZE, it + in);
             stash_changed(st, m / STASH_SIZE, cn);
             free_item(in);

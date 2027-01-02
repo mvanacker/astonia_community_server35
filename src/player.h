@@ -190,6 +190,7 @@ void player_special(int cn, unsigned int type, unsigned int opt1, unsigned int o
 void reset_name(int cn);
 void sanity_check(int cn);
 void player_reset_map_cache(int nr);
+void player_limits(void); // tell everybody again how far skills and items go (nolimit.h)
 void exit_char_player(int cn);
 unsigned int get_player_addr(int nr);
 void sendquestlog(int cn, int nr);
