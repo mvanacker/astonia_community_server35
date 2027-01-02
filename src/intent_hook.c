@@ -18,7 +18,6 @@
 #include "intent.h"
 #include "intent_hook.h"
 #include "lordattack.h"
-#include "escape.h"
 
 #define MELEE_AVG_ROLL 10 // average of 3d6, rounded down
 
@@ -93,11 +92,6 @@ void intent_check(int cn) {
 
     kind = intent_kind(ch[cn].action);
     if (!intent_telegraphed(kind, INTENT_DANGER_DEADLY)) return; // not an attack we telegraph
-    if (kind == INTENT_SMASH && !(ch[cn].flags & CF_PLAYER)) {
-        struct lord_mark blow = {.x1 = ch[cn].act1 % MAXMAP, .y1 = ch[cn].act1 / MAXMAP, .x2 = ch[cn].act1 % MAXMAP, .y2 = ch[cn].act1 / MAXMAP, .radius = intent_radius(kind), .ticks = intent_ticks_left(ch[cn].duration, ch[cn].step), .kind = kind};
-
-        escape_marks(cn, &blow, 1);
-    }
     if ((ch[cn].flags & CF_PLAYER) && !INTENT_TELEGRAPH_PLAYERS) return;
 
     m.attacker = cn;
@@ -158,7 +152,6 @@ void intent_send_marks(int cn, int co, int x, int y, const struct lord_mark *m, 
     int len;
 
     if (cnt < 1) return;
-    escape_marks(cn, m, cnt);
     im.kind = m[0].kind;
     im.ticks = m[0].ticks;
     len = intent_pack(buf, &im);

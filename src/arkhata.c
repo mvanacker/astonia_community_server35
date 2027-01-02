@@ -3869,7 +3869,7 @@ void key_assemble_driver(int in, int cn) {
         ch[cn].citem = 0;
         it[in].sprite = 13413;
         it[in].ID = IID_ARKHATA_AKEY;
-        snprintf(it[in].name, sizeof(it[in].name), "Knoger Key 1");
+        snprintf(it[in].name, sizeof(it[in].name), "Gang Leader's Door Key");
         snprintf(it[in].description, sizeof(it[in].description), "A finished key. Should open something now. A door, perhaps.");
         ch[cn].flags |= CF_ITEMS;
     } else log_char(cn, LOG_SYSTEM, 0, "This doesn't seem to fit.");

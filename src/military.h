@@ -13,7 +13,7 @@ struct military_ppd {
     int master_state;
 
     int military_pts; // exp gained towards ranks
-    int normal_exp; // exp given out
+    unsigned int normal_exp; // exp given out, nothing reads it
 
     struct mission_rest rest;
 

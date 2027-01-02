@@ -23,7 +23,6 @@
 #include "database.h"
 #include "date.h"
 #include "death.h"
-#include "depot.h"
 #include "direction.h"
 #include "do.h"
 #include "drdata.h"
@@ -108,7 +107,7 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
     memset(&now, 0, sizeof(now));
 
     if (!strncmp(q, "select count(*)", 15)) {
-        col(0, "0");
+        col(0, db_has_grave && strstr(q, "from graves") ? "1" : "0");
         now.rows = 1;
     } else if (!strncmp(q, "select ID,server,port", 21)) { // the areas: this one, mirror 1
         snprintf(now.number[0], sizeof(now.number[0]), "%d", areaID);
@@ -127,13 +126,8 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
         const char *p;
 
         for (now.rows = 1, p = strstr(q, " in ("); p && *p && *p != ')'; p++) now.rows += *p == ',';
-        if ((p = strstr(q, "(ID=")))
-            while ((p = strstr(p + 1, "(ID="))) now.rows++;
     } else if (!strncmp(q, "select password", 15)) {
         col(0, "x"), col(1, "N"), col(2, "0"), col(3, "0"), col(4, "Logged"), col(5, "0");
-        now.rows = 1;
-    } else if (!strncmp(q, "select data,area", 16)) { // nobody has the depot
-        col(1, "-1"), col(2, "-1"), col(3, "-1");
         now.rows = 1;
     } else if (!strncmp(q, "select ID,item", 14) && db_has_grave) {
         snprintf(now.number[0], sizeof(now.number[0]), "%d", SAVE_VERSION);
@@ -492,15 +486,13 @@ static void login_nobody_waits_for(void) {
     db_grave.flags = IF_USED | IF_TAKE;
     check(!find_login("Testman", "secret", &area, &cn, &mirror, &ID, 1, NULL), "wait");
     db_run();
-    check(asked("update depot set area=40") == 1 && asked("delete from graves") == 1, "the depot is his, with what lay in the grave");
-    check(asked("update depot set data='data' where") == 1, "and saved with it");
+    check(!asked("update depot") && !asked("delete from graves"), "the depot and what lay in the grave stay where they are until he is in the game");
     sent_cnt = 0;
 
     ticker += 10;
     find_login("Somebody", "secret", &area, &cn, &mirror, &ID, 1, NULL);
     db_run();
-    check(asked("update depot set area=-1") == 1, "the depot is free again");
-    check(asked("update chars set chr=") == 1, "and the character");
+    check(asked("update chars set chr=") == 1, "the character is free again");
     db_has_grave = 0;
 }
 

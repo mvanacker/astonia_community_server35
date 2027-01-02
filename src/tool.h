@@ -69,7 +69,6 @@ int set_army_rank(int cn, int rank);
 int store_citem(int cn);
 char *save_number(int nr);
 int get_army_rank_int(int cn);
-int get_army_rank_full(int cn);
 void army_promotion(int cn, int co);
 char *get_army_rank_string(int cn);
 double get_spell_average(int cn);

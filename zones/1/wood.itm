@@ -28,7 +28,7 @@ arg="0006000001"        # developer 1, ID 6
 ;
 
 wood_key:
-name="Wood-Key-1"
+name="Thieves' House Door Key"
 description="Key 1 from the wood place."
 value=25
 sprite=50004
@@ -82,7 +82,7 @@ flag=IF_QUEST
 
 # thieves place starts here
 wood_key2:
-name="Wood-Key-2"
+name="Thieves' House Chest Key"
 description="Key from the thieves place."
 value=25
 sprite=50004

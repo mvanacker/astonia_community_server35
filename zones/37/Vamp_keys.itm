@@ -1,5 +1,5 @@
 Vamp_key1:
-name="Vampire-key-1"
+name="Vampire's Lair Key 1"
 description="Key 1 from a vampire."
 value=25
 sprite=50004
@@ -20,7 +20,7 @@ arg="0060000013"        # developer 13, ID 60
 ;
 
 Vamp_key2:
-name="Vampire-key-2"
+name="Vampire's Lair Key 2"
 description="Key 2 from a vampire."
 value=25
 sprite=50006
@@ -52,7 +52,7 @@ arg="0061000013"        # developer 13, ID 61
 ;
 
 Vamp_key3:
-name="Vampire-key-3"
+name="Vampire's Lair Key 3"
 description="Key 3 from a vampire."
 value=25
 sprite=50005
@@ -73,7 +73,7 @@ arg="0062000013"        # developer 13, ID 62
 ;
 
 Vamp_key4:
-name="Vampire-key-4"
+name="Vampire's Lair Key 4"
 description="Key 4 from a vampire."
 value=25
 sprite=50005

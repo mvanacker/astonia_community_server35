@@ -60,8 +60,8 @@
 #define MAXHELD (ARMORY_LOANS * 2) // borrowed copies looked at in one go; the rest waits for the next
 
 extern MYSQL mysql;
-extern volatile int db_store;
 int mysql_query_con(MYSQL *my, const char *query);
+int trx_result(MYSQL_RES **result);
 MYSQL_RES *mysql_store_result_cnt(MYSQL *my);
 void mysql_free_result_cnt(MYSQL_RES *result);
 
@@ -317,15 +317,6 @@ static int count(int clan, int serial) {
 
 // ----- gifts: steps of the transaction that saves the giver, see run_batch() -----
 
-// What a refused save should have given. In the database the giver still has
-// it, in the game nobody: his next save that works takes it from him there,
-// so that one hands it to the grave keeper in the same transaction.
-#define MAXOWED 64
-static struct owed {
-    int cID;
-    struct item item;
-} owed[MAXOWED];
-
 static int gift_nr, gift_full; // of the last armory_trx_gift()
 
 static int read_gift(const char *gift, int *cID, int *clan, int *serial, struct item *in) {
@@ -351,15 +342,12 @@ int armory_trx_gift(const char *gift) {
     MYSQL_RES *res;
     int cID, clan, serial, ret;
 
-    if (!read_gift(gift, &cID, &clan, &serial, &in)) return TRX_REFUSED;
+    if (!read_gift(gift, &cID, &clan, &serial, &in)) return TRX_FAILED;
 
     // locked, so two gifts at the same time can't both get the last place
     snprintf(buf, sizeof(buf), "select ID from clan_armory where clan=%d and clan_serial=%d for update", clan, serial);
     if ((ret = trx_query(buf)) != TRX_OK) return ret;
-    if (!(res = mysql_store_result_cnt(&mysql))) {
-        db_store--;
-        return TRX_REFUSED; // or again, if the connection is lost: run_batch() looks
-    }
+    if ((ret = trx_result(&res)) != TRX_OK) return ret;
     gift_full = mysql_num_rows(res) >= ARMORY_SIZE;
     mysql_free_result_cnt(res);
     if (gift_full) return trx_grave(cID, &in); // somebody was faster: like with a body, the grave keeper keeps it for the owner
@@ -371,28 +359,10 @@ int armory_trx_gift(const char *gift) {
     return ret;
 }
 
-int armory_trx_saved(int cID) {
-    int n, ret;
-
-    for (n = 0; n < MAXOWED; n++) {
-        if (owed[n].cID == cID && (ret = trx_grave(cID, &owed[n].item)) != TRX_OK) return ret;
-    }
-    return TRX_OK;
-}
-
-// The grave keeper has it, or he was loaded again with it
-void armory_saved(int cID) {
-    int n;
-
-    for (n = 0; n < MAXOWED; n++) {
-        if (owed[n].cID == cID) owed[n].cID = 0;
-    }
-}
-
 // The transaction is over
 void armory_gift_done(const char *gift, int written) {
     struct item in;
-    int cID, clan, serial, n;
+    int cID, clan, serial;
 
     if (!read_gift(gift, &cID, &clan, &serial, &in)) return;
     if (written) {
@@ -401,15 +371,8 @@ void armory_gift_done(const char *gift, int written) {
         return;
     }
 
-    for (n = 0; n < MAXOWED && owed[n].cID; n++);
-    if (n == MAXOWED) { // rather lost than doubled
-        elog("armory: gift lost, too many refused: %s", gift);
-        return;
-    }
-    owed[n].item = in;
-    owed[n].cID = cID;
-    elog("armory: the save of cID %d was refused, he gets his %s back", cID, in.name);
-    post_text(cID, "The armory can't be reached right now. You get your %s back: it will be in your depot when you log in again.", in.name);
+    // he goes back to his last save, and there he still has it (exchange_refused())
+    elog("armory: the save of cID %d was refused, he still has his %s", cID, in.name);
 }
 
 static void db_borrow(int cID, int clan, int serial, int nr) {

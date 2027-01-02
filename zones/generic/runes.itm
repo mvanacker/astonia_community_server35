@@ -171,7 +171,7 @@ arg="0989000001"
 ;
 
 rune_key1:
-name="Tower-Key-1"
+name="Depths of Bone Tower Key 1"
 description="A key from the first tower."
 value=10
 sprite=50004
@@ -181,7 +181,7 @@ flag=IF_QUEST
 ;
 
 rune_key2:
-name="Tower-Key-2"
+name="Depths of Bone Tower Key 2"
 description="A key from the second tower."
 value=10
 sprite=50004
@@ -191,7 +191,7 @@ flag=IF_QUEST
 ;
 
 rune_key3:
-name="Tower-Key-3"
+name="Depths of Bone Tower Key 3"
 description="A key from the third tower."
 value=10
 sprite=50004
@@ -201,7 +201,7 @@ flag=IF_QUEST
 ;
 
 rune_key4:
-name="Tower-Key-4"
+name="Depths of Bone Tower Key 4"
 description="A key from the fourth tower."
 value=10
 sprite=50004
@@ -211,7 +211,7 @@ flag=IF_QUEST
 ;
 
 rune_key5:
-name="Tower-Key-5"
+name="Depths of Bone Tower Key 5"
 description="A key from the fifth tower."
 value=10
 sprite=50004
@@ -221,7 +221,7 @@ flag=IF_QUEST
 ;
 
 rune_key6:
-name="Tower-Key-6"
+name="Depths of Bone Tower Key 6"
 description="A key from the sixth tower."
 value=10
 sprite=50004
@@ -231,7 +231,7 @@ flag=IF_QUEST
 ;
 
 rune_key7:
-name="Tower-Key-7"
+name="Depths of Bone Tower Key 7"
 description="A key from the seventh tower."
 value=10
 sprite=50004
@@ -241,7 +241,7 @@ flag=IF_QUEST
 ;
 
 rune_key8:
-name="Tower-Key-8"
+name="Depths of Bone Tower Key 8"
 description="A key from the eigth tower."
 value=10
 sprite=50004
@@ -251,7 +251,7 @@ flag=IF_QUEST
 ;
 
 rune_key9:
-name="Tower-Key-9"
+name="Depths of Bone Tower Key 9"
 description="A key from the ninth tower."
 value=10
 sprite=50004

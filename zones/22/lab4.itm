@@ -19,7 +19,7 @@ arg="0008000002"        # developer 2, IID_LAB4_MAGEKEY (0x08)
 ;
 
 lab4_mage_key:
-name="Key"
+name="Labyrinth Mages' Key"
 description="The mages key."
 value=5
 sprite=11103

@@ -110,6 +110,13 @@ if ! "$out/pentfire_test"; then
 fi
 echo "PASS extra fire damage against pentagram demons"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/stashrule_test" tests/unit/stashrule_test.c src/stashrule.c -lz
+if ! "$out/stashrule_test"; then
+    echo "FAIL stash rules"
+    exit 1
+fi
+echo "PASS stash rules"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/armoryrule_test" tests/unit/armoryrule_test.c src/armoryrule.c src/gearrule.c src/special_item.c src/bondrule.c src/nolimit.c
 if ! "$out/armoryrule_test"; then
     echo "FAIL clan armory rules"
@@ -482,6 +489,23 @@ if command -v python3 > /dev/null; then
     echo "PASS item IDs"
 elif [ -n "${CI:-}" ]; then
     echo "FAIL item IDs: python3 is missing"
+    exit 1
+fi
+
+# the keys' names: the same in the zone files and for keys from old saves
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/keyname_test" tests/unit/keyname_test.c
+if ! "$out/keyname_test"; then
+    echo "FAIL names of keys from old saves"
+    exit 1
+fi
+if command -v python3 > /dev/null; then
+    if ! python3 tests/unit/keyname_test.py; then
+        echo "FAIL names of keys"
+        exit 1
+    fi
+    echo "PASS names of keys"
+elif [ -n "${CI:-}" ]; then
+    echo "FAIL names of keys: python3 is missing"
     exit 1
 fi
 

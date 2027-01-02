@@ -1,5 +1,5 @@
 warr_mausoleumkey1:
-name="Mausoleum Key 1"
+name="Brannington Mausoleum Key 1"
 description="The first of three keys to the Brannington Mausoleum."
 value=18
 sprite=11103
@@ -23,7 +23,7 @@ arg="0022000006"
 ;
 
 warr_mausoleumkey2:
-name="Mausoleum Key 2"
+name="Brannington Mausoleum Key 2"
 description="The second of three keys to the Brannington Mausoleum."
 value=18
 sprite=11103
@@ -47,7 +47,7 @@ arg="0023000006"
 ;
 
 warr_mausoleumkey3:
-name="Mausoleum Key 3"
+name="Brannington Mausoleum Key 3"
 description="The third of three keys to the Brannington Mausoleum."
 value=18
 sprite=11103
@@ -161,7 +161,7 @@ ID=06000029
 ;
 
 thiefmage_key1:
-name="Thief mage key 1"
+name="Thief Mage 1 Chest Key"
 description="A key from one of the thief mages."
 value=18
 sprite=11019
@@ -172,7 +172,7 @@ ID=0600002A
 ;
 
 thiefmage_key2:
-name="Thief mage key 2"
+name="Thief Mage 2 Chest Key"
 description="A key from one of the thief mages."
 value=18
 sprite=11019
@@ -183,7 +183,7 @@ ID=0600002B
 ;
 
 thiefmage_key3:
-name="Thief mage key 3"
+name="Thief Mage 3 Chest Key"
 description="A key from one of the thief mages."
 value=18
 sprite=11019
@@ -194,7 +194,7 @@ ID=0600002C
 ;
 
 necromancer_key:
-name="Necromancer Key"
+name="Necromancer's Chest Key"
 description="A key from the Necromancer"
 value=18
 sprite=11019

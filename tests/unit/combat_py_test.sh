@@ -14,7 +14,7 @@ trap 'rm -rf "$dir"' EXIT
 
 FLAGS="-m32 -O2 -w -fno-strict-aliasing -Isrc -ffunction-sections -fdata-sections"
 $CC $FLAGS -c -o "$dir/combat_py_test.o" tests/unit/combat_py_test.c
-for f in balance combat nolimit create do effect escape hitchance see skill terrain tool death impact luck timer regen regen_hook weaponrule earrings pulse pentfire lordbody hardcore; do
+for f in balance combat nolimit create do effect hitchance see skill terrain tool death impact luck timer regen regen_hook weaponrule earrings pulse pentfire lordbody hardcore; do
     $CC $FLAGS -c -o "$dir/$f.o" "src/$f.c"
 done
 { # Auto-Pulse, from a file that has the test's own names in it
