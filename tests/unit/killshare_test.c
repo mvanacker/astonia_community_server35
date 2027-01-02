@@ -78,6 +78,12 @@ int create_special_item_any(int tier, int maxchance) {
 void player_reset_map_cache(int nr) {
 }
 
+int map_dist(int fx, int fy, int tx, int ty) { // as in drvlib.c
+    int dx = abs(fx - tx), dy = abs(fy - ty);
+
+    return 2 * max(dx, dy) + min(dx, dy);
+}
+
 int char_dist(int cn, int co) {
     int dx = abs(ch[cn].x - ch[co].x), dy = abs(ch[cn].y - ch[co].y); // as in drvlib.c
 
@@ -416,6 +422,7 @@ static void ranges(void) {
         expect("behind a wall", killshare_party_near(M, PB), n <= 8);
         wall = 0;
         expect("in sight", killshare_party_near(M, PB), 1);
+        expect("a place is as near as a monster there", killshare_place_near(ch[M].x, ch[M].y, PB), 1);
     }
 
     // who fought counts from 20 tiles in a party, in sight or not, and from 8 without one

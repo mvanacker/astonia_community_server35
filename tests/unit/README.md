@@ -31,6 +31,9 @@ Every marked attack of the demon lords (`src/lordattack.c`) against a player on 
 
 Checks the rules of hardcore characters (`src/hardcore.c`, docs/hardcore.md): the loss at every level against the real `death_loss()`, dying on and on, the bonus for kills, who may choose it, and the two questions. `killshare_test.c` checks that it changes nobody else's share, `economy_test.c` plays it in the real server: which deaths cost what, no saves, the command, the mark.
 
+## starter_test.c
+The rules of gear for new characters (`src/starter.c`): who gets which gift at which level, nothing twice, every item template exists and fits class, place and trained skill, the bonuses stay below the best of the level, and a gift is bound, worth nothing and not to be enhanced. Reads the item templates in `zones/generic`.
+
 ## party_test.c and killshare_test.c
 
 The rules of parties (`docs/groups.md`): who may invite and join, who leads when somebody leaves or stays away, the messages to the client; and who gets how much exp for a kill, alone, beside strangers and in parties, including that no mix gets more than the pool. Small demons that come in a group count as one kill for a mission, for the member whose turn it is. Who is near enough: 20 tiles in sight for a member, 8 behind a wall and for strangers, the same for exp, loot and missions.

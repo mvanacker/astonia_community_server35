@@ -67,6 +67,10 @@ struct dlg_quest {
     char *give; // label of the choice that hands it in
 };
 
+// Has Logain in Cameron word from Aston for him, where the quests go on? state: what he heard from Logain.
+#define ASTON_WORD_LEVEL 8
+int dlg_aston_word(int cn, int state);
+
 // The marker of character npc for player cn, and DLG_MARKF_ flags.
 int dlg_marker(int cn, int npc, int *flags);
 

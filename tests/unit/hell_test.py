@@ -151,7 +151,7 @@ check(not re.search(r"hell|pent", " ".join(re.findall(r"^it=(\w+)", read("zones/
 # lists of areas
 for path, line in (("start", r"^\./server35 -a 27 "), ("docker/docker-entrypoint.sh", r"AS35_AREAS:-[^}]*\b27\b"), ("docker/Dockerfile", r"for i in [^;]*\b27\b"),
                    ("install/merc.sql", r"INSERT INTO area VALUES \(27,1,'Hell Pents'"), ("src/demonkind.h", r"#define HELL_AREA 27\b"), ("src/area.c", r"sector27\[\] = \{\s*\{1, 1, 254, 254, 143\}"),
-                   ("src/server.c", r"case 27:\s*maxchars = 768;")):
+                   ("src/server.c", r"case 27:\s*maxchars = 1024;")):
     check(re.search(line, read(path), re.M), "%s knows area 27" % path)
 count = len(re.search(r"AS35_AREAS:-([^}]*)", read("docker/docker-entrypoint.sh"))[1].split())
 for path in ("docker/play.yml", "tests/smoke/docker-compose.yml"):
