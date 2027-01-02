@@ -240,11 +240,59 @@ static void strength(void) {
     nolimit_on = 0;
 }
 
+// amounts: {buyer, {lowest seller, highest seller}, price, units}
+static void suggestions(void) {
+    struct market_sale s[12] = {{1, {10, 10}, 200, 100}, {2, {10, 11}, 210, 100}, {3, {10, 10}, 220, 100}, {4, {10, 10}, 300, 100}};
+    int n;
+
+    expect("the price in the middle", market_suggest(s, 4, 10), 210);
+    expect("three buyers are too few", market_suggest(s, 3, 10), 0);
+    s[3].buyer = 1;
+    expect("also if one comes twice", market_suggest(s, 4, 10), 0);
+    s[3].buyer = 4;
+    s[1].seller[1] = 10;
+    expect("one seller is too few", market_suggest(s, 4, 10), 0);
+    s[2].seller[0] = s[2].seller[1] = 9;
+    expect("two are enough", market_suggest(s, 4, 10), 210);
+    expect("never less than merchants pay", market_suggest(s, 4, 223), 0);
+    expect("but as much", market_suggest(s, 4, 221), 210);
+    expect("merchants pay 95% at most", market_merchants(221), 209);
+
+    // four honest buyers of 10 and two accounts that buy thousands from each other: what the two want doesn't count
+    for (n = 0; n < 6; n++) s[n] = (struct market_sale){n + 1, {10 + n, 10 + n}, n < 4 ? 100 + n : 50000, n < 4 ? 20 : 100000};
+    expect("two rich ones don't make the price", market_suggest(s, 6, 10), 103);
+    for (n = 4; n < 6; n++) s[n].price = 11;
+    expect("neither up nor down", market_suggest(s, 6, 10), 100);
+
+    // one unit each from three helpers, and the rest from one
+    for (n = 0; n < 4; n++) s[n] = (struct market_sale){n + 1, {10 + n, 10 + n}, 50000, n ? 1 : 100000};
+    expect("one buyer and three helpers with one unit each aren't a real amount", market_suggest(s, 4, 10), 0);
+    expect("no idea", market_suggest(NULL, 0, 0), 0);
+    expect("nothing for merchants", market_merchants(0), 0);
+}
+
+static void potions(void) {
+    static const int many[9] = {2, 5, 7, 10, 14, 18, 21, 22, 23};
+    struct item a = thing("Unfinished Potion", IDR_FLASK);
+    int n;
+
+    a.drdata[0] = 3, a.drdata[1] = 7;
+    a.drdata[10 + 1] = 2, a.drdata[10 + 8] = 1, a.drdata[10 + 0x14] = 3, a.drdata[10 + 0x17] = 1;
+    expect("how full it is", has_line(&a, 3, "7 of 9 ingredients"), 1);
+    expect("and with what", has_line(&a, 3, "2 Adygalah, Akond, 3 Dyelshi, Earth Stone"), 1);
+    memset(a.drdata + 11, 0, 24);
+    a.drdata[1] = 9;
+    for (n = 0; n < 9; n++) a.drdata[10 + many[n]] = 1;
+    expect("a long list goes on", has_line(&a, 3, "Earth Stone"), 1);
+    a.drdata[1] = 0;
+    memset(a.drdata + 11, 0, 24);
+    expect("an empty one has none", has_line(&a, 3, "0 of 9 ingredients"), 0);
+}
+
 static void prices(void) {
     struct market_offer o[4] = {{1, 10, 100, 1}, {2, 11, 250, 50}, {3, 12, 250, 50}, {4, 13, 400, 1000}};
-    struct market_sale s[4] = {{1, 200, 100}, {2, 210, 100}, {3, 900, 1}, {4, 5, 1}};
     long long total, cut = 0, n;
-    int take[4], from;
+    int take[4];
 
     expect("the cheapest first", market_fill(o, 4, 60, take, &total), 60);
     expect("one", take[0], 1);
@@ -266,25 +314,14 @@ static void prices(void) {
     expect("of something dear", market_real_amount(100000), 2);
     expect("of something worthless", market_real_amount(0), 2);
 
-    expect("what it sold for", market_suggest(s, 4, o, 4, 10, &from), 200);
-    expect("from sales", from, MARKET_FROM_SALES);
-    expect("a few sales say little", market_suggest(s + 2, 2, o, 4, 10, &from), 250);
-    expect("so it is from offers, without the single cheap one", from, MARKET_FROM_OFFERS);
-    s[0] = (struct market_sale){1, 9000, 100000};
-    s[3] = (struct market_sale){1, 9000, 100000};
-    expect("one rich customer can't make a price", market_suggest(s, 3, o, 4, 10, &from) < 1000, 1);
-    expect("nor can a customer who is alone", market_suggest(s, 1, o, 4, 10, &from), 250);
-    expect("unless nothing else is known", market_suggest(s, 1, o, 0, 10, &from), 9000);
-    expect("one unit put in cheap", market_suggest(NULL, 0, o, 1, 10, &from), 10);
-    expect("tells nothing", from, MARKET_FROM_MERCHANT);
-    expect("no idea", market_suggest(NULL, 0, NULL, 0, 0, &from), 0);
-    expect("says so", from, MARKET_FROM_NOTHING);
+    suggestions();
 }
 
 int main(void) {
     alike();
     accepts();
     strength();
+    potions();
     looks();
     prices();
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);

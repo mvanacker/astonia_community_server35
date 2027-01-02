@@ -107,8 +107,8 @@ struct market_offer {
 // what they cost.
 int market_fill(const struct market_offer *offer, int cnt, int want, int *take, long long *total);
 
-struct market_sale {
-    int buyer;
+struct market_sale { // what an account bought in one day
+    int buyer, seller[2]; // from whom: the lowest and the highest ID
     unsigned int price;
     int amount;
 };
@@ -116,14 +116,19 @@ struct market_sale {
 enum {
     MARKET_FROM_NOTHING, // no suggestion at all
     MARKET_FROM_SALES, // what it really sold for lately
-    MARKET_FROM_OFFERS, // the cheapest offer that is more than a trifle
-    MARKET_FROM_MERCHANT, // the base value, between what merchants pay and what they take
 };
 
 // How many units are more than a trifle
 int market_real_amount(int merchant_value);
 
-// The suggested price for one unit. offer[]: of everybody else, sorted by price.
-unsigned int market_suggest(const struct market_sale *sale, int sales, const struct market_offer *offer, int offers, int merchant_value, int *from);
+// What the best trader gets for one from a merchant
+int market_merchants(int value);
+
+// The suggested price for one unit: the price in the middle of what was sold.
+// 0, no suggestion: fewer than MARKET_BUYERS bought, only one sold, it was a
+// trifle, or merchants pay more. Nobody counts for more than a fifth, or as
+// much as the others if there are only four.
+#define MARKET_BUYERS 4
+unsigned int market_suggest(const struct market_sale *sale, int sales, int merchant_value);
 
 #endif

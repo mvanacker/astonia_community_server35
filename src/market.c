@@ -33,8 +33,11 @@
 #include <string.h>
 #include <time.h>
 #include <mysql/mysql.h>
+#include <mysql/errmsg.h>
+#include <mysql/mysqld_error.h>
 
 #include "server.h"
+#include "bondrule.h"
 #include "chat.h"
 #include "client.h"
 #include "create.h"
@@ -64,6 +67,7 @@
 #define TAKE_ROWS 60 // at once
 #define BUY_TICKS (15 * TICKS) // how long a purchase can take before he may try again
 #define AWAY 20 // seconds between logout and login, if more it was no area change
+#define TRIES 5 // for what has met a deadlock
 #define KEEP_SALES (90 * 24 * 60 * 60) // seconds the history of sales is kept
 
 const char *const market_tables[] = {
@@ -150,6 +154,7 @@ enum {
     NOTE_TAKE, // row: hand it to him. code: MARKET_DONE_BOUGHT, or 0 if he picks it up. more: and something else waits
     NOTE_SOLD, // sID, total, number, text: tell all areas
     NOTE_CUT, // total: gone from the game
+    NOTE_CHAT, // text: in his chat, for staff
     NOTE_WAITS, // number, total: how many things and how much gold
 };
 
@@ -249,13 +254,20 @@ static int unhex(void *data, size_t size, const char *buf) {
     return 1;
 }
 
+static int deadlock(void) {
+    int err = mysql_errno(&mysql);
+
+    return err == ER_LOCK_DEADLOCK || err == ER_LOCK_WAIT_TIMEOUT;
+}
+
 // One query outside of a transaction. res: for a select, to be freed. Returns
-// the number of rows, -1 if it failed.
+// the number of rows, -1 if it failed. A change that lost its connection is
+// done again (mysql_query_con()), so the number can be too low then.
 static int db_do(MYSQL_RES **res, const char *format, ...) __attribute__((format(printf, 2, 3)));
 static int db_do(MYSQL_RES **res, const char *format, ...) {
     static char buf[4000];
     va_list args;
-    int len;
+    int len, tries, failed;
 
     va_start(args, format);
     len = vsnprintf(buf, sizeof(buf), format, args);
@@ -264,7 +276,8 @@ static int db_do(MYSQL_RES **res, const char *format, ...) {
         elog("market: query too long: %.80s", buf);
         return -1;
     }
-    if (mysql_query_con(&mysql, buf)) {
+    for (tries = 0; (failed = mysql_query_con(&mysql, buf)) && deadlock() && tries < TRIES; tries++);
+    if (failed) {
         elog("market: %.80s: %s (%d)", buf, mysql_error(&mysql), mysql_errno(&mysql));
         return -1;
     }
@@ -291,7 +304,8 @@ static int trx_do(MYSQL_RES **res, int *rows, const char *format, ...) {
     if (res) {
         if (!(*res = mysql_store_result_cnt(&mysql))) {
             db_store--;
-            return TRX_REFUSED; // or again, if the connection is lost: run_batch() looks
+            // a select for update can meet its deadlock here
+            return deadlock() || (mysql_errno(&mysql) >= CR_MIN_ERROR && mysql_errno(&mysql) <= CR_MAX_ERROR) ? TRX_AGAIN : TRX_REFUSED;
         }
         *rows = mysql_num_rows(*res);
     } else if (rows) *rows = mysql_affected_rows(&mysql);
@@ -391,11 +405,19 @@ static int step_offer(const char *step) {
     return TRX_OK;
 }
 
+// Whoever can't log in because of what he did sells nothing until he can again, see find_login()
+static const char *not_locked(void) {
+    static char buf[300];
+
+    snprintf(buf, sizeof(buf), "not exists (select 1 from account where account.ID=market_offer.sID and (account.banned='Y' or account.karma>=12 or account.banned_till>%d))", (int)time(NULL));
+    return buf;
+}
+
 // The offers somebody can buy, cheapest first, the oldest first if they cost the same
 #define OFFER_COLUMNS "select ID,sID,price,amount,gross,name,save_version,item from market_offer"
 static int which(char *buf, size_t size, int sID, int piece, const char *hexkey) {
-    if (piece) return snprintf(buf, size, "where ID=%d and pooled=0 and sID<>%d", piece, sID);
-    return snprintf(buf, size, "where mkey=x'%s' and pooled=1 and sID<>%d order by price,ID limit %d", hexkey, sID, MARKET_MAX_PARTS);
+    if (piece) return snprintf(buf, size, "where ID=%d and pooled=0 and sID<>%d and %s", piece, sID, not_locked());
+    return snprintf(buf, size, "where mkey=x'%s' and pooled=1 and sID<>%d and %s order by price,ID limit %d", hexkey, sID, not_locked(), MARKET_MAX_PARTS);
 }
 
 struct found {
@@ -438,8 +460,9 @@ static int pay_seller(const struct found *f, int n, const char *hexkey, int cID,
     else ret = trx_do(NULL, NULL, "update market_offer set amount=amount-%d,gross=gross+%lld where ID=%d", f->take[n], sum, f->offer[n].ID);
     if (ret != TRX_OK) return ret;
 
-    // one line for everything that is sold of an offer until he picks it up
-    if ((ret = trx_do(NULL, &rows, "update pickup set num=num+%d,gold=gold+%lld where ref=%d and source=%d and claim=0", f->take[n], sum - off, f->offer[n].ID, PICKUP_SALE)) != TRX_OK) return ret;
+    // one line for everything that is sold of an offer until he picks it up. There can be two: one was on its way to
+    // him while more was sold, and came back. So only the first, or he is paid twice
+    if ((ret = trx_do(NULL, &rows, "update pickup set num=num+%d,gold=gold+%lld where ref=%d and source=%d and claim=0 order by ID limit 1", f->take[n], sum - off, f->offer[n].ID, PICKUP_SALE)) != TRX_OK) return ret;
     if (!rows && (ret = trx_do(NULL, NULL, "insert into pickup (sID,source,ref,created,text,num,gold) values (%d,%d,%d,%d,'%s',%d,%lld)", account, PICKUP_SALE, f->offer[n].ID, (int)time(NULL), name, f->take[n], sum - off)) != TRX_OK) return ret;
 
     ret = trx_do(NULL, NULL, "insert into market_sale (sold,mkey,name,amount,price,cut,seller,buyer,buyer_cID) values (%d,x'%s','%s',%d,%u,%lld,%d,%d,%d)", (int)time(NULL), hexkey, name, f->take[n], f->offer[n].price, off, account, sID, cID);
@@ -459,7 +482,7 @@ static int pay_seller(const struct found *f, int n, const char *hexkey, int cID,
 static int step_buy(const char *step) {
     static struct found f;
     unsigned char key[MARKET_KEY];
-    char hexkey[MARKET_KEY * 2 + 1], cond[200];
+    char hexkey[MARKET_KEY * 2 + 1], cond[500];
     struct item unit;
     unsigned int serial;
     long long paid, total, cut = 0;
@@ -633,7 +656,7 @@ static void db_list(const struct question *q) {
     sscanf(q->args, "%u %u %u %u %u %u %u %u %u %n", &nr, &cat, &sort, &page, &slots, &bonus, &least, &from, &to, &pos);
     snprintf(text, sizeof(text), "%s", q->args + pos);
 
-    len = snprintf(cond, sizeof(cond), "where level>=%u and level<=%u", from, to);
+    len = snprintf(cond, sizeof(cond), "where level>=%u and level<=%u and %s", from, to, not_locked());
     if (cat) len += snprintf(cond + len, sizeof(cond) - len, " and cat=%u", cat);
     if (slots) len += snprintf(cond + len, sizeof(cond) - len, " and (slots&%u)<>0", slots);
     if (bonus < V_MAX) {
@@ -675,40 +698,43 @@ static void db_list(const struct question *q) {
 
 // The suggested price, and what it rests on
 struct worth {
-    unsigned int price, cheapest;
+    unsigned int price, cheapest, merchants;
     int from;
     long long offered, sold;
 };
 
-static int find_worth(struct worth *wo, int sID, const char *hexkey, int merchant_value) {
+static int find_worth(struct worth *wo, int sID, const char *hexkey, const struct item *unit) {
     static struct market_sale sale[MARKET_SALES];
-    static struct market_offer offer[500];
-    int sales = 0, offers = 0;
+    int sales = 0;
     MYSQL_RES *res;
     MYSQL_ROW row;
 
     memset(wo, 0, sizeof(*wo));
-    if (db_do(&res, "select buyer,price,amount from market_sale where mkey=x'%s' and sold>%d order by sold desc limit %d", hexkey, (int)time(NULL) - MARKET_RECENT, MARKET_SALES) < 0) return 0;
+    wo->merchants = unit ? market_merchants(item_price(unit)) : 0;
+    // what somebody bought in a day is one line, or a lot of small purchases would push out all others
+    if (db_do(&res,
+              "select buyer,sum(price*amount) div sum(amount),least(sum(amount),2000000000),min(seller),max(seller) from market_sale "
+              "where mkey=x'%s' and sold>%d group by buyer,sold div 86400 order by max(sold) desc limit %d",
+              hexkey, (int)time(NULL) - MARKET_RECENT, MARKET_SALES) < 0) return 0;
     while (sales < ARRAYSIZE(sale) && (row = mysql_fetch_row(res))) {
         sale[sales].buyer = atoi(row[0]);
         sale[sales].price = strtoul(row[1], NULL, 10);
         sale[sales].amount = atoi(row[2]);
+        sale[sales].seller[0] = atoi(row[3]);
+        sale[sales].seller[1] = atoi(row[4]);
         wo->sold += sale[sales++].amount;
     }
     mysql_free_result_cnt(res);
 
-    if (db_do(&res, "select ID,sID,price,amount from market_offer where mkey=x'%s' and sID<>%d order by price,ID limit 500", hexkey, sID) < 0) return 0;
-    while (offers < ARRAYSIZE(offer) && (row = mysql_fetch_row(res))) {
-        offer[offers].ID = atoi(row[0]);
-        offer[offers].account = atoi(row[1]);
-        offer[offers].price = strtoul(row[2], NULL, 10);
-        offer[offers].amount = atoi(row[3]);
-        wo->offered += offer[offers++].amount;
+    if (db_do(&res, "select ifnull(min(price),0),ifnull(sum(amount),0) from market_offer where mkey=x'%s' and sID<>%d and %s", hexkey, sID, not_locked()) < 0) return 0;
+    if ((row = mysql_fetch_row(res))) {
+        wo->cheapest = strtoul(row[0], NULL, 10);
+        wo->offered = atoll(row[1]);
     }
     mysql_free_result_cnt(res);
 
-    if (offers) wo->cheapest = offer[0].price;
-    wo->price = market_suggest(sale, sales, offer, offers, merchant_value, &wo->from);
+    wo->price = market_suggest(sale, sales, item_price(unit ? unit : &(struct item){0}));
+    wo->from = wo->price ? MARKET_FROM_SALES : MARKET_FROM_NOTHING;
     return 1;
 }
 
@@ -718,12 +744,13 @@ static void put_worth(struct wire *w, const struct worth *wo) {
     put(w, wo->cheapest, 4);
     put(w, min(wo->offered, 0x7fffffffll), 4);
     put(w, min(wo->sold, 0x7fffffffll), 4);
+    put(w, wo->merchants, 4);
 }
 
 // <piece> <key>: what it costs to buy one, two, a hundred
 static void db_ladder(const struct question *q) {
     static struct found f;
-    char hexkey[MARKET_KEY * 2 + 1] = "", cond[200];
+    char hexkey[MARKET_KEY * 2 + 1] = "", cond[500];
     unsigned char key[MARKET_KEY];
     struct wire *w = need(sizeof(*w));
     struct worth wo;
@@ -737,7 +764,7 @@ static void db_ladder(const struct question *q) {
         which(cond, sizeof(cond), q->sID, piece, hexkey);
         if (db_do(&res, OFFER_COLUMNS " %s", cond) >= 0) {
             read_found(&f, res);
-            find_worth(&wo, q->sID, hexkey, f.cnt ? f.unit.value : 0);
+            find_worth(&wo, q->sID, hexkey, f.cnt ? &f.unit : NULL);
         }
     }
 
@@ -779,7 +806,7 @@ static void db_quote(const struct question *q, const char *item) {
     sscanf(q->args, "%d %u %d", &slot, &serial, &units);
     if (!unhex(&unit, sizeof(unit), item)) memset(&unit, 0, sizeof(unit));
     market_key(key, &unit);
-    if (!find_worth(&wo, q->sID, hex(hexkey, key, sizeof(key)), unit.value)) post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, UNREACHABLE));
+    if (!find_worth(&wo, q->sID, hex(hexkey, key, sizeof(key)), &unit)) post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, UNREACHABLE));
     if (db_do(&res, "select (select count(*) from market_offer where sID=%d)+(select count(*) from pickup where sID=%d and amount>0)", q->sID, q->sID) >= 0) {
         if ((row = mysql_fetch_row(res)) && row[0]) places = atoi(row[0]);
         mysql_free_result_cnt(res);
@@ -862,7 +889,7 @@ static void db_waits(const struct question *q) {
 // <piece> <amount> <total he agreed to> <key>: would it work? He hasn't paid yet.
 static void db_check(const struct question *q) {
     static struct found f;
-    char hexkey[MARKET_KEY * 2 + 1] = "", cond[200];
+    char hexkey[MARKET_KEY * 2 + 1] = "", cond[500];
     struct note *nt;
     MYSQL_RES *res;
     long long agreed = 0, total;
@@ -897,35 +924,97 @@ static void db_check(const struct question *q) {
     post(nt);
 }
 
-// <offer>: what is left of it waits for him
-static void db_back(const struct question *q) {
-    struct item unit;
+static struct note *chat_note(const struct question *q, const char *format, ...) __attribute__((format(printf, 2, 3)));
+static struct note *chat_note(const struct question *q, const char *format, ...) {
+    struct note *nt = new_note(NOTE_CHAT, q->cID, q->serial);
+    va_list args;
+
+    va_start(args, format);
+    vsnprintf(nt->text, sizeof(nt->text), format, args);
+    va_end(args);
+    return nt;
+}
+
+// <offer>: what is left of it waits for him. staff: whoever it belongs to
+static void db_back(const struct question *q, int staff) {
+    struct item unit = {0};
+    char whose[40] = "";
     MYSQL_RES *res;
     MYSQL_ROW row;
-    int ID = atoi(q->args), ret, rows, amount = 0, tries;
+    int ID = atoi(q->args), ret, rows, amount = 0, sID = 0, tries, unsure = 0;
 
-    for (tries = 0; tries < 5; tries++) {
-        if ((ret = trx_query("start transaction")) == TRX_OK) ret = trx_do(&res, &rows, "select ID,amount,save_version,item from market_offer where ID=%d and sID=%d for update", ID, q->sID);
-        if (ret == TRX_OK) {
-            if (!(row = mysql_fetch_row(res)) || !read_item(&unit, res, row, 2)) ret = TRX_REFUSED;
-            else amount = atoi(row[1]);
+    if (!staff) snprintf(whose, sizeof(whose), " and sID=%d", q->sID);
+    for (tries = 0; tries < TRIES; tries++) {
+        if ((ret = trx_query("start transaction")) == TRX_OK) ret = trx_do(&res, &rows, "select ID,amount,save_version,item,sID from market_offer where ID=%d%s for update", ID, whose);
+        if (ret == TRX_OK && !(row = mysql_fetch_row(res))) {
             mysql_free_result_cnt(res);
-            if (ret == TRX_REFUSED) {
-                mysql_query_con(&mysql, "rollback");
-                post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, "That is sold or taken back already."));
-                return;
-            }
-        }
-        if (ret == TRX_OK) ret = insert_goods(q->sID, q->cID, PICKUP_BACK, 0, &unit, amount, 0, 0, NULL);
-        if (ret == TRX_OK) ret = trx_do(NULL, NULL, "delete from market_offer where ID=%d", ID);
-        if (ret == TRX_OK && (ret = trx_query("commit")) == TRX_OK) {
-            post(tell_note(q->cID, q->serial, MARKET_DONE_BACK, amount, "%d %s taken back. Pick %s up when you like.", amount, unit.name, amount > 1 ? "them" : "it"));
+            rows = 0; // the answer to the commit was lost: did it work?
+            if (unsure && (ret = trx_do(&res, &rows, "select amount from pickup where ref=%d and source=%d and sID=%d", ID, PICKUP_BACK, sID)) == TRX_OK) mysql_free_result_cnt(res);
+            mysql_query_con(&mysql, "rollback");
+            if (ret == TRX_AGAIN) continue;
+            if (ret != TRX_OK) break;
+            if (rows) goto done;
+            if (staff) post(chat_note(q, "There is no offer %d.", ID));
+            else post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, "That is sold or taken back already."));
             return;
+        }
+        if (ret == TRX_OK) {
+            if (!read_item(&unit, res, row, 2)) ret = TRX_REFUSED;
+            amount = atoi(row[1]);
+            sID = atoi(row[4]);
+            mysql_free_result_cnt(res);
+        }
+        if (ret == TRX_OK) ret = insert_goods(sID, q->cID, PICKUP_BACK, ID, &unit, amount, 0, 0, NULL);
+        if (ret == TRX_OK) ret = trx_do(NULL, NULL, "delete from market_offer where ID=%d", ID);
+        if (ret == TRX_OK) {
+            if ((ret = trx_query("commit")) == TRX_OK) goto done;
+            unsure = 1;
         }
         mysql_query_con(&mysql, "rollback"); // which connects again, if need be
         if (ret == TRX_REFUSED) break;
     }
-    post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, UNREACHABLE));
+    if (staff) post(chat_note(q, UNREACHABLE));
+    else post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, UNREACHABLE));
+    return;
+
+done:
+    if (staff) {
+        post(chat_note(q, "Offer %d is gone from the market: %d %s. The goods wait for their owner (account %d).", ID, amount, unit.name, sID));
+        xlog("market: cID %d of the staff removed offer %d of account %d (%d %s)", q->cID, ID, sID, amount, unit.name);
+    } else post(tell_note(q->cID, q->serial, MARKET_DONE_BACK, amount, "%d %s taken back. Pick %s up when you like.", amount, unit.name, amount > 1 ? "them" : "it"));
+}
+
+// <name>: what the account of a character offers, for staff
+static void db_offers_of(const struct question *q) {
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    int cnt;
+
+    cnt = db_do(&res, "select market_offer.ID,market_offer.name,amount,price,%s from market_offer join chars on chars.sID=market_offer.sID where chars.name='%s' order by market_offer.ID limit %d", not_locked(), q->args, MARKET_PLACES);
+    if (cnt < 1) post(chat_note(q, "%s", cnt ? UNREACHABLE : "No such offers."));
+    if (cnt < 0) return;
+    while ((row = mysql_fetch_row(res))) {
+        unsigned int price = strtoul(row[3], NULL, 10);
+
+        post(chat_note(q, "Offer %s: %s %s for %u.%02uG each%s", row[0], row[2], row[1], price / 100, price % 100, atoi(row[4]) ? "" : " (account locked, not shown)"));
+    }
+    mysql_free_result_cnt(res);
+}
+
+// Claimed, and then the database couldn't say what: nobody gets these, so they must be free again
+static struct stuck {
+    struct stuck *next;
+    int cID;
+    unsigned int mark;
+} *stuck;
+
+static void free_stuck(void) {
+    struct stuck *s;
+
+    while ((s = stuck) && db_do(NULL, "update pickup set claim=0 where claim=%d and mark=%u", s->cID, s->mark) >= 0) {
+        stuck = s->next;
+        xfree(s);
+    }
 }
 
 // <row, or 0 for all>
@@ -934,23 +1023,31 @@ static void db_take(const struct question *q) {
     struct note *nt;
     MYSQL_RES *res;
     MYSQL_ROW row;
-    int ID = atoi(q->args), cnt, n = 0;
+    int ID = atoi(q->args), claimed, cnt, n = 0;
 
     if (!mark) mark = time(NULL);
     mark++;
-    cnt = db_do(NULL,
-                "update pickup set claim=%d,mark=%u where sID=%d and (%d=0 or ID=%d) and " UNCLAIMED " order by ID limit %d",
-                q->cID, mark, q->sID, ID, ID, TAKE_ROWS);
-    if (cnt < 1) {
-        post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, "%s", cnt ? UNREACHABLE : "Nothing waits for you."));
-        return;
-    }
+    claimed = db_do(NULL,
+                    "update pickup set claim=%d,mark=%u where sID=%d and (%d=0 or ID=%d) and " UNCLAIMED " order by ID limit %d",
+                    q->cID, mark, q->sID, ID, ID, TAKE_ROWS);
+    // whatever the answer was: with a lost connection it can say 0 and have claimed them
     if ((cnt = db_do(&res, "select ID,save_version,item,amount,gold from pickup where claim=%d and mark=%u order by ID", q->cID, mark)) < 0) {
-        db_do(NULL, "update pickup set claim=0 where claim=%d and mark=%u", q->cID, mark);
+        struct stuck *s = need(sizeof(*s));
+
+        s->cID = q->cID;
+        s->mark = mark;
+        s->next = stuck;
+        stuck = s;
+        free_stuck();
         post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, UNREACHABLE));
         return;
     }
-    nt = take_note(q->cID, q->serial, MARKET_DONE_TAKEN, max(1, cnt));
+    if (!cnt) {
+        mysql_free_result_cnt(res);
+        post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, "%s", claimed < 0 ? UNREACHABLE : "Nothing waits for you."));
+        return;
+    }
+    nt = take_note(q->cID, q->serial, MARKET_DONE_TAKEN, cnt);
     while (n < cnt && (row = mysql_fetch_row(res))) {
         struct waiting *wa = nt->row + n;
 
@@ -994,6 +1091,7 @@ void market_db(const char *opt1, const char *opt2) {
 
     if (!opt1 || sscanf(opt1, "%c%d %u %d %n", &q.what, &q.cID, &q.serial, &q.sID, &pos) != 4) return;
     q.args = opt1 + pos;
+    free_stuck();
 
     switch (q.what) {
     case 'L':
@@ -1015,7 +1113,13 @@ void market_db(const char *opt1, const char *opt2) {
         db_check(&q);
         break;
     case 'K':
-        db_back(&q);
+        db_back(&q, 0);
+        break;
+    case 'R':
+        db_back(&q, 1);
+        break;
+    case 'O':
+        db_offers_of(&q);
         break;
     case 'T':
         db_take(&q);
@@ -1342,6 +1446,9 @@ static void act_on(struct note *nt) {
         if (nt->code != MARKET_DONE_TAKEN) e->buying = 0;
         hand_over(cn, nt);
         break;
+    case NOTE_CHAT:
+        log_char(cn, LOG_SYSTEM, 0, "%s", nt->text);
+        break;
     case NOTE_WAITS:
         if (e->window) {
             struct wire w = {0};
@@ -1564,6 +1671,25 @@ void market_command(int cn) {
     e->next_look = ticker + TICKS;
     queue('N', cn, NULL, "2");
     log_char(cn, LOG_SYSTEM, 0, "Talk to a market keeper to buy, sell and pick up. There is one in Cameron, in Aston and in Brannington.");
+}
+
+void market_staff(int cn, const char *ptr, int remove) {
+    char name[41];
+    int n;
+
+    while (isspace(*ptr)) ptr++;
+    if (remove) {
+        if (atoi(ptr) < 1) log_char(cn, LOG_SYSTEM, 0, "Usage: /marketremove <number of the offer>. /marketoffers <character> shows the numbers.");
+        else {
+            dlog(cn, 0, "removes offer %d from the market", atoi(ptr));
+            queue('R', cn, NULL, "%d", atoi(ptr));
+        }
+        return;
+    }
+    for (n = 0; n < 40 && isalpha(ptr[n]); n++) name[n] = ptr[n];
+    name[n] = 0;
+    if (!n) log_char(cn, LOG_SYSTEM, 0, "Usage: /marketoffers <character>");
+    else queue('O', cn, NULL, "%s", name);
 }
 
 void market_open(int cn, int keeper) {

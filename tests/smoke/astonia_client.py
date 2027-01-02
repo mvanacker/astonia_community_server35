@@ -439,7 +439,7 @@ def parse_market(p: bytes) -> dict:
         return d
 
     def worth():
-        return dict(zip(("suggested", "source", "cheapest", "offered", "sold"), get("IBIII")))
+        return dict(zip(("suggested", "source", "cheapest", "offered", "sold", "merchants"), get("IBIIII")))
 
     kind = p[0]
     if kind == 0:

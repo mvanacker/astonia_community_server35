@@ -294,6 +294,23 @@ int market_lines(struct market_line *l, const struct item *in) {
         if (in->drdata[3]) line(l, &cnt, 1, "%d endurance", in->drdata[3]);
     }
     if (in->driver == IDR_FLASK && in->drdata[2]) line(l, &cnt, 3, "Lasts %d minutes", in->drdata[3]);
+    if (in->driver == IDR_FLASK && !in->drdata[2] && in->drdata[1]) { // what it will be is the buyer's guess, what is in it is not
+        static const char *const ingredient[] = {"Adygalah", "Bhalkisa", "Chrysado", "Domari", "Elithah", "Firuba", "Ghethiye", "Akond", "Barun", "Chylmoth", "Dizul", "Edyak", "Forud", "Ghestroz", "Hangot", "Ivnan", "Azmey", "Beelough", "Ciuba", "Dyelshi", "Fiery Stone", "Icy Stone", "Earth Stone", "Hell Stone"}; // zones/generic/alchemy.itm
+        char text[sizeof(l->text)] = "";
+        int len = 0;
+
+        line(l, &cnt, 3, "%d of %d ingredients", in->drdata[1], in->drdata[0] * 3);
+        for (n = 1; n <= ARRAYSIZE(ingredient); n++) {
+            if (!in->drdata[10 + n]) continue;
+            snprintf(b, sizeof(b), in->drdata[10 + n] > 1 ? "%d " : "", in->drdata[10 + n]);
+            if (len + strlen(b) + strlen(ingredient[n - 1]) + 3 > sizeof(text)) {
+                line(l, &cnt, 3, "%s", text);
+                len = 0;
+            }
+            len += snprintf(text + len, sizeof(text) - len, "%s%s%s", len ? ", " : "", b, ingredient[n - 1]);
+        }
+        if (len) line(l, &cnt, 3, "%s", text);
+    }
     if (in->driver == IDR_RECALL) line(l, &cnt, 2, "Up to level %d", in->drdata[0]);
 
     for (n = 0; n < MAXMOD; n++) {
@@ -358,62 +375,63 @@ static int by_price(const void *a, const void *b) {
     return pa < pb ? -1 : pa > pb;
 }
 
-// The price in the middle of all units sold, if it was a real amount. However
-// much one account bought, it counts at most as much as all others together.
-// strict: what a single account bought proves nothing.
-static unsigned int from_sales(const struct market_sale *sale, int sales, int need, int strict) {
-    static __thread struct market_sale s[MARKET_SALES];
-    static __thread long long weight[MARKET_SALES];
-    long long sum = 0, half, bought, most;
-    unsigned int price = 0;
-    int n, m;
+int market_merchants(int value) { return value < 1 ? 0 : (int)(value * 95ll / 100); } // buyprice() in store.c
 
-    for (n = 1; n < sales && sale[n].buyer == sale[0].buyer; n++);
-    if (sales < 1 || (strict && n >= sales)) return 0;
+static int by_amount(const void *a, const void *b) { // the most first
+    double x = *(const double *)a, y = *(const double *)b;
+
+    return x > y ? -1 : x < y;
+}
+
+// How much one buyer can count, so that nobody is more than a fifth of all
+// that counts. With only four of them all count the same.
+static double most_of_one(double *bought, int buyers) {
+    double rest = 0;
+    int n;
+
+    qsort(bought, buyers, sizeof(*bought), by_amount);
+    for (n = 0; n < buyers; n++) rest += bought[n];
+    for (n = 0; n < min(buyers, 5); n++) {
+        if (bought[n] <= rest / (5 - n)) return rest / (5 - n);
+        rest -= bought[n];
+    }
+    return buyers ? bought[buyers - 1] : 0;
+}
+
+unsigned int market_suggest(const struct market_sale *sale, int sales, int merchant_value) {
+    static __thread struct market_sale s[MARKET_SALES];
+    static __thread double by_buyer[MARKET_SALES], weight[MARKET_SALES];
+    double sum = 0, half = 0, most;
+    int n, m, buyers = 0, sellers = 0;
+
     sales = min(sales, MARKET_SALES);
+    if (sales < 1) return 0;
     memcpy(s, sale, sizeof(*s) * sales);
     qsort(s, sales, sizeof(*s), by_price);
 
-    for (n = 0; n < sales; n++) sum += s[n].amount;
-    if (sum >= need) {
-        for (n = 0; n < sales; n++) {
-            for (m = 0, bought = 0; m < sales; m++)
-                if (s[m].buyer == s[n].buyer) bought += s[m].amount;
-            most = sum - bought; // of all others
-            weight[n] = most && bought > most ? max(1, s[n].amount * most / bought) : s[n].amount;
-        }
-        for (n = 0, sum = 0; n < sales; n++) sum += weight[n];
-        for (n = 0, half = 0; n < sales; n++) {
-            half += weight[n];
-            price = s[n].price;
-            if (half * 2 >= sum) break;
-        }
+    for (n = 0; n < sales; n++) {
+        double bought = 0;
+
+        sellers |= s[n].seller[0] != s[0].seller[0] || s[n].seller[1] != s[0].seller[0];
+        for (m = 0; m < n && s[m].buyer != s[n].buyer; m++);
+        if (m < n) continue;
+        for (; m < sales; m++)
+            if (s[m].buyer == s[n].buyer) bought += s[m].amount;
+        by_buyer[buyers++] = bought;
     }
-    return price;
-}
+    if (buyers < MARKET_BUYERS || !sellers) return 0;
+    most = most_of_one(by_buyer, buyers);
 
-unsigned int market_suggest(const struct market_sale *sale, int sales, const struct market_offer *offer, int offers, int merchant_value, int *from) {
-    long long all = 0, need, got = 0;
-    unsigned int price;
-    int n;
+    for (n = 0; n < sales; n++) {
+        double bought = 0;
 
-    need = market_real_amount(merchant_value);
-    *from = MARKET_FROM_SALES;
-    if ((price = from_sales(sale, sales, need, 1))) return price;
-
-    // somebody who sells thousands doesn't care about ten cheap ones
-    for (n = 0; n < offers; n++) all += offer[n].amount;
-    need = max(need, all / 20);
-    *from = MARKET_FROM_OFFERS;
-    for (n = 0; n < offers; n++) {
-        got += offer[n].amount;
-        if (got >= need) return offer[n].price;
+        for (m = 0; m < sales; m++)
+            if (s[m].buyer == s[n].buyer) bought += s[m].amount;
+        sum += weight[n] = bought > most ? s[n].amount * most / bought : s[n].amount;
     }
+    if (sum + 1e-6 < market_real_amount(merchant_value)) return 0;
+    for (n = 0; n < sales - 1; n++)
+        if ((half += weight[n]) * 2 >= sum - 1e-6) break;
 
-    // one customer alone could be the seller's other account, but he is all we know
-    *from = MARKET_FROM_SALES;
-    if ((price = from_sales(sale, sales, 1, 0))) return price;
-
-    *from = merchant_value > 0 ? MARKET_FROM_MERCHANT : MARKET_FROM_NOTHING;
-    return max(0, merchant_value);
+    return s[n].price < (unsigned int)market_merchants(merchant_value) ? 0 : s[n].price;
 }

@@ -15,7 +15,7 @@ $CC -m32 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Werror -W
 objs=$(ls .obj/*.o | grep -v -E '/(chatserver|server)\.o$')
 objcopy --redefine-sym main=server_main .obj/server.o "$out/server.o"
 wrap=
-for f in mysql_query mysql_store_result mysql_free_result mysql_fetch_row mysql_fetch_lengths mysql_num_rows mysql_affected_rows mysql_insert_id mysql_errno mysql_error mysql_real_escape_string mysql_close mysql_real_connect sleep argon2id_verify_password; do
+for f in mysql_query mysql_store_result mysql_free_result mysql_fetch_row mysql_fetch_lengths mysql_num_rows mysql_affected_rows mysql_insert_id mysql_errno mysql_error mysql_real_escape_string mysql_close mysql_real_connect sleep ext_send argon2id_verify_password; do
     wrap="$wrap -Wl,--wrap=$f"
 done
 $CC -m32 -rdynamic $wrap -L/usr/lib/mysql -o "$out/exchange_test" "$out/exchange_test.o" "$out/server.o" $objs src/version.c -lmysqlclient -lm -lz -ldl -lpthread -largon2

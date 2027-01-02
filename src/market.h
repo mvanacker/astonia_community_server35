@@ -63,6 +63,7 @@ extern const char *const market_tables[]; // how to make them, ends with NULL
 void market_tick(void);
 void market_receive(int cn, const unsigned char *data, int len);
 void market_command(int cn);
+void market_staff(int cn, const char *ptr, int remove); // /marketoffers <character>, /marketremove <offer>
 void market_open(int cn, int keeper); // a player talks to a keeper, whose driver is in base.c
 void market_chat(const char *text);
 

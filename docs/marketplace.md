@@ -2,7 +2,7 @@
 
 One market for the whole world (Astonia 4). Players offer goods at a price for one, others buy any number from the cheapest offers, whoever they belong to. It took the place of the trader NPCs. The model is the auction house of WoW: Forever, where alike goods are sold by the unit.
 
-Code: `src/marketrule.c` (rules and arithmetic, no world state), `src/market.c` (database and game), the keeper's driver in `src/base.c`. Tests: `tests/unit/marketrule_test.c`, the market scenarios in `tests/unit/exchange_test.c`, `market()` in the smoke test.
+Code: `src/marketrule.c` (rules and arithmetic, no world state), `src/market.c` (database and game), the keeper's driver in `src/base.c`. Tests: `tests/unit/marketrule_test.c`, the market scenarios in `tests/unit/exchange_test.c`, `market()` in the smoke test, and `tests/stress/market.sh`: real MariaDB, three areas, players who come and go, killed servers and cut connections for a minute, and then everything is counted.
 
 ## For players
 
@@ -15,7 +15,7 @@ Code: `src/marketrule.c` (rules and arithmetic, no world state), `src/market.c` 
 
 ## What is alike
 
-**Alike things are sold by the unit, and two things are alike only if nothing a player can see or use differs** (`market_key()`): name, description, look, every bonus and requirement, level, class, strength and complexity, merchants' price, what it does and what is left in it, flags. So a potion that lasts 20 minutes never shares a line with one that lasts 30, nor an orb with a stronger one. Left out is what says nothing: who had it last, the order of the bonuses, and which flowers a finished potion was made of.
+**Alike things are sold by the unit, and two things are alike only if nothing a player can see or use differs** (`market_key()`): name, description, look, every bonus and requirement, level, class, strength and complexity, merchants' price, what it does and what is left in it, flags. So a potion that lasts 20 minutes never shares a line with one that lasts 30, nor an orb with a stronger one. An unfinished potion says what is in it. Left out is what says nothing: who had it last, the order of the bonuses, and which flowers a finished potion was made of.
 
 Silver, gold, Demon Essence and the keys of the warped world are stacks. One unit of a stack is the thing that is sold, so offers of 40 and 4,000 silver are in one line, and a pile from a chest is the same as what a miner digs. **A new kind of stack needs a line in `kinds[]` in `marketrule.c`**, or a stack of it is sold as one piece.
 
@@ -29,13 +29,14 @@ Not accepted (`market_accepts()`): bound to a character or an account, lent by a
 
 - **Order:** the cheapest offer first. Of offers with the same price, the oldest.
 - **The cut** is 5% of everything an offer has brought so far, rounded down. So selling one by one costs the same as selling all at once.
-- **The suggested price** (`market_suggest()`) is the first of these that exists:
-  1. The price in the middle of all units sold in the last 14 days, if at least two accounts bought, and together a real amount. An account counts at most as much as all others together, so nobody can make a price by buying from a friend.
-  2. The cheapest offer of others at which a real amount is reached. One unit put in cheap changes nothing.
-  3. What a single buyer paid.
-  4. The value merchants reckon with.
-- **A real amount** is what is worth 5G to a merchant, at least two pieces; for offers also at least 5% of all that is on offer. The window says where a price comes from, and shows the cheapest offer as well.
+- **The suggested price** (`market_suggest()`) is the price in the middle of all units sold in the last 14 days. There is one only if at least four accounts bought from at least two, and together a real amount (worth 5G to a merchant, at least two pieces). What an account bought in a day is added up first. **Nobody counts for more than a fifth** (with only four buyers all count the same), so somebody who buys thousands from a friend moves nothing. If that price is less than what merchants pay, there is no suggestion.
+- **Without a suggestion** the window shows what merchants pay (at most 95% of a thing's value, `market_merchants()`) and the cheapest offer, and the seller sets the price himself. It warns whoever asks for less than a merchant pays.
 - Highest price for one: 10,000,000G.
+
+## Locked accounts and staff
+
+- **What a locked account offers is neither shown nor sold** while it is locked (`banned`, `banned_till` or too much karma, the same as for the login), and comes back with it. Its goods stay where they are, and nobody has to remember them. What was sold before waits for it.
+- `/marketoffers <character>` shows staff all offers of an account with their numbers, `/marketremove <number>` takes one off the market. The goods wait for the seller, he loses nothing. Who did it is in the log.
 
 ## Limits
 
@@ -57,6 +58,8 @@ What a purchase brings is handed over a moment later with a `T` step, so to the 
 
 - **A row on its way to a character is claimed** for him (`claim`), so it isn't handed out twice. The claim ends with the `T` step, or when the character is loaded from the database again. A claim of a character who isn't in the game counts for nothing, so nobody who is gone blocks anything.
 - **A refused save** (a row isn't ours) writes nothing. Its steps are done with the next save of the character that works. If he is loaded again first, they never happened, and he has what he had.
+- **The gold of an offer is in one row of `pickup`, or in two**: if more is sold while a row is on its way to the seller, the new gold gets a row of its own, and the first one can come back (he left, his purse was full, he was dead). Every sale pays into one of them only.
+- **Deadlocks** are tried again, also those the database only tells when the answer is fetched. If the answer to a claim or a commit is lost, the market looks what became of it before it says anything.
 - **Two buyers for the last one:** the rows are locked, the second one finds it gone and gets his gold back within the same moment.
 - Taking an offer back moves it to `pickup` in a transaction of its own; no character is part of it.
 
@@ -100,7 +103,7 @@ Server to client:
 
 *thing*: sprite u32, name string, lowest level u8, category u8, lines u8, and for each: type u8 (1 bonus, 2 requirement, 3 note), text string.
 
-*worth*: suggested price u32, where it comes from u8 (0 none, 1 sales, 2 offers, 3 merchants), cheapest offer of others u32, how many others offer u32, how many were sold in 14 days u32.
+*worth*: suggested price u32 (0: none), where it comes from u8 (0 none, 1 sales), cheapest offer of others u32, how many others offer u32, how many were sold in 14 days u32, what a merchant pays at most u32.
 
 Categories: 1 metals and stones, 2 orbs, 3 potions, 4 scrolls, 5 ingredients, 6 weapons, 7 armor, 8 jewelry, 9 other. Slots, by bit: 0 head, 1 neck, 2 body, 3 arms, 4 belt, 5 legs, 6 feet, 7 left hand, 8 right hand, 9 earrings, 10 left ring, 11 right ring, 12 both hands.
 

@@ -43,6 +43,7 @@
 #include "earrings.h"
 #include "effect.h"
 #include "exchange.h"
+#include "ext.h"
 #include "libload.h"
 #include "log.h"
 #include "los.h"
@@ -150,8 +151,9 @@ static int in_trx, my_errno, affected, last_ID;
 enum { KILL,
        LOST,
        LOST_AFTER,
-       DEADLOCK };
-static int fault, fault_at, points, queries, armed;
+       DEADLOCK,
+       FETCH }; // a deadlock, too, but told when the answer is fetched, as MariaDB may do for a select
+static int fault, fault_at, points, queries, armed, fetch_fails;
 
 static void stop(void) {
     fflush(stdout);
@@ -326,10 +328,10 @@ static int market_query(const char *q) {
                 o->gross += number_or(q, "gross=gross+", 0);
             } else if (!strncmp(q, "select ID from", 14)) num(now.rows++, 0, o->ID);
             else if (!strncmp(q, "select ID,sID,price,amount,gross,name,save_version,item from", 60)) offer_columns(o);
-            else if (!strncmp(q, "select ID,amount,save_version,item from", 39)) {
-                num(now.rows, 0, o->ID), num(now.rows, 1, o->amount), num(now.rows, 2, SAVE_VERSION), col(now.rows, 3, &o->item, sizeof(o->item));
+            else if (!strncmp(q, "select ID,amount,save_version,item,sID from", 43)) {
+                num(now.rows, 0, o->ID), num(now.rows, 1, o->amount), num(now.rows, 2, SAVE_VERSION), col(now.rows, 3, &o->item, sizeof(o->item)), num(now.rows, 4, o->sID);
                 now.rows++;
-            } else if (strncmp(q, "select ID,sID,price,amount from", 31)) unknown(q);
+            } else unknown(q);
         }
         return 1;
     }
@@ -344,10 +346,15 @@ static int market_query(const char *q) {
                 if (w->claim != number_or(where, "claim=", 0) || w->mark != strtoul(strstr(where, "mark=") + 5, NULL, 10)) continue;
                 num(now.rows, 0, w->ID), num(now.rows, 1, SAVE_VERSION), col(now.rows, 2, &w->item, sizeof(w->item)), num(now.rows, 3, w->amount), num(now.rows, 4, w->gold);
                 now.rows++;
+            } else if (!strncmp(q, "select amount from pickup where ref=", 36)) {
+                if (w->ref == number_or(where, "ref=", 0) && w->source == number_or(where, "source=", 0)) num(now.rows++, 0, w->amount);
+            } else if (!strncmp(q, "update pickup set claim=0 where claim=", 38) && strstr(where, "mark=")) {
+                if (w->claim == number_or(where, "claim=", 0) && w->mark == strtoul(strstr(where, "mark=") + 5, NULL, 10)) w->claim = 0, affected++;
             } else if (!strncmp(q, "delete from", 11)) {
                 if (w->ID == number_or(where, "ID=", 0) && !w->amount && !w->gold) w->ID = 0;
             } else if (strstr(q, "set num=num+")) {
                 if (w->ref != number_or(where, "ref=", 0) || w->source != number_or(where, "source=", 0) || w->claim) continue;
+                if (affected && strstr(where, " limit 1")) continue;
                 w->num += number_or(q, "num=num+", 0), w->gold += number_or(q, "gold=gold+", 0);
                 affected++;
             } else if (strstr(q, "set amount=amount-")) {
@@ -547,7 +554,8 @@ static int bench_query(const char *q) {
 }
 
 int __wrap_mysql_query(MYSQL *my, const char *q) {
-    int saves = !strncmp(q, "start", 5) || in_trx;
+    // a single change can fail, too: market.c claims what waits in one
+    int alone = !in_trx && !strncmp(q, "update pickup ", 14), saves = !strncmp(q, "start", 5) || in_trx || alone;
 
     if (bench) return bench_query(q);
     point();
@@ -556,8 +564,12 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
 
     if (armed && saves) {
         shared->queries = ++queries;
-        if (fault != KILL && queries == fault_at) {
-            if (fault == LOST_AFTER && !strcmp(q, "commit")) to_disk();
+        if (fault == FETCH) fetch_fails = queries == fault_at && in_trx && !strncmp(q, "select ", 7) && (strstr(q, " market_offer ") || strstr(q, " pickup "));
+        else if (fault != KILL && queries == fault_at) {
+            if (fault == LOST_AFTER && alone) {
+                execute(q);
+                to_disk();
+            } else if (fault == LOST_AFTER && !strcmp(q, "commit")) to_disk();
             else work = shared->disk;
             in_trx = 0;
             my_errno = fault == DEADLOCK ? ER_LOCK_DEADLOCK : CR_SERVER_LOST;
@@ -585,6 +597,12 @@ MYSQL_RES *__wrap_mysql_store_result(MYSQL *my) {
     struct answer *a = answers + next++ % 16;
     int n, m;
 
+    if (fetch_fails) {
+        fetch_fails = in_trx = 0;
+        work = shared->disk;
+        my_errno = ER_LOCK_DEADLOCK;
+        return NULL;
+    }
     *a = now;
     for (n = 0; n < a->rows; n++)
         for (m = 0; m < 16; m++) // the numbers live in the answer itself
@@ -631,6 +649,13 @@ unsigned long __wrap_mysql_real_escape_string(MYSQL *my, char *to, const char *f
     }
     *to = 0;
     return len * 2;
+}
+// what the market said last
+static int said;
+int __real_ext_send(int nr, int sub, const void *data, int len);
+int __wrap_ext_send(int nr, int sub, const void *data, int len) {
+    if (sub == EXT_SV_MARKET && *(const unsigned char *)data == MARKET_SV_RESULT) said = ((const unsigned char *)data)[1];
+    return __real_ext_send(nr, sub, data, len);
 }
 int __wrap_argon2id_verify_password(const char *stored, const char *pass, const char *pepper) { return 1; }
 
@@ -1172,9 +1197,11 @@ static void market_back_play(void) {
     asks(B, MARKET_CL_BACK, 1);
     settle();
     needs(!work.offer[0].ID && work.pickup[0].amount == 300 && !units(B), "it waits for him");
+    needs(said == MARKET_DONE_BACK, "and he is told so");
     asks(B, MARKET_CL_TAKE, 1);
     settle();
     needs(units(B) == 300 && !work.pickup[0].ID, "and he has it again");
+    needs(said == MARKET_DONE_TAKEN, "and is told that, too");
     leaves(&B);
     step();
 }
@@ -1242,6 +1269,65 @@ static void market_again_play(void) {
     leaves(&A);
     step();
 }
+
+// Gold of one offer in two rows: some of it was on its way to her while more was sold. From then on every sale
+// may go to one of them only. how: why the first row comes back
+enum { SHE_LEFT,
+       PURSE_FULL,
+       SHE_IS_DEAD };
+static int hers;
+static void two_rows_start(void) {
+    market_start();
+    hers = silver(A, 300);
+}
+static void purse_start(void) {
+    two_rows_start();
+    ch[A].gold = MARKET_MAX_PURSE - 1000; // so only a part of it fits
+}
+static void two_rows(int how) {
+    int sum, n;
+
+    offers(A, hers, 200, 100);
+    settle();
+    buys(B, 0, &metal_unit, 40, 4000);
+    settle();
+    needs(work.pickup[0].gold == 3800, "her gold waits");
+    buys(B, 0, &metal_unit, 10, 1000); // he may pay, and she picks up
+    tick_login();
+    asks(A, MARKET_CL_TAKE, 0);
+    market_tick();
+    tick_login(); // first hers, then his
+    needs(work.pickup[0].claim && work.pickup[1].gold == 950, "and more, while that was on its way to her");
+
+    if (how == SHE_LEFT) {
+        leaves(&A);
+        market_tick();
+        step();
+        tick_login();
+        comes_back();
+        step();
+        market_open(A, npc);
+    } else {
+        if (how == SHE_IS_DEAD) ch[A].flags |= CF_DEAD;
+        market_tick();
+        ch[A].flags &= ~CF_DEAD;
+        step();
+    }
+    settle();
+    for (n = sum = 0; n < OFFERS; n++)
+        if (work.pickup[n].ID && work.pickup[n].source == 1) sum += work.pickup[n].gold;
+    needs(sum == (how == PURSE_FULL ? 3750 : 4750), "two rows wait");
+    buys(B, 0, &metal_unit, 50, 5000);
+    settle();
+    for (n = 0; n < OFFERS; n++)
+        if (work.pickup[n].ID && work.pickup[n].source == 1) sum -= work.pickup[n].gold;
+    needs(sum == -4750, "the third sale is paid once");
+    leaves(&A);
+    step();
+}
+static void market_left_play(void) { two_rows(SHE_LEFT); }
+static void market_purse_play(void) { two_rows(PURSE_FULL); }
+static void market_dead_play(void) { two_rows(SHE_IS_DEAD); }
 
 // The trade window (src/trade.c): a ring and gold for another one, both clients connected.
 static void clicks(int cn, const char *format, ...) { // b, h or i for each number
@@ -1546,6 +1632,9 @@ static struct scenario {
     {"market, no place for more", market_start, market_full_play, 0},
     {"market, save refused", market_start, market_refused_play, 0},
     {"market, back from before", market_start, market_again_play, 0},
+    {"market, sold while she left", two_rows_start, market_left_play, 0},
+    {"market, a full purse", purse_start, market_purse_play, 0},
+    {"market, sold to a dead one", two_rows_start, market_dead_play, 0},
     {"trade window", window_start, window_play, 0},
     {"trade window, one side left", window_start, window_gone_play, 0},
     {"market, while they trade", market_trade_start, market_trade_play, 0},
@@ -1611,13 +1700,13 @@ static int right(struct scenario *s, const struct total *was, char *why, int siz
 }
 
 static void all_faults(struct scenario *s) {
-    static const char *const fault_name[] = {"killed", "connection lost", "connection lost after the commit", "deadlock"};
+    static const char *const fault_name[] = {"killed", "connection lost", "connection lost after the commit", "deadlock", "deadlock told late"};
     static int *const who[] = {&A, &B};
     struct total *before = (struct total *)(shared + 1);
     int cnt = 0, bad = 0, ret, w, end;
     char why[100] = "";
 
-    for (fault = KILL; fault <= DEADLOCK; fault++)
+    for (fault = KILL; fault <= FETCH; fault++)
         for (save_step = 0; save_step < (fault == KILL ? 6 : 1); save_step++) // somebody is saved as well, after this step
             for (w = 0; w < (save_step ? 2 : 1); w++)
                 for (late = 0; late < 2; late++) // the database thread lags behind

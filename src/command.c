@@ -2367,6 +2367,14 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         return 1;
     }
 
+    if ((len = cmdcmp(ptr, "marketoffers", 7)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
+        market_staff(cn, ptr + len, 0);
+        return 1;
+    }
+    if ((len = cmdcmp(ptr, "marketremove", 12)) && (ch[cn].flags & (CF_STAFF | CF_GOD))) {
+        market_staff(cn, ptr + len, 1);
+        return 1;
+    }
     if ((len = cmdcmp(ptr, "market", 4))) {
         market_command(cn);
         return 1;

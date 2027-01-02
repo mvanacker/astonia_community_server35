@@ -4788,6 +4788,25 @@ def market():
     counted("picked up")
     check(db_value("select count(*) from pickup") == "0" and db_value("select count(*) from market_offer") == "0", "nothing is left at the market")
 
+    # a locked account sells nothing until it is open again, and staff can take an offer away
+    slot = slots(seller, silver)[0]
+    said = result(seller, 6, "BIII", slot, quote(seller, slot)["mark"], 20, 70)
+    offers = lambda: [l for l in lines(one, "Silver") if l["price"] == 70]
+    check(said.get("code") == 4 and len(offers()) == 1, "20 silver on offer (%r)" % said)
+    account = "where ID=(select sID from chars where name='%s')" % names[0]
+    db_value("update account set banned='Y' " + account)
+    check(not offers(), "his account is locked: nobody sees it")
+    db_value("update account set banned='N' " + account)
+    check(len(offers()) == 1, "it is open again, and so is the offer")
+    number = db_value("select ID from market_offer")
+    one.say("/marketoffers " + names[0])
+    check(until(lambda: any("Offer %s: 20 Silver for 0.70G" % number in t for t in one.text)), "staff can look up his offers (%r)" % one.text[-3:])
+    one.say("/marketremove " + number)
+    check(until(lambda: db_value("select count(*) from market_offer") == "0") and not offers(), "and take one off the market (%r)" % one.text[-3:])
+    had = units(seller, silver)
+    check(result(seller, 8, "I", 0).get("code") == 6 and until(lambda: units(seller, silver) == had + 20), "he gets his goods back")
+    counted("removed")
+
     # not for sale
     slot, _ = made(seller, "torch")
     seller.use_inv(slot)
