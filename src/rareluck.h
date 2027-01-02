@@ -30,5 +30,6 @@ struct rareluck_ppd {
 
 // Does player cn get it, with a chance of num in den?
 int rare_roll(int cn, int track, int num, int den);
+int rare_dice(int cn, int num, int den); // the same with plain dice
 
 #endif

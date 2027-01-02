@@ -8,11 +8,12 @@
 
 #include "combat.h"
 #include "hitchance.h"
+#include "nolimit.h"
 
 void hitchance_sum(struct hitchance *h) {
     h->vcn = h->offense - h->dark_att - h->terrain_att;
     h->vco = h->defense - h->position - h->dark_def - h->terrain_def;
-    h->diff = h->vcn - h->vco + h->demon;
+    h->diff = melee_difference(h->vcn, h->vco) + h->demon;
     h->chance = combat_hit_chance(h->diff);
 }
 

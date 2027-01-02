@@ -364,7 +364,7 @@ static void drops(void) {
         ch[co].level = levels[n];
         check(demonkind_tier(levels[n]) == tiers[n], "tier by level");
         for (replaced = other = seen = tries = 0, ok = 1; tries < 2000; tries++) {
-            item = ch[co].item[30] = create_special_item_any(1, 10000);
+            item = ch[co].item[30] = create_special_item_any(1, 10000, 50);
             if (!item) break;
             it[item].carried = co;
             k = it[item].serial;

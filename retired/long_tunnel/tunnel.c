@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #include "server.h"
+#include "hardcore.h"
 #include "direction.h"
 #include "drdata.h"
 #include "talk.h"
@@ -226,7 +227,7 @@ void tunneldoor(int in, int cn) {
 
                     if (it[in].drdata[0] == 2) {
                         value = level_value(n) / 10.0 * reward_tab[cnt];
-                        log_char(cn, LOG_SYSTEM, 0, "You have been given %d experience for solving long tunnel section %d %d times.", value, n, cnt + 1);
+                        log_char(cn, LOG_SYSTEM, 0, "You have been given %d experience for solving long tunnel section %d %d times.", player_exp(cn, value), n, cnt + 1);
                         give_exp(cn, value);
                         dlog(cn, 0, "got %d exp for solving long tunnel section %d (%d)", value, n, ppd->used[n]);
                     }

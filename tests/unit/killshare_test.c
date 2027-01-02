@@ -71,7 +71,7 @@ int create_item(char *name) {
     return 0;
 }
 
-int create_special_item_any(int tier, int maxchance) {
+int create_special_item_any(int tier, int maxchance, int level) {
     return 0;
 }
 
@@ -91,7 +91,7 @@ int char_dist(int cn, int co) {
 }
 
 void give_exp_bonus(int cn, int val) {
-    exp_got[cn] += val;
+    exp_got[cn] += player_exp(cn, val); // as give_exp() in tool.c
 }
 
 int kill_score(int cn, int cc) {

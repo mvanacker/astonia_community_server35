@@ -20,7 +20,7 @@ TEL t=<unix time> a=<area> m=<mirror> ev=<event> key=value ...
 | `bot_suspect` | a player shows signs of a bot (botcheck.c), at most every 10 minutes unless a new sign appears | `id timing path marathon` (0/1 each), `gap_mean` (ticks), `gap_cv` (spread of the gaps, permille of the mean), `distinct` (permille of the last 256 moves that went to a new tile), `active_min`. Staff see the same with `/suspects`. Nobody is punished automatically |
 | `mission` | the governor pays for a mission, finished or ended early | `id lvl`, `type` (demons or silver), `demon` (level of the demons or of the part of the Mine), `done count` (slain or units dug, agreed), `secs` (since it was taken, -1 unknown), `exp pts pay` (silver) |
 | `essence` | a demon lord leaves essence behind (`essence_drop()`) | `id lvl` of who killed it, `lord` (its level), `n` |
-| `skillorb` | an orb of one skill (docs/skillorbs.md) | `what` (found or used), `id lvl`, `skill` (number of `src/server.h`); found: `lord` (his level); used: `plus` (the highest on the item), `stats` (how many it has now) |
+| `skillorb` | an orb of one skill (docs/skillorbs.md) | `what` (found or used), `id lvl`, `skill` (number of `src/server.h`); found: `lord` (his level); used: `plus` (the highest on the item), `stats` (how many it has now), `price` (strength paid on gear above +1, docs/skill-limit.md) |
 | `weld` | a force weld is done | `id lvl plus stats` (how many the item has now), `n` (essences paid), `shrine` (its number, 0: the smith) |
 | `unbind` | an item is freed from an account | `id lvl plus` (before), `n` (essences paid) |
 | `borrow` | a member borrows from the clan armory | `id lvl clan nr`, `need` (the level the item asks for) |

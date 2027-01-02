@@ -245,6 +245,17 @@ if [ "${SANITIZE:-0}" != "1" ] && only pentagrams; then
     echo "PASS the earth pentagrams keep 24 ticks a second with 16 players"
 fi
 
+# last of all, for it restarts the area servers
+if only play; then
+    echo "Checking the switch of docs/skill-limit.md on a world that was played without it..."
+    $COMPOSE exec -T server /entrypoint.sh create_character 1 Switchtest MWG >/dev/null
+    "$PYTHON" switch_test.py 127.0.0.1 smokepass1 before
+    AS35_NO_SKILL_LIMIT=1 $COMPOSE up -d --wait --no-deps server
+    "$PYTHON" switch_test.py 127.0.0.1 smokepass1 on
+    $COMPOSE up -d --wait --no-deps server
+    "$PYTHON" switch_test.py 127.0.0.1 smokepass1 off
+fi
+
 if [ -n "${KEEP:-}" ]; then
     echo "Stack left running. Stop it with: docker compose -p $PROJECT -f tests/smoke/docker-compose.yml down -v"
 fi

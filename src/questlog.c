@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "server.h"
+#include "hardcore.h"
 #include "log.h"
 #include "drdata.h"
 #include "talk.h"
@@ -209,7 +210,7 @@ int questlog_done(int cn, int qnr) {
     give_exp(cn, val);
     // Say so: many quest givers pay when they see the player from 16 tiles away, with no more than a thank-you.
     // No experience in the table: the driver gives it, in parts.
-    if (questlog[qnr].exp > 0) log_char(cn, LOG_SYSTEM, 0, "\260c1Quest done: %s. You received %d experience.", questlog[qnr].name, val);
+    if (questlog[qnr].exp > 0) log_char(cn, LOG_SYSTEM, 0, "\260c1Quest done: %s. You received %d experience.", questlog[qnr].name, player_exp(cn, val));
     else log_char(cn, LOG_SYSTEM, 0, "\260c1Quest done: %s.", questlog[qnr].name);
     if (questlog[qnr].exp > 0) dlog(cn, 0, "Received %d exp for doing quest %s for the %d. time (nominal value %d exp)", val, questlog[qnr].name, (cnt + 1), questlog[qnr].exp);
     sendquestlog(cn, ch[cn].player);

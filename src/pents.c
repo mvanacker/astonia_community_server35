@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "server.h"
+#include "hardcore.h"
 #include "log.h"
 #include "direction.h"
 #include "drdata.h"
@@ -112,7 +113,7 @@ static void solve_pents(int cc) {
         nppd->status = nppd->bonus = 0;
 
         give_exp_bonus(cn, min(level_value(ch[cn].level) / 6, exp));
-        log_char(cn, LOG_SYSTEM, 0, "%s solved the pentagram quest (tm). You got %d experience points!", ch[cc].name, exp);
+        log_char(cn, LOG_SYSTEM, 0, "%s solved the pentagram quest (tm). You got %d experience points!", ch[cc].name, player_exp(cn, exp));
 
         log_char(cn, LOG_SYSTEM, 0, "#30  - Solved -");
         if (get_char_clan(cc)) {
@@ -124,7 +125,7 @@ static void solve_pents(int cc) {
                 if (cnt > 0) {
                     exp = exp * min(20, cnt) / 100;
                     if (exp) {
-                        log_char(cn, LOG_SYSTEM, 0, "Your clan's bonus reflected %d exp of the solve to you.", exp);
+                        log_char(cn, LOG_SYSTEM, 0, "Your clan's bonus reflected %d exp of the solve to you.", player_exp(cn, exp));
                         give_exp(cn, min(level_value(ch[cn].level) / 6, exp));
                     }
                 }

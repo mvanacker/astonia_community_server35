@@ -47,6 +47,7 @@
 #include "killshare.h"
 #include "exchange.h"
 #include "military.h"
+#include "hardcore.h"
 #include "rareluck.h"
 #include "skillorb.h"
 #include "telemetry.h"
@@ -644,7 +645,7 @@ static void pay_elite(struct dungeon *d, int victim, int killer, int kind) {
         rare = dun_elite_rare(m->elites);
         gear = find_gear(cn, d->depth, 1, rare);
         orb = find_orb(cn, dun_worth(d->depth, level), rare * 100);
-        log_char(cn, LOG_SYSTEM, 0, "\260c3%s is dead! Your reward: %d experience.", ch[victim].name, exp);
+        log_char(cn, LOG_SYSTEM, 0, "\260c3%s is dead! Your reward: %d experience.", ch[victim].name, player_exp(cn, exp));
         if (exp) give_exp_bonus(cn, exp);
         give_thing(d, cn, gear);
         give_orb(d, cn, orb);
@@ -678,8 +679,8 @@ static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he 
     } else gear = find_gear(cn, depth, per - was, 100);
     orb = find_orb(cn, per * worth / 100 - was * worth / 100, 100);
 
-    if (begins) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience and %d military points, for your first time at level %d.", exp, points, depth);
-    else if (now && exp) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience.", exp);
+    if (begins) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience and %d military points, for your first time at level %d.", player_exp(cn, exp), points, depth);
+    else if (now && exp) log_char(cn, LOG_SYSTEM, 0, "\260c3Your reward: %d experience.", player_exp(cn, exp));
     if (points) give_military_pts_no_npc(cn, points, 0);
     if (exp) give_exp_bonus(cn, exp);
     give_thing(d, cn, gear);

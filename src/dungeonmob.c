@@ -124,7 +124,7 @@ int dungeon_mob_create(int type, int kind, int level, int size, int x, int y) { 
 static void luck(int cn) {
     int in, n;
 
-    if (RANDOM(MOB_POTION) || !(in = create_special_item(max(1, ch[cn].level / 4), LOOT_GEAR, 10000))) return;
+    if (RANDOM(MOB_POTION) || !(in = create_special_item(max(1, ch[cn].level / 4), LOOT_GEAR, 10000, ch[cn].level))) return;
     for (n = 30; n < INVENTORYSIZE && ch[cn].item[n]; n++);
     if (n == INVENTORYSIZE) {
         destroy_item(in);

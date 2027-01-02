@@ -32,8 +32,12 @@ int hardcore_loss(int level, int exp, int exp_used) {
     return min(loss, exp - 1);
 }
 
+static int more(int val, int percent) {
+    return val + (int)(((long long)val * percent + 50) / 100);
+}
+
 int hardcore_exp(int val) {
-    return val + (int)(((long long)val * HARDCORE_KILL_EXP + 50) / 100);
+    return val > 0 ? more(val, HARDCORE_EXP) : val;
 }
 
 int player_death_loss(int cn) {
@@ -42,10 +46,23 @@ int player_death_loss(int cn) {
     return death_loss(ch[cn].level, ch[cn].exp, ch[cn].exp_used);
 }
 
-// Kill exp is shared first, as if nobody were hardcore. This comes last, on
-// his own part, so it is nobody else's gain or loss.
-int player_kill_exp(int cn, int val) {
+// Exp for a kill is shared first, as if nobody were hardcore. This comes last,
+// on his own part, so it is nobody else's gain or loss.
+int player_exp(int cn, int val) {
     return is_hardcore(cn) ? hardcore_exp(val) : val;
+}
+
+// In a party everybody rolls for himself, so this is nobody else's gain either.
+// Both numbers grow, as 35% more than 1 in 300 is not 1 in 300 again.
+void player_odds(int cn, int *num, int *den) {
+    long long n = *num, d = *den;
+
+    if (!is_hardcore(cn)) return;
+    n *= 100 + HARDCORE_LOOT;
+    d *= 100;
+    while (n > INT_MAX || d > INT_MAX) n >>= 1, d >>= 1;
+    *num = (int)n;
+    *den = (int)d;
 }
 
 int hardcore_may_join(unsigned long long flags, int level, const struct hardcore_ppd *p) {

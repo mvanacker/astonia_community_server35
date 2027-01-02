@@ -9,6 +9,8 @@
 #include <string.h>
 
 #include "server.h"
+#include "nolimit.h"
+#include "hardcore.h"
 #include "log.h"
 #include "notify.h"
 #include "timer.h"
@@ -462,6 +464,7 @@ static void add_stones(int cn, int cnt) {
     for (n = 30; n < INVENTORYSIZE && cnt; n++) {
         if (ch[cn].item[n]) continue;
         if (!(in = create_item(stone[element()]))) return;
+        stone_from(in, ch[cn].level);
         ch[cn].item[n] = in;
         it[in].carried = cn;
         loot_mark(in, cn, LOOT_FIXED, 0); // promised, so in a party as many for each
@@ -501,10 +504,10 @@ void missionlord_died(int cn, int co) {
         ch[owner].flags |= CF_ITEMS;
         snprintf(money, sizeof(money), " and %.2fG", r.pay / 100.0);
     }
-    log_char(owner, LOG_SYSTEM, 0, "\260c3You have slain the demon lord! That is %d experience, %d military points%s.", r.exp, r.points, money);
+    log_char(owner, LOG_SYSTEM, 0, "\260c3You have slain the demon lord! That is %d experience, %d military points%s.", player_exp(owner, r.exp), r.points, money);
 
     add_stones(cn, mission_lord_stones(dat->count));
-    essence = RANDOM(1000) < mission_lord_essence(dat->count) && essence_drop(cn, owner, 1);
+    essence = rare_dice(owner, mission_lord_essence(dat->count), 1000) && essence_drop(cn, owner, lord_essences());
     // orbs of one skill are the dungeon bosses' now, his only if 3.5's dungeons are on. One roll for the lord, with the luck of the one he hunted
     if (!new_dungeons && rare_roll(owner, RARE_SKILLORB, mission_lord_orb(dat->count, ch[cn].level, ch[owner].level), LORD_ORB_PARTS) && (orb = skillorb_drop(cn, owner)))
         log_char(owner, LOG_SYSTEM, 0, "\260c3Something glows in his remains: an %s!", it[orb].name);
