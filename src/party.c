@@ -158,6 +158,21 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     return cnt;
 }
 
+int party_fighting(int ID, int x, int y, int who[PARTY_MAX]) {
+    struct party_char *e;
+    int cn, cnt = 0;
+
+    if (!ID) return 0;
+
+    for (cn = getfirst_char(); cn && cnt < PARTY_MAX; cn = getnext_char(cn)) {
+        if (!(e = entry(cn)) || e->party != ID || ticker - e->helped > PARTY_FIGHT_SECONDS * TICKS) continue;
+        if ((ch[cn].flags & CF_DEAD) || !ch[cn].player || ch[cn].driver == CDR_LOSTCON) continue;
+        if (killshare_place_near(x, y, cn)) who[cnt++] = cn;
+    }
+
+    return cnt;
+}
+
 void party_help(int cn, int co) {
     struct party_char *e = entry(cn);
 
