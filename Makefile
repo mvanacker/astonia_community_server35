@@ -106,6 +106,7 @@ OBJS+=.obj/essence.o .obj/skillorb.o
 OBJS+=.obj/gearrule.o .obj/gearsmith.o .obj/gearcap.o .obj/armory.o .obj/armoryrule.o .obj/special_item.o
 OBJS+=.obj/bond.o .obj/bondrule.o
 OBJS+=.obj/craft.o .obj/craftrule.o .obj/craftnet.o .obj/potionrule.o
+OBJS+=.obj/trade.o .obj/traderule.o
 
 -include $(wildcard .obj/*.d)
 -include $(wildcard .dllobj/*.d)

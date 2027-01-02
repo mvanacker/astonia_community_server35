@@ -23,6 +23,7 @@
 #include "potionrule.h"
 #include "craftrule.h"
 #include "craft.h"
+#include "trade.h"
 
 enum { SV_STATE,
        SV_RECIPES,
@@ -193,6 +194,7 @@ void craft_send_pack(int nr) {
 
     for (n = 30; n < INVENTORYSIZE; n++) {
         if (!(in = ch[cn].item[n])) room++;
+        else if (trade_locked(cn, in)) continue;
         else if (it[in].ID == IID_ALCHEMY_INGREDIENT && (type = it[in].drdata[0]) > 0 && type < POTION_TYPES) have[type]++;
         else if (craft_empty_flask(in)) flasks[it[in].drdata[0] - 1]++;
     }

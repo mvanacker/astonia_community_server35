@@ -17,6 +17,7 @@
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
+#include "trade.h"
 #include "essence.h"
 
 #define ESSENCE_VALUE 1000 // of one, in silver
@@ -65,7 +66,8 @@ int essence_drop(int cn, int co, int n) {
 int essence_count(int cn) {
     int n, sum;
 
-    for (sum = essence_in(ch[cn].citem), n = 30; n < INVENTORYSIZE; n++) sum += essence_in(ch[cn].item[n]);
+    for (sum = essence_in(ch[cn].citem), n = 30; n < INVENTORYSIZE; n++)
+        if (!trade_locked(cn, ch[cn].item[n])) sum += essence_in(ch[cn].item[n]);
 
     return sum;
 }
@@ -90,7 +92,8 @@ int essence_pay(int cn, int n) {
 
     if (n < 0 || essence_count(cn) < n) return 0;
 
-    for (slot = 30; slot < INVENTORYSIZE && left; slot++) left -= take_from(ch[cn].item[slot], left);
+    for (slot = 30; slot < INVENTORYSIZE && left; slot++)
+        if (!trade_locked(cn, ch[cn].item[slot])) left -= take_from(ch[cn].item[slot], left);
     if (left) left -= take_from(ch[cn].citem, left);
     if (left) elog("essence_pay(): %d of %d missing from %s", left, n, ch[cn].name);
     ch[cn].flags |= CF_ITEMS;

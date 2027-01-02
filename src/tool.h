@@ -52,6 +52,7 @@ void heal_tick(int cn, int in, int pos, int cserial, int iserial);
 int may_add_spell(int cn, int driver);
 
 int look_item(int cn, struct item *in, int slot);
+int item_effect(const struct item *in, int n); // what modifier n really gives
 int look_char(int cn, int co);
 int bigdir(int dir);
 int is_facing(int cn, int co);

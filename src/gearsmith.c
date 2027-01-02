@@ -38,6 +38,7 @@
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
+#include "trade.h"
 
 enum { NOTHING,
        WELD,
@@ -259,6 +260,10 @@ static void confirm(int cn, struct offer *o, int what, char *reply, size_t size)
         return;
     }
     o->what = NOTHING;
+    if (trade_refuses(cn, in) || (what == WELD && trade_refuses(cn, in2))) {
+        snprintf(reply, size, "Nothing that is on offer in a trade.");
+        return;
+    }
     if (!unchanged(keep, &o->keep, o->keep_serial) || (what == WELD && !unchanged(donor, &o->donor, o->donor_serial))) {
         snprintf(reply, size, "These are not the items I looked at. Let us start over.");
         return;
@@ -419,7 +424,7 @@ int gearsmith_orb_add(int cn, int depth, int add) {
     int n, in = ch[cn].citem;
 
     if (!in || it[in].driver != IDR_ENCHANTITEM) {
-        for (n = 30; n < INVENTORYSIZE && (!(in = ch[cn].item[n]) || it[in].driver != IDR_ENCHANTITEM); n++);
+        for (n = 30; n < INVENTORYSIZE && (!(in = ch[cn].item[n]) || it[in].driver != IDR_ENCHANTITEM || trade_locked(cn, in)); n++);
         if (n == INVENTORYSIZE) return 0;
     }
     if (add < 1 || it[in].quality > 100000000 || it[in].complexity > 100000000) return 0;

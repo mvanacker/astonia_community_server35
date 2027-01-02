@@ -18,6 +18,7 @@ Whoever enhances an item binds it to his account. All characters of the account 
 | Way to change hands | Bound item |
 |---|---|
 | give to a player | only to characters of the same account, else a line says why |
+| trade window | refused when it is offered (docs/trade.md) |
 | give to an NPC | refused. So the trader never holds bound items |
 | drop and pick up | anybody may walk by, only the account can pick it up. It decays like anything else |
 | body of a player who died | the killer or a looter can't take it, neither one by one nor with "take all"; the owner can |

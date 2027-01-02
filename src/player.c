@@ -43,6 +43,7 @@
 #include "store.h"
 #include "libload.h"
 #include "tool.h"
+#include "trade.h"
 #include "statistics.h"
 #include "sector.h"
 #include "player_driver.h"
@@ -417,6 +418,7 @@ static void read_login(int nr) {
     player[nr]->ticker = ticker;
     player[nr]->client_version = 0;
     player[nr]->knows_kinds = 0;
+    player[nr]->knows_trade = 0;
 
     // we use the old vendor field to transmit the client version
     if ((magic & 0xffffff00) == 0x8fd46100) player[nr]->client_version = magic & 0xff;
@@ -2921,6 +2923,7 @@ void tick_player(void) {
                 break;
             case ST_NORMAL:
                 if (player[n]) loot_tick(n);
+                if (player[n]) trade_send(n);
                 if (player[n]) player_map(n);
                 if (player[n]) worn_send(n);
                 if (player[n]) dialogue_send_markers(n);

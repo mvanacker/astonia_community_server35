@@ -49,6 +49,7 @@
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
+#include "trade.h"
 #include "craft.h"
 
 #define FETCH_TRIES 6 // half a second apart
@@ -235,6 +236,13 @@ static void convert(int cn, struct craft_record *r) {
 
 // ---- materials ----
 
+// What is on offer in a trade stays as it is: nothing here counts or takes it.
+static int in_bag(int cn, int slot) {
+    int in = ch[cn].item[slot];
+
+    return trade_locked(cn, in) ? 0 : in;
+}
+
 static unsigned int *amount_of(int in, int material) {
     if (in < 1 || in >= MAXITEM) return NULL;
     if (material == MAT_SILVER) return it[in].driver == IDR_ENHANCE && it[in].drdata[0] == 1 ? (unsigned int *)(it[in].drdata + 1) : NULL;
@@ -264,7 +272,7 @@ int craft_has(int cn, int material) {
     int n, sum = 0;
 
     for (n = 30; n < INVENTORYSIZE; n++)
-        if ((has = amount_of(ch[cn].item[n], material))) sum += min(*has, 100000000);
+        if ((has = amount_of(in_bag(cn, n), material))) sum += min(*has, 100000000);
     return sum;
 }
 
@@ -273,7 +281,7 @@ static void take(int cn, int material, int left) {
     int n, in, part;
 
     for (n = 30; n < INVENTORYSIZE && left; n++) {
-        if (!(has = amount_of(in = ch[cn].item[n], material))) continue;
+        if (!(has = amount_of(in = in_bag(cn, n), material))) continue;
         part = min((unsigned int)left, *has);
         left -= part;
         if (*has > (unsigned int)part) set_amount(in, material, *has - part);
@@ -416,6 +424,7 @@ static void study(int cn) {
         tell(cn, "Take a piece of armor, a weapon, cloth or jewellery in thy hand (the mouse cursor). Studying it takes it apart for good, and thou learnst to make its kind, up to its tier.");
         return;
     }
+    if (trade_refuses(cn, in)) return;
     tier = craft_gear_tier(it + in, gear);
     if (craft_gear[gear].tiers > 1) snprintf(upto, sizeof(upto), " up to tier %d", tier);
     if (craft_tier(r, gear) >= tier) {
@@ -475,7 +484,7 @@ static int missing(int cn, const unsigned char *n, char *buf, size_t size) {
 
     for (type = 1; type < POTION_TYPES; type++) {
         if (!n[type]) continue;
-        for (k = 30, has = 0; k < INVENTORYSIZE; k++) has += is_ingredient(ch[cn].item[k], type);
+        for (k = 30, has = 0; k < INVENTORYSIZE; k++) has += is_ingredient(in_bag(cn, k), type);
         if (has >= n[type]) continue;
         snprintf(buf, size, "%d %s, and thou hast %d", n[type], potion_ingredient[type], has);
         return 1;
@@ -518,7 +527,7 @@ int craft_brew(int cn, int recipe, const unsigned char *extra, int count) {
     for (made = 0; made < count; made++) {
         if (missing(cn, n, text, sizeof(text))) break;
         for (k = 30, flask = 0; k < INVENTORYSIZE; k++) {
-            in = ch[cn].item[k];
+            in = in_bag(cn, k);
             if (!craft_empty_flask(in) || it[in].drdata[0] * 3 < total) continue;
             if (!flask || it[in].drdata[0] < it[flask].drdata[0]) flask = in;
         }
@@ -528,7 +537,7 @@ int craft_brew(int cn, int recipe, const unsigned char *extra, int count) {
         }
         for (type = 1; type < POTION_TYPES; type++) {
             for (slot = 30, left = n[type]; slot < INVENTORYSIZE && left; slot++) {
-                if (!is_ingredient(in = ch[cn].item[slot], type)) continue;
+                if (!is_ingredient(in = in_bag(cn, slot), type)) continue;
                 remove_item_char(in);
                 destroy_item(in);
                 left--;
@@ -628,7 +637,7 @@ static void orbs(int cn, const char *word[], int words) {
         return;
     }
     for (n = 30; n < INVENTORYSIZE && cnt < 3; n++)
-        if ((in = ch[cn].item[n]) && skillorb_stat(in) == stat[0]) found[cnt++] = n;
+        if ((in = in_bag(cn, n)) && skillorb_stat(in) == stat[0]) found[cnt++] = n;
     if (cnt < 3) {
         tell(cn, "That takes three orbs of %s in thy backpack.", skill[stat[0]].name);
         return;

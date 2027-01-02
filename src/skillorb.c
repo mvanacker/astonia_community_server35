@@ -29,6 +29,7 @@
 #include "talk.h"
 #include "telemetry.h"
 #include "tool.h"
+#include "trade.h"
 #include "skillorb.h"
 
 // Every stat that special_item.c allows alone on an item, except the two no
@@ -174,7 +175,7 @@ static int pay(int cn, int need, struct payment *p, int take) {
     if (!need) return 1;
     p->need = need;
     for (n = 30; n < INVENTORYSIZE; n++) {
-        if (!(in = ch[cn].item[n])) continue;
+        if (!(in = ch[cn].item[n]) || trade_locked(cn, in)) continue;
         if (it[in].driver == IDR_ENCHANTITEM && it[in].quality > 1) p->have += it[in].quality - 1;
         if (stone_nr(in) == -1) continue;
         part = it[in].quality * more;
@@ -197,7 +198,7 @@ static int pay(int cn, int need, struct payment *p, int take) {
             slot[n] = -1;
         }
         for (n = 30; !pass && n < INVENTORYSIZE && rest > 0; n++) {
-            if (!(in = ch[cn].item[n]) || it[in].driver != IDR_ENCHANTITEM || it[in].quality < 2) continue;
+            if (!(in = ch[cn].item[n]) || it[in].driver != IDR_ENCHANTITEM || it[in].quality < 2 || trade_locked(cn, in)) continue;
             part = min(rest, it[in].quality - 1);
             p->orbs += part;
             rest -= part;

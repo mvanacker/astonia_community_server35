@@ -17,6 +17,7 @@
 #include "notify.h"
 #include "libload.h"
 #include "tool.h"
+#include "trade.h"
 #include "sleep.h"
 #include "log.h"
 #include "telemetry.h"
@@ -442,6 +443,7 @@ int main(int argc, char *args[]) {
         preconnect_tick(); // Astonia 4: exit hints and viewers
         party_tick(); // Astonia 4: parties
         armory_tick(); // Astonia 4: clan armories
+        trade_tick(); // Astonia 4: trades between players, after all that may end or change one
         // logins first (an area change is a login): take in new connections
         // and a character the database thread loaded since the last tick,
         // so read_login() below can finish them this tick instead of the next
