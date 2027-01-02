@@ -4138,6 +4138,245 @@ def grown_up():
         logout(c)
 
 
+def trading():
+    """The trade window (src/trade.c, docs/trade.md): Godtest and Othertest trade,
+    change something at the last moment, and end a trade in every way two clients
+    can. All the time their things are counted."""
+    def enter(name, x, y):
+        for again in range(5):
+            c = ac.Client(HOST, name, PASSWORD, log=log)
+            try:
+                c.connect(timeout=30)
+                break
+            except ac.LoginRefused as e:  # whoever comes back in the very moment the server lets him go is told to try again
+                if "try again" not in str(e) or again == 4:
+                    raise
+                time.sleep(1.0)
+        c.pump(1.0)
+        c.say("/goto %d %d 1" % (x, y))
+        c.wait_for(lambda: c.login_done and abs(c.x - x) + abs(c.y - y) <= 2, 30)
+        if c.citem:
+            c.swap(free_slot(c))
+        c.trade_say(0, "B", 1)
+        return c
+
+    god, other = clients = [enter("Godtest", 125, 180), enter("Othertest", 127, 180)]
+
+    def until(cond, timeout=5):
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            for c in clients:
+                c.pump(0.03)
+        return bool(cond())
+
+    def heard(c, text):
+        return any(text in t for t in c.text)
+
+    def make(c, what, attack=0):
+        """A new item in the backpack: its slot."""
+        slot = free_slot(c)
+        c.say("/create " + what)
+        until(lambda: c.citem is not None)
+        if attack:
+            c.say("/itemmod 0 Attack %d" % attack)
+            until(lambda: False, 0.5)
+        c.swap(slot)
+        until(lambda: slot in c.items and c.citem is None)
+        return slot
+
+    def things():
+        """Everything both have: sprites of the backpacks, and the gold."""
+        return sorted(v[0] for c in (god, other) for k, v in c.items.items() if k >= BACKPACK_FIRST_SLOT), (god.gold or 0) + (other.gold or 0)
+
+    def ask(a, b):
+        """Invites until it may: after a login one counts as fighting for a while, and there are 5 seconds between two."""
+        end = time.time() + 40
+        while time.time() < end:
+            n = len(b.trade_messages("invited"))
+            who = a.find_character(b.name.decode())
+            if who:
+                a.trade_say(1, "H", who["cn"])
+            if until(lambda: len(b.trade_messages("invited")) > n, 1.5):
+                return b.trade_messages("invited")[-1]
+        log("no invitation: %r" % a.text[-3:])
+        return None
+
+    def start(a, b):
+        found = ask(a, b)
+        if found:
+            b.trade_say(2, "IB", found["id"], 1)
+        return until(lambda: a.trade() and b.trade() and a.trade()["trade"] == b.trade()["trade"])
+
+    def offer(c, slot, on=1):
+        c.trade_say(3, "BB", slot, on)
+
+    def press(c, kind):
+        """Accept (5) or confirm (7) what he sees."""
+        c.trade_say(kind, "I", c.trade().get("rev", 0))
+
+    def both_press(kind):
+        until(lambda: False, 3.3)  # locked that long
+        for c in (god, other):
+            press(c, kind)
+
+    until(lambda: False, 1.0)
+    ring, sword = make(god, "plain_gold_ring", 3), make(other, "plain_gold_ring", 4)
+    spare = make(god, "torch")
+    god.say("/ggold 20")
+    until(lambda: False, 1.0)
+    had = things()
+    purses = god.gold or 0, other.gold or 0
+
+    # asking
+    check(god.trade_messages("asked") and other.trade_messages("asked"), "the server says that it has the trade window")
+    other.trade_say(0, "B", 0)  # as a client without the window
+    until(lambda: False, 5.0)
+    who = god.find_character("Othertest")
+    god.trade_say(1, "H", who["cn"])
+    check(until(lambda: heard(god, "no trade window") or heard(god, "fighting")) and not other.trade_messages("invited"), "a client without the window isn't asked (%r)" % god.text[-2:])
+    other.trade_say(0, "B", 1)
+    invited = ask(god, other)
+    if not check(invited and invited["name"] == "Godtest", "the other gets an invitation (%r)" % (invited,)):
+        return
+    other.trade_say(2, "IB", invited["id"], 0)
+    check(until(lambda: heard(god, "doesn't want to trade")) and not god.trade() and not other.trade(), "and can say no")
+    check(start(other, god), "asked by the other, he says yes: both have the window")
+
+    # the first screen
+    offer(god, ring)
+    god.trade_say(4, "I", 500)
+    offer(other, sword)
+    until(lambda: len(other.trade()["items"][1]) == 1 and len(god.trade()["items"][1]) == 1 and other.trade()["sides"][1]["gold"] == 500)
+    seen = other.trade()["items"][1].get(0) or {}
+    check(seen.get("name") == "Ring" and (1, "Attack +3") in seen.get("lines", ()) and other.trade()["sides"][1]["gold"] == 500, "each sees what the other offers (%r)" % seen)
+    check((1, "Attack +4") in god.trade()["items"][1][0]["lines"], "with all bonuses")
+    other.trade_say(9, "BB", 1, 0)
+    check(until(lambda: any("ITEMDESC6012" in t for t in other.text) and any("Base Value" in t for t in other.text)), "and can read the full description (%r)" % other.text[-4:])
+    god.swap(ring)
+    god.use_inv(ring)
+    until(lambda: False, 0.7)
+    check(god.citem is None and ring in god.items and heard(god, "is on offer"), "what is on offer stays where it is")
+    press(other, 5)
+    until(lambda: False, 0.5)
+    check(not other.trade()["sides"][0]["ok"], "nobody accepts within 3 seconds of a change")
+
+    # the last moment
+    until(lambda: False, 3.0)
+    press(other, 5)
+    check(until(lambda: god.trade()["sides"][1]["ok"]), "then he can")
+    old = other.trade()["rev"]
+    offer(god, ring, 0)
+    offer(god, spare)
+    check(until(lambda: not other.trade()["sides"][0]["ok"] and [i["name"] for i in other.trade()["items"][1].values()] == ["Torch"]), "something else on offer: nobody has accepted any more (%r)" % other.trade())
+    check(other.trade()["flags"] & 4, "and he is warned")
+    until(lambda: False, 3.3)
+    other.trade_say(5, "I", old)
+    until(lambda: False, 0.5)
+    check(not other.trade()["sides"][0]["ok"], "a click on what was there before counts for nothing")
+    offer(god, spare, 0)
+    offer(god, ring)
+    until(lambda: False, 0.5)
+    both_press(5)
+    check(until(lambda: god.trade().get("stage") == other.trade().get("stage") == 2), "both accept: the second screen")
+    offer(god, ring, 0)
+    god.trade_say(4, "I", 1)
+    until(lambda: False, 0.5)
+    check(other.trade()["sides"][1]["gold"] == 500 and [i["name"] for i in other.trade()["items"][1].values()] == ["Ring"], "on which nothing changes")
+    until(lambda: False, 3.0)
+    press(other, 7)
+    until(lambda: god.trade()["sides"][1]["ok"])
+    god.trade_say(6)
+    check(until(lambda: other.trade().get("stage") == 1 and not other.trade()["sides"][0]["ok"]), "back leads to the first one, and nothing is agreed")
+    check(things() == had and (god.gold or 0, other.gold or 0) == purses, "nothing has changed hands so far")
+
+    # the exchange
+    both_press(5)
+    until(lambda: god.trade().get("stage") == 2)
+    both_press(7)
+    check(until(lambda: not god.trade() and not other.trade()) and god.trade_messages("end")[-1]["why"] == other.trade_messages("end")[-1]["why"] == 1, "both confirm: done (%r)" % god.trade_messages("end")[-1:])
+    until(lambda: False, 0.5)
+    check((god.gold or 0, other.gold or 0) == (purses[0] - 500, purses[1] + 500) and things() == had, "the gold is paid, and nothing is doubled or lost (%r, %r)" % (purses, (god.gold or 0, other.gold or 0)))
+    check(heard(other, "Godtest gave you the Ring"), "the chat says what he got")
+
+    def ring_of(c, attack):
+        """The slot of the ring with this bonus."""
+        for slot, (sprite, _) in sorted(c.items.items()):
+            if slot < BACKPACK_FIRST_SLOT:
+                continue
+            n = len(c.text)
+            c.look_inv(slot)
+            until(lambda: any("Base Value" in t for t in c.text[n:]), 1)
+            if any("Attack +%d" % attack in t for t in c.text[n:]):
+                return slot
+        return None
+
+    check(ring_of(god, 4) and ring_of(other, 3) and not ring_of(god, 3) and not ring_of(other, 4), "each has the other's ring")
+
+    # every other end
+    def both_sure():
+        slot = ring_of(god, 4)
+        if not slot or not start(god, other):
+            return False
+        offer(god, slot)
+        other.trade_say(4, "I", 100)
+        until(lambda: len(other.trade()["items"][1]) == 1)
+        both_press(5)
+        until(lambda: god.trade().get("stage") == 2)
+        until(lambda: False, 3.3)
+        press(other, 7)
+        return until(lambda: god.trade().get("sides") and god.trade()["sides"][1]["ok"])
+
+    had = things()
+    check(both_sure(), "once more, up to the last click")
+    other.trade_say(8)
+    check(until(lambda: not god.trade() and not other.trade()) and god.trade_messages("end")[-1]["why"] == 3, "closing ends it")
+    check(both_sure(), "and again")
+    other.move(127, 186)
+    check(until(lambda: not god.trade() and not other.trade()) and god.trade_messages("end")[-1]["why"] == 4, "walking away ends it")
+    check(things() == had, "nothing is doubled or lost (%r, %r)" % (had, things()))
+    until(lambda: (other.x, other.y) == (127, 186))  # run.sh counts how long a walk waits for its first step, and one in the middle of a step does
+    until(lambda: False, 0.5)
+    other.move(127, 180)
+    until(lambda: (other.x, other.y) == (127, 180))
+    check(both_sure(), "and again")
+    other.say("/goto 132 172 3")
+    check(until(lambda: not god.trade(), 20) and god.trade_messages("end")[-1]["why"] == 7, "going to another area ends it")
+    until(lambda: other.area_changes >= 1 and other.login_done, 30)
+    until(lambda: False, 1.0)
+    check(things() == had and not other.trade(), "nothing is doubled or lost")
+    other.say("/goto 127 180 1")
+    until(lambda: other.area_changes >= 2 and other.login_done, 30)
+    until(lambda: False, 1.0)
+    other.trade_say(0, "B", 1)
+    check(both_sure(), "and again")
+    other.close()
+    clients.remove(other)
+    check(until(lambda: not god.trade(), 20) and god.trade_messages("end")[-1]["why"] == 7, "a lost connection ends it")
+    press(god, 7)
+    other = enter("Othertest", 127, 180)
+    clients.append(other)
+    until(lambda: False, 1.0)
+    check(things() == had, "and when he is back nothing is doubled or lost")
+
+    # a present
+    slot = ring_of(god, 4)
+    if check(slot and start(god, other), "a last one"):
+        offer(god, slot)
+        until(lambda: len(other.trade()["items"][1]) == 1)
+        check(god.trade()["flags"] & 1 and other.trade()["flags"] & 2, "who gets nothing is warned")
+        both_press(5)
+        until(lambda: god.trade().get("stage") == 2)
+        both_press(7)
+        until(lambda: not god.trade())
+    for c in (god, other):
+        logout(c)
+    god, other = clients = [enter("Godtest", 125, 180), enter("Othertest", 127, 180)]
+    until(lambda: False, 1.0)
+    check(things() == had and ring_of(other, 4) and ring_of(other, 3), "after a logout both have what they agreed to")
+    for c in (god, other):
+        logout(c)
+
+
 def starter_gear():
     """Gear for new characters (src/starter.h, docs/starter-gear.md): a new
     warrior, mage and Seyan'Du start with a full set, wear what comes at
@@ -4392,7 +4631,7 @@ def by_the_clock():
 GROUPS = {
     "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
     # lose_connection() a few minutes before come_back()
-    "together": (grown_up, parties, party_missions, party_pents, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, no_limit, by_the_clock, come_back),
+    "together": (grown_up, parties, party_missions, party_pents, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, trading, no_limit, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
     "pentagrams": (grown_up, starter_gear, player_options, demon_kinds, pulse, piercing, dense_pents, death, hell, crash),
 }
