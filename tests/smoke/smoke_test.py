@@ -823,6 +823,9 @@ def free_slot(c):
         c.pump(0.5)
         dropped = drop_beside(c)
         c.pump(0.5)
+        if not held and not dropped:  # things and people on all four tiles around
+            c.junk()
+            dropped = c.wait_for(lambda: c.citem is None, 3)
         if held or not dropped:  # back onto the cursor, or into its place
             c.swap(slot)
             c.pump(0.5)
