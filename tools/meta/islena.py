@@ -13,6 +13,7 @@ import random
 import re
 import subprocess
 import tempfile
+import time
 
 import build as bld
 import engine as e
@@ -168,7 +169,6 @@ def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0, 
         cold = hero(b, True)[at]
         return worth(b, p, n, seed, rule) if cold >= freeze else cold / 1000 - 1
     import itertools
-    import time
     until, pool = time.time() + seconds, []
     def start(b):  # the usual orders, and with Lightning also those of a mage who throws balls past her
         p = bld.usual(b)
@@ -181,8 +181,10 @@ def breed(cls, level, rule, rng, seconds, on, mains=None, without=(), freeze=0, 
         return max(((good(b, w, 40, 3), -i, w) for i, w in enumerate(ways)))
     extra = dict(warrior='immunity attack parry tactics warcry rage', mage='fire lightning lightning mana meditate freeze heal immunity magicshield', seyan='immunity attack parry tactics freeze lightning lightning mana meditate fire heal warcry')[cls].split()
     for b in seeds:  # builds to go on from
+        b, known = b if isinstance(b, tuple) else (b, None)
         b.without = without
         w, _, p = start(b)
+        if known and good(b, known, 40, 3) > w: p, w = known, good(b, known, 40, 3)
         pool.append((w + 1, len(pool), b, p))
     while len(pool) < 24 and time.time() < until - seconds * 0.6:
         main, picks = mains[len(pool) % len(mains)].split() if mains else rng.sample(extra, rng.choice((2, 3))), None
@@ -306,18 +308,34 @@ MAGES = ('lightning magicshield', 'lightning magicshield immunity', 'lightning m
          'freeze lightning mana', 'lightning heal immunity', 'lightning mana magicshield', 'lightning immunity')
 
 
-def player(cls, levels, seconds, seed, out, pack=PACK):
+def practised(cls, level, aim, seconds, rng):
+    """The everyday build without a brew, its orders changed until nothing helps any more: an ordinary player who plays well."""
+    rule = rules(SUPPLY)
+    AIM[0] = 'potions'
+    b, p = everyday(cls, level, rule, rng, False)
+    AIM[0], until, k = aim, time.time() + seconds, 0
+    while time.time() < until:
+        k += 1
+        q = bld.finer(b, p, rng)
+        if worth(b, q, 40, k * 13, rule, False) > worth(b, p, 40, k * 13, rule, False) + 0.002 and worth(b, q, 120, k * 13 + 1, rule, False) > worth(b, p, 120, k * 13 + 1, rule, False): p = q
+    return b, p
+
+
+def player(cls, levels, seconds, seed, out, known=(), pack=PACK):
     """How well can it be played? Builds and the finer orders together, once for the soonest win with a pack and once for the fewest potions."""
     data = json.load(open(out)) if os.path.exists(out) else {}
+    old = [x for f in known for x in json.load(open(f)).values() if x['build']['cls'] == cls]
     for level in levels:
-        for gear in ('max', 'typical'):
+        for gear in ('max', 'typical', 'everyday'):
             for aim in ('seconds', 'potions'):
-                wear(level, gear)
+                wear(level, 'max' if gear == 'max' else 'typical')
                 AIM[0], SPOT[0] = aim, 75 if cls == 'mage' else 0
                 rule = rules(pack if aim == 'seconds' else SUPPLY)
-                b, p = breed(cls, level, rule, random.Random(f'{seed} {level} {cls} {gear} {aim}'), seconds, False, MAGES if cls == 'mage' else None)
-                x = {k: fight(hero(b, True), p, 200, 99, rules(k), True) for k in (PACK, PACK3, 400)}
-                f = hero(b, True)
+                b, p = breed(cls, level, rule, random.Random(f'{seed} {level} {cls} {gear} {aim}'), seconds, False, MAGES if cls == 'mage' else None,
+                             seeds=[(bld.load(x['build']), tuple(x['orders'].get(n, 0) for n in e.POLICY)) for x in old if x['build']['level'] == level]) if gear != 'everyday' else practised(cls, level, aim, seconds / 3, random.Random(seed))
+                flask = gear != 'everyday'
+                x = {k: fight(hero(b, flask), p, 200, 99, rules(k), True) for k in (PACK, PACK3, 400)}
+                f = hero(b, flask)
                 data[f'{cls} {level} {gear} {aim} seed {seed}'] = dict(result=x, build=b.data(), show=b.show(), orders={n: v for n, v in zip(e.POLICY, p) if v}, seed=seed, limit=c.SKILL_LIMIT)
                 print(cls, level, gear, f'for {aim} seed {seed}', *(f'| {k}: {100 * v["win"]:.0f}% {v["potions"]:.0f} drunk {v["seconds"]:.0f}s left {100 * v["left"]:.0f}%' for k, v in x.items()), '|', {k: round(v) for k, v in x[400]['he'].items() if v > 0.5},
                       {n: v for n, v in zip(e.POLICY, p) if v and n not in ('fast', 'hold')}, {n: f[e.STATS.index(n)] for n in ('hp', 'mana', 'offense', 'immunity', 'magicshield', 'lightning', 'fire', 'freeze', 'meditate')}, flush=True)
@@ -332,12 +350,13 @@ def main():
     ap.add_argument('--class', dest='classes', nargs='*', default=('warrior', 'mage', 'seyan'))
     ap.add_argument('--seconds', type=float, default=120, help='per build bred')
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--from', dest='known', nargs='*', default=(), help='for play: files with builds to go on from')
     ap.add_argument('--out', default=os.path.join(e.HERE, 'out', 'islena.json'))
     a = ap.parse_args()
     if a.what == 'her': print('level', LEVEL, ', '.join(f'{n} {v}' for n, v in zip(e.STATS, HER) if v))
     elif a.what == 'freeze': freezers(a.level, a.seconds, a.seed, a.out)
     elif a.what == 'play':
-        for cls in a.classes: player(cls, a.level, a.seconds, a.seed, a.out)
+        for cls in a.classes: player(cls, a.level, a.seconds, a.seed, a.out, a.known)
     else: run(a.level, a.classes, a.seconds, a.seed, a.out)
 
 
