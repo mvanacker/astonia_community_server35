@@ -137,7 +137,7 @@ class Purse:
 def ticks(speed, fast, base): return k.action_ticks(speed, 'fast' if fast else 'normal', base)
 
 
-ICE_SMASHES = False  # the server's big demons of the ice strike their heavy blow; here only if this is set, as the tables made before Hell don't count it
+ICE_SMASHES = True  # the big demons of the ice strike their heavy blow too, as on the server; the tables made before 2027-01-02 didn't count it (False)
 PLAYS_WELL = False  # a mage who sets off his Flash in the group before he burns and pulses it, tools/meta/pentwatch.py
 
 

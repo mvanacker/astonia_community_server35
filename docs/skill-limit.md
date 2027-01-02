@@ -162,20 +162,21 @@ Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=12
 
 | Level | Warrior hunts | exp an hour | Mage hunts | exp an hour | The same in 3.5: warrior, mage |
 |---|---|---|---|---|---|
-| 50 | 56 | 101,000 | 56 | 100,000 | the same |
-| 60 | 66 | 129,000 | 60 | 119,000 | 139,000, 130,000 |
-| 70 | 72 | 184,000 | 76 | 180,000 | 217,000, 186,000 |
-| 80 | 80 | 243,000 | 90 | 275,000 | 266,000, dies |
-| 90 | 90 | 322,000 | 94 | 349,000 | 290,000, dies |
-| 100 | 102 | 331,000 | 98 | 393,000 | 258,000, dies |
-| 110 | 102 | 303,000 | 102 | 354,000 | - |
-| 118, 120 | 102 | 256,000 | 102 | 285,000 | - |
+| 50 | 56 | 93,000 | 56 | 96,000 | 100,000, 104,000 |
+| 60 | 66 | 123,000 | 58 | 116,000 | 138,000, 129,000 |
+| 70 | 72 | 175,000 | 80 | 168,000 | 210,000, 162,000 |
+| 80 | 86 | 239,000 | 90 | 265,000 | 249,000, dies |
+| 90 | 90 | 304,000 | 94 | 333,000 | 273,000, dies |
+| 100 | 90 | 358,000 | 90 | 391,000 | 336,000, dies |
+| 110 | 102 | 373,000 | 102 | 415,000 | - |
+| 120 | 102 | 424,000 | 102 | 480,000 | - |
 
-- **Level 100 after 460 hours** (50: 97, 76: 255, 92: 384), in 3.5's rules 462 (91, 239, 368). That is what 13 instead of 16 for missions is for: with 16 it would be 417. Hardcore about 340. Up to 80 it goes 6 to 8% slower than without the switch, above 85 faster.
+- The last row is with Hell shut, when the governor's strongest demons are those of level 102 for everybody. Above level 114 nobody can use their pentagrams, but demons come to unused ones by themselves. Since the rank counts in full (docs/missions.md) a maxed character hunts the weakest demons the governor offers.
+- **Level 100 after 459 hours** (50: 98, 76: 260, 92: 384), in 3.5's rules 471 (92, 247, 384). That is what 13 instead of 16 for missions is for: with 16 it would be 423. Hardcore about 340. Up to 80 it goes 4 to 6% slower than without the switch, above 90 faster.
 - From 90 on nobody is stuck with the demons of 90 any more, and mages can hunt alone there, whom today's limit keeps out of the ice from about 80 on.
 - From 105 on the last ice demons (102) are more than 10 levels below at some point; that is where Hell takes over. An earlier run, without an end at 120: in the best gear a warrior of 100 alone to demons of 110 and one of 110 to 118, mages 4 levels less.
-- **Random dungeons** keep their own table (`rate[]` in `src/dungeonrule.c`) and hold their place: 120,000 an hour at 50 against 101,000 here, 290,000 at 80 against 259,000, 312,000 at 90 against 335,000, 289,000 at 100 against 362,000 (the one stretch where pentagrams are clearly better, 90 to 105), and above about 300,000 in dungeons of level 108 or 109, as deep as somebody of 110 or 120 gets alone in typical gear, against 329,000 at 110 and 270,000 at 120. So the hours above hold for who mixes both; the first run of every level on top saves about a tenth.
-- **A death** costs a normal character 7, 12, 9 and 6 minutes at 25, 50, 75 and 100 (3.5's rules 7, 12, 9, 8), a hardcore one 2.3, 3.7, 2.9 and 1.9 hours with his bonus. Both only from the exp an hour; the loss itself is unchanged.
+- **Random dungeons** keep their own table (`rate[]` in `src/dungeonrule.c`) and hold their place: 120,000 an hour at 50 against 94,000 here, 290,000 at 80 against 252,000 and 312,000 at 90 against 319,000. From 90 on they fall behind, as they don't pay by rank: 289,000 at 100 against 375,000, and about 300,000 in dungeons of level 108 or 109, as deep as somebody of 110 or 120 gets alone in typical gear, against 394,000 at 110 and 452,000 at 120. To level 90 the hours above hold for who mixes both; the first run of every level on top saves about a tenth.
+- **A death** costs a normal character 8, 13, 10 and 6 minutes at 25, 50, 75 and 100 (3.5's rules 8, 12, 9, 6), a hardcore one 2.5, 3.9, 3.0 and 1.7 hours with his bonus. Both only from the exp an hour; the loss itself is unchanged.
 
 **Groups** earn less each than somebody alone. With 3.5's rules, exp an hour for each, alone / 2 / 3 / 5: level 50 warriors 96 / 88 / 82 / 73 thousand, mages 84 / 76 / 76 / 78; level 76 warriors 224 / 180 / 152 / 128, mages 191 / 134 / 128 / 104; level 100 warriors 254 / 180 / 157 / 140, mages 129 / 113 / 117 in groups, alone none lives. Kill exp isn't the reason, the 25% more for each member keep a share about as large as alone. Missions are: a demon counts for one member only, and two, three or five together clear only 1.5, 1.5 to 2 and 1.9 to 2 times as many groups as one, because they walk more. What members do for each other (healing, freezing) isn't in the model. Nothing was changed.
 
