@@ -19,7 +19,7 @@ Governor missions pay strictly per demon (`src/mission.h` holds all numbers): mi
 
 Instead of demons he can dig for silver in the Mine (say "silver"). So many units count as one demon of the same level and pay exactly what that demon pays: `MISSION_SILVER`, one number for each part of the Mine (golems of level 10 to 80). They are set so that an hour of digging earns about the points of an hour of demon missions in dense pents, which `tools/builds/minerate.py` estimates. Only silver that comes out of a wall of the agreed part counts, for whoever opened it, before the bonus of the Miner profession. Silver bought, split, stored or taken from golems never counts. The digger keeps all of it.
 
-Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) count in the rules, ranks 25 to 46 (97,336 points) are titles. All names stand in one table, `rankname` in `src/mission.c`.
+Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) are Astonia 3's names, 25 to 46 (97,336 points) ours. What missions pay goes by the points, which have no end. All names stand in one table, `rankname` in `src/mission.c`.
 
 A demon counts for the player who did most of the damage. In dense pents a group of demons counts for every member of his party who fights, each with (100 + 25 a further member) / members of a demon, in 3.5's pents for the member whose turn it is (`docs/groups.md`).
 

@@ -480,7 +480,7 @@ def missions():
     typing it, gains a demon in the pentagram area and is ended early too."""
     if not os.environ.get("SMOKE_DB_CMD"):
         return
-    # the same work by two ranks (docs/missions.md): with next to no points a demon pays its level, rank 10 as much as rank 7, which goes with level 40
+    # the same work by two ranks (docs/missions.md): with next to no points a demon pays its level, rank 10 by its rank
     old_mission("Godtest", points=1, level=40, total=150, left=120)
     g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
     g.connect(timeout=30)
@@ -514,9 +514,9 @@ def missions():
     goto(169, 174, 3)
     ask("hear", "slay 150 level 40 demons in the Pentagram Quest. You have slain 30, 120 to go")
     exp = g.exp
-    ask("end", "30 of 150 demons slain: that is 6220 experience and 2 military points")
+    ask("end", "30 of 150 demons slain: that is 15187 experience and 2 military points")
     check(hears("promoted to Second Lieutenant"), "points from the old save give the rank they are worth")
-    check(g.wait_for(lambda: g.exp == exp + 6220, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
+    check(g.wait_for(lambda: g.exp == exp + 15187, 5), "the share is paid (exp %s -> %s)" % (exp, g.exp))
     ask("end", "you did not take any")
 
     ask("mission", "a level 40 demon at your rank, and 13 military points for a hundred")
@@ -595,7 +595,7 @@ def missions():
 
     goto(169, 174, 3)
     ask("progress", "You have slain 1, 49 to go")
-    ask("failed", "1 of 50 demons slain: that is 41 experience and 0 military points")
+    ask("failed", "1 of 50 demons slain: that is 506 experience and 0 military points")
     ask("100 level 20", "slay 100 level 20 demons in the Pentagram Quest. You have slain 0, 100 to go")
     ask("end", "You haven't slain a single one of them")
 
@@ -646,7 +646,7 @@ def missions():
     g.say("/immortal")
     goto(169, 174, 3)
     if dug:
-        ask("end", "%d of 300 units of silver dug: that is %d experience and 0 military points" % (dug[0], (dug[0] * 4096 + 228) // 300))  # 76 hundredths are left of the demons' pay
+        ask("end", "%d of 300 units of silver dug: that is %d experience and 0 military points" % (dug[0], (dug[0] * 50625 + 225) // 300))  # 75 hundredths are left of the demons' pay
     else:
         ask("end", "You haven't dug any of it")
 
@@ -1861,14 +1861,14 @@ def mission_lord():
     bodies = lambda: [t for y in range(g.y - 20, g.y + 21) for x in range(g.x - 20, g.x + 21) for t in [g.tile(x, y)] if t and t["isprite"] // 1000 == 809]
     check(g.wait_for(bodies, 10), "and lies there as a lord, not as an ordinary demon")
     paid = next(t for t in g.text if "You have slain the demon lord" in t)
-    check("That is 155 experience" in paid or "That is 156 experience" in paid, "6.2%% of what the mission pays, 2.5 times in dense pents: %r" % paid)
-    check(g.wait_for(lambda: g.exp >= exp + 155, 5), "and it is paid (exp %s -> %s)" % (exp, g.exp))
+    check("That is 1569 experience" in paid or "That is 1570 experience" in paid, "6.2%% of what the mission pays: %r" % paid)
+    check(g.wait_for(lambda: g.exp >= exp + 1569, 5), "and it is paid (exp %s -> %s)" % (exp, g.exp))
 
     quiet(g, "off")
     infrared(g, False)
     g.say("/immortal")
     goto(169, 174, 3)  # he pays as soon as he sees him
-    check(g.wait_for(lambda: heard("2048 experience"), 10), "the governor pays the mission, by rank (got %r)" % g.text[-3:])
+    check(g.wait_for(lambda: heard("25386 experience"), 10), "the governor pays the mission, by rank (got %r)" % g.text[-3:])
     g.close()
 
 

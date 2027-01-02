@@ -33,7 +33,6 @@ TICKS = k.TICKS
 DAY = 7200  # seconds of a game day, date.c DAYLEN
 MISSION_BELOW, MISSION_ABOVE, MISSION_MIN, MISSION_MAX = 10, 10, 7, 118  # mission.h
 MISSION_POINTS_MIN, MISSION_POINTS_DIV, MISSION_EXP_WORTH = 8, 3, 13 if c.NO_LIMIT_FILE else 16  # mission.h, MISSION_EXP_WORTH_NOLIMIT without the limit
-RANK_RULES = 24  # mission.h ARMY_RANK_RULES
 DAY_POINTS = 10  # and per mission in 3.5, 7 to 13
 RANKS = 46  # mission.h ARMY_RANKS, rank n takes n^3 points
 REGEN_WAIT = k.REGEN_WAIT / TICKS  # seconds
@@ -89,7 +88,7 @@ def mission_demon(level, pent):
 
 def normal_rank(level):
     """The rank that goes with a level in Astonia 3, whose governor sent rank n against demons of level 5n + 5"""
-    return max(0, min(RANK_RULES, (level - 5) / 5))
+    return max(0, (level - 5) / 5)
 
 
 def mission_points(demon):
@@ -99,8 +98,8 @@ def mission_points(demon):
 
 def mission_exp(demon, rank=0):
     """Exp per demon for somebody of this rank (the cube root of his points, with its fraction). Astonia 3's (rank + 5)^4 / 16 for
-    every point's worth of work; a rank above the one that goes with the demons doesn't count; never less than the demon's level. mission.c"""
-    return max(demon, MISSION_EXP_WORTH / 100 * (min(rank, normal_rank(demon)) + 5) ** 4 / 16)
+    every point's worth of work, whatever the demons; never less than the demon's level. mission.c"""
+    return max(demon, MISSION_EXP_WORTH / 100 * (rank + 5) ** 4 / 16)
 
 
 def solve_count(rng, online, total):
@@ -845,7 +844,7 @@ def missions(data):
         print(f'{name}: ' + ('the other half of the time pays as much exp and no points' if 'time' not in name and 'always' not in name else ''))
         table(['level', 'hours from 10', 'rank', 'normal', 'exp/h', 'points/h'], [[lv, n(p[lv][0]), f'{p[lv][1]:.1f}', f'{normal_rank(lv):.0f}', n(p[lv][2]), f'{p[lv][3]:.1f}'] for lv in (10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 125)])
     print('A mission of 100 demons by rank: exp per demon')
-    table(['demon'] + [f'rank {x}' for x in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 24)], [[d] + [n(mission_exp(d, x)) for x in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 24)] for d in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 118)])
+    table(['demon'] + [f'rank {x}' for x in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 24, 30, 38)], [[d] + [n(mission_exp(d, x)) for x in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 24, 30, 38)] for d in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 118)])
 
 
 def ceilings():
