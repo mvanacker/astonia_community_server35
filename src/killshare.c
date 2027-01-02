@@ -148,6 +148,24 @@ static int sharers(int victim, int killer, struct sharer *s, int *total) {
     return cnt;
 }
 
+// Did he himself do a fair part of the players' damage, or land the last hit?
+// Whatever his party and his level: for rewards with rules of their own.
+int killshare_helped(int victim, int killer, int cn) {
+    struct killshare *ks;
+    int n, co, dam = 0, total = 0;
+
+    if (cn == killer) return 1;
+    if (!(ks = get_data(victim, DRD_KILLSHARE, sizeof(struct killshare)))) return 0;
+    for (n = 0; n < KILLSHARE_SLOTS; n++) {
+        co = ks->hit[n].cn;
+        if (!co || !(ch[co].flags & CF_PLAYER) || (ch[co].flags & CF_DEAD) || ch[co].serial != ks->hit[n].serial) continue;
+        if (ticker - ks->hit[n].tick > KILLSHARE_MEMORY || char_dist(victim, co) > KILLSHARE_PARTY_RANGE) continue;
+        total += ks->hit[n].dam;
+        if (co == cn) dam = ks->hit[n].dam;
+    }
+    return dam && killshare_counts(dam, total);
+}
+
 // val is his own share already
 static void kill_exp(int cn, int val) {
     give_exp_bonus(cn, val); // and there more for a hardcore character, on his own part only

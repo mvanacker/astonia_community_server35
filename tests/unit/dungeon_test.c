@@ -41,8 +41,9 @@ static void show(const struct dun_layout *l) {
     }
     for (n = 0; n < l->decos; n++) pic[l->deco[n].y][l->deco[n].x] = l->deco[n].what == DUND_CANDLE ? '*' : ',';
     for (n = 0; n < l->packs; n++)
-        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc"[l->pack[n].m[m].kind];
-    for (n = 0; n < l->marks; n++) pic[l->mark[n].y][l->mark[n].x] = " XMOWoEBG"[l->mark[n].what];
+        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc?FKWRLI"[l->pack[n].m[m].kind];
+    for (n = 0; n < l->seals; n++) pic[l->seal_y[n]][l->seal_x[n]] = '+';
+    for (n = 0; n < l->marks; n++) pic[l->mark[n].y][l->mark[n].x] = "  MOWoEBG"[l->mark[n].what];
     pic[l->start_y][l->start_x] = '@';
     for (y = 0; y < DUN_SIZE; y++) printf("%s\n", pic[y]);
     printf("seed %u, %d refused before it, %d rooms, %d monsters in %d groups\n\n", l->seed, l->tries, l->rooms, l->monsters, l->packs);
@@ -71,7 +72,58 @@ static void sweep(const struct dun_layout *l, int x, int y, int d[DUN_SIZE][DUN_
     }
 }
 
+// Somebody two tiles wide gets from the entrance to every tile, shrines in
+// the way or not, and somebody three tiles wide to every tile inside a room.
+static void wide(const struct dun_layout *l) {
+    unsigned char open[DUN_SIZE][DUN_SIZE], at[DUN_SIZE][DUN_SIZE] = {{0}};
+    int x, y, n, again = 1, size, ok, k, beside;
+
+    for (y = 0; y < DUN_SIZE; y++)
+        for (x = 0; x < DUN_SIZE; x++) open[y][x] = l->tile[y][x] == DUN_FLOOR;
+    for (n = 0; n < l->rooms; n++) { // without what stands there
+        for (y = l->room[n].y1; y <= l->room[n].y2; y++)
+            for (x = l->room[n].x1; x <= l->room[n].x2; x++) {
+                int x1, y1;
+
+                if (!open[y][x]) continue;
+                for (y1 = y - 2, ok = 0; y1 <= y; y1++)
+                    for (x1 = x - 2; x1 <= x; x1++) {
+                        if (x1 < l->room[n].x1 || y1 < l->room[n].y1 || x1 + 2 > l->room[n].x2 || y1 + 2 > l->room[n].y2) continue;
+                        for (k = 0; k < 9 && open[y1 + k / 3][x1 + k % 3]; k++);
+                        ok |= k == 9;
+                    }
+                CHECK(ok, "seed %u: less than 3 tiles wide at %d,%d", l->seed, x, y);
+            }
+    }
+    for (n = 0; n < l->marks; n++)
+        if (l->mark[n].what != DUNM_BOSS) open[l->mark[n].y][l->mark[n].x] = 0;
+    for (y = 1; y < DUN_SIZE - 2; y++) // its upper left corner
+        for (x = 1; x < DUN_SIZE - 2; x++)
+            if (abs(x - l->start_x) <= 1 && abs(y - l->start_y) <= 1 && open[y][x] && open[y][x + 1] && open[y + 1][x] && open[y + 1][x + 1]) at[y][x] = 1;
+    while (again) {
+        again = 0;
+        for (y = 1; y < DUN_SIZE - 2; y++)
+            for (x = 1; x < DUN_SIZE - 2; x++) {
+                if (at[y][x] || !open[y][x] || !open[y][x + 1] || !open[y + 1][x] || !open[y + 1][x + 1]) continue;
+                if (at[y - 1][x] || at[y + 1][x] || at[y][x - 1] || at[y][x + 1]) at[y][x] = again = 1;
+            }
+    }
+    for (y = 1, size = 0; y < DUN_SIZE - 1; y++)
+        for (x = 1; x < DUN_SIZE - 1; x++) {
+            if (!open[y][x]) continue;
+            size++;
+            for (n = beside = 0; n < l->marks; n++) beside |= l->mark[n].what != DUNM_BOSS && abs(l->mark[n].x - x) <= 1 && abs(l->mark[n].y - y) <= 1;
+            CHECK(beside || at[y][x] || at[y - 1][x] || at[y][x - 1] || at[y - 1][x - 1], "seed %u: a bottleneck before %d,%d", l->seed, x, y);
+        }
+    for (n = 0; n < l->marks; n++) { // and to what one wants to touch
+        if (l->mark[n].what == DUNM_BOSS || l->mark[n].what == DUNM_EXIT) continue;
+        for (k = ok = 0; k < 16; k++) ok |= at[l->mark[n].y + k / 4 - 2][l->mark[n].x + k % 4 - 2];
+        CHECK(ok, "seed %u: no way to mark %d", l->seed, l->mark[n].what);
+    }
+}
+
 static void good(const struct dun_layout *l, int extra) {
+    static struct dun_layout b;
     int d[DUN_SIZE][DUN_SIZE], n, m, x, y, seen[9] = {0}, floor = 0;
 
     CHECK(l->tile[l->start_y][l->start_x] == DUN_FLOOR, "seed %u starts in a wall", l->seed);
@@ -87,20 +139,41 @@ static void good(const struct dun_layout *l, int extra) {
         CHECK(min(min(d[y - 1][x], d[y + 1][x]), min(d[y][x - 1], d[y][x + 1])) < 9999, "seed %u: mark %d out of reach", l->seed, l->mark[n].what);
         if (l->mark[n].what == DUNM_BOSS) CHECK(d[y][x] >= DUNG_BOSS_WAY, "seed %u: boss at %d steps", l->seed, d[y][x]);
     }
-    CHECK(seen[DUNM_EXP] == 1 && seen[DUNM_MILITARY] == 1 && seen[DUNM_ORB] == 1 && seen[DUNM_EXIT] == 1 && seen[DUNM_BOSS] == 1, "seed %u: marks missing", l->seed);
-    CHECK(seen[DUNM_WELD] == !!(extra & DUNX_WELD) && seen[DUNM_OLD] == !!(extra & DUNX_OLD) && seen[DUNM_GATE] == !!(extra & DUNX_GATE), "seed %u: wrong rare marks", l->seed);
+    CHECK(seen[DUNM_EXIT] == 1 && seen[DUNM_BOSS] == 1, "seed %u: marks missing", l->seed);
+    for (n = DUNM_MILITARY; n <= DUNM_OLD; n++) CHECK(seen[n] == ((extra & 15) == n), "seed %u: %d shrines %d, asked for %d", l->seed, seen[n], n, extra & 15);
+    CHECK(seen[DUNM_GATE] == !!(extra & DUNX_GATE), "seed %u: gate", l->seed);
+
+    // with the boss's door closed he is the only thing out of reach, and nobody sees round a corner of it: no other opening
+    b = *l;
+    for (n = 0; n < l->seals; n++) b.tile[l->seal_y[n]][l->seal_x[n]] = DUN_DOOR;
+    sweep(&b, l->start_x, l->start_y, d);
+    for (n = 0; !l->room[n].boss; n++);
+    for (y = 0; y < DUN_SIZE; y++)
+        for (x = 0; x < DUN_SIZE; x++) {
+            int in = x >= l->room[n].x1 && x <= l->room[n].x2 && y >= l->room[n].y1 && y <= l->room[n].y2;
+
+            if (in) CHECK(d[y][x] == 9999, "seed %u: the boss's room is open at %d,%d", l->seed, x, y);
+            if (!in && l->tile[y][x] == DUN_FLOOR && b.tile[y][x] == DUN_FLOOR && d[y][x] == 9999) {
+                for (m = 0; m < l->marks && (l->mark[m].x != x || l->mark[m].y != y); m++);
+                CHECK(m < l->marks, "seed %u: %d,%d is behind the boss's door", l->seed, x, y);
+            }
+        }
+    for (n = 0; n < l->decos; n++) CHECK(b.tile[l->deco[n].y][l->deco[n].x] == DUN_FLOOR, "seed %u: a candle in the boss's door", l->seed);
+    for (n = 0; n < l->decos * l->marks; n++) CHECK(l->deco[n / l->marks].x != l->mark[n % l->marks].x || l->deco[n / l->marks].y != l->mark[n % l->marks].y, "seed %u: a candle where a shrine or the gate is to stand", l->seed);
+    sweep(l, l->start_x, l->start_y, d);
     for (n = 0; n < l->packs; n++) {
         CHECK(l->pack[n].cnt > 0, "seed %u: empty group", l->seed);
         for (m = 0; m < l->pack[n].cnt; m++) {
             int way = d[l->pack[n].m[m].y][l->pack[n].m[m].x];
 
             CHECK(way >= DUNG_START_STEPS && way < 9999, "seed %u: monster at %d steps", l->seed, way);
-            CHECK(l->pack[n].m[m].kind > DUNK_NONE && l->pack[n].m[m].kind < DUNK_BOSS, "seed %u: kind", l->seed);
+            CHECK(l->pack[n].m[m].kind > DUNK_NONE && l->pack[n].m[m].kind != DUNK_BOSS && l->pack[n].m[m].kind < DUNK_KINDS, "seed %u: kind", l->seed);
         }
     }
     for (y = 0; y < DUN_SIZE; y++)
         for (x = 0; x < DUN_SIZE; x++) floor += l->tile[y][x] == DUN_FLOOR;
     CHECK(floor > 450, "seed %u: %d tiles of floor", l->seed, floor);
+    wide(l);
 }
 
 static void layouts(int seeds, int table) {
@@ -109,9 +182,7 @@ static void layouts(int seeds, int table) {
 
     for (type = 0; type < dun_types; type++) {
         for (n = 1; n <= seeds; n++) {
-            extra = n % 5 == 0 ? DUNX_WELD | DUNX_OLD : n % 5 == 1 ? DUNX_GATE
-                : n % 5 == 2                                       ? DUNX_OLD
-                                                                   : 0;
+            extra = (n % 5 ? DUNM_MILITARY + n % 5 - 1 : 0) | (n % 7 ? 0 : DUNX_GATE); // each kind, and none
             size = n % 3 ? 1 : 1 + n / 3 % PARTY_MAX;
             if (!dun_generate(&l, type, n, size, extra, refused)) {
                 CHECK(0, "seed %d: nothing good in %d tries", n, DUN_TRIES);
@@ -139,10 +210,10 @@ static void layouts(int seeds, int table) {
 // A checker that says yes to everything would pass the above: break good ones.
 static void broken(void) {
     static struct dun_layout l, b;
-    int n, x, y, k;
+    int n, x, y, k, at, second = 0;
 
     for (n = 1; n <= 40; n++) {
-        dun_generate(&l, 0, n, 1, 0, NULL);
+        dun_generate(&l, 0, n, 1, DUNM_ORB, NULL);
         CHECK(!dun_check(&l), "good one refused");
 
         b = l; // the door of the boss's room closed
@@ -157,9 +228,19 @@ static void broken(void) {
         CHECK(dun_check(&b) != DUNC_GOOD, "boss at the entrance");
 
         b = l;
-        b.mark[3].x = b.mark[2].x + (b.tile[b.mark[2].y][b.mark[2].x + 1] == DUN_FLOOR ? 1 : -1);
-        b.mark[3].y = b.mark[2].y;
-        CHECK(dun_check(&b) != DUNC_GOOD, "two shrines beside each other");
+        b.mark[b.marks].x = b.mark[2].x + (b.tile[b.mark[2].y][b.mark[2].x + 1] == DUN_FLOOR ? 1 : -1);
+        b.mark[b.marks].y = b.mark[2].y;
+        b.mark[b.marks++].what = DUNM_MILITARY;
+        CHECK(dun_check(&b) != DUNC_GOOD, "two shrines");
+
+        b = l; // a second way to the boss
+        for (k = 0; !b.room[k].boss; k++);
+        for (y = b.room[k].y1, x = 0; y <= b.room[k].y2 && !x; y++) {
+            if (b.room[k].x1 > 1 && b.tile[y][b.room[k].x1 - 2] == DUN_FLOOR && b.tile[y][b.room[k].x1] == DUN_FLOOR && b.tile[y][b.room[k].x1 - 1] == DUN_WALL) b.tile[y][x = b.room[k].x1 - 1] = DUN_FLOOR;
+            else if (b.room[k].x2 < DUN_SIZE - 2 && b.tile[y][b.room[k].x2 + 2] == DUN_FLOOR && b.tile[y][b.room[k].x2] == DUN_FLOOR && b.tile[y][b.room[k].x2 + 1] == DUN_WALL) b.tile[y][x = b.room[k].x2 + 1] = DUN_FLOOR;
+        }
+        if (x) CHECK(dun_check(&b) != DUNC_GOOD, "two doors to the boss");
+        second += x != 0;
 
         b = l;
         b.pack[0].m[0].x = b.start_x;
@@ -171,23 +252,40 @@ static void broken(void) {
         for (k = b.monsters = 0; k < b.packs; k++) b.monsters += b.pack[k].cnt;
         CHECK(dun_check(&b) != DUNC_GOOD, "half of the monsters gone");
 
+        b = l; // one tile of a door walled up
+        for (k = 0; k < DUN_SIZE * DUN_SIZE; k++) {
+            x = k % DUN_SIZE;
+            y = k / DUN_SIZE;
+            for (at = 0; at < b.rooms && (x < b.room[at].x1 || x > b.room[at].x2 || y < b.room[at].y1 || y > b.room[at].y2); at++);
+            if (b.tile[y][x] == DUN_FLOOR && at == b.rooms && !(x == b.seal_x[0] && y == b.seal_y[0])) break;
+        }
+        b.tile[y][x] = DUN_WALL;
+        if (b.tile[y][x + 1] != DUN_FLOOR || b.tile[y][x + 2] != DUN_FLOOR) CHECK(dun_check(&b) != DUNC_GOOD || b.tile[y + 1][x] == DUN_FLOOR, "a door of one tile");
+
+        b = l; // a stone two tiles from a wall
+        b.tile[b.room[0].y1 + 2][b.room[0].x1 + 2] = DUN_WALL;
+        if (l.tile[b.room[0].y1 + 2][b.room[0].x1 + 2] == DUN_FLOOR) CHECK(dun_check(&b) != DUNC_GOOD, "a way of two tiles");
+
         b = l;
         b.tile[10][0] = DUN_FLOOR;
         CHECK(dun_check(&b) == DUNC_CLOSED, "open to the next dungeon");
     }
+    CHECK(second > 20, "%d tries with a second door", second);
 }
 
 static void levels(void) {
     struct dungeon_ppd p = {{0}};
-    int n;
+    int n, k;
 
     CHECK(dun_may_open(10, 0) && !dun_may_open(11, 0) && !dun_may_open(9, 50), "a new character opens 10 only");
     CHECK(dun_may_open(37, 37) && dun_may_open(12, 37) && !dun_may_open(38, 37), "up to the level reached");
-    CHECK(dun_may_open(99, 100) && !dun_may_open(100, 100), "99 is the last");
+    CHECK(dun_may_open(99, 99) && dun_may_open(100, 100) && !dun_may_open(101, 100), "on after 99: who had reached the end goes on at 100");
+    CHECK(dun_may_open(DUN_TOP, 255) && !dun_may_open(DUN_TOP + 1, 255), "the top");
     CHECK(dun_unlock(10, 0) == 11, "the first boss");
     CHECK(dun_unlock(37, 37) == 38 && dun_unlock(38, 37) == 39, "one above with a group");
     CHECK(dun_unlock(39, 37) == 37 && dun_unlock(20, 37) == 37, "two above, or below, change nothing");
-    CHECK(dun_unlock(99, 99) == 100 && dun_unlock(99, 100) == 100, "the last");
+    CHECK(dun_unlock(99, 99) == 100 && dun_unlock(99, 100) == 100 && dun_unlock(100, 100) == 101 && dun_unlock(150, 150) == 151, "on and on");
+    CHECK(dun_unlock(DUN_TOP, DUN_TOP) == DUN_TOP && dun_unlock(DUN_TOP - 1, DUN_TOP - 1) == DUN_TOP, "a byte holds it");
 
     dun_sync(&p, 30); // an old character who has used the shrines of continuity up to 29
     CHECK(dun_is_paid(&p, 10) && dun_is_paid(&p, 29) && !dun_is_paid(&p, 30), "what the old shrines paid");
@@ -200,39 +298,76 @@ static void levels(void) {
     CHECK(!dun_is_paid(&p, 30) && dun_is_paid(&p, 31), "the level that was skipped can still be paid");
     dun_sync(&p, 35); // switched back to the old dungeons and on for three levels
     CHECK(!dun_is_paid(&p, 30) && dun_is_paid(&p, 32) && dun_is_paid(&p, 34) && !dun_is_paid(&p, 35), "levels of the old dungeons in between");
-    for (n = DUN_LOWEST; n <= DUN_HIGHEST; n++) {
+    for (n = DUN_LOWEST; n <= DUN_TOP; n++) {
         memset(&p, 0, sizeof(p));
         dun_set_paid(&p, n);
-        CHECK(dun_is_paid(&p, n) && !dun_is_paid(&p, n - 1) && !dun_is_paid(&p, n + 1), "bit %d", n);
+        for (k = DUN_LOWEST; k <= DUN_TOP; k++) CHECK(dun_is_paid(&p, k) == (k == n), "bit %d for %d", n, k);
     }
+    memset(&p, 0, sizeof(p)); // one saved before the levels went on: the first 24 bytes, and continuity 100
+    for (n = DUN_LOWEST; n <= 99; n++) dun_set_paid(&p, n);
+    p.seen = 100;
+    dun_sync(&p, 100);
+    CHECK(dun_is_paid(&p, 99) && !dun_is_paid(&p, 100) && !dun_is_paid(&p, 128), "what comes after 99 can still be had");
 }
 
 static void pay(void) {
     unsigned int used[8] = {0};
     const struct dun_old *o;
-    int n, k;
+    int n, k, cnt[DUNM_GATE + 1] = {0};
+    double points = 0, strength = 0;
 
-    CHECK(dun_percent(0, 70) == 0 && dun_percent(1, 70) == 1 && dun_percent(63, 70) == 100 && dun_percent(70, 70) == 100 && dun_percent(62, 70) < 100, "share slain");
+    CHECK(dun_need(70) == 42 && dun_need(1) == 1 && dun_need(0) == 1, "the boss's door");
+    for (n = 1; n <= 300; n++) CHECK(dun_percent(dun_need(n) + 1, n + 1) == 100 && dun_percent(dun_need(n), n + 1) < 100, "who was there from the first of %d to the boss", n);
+    for (n = 1000; n < 60000; n += 777) { // the boss and the three elites of an ordinary run: all of it
+        int all = dun_boss_exp(n, 100);
+
+        for (k = 1; k <= 3; k++) all += dun_elite_exp(n, k);
+        CHECK(all <= n && all > n - 5 && dun_elite_exp(n, 1) == n / 6 && dun_elite_exp(n, 4) == n / 18 && dun_elite_exp(n, 6) == n / 18, "%d of %d", all, n);
+    }
+    CHECK(DUN_ORB_RUNS == 200 && DUN_ORB_RUNS * dun_elite_rare(3) == 600 && DUN_ORB_RUNS * dun_elite_rare(4) == 1800, "orbs of one skill");
+    CHECK(dun_percent(0, 70) == 0 && dun_percent(1, 70) == 2, "share slain");
     for (n = 1; n <= 70; n++) CHECK(dun_percent(n, 70) >= dun_percent(n - 1, 70), "more slain, less pay");
-    for (n = DUN_LOWEST; n <= DUN_HIGHEST; n++) {
+    for (n = DUN_LOWEST; n <= DUN_TOP; n++) {
         CHECK(dun_first_exp(n, n) >= dun_level_value(n) / DUN_FIRST_LEVEL && dun_first_exp(n, n) >= 2 * dun_run_exp(n, n) - 2, "the first time pays too little at %d", n);
-        CHECK(dun_first_exp(n, n) > dun_run_exp(n, n) * 3 / 2, "the first time must be worth it at %d", n);
+        CHECK(dun_first_exp(n, n) > dun_run_exp(n, n) * 3 / 2 && dun_first_exp(n, n) < 20000000, "the first time at %d: %d", n, dun_first_exp(n, n));
         for (k = 1; k <= PARTY_MAX; k++) { // with more monsters, and the exp of each shared
-            int monsters = 70 * dun_size_count[k] / 100, own = dun_kill_part(n, n, monsters, k);
+            int monsters = 70 * dun_size_count[k] / 100, own = dun_kill_part(n, n, monsters * DUN_USUAL / 100, k);
 
-            CHECK(dun_shrine_exp(n, n, 100, own) + own >= dun_run_exp(n, n), "a run pays less than its time in pents at %d, group of %d", n, k);
-            CHECK(dun_shrine_exp(n, n, 100, own) + own <= dun_run_exp(n, n) * 130 / 100, "a run pays too much at %d, group of %d", n, k);
+            CHECK(dun_pot(n, n, monsters, k) + own >= dun_run_exp(n, n), "a run pays less than its time in pents at %d, group of %d", n, k);
+            CHECK(dun_pot(n, n, monsters, k) + own <= dun_run_exp(n, n) * 130 / 100, "a run pays too much at %d, group of %d", n, k);
         }
-        CHECK(dun_shrine_exp(n, n, 50, 0) == dun_run_exp(n, n) / 2, "half the pay at %d", n);
         CHECK(dun_run_exp(n, 20) <= dun_run_exp(25, 20), "a dungeon far above his level pays more");
+        CHECK(n <= 100 || (dun_run_exp(n, n) >= dun_run_exp(n - 1, n - 1) && dun_first_exp(n, n) > dun_first_exp(n - 1, n - 1)), "less at %d than a level before", n);
         CHECK(dun_military(n, n) > 0 && dun_orb_strength(n, n) > 0, "nothing at %d", n);
         CHECK(dun_military(n, n + 5) == dun_military(n, n) && dun_military(n, n + 15) * 2 <= dun_military(n, n) + 2, "level %d, points far below oneself", n);
         CHECK(!dun_military(n, n + 25) && !dun_orb_strength(n, n + 25) && !dun_worth(n, n + 25) && dun_worth(n, 1) == 100, "level %d, 25 below oneself", n);
     }
+    // not more than half of what the pentagrams of Hell gave the best without a limit on skills, docs/random-dungeons.md
+    CHECK(dun_rate(103) > 289000 && dun_rate(118) <= 320000, "exp beside Hell: %d", dun_rate(118));
+
+    // one shrine or none: over many dungeons everybody has the points and the strength of his time
+    for (n = 0; n < 100000; n++) {
+        k = dun_shrine(50, 100, 1, n);
+        cnt[k]++;
+        points += k == DUNM_MILITARY ? dun_shrine_military(50, 50) : 0;
+        strength += k == DUNM_ORB ? dun_shrine_orb(50, 50) : 0;
+        CHECK(k == 0 || (k >= DUNM_MILITARY && k <= DUNM_OLD), "shrine %d", k);
+    }
+    CHECK(abs((int)(points / 100000) - dun_military(50, 50)) <= 3 && abs((int)(strength / 100000) - dun_orb_strength(50, 50)) <= 1, "on average %.1f hundredths of a point and %.1f strength, not %d and %d", points / 100000, strength / 100000, dun_military(50, 50), dun_orb_strength(50, 50));
+    CHECK(cnt[DUNM_WELD] == DUN_SHRINE_WELD * 100 && cnt[DUNM_OLD] == DUN_SHRINE_OLD * 100 && cnt[0] > 10000, "welding in %d of 100,000, none in %d", cnt[DUNM_WELD], cnt[0]);
+    for (n = k = 0; n < 100000; n++) {
+        int a = dun_shrine(50, 100, 1, n), b = dun_shrine(50, 50, 0, n), c = dun_shrine(DUN_WELD_DEPTH - 1, 100, 1, n);
+
+        k += b == DUNM_WELD;
+        CHECK(b != DUNM_OLD && (a == b || (!b && (a == DUNM_OLD || a == DUNM_WELD))), "no old one left: the other chances stay");
+        CHECK(a == c || (a == DUNM_WELD && !c), "no welding in low dungeons");
+    }
+    CHECK(k == DUN_SHRINE_WELD * 50, "welding far below oneself");
+
     CHECK(dun_run_exp(20, 90) == dun_run_exp(20, 20), "an easy dungeon pays what it is worth");
 
     CHECK(!dun_old_pick(9, used, 5), "no old shrine below 10");
-    for (n = 0; (o = dun_old_pick(99, used, n * 7)); n++) used[o->nr / 32] |= 1u << (o->nr & 31);
+    for (n = 0; (o = dun_old_pick(200, used, n * 7)); n++) used[o->nr / 32] |= 1u << (o->nr & 31);
     CHECK(n == dun_olds && n == 43, "%d old shrines", n);
 }
 
@@ -254,13 +389,17 @@ static void monsters(void) {
 
     for (kind = DUNK_SWARM; kind < DUNK_KINDS; kind++) {
         memset(a, 0, sizeof(a));
-        for (level = DUN_LOWEST; level <= DUN_HIGHEST + 1; level++) {
+        for (level = DUN_LOWEST; level <= DUN_TOP; level++) {
             memset(b, 0, sizeof(b));
             dun_monster_values(kind, level, 1, b);
-            for (n = 0; n < V_MAX; n++) CHECK(b[n] >= a[n] && b[n] < 1200, "kind %d level %d value %d: %d after %d", kind, level, n, b[n], a[n]);
+            for (n = 0; n < V_MAX; n++) CHECK(b[n] >= a[n] && b[n] < 5000, "kind %d level %d value %d: %d after %d", kind, level, n, b[n], a[n]);
+            if (level > 102 && level % 4 == 0 && dun_kind[kind].attack) CHECK(b[V_ATTACK] > a[V_ATTACK], "no stronger at %d", level);
             memcpy(a, b, sizeof(a));
         }
     }
+    dun_monster_values(DUNK_PLAIN, 102, 1, a);
+    dun_monster_values(DUNK_PLAIN, 118, 1, b);
+    CHECK(a[V_ATTACK] == 99 && b[V_ATTACK] == 165, "up to 102 as before, then faster: %d, %d", a[V_ATTACK], b[V_ATTACK]);
     dun_monster_values(DUNK_PLAIN, 50, 1, a);
     dun_monster_values(DUNK_PLAIN, 50, 6, b);
     CHECK(b[V_HP] > a[V_HP] * 5 / 2 && b[V_ATTACK] == a[V_ATTACK], "a group of six meets tougher ones, not stronger ones");
@@ -306,11 +445,16 @@ static void messages(void) {
     CHECK(most <= DUNMSG_MAX, "%d bytes", most);
 
     len = dun_msg_start(b, 0x01020304, 1, 35, 206, 104, 3, 0);
-    CHECK(len == 16 + 5 && b[0] == 1 && b[1] == 4 && b[4] == 1 && b[5] == 1 && b[6] == 35 && b[7] == 206 && b[9] == 104 && b[11] == 34 && b[12] == 34 && b[13] == 3 && b[14] == 90 && b[15] == 5 && !memcmp(b + 16, "Crypt", 5), "start, %d bytes", len);
+    CHECK(len == 16 + 5 + 1 && b[21] == DUNMSG_VERSION && b[0] == 1 && b[1] == 4 && b[4] == 1 && b[5] == 1 && b[6] == 35 && b[7] == 206 && b[9] == 104 && b[11] == 34 && b[12] == 34 && b[13] == 3 && b[14] == DUN_SEAL && b[15] == 5 && !memcmp(b + 16, "Crypt", 5), "start, %d bytes", len);
     len = dun_msg_marks(b, m, 2);
     CHECK(b[1] == 2 && b[2] == 0 && b[5] == DUNM_EXIT && b[7] == 4 && !memcmp(b + 8, "Exit", 4) && b[12] == 7 && b[15] == DUNM_WELD && b[16] == 2 && b[17] == 17 && len == 35, "marks, %d bytes", len);
-    len = dun_msg_state(b, 1, 300, 420, 79, -1, 2);
-    CHECK(len == 10 && b[2] == (300 & 255) && b[3] == 1 && b[6] == 79 && b[7] == 255 && b[8] == 255 && b[9] == 2, "state, %d bytes", len);
+    len = dun_msg_state(b, 1, 300, 420, 79, -1, 1, 1);
+    CHECK(len == DUNMSG_STATE && b[2] == (300 & 255) && b[3] == 1 && b[6] == 79 && b[7] == 255 && b[8] == 255 && b[9] == 1 && b[10] == 255 && b[11] == 2, "state, %d bytes", len);
+    for (n = 0, k = -1; n <= 42; n++) { // the bar of 70 monsters and the boss: full with the 42nd, never before, and every one moves it
+        dun_msg_state(b, 0, n, 71, 0, -1, 0, n == 42);
+        CHECK(b[10] > k && (b[10] == 255) == (n == 42) && b[11] == (n == 42), "bar at %d: %d after %d", n, b[10], k);
+        k = b[10];
+    }
     CHECK(dun_msg_end(b, 1) == 2 && b[0] == 5 && b[1] == 1, "end");
 }
 
@@ -319,7 +463,7 @@ static void values(void) {
     int level, kind, n;
 
     for (kind = DUNK_SWARM; kind < DUNK_KINDS; kind++) {
-        for (level = DUN_LOWEST; level <= DUN_HIGHEST; level++) {
+        for (level = DUN_LOWEST; level <= DUN_TOP; level++) {
             memset(v, 0, sizeof(v));
             dun_monster_values(kind, level, 1, v);
             printf("%d %d %d %d %d", kind, level, dun_kind[kind].armor, dun_kind[kind].weapon, dun_kind[kind].speed);
@@ -328,7 +472,7 @@ static void values(void) {
             printf("\n");
         }
     }
-    for (level = DUN_LOWEST; level <= DUN_HIGHEST; level++) printf("pay %d %d %d %d %d %d\n", level, dun_run_exp(level, level), dun_first_exp(level, level), dun_military(level, level), dun_first_military(level, level), dun_orb_strength(level, level));
+    for (level = DUN_LOWEST; level <= DUN_TOP; level++) printf("pay %d %d %d %d %d %d %d %d\n", level, dun_run_exp(level, level), dun_first_exp(level, level), dun_military(level, level), dun_first_military(level, level), dun_orb_strength(level, level), dun_shrine_military(level, level), dun_shrine_orb(level, level));
 }
 
 int main(int argc, char **argv) {

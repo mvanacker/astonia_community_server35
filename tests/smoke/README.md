@@ -54,6 +54,8 @@ Parties (docs/groups.md): Fighttest, Healtest and Oldtest (a protocol 3 client) 
 
 Area pre-connect (docs/protocol.md): Godtest stands next to the step trap from Cameron to Aston, gets the exit hint, opens a view of Aston with its pass (`Viewer` in `astonia_client.py`), checks the view and that no character appeared there, that reused, forged and malformed passes are refused, then steps through and prints how long the view stood in for the real map. `run.sh` checks from the server log that the view was not counted as a player online. `border()` then checks what makes the border invisible: the hint 44 tiles away, the view's eye following the player along the passage and never leaving it, an announced login that lands without a detour, and a player who left out of combat arriving out of combat.
 
+Piercing: among five small demons at a fire pentagram Pulsetest, invisible, throws a Frostbolt and a lightning ball through one demon at another 3 to 5 tiles behind it, and both must lose health (docs/classes.md, "How balls and bolts fly").
+
 Many players at once (`crowd.py`, last, not with `SANITIZE=1`): 16 god characters go round the earth pentagrams for two and a half minutes, each touching pentagrams and slaying the groups that come. `run.sh` prints the tick times of those minutes from the telemetry (`ev=online`) and fails when the average is over 20,000 of the 41,666 us a tick has.
 
 The switch of docs/skill-limit.md (`switch_test.py`, last in the group `play`): a character gets skills at 100, stones, an orb and a ring at +20, `run.sh` restarts the area servers with the switch on, everything is there and converted, he raises to 120; then they restart with it off, and he still has it.

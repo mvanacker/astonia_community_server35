@@ -263,6 +263,11 @@ int main(void) {
         expect("he is a demon of the pentagrams", demonkind_is_sprite(n), 1);
     }
     expect("the next number is nobody's", demonkind_look(712, 0) + demonkind_is_sprite(712), 712);
+    for (n = ELITE_SPRITE; n < ELITE_SPRITE + ELITE_SPRITES; n++) { // the crypt's elites
+        expect("an old client sees a skeleton", demonkind_look(n, KNOWS_LORDS) == 299 || demonkind_look(n, KNOWS_LORDS) == 8, 1);
+        expect("knight and mages first", demonkind_look(n, KNOWS_ELITES) == n, n < ELITE_SPRITE + 4);
+        expect("then all of them", demonkind_look(n, KNOWS_ELITES_2), n);
+    }
     expect("others keep their sprite", demonkind_look(121, 0), 121);
     expect("items keep theirs", demonkind_look_body(13700, 0), 13700);
     expect("other bodies keep theirs", demonkind_look_body(100000 + 121 * 1000 + 343, 0), 221343);
