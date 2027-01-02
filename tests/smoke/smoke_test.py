@@ -1988,13 +1988,13 @@ def party_pents():
         for c in (a, b):
             go(c, (126, 179), 1)
         check(go(a, spot, 4) and go(b, spot, 4), "both are at the pentagram")
-        until(lambda: False, 0.5)
+        until(lambda: False, 4)  # the area reads from the database who is in which party
 
     def called(more):
         """How many demons stand there once Fighttest has touched it."""
         call_group(a, x, y, 1, 20, 3, until)
         here = lambda: len(demons_at(a, x, y, 5, 20))
-        until(lambda: here() >= 3 + more, 4)
+        until(lambda: here() >= 3 + more, 10 if more else 4)  # those that don't come at once come after 2 to 7 seconds
         return here()
 
     arrive()
