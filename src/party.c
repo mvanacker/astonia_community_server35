@@ -182,6 +182,12 @@ void party_help(int cn, int co) {
     e->told = 0;
 }
 
+int party_fights(int cn) {
+    struct party_char *e = entry(cn);
+
+    return e && ticker - e->helped <= PARTY_FIGHT_SECONDS * TICKS;
+}
+
 unsigned int party_last_turn(int cn) {
     struct party_char *e = entry(cn);
 

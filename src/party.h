@@ -124,6 +124,7 @@ void party_help(int cn, int co);
 
 // Things that come one at a time go round: when player cn last had a turn
 // (0: not yet), and he takes one now. Forgotten when he leaves the area.
+int party_fights(int cn); // has he helped within PARTY_FIGHT_SECONDS
 unsigned int party_last_turn(int cn);
 void party_take_turn(int cn);
 
