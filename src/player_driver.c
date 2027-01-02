@@ -37,6 +37,7 @@
 #include "starter.h"
 #include "hints.h"
 #include "macro.h"
+#include "pulse.h"
 
 static void wake(int nr);
 
@@ -487,7 +488,7 @@ void player_driver(int cn, int ret, int last_action) {
     }
 
     if (ch[cn].value[0][V_BLESS] && lppd && lppd->autobless && may_add_spell(cn, IDR_BLESS) && do_bless(cn, cn)) return;
-    if (ch[cn].value[0][V_PULSE] && lppd && lppd->autopulse && fight_driver_pulse_value(cn) && do_pulse(cn)) return;
+    if (ch[cn].value[0][V_PULSE] && lppd && lppd->autopulse && pulse_now(cn) && do_pulse(cn)) return;
 
     if (run_queue(nr, cn)) return;
 

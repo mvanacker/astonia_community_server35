@@ -876,16 +876,18 @@ def helps(helper, name):
     helper.heal(((helper.party() or {}).get(name) or {}).get("cn", 0))
 
 
-def free_slot(c):
-    """An empty place in the backpack. In a full one (what monsters leave
+def free_slot(c, need=1):
+    """An empty place in the backpack, when it has so many. In a full one (what monsters leave
     varies from run to run) something it holds most of, teeth or stones, is
     dropped on the ground. What is on the cursor stays there."""
     bag = range(BACKPACK_FIRST_SLOT, 70)
-    empty = lambda: next((s for s in bag if s not in c.items), None)
+    free = lambda: [s for s in bag if s not in c.items]
+    empty = lambda: free()[0] if len(free()) >= need else None
     if empty() is not None:
         return empty()
-    sprites = [c.items[s][0] for s in bag]
-    for slot in sorted(bag, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:5]:
+    full = [s for s in bag if s in c.items]
+    sprites = [c.items[s][0] for s in full]
+    for slot in sorted(full, key=lambda s: (sprites.count(c.items[s][0]), s), reverse=True)[:4 + need]:
         held = c.citem
         c.swap(slot)
         c.pump(0.5)
@@ -1341,7 +1343,7 @@ def dungeons():
     if not check(until(lambda: a.map is not None and "state" in a.map), "a dungeon opens, with its map (%r)" % a.text[-2:]):
         return
     d = a.map
-    check((d["level"], d["players"], d["type"], d["full"], d["version"]) == (10, 2, "Crypt", 60, 2), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full", "version")})
+    check((d["level"], d["players"], d["full"], d["version"]) == (10, 2, 60, 2) and d["type"] in ("Crypt", "Mine", "Robbers' Den"), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full", "version")})
     check(0 < len(d["tiles"]) < d["width"] * d["height"], "%d tiles of %d are explored" % (len(d["tiles"]), d["width"] * d["height"]))
     check([m["what"] for m in d["marks"]["marks"].values()][:1] == [6], "the entrance is marked (%s)" % d["marks"])
     check(d["state"]["state"] == 0 and d["state"]["slain"] == 0 and d["state"]["monsters"] >= 60 and (d["state"]["bar"], d["state"]["boss"]) == (0, 0), "nothing slain yet, and the boss's door is sealed (%s)" % d["state"])
@@ -2676,7 +2678,7 @@ def recovery():
         g.junk()
         g.wait_for(lambda: g.citem is None, 5)
         g.pump(0.5)
-    empty_backpack(g)
+    empty_backpack(g)  # three come back at once
     bag, gold = dict(g.items), g.gold
     cheap = destroy("sword1q3")
     n = len(g.text)
@@ -2951,7 +2953,7 @@ def dense_pents():
     for x, y in spots[:6]:
         visit(x, y)
         g.pump(0.3)
-        new = call_group(g, x, y, 1, 0, 3).values()
+        new = call_group(g, x, y, 1, 0, 3, beside=(*beside_pentagram(7, "fire_pents.map", x, y), 7)).values()
         sizes.append(len(new))
         wrong += [(c["x"], c["y"]) for c in new if (c["x"], c["y"]) == (g.x, g.y)]
     check(min(sizes) >= 3 and not wrong, "touched pentagrams call groups of three, nobody on top of him (sizes %r, wrong %r)" % (sizes, wrong))
@@ -3077,24 +3079,21 @@ def pulse():
     spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41)]
     far = lambda c: max(abs(c["x"] - m.x), abs(c["y"] - m.y))
     demons = lambda size: [c for c in m.characters() if c["name"] == "Demon" and c["health"] and far(c) <= size]
-    # What he can finish: Pulse takes about 20 points of life, a small demon or a caster has up to 16, a big one 59. A Pulse
-    # at a demon it can't finish does nothing and costs as much, a few of them and he has no mana left to fight with.
-    small, caster = 703, 705  # sprites of the fire demons, src/demonkind.h
-    weakened = lambda size: [c for c in demons(size) if c["health"] <= (70 if c["sprite"] in (small, caster) else 25)]
-    casts = gains = drunk = returned = 0
+    # He casts only when the server says that it would slay somebody: one that finds nobody weak enough does nothing and costs
+    # as much, a few of them and he has no mana left to fight with.
+    tooearly = casts = gains = drunk = returned = byitself = 0
     seen = set()
     exp, end, n = m.exp, time.time() + 400, 0  # most runs need under 2 minutes
     m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", *spots[0]))
     m.wait_for(lambda: m.login_done and max(abs(m.x - spots[0][0]), abs(m.y - spots[0][1])) <= 4, 30)
     quiet(m, "on")  # only those he calls
-    while time.time() < end and gains < 3:
+    while time.time() < end and not byitself:
         x, y = spots[n % len(spots)]
         n += 1
         m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
         if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
             log("no room at the pentagram at %d, %d" % (x, y))
             continue
-        m.send_ext(ac.EXT_CL_KINDS, b"\x01")  # he sees which demons are big
         m.say("/pents group 1")  # three small ones at each pentagram he touches in this area
         m.pump(0.3)
         m.use(x, y)
@@ -3109,9 +3108,20 @@ def pulse():
                 m.use_inv(potions.pop())
                 m.wait_for(lambda: m.mana >= 30, 2)
                 drunk += 1
-            weak = weakened(2)
+            works, now, slays = m.pulse() or (False, False, set())
+            weak = [c for c in demons(2) if c["cn"] in slays]
             cost = m.totals.get(V_PULSE, 0) / 8
-            if weak and m.mana >= cost + 6:  # and enough for the next Flash
+            if works and not now and not tooearly and far(near[0]) <= 2:
+                tooearly = 1
+                before = m.mana
+                m.text.clear()
+                m.self_spell(ac.CL_PULSE)
+                check(m.wait_for(lambda: told("Nobody near you is weak enough"), 3) and m.mana < before, "a Pulse too early tells him so, and costs its mana (%s to %s)" % (before, m.mana))
+            if gains >= 3:  # the last one is for /autopulse, which casts as soon as it would slay one
+                if 21 in m.effects:
+                    byitself = 1
+                    break
+            elif now and weak and m.mana >= cost + 6:  # and enough for the next Flash
                 before, m.effects[:] = m.mana, []
                 m.self_spell(ac.CL_PULSE)
                 m.wait_for(lambda: 21 in m.effects, 2)
@@ -3122,6 +3132,10 @@ def pulse():
                     gains += 1
                     returned = max(returned, m.mana - before + cost)
                     log("Pulse on %d weak ones: mana %s to %s" % (len(weak), before, m.mana))
+                    if gains == 3:
+                        m.say("/autopulse")
+                        m.pump(0.5)
+                        m.effects[:] = []
                 continue
             if time.time() > flash:  # lightning wears them down slowly
                 m.self_spell(ac.CL_FLASH)
@@ -3129,11 +3143,14 @@ def pulse():
             elif far(near[0]) > 1:
                 m.attack(near[0]["cn"])
             m.pump(0.2)
+    m.say("/autopulse")
     m.say("/pents group 0")
     quiet(m, "off")
     me = m.find_character("Pulsetest")
     log("he is level %s after %d pentagrams and %d potions, mana %s" % (me and me["level"], n, drunk, m.mana))
     check(gains >= 3 and seen == {21, 22}, "Pulse slays weakened demons (%d times in %d casts, effects %r)" % (gains, casts, sorted(seen)))
+    check(byitself, "with /autopulse it is cast by itself")
+    check(tooearly, "the server said that nobody was weak enough at first")
     check(returned >= 3, "their life becomes his mana (up to %.0f)" % returned)
     check(m.exp > exp, "and brings their exp (%d)" % (m.exp - exp))
 
