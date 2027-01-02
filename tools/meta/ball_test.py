@@ -36,7 +36,7 @@ static unsigned char walls[64][64];
 #define STRIKE_RANGE 3
 enum { EF_BALL = 1, EF_STRIKE, MF_TMOVEBLOCK = 1, MF_FIRETHRU = 2, MF_MOVEBLOCK = 4, AC_WALK = 1, CF_EDEMON = 2, V_DEMON = 0, CF_PLAYER = 4, MF_ARENA = 8, MF_CLAN = 16 };
 struct { int flags, serial, x, y, tox, toy, action, ef[4], value[2][1]; } ch[8];
-struct { int type, cn, sercn, stop, x, y, frx, fry, tox, toy, strength, light, field_cnt, m[64], number_of_enemies, show; } ef[4096];
+struct { int type, cn, sercn, stop, x, y, lx, ly, frx, fry, tox, toy, strength, light, field_cnt, m[64], number_of_enemies, show; } ef[4096];
 struct { int flags, ch; } map[MAXMAP * MAXMAP];
 static int ticker, raw, lost;
 static int alloc_effect(int t) { for (int n = 1; n < 4096; n++) if (!ef[n].type) return memset(&ef[n], 0, sizeof(ef[n])), ef[n].type = t, n; return 0; }
@@ -69,6 +69,11 @@ static void aura_chills(struct aura *a, int fn, int x, int y, int end) { (void)a
 static void game_frost_hit(int fn, int co, int percent) { (void)fn; if (co == 2 && percent == 100) bolts = ticker; }
 static void remove_effect_map(int fn, int m) { (void)fn, (void)m; }
 static int fire_map_block(int m) { return map[m].flags & (MF_TMOVEBLOCK | MF_MOVEBLOCK); }
+static void ef_fireball_set(int fn, int x, int y) { (void)fn; if (map[x + y * MAXMAP].ch == 2) bolts = ticker; }
+static int lordbody_blast(int co, int x, int y, int a, int b) { (void)co, (void)x, (void)y, (void)a, (void)b; return 0; }
+static void ef_fireball_hit(int fn, int co) { (void)fn, (void)co; }
+static int create_explosion(int a, int b) { (void)a, (void)b; return 0; }
+static void add_explosion(int fn, int x, int y) { (void)fn, (void)x, (void)y; }
 static int bolt_target(int fn, int lord, int m) { (void)fn, (void)lord; return map[m].ch; }
 #define frost_hit game_frost_hit
 '''
@@ -134,7 +139,7 @@ int compare(const int32_t *r, const Fighter *a, const Fighter *b, int n, int *mo
     return worst;
 }
 // Frostbolts: how many of n hit at another tick than classfight.c says, or hit when they shouldn't; *most: how many hit
-int compare_bolts(const int32_t *r, const Fighter *a, const Fighter *b, int n, int *most) {
+int compare_bolts(const int32_t *r, const Fighter *a, const Fighter *b, int n, int *most, int frost) { // frost 0: Fireballs, effect.c
     int worst = 0;
     srand(8);
     *most = 0;
@@ -156,12 +161,13 @@ int compare_bolts(const int32_t *r, const Fighter *a, const Fighter *b, int n, i
         c->ax = g.c[1].x + (rand() % 3 ? 0 : rand() % 5 - 2), c->ay = g.c[1].y + (rand() % 3 ? 0 : rand() % 5 - 2);
         if (c->ax == c->x && c->ay == c->y) continue;
         g.tick = ticker = 1000;
-        shoot(&g, 0, 0, 1);
+        shoot(&g, 0, 0, frost);
         int f = alloc_effect(99), mine = 0, had = 1000000000;
-        ef[f].cn = 1, ef[f].frx = c->x, ef[f].fry = c->y, ef[f].tox = c->ax, ef[f].toy = c->ay, ef[f].stop = ticker + FROST_RANGE + 1, ef[f].x = c->x * 1024 + 512, ef[f].y = c->y * 1024 + 512;
+        ef[f].cn = 1, ef[f].frx = c->x, ef[f].fry = c->y, ef[f].tox = c->ax, ef[f].toy = c->ay, ef[f].stop = ticker + (frost ? FROST_RANGE + 1 : TICKS), ef[f].x = c->x * 1024 + 512, ef[f].y = c->y * 1024 + 512;
         bolts = one.had = 0;
-        for (int t = 0; t < 20; t++, g.tick++, ticker++) {
-            if (ef[f].type) ef_frostbolt(f);
+        for (int t = 0; t < 30; t++, g.tick++, ticker++) {
+            if (ef[f].type && frost) ef_frostbolt(f);
+            else if (ef[f].type) ef_fireball(f);
             shots(&g);
             if (!mine && g.c[1].hp < had) mine = ticker;
         }
@@ -188,7 +194,7 @@ def check(name, ok, got=''):
 
 d = tempfile.mkdtemp()
 src, lib = os.path.join(e.HERE, '_ball_test.c'), os.path.join(d, 'ball.so')
-open(src, 'w', newline='\n').write(CODE + '\n'.join(cut(x) for x in ('ball_map_block', 'shot_pierces', 'shot_tile', 'shot_meets', 'shot_wall', 'shot_ends', 'add_strike', 'check_strike_near', 'ball_ends', 'ef_ball')) + FLY + cut('bolt_pierces', FROST) + cut('ef_frostbolt', FROST) + MAIN)
+open(src, 'w', newline='\n').write(CODE + '\n'.join(cut(x) for x in ('ball_map_block', 'shot_by_player', 'shot_tile', 'shot_meets', 'shot_wall', 'shot_corner', 'shot_ends', 'add_strike', 'check_strike_near', 'ball_ends', 'ef_ball')) + FLY + '\n'.join(cut(x) for x in ('fire_char', 'ef_fireball_explode', 'ef_fireball')) + cut('bolt_pierces', FROST) + cut('ef_frostbolt', FROST) + MAIN)
 cc = e._compiler()
 try: subprocess.run([cc, '-O1', '-w', '-shared', '-o', lib, src] + ([] if os.name == 'nt' else ['-fPIC']), check=True, env=dict(os.environ, PATH=os.path.dirname(cc) + os.pathsep + os.environ['PATH']))
 finally: os.remove(src)
@@ -208,8 +214,10 @@ for size in (7, 21):
         worst = LIB.compare(e.rules(size=size, pierce=pierce), mage, still, 3000, ctypes.byref(most))
         check(f'balls and Flash at {who}, field of {size}, with walls: damage as in effect.c', worst == 0 and most.value > 0, f'(most {most.value / 1000:.1f} hp, largest difference {worst / 1000})')
         cold = flat(hp=900, mana=5000, freeze=300)
-        worst = LIB.compare_bolts(e.rules(size=size, pierce=pierce, frost_aura=0), cold, still, 3000, ctypes.byref(most))
+        worst = LIB.compare_bolts(e.rules(size=size, pierce=pierce, frost_aura=0), cold, still, 3000, ctypes.byref(most), 1)
         check(f'Frostbolts at {who}: they hit when classfight.c says', worst == 0 and most.value > 500, f'({most.value} of 3000 hit, {worst} otherwise)')
+    worst = LIB.compare_bolts(e.rules(size=size), flat(hp=900, mana=5000, fire=300), still, 3000, ctypes.byref(most), 0)
+    check(f'Fireballs, field of {size}: they hit when effect.c says', worst == 0 and most.value > 500, f'({most.value} of 3000 hit, {worst} otherwise)')
 DUMMY = e.policy(dist=-1)
 rule = dict(size=21, near=4, far=4, limit=20 * 24, react=0)
 
