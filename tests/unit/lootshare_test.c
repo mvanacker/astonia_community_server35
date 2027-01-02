@@ -221,6 +221,7 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     return cnt;
 }
 unsigned int party_last_turn(int cn) { return 0; }
+int party_fights(int cn) { return 1; }
 void party_take_turn(int cn) {}
 void give_exp_bonus(int cn, int val) {}
 static struct lord_data hunter; // on M, for the player of hunter.cn
@@ -247,6 +248,7 @@ int char_driver(int nr, int type, int cn, int ret, int last_action) {
 void pentstat_kill(int cn, int killer) {}
 int register_kill_in_section(int cn, int co) { return 0; }
 int demonkind_counts(int cn) { return 1; }
+int pents_dense_here(void) { return 0; }
 void stats_update(int cn, int onl, int gold) {}
 void army_promotion(int cn, int co) {}
 int essence_drop(int cn, int co, int n) { // as in src/essence.c

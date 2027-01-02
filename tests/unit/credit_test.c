@@ -124,6 +124,7 @@ int party_near(int ID, int co, int who[PARTY_MAX]) {
     return cnt;
 }
 unsigned int party_last_turn(int cn) { return 0; }
+int party_fights(int cn) { return 1; }
 void party_take_turn(int cn) {}
 void give_exp_bonus(int cn, int val) {}
 

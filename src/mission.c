@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "killshare.h"
 #include "mission.h"
 
 const int mission_length[MISSION_LENGTH_CNT] = MISSION_LENGTHS;
@@ -101,6 +102,19 @@ int mission_kill(struct mission *m, int demon) {
 
     m->done++;
     return 1;
+}
+
+int mission_party_parts(int members) {
+    return members < 2 ? MISSION_DEMON_PARTS : MISSION_DEMON_PARTS * (100 + KILLSHARE_BONUS * (members - 1)) / 100 / members;
+}
+
+int mission_kill_parts(struct mission *m, int demon, int parts, int *rest) {
+    if (!mission_wants(m, demon)) return 0;
+
+    *rest += parts;
+    if (*rest < MISSION_DEMON_PARTS) return 0;
+    *rest -= MISSION_DEMON_PARTS;
+    return mission_kill(m, demon);
 }
 
 int mission_dig(struct mission *m, int depth, int amount) {

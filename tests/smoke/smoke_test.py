@@ -1830,10 +1830,10 @@ def tunnel_closed():
 
 
 def party_missions():
-    """A governor's mission in a party: Fighttest slays two groups of demons, one
-    counts for Healtest's mission and one for his own. The levels decide whose
-    turn it is here;
-    the turns among missions for the same level are in killshare_test.c."""
+    """A governor's mission in a party: Fighttest and Healtest fight two groups
+    of demons, and each counts for both missions by 250 of 400 parts: one demon
+    after the second. Who counts is in killshare_test.c, the parts are in
+    mission_test.c."""
     if not os.environ.get("SMOKE_DB_CMD"):
         return
     # the server saves a character when it leaves the game, over whatever is written here before
@@ -1842,7 +1842,7 @@ def party_missions():
         time.sleep(0.5)
     if not check(gone(), "Fighttest and Healtest have left the game"):
         return
-    old_mission("Fighttest", points=0, level=12, total=20, left=8)
+    old_mission("Fighttest", points=0, level=11, total=20, left=8)
     old_mission("Healtest", points=0, level=11, total=20, left=8)
     god, a, b = clients = [ac.Client(HOST, name, PASSWORD, log=log) for name in ("Godtest", "Fighttest", "Healtest")]
     for c in clients:
@@ -1886,8 +1886,9 @@ def party_missions():
     earlier = {a: [], b: []}  # what they were told before their last change of area, which empties their text
     counted = lambda c, left: sum("Mission kill, %d to go" % left in t for t in earlier[c] + c.text)
     kills = lambda: (counted(a, 7), counted(b, 7))
-    for level, who, of in ((11, "Healtest, who only stands by", 1), (12, "Fighttest himself", 0)):
-        # by way of Cameron: whoever arrives in an area counts as helping for 2 minutes; Healtest can't heal somebody invisible, and visible they draw other demons
+    level = 11
+    for nr in (1, 2):
+        # by way of Cameron: far from the demons of the last one
         until(lambda: False, 0.5)
         for c in (a, b):
             earlier[c] += c.text
@@ -1913,18 +1914,23 @@ def party_missions():
                 until(lambda: max(abs(a.x - b.x), abs(a.y - b.y)) <= 2, 1)
 
         end = time.time() + 90
-        while time.time() < end and not kills()[of]:
-            left = lambda: sorted(set(group) & set(demons_at(a, a.x, a.y, 40, level)))  # nobody else: he would count as well
+        left = lambda: sorted(set(group) & set(demons_at(a, a.x, a.y, 40, level)))  # nobody else: he would count as well
+        gone = 0
+        while time.time() < end and gone < 3:
             cn = (left() or [0])[0]
+            gone = 0 if cn else gone + 1
             if cn:
-                a.attack(cn)
-            for _ in range(10):
+                for c in (a, b):  # he counts who strikes, and she needn't hit
+                    c.attack(cn)
+            for _ in range(10 if cn else 1):
                 together()
-                if until(lambda: kills()[of] or (cn and cn not in left()), 0.5):
+                if until(lambda: cn and cn not in left(), 0.5):
                     break
-        check(until(lambda: kills()[of], 2), "a group of level %d demons counts for %s, once (kills of Fighttest, Healtest: %r)" % (level, who, kills()))
+        check(not left(), "group %d of level %d demons is slain" % (nr, level))
+        until(lambda: kills() == (1, 1), 2 if nr == 2 else 1)
+        check(kills() == ((0, 0) if nr == 1 else (1, 1)), "%s (kills of Fighttest, Healtest: %r)" % ("the first is a part of a demon for each" if nr == 1 else "with the second it is one for each", kills()))
     until(lambda: False, 0.5)
-    check(kills() == (1, 1) and not counted(a, 6) and not counted(b, 6), "two groups, one for each (%r)" % (kills(),))
+    check(not counted(a, 6) and not counted(b, 6), "and no more")
 
     for c in (a, b):
         c.say("/immortal")
