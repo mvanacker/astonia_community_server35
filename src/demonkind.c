@@ -57,6 +57,10 @@ int demonkind_chosen_template(int pentagram) {
     return chosen_level && nr / 2 == pentagram ? nr : -1;
 }
 
+int pent_area(int area) {
+    return area == 4 || area == 7 || area == 9 || area == HELL_AREA;
+}
+
 static int percent(int value, int per) {
     return (value * per + 50) / 100;
 }
@@ -98,13 +102,16 @@ int demonkind_gear(int level) {
 }
 
 // 3.5's demons, in the order of the kinds' sprites: three for earth, three for fire, three for ice
+// Hell's came later: its kinds and its lord have their numbers after those
 static const int classic[] = {DEMON_SPRITE, FIRE_DEMON_SPRITE, ICE_DEMON_SPRITE};
+#define FIRE 1 // place in classic[], whose looks stand in for Hell's
 
 int demonkind_sprite(int sprite, int kind) {
     int n;
 
     if (kind == DEMONKIND_ICE) kind = DEMONKIND_CASTER;
     if (kind < DEMONKIND_SMALL || (kind > DEMONKIND_CASTER && kind != DEMONKIND_LORD)) return sprite;
+    if (sprite == HELL_DEMON_SPRITE) return kind == DEMONKIND_LORD ? HELLLORD_SPRITE : HELLKIND_SPRITE + kind - DEMONKIND_SMALL;
     for (n = 0; n < 3; n++) {
         if (sprite != classic[n]) continue;
         return kind == DEMONKIND_LORD ? DEMONLORD_SPRITE + n : DEMONKIND_SPRITE + n * 3 + kind - DEMONKIND_SMALL;
@@ -113,13 +120,19 @@ int demonkind_sprite(int sprite, int kind) {
 }
 
 int demonkind_is_sprite(int sprite) {
-    return sprite == DEMON_SPRITE || (sprite >= DEMONKIND_SPRITE && sprite < DEMONLORD_SPRITE + 3);
+    return sprite == DEMON_SPRITE || (sprite >= DEMONKIND_SPRITE && sprite <= HELLLORD_SPRITE);
 }
 
 // what clients get for an elite of the crypt that they can't draw: 3.5's skeleton, and the one that casts
 static const int classic_elite[ELITE_SPRITES] = {299, 8, 8, 8, 299, 299};
 
 int demonkind_look(int sprite, int knows) {
+    if (sprite == HELL_DEMON_SPRITE) return knows && knows < KNOWS_HELL ? FIRE_DEMON_SPRITE : sprite;
+    if (sprite >= HELLKIND_SPRITE && sprite <= HELLLORD_SPRITE) {
+        if (knows >= KNOWS_HELL) return sprite;
+        if (!knows) return HELL_DEMON_SPRITE; // the community client has it
+        return demonkind_look(sprite == HELLLORD_SPRITE ? DEMONLORD_SPRITE + FIRE : DEMONKIND_SPRITE + FIRE * 3 + sprite - HELLKIND_SPRITE, knows);
+    }
     if (sprite >= ELITE_SPRITE && sprite < ELITE_SPRITE + ELITE_SPRITES)
         return knows >= (sprite < ELITE_SPRITE + 4 ? KNOWS_ELITES : KNOWS_ELITES_2) ? sprite : classic_elite[sprite - ELITE_SPRITE];
     if (sprite < DEMONKIND_SPRITE || sprite >= DEMONLORD_SPRITE + 3) return sprite;
