@@ -4984,14 +4984,15 @@ def market():
 
     for c in clients:
         c.connect(timeout=30)
-    until(lambda: False, 1.5)
+    until(lambda: all(c.login_done and c.x is not None for c in clients), 15)
     for n, c in enumerate(clients):
         if not check(go(c, 140 + n, 118, 1), "%s is at the market in Cameron (%s, %s)" % (names[n], c.x, c.y)):
             return
-        if c.citem:
-            c.swap(free_slot(c))
+        empty_backpack(c)
+        purse = c.gold or 0
         c.say("/ggold 1000")
-    until(lambda: False, 1.0)
+        until(lambda: (c.gold or 0) >= purse + 100000)
+    quiet(seller, "on")  # nobody walks in and hits somebody while they trade
     opened = [talk(c) for c in clients]
     if not check(all(opened) and opened[0]["cut"] == 5, "the keeper opens his books (%r)" % opened[0]):
         return
@@ -5004,11 +5005,14 @@ def market():
     was_gold = [c.gold or 0 for c in clients]
 
     def counted(what):
-        until(lambda: False, 1.0)
-        sums = db_value("select ifnull((select sum(gold) from pickup),0),ifnull((select sum(cut) from market_sale),0),ifnull((select sum(amount) from market_offer where name='Silver'),0),ifnull((select sum(amount) from pickup where text='Silver'),0)").split()
-        waits, cut, offered, back = [int(n) for n in sums]
-        gold = sum(c.gold or 0 for c in clients) + waits + cut
-        now = sum(units(c, silver) for c in clients) + offered + back
+        for _ in range(8):  # what was done a moment ago may not be written yet
+            sums = db_value("select ifnull((select sum(gold) from pickup),0),ifnull((select sum(cut) from market_sale),0),ifnull((select sum(amount) from market_offer where name='Silver'),0),ifnull((select sum(amount) from pickup where text='Silver'),0)").split()
+            waits, cut, offered, back = [int(n) for n in sums]
+            gold = sum(c.gold or 0 for c in clients) + waits + cut
+            now = sum(units(c, silver) for c in clients) + offered + back
+            if (gold, now) == (sum(was_gold), sum(was_silver)):
+                break
+            until(lambda: False, 0.5)
         check((gold, now) == (sum(was_gold), sum(was_silver)), "%s: all gold and silver is there (%d of %d, %d of %d)" % (what, gold, sum(was_gold), now, sum(was_silver)))
 
     q = quote(seller, slot)
@@ -5031,6 +5035,7 @@ def market():
 
     # the seller is somewhere else when it is sold
     check(go(seller, 126, 179, 3), "Godtest is in Aston")
+    quiet(seller, "on")
     seller.text.clear()
     said = result(one, 5, "I16sII", 0, key, 200, 10499)
     check(said.get("code") == 2 and said["number"] == 10500, "not for less than it costs (%r)" % said)
@@ -5041,6 +5046,7 @@ def market():
     check(until(lambda: any("Sold at the market: 150 Silver" in t for t in seller.text) and any("Sold at the market: 50 Silver" in t for t in seller.text)), "the seller is told in another town (%r)" % seller.text[-4:])
 
     # the last one, and two who want it
+    quiet(seller, "off")
     check(go(seller, 140, 118, 1) and talk(seller), "Godtest is back")
     counted("sold")
     slot, potion = made(seller, "healing_potion1")
@@ -5103,6 +5109,7 @@ def market():
     q = quote(seller, slot)
     check(q.get("code"), "a burning torch is refused (%r)" % q)
 
+    quiet(seller, "off")
     purse = [c.gold for c in clients]
     for c in clients:
         go(c, 126, 179, 1)
