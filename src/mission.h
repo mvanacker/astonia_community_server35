@@ -115,6 +115,12 @@ int mission_depth_clamp(int depth, int level); // the nearest of them
 int mission_mine_depth(int miner); // level of the golems of a wall, mine.itm drdata[2]
 int mission_wants(const struct mission *m, int demon); // would a demon of this level count
 int mission_kill(struct mission *m, int demon); // 1 if a demon of this level counted
+// In dense pents a party's demons count for the missions of all its fighters, each a part that grows as the exp does (killshare.h):
+// 25% more in all for each further member. 400 parts are a demon, so that parties of 2 to 6 get whole ones: 250, 200, 175, 160, 150.
+#define MISSION_DEMON_PARTS 400
+int mission_party_parts(int members);
+// The same as mission_kill() for so many parts; rest is what he has over from earlier ones, less than a demon.
+int mission_kill_parts(struct mission *m, int demon, int parts, int *rest);
 int mission_dig(struct mission *m, int depth, int amount); // units that counted
 int mission_solved(const struct mission *m);
 int mission_points_for(int demon); // military points per 100 demons
