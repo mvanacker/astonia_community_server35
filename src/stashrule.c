@@ -155,7 +155,6 @@ int stash_from_depot(struct stash *st, const struct depot_ppd *old) {
         st->changed |= 1ull << tab;
     }
     st->gold = min((long long)st->gold + max(0, old->gold), INT_MAX);
-    st->tokens += old->payment_tokens;
     st->graves += old->grave_items;
     st->head = 1;
     return left;

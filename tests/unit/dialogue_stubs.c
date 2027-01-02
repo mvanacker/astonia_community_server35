@@ -108,6 +108,7 @@ void *classpick_of(int cn) {
 int classchoice_trainer(int cn, const char *line, char *reply, int size) {
     return 0;
 }
+void market_open(int cn, int keeper) {}
 // no bank here: fines are paid from the purse (src/stash.c)
 void *stash_get(int cn) {
     return NULL;

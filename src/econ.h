@@ -22,6 +22,7 @@ enum econ_source {
     ECON_FEE, // professors, unlearning, the gatekeeper, fines, entrance
     ECON_CLAN, // into and out of the treasury of a clan or club: moved, not made
     ECON_DECAY, // left on the ground until it was gone
+    ECON_MARKET, // the market's cut of a sale
     ECON_GOD, // staff
     ECON_SOURCES
 };

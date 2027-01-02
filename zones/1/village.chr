@@ -563,9 +563,9 @@ driver=13
 group=1
 ;
 
-trader:
-name="Trader"
-description="An elderly man with a slightly bent back. He seems to have a quill stuck behind his left ear."
+market_keeper:
+name="Market Keeper"
+description="He keeps the books of the market: what is on offer in every town, and who is owed what. A quill is stuck behind his left ear."
 sprite=230
 sound=1
 flag=CF_NOATTACK
