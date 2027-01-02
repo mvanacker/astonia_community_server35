@@ -114,6 +114,23 @@ static void test_apply(void) {
     expect("value", a.value, a.quality * 10);
 }
 
+// The level of the result ends where anybody can wear it
+static void test_level(void) {
+    int plus, n;
+    struct item a, b;
+
+    nolimit_on = 1;
+    for (plus = 30, n = 0; plus < 60; plus++) {
+        a = gear(RING, plus, V_ATTACK, -1, -1), b = gear(RING, plus, V_PARRY, -1, -1);
+        expect("two stats up to level 200", weld_check(&a, &b, V_PARRY, 0, ME), item_level_of(plus) + plus <= ITEM_LEVEL_MAX ? GEAR_OK : GEAR_TOO_HIGH);
+        a = gear(RING, plus, V_ATTACK, V_IMMUNITY, -1);
+        expect("three", weld_check(&a, &b, V_PARRY, 0, ME), item_level_of(plus) + 2 * plus <= ITEM_LEVEL_MAX ? GEAR_OK : GEAR_TOO_HIGH);
+        n += weld_check(&a, &b, V_PARRY, 0, ME) == GEAR_OK;
+    }
+    expect("three of +38 are for level 199", n, 9);
+    nolimit_on = 0;
+}
+
 static void test_orb(void) {
     struct item in = gear(IF_WNHEAD, 0, -1, -1, -1);
 
@@ -227,6 +244,7 @@ static void test_caps(void) {
 int main(void) {
     test_check();
     test_apply();
+    test_level();
     test_orb();
     test_unbind();
     test_numbers();

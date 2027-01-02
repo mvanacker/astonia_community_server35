@@ -1672,7 +1672,7 @@ void hurt_item(int in, int cn, int divi) {
     if (loss >= it[in].quality) it[in].quality = 1;
     else it[in].quality -= loss;
 
-    if (!(it[in].flags & IF_NOENHANCE)) it[in].value = gear_value(it[in].quality);
+    if (!(it[in].flags & IF_NOENHANCE)) set_worth(it + in);
 
     update_char(cn);
 }

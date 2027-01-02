@@ -2910,7 +2910,12 @@ int ch_respawn_driver(int nr, int cn) {
 }
 
 int can_raise(int cn, int v) {
-    return ch[cn].value[1][v] && ch[cn].value[1][v] < raise_limit(v, ch[cn].flags);
+    int limit = raise_limit(v, ch[cn].flags);
+
+    if (!nolimit_on && (ch[cn].flags & CF_ARCH)) limit = v == V_PROFESSION || (ch[cn].flags & (CF_WARRIOR | CF_MAGE)) == (CF_WARRIOR | CF_MAGE) ? 100 : 115; // 3.5's own
+    else if (!nolimit_on) limit = 50;
+
+    return ch[cn].value[1][v] && ch[cn].value[1][v] < limit;
 }
 
 int get_fight_skill_skill(int cn) {

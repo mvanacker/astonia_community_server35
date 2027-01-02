@@ -2,7 +2,7 @@
 
 Astonia 3.5 stops raised skills at 100, which everything that matters reaches around level 76, and items at +20. After that nobody gets better. Astonia 3 raised the limit for a price in gold. The user wanted neither a price nor, at first, a limit (2027-01-01). Now (2027-01-02) raised skills stop at 120, still for nothing but exp, and in version 4.1 a boss lifts that for who slays him.
 
-**Off by default.** `no_skill_limit=1` in a config file or `AS35_NO_SKILL_LIMIT=1` switches it on, the same for every area server (the name is from when there was to be no limit). For the play server it is a line in `docker/play.yml`. A god can switch one area server until it stops: `/nolimit on`, `/nolimit off`. Skills and items beyond the limits stay as they are when it is switched off again, they only can't go further.
+**Off by default.** `no_skill_limit=1` in a config file or `AS35_NO_SKILL_LIMIT=1` switches it on, the same for every area server (the name is from when there was to be no limit). For the play server it is a line in `docker/play.yml`. A god can switch it on for one area server until that stops, to try it: `/nolimit on`, `/nolimit off`. Where the configuration has it on, `/nolimit off` is refused. For a server with players it is one way, see "Switching it on, and off again".
 
 **Lifting it**: `RAISE_MAX_NEW` in `src/nolimit.h` is the 120, the flag `CF_LIMITLESS` on a character takes it away from him alone. Nothing in the game sets it yet; `/limitless <name>` does for gods. It is saved with him.
 
@@ -183,7 +183,9 @@ Normal player, typical gear, alone, missions at the normal rank, `SKILL_LIMIT=12
 
 **On**, for somebody who has reached the limits: nothing he has is taken or recalculated. Raised skills stay, and what he could not spend at 100 is exp he still has and can spend at once. His level, hp and gear stay; the fights above an average of 250 follow the new rule from the first blow. Stones and orbs become at least what new ones are (above), items show their condition. Gear at +20 can be enhanced further if the next + is not above his reach, orbs work on it as before.
 
-**Off again**: raised skills above 100 and items above +20 stay and work, they only can't go further; exp spent on them comes back by unlearning as always, but no skill takes it above 100. The level table ends at 76 again, so an item above +24 asks for less as soon as somebody works on it. What is not undone: stones and orbs that have become strong stay strong, with as much complexity, in a game where 3.5's stones drop again, and merchants then pay 10 for each point of them. For a test on one area with `/nolimit` that doesn't matter. After players have played with it, switching off for good needs a conversion first, which is not written.
+**Treat it as one way.** It can be switched off and nobody loses anything, but the game is not 3.5's again: raised skills above 100 and items above +20 stay and work, they only can't go further; exp spent on them comes back by unlearning as always, but no skill takes it above 100. The level table ends at 76 again, so an item above +24 asks for less as soon as somebody works on it. Stones and orbs that have become strong stay strong, with as much complexity, in a game where 3.5's stones drop again.
+
+They are not money then. Everything whose strength was made, converted or changed with the switch on has a mark (`IF_NEWWORTH`), merchants count it by the new, low worth for good, and it passes to whatever the strength goes into: from a stone to an orb, from an orb to an item, from an item to the one it is welded into (`set_worth()` in `src/nolimit.c`). A Hell stone in an old orb makes the whole orb worth less to merchants, never more.
 
 ## Open
 

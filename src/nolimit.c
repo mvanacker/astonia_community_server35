@@ -5,6 +5,7 @@
  */
 
 #include "server.h"
+#include "drvlib.h"
 #include "nolimit.h"
 
 int nolimit_on = 0;
@@ -73,13 +74,21 @@ int lord_essences(void) {
     return nolimit_on ? LORD_ESSENCES : 1;
 }
 
-int orb_value(int strength) {
-    return nolimit_on ? strength : strength * 10;
+int orb_value(int strength, int new_worth) {
+    return new_worth ? strength : strength * 10;
 }
 
-int gear_value(int strength) {
-    if (!nolimit_on || strength <= VALUE_PLAIN) return strength * 10;
+int gear_value(int strength, int new_worth) {
+    if (!new_worth || strength <= VALUE_PLAIN) return strength * 10;
     return VALUE_PLAIN * 10 + (strength - VALUE_PLAIN) / 10;
+}
+
+void set_worth(struct item *in) {
+    int new_worth;
+
+    if (nolimit_on) in->flags |= IF_NEWWORTH;
+    new_worth = (in->flags & IF_NEWWORTH) != 0;
+    in->value = in->driver == IDR_ENCHANTITEM ? orb_value(in->quality, new_worth) : gear_value(in->quality, new_worth);
 }
 
 static int difference(int a, int b, int scale) {

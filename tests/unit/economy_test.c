@@ -864,7 +864,7 @@ static void metal_and_drops(void) {
             if (!(in = create_special_item(1, 1, 10000, 100))) continue;
             stats = gear_stats(it + in, has);
             if (gear_plus(it + in) != (k ? drop_plus(100, stats) : 1)) bad[k]++;
-            if (it[in].min_level > (k ? 100 : 63) || it[in].value != gear_value(it[in].quality)) bad[k]++;
+            if (it[in].min_level > (k ? 100 : 63) || it[in].value != gear_value(it[in].quality, k)) bad[k]++;
             if (bad[k] == 1) printf("%s: +%d, %d stats, level %d, quality %d, value %d\n", it[in].name, gear_plus(it + in), stats, it[in].min_level, it[in].quality, it[in].value);
             free_item(in);
         }
@@ -937,6 +937,26 @@ static void strength_only(void) {
     check(item_full(it + in) == 1000, "3.5");
     in = ring(cn, 2, 3000, 4000);
     check(item_full(it + in) == 4000, "3.5, much complexity");
+
+    // a stone from then is no money in 3.5, nor in an old orb, nor is its strength in gear
+    orb = pack(cn, "orb1000");
+    nolimit_on = 1;
+    in2 = pack(cn, "alc_stone4");
+    nolimit_on = 0;
+    check(it[orb].value == 10000, "3.5's orb");
+    remove_item_char(in2);
+    ch[cn].citem = in2;
+    it[in2].carried = cn;
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[orb].quality == 2000 && it[orb].value == 2000, "a Hell stone in an old orb");
+    in = ring(cn, 1, 900, 1000);
+    remove_item_char(in);
+    ch[cn].citem = in;
+    it[in].carried = cn;
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    item_driver(IDR_ENCHANTITEM, orb, cn);
+    check(it[in].quality == 2900 && it[in].value == 2750 + 262, "and what it has put into a ring");
+    ch[cn].citem = 0;
     ch[cn].player = 0;
 }
 

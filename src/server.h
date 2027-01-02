@@ -167,6 +167,7 @@ extern struct map *map;
 #define IF_FORCEUPDATE (1ull << 42) // item needs to be updated client-side, this invalidates the hover-description cache
 #define IF_BONDACCOUNT (1ull << 43) // only characters of the account in bond_account can have and wear it (bond.h)
 #define IF_GIFT (1ull << 45) // was given to a new character, or a gift was welded into it (bondrule.h). 44 is for a branch in work
+#define IF_NEWWORTH (1ull << 46) // has strength from the time without limits: merchants pay its new worth for good (nolimit.h)
 
 #define IF_WEAPON (IF_AXE | IF_DAGGER | IF_HAND | IF_STAFF | IF_SWORD | IF_TWOHAND)
 #define IF_WEAR (IF_WNHEAD | IF_WNNECK | IF_WNBODY | IF_WNARMS | IF_WNBELT | IF_WNLEGS | IF_WNFEET | IF_WNLHAND | IF_WNRHAND | IF_WNEARRINGS | IF_WNLRING | IF_WNRRING)

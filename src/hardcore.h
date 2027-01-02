@@ -64,7 +64,6 @@ extern int hardcore_on; // the switch
 int is_hardcore(int cn); // has the mark, and the switch is on
 int hardcore_loss(int level, int exp, int exp_used); // what a death costs him
 int hardcore_exp(int val); // what val exp are for him
-int hardcore_chance(int num); // and what num in so many are
 int hardcore_may_join(unsigned long long flags, int level, const struct hardcore_ppd *p); // HC_MAY or why not
 int hardcore_may_leave(int in_combat, int on_blue); // HC_MAY or why not
 int hardcore_answer(struct hardcore_ask *a, const char *word, int now); // word: join, leave, yes, sure
@@ -72,7 +71,7 @@ int hardcore_answer(struct hardcore_ask *a, const char *word, int now); // word:
 // for everybody, hardcore or not
 int player_death_loss(int cn);
 int player_exp(int cn, int val); // give_exp() does this, others only to tell him how much it was
-int player_chance(int cn, int num);
+void player_odds(int cn, int *num, int *den);
 
 // ----- hardcore_hook.c -----
 

@@ -204,7 +204,7 @@ static int pay(int cn, int need, struct payment *p, int take) {
             if (!take) continue;
             it[in].quality -= part;
             it[in].complexity = max(1, it[in].complexity - part);
-            it[in].value = orb_value(it[in].quality);
+            set_worth(it + in);
             it[in].flags |= IF_FORCEUPDATE;
         }
     }

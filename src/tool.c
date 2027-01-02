@@ -1270,7 +1270,7 @@ static int enchant_new(char *base, int maxchance, int level) {
     // add min_level and make arch-only if str>10
     set_item_requirements(in);
     calculate_complexity(in);
-    it[in].value = gear_value(it[in].quality);
+    set_worth(it + in);
 
     // note change
     it[in].ID = IID_GENERIC_SPECIAL;
@@ -2005,6 +2005,7 @@ void stone_from(int in, int level) {
 
     if (!nolimit_on || it[in].ID != IID_ALCHEMY_INGREDIENT || !(strength = stone_strength(it[in].drdata[0], level))) return;
     it[in].quality = it[in].complexity = strength;
+    it[in].flags |= IF_NEWWORTH;
 }
 
 // A stone or an orb from before the switch. Doing it twice changes nothing.
@@ -2012,10 +2013,12 @@ static void strength_convert(int in) {
     int best = max(it[in].quality, it[in].complexity);
 
     if (!nolimit_on) return;
-    if (it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0)) it[in].quality = it[in].complexity = max(best, stone_strength(it[in].drdata[0], 0));
-    else if (it[in].driver == IDR_ENCHANTITEM && it[in].quality < best) {
+    if (it[in].ID == IID_ALCHEMY_INGREDIENT && stone_strength(it[in].drdata[0], 0)) {
+        it[in].quality = it[in].complexity = max(best, stone_strength(it[in].drdata[0], 0));
+        it[in].flags |= IF_NEWWORTH;
+    } else if (it[in].driver == IDR_ENCHANTITEM && it[in].quality < best) {
         it[in].quality = best;
-        it[in].value = orb_value(it[in].quality);
+        set_worth(it + in);
     }
 }
 

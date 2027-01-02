@@ -310,7 +310,7 @@ void collect_item(int in, int cn) {
                 val = metal_strength(*(unsigned int *)(it[in].drdata + 1)) * (1.0 + pv / 100.0);
                 gift_worked_on(it + in2);
                 it[in2].quality += val;
-                if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = gear_value(it[in2].quality);
+                if (!(it[in2].flags & IF_NOENHANCE)) set_worth(it + in2);
                 log_char(cn, LOG_SYSTEM, 0, "You use %s units of silver to enhance your %s by %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in2].name, bignumber(val));
                 dlog(cn, in2, "Used %s units of silver to enhance (quality to %s).", bignumber(*(unsigned int *)(it[in].drdata + 1)), bignumber(it[in2].quality));
                 remove_item_char(in);
@@ -322,7 +322,7 @@ void collect_item(int in, int cn) {
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * base;
                 gift_worked_on(it + in2);
                 it[in2].quality += givesilver;
-                if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = gear_value(it[in2].quality);
+                if (!(it[in2].flags & IF_NOENHANCE)) set_worth(it + in2);
                 snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
                 dlog(cn, in2, "Used %s units of silver to enhance (quality to %s).", bignumber(maxsilver), bignumber(it[in2].quality));
                 return;
@@ -337,7 +337,7 @@ void collect_item(int in, int cn) {
                 val = metal_strength(*(unsigned int *)(it[in].drdata + 1)) * (1.0 + pv / 100.0);
                 gift_worked_on(it + in2);
                 it[in2].quality += val;
-                if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = gear_value(it[in2].quality);
+                if (!(it[in2].flags & IF_NOENHANCE)) set_worth(it + in2);
                 log_char(cn, LOG_SYSTEM, 0, "You use %s units of gold to enhance your %s by %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in2].name, bignumber(val));
                 dlog(cn, in2, "Used %s units of gold to enhance (quality to %s).", bignumber(*(unsigned int *)(it[in].drdata + 1)), bignumber(it[in2].quality));
                 remove_item_char(in);
@@ -349,7 +349,7 @@ void collect_item(int in, int cn) {
                 it[in].value = (*(unsigned int *)(it[in].drdata + 1)) * base;
                 gift_worked_on(it + in2);
                 it[in2].quality += givegold;
-                if (!(it[in2].flags & IF_NOENHANCE)) it[in2].value = gear_value(it[in2].quality);
+                if (!(it[in2].flags & IF_NOENHANCE)) set_worth(it + in2);
                 snprintf(it[in].description, sizeof(it[in].description), "%s units of %s.", bignumber(*(unsigned int *)(it[in].drdata + 1)), it[in].name);
                 dlog(cn, in2, "Used %s units of gold to enhance (quality to %s).", bignumber(maxgold), bignumber(it[in2].quality));
                 return;

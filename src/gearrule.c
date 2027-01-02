@@ -121,6 +121,8 @@ const char *gear_text(int code) {
         return "There is no enhancement in that item to pay for it with.";
     case GEAR_GIFT:
         return "A gift of Ishtar is in that item, so it stays with your account for good.";
+    case GEAR_TOO_HIGH:
+        return "No one could ever wear the result, it would be too strong.";
     case GEAR_TOO_STRONG:
         return "New stats can only be added while no stat is above +1.";
     }
@@ -200,7 +202,11 @@ int weld_check(const struct item *keep, const struct item *donor, int stat, int 
     for (n = gear_stats(donor, given) - 1; n >= 0 && given[n] != stat; n--);
     if (n < 0) return GEAR_NOT_THERE;
 
-    return one_more(keep, stat);
+    if ((code = one_more(keep, stat))) return code;
+    // as item_requirements() in tool.c: all stats have the same +, and each but the first adds it
+    if (item_level_of(gear_plus(keep)) + gear_plus(keep) * gear_stats(keep, given) > ITEM_LEVEL_MAX) return GEAR_TOO_HIGH;
+
+    return GEAR_OK;
 }
 
 // Worth and repair costs are those of the enhancement that went in, not what
@@ -213,8 +219,8 @@ void weld_apply(struct item *keep, const struct item *donor, int stat) {
     keep->mod_value[n] = gear_highest(donor);
     keep->quality += donor->quality / cnt;
     keep->complexity += donor->complexity / cnt;
-    keep->value = gear_value(keep->quality);
-    keep->flags |= donor->flags & IF_GIFT;
+    keep->flags |= donor->flags & (IF_GIFT | IF_NEWWORTH);
+    set_worth(keep);
     gift_worked_on(keep);
 }
 
@@ -270,7 +276,7 @@ void orb_apply(struct item *in, int stat) {
     in->mod_value[n] = plus;
     in->quality += price ? price : 275;
     in->complexity += price ? price : 250;
-    in->value = gear_value(in->quality);
+    set_worth(in);
     gift_worked_on(in);
 }
 
@@ -307,7 +313,7 @@ void unbind_apply(struct item *in) {
     if (before > 0) {
         in->quality = max(1, (int)(in->quality * after / before));
         in->complexity = max(1, (int)(in->complexity * after / before));
-        in->value = gear_value(in->quality);
+        set_worth(in);
     }
     if (gear_highest(in) < 10) in->needs_class &= ~8; // arches only from +10 on, see item_requirements()
     bond_clear(in);

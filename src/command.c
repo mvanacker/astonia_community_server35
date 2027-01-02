@@ -18,6 +18,7 @@
 #include "tool.h"
 #include "skill.h"
 #include "database.h"
+#include "config.h"
 #include "date.h"
 #include "do.h"
 #include "chat.h"
@@ -2318,7 +2319,13 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         while (isspace(*ptr)) ptr++;
 
         if (!strncasecmp(ptr, "on", 2)) nolimit_on = 1;
-        else if (!strncasecmp(ptr, "off", 3)) nolimit_on = 0;
+        else if (!strncasecmp(ptr, "off", 3)) {
+            if (config_data.no_skill_limit) {
+                log_char(cn, LOG_SYSTEM, 0, "No limit is how this server is configured, so it can't be switched off here.");
+                return 1;
+            }
+            nolimit_on = 0;
+        }
         player_limits();
         log_char(cn, LOG_SYSTEM, 0, "Skills go to %d here in area %d, %s. Change with /nolimit on or /nolimit off.", nolimit_on ? RAISE_MAX_NEW : RAISE_MAX, areaID, nolimit_on ? "items as far as their level" : "items to +20");
         return 1;
@@ -2626,7 +2633,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         set_item_requirements(in);
         calculate_complexity(in);
         set_item_name(in);
-        if (!(it[in].flags & IF_NOENHANCE)) it[in].value = gear_value(it[in].quality);
+        if (!(it[in].flags & IF_NOENHANCE)) set_worth(it + in);
         look_item(cn, it + in, -1);
 
         return 1;

@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "server.h"
+#include "drvlib.h"
 #include "gearrule.h"
 #include "nolimit.h"
 #include "tool.h"
@@ -110,14 +111,15 @@ static void low_skills(void) {
 }
 
 static void metal_and_drops(void) {
+    struct item orb = {0}, ring = {0}, old;
     int n, level, stats, plus;
 
     nolimit_on = 0;
     expect("3.5's metal", 0, metal_strength(1000), 1000);
     expect("and how much", 0, metal_units(777), 777);
     expect("3.5's drops", 100, drop_plus(100, 1), 1);
-    expect("3.5's price", 0, gear_value(25000), 250000);
-    expect("of an orb", 0, orb_value(25000), 250000);
+    expect("3.5's price", 0, gear_value(25000, 0), 250000);
+    expect("of an orb", 0, orb_value(25000, 0), 250000);
     expect("one essence", 0, lord_essences(), 1);
 
     nolimit_on = 1;
@@ -140,13 +142,28 @@ static void metal_and_drops(void) {
             if (plus < drop_plus(level - 1, stats)) expect("never worse with the level", level, plus, 0);
         }
     }
-    expect("a +1 costs what it did", 0, gear_value(275), 2750);
-    expect("a good one little more", 0, gear_value(63525), 2750 + 6325);
+    expect("a +1 costs what it did", 0, gear_value(275, 1), 2750);
+    expect("a good one little more", 0, gear_value(63525, 1), 2750 + 6325);
     for (n = 1; n < 100000; n += 7) {
         checks++;
-        if (gear_value(n + 7) < gear_value(n) || gear_value(n) > n * 10) expect("prices", n, gear_value(n), 0);
+        if (gear_value(n + 7, 1) < gear_value(n, 1) || gear_value(n, 1) > n * 10) expect("prices", n, gear_value(n, 1), 0);
     }
-    expect("an orb", 0, orb_value(25000), 25000);
+    expect("an orb", 0, orb_value(25000, 1), 25000);
+    // what has strength from then keeps its worth when the switch is off again
+    orb.quality = ring.quality = 2000;
+    orb.driver = IDR_ENCHANTITEM;
+    set_worth(&orb);
+    set_worth(&ring);
+    nolimit_on = 0;
+    old = orb;
+    old.flags = 0;
+    set_worth(&orb);
+    set_worth(&ring);
+    set_worth(&old);
+    expect("an orb from then", 0, orb.value, 2000);
+    expect("a ring from then", 0, ring.value, 2750 + 172);
+    expect("3.5's orb", 0, old.value, 20000);
+    nolimit_on = 1;
     expect("essences", 0, lord_essences(), LORD_ESSENCES);
 }
 

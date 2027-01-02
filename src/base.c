@@ -2281,10 +2281,11 @@ static void orb_all_stones(int in, int cn) {
         if (!(in2 = ch[cn].item[n]) || !is_stone(in2)) continue;
         it[in].complexity += item_full(it + in2) * more;
         it[in].quality += it[in2].quality * more;
+        it[in].flags |= it[in2].flags & IF_NEWWORTH;
         ch[cn].item[n] = 0;
         destroy_item(in2);
     }
-    it[in].value = orb_value(it[in].quality);
+    set_worth(it + in);
     ch[cn].flags |= CF_ITEMS;
     dlog(cn, in, "added %d magic stones", cnt);
     log_char(cn, LOG_SYSTEM, 0, "You added %d stones to the orb. New Strength: %s.", cnt, bignumber(it[in].quality));
@@ -2312,7 +2313,8 @@ void enchant_item(int in, int cn) {
             (1.0 + get_support_prof(cn, P_ENHANCER) / 100.0) *
             (1.0 + clan_enhance_bonus(cn) / 100.0);
         ch[cn].citem = 0;
-        it[in].value = orb_value(it[in].quality);
+        it[in].flags |= it[in2].flags & IF_NEWWORTH;
+        set_worth(it + in);
         destroy_item(in2);
         ch[cn].flags |= CF_ITEMS;
         if (nolimit_on) log_char(cn, LOG_SYSTEM, 0, "You added the stone to the orb. New Strength: %s.", bignumber(it[in].quality));
@@ -2323,7 +2325,8 @@ void enchant_item(int in, int cn) {
         it[in].quality += it[in2].quality;
         it[in].complexity += it[in2].complexity;
         ch[cn].citem = 0;
-        it[in].value = orb_value(it[in].quality);
+        it[in].flags |= it[in2].flags & IF_NEWWORTH;
+        set_worth(it + in);
         destroy_item(in2);
         ch[cn].flags |= CF_ITEMS;
         if (nolimit_on) log_char(cn, LOG_SYSTEM, 0, "You combined the two orbs. New Strength: %s.", bignumber(it[in].quality));
@@ -2395,12 +2398,13 @@ void enchant_item(int in, int cn) {
     gift_worked_on(it + in2);
     it[in2].quality += cost;
     it[in2].complexity += cost2;
+    it[in2].flags |= it[in].flags & IF_NEWWORTH;
 
     if (it[in].quality < 1) it[in].quality = 1;
     if (it[in].complexity < 1) it[in].complexity = 1;
 
-    it[in].value = orb_value(it[in].quality);
-    it[in2].value = gear_value(it[in2].quality);
+    set_worth(it + in);
+    set_worth(it + in2);
 
     for (n = 0; n < MAXMOD; n++) {
         switch (it[in2].mod_index[n]) {

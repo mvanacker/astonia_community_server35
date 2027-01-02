@@ -19,6 +19,8 @@
 #ifndef NOLIMIT_H
 #define NOLIMIT_H
 
+struct item;
+
 #define RAISE_MAX 100 // the limit with the switch off,
 #define RAISE_MAX_NEW 120 // and with it on, unless CF_LIMITLESS lifts it,
 #define RAISE_MAX_EARLY 50 // and for who is no arch, always
@@ -51,6 +53,8 @@
 // what the best stones are worth themselves (3.5: 10), in gear 10 for what
 // any +1 found has and a tenth above it. Else every stone would be worth ten
 // times more as soon as it is in an orb, and good drops would be money.
+// An item whose strength comes from such a time has IF_NEWWORTH and is counted
+// that way for good, whatever the switch says later.
 #define VALUE_PLAIN 275
 
 extern int nolimit_on; // the switch
@@ -68,8 +72,9 @@ int metal_units(int strength); // how much is needed for it
 
 int drop_plus(int level, int stats); // + of gear with so many stats, found with a monster of this level
 int lord_essences(void);
-int orb_value(int strength);
-int gear_value(int strength);
+int orb_value(int strength, int new_worth);
+int gear_value(int strength, int new_worth);
+void set_worth(struct item *in); // the value of an orb or gear, after its strength has changed
 
 int skill_difference(int a, int b); // a - b, for skilldiff2percent()
 int melee_difference(int offense, int defense); // the same for combat_hit_chance()

@@ -386,7 +386,7 @@ int gearsmith_orb_add(int cn, int depth, int add) {
 
     it[in].quality += add;
     it[in].complexity += add;
-    it[in].value = orb_value(it[in].quality);
+    set_worth(it + in);
     it[in].flags |= IF_FORCEUPDATE;
     ch[cn].flags |= CF_ITEMS;
     dlog(cn, in, "shrine of enhancement (lvl %d): %d more strength", depth, add);

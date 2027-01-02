@@ -891,7 +891,7 @@ int create_item_nr(int tmp) {
             elog("%s (%s) has a quality of %d but that would be less than 90%%. fixed.", it[n].name, it[n].description, it[n].quality);
             it[n].quality = (int)(str * 0.9);
         }
-        if (str && !(it[n].flags & IF_NOENHANCE)) it[n].value = gear_value(it[n].quality);
+        if (str && !(it[n].flags & IF_NOENHANCE)) set_worth(it + n);
     }
 
     if (it[n].driver) call_item(it[n].driver, n, 0, ticker + 1);

@@ -161,7 +161,7 @@ int forget_hands(int cn) {
 
 // raise value v of cn by 1 and give exp for it, does error checking
 int raise_value_exp(int cn, int v) {
-    int cost;
+    int cost, limit;
 
     if (v < 0 || v >= V_MAX) return 0;
 
@@ -169,7 +169,9 @@ int raise_value_exp(int cn, int v) {
 
     if (!ch[cn].value[1][v]) return 0;
 
-    if (ch[cn].value[1][v] >= raise_limit(v, ch[cn].flags)) return 0;
+    if (!nolimit_on && v == V_PROFESSION) limit = (ch[cn].flags & CF_ARCH) ? RAISE_MAX : RAISE_MAX_EARLY; // 3.5
+    else limit = raise_limit(v, ch[cn].flags);
+    if (ch[cn].value[1][v] >= limit) return 0;
 
     cost = raise_cost(v, ch[cn].value[1][v]);
 

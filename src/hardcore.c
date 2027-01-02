@@ -40,10 +40,6 @@ int hardcore_exp(int val) {
     return val > 0 ? more(val, HARDCORE_EXP) : val;
 }
 
-int hardcore_chance(int num) {
-    return more(num, HARDCORE_LOOT);
-}
-
 int player_death_loss(int cn) {
     if (is_hardcore(cn)) return hardcore_loss(ch[cn].level, ch[cn].exp, ch[cn].exp_used);
 
@@ -57,8 +53,16 @@ int player_exp(int cn, int val) {
 }
 
 // In a party everybody rolls for himself, so this is nobody else's gain either.
-int player_chance(int cn, int num) {
-    return is_hardcore(cn) ? hardcore_chance(num) : num;
+// Both numbers grow, as 35% more than 1 in 300 is not 1 in 300 again.
+void player_odds(int cn, int *num, int *den) {
+    long long n = *num, d = *den;
+
+    if (!is_hardcore(cn)) return;
+    n *= 100 + HARDCORE_LOOT;
+    d *= 100;
+    while (n > INT_MAX || d > INT_MAX) n >>= 1, d >>= 1;
+    *num = (int)n;
+    *den = (int)d;
 }
 
 int hardcore_may_join(unsigned long long flags, int level, const struct hardcore_ppd *p) {

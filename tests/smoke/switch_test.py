@@ -68,6 +68,8 @@ if PART == "before":
     check("Complexity" in said, "off: a stone has a complexity (%r)" % said)
 elif PART == "on":
     check(limits[-1:] == [(120, 0)], "on: the client is told 120 and no end (%r)" % limits)
+    said = ask(lambda: g.say("/nolimit off"))
+    check("can't be switched off" in said, "on: a god can't switch it off where the config has it on (%r)" % said)
     check(g.values.get(V_ATTACK) == 100, "on: what was raised is there (%r)" % g.values.get(V_ATTACK))
     for slot, name, want in ((60, "the earth stone", "Strength: 100"), (61, "the ice stone", "Strength: 500"), (62, "the orb", "Strength: 1,"), (63, "the ring", "base: +20")):
         said = ask(lambda: g.look_inv(slot))

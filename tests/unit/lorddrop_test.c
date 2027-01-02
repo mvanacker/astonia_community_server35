@@ -15,6 +15,7 @@
 #include "drvlib.h"
 #include "econ.h"
 #include "essence.h"
+#include "hardcore.h"
 #include "item_id.h"
 #include "lootshare.h"
 #include "military.h"
@@ -188,6 +189,25 @@ static int orbs(void) {
     return sum;
 }
 
+// Hardcore's 35%, for chances as small as an elite's 1 in 300
+static void test_hardcore(void) {
+    int num, n, got[2], hard;
+
+    hardcore_on = 1;
+    for (num = 1; num <= 4; num++) {
+        for (hard = 0; hard < 2; hard++) {
+            memset(&luck, 0, sizeof(luck));
+            ch[HUNTED].flags = CF_USED | CF_PLAYER | (hard ? CF_HARDCORE : 0);
+            for (n = got[hard] = 0; n < 300000; n++) got[hard] += rare_roll(HUNTED, RARE_ANYSLOT, num, 300);
+        }
+        expect("everybody's rare things", abs(got[0] - 1000 * num) <= 2, 1);
+        expect("35% more for hardcore", abs(got[1] - 1350 * num) <= 2, 1);
+    }
+    for (n = got[1] = 0; n < 1000000; n++) got[1] += rare_dice(HUNTED, 1, 100);
+    expect("with plain dice", abs(got[1] - 13500) < 700, 1);
+    hardcore_on = 0;
+}
+
 // Lords of level 20 after 400 demons, for a player of level 20: on average one
 // orb in so many, never twice as long without one, the first one neither
 // early nor late.
@@ -262,6 +282,7 @@ int main(void) {
     areaID = 4;
 
     test_orbs();
+    test_hardcore();
 
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
