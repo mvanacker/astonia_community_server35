@@ -226,22 +226,33 @@ def parse_craft(p: bytes) -> dict:
         recipes, at = {}, 2
         for _ in range(p[1]):
             nr, craft = p[at], p[at + 1]
-            name, end = text(at + 11)
-            recipes[nr] = (name, craft, p[at + 2:at + 11])
+            name, end = text(at + 13)
+            recipes[nr] = (name, craft, p[at + 4:at + 13], int.from_bytes(p[at + 2:at + 4], "little"))
             at = end
         if at != len(p):
             raise ValueError("EXT_SV_CRAFT recipes: %d bytes, %d parsed" % (len(p), at))
         return {"kind": "recipes", "recipes": recipes}
     if p[0] == 2:
         skies = [struct.unpack_from("<HB6B", p, 4 + 9 * n) for n in range(p[3])]
-        if len(p) != 4 + 9 * p[3]:
+        at, item = 4 + 9 * p[3], None
+        if at < len(p):  # the piece of gear it would be
+            sprite, level, classes, cnt = struct.unpack_from("<IBBB", p, at)
+            at += 7
+            item = {"sprite": sprite, "level": level, "class": classes, "mods": dict(struct.unpack_from("<bh", p, at + 3 * n) for n in range(cnt))}
+            at += 3 * cnt
+        if at != len(p):
             raise ValueError("EXT_SV_CRAFT preview of %d bytes" % len(p))
-        return {"kind": "preview", "recipe": p[1], "tier": p[2], "skies": skies}
+        return {"kind": "preview", "recipe": p[1], "tier": p[2], "skies": skies, "item": item}
     if p[0] == 3:
         return {"kind": "reply", "text": text(1)[0]}
     if p[0] == 4:
         cn, craft = struct.unpack("<HB", p[1:])
         return {"kind": "sign", "cn": cn, "craft": craft}
+    if p[0] == 5:
+        silver, hides, parts, essences, held, masters, room = struct.unpack_from("<IIIHBBB", p, 1)
+        if len(p) != 45:
+            raise ValueError("EXT_SV_CRAFT backpack of %d bytes" % len(p))
+        return {"kind": "pack", "silver": silver, "hides": hides, "parts": parts, "essences": essences, "held": held, "masters": masters, "room": room, "flasks": list(p[18:21]), "have": [0, *p[21:]]}
     raise ValueError("EXT_SV_CRAFT of kind %d" % p[0])
 
 

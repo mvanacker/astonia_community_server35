@@ -1033,9 +1033,16 @@ def crafts():
     create("silver1000")
     if SWORD not in state()["knows"]:
         craft("sword 1", "dost not know")
+    flowers = recipes[FLASH][2]
+    check(FLASH in state()["knows"] or not any(flowers), "the flowers of a potion he doesn't know are not told (%r)" % flowers)
+    g.send_ext(ac.EXT_CL_CRAFT, b"\0\3")  # the window is open
+    check(g.wait_for(lambda: messages("pack"), 5) and messages("pack")[-1]["silver"] >= 1000, "the window hears what lies in the backpack (%r)" % messages("pack")[-1:])
+    g.send_ext(ac.EXT_CL_CRAFT, b"\1show #%d 3" % SWORD)
+    check(g.wait_for(lambda: messages("preview"), 5) and (messages("preview")[-1]["item"] or {"mods": {}})["mods"].get(8), "and what a sword would be (%r)" % messages("preview")[-1:])
     slot = create("sword1q3")
     g.swap(slot)  # study works on what the hand holds
     g.wait_for(lambda: g.citem is not None, 5)
+    check(g.wait_for(lambda: messages("pack")[-1]["held"] == SWORD, 5), "it knows that the hand holds something to study")
     craft("study", "")
     check(g.wait_for(lambda: SWORD in state()["knows"], 5), "he learns the sword by studying one")
     if g.citem:
@@ -1043,7 +1050,9 @@ def crafts():
         g.pump(0.5)
 
     before = set(g.items)
-    craft("sword 1 x2", "")
+    silver = messages("pack")[-1]["silver"]
+    craft("#%d 1 x2" % SWORD, "")
+    check(g.wait_for(lambda: messages("pack")[-1]["silver"] == silver - 400, 5), "and that 400 silver are gone (%r)" % messages("pack")[-1])
     check(g.wait_for(lambda: len(set(g.items) - before) == 2, 5), "1000 silver make two swords of tier 1 (%r)" % sorted(set(g.items) - before))
     for s in sorted(set(g.items) - before)[:1]:
         n = len(g.text)
@@ -1053,6 +1062,7 @@ def crafts():
     book = create("craft_book")
     g.use_inv(book)
     check(g.wait_for(lambda: FLASH in state()["knows"] and book not in g.items, 5), "a book teaches %s and is gone" % recipes[FLASH][0])
+    check(g.wait_for(lambda: any(messages("recipes")[-1]["recipes"][FLASH][2]), 5), "now its flowers are told")
 
     me = g.find_character("Godtest")
     if me and me["level"] < 20:

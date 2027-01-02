@@ -16,7 +16,10 @@
 #include "player.h"
 #undef NEED_PLAYER_STRUCT
 #include "create.h"
+#include "essence.h"
 #include "ext.h"
+#include "item_id.h"
+#include "log.h"
 #include "potionrule.h"
 #include "craftrule.h"
 #include "craft.h"
@@ -25,9 +28,12 @@ enum { SV_STATE,
        SV_RECIPES,
        SV_PREVIEW,
        SV_REPLY,
-       SV_SIGN };
+       SV_SIGN,
+       SV_PACK };
 enum { CL_SUBSCRIBE,
        CL_COMMAND };
+
+#define WANTS_PACK 2
 
 struct wire {
     int len;
@@ -51,12 +57,51 @@ static int listens(int cn) {
     return (ch[cn].flags & CF_PLAYER) && nr > 0 && nr < MAXPLAYER && player[nr] && player[nr]->cn == cn && player[nr]->craft_wants;
 }
 
+// Every recipe there is. Which flowers a potion takes is only told of the
+// ones his account knows, so it comes again when he has learnt one.
+static void send_recipes(int cn, const struct craft_record *r) {
+    struct wire w = {0};
+    int n, k, cnt = 0, nr = ch[cn].player;
+
+    put(&w, SV_RECIPES, 1);
+    put(&w, 0, 1); // their number, below
+    for (n = 0; n < CRAFT_RECIPES; n++) {
+        if (!craft_recipe_ok(n)) continue;
+        cnt++;
+        put(&w, n, 1);
+        put(&w, craft_recipe_craft(n), 1);
+        put(&w, craft_recipe_price(n), 2);
+        if (n >= CRAFT_GEAR) {
+            const struct craft_gear *g = craft_gear + n - CRAFT_GEAR;
+
+            put(&w, g->tiers, 1);
+            put(&w, g->silver, 2);
+            put(&w, g->hide, 2);
+            put(&w, g->part, 2);
+            put(&w, g->part_tier, 2);
+        } else {
+            for (k = 0; k < POTION_FLOWERS; k++) put(&w, craft_knows(r, n) ? potion_recipe[n].flower[k] : 0, 1);
+            put(&w, 0, 2);
+        }
+        put_text(&w, craft_recipe_name(n));
+    }
+    w.buf[1] = cnt;
+    memcpy(player[nr]->craft_told, r->recipe, sizeof(r->recipe));
+    player[nr]->craft_told[CRAFT_RECIPES / 32] = 1;
+    ext_send(nr, EXT_SV_CRAFT, w.buf, w.len);
+}
+
 void craft_send(int cn) {
     struct craft_record none = {0}, *r = craft_of(cn);
     struct wire w = {0};
     int n;
 
     if (!listens(cn)) return;
+    n = ch[cn].player;
+    if (!player[n]->craft_told[CRAFT_RECIPES / 32] || memcmp(player[n]->craft_told, r ? r->recipe : none.recipe, sizeof(none.recipe))) {
+        send_recipes(cn, r ? r : &none);
+        if (!listens(cn)) return;
+    }
     put(&w, SV_STATE, 1);
     put(&w, (crafts_on ? 1 : 0) | (r ? 2 : 0) | (CRAFT_ORBS ? 4 : 0), 1);
     if (!r) r = &none;
@@ -68,37 +113,7 @@ void craft_send(int cn) {
     ext_send(ch[cn].player, EXT_SV_CRAFT, w.buf, w.len);
 }
 
-// every recipe there is, once
-static void send_recipes(int cn) {
-    struct wire w = {0};
-    int n, k, cnt = 0;
-
-    put(&w, SV_RECIPES, 1);
-    put(&w, potion_recipes + craft_gears, 1);
-    for (n = 0; n < CRAFT_RECIPES; n++) {
-        if (!craft_recipe_ok(n)) continue;
-        cnt++;
-        put(&w, n, 1);
-        put(&w, craft_recipe_craft(n), 1);
-        if (n >= CRAFT_GEAR) {
-            const struct craft_gear *g = craft_gear + n - CRAFT_GEAR;
-
-            put(&w, g->tiers, 1);
-            put(&w, g->silver, 2);
-            put(&w, g->hide, 2);
-            put(&w, g->part, 2);
-            put(&w, g->part_tier, 2);
-        } else {
-            for (k = 0; k < POTION_FLOWERS; k++) put(&w, potion_recipe[n].flower[k], 1);
-            put(&w, 0, 2);
-        }
-        put_text(&w, craft_recipe_name(n));
-    }
-    w.buf[1] = cnt;
-    ext_send(ch[cn].player, EXT_SV_CRAFT, w.buf, w.len);
-}
-
-int craft_send_preview(int cn, int recipe, int tier, const struct potion *p, int skies) {
+int craft_send_preview(int cn, int recipe, int tier, const struct potion *p, int skies, const struct item *in) {
     struct wire w = {0};
     int n, k;
 
@@ -113,6 +128,18 @@ int craft_send_preview(int cn, int recipe, int tier, const struct potion *p, int
         for (k = 0; k < 3; k++) {
             put(&w, p[n].stat[k] < 0 || p[n].duration < 1 ? 255 : p[n].stat[k], 1);
             put(&w, p[n].val[k], 1);
+        }
+    }
+    if (in) {
+        put(&w, in->sprite, 4);
+        put(&w, in->min_level, 1);
+        put(&w, in->needs_class, 1);
+        for (n = k = 0; n < MAXMOD; n++) k += in->mod_value[n] != 0;
+        put(&w, k, 1);
+        for (n = 0; n < MAXMOD; n++) {
+            if (!in->mod_value[n]) continue;
+            put(&w, in->mod_index[n], 1);
+            put(&w, in->mod_value[n], 2);
         }
     }
     return ext_send(ch[cn].player, EXT_SV_CRAFT, w.buf, w.len);
@@ -155,6 +182,41 @@ void craft_send_signs(int nr) {
     }
 }
 
+// What the open window shows of the backpack, so that nobody has to look at
+// every stack. When something of it has changed.
+void craft_send_pack(int nr) {
+    struct wire w = {0};
+    int cn, in, n, type, have[POTION_TYPES] = {0}, flasks[3] = {0}, room = 0, masters = 0, held = 255;
+
+    if (!player[nr] || !(player[nr]->craft_wants & WANTS_PACK) || !(cn = player[nr]->cn)) return;
+
+    for (n = 30; n < INVENTORYSIZE; n++) {
+        if (!(in = ch[cn].item[n])) room++;
+        else if (it[in].ID == IID_ALCHEMY_INGREDIENT && (type = it[in].drdata[0]) > 0 && type < POTION_TYPES) have[type]++;
+        else if (craft_empty_flask(in)) flasks[it[in].drdata[0] - 1]++;
+    }
+    for (n = 1; n < CRAFTS; n++)
+        if (craft_master(cn, n)) masters |= 1 << n;
+    if ((in = ch[cn].citem) && (n = craft_gear_like(it + in)) != -1) held = CRAFT_GEAR + n;
+
+    put(&w, SV_PACK, 1);
+    for (n = 0; n < MATS; n++) put(&w, craft_has(cn, n), 4);
+    put(&w, min(essence_count(cn), 65535), 2);
+    put(&w, held, 1);
+    put(&w, masters, 1);
+    put(&w, room, 1);
+    for (n = 0; n < 3; n++) put(&w, flasks[n], 1);
+    for (n = 1; n < POTION_TYPES; n++) put(&w, have[n], 1);
+
+    if (w.len != CRAFT_PACK) {
+        elog("craft_send_pack: %d bytes", w.len);
+        return;
+    }
+    if (!memcmp(player[nr]->craft_pack, w.buf, w.len)) return;
+    memcpy(player[nr]->craft_pack, w.buf, w.len);
+    ext_send(nr, EXT_SV_CRAFT, w.buf, w.len);
+}
+
 void craft_receive(int nr, const unsigned char *data, int len) {
     char text[100];
     int cn, n;
@@ -166,10 +228,14 @@ void craft_receive(int nr, const unsigned char *data, int len) {
     switch (data[0]) {
     case CL_SUBSCRIBE:
         if (len < 2) return;
-        player[nr]->craft_wants = data[1] != 0;
-        bzero(player[nr]->craft_sign, sizeof(player[nr]->craft_sign));
-        send_recipes(cn);
-        if (player[nr]) craft_send(cn);
+        if (!player[nr]->craft_wants || !data[1]) {
+            bzero(player[nr]->craft_sign, sizeof(player[nr]->craft_sign));
+            bzero(player[nr]->craft_told, sizeof(player[nr]->craft_told));
+        }
+        bzero(player[nr]->craft_pack, sizeof(player[nr]->craft_pack));
+        player[nr]->craft_wants = data[1];
+        craft_send(cn);
+        if (player[nr]) craft_send_pack(nr);
         break;
     case CL_COMMAND: // the text after "/craft "
         for (n = 0; n < len - 1 && n < (int)sizeof(text) - 1; n++) text[n] = data[n + 1] < 32 || data[n + 1] > 126 ? ' ' : data[n + 1];

@@ -12,6 +12,7 @@
 #include <stddef.h>
 
 struct craft_record;
+struct item;
 struct depot_ppd;
 struct potion;
 struct potion_sky;
@@ -38,14 +39,16 @@ int craft_teacher(int cn, int prof, const char *line, char *reply, size_t size);
 // for craftnet.c and the tests
 void craft_sky(int cn, struct potion_sky *sky);
 int craft_has(int cn, int material);
+int craft_empty_flask(int in);
 int craft_make(int cn, int gear, int tier, int count); // returns how many, tells him why not more
 int craft_brew(int cn, int recipe, const unsigned char *extra, int count); // extra: mushrooms, berry, stones
 
 // craftnet.c
 void craft_send(int cn); // EXT_SV_CRAFT: all he knows
 void craft_send_reply(int cn, const char *text);
-int craft_send_preview(int cn, int recipe, int tier, const struct potion *p, int skies);
+int craft_send_preview(int cn, int recipe, int tier, const struct potion *p, int skies, const struct item *in); // in: the piece of gear it would be
 void craft_send_signs(int nr);
+void craft_send_pack(int nr);
 void craft_receive(int nr, const unsigned char *data, int len);
 
 #endif

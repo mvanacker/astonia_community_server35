@@ -6,6 +6,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -86,6 +87,11 @@ int craft_recipe_find(const char *const word[], int words, int *used) {
     char said[100], name[100];
     int n, r;
 
+    if (words > 0 && word[0][0] == '#') { // by number, as the window does
+        r = atoi(word[0] + 1);
+        if (used) *used = 1;
+        return craft_recipe_ok(r) ? r : -1;
+    }
     for (; words > 0; words--) {
         said[0] = 0;
         for (n = 0; n < words; n++) letters(said, sizeof(said), word[n]);

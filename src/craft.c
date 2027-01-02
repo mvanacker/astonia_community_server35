@@ -328,19 +328,30 @@ int craft_make(int cn, int gear, int tier, int count) {
     return n;
 }
 
-static int highest_tier(int gear, int cn) {
-    struct item tmp;
+// what would come out, only to look at
+static int sample(int gear, int tier, struct item *out) {
     char name[40];
-    int tier, in, level;
+    int in;
 
-    for (tier = craft_gear[gear].tiers; tier > 1; tier--) { // the best he can wear by level
-        snprintf(name, sizeof(name), craft_gear[gear].item, tier);
-        if (!(in = create_item(name))) continue;
-        set_item_requirements(in);
-        tmp = it[in];
-        destroy_item(in);
-        level = tmp.min_level;
-        if (level <= ch[cn].level) break;
+    snprintf(name, sizeof(name), craft_gear[gear].item, tier);
+    if (!(in = create_item(name))) return 0;
+    set_item_requirements(in);
+    *out = it[in];
+    destroy_item(in);
+    return 1;
+}
+
+// The best weapon his skill allows. Armor asks for nothing but is heavier with
+// every tier: there, the one usual at his level.
+static int usual_tier(int gear, int cn) {
+    struct item tmp;
+    int tier, n;
+
+    for (tier = min(craft_gear[gear].tiers, ch[cn].level / 10 + 1); tier > 1; tier--) {
+        if (!sample(gear, tier, &tmp)) continue;
+        for (n = 0; n < MAXMOD; n++)
+            if (tmp.mod_index[n] < 0 && ch[cn].value[1][-tmp.mod_index[n]] < tmp.mod_value[n]) break;
+        if (n == MAXMOD) break;
     }
     return tier;
 }
@@ -392,7 +403,7 @@ static int is_ingredient(int in, int type) {
     return in && it[in].ID == IID_ALCHEMY_INGREDIENT && it[in].drdata[0] == type;
 }
 
-static int is_empty_flask(int in) {
+int craft_empty_flask(int in) {
     return in && it[in].driver == IDR_FLASK && !it[in].drdata[1] && !it[in].drdata[2] && it[in].drdata[0] >= 1 && it[in].drdata[0] <= 3;
 }
 
@@ -446,7 +457,7 @@ int craft_brew(int cn, int recipe, const unsigned char *extra, int count) {
         if (missing(cn, n, text, sizeof(text))) break;
         for (k = 30, flask = 0; k < INVENTORYSIZE; k++) {
             in = ch[cn].item[k];
-            if (!is_empty_flask(in) || it[in].drdata[0] * 3 < total) continue;
+            if (!craft_empty_flask(in) || it[in].drdata[0] * 3 < total) continue;
             if (!flask || it[in].drdata[0] < it[flask].drdata[0]) flask = in;
         }
         if (!flask) {
@@ -592,6 +603,7 @@ static void show(int cn, int recipe, int tier, const unsigned char *extra) {
     unsigned char n[POTION_TYPES];
     struct potion_sky sky;
     struct potion p[4];
+    struct item made;
     char text[200], out[500];
     int need[MATS], k, total;
     size_t len;
@@ -599,7 +611,7 @@ static void show(int cn, int recipe, int tier, const unsigned char *extra) {
     if (recipe >= CRAFT_GEAR) {
         craft_price(recipe - CRAFT_GEAR, tier, need);
         need_text(need, 1, text, sizeof(text));
-        if (!craft_send_preview(cn, recipe, tier, NULL, 0)) {
+        if (!craft_send_preview(cn, recipe, tier, NULL, 0, sample(recipe - CRAFT_GEAR, tier, &made) ? &made : NULL)) {
             if (craft_gear[recipe - CRAFT_GEAR].tiers > 1) log_char(cn, LOG_SYSTEM, 0, "%s, tier %d: %s.%s", craft_recipe_name(recipe), tier, text, craft_knows(r, recipe) ? "" : " Thou dost not know it yet.");
             else log_char(cn, LOG_SYSTEM, 0, "%s: %s.%s", craft_recipe_name(recipe), text, craft_knows(r, recipe) ? "" : " Thou dost not know it yet.");
         }
@@ -619,7 +631,7 @@ static void show(int cn, int recipe, int tier, const unsigned char *extra) {
         }
         potion_mix(n, &sky, p + k);
     }
-    if (craft_send_preview(cn, recipe, 0, p, 4)) return;
+    if (craft_send_preview(cn, recipe, 0, p, 4, NULL)) return;
 
     len = snprintf(out, sizeof(out), "%s%s:", craft_recipe_name(recipe), craft_knows(r, recipe) ? "" : " (thou dost not know it yet)");
     if (craft_knows(r, recipe))
@@ -726,7 +738,7 @@ static void run(int cn, const char *args) {
         return;
     }
     if (recipe >= CRAFT_GEAR) {
-        if (!tier) tier = highest_tier(recipe - CRAFT_GEAR, cn);
+        if (!tier) tier = usual_tier(recipe - CRAFT_GEAR, cn);
         if (tier > craft_gear[recipe - CRAFT_GEAR].tiers) {
             tell(cn, "There %s only %d tier%s of this.", craft_gear[recipe - CRAFT_GEAR].tiers == 1 ? "is" : "are", craft_gear[recipe - CRAFT_GEAR].tiers, craft_gear[recipe - CRAFT_GEAR].tiers == 1 ? "" : "s");
             return;
@@ -796,6 +808,7 @@ void craft_tick(int nr) {
         craft_send(cn);
     }
     if (player[nr]) craft_send_signs(nr);
+    craft_send_pack(nr);
 }
 
 // ---- materials and books in the world ----

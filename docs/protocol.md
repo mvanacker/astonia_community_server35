@@ -164,18 +164,17 @@ The crafting window and the signs over masters' heads (`docs/crafts.md`, `src/cr
 
 | `EXT_CL_CRAFT` kind | Payload after the kind |
 |---|---|
-| 0 subscribe | u8: 1 on, 0 off. Again after every area change |
-| 1 command | the text that would follow `/craft `, up to 99 bytes: `sword 3 x2`, `show fire edyak azmey`, `study`, `mastery smith`. Empty: an overview. Send that when the window opens and flag 2 of the state is missing, it fetches the account's knowledge |
+| 0 subscribe | u8: 1 on, 3 with the window open (then kind 5 comes too), 0 off. Again after every login and area change |
+| 1 command | the text that would follow `/craft `, up to 99 bytes: `sword 3 x2`, `show fire edyak azmey`, `#68 3 x2` (by the recipe's number), `study`, `mastery smith`. Empty: an overview. Send that when the window opens and flag 2 of the state is missing, it fetches the account's knowledge |
 
 | `EXT_SV_CRAFT` kind | Payload after the kind |
 |---|---|
 | 0 state | flags u8 (1: crafts are on, 2: the account's knowledge is here, 4: orbs can be combined), mastery u8 (0 none, 1 alchemist, 2 smith, 3 enhancer), changes of it left u8, mining level u8, walls dug u32, known recipes 3 x u32 (bit n of the 96 is recipe n). When something changes |
-| 1 recipes | count u8, then each: number u8, craft u8, 9 bytes, name. From 64 on it is gear: tiers u8, silver per tier u16, hides u16, demon parts u16, more parts per tier u16. Below it is a potion: flowers of the 7 kinds u8 each, 2 unused. Once, after subscribing |
-| 2 preview | recipe u8, tier u8, number of skies u8 (0 for gear, 4 for potions: now, full moon, equinox, solstice), then for each: power u16, minutes u8, three times skill u8 (255: none) and + u8. Answers `show` |
+| 1 recipes | count u8, then each: number u8, craft u8, gold for a lesson u16, 9 bytes, name. From 64 on it is gear: tiers u8, silver per tier u16, hides u16, demon parts u16, more parts per tier u16. Below it is a potion: flowers of the 7 kinds u8 each (all 0 as long as the account doesn't know it), 2 unused. After subscribing, and before the state whenever one was learnt |
+| 2 preview | recipe u8, tier u8, number of skies u8 (0 for gear, 4 for potions: now, full moon, equinox, solstice), then for each: power u16, minutes u8, three times skill u8 (255: none) and + u8. For gear, the piece it would be: picture u32, lowest level u8, class bits u8 (1 warrior, 2 mage, 4 Seyan'Du, 8 arch), count u8, then for each: value i8 (the numbers of `V_...`; below 0 the value -n is needed), amount i16. Answers `show`, which without a tier takes the one usual for the character |
 | 3 reply | text: what came of a command. It comes as normal text too |
 | 4 sign | character u16 as in the map, craft u8 (0: none). When a character comes into view or changes |
-
-What lies in the backpack the client sees itself: silver, hides and demon parts have their number in the description.
+| 5 backpack | silver u32, hides u32, demon parts u32, Demon Essences u16, recipe of the piece in the hand u8 (what `study` would teach, 255: none), masters near him or himself u8 (bit 1 alchemist, 2 smith, 3 enhancer), free slots u8, empty flasks for 3, 6 and 9 ingredients u8 each, ingredients of the kinds 1 to 24 u8 each (7 flowers, 9 mushrooms, 4 berries, 4 stones, names in `potion_ingredient`). While the window is open, when something changes |
 
 ### Options (`EXT_SV_OPTIONS` 20, `EXT_CL_OPTIONS` 15)
 

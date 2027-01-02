@@ -148,6 +148,7 @@ static void test_recipes(void) {
         for (m = 0; n < CRAFT_GEAR && m < n; m++) check(memcmp(potion_recipe[n].flower, potion_recipe[m].flower, POTION_FLOWERS), "%s and %s are the same flowers", craft_recipe_name(n), craft_recipe_name(m));
     }
     check(r.version == CRAFT_VERSION && !r.mastery && !r.dug, "nothing else of the record changes");
+    check(find("#68 3", &used) == 68 && used == 1 && find("#63", NULL) == -1, "or by its number");
     check(find("fire", &used) != -1 && used == 1 && !strcmp(craft_recipe_name(find("fire edyak azmey", &used)), "Fire"), "one skill without 'potion'");
     check(!strcmp(craft_recipe_name(find("fire immunity", &used)), "Fire and Immunity") && used == 2, "without 'and'");
     check(find("dagger", &used) >= CRAFT_GEAR && find("potion dagger", &used) < CRAFT_GEAR, "a dagger is a weapon");
