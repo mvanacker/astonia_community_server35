@@ -44,4 +44,17 @@ int pulse_power(int skill, int strength, int immunity);
 // Does it kill somebody with has of total left? weak: PULSE_WEAK or less
 int pulse_kills(int power, int has, int total, int weak);
 
+// ---- what the caster is told (pulse_hook.c) ----
+
+#define PULSE_SEND 4 // ticks between two looks whether the list has changed
+#define PULSE_TELL (TICKS * 5) // at least so long between two lines about a Pulse that found nobody
+#define PULSE_LIST_LEN (1 + 64 * 2) // bytes of EXT_SV_PULSE, docs/protocol.md
+#define PULSE_WORKS 1 // its first byte: Pulse works where he is
+#define PULSE_NOW 2 // and would slay somebody now
+
+int pulse_list(int cn, int range, unsigned char buf[PULSE_LIST_LEN]); // whom cn's Pulse would slay if it reached so far, returns the length
+int pulse_now(int cn); // would it slay anybody now? /autopulse casts then, and the client lights the button
+void pulse_tick(int nr);
+void pulse_nobody(int cn); // his Pulse slew nobody
+
 #endif

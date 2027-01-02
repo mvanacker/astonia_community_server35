@@ -17,6 +17,12 @@ $CC $FLAGS -c -o "$dir/combat_py_test.o" tests/unit/combat_py_test.c
 for f in balance combat nolimit create do effect escape hitchance see skill terrain tool death impact luck timer regen regen_hook weaponrule earrings pulse pentfire lordbody hardcore; do
     $CC $FLAGS -c -o "$dir/$f.o" "src/$f.c"
 done
+{ # Auto-Pulse, from a file that has the test's own names in it
+    printf '#include "%s"\n' stdlib.h server.h tool.h act.h balance.h drvlib.h lordbody.h pulse.h
+    grep '^#define HIGH_PRIO' src/drvlib.c
+    sed -n '/^static int pulse_gain(/,/^}/p; /^static int check_pulse_field(/,/^}/p; /^int fight_driver_pulse_value(/,/^}/p' src/drvlib.c
+} > "$dir/pulse_driver.c"
+$CC $FLAGS -c -o "$dir/pulse_driver.o" "$dir/pulse_driver.c"
 # Whatever the tests don't reach stays unresolved on purpose; calling it crashes.
 $CC -m32 -no-pie -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all \
     -Wl,--wrap=create_item,--wrap=free_item,--wrap=destroy_item,--wrap=update_char,--wrap=hurt,--wrap=los_can_see \

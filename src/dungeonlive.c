@@ -36,6 +36,7 @@
 #include "skill.h"
 #include "talk.h"
 #include "terrain.h"
+#include "timer.h"
 #include "tool.h"
 #include "econ.h"
 #include "gearcap.h"
@@ -61,7 +62,9 @@ extern int used_chars, maxchars; // create.c, server.c
 #define WIZARD_X 41 // where 3.5's shrine of continuity led at level 99: the hall with the Wizard of Yendor
 #define WIZARD_Y 250
 #define SEE_TILES 14 // explored from so far, if nothing is in the way
+#define MAKE_TRIES 4 // layouts tried in a tick, for all who wait together: one takes up to a millisecond or two
 #define WAKE_TILES 14 // monsters are made when somebody is so near and can see one of their group
+#define WAKE_WIDE 11 // in caves and halls, where one sees more of them, or too many are awake at once
 #define WAKE_CLOSE 6 // or so near, behind a wall or not
 #define SLEEP_TILES 16 // and put away when nobody has been nearer for SLEEP_TIME, if they are unhurt
 #define SLEEP_TIME (TICKS * 20)
@@ -92,6 +95,11 @@ struct member {
 
 struct dungeon {
     unsigned int number; // 0: free
+    struct { // not there yet, its layout is being looked for
+        int on, cn, co, serial; // the Apprentice, and who asked him
+        int type, extra, tries;
+        unsigned int seed;
+    } making;
     int slot, depth, level; // level: of who opened it
     struct dun_layout l;
     int state; // 0 open, 1 the boss is dead, 2 closing
@@ -115,11 +123,13 @@ struct dungeon {
     const struct dun_old *old;
     struct dun_clock clock;
     int rare_since, closes, warned;
+    int untold; // the opener was away when it was ready, he hears of it when he is back
 };
 
 static struct dungeon dungeon[DUN_SLOTS];
 static unsigned int numbers; // the last one given
 static int ready;
+static int making; // make_more() is on its way
 
 static int edge_x(int slot) { return DUN_EDGE + slot % DUN_COLS * DUN_SIZE; }
 static int edge_y(int slot) { return DUN_EDGE + slot / DUN_COLS * DUN_SIZE; }
@@ -155,6 +165,26 @@ int dungeon_players(const struct dungeon_mob_data *dat) {
     struct dungeon *d = dungeon_of(dat);
 
     return d ? d->members : 1;
+}
+
+int dungeon_far_corner(const struct dungeon_mob_data *dat, int px, int py, int *cx, int *cy) {
+    const struct dungeon *d = dungeon_of(dat);
+    int x, y, n, v, best = 0, room, walls;
+
+    if (!d) return 0;
+    for (room = 0; !d->l.room[room].boss; room++);
+    for (y = d->l.room[room].y1; y <= d->l.room[room].y2; y++) {
+        for (x = d->l.room[room].x1; x <= d->l.room[room].x2; x++) {
+            if (d->l.tile[y][x] != DUN_FLOOR || dun_room_at(&d->l, x, y) != room || (map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].flags & MF_TMOVEBLOCK)) continue;
+            for (n = walls = 0; n < 9; n++) walls += d->l.tile[y + n / 3 - 1][x + n % 3 - 1] == DUN_WALL;
+            v = max(abs(edge_x(d->slot) + x - px), abs(edge_y(d->slot) + y - py)) * 4 + min(walls, 5);
+            if (v <= best) continue;
+            best = v;
+            *cx = edge_x(d->slot) + x;
+            *cy = edge_y(d->slot) + y;
+        }
+    }
+    return best;
 }
 
 int dungeon_type(const struct dungeon_mob_data *dat) {
@@ -296,7 +326,7 @@ static void wall_tile(int x, int y, int sprite, int sprites) {
     int m = x + y * MAXMAP;
 
     map[m].flags = MF_INDOORS | MF_SIGHTBLOCK | MF_SOUNDBLOCK | MF_SHOUTBLOCK | MF_MOVEBLOCK;
-    map[m].fsprite = sprite + ((x & 3) + (y & 3)) % sprites;
+    map[m].fsprite = sprite + (sprites == 9 ? x % 3 + y % 3 * 3 : ((x & 3) + (y & 3)) % sprites);
     map[m].gsprite = 0;
     map[m].terrain = TERRAIN_NONE;
     map[m].light = map[m].dlight = 0;
@@ -373,11 +403,26 @@ static void build(struct dungeon *d) {
     for (n = 0; n < d->l.decos; n++) {
         x = x0 + d->l.deco[n].x;
         y = y0 + d->l.deco[n].y;
-        if (d->l.deco[n].what != DUND_CANDLE) {
-            map[x + y * MAXMAP].fsprite = d->l.deco[n].what == DUND_SKULL1 ? 15279 : 15280;
+        if (d->l.deco[n].what == DUND_LITTER) {
+            map[x + y * MAXMAP].fsprite = t->litter[d->l.deco[n].nr];
             continue;
         }
-        if ((in = create_item("mr_candle1")) && !set_item_map(in, x, y)) destroy_item(in);
+        if (d->l.deco[n].what == DUND_BLOCK) { // one sees over it
+            floor_tile(x, y, t->floor);
+            map[x + y * MAXMAP].fsprite = t->block[d->l.deco[n].nr];
+            map[x + y * MAXMAP].flags |= MF_MOVEBLOCK;
+            continue;
+        }
+        if (d->l.deco[n].what == DUND_TENT) { // the tiles are walls already
+            for (what = 0; what < 9; what++) {
+                floor_tile(x + what % 3 - 1, y + what / 3 - 1, t->floor);
+                map[x + what % 3 - 1 + (y + what / 3 - 1) * MAXMAP].fsprite = t->tent;
+                map[x + what % 3 - 1 + (y + what / 3 - 1) * MAXMAP].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK;
+            }
+            continue;
+        }
+        if (d->l.deco[n].what == DUND_FIRE) floor_tile(x, y, t->floor);
+        if ((in = create_item((char *)(d->l.deco[n].what == DUND_FIRE ? t->fire : t->light))) && !set_item_map(in, x, y)) destroy_item(in);
     }
     reset_los(x0 + DUN_SIZE / 2, y0 + DUN_SIZE / 2);
 }
@@ -395,10 +440,10 @@ static void note(int cn, struct dungeon *d, int pack, int nr) {
     dat->nr = nr;
 }
 
-static int wakes(int cn, int x, int y) { // a monster at this place of the map
+static int wakes(const struct dungeon *d, int cn, int x, int y) { // a monster at this place of the map
     int dist = max(abs(ch[cn].x - x), abs(ch[cn].y - y));
 
-    return dist <= WAKE_CLOSE || (dist <= WAKE_TILES && los_can_see(cn, ch[cn].x, ch[cn].y, x, y, DISTMAX));
+    return dist <= WAKE_CLOSE || (dist <= (dun_type[d->l.type].layout == DUNL_ROOMS ? WAKE_TILES : WAKE_WIDE) && los_can_see(cn, ch[cn].x, ch[cn].y, x, y, DISTMAX));
 }
 
 // Those of a group who live and aren't on the map. 0: one of them has no place at the moment.
@@ -409,6 +454,7 @@ static int make_pack(struct dungeon *d, int n) {
     for (k = 0; k < p->cnt; k++) {
         if ((d->dead[n] >> k & 1) || lives(d->cn[n][k], d->serial[n][k])) continue;
         d->cn[n][k] = 0;
+        if (used_chars > maxchars - CHARS_LEFT) return 1; // later: mend_packs() tries every second, and they don't count as lost
         if (!(cn = dungeon_mob_create(d->l.type, p->m[k].kind, d->depth, d->members, edge_x(d->slot) + p->m[k].x, edge_y(d->slot) + p->m[k].y))) {
             all = 0;
             continue;
@@ -427,13 +473,13 @@ static void wake(struct dungeon *d, int who) { // he has moved
         struct dun_pack *p = d->l.pack + n;
         int near = 0;
 
-        for (k = 0; k < p->cnt && !near; k++) near = d->near[n] ? max(abs(p->m[k].x - x), abs(p->m[k].y - y)) <= SLEEP_TILES : wakes(who, x0 + p->m[k].x, y0 + p->m[k].y);
+        for (k = 0; k < p->cnt && !near; k++) near = d->near[n] ? max(abs(p->m[k].x - x), abs(p->m[k].y - y)) <= SLEEP_TILES : wakes(d, who, x0 + p->m[k].x, y0 + p->m[k].y);
         if (!near) continue;
         if (!d->near[n]) make_pack(d, n); // who is missing: mend_packs()
         d->near[n] = ticker;
     }
     // behind his door there is nobody until it opens: nothing to hit, to lure or to cast at
-    if (d->open && !d->state && !lives(d->boss, d->boss_serial) && wakes(who, x0 + d->l.mark[1].x, y0 + d->l.mark[1].y)) {
+    if (d->open && !d->state && !lives(d->boss, d->boss_serial) && wakes(d, who, x0 + d->l.mark[1].x, y0 + d->l.mark[1].y)) {
         if ((cn = dungeon_mob_create(d->l.type, DUNK_BOSS, d->depth, d->members, x0 + d->l.mark[1].x, y0 + d->l.mark[1].y))) {
             note(cn, d, 0, 0);
             d->boss = cn;
@@ -444,10 +490,16 @@ static void wake(struct dungeon *d, int who) { // he has moved
 
 // Nobody near for a while: those who are unhurt and at home go back into the layout.
 static void sleep_again(struct dungeon *d) {
-    int n, k, cn;
+    int n, k, cn, who;
 
     for (n = 0; n < d->l.packs; n++) {
         if (!d->near[n] || ticker - d->near[n] < SLEEP_TIME) continue;
+        for (k = 0; k < d->members; k++) { // wake() sees only who moves, somebody may rest there
+            if (!(who = d->m[k].cn) || !ch[who].flags || ch[who].serial != d->m[k].serial) continue;
+            for (cn = 0; cn < d->l.pack[n].cnt; cn++)
+                if (max(abs(edge_x(d->slot) + d->l.pack[n].m[cn].x - ch[who].x), abs(edge_y(d->slot) + d->l.pack[n].m[cn].y - ch[who].y)) <= SLEEP_TILES) d->near[n] = ticker;
+        }
+        if (d->near[n] == ticker) continue;
         for (k = 0; k < d->l.pack[n].cnt; k++) {
             cn = d->cn[n][k];
             if (!(d->dead[n] >> k & 1) && lives(cn, d->serial[n][k]) && (ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE || fight_driver_nearest(cn))) break;
@@ -779,6 +831,16 @@ static struct member *inside(int cn, struct dungeon **dp) { // as which member h
     return NULL;
 }
 
+static void tell_opener(int cn) {
+    int n;
+
+    for (n = 0; n < DUN_SLOTS; n++) {
+        if (!dungeon[n].number || !dungeon[n].untold || dungeon[n].m[0].ID != ch[cn].ID) continue;
+        dungeon[n].untold = 0;
+        log_char(cn, LOG_SYSTEM, 0, "\260c3Your dungeon of level %d is open. Say \"enter\" to the Apprentice to go in.", dungeon[n].depth);
+    }
+}
+
 void dungeon_player(int cn, int first) {
     struct dungeon *d = NULL, *here = NULL;
     struct member *m;
@@ -786,6 +848,7 @@ void dungeon_player(int cn, int first) {
 
     if (!ready || cn < 1 || cn >= MAXCHARS || !(ch[cn].flags & CF_PLAYER) || (ch[cn].flags & CF_DEAD) || ch[cn].action == AC_DIE) return;
 
+    tell_opener(cn);
     slot = slot_at(ch[cn].x, ch[cn].y);
     if (slot >= 0 && dungeon[slot].number) here = dungeon + slot;
     m = inside(cn, &d);
@@ -968,7 +1031,7 @@ void dungeon_tick(void) {
     if (ticker - last < TICKS) return;
     last = ticker;
     for (n = 0; n < DUN_SLOTS; n++) {
-        if (!dungeon[n].number) continue;
+        if (!dungeon[n].number || dungeon[n].making.on) continue;
         sleep_again(dungeon + n);
         mend_packs(dungeon + n);
         watch(dungeon + n);
@@ -1006,11 +1069,55 @@ static void add_member(struct dungeon *d, int cn) {
     snprintf(m->name, sizeof(m->name), "%s", ch[cn].name);
 }
 
-static void open_dungeon(int cn, int co, int depth) {
+static void opened(struct dungeon *d) { // its layout is made
+    int cn = d->making.cn, co = d->making.co, n, who;
+    int here = (ch[co].flags & CF_PLAYER) && !(ch[co].flags & CF_DEAD) && ch[co].action != AC_DIE && ch[co].serial == d->making.serial && ch[co].x >= LOBBY_LEFT && ch[co].y >= LOBBY_TOP && slot_at(ch[co].x, ch[co].y) < 0;
+
+    d->making.on = 0;
+    d->opened = ticker;
+    build(d);
+    gearcap_dungeon(d->slot, d->depth);
+
+    for (n = 1; n < d->members; n++) {
+        for (who = getfirst_char(); who; who = getnext_char(who))
+            if ((ch[who].flags & CF_PLAYER) && ch[who].ID == d->m[n].ID) log_char(who, LOG_SYSTEM, 0, "\260c3%s has opened a dungeon of level %d for your group. Say \"enter\" to the Apprentice to go in.", d->m[0].name, d->depth);
+    }
+    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d type=%d seed=%u tries=%d monsters=%d of=%d shrine=%d", d->number, d->m[0].ID, d->level, d->depth, d->members, d->l.type, d->l.seed, d->l.tries, d->l.monsters + 1, total(d), d->making.extra & 15);
+    if (!here) { // gone in the meantime, it waits for him: dungeon_player()
+        d->untold = 1;
+        return;
+    }
+    say(cn, "A dungeon of level %d is open for you, %s.", d->depth, ch[co].name); // which type he sees inside
+    dlog(co, 0, "opened a level %d dungeon (type %d, %d players, seed %u)", d->depth, d->l.type, d->members, d->l.seed);
+    go_in(cn, co, d);
+}
+
+// A few tries each tick, so nobody in the area feels it. A timer, because the Apprentice, who calls dungeon_tick(), thinks only once a second.
+static void make_more(int unused1, int unused2, int unused3, int unused4, int unused5) {
+    struct dungeon *d = NULL;
+    int n;
+
+    for (n = 0; n < DUN_SLOTS; n++)
+        if (dungeon[n].number && dungeon[n].making.on && (!d || dungeon[n].number < d->number)) d = dungeon + n;
+    if (!d) {
+        making = 0;
+        return;
+    }
+    making = set_timer(ticker + 1, make_more, 0, 0, 0, 0, 0);
+    if (dun_generate_some(&d->l, d->making.type, d->making.seed, d->members, d->making.extra, d->making.tries, MAKE_TRIES, NULL)) {
+        opened(d);
+        return;
+    }
+    if ((d->making.tries += MAKE_TRIES) < DUN_TRIES) return;
+    elog("no good dungeon from seed %u, type %d, size %d, extra %d", d->making.seed, d->making.type, d->members, d->making.extra);
+    say(d->making.cn, "The magic fails me, %s. Please try again.", d->m[0].name);
+    d->number = 0;
+}
+
+static void open_dungeon(int cn, int co, int depth, int type) {
     struct shrine_ppd *s = shrines(co);
     struct dungeon *d, *other;
-    int IDs[PARTY_MAX], cnt = party_members(co, IDs), n, k, who, extra = 0, start;
-    unsigned int seed;
+    int IDs[PARTY_MAX], cnt = party_members(co, IDs), n, k, who, extra;
 
     if (!s) return;
     if (!depth) depth = dun_next_level(s->continuity);
@@ -1022,7 +1129,11 @@ static void open_dungeon(int cn, int co, int depth) {
         say(cn, "Sorry, %s, you may open dungeons up to level %d. Slay the lord of that one first.", ch[co].name, dun_next_level(s->continuity));
         return;
     }
-    if ((other = open_of(ch[co].ID))) {
+    if ((other = open_of(ch[co].ID)) && other->making.on) {
+        say(cn, "One moment, %s, it is being opened.", ch[co].name);
+        return;
+    }
+    if (other) {
         say(cn, "You have a dungeon of level %d open already, %s. Say \260c4enter\260c0 to go there. Its lord must die before you may open another.", other->depth, ch[co].name);
         return;
     }
@@ -1037,7 +1148,6 @@ static void open_dungeon(int cn, int co, int depth) {
         return;
     }
 
-    start = ticker;
     d = dungeon + n;
     memset(d, 0, sizeof(*d));
     d->slot = n;
@@ -1055,26 +1165,16 @@ static void open_dungeon(int cn, int co, int depth) {
     d->old = dun_old_pick(depth, s->used, RANDOM(10000));
     extra = dun_shrine(depth, dun_worth(depth, ch[co].level), d->old != NULL, RANDOM(100000));
     if (depth == DUN_GATE) extra |= DUNX_GATE;
-    seed = RANDOM(0x40000000) + 1;
-    if (!dun_generate(&d->l, RANDOM(dun_types), seed, d->members, extra, NULL)) {
-        elog("no good dungeon from seed %u, size %d, extra %d", seed, d->members, extra);
-        say(cn, "The magic fails me, %s. Please try again.", ch[co].name);
-        return;
-    }
     if (!++numbers) numbers++;
     d->number = numbers;
-    build(d);
-    gearcap_dungeon(d->slot, depth);
-
-    say(cn, "A %s of level %d is open for you, %s.", dun_type[d->l.type].name, depth, ch[co].name);
-    for (n = 0; n < d->members; n++) {
-        if (d->m[n].ID == ch[co].ID) continue;
-        for (who = getfirst_char(); who; who = getnext_char(who))
-            if ((ch[who].flags & CF_PLAYER) && ch[who].ID == d->m[n].ID) log_char(who, LOG_SYSTEM, 0, "\260c3%s has opened a %s of level %d for your group. Say \"enter\" to the Apprentice to go in.", ch[co].name, dun_type[d->l.type].name, depth);
-    }
-    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d seed=%u tries=%d monsters=%d of=%d shrine=%d", d->number, ch[co].ID, ch[co].level, depth, d->members, d->l.seed, d->l.tries, d->l.monsters + 1, total(d), extra & 15);
-    dlog(co, 0, "opened a level %d dungeon (%d players, seed %u, tick %d)", depth, d->members, d->l.seed, start);
-    go_in(cn, co, d);
+    d->making.on = 1;
+    d->making.cn = cn;
+    d->making.co = co;
+    d->making.serial = ch[co].serial;
+    d->making.type = type;
+    d->making.extra = extra;
+    d->making.seed = RANDOM(0x40000000) + 1;
+    if (!making) making = set_timer(ticker + 1, make_more, 0, 0, 0, 0, 0);
 }
 
 static void list(int cn, int co) {
@@ -1098,6 +1198,7 @@ static const char *word(const char *text, const char *want) { // behind this wor
 void dungeon_talk(int cn, int co, int code, char *text) {
     struct dungeon *d;
     const char *ptr;
+    int n, type;
 
     if (code == 4 && (ch[co].flags & CF_GOD)) {
         del_data(co, DRD_RANDOMSHRINE_PPD);
@@ -1119,9 +1220,12 @@ void dungeon_talk(int cn, int co, int code, char *text) {
     if (slot_at(ch[co].x, ch[co].y) >= 0) return;
     if ((ptr = word(text, "create")) || (ptr = word(text, "open"))) {
         while (*ptr == ' ') ptr++;
-        open_dungeon(cn, co, atoi(ptr));
+        for (n = 0, type = dun_draw_type(RANDOM(1 << 20)); n < dun_types && (ch[co].flags & CF_GOD); n++) // "create 50 mine", to look at one
+            if (word(text, dun_type[n].name)) type = n;
+        open_dungeon(cn, co, atoi(ptr), type);
     } else if (word(text, "enter")) {
-        if ((d = any_of(ch[co].ID))) go_in(cn, co, d);
+        if ((d = any_of(ch[co].ID)) && d->making.on) say(cn, "One moment, %s, it is being opened.", ch[co].name);
+        else if (d) go_in(cn, co, d);
         else say(cn, "You have no open dungeon, %s. Say \260c4help\260c0 to hear how to get one.", ch[co].name);
     }
 }

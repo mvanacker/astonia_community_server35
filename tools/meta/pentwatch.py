@@ -7,7 +7,7 @@ pentagrams, gear or mage skills. See docs/pentagram_quest.md, "Extra fire damage
     python tools/meta/pentwatch.py --extra 0 50 100         # with other values of PENTFIRE_PERCENT (src/pentfire.h)
 
 Everything else is the model of tools/builds/exprate.py: alone, missions running, each with the build and pentagram
-that pay him most while he practically never dies. 'auto' casts Pulse by the rule of /autopulse and his best attack
+that pay him most while he practically never dies. 'auto' casts Pulse when it brings more mana than it costs (/autopulse did until January 2027) and his best attack
 spell, 'well' sets off his Flash in the group first and never makes a mistake: real players are between the two.
 The builds are those of tools/builds/pent_builds.json. After a change to gear, skills or demons solve them again
 first: python tools/builds/exprate_builds.py mage 90, and the same for warrior."""

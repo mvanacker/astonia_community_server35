@@ -40,6 +40,7 @@
 #define EXT_SV_OPTIONS 20 // what the player can switch (options.h)
 #define EXT_SV_MARKET 22 // the market (market.h)
 #define EXT_SV_TRADE 21 // the trade window between two players (trade.h)
+#define EXT_SV_PULSE 24 // demons in view that a Pulse would slay now (pulse.h)
 
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE 1 // ask for the hit chance against a character, if needed
