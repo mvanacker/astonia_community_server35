@@ -117,7 +117,7 @@ What each member earns against somebody alone, exp with missions and drops, from
 | drops before (with this 25%) | 84% | 79% | 74% | 73% | 70% |
 | drops now | 122% | 130% | 136% | 146% | 149% |
 
-Before is without added groups and with a group counting for one member's mission. The model is higher than the real server from 4 members on, for it lets a party find and split its fights without losing time.
+Before is without added groups and with a group counting for one member's mission. The model is higher than the real server for big parties, probably because it lets a party find and split its fights without losing time.
 
 Scripted warriors with typical gear on a real server, seven minutes a round, in parties of 2, 3 and 5 against one alone, two or three rounds each. All exp is kill exp and the missions, which are counted from the groups slain. They drink when they are low:
 
