@@ -33,7 +33,7 @@ void loot_tick(int nr);
 int loot_next_body(int cn, int x, int y);
 
 // An item went from container ct straight into cn's backpack: destroys it if
-// it is trash to them.
+// loot_destroys() says so.
 void loot_picked(int cn, int in, int ct);
 
 #endif
