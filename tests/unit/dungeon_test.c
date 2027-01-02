@@ -422,8 +422,8 @@ static void pay(void) {
 
             CHECK(dun_pot(n, n, have, monsters, k) + own >= all - 100, "a run pays less than its time in pents at %d, group of %d", n, k);
             CHECK(dun_pot(n, n, have, monsters, k) + own <= all * 130LL / 100, "a run pays too much at %d, group of %d", n, k);
-            // the governor pays this rank for 130 demons an hour and more, and a party for more than somebody alone
-            CHECK(all >= (long long)mission_exp_for(min(n, MISSION_MAX_LEVEL), have) * 130 / 100 * DUN_RUN_TIME / 3600, "level %d, %d of them: %d, less than missions at his rank", n, k, all);
+            // the governor pays this rank for 110 demons an hour and more, and a party for more than somebody alone
+            CHECK(all >= (long long)mission_exp_for(min(n, MISSION_MAX_LEVEL), have) * 110 / 100 * DUN_RUN_TIME / 3600, "level %d, %d of them: %d, less than missions at his rank", n, k, all);
             CHECK(k == 1 || (all > dun_run_exp(n, n, have, k - 1) && dun_military(n, n, k) > dun_military(n, n, k - 1)), "level %d: %d of them get no more than %d", n, k, k - 1);
         }
         CHECK(dun_run_exp(n, 20, 27, 1) <= dun_run_exp(25, 20, 27, 1), "a dungeon far above his level pays more");

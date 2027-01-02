@@ -113,10 +113,10 @@ int dun_class(int level) { return level <= 100 ? 500 + level : 600 + level; }
 // What an hour in the pentagrams brings a normal player with typical gear who always has a
 // mission (docs/missions.md, the lord included): exp of the kills and pentagrams, and demons
 // that count for the mission. What those pay goes by his rank, by the same rule as the
-// governor's. From level 40 on the number of demons hardly changes, so it stays above 100.
+// governor's. Those above 100 are from Hell, for characters whose skills go to 200.
 static const struct {
     int level, other, demons;
-} pace[] = {{1, 2000, 100}, {10, 15000, 160}, {20, 23000, 154}, {30, 32000, 142}, {40, 41000, 133}, {50, 58000, 130}, {60, 62000, 134}, {70, 84000, 138}, {80, 100000, 138}, {90, 88000, 138}, {100, 60000, 138}, {DUN_TOP, 60000, 138}};
+} pace[] = {{1, 2000, 100}, {10, 15000, 160}, {20, 23000, 154}, {30, 32000, 142}, {40, 41000, 133}, {50, 58000, 130}, {60, 62000, 134}, {70, 84000, 138}, {80, 100000, 138}, {90, 88000, 138}, {100, 60000, 138}, {115, 60000, 110}, {DUN_TOP, 60000, 120}};
 
 // Members of a party slay more demons an hour for their missions than somebody alone, percent (tools/builds/partymore.py).
 static const int party_pace[PARTY_MAX + 1] = {100, 100, 120, 125, 135, 150, 160};
