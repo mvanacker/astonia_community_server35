@@ -41,8 +41,11 @@
 #define DEMON_SPRITE 27
 #define FIRE_DEMON_SPRITE 157 // area 8's fire demons and area 37's rock demons have it too
 #define ICE_DEMON_SPRITE 39
+#define HELL_DEMON_SPRITE 361 // Astonia 3's
 #define DEMONKIND_SPRITE 700 // small, big, caster of earth, then of fire (703), then of ice (706)
 #define DEMONLORD_SPRITE 709 // the lords of earth, fire (710) and ice (711)
+#define HELLKIND_SPRITE 712 // small, big, caster of Hell
+#define HELLLORD_SPRITE 715 // and its lord
 
 #define ELITE_SPRITE 720 // elites of the random dungeons: skeleton knight, mage of fire, of lightning, of frost, runner, warded skeleton
 #define ELITE_SPRITES 22 // and of the mine: iron golem 726, ember, lodestone and frost golem, tunnel stalker, crystal golem, and its boss, the stone golem, 732; of the robbers' den: 733 to 738, its chief 739 and his two guards
@@ -50,7 +53,8 @@
 // what a client says it can draw, the byte of EXT_CL_KINDS
 #define KNOWS_KINDS 1 // 700 to 708
 #define KNOWS_LORDS 2 // the lords' sprites too; clients from before them say 1
-#define KNOWS_ELITES 4 // 3 is taken. The crypt's elites: the knight and the mages, 720 to 723
+#define KNOWS_HELL 3 // Hell's too, 712 to 715; those that don't are shown the kinds and the lord of fire
+#define KNOWS_ELITES 4 // the crypt's elites: the knight and the mages, 720 to 723
 #define KNOWS_ELITES_2 5 // and the runner and the warded one, 724 and 725
 #define KNOWS_MINE 6 // 726 to 732
 #define KNOWS_DEN 7 // 733 to 741
@@ -87,6 +91,10 @@ int demonkind_choose(int group, int level);
 const struct demonkind_group *demonkind_chosen(void); // NULL: none, as always without the command
 int demonkind_chosen_template(int pentagram); // the number in penter<nr>, -1: as rolled
 
+// The pentagram areas: earth 4, fire 7, ice 9 and Hell. One of another number behaves like no pentagram area at all.
+#define HELL_AREA 27
+int pent_area(int area);
+
 #define PENTER_LEVEL 5 // the level of a demon penter<nr> is nr and this
 
 // Change raised values (ch.value[1]) of a template demon to those of a kind.
@@ -104,7 +112,7 @@ int demonkind_gear(int level);
 // The sprite of a kind made from a demon with this sprite, unchanged if it is no demon of the pentagrams.
 int demonkind_sprite(int sprite, int kind);
 
-// The sprite a client gets for a character or a body lying on the ground. knows: 0, KNOWS_KINDS or KNOWS_LORDS.
+// The sprite a client gets for a character or a body lying on the ground. knows: 0, KNOWS_KINDS, KNOWS_LORDS or KNOWS_HELL.
 int demonkind_look(int sprite, int knows);
 int demonkind_look_body(int sprite, int knows);
 int demonkind_is_sprite(int sprite); // a demon of the pentagrams, any kind
@@ -116,6 +124,11 @@ int demonkind_is_sprite(int sprite); // a demon of the pentagrams, any kind
 
 // Damage before armor, in POWERSCALE, of somebody of this level whose average ordinary blow does blow.
 int demonkind_smash(int blow, int level);
+
+// ----- Hell's bosses, one behind a door in each section -----
+#define HELLBOSS_CLASS 404 // to 411, zones/27/hell_boss.chr
+#define HELLBOSS_CLASSES 8
+#define HELLBOSS_HEALTH 300 // percent of a big one's
 
 // ----- casters -----
 #define CASTER_NEAR 3 // steps, closer than this he backs off
@@ -138,6 +151,7 @@ struct demonkind_data { // DRD_DEMONKIND, on the demon
 };
 
 void demonkind_make(int cn, int kind); // cn is on the map, with the template's values
+void demonkind_boss(int cn); // a big one with more health
 void demonkind_mates(const int *cn, int cnt); // these came together
 int demonkind_of(int cn);
 int demonkind_score(int cn, int score, int killer); // kill exp of a character for a killer of that level, 0 nobody; score: what 3.5 pays

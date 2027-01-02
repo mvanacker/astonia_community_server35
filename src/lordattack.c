@@ -118,29 +118,35 @@ static void earth(struct sketch *s, int nr, int lx, int ly, int px, int py) {
     }
 }
 
-static void fire(struct sketch *s, int nr, int lx, int ly, int px, int py) {
-    static const struct {
-        int balls, waves;
-    } circle[LORD_PATTERNS] = {{8, 1}, {8, 2}, {8, 3}, {12, 2}};
-    int wave, n, dx = px - lx, dy = py - ly, dist = larger(abs(dx), abs(dy)), far;
+// Fireballs from him to all sides, one of them straight over px,py, or with
+// between set the two beside it
+static void circle(struct sketch *s, int balls, int between, int wave, int lx, int ly, int px, int py) {
+    int n, dx = px - lx, dy = py - ly, dist = larger(abs(dx), abs(dy)), far;
     double angle, start, size;
 
     if (!dist) return;
     start = atan2(dy, dx);
     far = (LORD_REACH + dist - 1) / dist;
 
-    for (wave = 0; wave < circle[nr].waves; wave++) {
-        for (n = 0; n < circle[nr].balls; n++) {
-            if (!n && !(wave & 1)) { // straight over his tile
-                ray(s, lx, ly, lx + dx * far, ly + dy * far, wave, INTENT_FIREBALL);
-                continue;
-            }
-            // every second wave goes between the balls of the one before
-            angle = start + (n + (wave & 1) * 0.5) * 2 * M_PI / circle[nr].balls;
-            size = LORD_REACH / fmax(fabs(cos(angle)), fabs(sin(angle)));
-            ray(s, lx, ly, lx + (int)lround(cos(angle) * size), ly + (int)lround(sin(angle) * size), wave, INTENT_FIREBALL);
+    for (n = 0; n < balls; n++) {
+        if (!n && !between) { // straight over his tile
+            ray(s, lx, ly, lx + dx * far, ly + dy * far, wave, INTENT_FIREBALL);
+            continue;
         }
+        angle = start + (n + between * 0.5) * 2 * M_PI / balls;
+        size = LORD_REACH / fmax(fabs(cos(angle)), fabs(sin(angle)));
+        ray(s, lx, ly, lx + (int)lround(cos(angle) * size), ly + (int)lround(sin(angle) * size), wave, INTENT_FIREBALL);
     }
+}
+
+static void fire(struct sketch *s, int nr, int lx, int ly, int px, int py) {
+    static const struct {
+        int balls, waves;
+    } attack[LORD_PATTERNS] = {{8, 1}, {8, 2}, {8, 3}, {12, 2}};
+    int wave;
+
+    // every second wave goes between the balls of the one before
+    for (wave = 0; wave < attack[nr].waves; wave++) circle(s, attack[nr].balls, wave & 1, wave, lx, ly, px, py);
 }
 
 static void ice(struct sketch *s, int nr, int lx, int ly, int px, int py) {
@@ -231,6 +237,33 @@ int lord_shot(int lx, int ly, int px, int py, int (*wall)(int x, int y), struct 
     return s.cnt;
 }
 
+// Fire and ice in turns, never in the same wave, so one always sees which comes first.
+static void hell(struct sketch *s, int nr, int lx, int ly, int px, int py) {
+    int dx = abs(px - lx) >= abs(py - ly) ? 0 : 1, dy = !dx; // across the way between them, as in ice()
+
+    switch (nr) {
+    case 0: // the circle, then a lane where he stood
+        circle(s, 8, 0, 0, lx, ly, px, py);
+        lane(s, px, py, dx, dy, 0, 1);
+        break;
+    case 1: // a wide lane, then the circle
+        lane(s, px, py, dx, dy, 1, 0);
+        circle(s, 8, 0, 1, lx, ly, px, py);
+        break;
+    case 2: // the diagonals, then a closer circle
+        lane(s, px, py, 1, 1, 0, 0);
+        lane(s, px, py, 1, -1, 0, 0);
+        circle(s, 12, 0, 1, lx, ly, px, py);
+        break;
+    case 3: // circle, cross, and the circle between
+        circle(s, 8, 0, 0, lx, ly, px, py);
+        lane(s, px, py, dx, dy, 0, 1);
+        lane(s, px, py, dy, dx, 0, 1);
+        circle(s, 8, 1, 2, lx, ly, px, py);
+        break;
+    }
+}
+
 int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m) {
     struct sketch s = {.m = m, .cnt = 0, .wall = wall};
 
@@ -244,6 +277,9 @@ int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall
         break;
     case LORD_ICE:
         ice(&s, nr, lx, ly, px, py);
+        break;
+    case LORD_HELL:
+        hell(&s, nr, lx, ly, px, py);
         break;
     case LORD_STONE:
         stone(&s, nr, lx, ly, px, py);

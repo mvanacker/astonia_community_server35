@@ -60,6 +60,7 @@ extern int used_chars, maxchars; // create.c, server.c
 #define WIZARD_X 41 // where 3.5's shrine of continuity led at level 99: the hall with the Wizard of Yendor
 #define WIZARD_Y 250
 #define SEE_TILES 14 // explored from so far, if nothing is in the way
+#define MAKE_TRIES 4 // layouts tried in a tick, for all who wait together: one takes up to a millisecond or two
 #define WAKE_TILES 14 // monsters are made when somebody is so near and can see one of their group
 #define WAKE_WIDE 11 // in caves and halls, where one sees more of them, or too many are awake at once
 #define WAKE_CLOSE 6 // or so near, behind a wall or not
@@ -92,6 +93,11 @@ struct member {
 
 struct dungeon {
     unsigned int number; // 0: free
+    struct { // not there yet, its layout is being looked for
+        int on, cn, co, serial; // the Apprentice, and who asked him
+        int type, extra, tries;
+        unsigned int seed;
+    } making;
     int slot, depth, level; // level: of who opened it
     struct dun_layout l;
     int state; // 0 open, 1 the boss is dead, 2 closing
@@ -982,6 +988,8 @@ static void watch(struct dungeon *d) {
     if (ticker >= d->closes && !somebody_dies(d)) close_dungeon(d, c->done_since && c->done_since + DUN_DONE_TIME * TICKS <= ticker ? "done" : "empty");
 }
 
+static void make_more(void);
+
 void dungeon_tick(void) {
     static int last;
     int n, x, y;
@@ -1000,10 +1008,11 @@ void dungeon_tick(void) {
         ready = 1;
         xlog("random dungeons: %d places of %d x %d", DUN_SLOTS, DUN_SIZE, DUN_SIZE);
     }
+    make_more();
     if (ticker - last < TICKS) return;
     last = ticker;
     for (n = 0; n < DUN_SLOTS; n++) {
-        if (!dungeon[n].number) continue;
+        if (!dungeon[n].number || dungeon[n].making.on) continue;
         sleep_again(dungeon + n);
         mend_packs(dungeon + n);
         watch(dungeon + n);
@@ -1041,11 +1050,47 @@ static void add_member(struct dungeon *d, int cn) {
     snprintf(m->name, sizeof(m->name), "%s", ch[cn].name);
 }
 
+static void opened(struct dungeon *d) { // its layout is made
+    int cn = d->making.cn, co = d->making.co, n, who;
+    int here = (ch[co].flags & CF_PLAYER) && ch[co].serial == d->making.serial && ch[co].x >= LOBBY_LEFT && ch[co].y >= LOBBY_TOP && slot_at(ch[co].x, ch[co].y) < 0;
+
+    d->making.on = 0;
+    d->opened = ticker;
+    build(d);
+    gearcap_dungeon(d->slot, d->depth);
+
+    for (n = 1; n < d->members; n++) {
+        for (who = getfirst_char(); who; who = getnext_char(who))
+            if ((ch[who].flags & CF_PLAYER) && ch[who].ID == d->m[n].ID) log_char(who, LOG_SYSTEM, 0, "\260c3%s has opened a dungeon of level %d for your group. Say \"enter\" to the Apprentice to go in.", d->m[0].name, d->depth);
+    }
+    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d type=%d seed=%u tries=%d monsters=%d of=%d shrine=%d", d->number, d->m[0].ID, d->level, d->depth, d->members, d->l.type, d->l.seed, d->l.tries, d->l.monsters + 1, total(d), d->making.extra & 15);
+    if (!here) return; // gone in the meantime, it waits for him
+    say(cn, "A dungeon of level %d is open for you, %s.", d->depth, ch[co].name); // which type he sees inside
+    dlog(co, 0, "opened a level %d dungeon (type %d, %d players, seed %u)", d->depth, d->l.type, d->members, d->l.seed);
+    go_in(cn, co, d);
+}
+
+static void make_more(void) { // a few tries each tick, so nobody in the area feels it
+    struct dungeon *d = NULL;
+    int n;
+
+    for (n = 0; n < DUN_SLOTS; n++)
+        if (dungeon[n].number && dungeon[n].making.on && (!d || dungeon[n].number < d->number)) d = dungeon + n;
+    if (!d) return;
+    if (dun_generate_some(&d->l, d->making.type, d->making.seed, d->members, d->making.extra, d->making.tries, MAKE_TRIES, NULL)) {
+        opened(d);
+        return;
+    }
+    if ((d->making.tries += MAKE_TRIES) < DUN_TRIES) return;
+    elog("no good dungeon from seed %u, type %d, size %d, extra %d", d->making.seed, d->making.type, d->members, d->making.extra);
+    say(d->making.cn, "The magic fails me, %s. Please try again.", d->m[0].name);
+    d->number = 0;
+}
+
 static void open_dungeon(int cn, int co, int depth, int type) {
     struct shrine_ppd *s = shrines(co);
     struct dungeon *d, *other;
-    int IDs[PARTY_MAX], cnt = party_members(co, IDs), n, k, who, extra = 0, start;
-    unsigned int seed;
+    int IDs[PARTY_MAX], cnt = party_members(co, IDs), n, k, who, extra;
 
     if (!s) return;
     if (!depth) depth = dun_next_level(s->continuity);
@@ -1057,7 +1102,11 @@ static void open_dungeon(int cn, int co, int depth, int type) {
         say(cn, "Sorry, %s, you may open dungeons up to level %d. Slay the lord of that one first.", ch[co].name, dun_next_level(s->continuity));
         return;
     }
-    if ((other = open_of(ch[co].ID))) {
+    if ((other = open_of(ch[co].ID)) && other->making.on) {
+        say(cn, "One moment, %s, it is being opened.", ch[co].name);
+        return;
+    }
+    if (other) {
         say(cn, "You have a dungeon of level %d open already, %s. Say \260c4enter\260c0 to go there. Its lord must die before you may open another.", other->depth, ch[co].name);
         return;
     }
@@ -1072,7 +1121,6 @@ static void open_dungeon(int cn, int co, int depth, int type) {
         return;
     }
 
-    start = ticker;
     d = dungeon + n;
     memset(d, 0, sizeof(*d));
     d->slot = n;
@@ -1090,26 +1138,15 @@ static void open_dungeon(int cn, int co, int depth, int type) {
     d->old = dun_old_pick(depth, s->used, RANDOM(10000));
     extra = dun_shrine(depth, dun_worth(depth, ch[co].level), d->old != NULL, RANDOM(100000));
     if (depth == DUN_GATE) extra |= DUNX_GATE;
-    seed = RANDOM(0x40000000) + 1;
-    if (!dun_generate(&d->l, type, seed, d->members, extra, NULL)) {
-        elog("no good dungeon from seed %u, size %d, extra %d", seed, d->members, extra);
-        say(cn, "The magic fails me, %s. Please try again.", ch[co].name);
-        return;
-    }
     if (!++numbers) numbers++;
     d->number = numbers;
-    build(d);
-    gearcap_dungeon(d->slot, depth);
-
-    say(cn, "A dungeon of level %d is open for you, %s.", depth, ch[co].name); // which type he sees inside
-    for (n = 0; n < d->members; n++) {
-        if (d->m[n].ID == ch[co].ID) continue;
-        for (who = getfirst_char(); who; who = getnext_char(who))
-            if ((ch[who].flags & CF_PLAYER) && ch[who].ID == d->m[n].ID) log_char(who, LOG_SYSTEM, 0, "\260c3%s has opened a dungeon of level %d for your group. Say \"enter\" to the Apprentice to go in.", ch[co].name, depth);
-    }
-    tel("dungeon", "what=open nr=%u id=%d lvl=%d depth=%d size=%d type=%d seed=%u tries=%d monsters=%d of=%d shrine=%d", d->number, ch[co].ID, ch[co].level, depth, d->members, d->l.type, d->l.seed, d->l.tries, d->l.monsters + 1, total(d), extra & 15);
-    dlog(co, 0, "opened a level %d dungeon (type %d, %d players, seed %u, tick %d)", depth, d->l.type, d->members, d->l.seed, start);
-    go_in(cn, co, d);
+    d->making.on = 1;
+    d->making.cn = cn;
+    d->making.co = co;
+    d->making.serial = ch[co].serial;
+    d->making.type = type;
+    d->making.extra = extra;
+    d->making.seed = RANDOM(0x40000000) + 1;
 }
 
 static void list(int cn, int co) {
@@ -1159,7 +1196,8 @@ void dungeon_talk(int cn, int co, int code, char *text) {
             if (word(text, dun_type[n].name)) type = n;
         open_dungeon(cn, co, atoi(ptr), type);
     } else if (word(text, "enter")) {
-        if ((d = any_of(ch[co].ID))) go_in(cn, co, d);
+        if ((d = any_of(ch[co].ID)) && d->making.on) say(cn, "One moment, %s, it is being opened.", ch[co].name);
+        else if (d) go_in(cn, co, d);
         else say(cn, "You have no open dungeon, %s. Say \260c4help\260c0 to hear how to get one.", ch[co].name);
     }
 }

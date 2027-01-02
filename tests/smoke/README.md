@@ -1,6 +1,6 @@
 # Smoke test
 
-One end-to-end test of the whole server: it builds the Docker image, starts all 29 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
+One end-to-end test of the whole server: it builds the Docker image, starts all 30 area servers with a fresh database, creates a character, and drives it through the real network protocol with a small scripted client (`astonia_client.py`, Python standard library only).
 
 It checks that a new character can log in, walk, drop an item and pick it up again, log out on a rest area, and that the inventory survives each logout and login (so the database save works). At the end of the group `pentagrams` one player gives another gold and a sword and logs out, the area server is killed and started again, and both must have exactly what they had (`crash()`). It finishes by checking that all area servers are running.
 
@@ -35,6 +35,8 @@ Pentagrams in the tests: what a pentagram calls is a roll, and most have a group
 Kinds of demons (docs/protocol.md, `EXT_CL_KINDS`): in the earth pentagrams Godtest sees only 3.5's demon until it says it knows the kinds, then small, big and casting ones, a heavy blow announced, and a caster's fireball that hurts from a distance.
 
 Pulse (docs/pentagram_quest.md): the mage Pulsetest loses the skill and has it again at the next login, is refused it in Cameron and with `/pents old`, and in the fire pentagrams wears demons down with weak lightning until Pulse slays them, with both effects shown.
+
+Hell (docs/hell.md): Godtest goes in by the door in Brannington, out and in again, slays a group of level 104 that ends a mission, sees it as three kinds of clients do, and slays the lord it brings. Then he finds a boss's door shut, lights pentagrams until he solves, and goes in to the boss and out. Last, the governor must offer him demons of level 118. He fights with far better skills than his level has, or it would take minutes.
 
 The dialogue window (docs/dialogue.md): Dialogtest plays Lydia's quest only through the window's choices and checks her marker, Typetest plays it only by typing and handing the potion over, and gets none of the new messages. Then Godtest talks to Sanwyn (three papers, one by one), William and Kalanur, to see the windows work in the other area servers.
 
