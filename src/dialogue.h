@@ -129,6 +129,10 @@ void dialogue_send_markers(int nr);
 // For the drivers: is NPC cn being played for player co right now? Then the
 // pauses between lines and "busy with someone else" don't apply.
 int dlg_talking(int cn, int co);
+
+// Does NPC cn stay where he is, because a player has his window open? Until it is closed, for two minutes after the last
+// click at most, and not if he was hurt since. secure_move_driver() asks, which takes everybody to his place for the hour.
+int dlg_holds(int cn);
 int dlg_subject(int cn, int npc); // dlg_topic(), but while a window plays the one it opened with: telling a quest again sets its state back
 // For talk.c: cn says something. Returns 1 if it stays in the window.
 int dlg_capture(int cn, const char *text);
