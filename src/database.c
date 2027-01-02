@@ -409,14 +409,26 @@ unsigned long db_escape(char *to, const char *from, unsigned long len) {
 
     for (; len; len--, from++) {
         switch (*from) {
-        case 0: c = '0'; break;
-        case '\n': c = 'n'; break;
-        case '\r': c = 'r'; break;
-        case 26: c = 'Z'; break;
+        case 0:
+            c = '0';
+            break;
+        case '\n':
+            c = 'n';
+            break;
+        case '\r':
+            c = 'r';
+            break;
+        case 26:
+            c = 'Z';
+            break;
         case '\\':
         case '\'':
-        case '"': c = *from; break;
-        default: *to++ = *from; continue;
+        case '"':
+            c = *from;
+            break;
+        default:
+            *to++ = *from;
+            continue;
         }
         *to++ = '\\';
         *to++ = c;
@@ -465,7 +477,7 @@ int compress_escape_string(unsigned char *dst, unsigned char *src, int ilen, int
     *(unsigned int *)(buf + 4) = ilen;
     *(unsigned int *)(buf + 8) = olen;
 
-    db_escape((char *)dst, (char *) buf, olen + 12);
+    db_escape((char *)dst, (char *)buf, olen + 12);
 
     rlen = strlen(dst);
 
@@ -518,7 +530,8 @@ int uncompress_string(unsigned char *dst, unsigned char *src, int maxout) {
 #define BATCH_QUERY 'q'
 #define BATCH_REFUSED 'r' // only when a guard failed
 #define BATCH_CHAR 'c' // "<ID>": this character is saved, armory.c may owe him something
-#define BATCH_STASH 's' // "<sID>": this stash is saved, see stash_lost()
+#define BATCH_NODE 'n' // "<node> <save>": what is saved here (exchange.c)
+#define BATCH_NEEDS 'd' // "<node> <save>": a save this one builds on
 #define BATCH_GIFT 'a' // to the clan's armory, written and read by armory.c
 
 struct text {
@@ -614,8 +627,6 @@ void batch_stash(struct stash *st, int leaves) {
         text_add(&batch, "%cupdate depot set area=-1,mirror=-1,cID=-1 where ID=%d and area=%d and mirror=%d", BATCH_REFUSED, st->sID, areaID, areaM);
         text_end(&batch);
     }
-    text_add(&batch, "%c%d", BATCH_STASH, st->sID);
-    text_end(&batch);
 }
 
 // The same in the database thread, for a stash that was just read
@@ -739,10 +750,36 @@ int batch_things(int keep, int cID, const int *item, int cnt, int stored) {
 }
 
 // The grave keeper has them now, deliver_graves() brings them at the next login
-void batch_bury(int keep) {
-    text_add(&batch, "%cupdate graves set area=0,mirror=0,keep=0 where area=%d and mirror=%d and keep=%d", BATCH_QUERY, areaID, areaM, keep);
+#define BURY "update graves set area=0,mirror=0,keep=0 where area=%d and mirror=%d and keep=%d"
+void batch_bury(int keep, int refused) {
+    text_add(&batch, "%c" BURY, refused ? BATCH_REFUSED : BATCH_QUERY, areaID, areaM, keep);
     text_end(&batch);
 }
+
+void db_bury(int keep) {
+    char buf[200];
+
+    snprintf(buf, sizeof(buf), BURY, areaID, areaM, keep);
+    add_query(DT_QUERY, buf, "bury", 0);
+}
+
+// Whoever takes the stash next finds them
+void batch_tokens(int sID, int tokens) {
+    text_add(&batch, "%cinsert into depot (ID,area,mirror,cID,version,owed) values (%d,-1,-1,-1,%d,%d) on duplicate key update owed=owed+%d", BATCH_QUERY, sID, STASH_VERSION, tokens, tokens);
+    text_end(&batch);
+}
+
+void batch_node(int node, int save) {
+    text_add(&batch, "%c%d %d", BATCH_NODE, node, save);
+    text_end(&batch);
+}
+
+void batch_needs(int node, int save) {
+    text_add(&batch, "%c%d %d", BATCH_NEEDS, node, save);
+    text_end(&batch);
+}
+
+int batch_empty(void) { return !batch.len; }
 
 void batch_clan(int cnr) {
     extern struct clan clan[];
@@ -836,18 +873,36 @@ static void reconnect(void) {
     mysql_real_connect(&mysql, config_data.dbhost, config_data.dbuser, config_data.dbpass, config_data.dbname, 0, NULL, 0);
 }
 
+static int again(int err) {
+    return (err >= CR_MIN_ERROR && err <= CR_MAX_ERROR) || err == ER_LOCK_DEADLOCK || err == ER_LOCK_WAIT_TIMEOUT;
+}
+
 // One step of a transaction. After a lost connection the whole of it must be repeated, not the last query.
 int trx_query(const char *query) {
     int err;
 
     query_cnt++;
     if (!mysql_query(&mysql, query)) return TRX_OK;
-    if (lost_connection()) return TRX_AGAIN;
     err = mysql_errno(&mysql);
-    if (err == ER_LOCK_DEADLOCK || err == ER_LOCK_WAIT_TIMEOUT) return TRX_AGAIN;
+    if (again(err)) return TRX_AGAIN;
 
     snprintf(refused_why, sizeof(refused_why), "error%d", err);
     elog("save: %.60s: Error: %s (%d)", query, mysql_error(&mysql), err);
+    return TRX_REFUSED;
+}
+
+// What the last step found. A select that locks can also end in a deadlock here,
+// while its rows are sent.
+int trx_result(MYSQL_RES **result) {
+    int err;
+
+    if ((*result = mysql_store_result_cnt(&mysql))) return TRX_OK;
+    db_store--;
+    err = mysql_errno(&mysql);
+    if (again(err)) return TRX_AGAIN;
+
+    snprintf(refused_why, sizeof(refused_why), "error%d", err);
+    elog("save: no result: Error: %s (%d)", mysql_error(&mysql), err);
     return TRX_REFUSED;
 }
 
@@ -872,10 +927,7 @@ static int trx_guard(const char *text) {
     int want = atoi(text), got, ret;
 
     if ((ret = trx_query(strchr(text, ' ') + 1)) != TRX_OK) return ret;
-    if (!(result = mysql_store_result_cnt(&mysql))) {
-        db_store--;
-        return lost_connection() ? TRX_AGAIN : TRX_REFUSED;
-    }
+    if ((ret = trx_result(&result)) != TRX_OK) return ret;
     got = mysql_num_rows(result);
     mysql_free_result_cnt(result);
     if (got == want) return TRX_OK;
@@ -906,7 +958,6 @@ static int trx_run(const char *text) {
     for (p = text; *p; p += strlen(p) + 1) {
         if (*p == BATCH_GUARD) ret = trx_guard(p + 1);
         else if (*p == BATCH_QUERY) ret = trx_query(p + 1);
-        else if (*p == BATCH_CHAR) ret = armory_trx_saved(atoi(p + 1));
         else if (*p == BATCH_GIFT) ret = armory_trx_gift(p + 1);
         if (ret != TRX_OK) return ret;
     }
@@ -931,16 +982,44 @@ int db_transaction(int (*work)(void *), void *arg) {
     }
 }
 
-// A save with this stash was refused, and the game doesn't know yet
-static int after_lost_stash(const char *text) {
-    const char *p;
+// Saves that were refused: the database has none of them, and must not get what
+// builds on them, or a part of an exchange would be written and the rest not
+#define MAXREFUSED 4096
+static struct {
+    int node, save;
+} refused[MAXREFUSED]; // the latest ones
+static int refused_cnt;
 
-    for (p = text; *p; p += strlen(p) + 1) {
-        if (*p != BATCH_STASH || !stash_is_lost(atoi(p + 1))) continue;
-        snprintf(refused_why, sizeof(refused_why), "stash");
-        return 1;
+static int builds_on_refused(const char *text) {
+    const char *p;
+    int n, node, save;
+
+    for (p = text; refused_cnt && *p; p += strlen(p) + 1) {
+        if (*p != BATCH_NEEDS || sscanf(p + 1, "%d %d", &node, &save) != 2) continue;
+        for (n = 0; n < refused_cnt && n < MAXREFUSED; n++) {
+            if (refused[n].node != node || refused[n].save != save) continue;
+            snprintf(refused_why, sizeof(refused_why), "earlier");
+            return 1;
+        }
     }
     return 0;
+}
+
+static void remember_refused(const char *text) {
+    struct text nodes = {NULL, 0, 0};
+    const char *p;
+    int node, save;
+
+    for (p = text; *p; p += strlen(p) + 1) {
+        if (*p != BATCH_NODE || sscanf(p + 1, "%d %d", &node, &save) != 2) continue;
+        refused[refused_cnt % MAXREFUSED].node = node;
+        refused[refused_cnt % MAXREFUSED].save = save;
+        refused_cnt++;
+        text_add(&nodes, "%d %d,", node, save);
+    }
+    if (!nodes.len) return;
+    exchange_refused(nodes.buf);
+    xfree(nodes.buf);
 }
 
 // called from the database thread
@@ -948,16 +1027,17 @@ static void run_batch(const char *text) {
     unsigned long long start = timel(), diff;
     const char *p, *last = NULL;
     char nr[24] = "";
-    int ret, written = 1;
+    int ret, written = 1, after_refused;
 
     strcpy(refused_why, "other");
+    after_refused = builds_on_refused(text);
 
     for (p = text; *p; p += strlen(p) + 1)
         if (*p == BATCH_QUERY) last = p;
     if (last && (last = strrchr(last, ','))) snprintf(nr, sizeof(nr), "%.*s", (int)strcspn(last + 1, ")"), last + 1);
 
     while (1) {
-        ret = after_lost_stash(text) ? TRX_REFUSED : trx_run(text);
+        ret = after_refused ? TRX_REFUSED : trx_run(text);
         if (ret == TRX_OK) {
             if (!mysql_query(&mysql, "commit")) break;
             if (lost_connection()) {
@@ -972,7 +1052,7 @@ static void run_batch(const char *text) {
             }
             ret = TRX_AGAIN;
         }
-        if (lost_connection()) {
+        if (ret == TRX_AGAIN && lost_connection()) { // no query, no news: the error may be an old one
             reconnect(); // which rolls back
             continue;
         }
@@ -980,15 +1060,13 @@ static void run_batch(const char *text) {
         if (ret == TRX_AGAIN) continue;
 
         written = 0;
-        for (p = text; *p; p += strlen(p) + 1)
-            if (*p == BATCH_STASH) stash_lost(atoi(p + 1));
         tel_refused(text);
         for (p = text; *p; p += strlen(p) + 1)
             if (*p == BATCH_REFUSED) mysql_query_con(&mysql, p + 1);
+        remember_refused(text);
         break;
     }
     for (p = text; *p; p += strlen(p) + 1) {
-        if (*p == BATCH_CHAR && written) armory_saved(atoi(p + 1));
         if (*p == BATCH_GIFT) armory_gift_done(p + 1, written);
     }
 
@@ -1145,14 +1223,6 @@ int db_armory(char *opt1, char *opt2) {
 
 int db_stash(char *opt1, char *opt2) {
     return add_query(DT_STASH, opt1, opt2, 0);
-}
-
-// Payment tokens for an account whose stash is somewhere else: whoever takes it next finds them
-void db_stash_owed(int sID, int tokens) {
-    char buf[200];
-
-    snprintf(buf, sizeof(buf), "insert into depot (ID,area,mirror,cID,version,owed) values (%d,-1,-1,-1,%d,%d) on duplicate key update owed=owed+%d", sID, STASH_VERSION, tokens, tokens);
-    add_query(DT_QUERY, buf, "stash_owed", 0);
 }
 
 int change_area(int cn, int area, int x, int y) {
@@ -2752,8 +2822,6 @@ static void load_char(char *name, char *password) {
         login.ppd_len = b.ppd_len;
     }
     save_leave_closed((struct character *)login.chr, was_in);
-
-    if (!login.current) armory_saved(ID); // his row still has what the armory did not take
 
     // mark character as online in database
     snprintf(buf, sizeof(buf), "update chars set current_area=%d, current_mirror=%d, allowed_area=%d, login_time=%d where ID=%d",

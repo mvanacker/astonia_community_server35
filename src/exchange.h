@@ -35,8 +35,10 @@ void exchange_with(int cn, struct exchange_tag tag);
 
 // cn changed the gold or jewels of a clan or club, or what lies in his or
 // somebody's body (ct: its container). Not a player's body: does nothing.
-void exchange_clan(int cn, int cnr);
-void exchange_club(int cn, int cnr);
+// money, jewels: what the treasury got from him (less than 0: he took it), for
+// the case that the save is refused and he goes back to the last one.
+void exchange_clan(int cn, int cnr, int money, int jewels);
+void exchange_club(int cn, int cnr, int money);
 void exchange_body(int cn, int ct);
 // The same for the stash of his account; stash_changed() does it.
 void exchange_stash(int cn, int nr);
@@ -55,6 +57,10 @@ void exchange_end(int deal1, int cID1, int deal2, int cID2);
 // Things of character cID that are about to vanish somewhere else than in his
 // body: the grave keeper gets them, at once. The caller destroys the items.
 // Saves whoever put them down a moment ago with it, so nothing is there twice.
+// Account sID gets so many payment tokens when this deal ends, in the same save.
+void exchange_tokens(int deal, int sID, int tokens);
+void exchange_deal_stash(int deal, int stash); // or its stash is here, and is saved with the deal
+int exchange_deal_lost(int deal); // a save was refused, and nothing of it is there any more? It is over then
 void exchange_grave(int cID, const int *item, int cnt);
 
 // Save cn and everybody he shared something with. area: as in save_char(),
@@ -83,6 +89,12 @@ void exchange_forget_char(int cn);
 void exchange_forget_body(int ct);
 void exchange_forget_item(int in);
 void exchange_forget_stash(int nr);
+void exchange_last_save_stash(int nr); // it leaves with the save that is just made
+
+// The database refused the save with these nodes ("<node> <save>,"...). Called
+// by its thread; exchange_tick() takes back what the game did since.
+void exchange_refused(const char *nodes);
+void exchange_tick(void);
 
 void exchange_shutdown(void);
 
