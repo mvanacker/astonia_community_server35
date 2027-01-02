@@ -116,6 +116,8 @@ A client that has room for more says so after every login, area changes included
 
 **More effects in view than places** (any client): what may hurt the player himself comes first (flying or burning, made by somebody who may attack him, or by nobody any more) together with the effects on him, then what he made, then other fights, then shields, blessings and the like, which last long and say little. Among equals the nearer one wins, and one that is already shown counts as 8 tiles nearer, so that two don't take each other's place every tick. Effects that live on out of his sight give their places up when there is no free one. Rules: `src/effectpick.h`, tests: `tests/unit/effectpick_test.c`.
 
+Measured 2027-01-02, one player among mages who each carry a Bless, everything he is sent: with 80 to 250 effects in view 2.8 to 3.1 KB a second with 64 places and 2.5 to 2.8 with 256. More places cost less: with 64, effects change places as people move, 30 to 40 messages a second, with 256 about 5. In the same runs no effect that could hurt him was ever left out.
+
 ### `EXT_SV_PULSE` (24): whom a Pulse would slay now
 
 Life in percent doesn't tell it: a Pulse must take all the life a demon has left, and a big demon at 70% has three times what it takes. So the server says it, by the rule the spell itself uses (`pulse_finishes()` in `src/tool.c`), with the caster's Pulse and mana of this moment. To protocol 4 clients whose character has Pulse, when it changed, looked at 6 times a second; once after every login even if it is empty, so a client knows that the server sends it.
