@@ -2487,7 +2487,7 @@ def dialogues_elsewhere():
     g.connect(timeout=30)
     g.pump(1.0)
 
-    slot = next(n for n in range(30, 110) if n not in g.items)
+    slot = next(n for n in range(30, 70) if n not in g.items)
     held = g.citem is not None
     if held:  # left over from the tests before: the papers need his hand
         g.swap(slot)
@@ -4250,6 +4250,76 @@ def by_day():
     daylight(255)
 
 
+def no_limit():
+    """Without the limit on skills and items (src/nolimit.h, docs/skill-limit.md),
+    which is off unless switched on: the client is told, and magic stones have
+    a strength only and go into an orb all at once."""
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.say("/goto 126 179 1")
+    g.wait_for(lambda: g.login_done and (g.x, g.y) == (126, 179), 30)
+    g.pump(1.0)
+    limits = lambda: [struct.unpack_from("<HH", p) for sub, p in g.ext if sub == ac.EXT_SV_LIMITS]
+    check(limits() and limits()[-1] == (100, 20), "the client is told that skills end at 100 and items at +20 (%r)" % limits())
+
+    def pack(what):
+        g.say("/create " + what)
+        g.wait_for(lambda: g.citem is not None, 5)
+        slot = next(n for n in range(30, 70) if n not in g.items)
+        g.swap(slot)
+        g.wait_for(lambda: g.citem is None and slot in g.items, 5)
+        return slot
+
+    def after(act, answer, what):
+        g.text.clear()
+        act()
+        return check(g.wait_for(lambda: any(answer in t for t in g.text), 5), "%s (%r)" % (what, g.text[-4:]))
+
+    if g.citem is not None:
+        g.junk()
+        g.wait_for(lambda: g.citem is None, 5)
+    after(lambda: g.say("/nolimit on"), "Skills go to 120 here in area 1", "a god switches the new limits on in Cameron")  # AS35_NO_SKILL_LIMIT does in all areas
+    check(g.wait_for(lambda: limits()[-1] == (120, 0), 5), "and the client hears of it (%r)" % limits())
+    orb, earth, ice = pack("orb1000"), pack("alc_stone1"), pack("alc_stone3")
+    after(lambda: g.look_inv(ice), "Strength: 500", "an ice stone has 500 strength")
+    check(not any("Complexity" in t for t in g.text), "and nothing else")
+    after(lambda: g.use_inv(orb), "magic stones in your backpack", "the orb used with an empty hand asks")
+    check(earth in g.items and ice in g.items, "and takes nothing yet")
+    after(lambda: g.use_inv(orb), "New Strength", "used again it takes them all")
+    check(g.wait_for(lambda: earth not in g.items and ice not in g.items, 5), "and they are gone")
+    g.swap(orb)
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.junk()
+    g.wait_for(lambda: g.citem is None, 5)
+
+    # an orb of one skill on a ring that is above +1 (docs/skillorbs.md): magic stones pay the difference
+    parry = pack("skillorb")
+    g.say("/create plain_gold_ring")
+    g.wait_for(lambda: g.citem is not None, 5)
+    after(lambda: g.say("/itemmod 0 Attack 2"), "Attack +2", "a ring at +2")  # before the orb is used on it
+    after(lambda: g.use_inv(parry), "takes 2,250 strength", "a stat on a ring at +2 has its price")
+    check(any("3 Hell Stones" in t for t in g.text) and parry in g.items, "in stones of each kind, and the orb stays (%r)" % g.text[-3:])
+    stow = next(n for n in range(30, 70) if n not in g.items)
+    g.swap(stow)
+    g.wait_for(lambda: stow in g.items, 5)
+    hell = [pack("alc_stone4") for _ in range(4)]
+    g.swap(stow)
+    g.wait_for(lambda: g.citem is not None, 5)
+    after(lambda: g.use_inv(parry), "backpack: 3 Hell Stones", "with four in the backpack it would take three")
+    check(any("Attack +2, Parry +2" in t for t in g.text) and all(n in g.items for n in hell), "and is shown first (%r)" % g.text[-3:])
+    g.pump(1.5)
+    g.use_inv(parry)
+    check(g.wait_for(lambda: parry not in g.items and sum(n in g.items for n in hell) == 1, 5), "then the orb and three stones are gone")
+    g.junk()
+    g.wait_for(lambda: g.citem is None, 5)
+    g.swap(next(n for n in hell if n in g.items))
+    g.wait_for(lambda: g.citem is not None, 5)
+    g.junk()
+    after(lambda: g.say("/nolimit off"), "Skills go to 100 here in area 1", "switched back")
+    check(g.wait_for(lambda: limits()[-1] == (100, 20), 5), "which the client hears, too")
+    logout(g)
+
+
 def by_the_clock():
     daylight(0)
 
@@ -4260,7 +4330,7 @@ def by_the_clock():
 GROUPS = {
     "play": (basics, fight_and_loot, missions, mission_lord, tunnel_closed, worn_items, earrings, dialogue, quest_log, first_hour, imperial_vault, dialogues_elsewhere, recovery, binding, force_weld, gear_caps, dungeons, armory, armory_window),
     # lose_connection() a few minutes before come_back()
-    "together": (grown_up, parties, party_missions, party_pents, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
+    "together": (grown_up, parties, party_missions, party_pents, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, no_limit, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
     "pentagrams": (grown_up, starter_gear, player_options, demon_kinds, pulse, piercing, dense_pents, death, hell, crash),
 }

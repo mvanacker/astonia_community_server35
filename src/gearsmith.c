@@ -25,6 +25,7 @@
 #include "drvlib.h"
 #include "essence.h"
 #include "gearrule.h"
+#include "nolimit.h"
 #include "gearsmith.h"
 #include "log.h"
 #include "map.h"
@@ -385,12 +386,13 @@ int gearsmith_orb_add(int cn, int depth, int add) {
 
     it[in].quality += add;
     it[in].complexity += add;
-    it[in].value = it[in].quality * 10;
+    set_worth(it + in);
     it[in].flags |= IF_FORCEUPDATE;
     ch[cn].flags |= CF_ITEMS;
     dlog(cn, in, "shrine of enhancement (lvl %d): %d more strength", depth, add);
     tel("orbshrine", "id=%d lvl=%d depth=%d n=%d", ch[cn].ID, ch[cn].level, depth, add);
-    log_char(cn, LOG_SYSTEM, 0, "A warm hand closes around your orb. New Strength: %s, new Complexity: %s.", bignumber(it[in].quality), bignumber(it[in].complexity));
+    if (nolimit_on) log_char(cn, LOG_SYSTEM, 0, "A warm hand closes around your orb. New Strength: %s.", bignumber(it[in].quality));
+    else log_char(cn, LOG_SYSTEM, 0, "A warm hand closes around your orb. New Strength: %s, new Complexity: %s.", bignumber(it[in].quality), bignumber(it[in].complexity));
 
     return 1;
 }

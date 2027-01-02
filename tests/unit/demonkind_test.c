@@ -71,7 +71,7 @@ int create_item(char *name) {
     return 0;
 }
 
-int create_special_item_any(int tier, int maxchance) {
+int create_special_item_any(int tier, int maxchance, int level) {
     return 0;
 }
 

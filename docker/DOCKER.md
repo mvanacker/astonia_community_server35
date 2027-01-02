@@ -100,7 +100,8 @@ It is installed, updated, backed up and rolled back by `tools/deploy_play.sh` in
 | `AS35_HELL_PENTS` | `0` | `1`: the door in Brannington leads to the pentagrams of Hell and governors send there, `0`: it is shut (`docs/hell.md`) |
 | `AS35_MIRROR_CAP` | `200` | Players in an area mirror before arrivals go to the next running mirror (mirror 1 fills first) |
 | `AS35_CLASS_PICKS` | `0` | 1: warriors and mages choose 2 of 4 class skills, a Seyan'Du 2 of each side (`docs/classes.md`). The same for every area server |
-| `AS35_HARDCORE` | `0` | 1: new characters may become hardcore: 25 times the loss at death, no saves, 35% more exp for kills (`docs/hardcore.md`). The same for every area server |
+| `AS35_HARDCORE` | `0` | 1: new characters may become hardcore: 25 times the loss at death, no saves, 35% more exp from everything and better luck with rare finds (`docs/hardcore.md`). The same for every area server |
+| `AS35_NO_SKILL_LIMIT` | `0` | 1: raised skills of arch characters go to 120 instead of 100, items don't end at +20, large skill differences count in proportion, and stones, orbs and items have a strength but no complexity (`docs/skill-limit.md`). The same for every area server |
 
 ### Ports
 

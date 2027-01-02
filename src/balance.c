@@ -7,6 +7,7 @@
 #include "talk.h"
 #include "btrace.h"
 #include "balance.h"
+#include "nolimit.h"
 #include "demonkind.h"
 #include "pentfire.h"
 
@@ -112,7 +113,7 @@ int immunity_reduction(int caster, int subject, int skill_strength) {
     immun = ch[subject].value[0][V_IMMUNITY];
     if (ch[subject].value[1][V_RAGE]) immun += ch[subject].rage / POWERSCALE / RAGEMOD;
 
-    diff = skill_strength - immun;
+    diff = skill_difference(skill_strength, immun);
 
     dam = skilldiff2percent(diff);
 
@@ -133,7 +134,7 @@ int freeze_value(int cn, int co) {
 
     str = spellpower(cn, V_FREEZE);
 
-    diff = str - immun;
+    diff = skill_difference(str, immun);
     if (diff < -50) return 0;
 
     dam = skilldiff2percent(diff);
@@ -155,7 +156,7 @@ int warcry_value(int cn, int co, int pwr) {
     immun = ch[co].value[0][V_IMMUNITY];
     if (ch[co].value[1][V_RAGE]) immun += ch[co].rage / POWERSCALE / RAGEMOD;
 
-    diff = pwr - immun;
+    diff = skill_difference(pwr, immun);
     if (diff < -50) return 0;
 
     dam = skilldiff2percent(diff);

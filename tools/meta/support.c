@@ -131,7 +131,7 @@ void pull(int na, const Fighter *fa, const int32_t *pa, const int32_t *orders, d
     memset(&g, 0, sizeof(g)), memset(m, 0, sizeof(m)), memset(did, 0, sizeof(double) * 2 * NS), memset(out, 0, sizeof(double) * 5);
     memset(given, 0, sizeof(given)), memset(healed, 0, sizeof(healed));
     harder = k[K_HARDER];
-    g.r = r, g.strike = r[R_STRIKE], g.n = na + nb, g.stat = did, g.tick = 100000;
+    scale = r[R_SCALE], g.r = r, g.strike = r[R_STRIKE], g.n = na + nb, g.stat = did, g.tick = 100000;
     g.rng = (seed + 1) * 0x9E3779B97F4A7C15ull;
     for (int i = 0; i < 4; i++) rnd(&g, 2);
     for (int i = 0; i < MAXC; i++) from[i] = i;

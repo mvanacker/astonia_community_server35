@@ -114,6 +114,9 @@ void destroy_item(int in) {
 int give_exp(int cn, int val) {
     return 1;
 }
+int player_exp(int cn, int val) {
+    return val;
+}
 int level_value(int level) {
     return 1000;
 }
