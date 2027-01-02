@@ -58,7 +58,7 @@ STYLES = {  # pull: guards within so many steps join; rest: hp, mana share befor
 
 
 THROWS = os.environ.get('THROWS', 'passing')  # a mage runs from pentagram to pentagram and burns what comes at him with Flash, Fire Ring and Pulse. 'passing':
-# one Fireball per group on the way in, no Lightning Balls. 'stand': throws whenever nobody is beside him, as if standing still cost nothing
+# one Fireball per group on the way in, no Lightning Balls. 'stand': throws whenever nobody is beside him, as if standing still cost nothing. 'one': as 'passing', and one Lightning Ball too
 RUNS_ON = os.environ.get('RUNS_ON', '0') == '1'  # seconds in which nobody is in reach and he does nothing count as steps to the next pentagram
 PULSE_WORTH = 0  # mana a player gives away to slay with Pulse at once; 0 waits until it pays, 6 brings mages up to a tenth more exp, 1000 casts as soon as it slays one, as /autopulse does since January 2027
 PULSE_KINDS = [f'{p} {x}' for p in ('pulse-', 'pulse', 'pulse+') for x in ('safe-8', 'safe-4', 'safe', 'bold', 'tough')]  # exprate_builds.py
@@ -261,7 +261,7 @@ def fight(p, foes, rng, dodge=0.7, clear=0.4, limit=1e9, stand=False):
     balls = []  # Lightning Balls on their way: when thrown, at whom
     roll = lambda: rng.randint(1, 6) + rng.randint(1, 6) + rng.randint(1, 6)
     foes = list(foes)
-    aim, balls_left = None, 999 if stand or THROWS == 'stand' else 0 if p.bolt else 1
+    aim, balls_left = None, 999 if stand or THROWS == 'stand' else 0 if p.bolt and THROWS != 'one' else 1
     walk = ticks(s['speed'], p.end > 5, 8)
     smash_ticks, pause = dm.kinds()[2]['SMASH_TICKS'], dm.kinds()[2]['SMASH_PAUSE']
     while foes:
