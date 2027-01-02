@@ -3957,7 +3957,7 @@ def no_limit():
     parry = pack("skillorb")
     g.say("/create plain_gold_ring")
     g.wait_for(lambda: g.citem is not None, 5)
-    g.say("/itemmod 0 Attack 2")
+    after(lambda: g.say("/itemmod 0 Attack 2"), "Attack +2", "a ring at +2")  # before the orb is used on it
     after(lambda: g.use_inv(parry), "takes 2,250 strength", "a stat on a ring at +2 has its price")
     check(any("3 Hell Stones" in t for t in g.text) and parry in g.items, "in stones of each kind, and the orb stays (%r)" % g.text[-3:])
     stow = next(n for n in range(30, 70) if n not in g.items)
