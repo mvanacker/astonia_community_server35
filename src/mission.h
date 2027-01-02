@@ -13,11 +13,10 @@
  * make a whole one are kept for the next mission, never rounded away.
  *
  * What a demon pays in exp grows with the army rank, as in Astonia 3, whose
- * governor paid (rank + 5)^4 / 16 for a point's worth of work. He also chose
- * the demons, of level 5 x rank + 5. Here the player does, so a rank counts
- * only as far as it goes with the demons: nobody gets more for weak ones
- * than the soldier they were meant for. And nobody gets less than the
- * demon's level, whatever his rank. See docs/missions.md.
+ * governor paid (rank + 5)^4 / 16 for a point's worth of work. The rank counts
+ * in full, however high it is and whatever the demons: what he offers is
+ * the only limit. And nobody gets less than the demon's level, whatever his
+ * rank. See docs/missions.md.
  *
  * On top of that comes the demon lord who hunts whoever finished a mission
  * against demons (missionlord.c). He pays a share of what the mission pays,
@@ -73,8 +72,7 @@
 #define LORD_BREATH_HP 15 // percent of hp and mana the hunted gets back for every attack that misses him
 #define LORD_BREATH_MANA 60 //  (nothing regenerates in combat, and the longest fights take minutes)
 
-#define ARMY_RANKS 46 // ranks with a name, rank n takes n^3 points: 97,336 for the last
-#define ARMY_RANK_RULES 24 // Warlord: ranks above it are a title, no rule counts them
+#define ARMY_RANKS 46 // ranks with a name, rank n takes n^3 points: 97,336 for the last. Points count on above it, mission_exp_for()
 
 enum {
     MISSION_DEMONS, // demons of exactly that level

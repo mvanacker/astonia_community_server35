@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <limits.h>
 #include <math.h>
 
 #include "server.h"
@@ -1352,8 +1353,8 @@ void strategy_boss(int cn, int ret, int lastact) {
                         int val, cap;
 
                         say(cn, "So be it.");
-                        val = ppd->boss_exp * pow(get_army_rank_int(co) + 5, 4) / 24;
                         cap = level_value(ch[co].level) * ppd->exp_cnt / 5;
+                        val = min(ppd->boss_exp * pow(get_army_rank_int(co) + 5, 4) / 24, INT_MAX);
 
                         dlog(co, 0, "strategy: %d exp for %d missions, cap at %d exp", val, ppd->exp_cnt, cap);
 
