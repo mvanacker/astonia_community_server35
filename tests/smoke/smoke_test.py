@@ -3368,12 +3368,14 @@ def hell():
     def at_door():  # only from this tile, and now and then a demon stands there
         for _ in range(5):
             goto(26, 55, 27, 0)
-            if g.wait_for(lambda: (g.x, g.y) == (26, 55), 2):
+            if g.wait_for(lambda: (g.x, g.y) == (26, 55), 1):
                 break
             there = next((c for c in g.characters() if (c["x"], c["y"]) == (26, 55) and "Demon" in c["name"]), None)
             if there:
+                strong(250)  # quickly: the door stays open for 30 seconds
                 g.attack(there["cn"])
                 g.wait_for(lambda: not alive(there["cn"]), 10)
+                strong(110)
         g.use(*bossdoor)
 
     at_door()
