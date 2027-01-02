@@ -202,9 +202,9 @@ else
     exit 1
 fi
 
-refused=$(echo "$tel" | grep "ev=saverefused " || true)
+refused=$(echo "$tel" | grep "-e "ev=saverefused " -e "ev=savelate " || true)
 if [ -z "$refused" ]; then
-    echo "PASS no save was refused"
+    echo "PASS no save was refused or had to wait"
 else
     echo "FAIL saves were refused, items may be doubled (docs/saves.md)"
     echo "$refused" | head -5

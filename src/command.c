@@ -47,7 +47,7 @@
 #include "misc_ppd.h"
 #include "libload.h"
 #include "effect.h"
-#include "depot.h"
+#include "stash.h"
 #include "lab.h"
 #include "club.h"
 #include "version.h"
@@ -961,7 +961,7 @@ static void cmd_help(int cn) {
     log_char(cn, LOG_SYSTEM, 0, "/clearaliases - deletes ALL aliases");
     log_char(cn, LOG_SYSTEM, 0, "/clearignore - deletes ALL entries from ignore list");
     log_char(cn, LOG_SYSTEM, 0, "/complain <player> [reason] - complain about abuse by another player");
-    log_char(cn, LOG_SYSTEM, 0, "/depotsort - sort the contents of your depot");
+    log_char(cn, LOG_SYSTEM, 0, "/depotsort [tab] - sort the contents of your depot, or of one tab");
     log_char(cn, LOG_SYSTEM, 0, "/description - changes your description");
     log_char(cn, LOG_SYSTEM, 0, "/emote <text> - express yourself (also /me, /wave, /bow, /eg)");
     log_char(cn, LOG_SYSTEM, 0, "/gold <amount> - move gold to cursor");
@@ -1319,6 +1319,19 @@ void cmd_renclub(int cn, char *ptr) {
     dlog(cn, 0, "changed club %d name to '%s'", cnr, name);
 
     log_char(cn, LOG_SYSTEM, 0, "Club %d name changed to \"%s\".", cnr, name);
+}
+
+static void show_account(int cn, struct stash *st, const unsigned char *data, int len) {
+    if (st) {
+        log_char(cn, LOG_SYSTEM, 0, "Your bank account contains %d gold.", st->gold / 100);
+        log_char(cn, LOG_SYSTEM, 0, "You own %d payment tokens.", st->tokens);
+    } else log_char(cn, LOG_SYSTEM, 0, "Your bank account can't be reached right now. Please try again in a moment.");
+}
+
+static void set_tokens(int cn, struct stash *st, const unsigned char *data, int len) {
+    if (!st) return;
+    memcpy(&st->tokens, data, sizeof(st->tokens));
+    stash_changed(st, -1, cn);
 }
 
 int command(int cn, char *ptr) // 1=ok, 0=repeat
@@ -2399,7 +2412,7 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
 
     if ((len = cmdcmp(ptr, "depotsort", 6))) {
-        depot_sort(cn);
+        stash_sort_command(cn, atoi(ptr + len));
         return 1;
     }
 
@@ -2524,18 +2537,11 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
 
     if (cmdcmp(ptr, "status", 0)) {
-        struct depot_ppd *depot_ppd;
-
         if ((ppd = set_data(cn, DRD_LOSTCON_PPD, sizeof(struct lostcon_ppd)))) show_lostconppd(cn, ppd);
         log_char(cn, LOG_SYSTEM, 0, "\260c5Account Status:");
         log_char(cn, LOG_SYSTEM, 0, "Standard Account");
 
-        if ((depot_ppd = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd)))) {
-            if (depot_ppd->loaded) {
-                log_char(cn, LOG_SYSTEM, 0, "Your bank account contains %d gold.", depot_ppd->gold / 100);
-                log_char(cn, LOG_SYSTEM, 0, "You own %d payment tokens.", depot_ppd->payment_tokens);
-            } else log_char(cn, LOG_SYSTEM, 0, "Your depot isn't loaded; try relogging with only a single character online.");
-        }
+        stash_when(cn, show_account, NULL, 0);
 
         return 1;
     }
@@ -2752,19 +2758,22 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
     }
 
     if ((len = cmdcmp(ptr, "settoken", 8)) && (ch[cn].flags & (CF_GOD))) {
-        int cnt;
-        struct depot_ppd *depot_ppd;
+        int cnt = atoi(ptr + len);
 
-        depot_ppd = set_data(cn, DRD_DEPOT_PPD, sizeof(struct depot_ppd));
+        stash_when(cn, set_tokens, &cnt, sizeof(cnt));
+        return 1;
+    }
+
+    if ((len = cmdcmp(ptr, "stashtabs", 9)) && (ch[cn].flags & CF_GOD)) {
+        char name[40];
+        int n;
 
         ptr += len;
-        cnt = atoi(ptr);
-
-        if (depot_ppd && depot_ppd->loaded) {
-            depot_ppd->payment_tokens = cnt;
-            depot_ppd->changes++;
-        }
-
+        while (isspace(*ptr)) ptr++;
+        for (n = 0; isalpha(*ptr) && n < (int)sizeof(name) - 1; n++) name[n] = *ptr++;
+        name[n] = 0;
+        while (isspace(*ptr)) ptr++;
+        stash_tabs_command(cn, name, isdigit(*ptr) ? atoi(ptr) : -1);
         return 1;
     }
 

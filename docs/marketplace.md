@@ -57,7 +57,8 @@ Goods and gold are always in exactly one place in the database: with a character
 What a purchase brings is handed over a moment later with a `T` step, so to the player it comes straight into the backpack. If the server dies in between, it waits to be picked up.
 
 - **A row on its way to a character is claimed** for him (`claim`), so it isn't handed out twice. The claim ends with the `T` step, or when the character is loaded from the database again. A claim of a character who isn't in the game counts for nothing, so nobody who is gone blocks anything.
-- **A refused save** (a row isn't ours) writes nothing. Its steps are done with the next save of the character that works. If he is loaded again first, they never happened, and he has what he had.
+- **A save that waits** because the database can't write (docs/saves.md) keeps its steps and does them when it can. What is for sale is looked at only then, so if somebody was faster meanwhile the buyer gets his gold back.
+- **A refused save** (a row isn't ours) never happened: he goes back to his last save and has what he offered or paid, and what was on its way to him waits again.
 - **The gold of an offer is in one row of `pickup`, or in two**: if more is sold while a row is on its way to the seller, the new gold gets a row of its own, and the first one can come back (he left, his purse was full, he was dead). Every sale pays into one of them only.
 - **Deadlocks** are tried again, also those the database only tells when the answer is fetched. If the answer to a claim or a commit is lost, the market looks what became of it before it says anything.
 - **Two buyers for the last one:** the rows are locked, the second one finds it gone and gets his gold back within the same moment.

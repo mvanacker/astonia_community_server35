@@ -95,7 +95,7 @@ At most one knight and one warded one in a dungeon, and each can be beaten alone
 
 The sprites are sent to clients that say with `EXT_CL_KINDS` that they know them: 4 for 720 to 723, 5 for all of the crypt, 6 for the mine and its boss, 7 for the den, its boss and his guards, too. Others get a sprite of 3.5, see "What each type looks like".
 
-**Rules for bosses:** one or two special attacks; every big hit is shown beforehand and can be stepped out of, hand to hand too, whoever else strikes you (docs/pentagram_quest.md, "You can always walk off a mark"); nobody dies from full health by one; 30 to 60 seconds at one's own level.
+**Rules for bosses:** one or two special attacks; every big hit is shown beforehand and can be stepped out of, hand to hand too, whoever else strikes you (docs/pentagram_quest.md, "You can always walk off a mark"); with a wall or somebody on each of your four sides, where nobody could step out, the boss and his archer mark nothing and throw no sand, he strikes, and marks as soon as one side is free (`can_leave()` in `src/dungeonmob.c`); nobody dies from full health by one; 30 to 60 seconds at one's own level.
 
 **Skelly Lord:** marks lanes of lightning on the ground two seconds before they strike (`src/lordattack.c`), at most 14% of a player's hitpoints each. At two thirds and one third of his life he stands still and calls servants: marks show for one and a half seconds where they will rise (`INTENT_CALL`, docs/protocol.md). 27 to 67 seconds in the model.
 

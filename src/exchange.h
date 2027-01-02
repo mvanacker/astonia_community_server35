@@ -35,9 +35,13 @@ void exchange_with(int cn, struct exchange_tag tag);
 
 // cn changed the gold or jewels of a clan or club, or what lies in his or
 // somebody's body (ct: its container). Not a player's body: does nothing.
-void exchange_clan(int cn, int cnr);
-void exchange_club(int cn, int cnr);
+// money, jewels: what the treasury got from him (less than 0: he took it), for
+// the case that the save is refused and he goes back to the last one.
+void exchange_clan(int cn, int cnr, int money, int jewels);
+void exchange_club(int cn, int cnr, int money);
 void exchange_body(int cn, int ct);
+// The same for the stash of his account; stash_changed() does it.
+void exchange_stash(int cn, int nr);
 void exchange_left_body(int ct, int in);
 
 // Things of character cID that are about to vanish somewhere else than in his
@@ -46,8 +50,8 @@ void exchange_left_body(int ct, int in);
 void exchange_grave(int cID, const int *item, int cnt);
 
 // Save cn and everybody he shared something with. area: as in save_char(),
-// for cn only. depot: 1 the account's depot leaves cn, he stays.
-int exchange_save(int cn, int area, int depot);
+// for cn only. The account's stash goes with the last of its characters.
+int exchange_save(int cn, int area);
 // The tick of the last save of cn, or of whoever in his group has waited longer.
 // A login counts as a save. group: the same number for everybody in it
 int exchange_saved(int cn, int *group);
@@ -62,6 +66,7 @@ int exchange_save_gift(int cn, const char *gift);
 int exchange_save_market(int cn, const char *const *step, int steps);
 void exchange_save_clan(int cnr);
 void exchange_save_club(int cnr);
+void exchange_save_stash(int nr);
 
 // A player's body is about to vanish: what is in it goes to the grave keeper.
 // destroy_item_container() does this.
@@ -71,6 +76,17 @@ void exchange_bury(int ct);
 void exchange_forget_char(int cn);
 void exchange_forget_body(int ct);
 void exchange_forget_item(int in);
+void exchange_forget_stash(int nr);
+void exchange_last_save_stash(int nr); // it leaves with the save that is just made
+
+// The database refused the save with these nodes ("<node> <save>,"...). Called
+// by its thread; exchange_tick() takes back what the game did since.
+void exchange_refused(const char *nodes);
+void exchange_tick(void);
+
+// Saves that the database couldn't do yet: pairs of node and save, late 1 or 0. Called by its thread
+void exchange_late(const int *pairs, int cnt, int late);
+int exchange_put_off(int cn); // his last one waits: another one would only wait behind it. It is his turn later
 
 void exchange_shutdown(void);
 

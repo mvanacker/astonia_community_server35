@@ -34,4 +34,8 @@ int killshare_helped(int victim, int killer, int cn); // did he do a fair part o
 int killshare_most(int victim, int killer);
 int killshare_mission(int victim, int killer, int (*wants)(int cn, int victim)); // whose mission the kill counts for
 
+// In dense pents it counts for all who fight: the members of the party that did most of the damage who get exp for the kill and have
+// struck or healed within PARTY_FIGHT_SECONDS, and whoever did most of it. Without a party for him alone. Returns how many, at most PARTY_MAX.
+int killshare_fighters(int victim, int killer, int who[]);
+
 #endif

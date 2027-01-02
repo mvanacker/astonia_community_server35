@@ -524,7 +524,7 @@ def simulate(cls, stats, level, pent, style, hours=8.0, missions='day', seed=1, 
             r['kills'] += 1  # a group counts as one
             r['demons'] += len(g)
             if mission and g[0]['level'] == mission[1]:  # death.c check_military_solve: that exact level, whatever your own is
-                mission[0] -= 1 / size  # one member's, they take turns
+                mission[0] -= pays  # killshare.c killshare_fighters(): for each member a part that grows as the exp does
 
     while t < end:
         if missions and trip_due and (missions != 'day' or int(t // DAY) != day_solved):

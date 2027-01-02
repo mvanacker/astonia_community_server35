@@ -40,7 +40,7 @@
 #include "transport.h"
 #include "clan.h"
 #include "prof.h"
-#include "depot.h"
+#include "stash.h"
 #include "note.h"
 #include "preconnect.h"
 #include "essence.h"

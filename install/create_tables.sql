@@ -343,8 +343,35 @@ CREATE TABLE depot (
   mirror int(11) NOT NULL default '0',
   cID int(11) NOT NULL default '0',
   data blob default null,
+  version int NOT NULL default 1,
+  gold int NOT NULL default 0,
+  tokens int NOT NULL default 0,
+  graves int NOT NULL default 0,
+  bought int NOT NULL default 0,
+  owed int NOT NULL default 0,
   PRIMARY KEY  (ID)
-);
+) ENGINE=InnoDB;
+
+-- the tabs of the depot, docs/stash.md. The servers add this and the columns above to an older database
+CREATE TABLE stash_tab (
+  ID int NOT NULL,
+  tab int NOT NULL,
+  color int NOT NULL default 0,
+  save_version int NOT NULL,
+  name varbinary(40) NOT NULL,
+  items blob NOT NULL,
+  PRIMARY KEY  (ID,tab)
+) ENGINE=InnoDB;
+
+-- 3.5's depots as they were before they were moved to stash_tab. Nobody reads this
+CREATE TABLE depot_old (
+  nr int NOT NULL auto_increment,
+  ID int NOT NULL,
+  moved int NOT NULL,
+  data blob NOT NULL,
+  PRIMARY KEY  (nr),
+  KEY ID (ID)
+) ENGINE=InnoDB;
 
 
 CREATE TABLE vars (

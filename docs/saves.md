@@ -49,7 +49,7 @@ A character saved by a newer version cannot log in on an older server, so going 
 
 A change that keeps the size but moves or reinterprets fields does not trip the assert: bump the version and write a migration for it anyway.
 
-The account depot (`depot` table) has no version, so `load_depot()` converts its weapons, capes and gloves every time; converting a converted item does nothing. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
+Every tab of the account's depot has the version it was written with (`save_version` in `stash_tab`, docs/stash.md) and is converted when it is read (`convert_old_item()` in `src/database.c`): a migration that changes items has to be added there too. A tab older than `SAVE_ITEM_VERSION` or newer than this server is not opened. Items in the `graves` table are converted on delivery, capes in the clan armory whenever one is read.
 
 Hand to Hand went without a new version as well (docs/no-hand-to-hand.md): `forget_hands()` gives back the experience at every login that finds some, `weaponrule_handless()` turns the gloves into daggers in `update_fix_item()`, and both find nothing the second time.
 
@@ -57,7 +57,7 @@ Item IDs are the same kind of change. Two key parts once had the ID of another q
 
 ## Exchanges: who is saved together
 
-Characters (with their depot), clans, clubs, bodies and what is at the market are saved at different times. When something goes from one to the other and the area crashes after only one of them was saved, it would be there twice or not at all. So whoever shared something since the last save is saved together, in one database transaction (`src/exchange.c`).
+Characters, the stashes of accounts (depot and bank, docs/stash.md), clans, clubs, bodies and what is at the market are saved at different times. When something goes from one to the other and the area crashes after only one of them was saved, it would be there twice or not at all. So whoever shared something since the last save is saved together, in one database transaction (`src/exchange.c`).
 
 **For a new feature: call `exchange(cn, co)` when two players gave each other something.** That is all. It may be called too often (a loop costs nothing), does nothing for NPCs, and doesn't save at once: it links the two, and the next save of either writes both and takes the link apart. Links add up: A with B and B with C makes all three one save.
 
@@ -65,20 +65,45 @@ Characters (with their depot), clans, clubs, bodies and what is at the market ar
 |---|---|
 | `exchange(cn, co)` | from player to player: items, gold, anything in the save. The trade window calls it once for a whole trade (docs/trade.md) |
 | `exchange_left(cn, in)`, `exchange_got(cn, in)` | the item lies somewhere in between, or an NPC passes it on. `give_char_item()` and taking from the ground or a body already call the second one |
-| `exchange_clan(cn, cnr)`, `exchange_club(cn, cnr)` | gold or jewels into or out of the treasury. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
+| `exchange_clan(cn, cnr, money, jewels)`, `exchange_club(cn, cnr, money)` | gold or jewels into or out of the treasury, and how much. `clan_money_change()`, `add_jewel()` and `del_jewel()` do it |
+| `stash_changed(st, tab, cn)` | something in the stash of his account changed. Links him to it with `exchange_stash()` |
 | `exchange_save_gift(cn, gift)` | something goes from him into a table of its own: he is saved with it at once. Only the clan armory (`src/armory.c`) does this |
-| `exchange_save_market(cn, step, steps)` | the same for the market (`src/market.c`): the steps move goods and gold between him and the tables `market_offer` and `pickup` in the transaction that saves him. A step of a refused save is done with his next one, or never if he is loaded again before (docs/marketplace.md, "Never twice, never lost"). `pickup` is there for whatever else will bring players things |
+| `exchange_save_market(cn, step, steps)` | the same for the market (`src/market.c`): the steps move goods and gold between him and the tables `market_offer` and `pickup` in the transaction that saves him. If that save waits, they wait with it, and if it is refused they never happened (docs/marketplace.md, "Never twice, never lost"). `pickup` is there for whatever else will bring players things |
 
 Change both sides first, in the same tick, then nothing can come between. An item in a new place needs a look at how that place is saved: if a loot roll holds items back from everybody, leave them in the monster's body until they are given.
 
 How it is written:
 
 - `save_char()`, `db_update_clan()` and `db_update_club()` all save the whole group. Backups, logouts, area changes and the shutdown need nothing of their own.
-- A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and somebody who was leaving is released with his last save. Those who stay are saved again later, without the link; what they got from the refused one may then exist twice, so look into every such line. The telemetry has each as `saverefused`, and the smoke test fails if there is one.
-- A lost connection or a deadlock repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
+- A group is one entry in the database thread's queue (`DT_SAVE`): `start transaction`, a check that every character and depot row still belongs to this area and mirror (locked until the end), the writes, `commit`. If one row isn't ours, nothing of the group is written, the log says `save refused`, and everybody involved goes back to his last save (below). The telemetry has each as `saverefused`, and the smoke test fails if there is one.
+- A lost connection or a deadlock, also one that comes with the rows of a locking select, repeats the whole transaction, not the last query. The table `last_save` tells whether a commit whose answer was lost had worked.
 - All tables of a save must be InnoDB. Each area server checks at start and converts them if not.
 - A player's body is written to `graves` with the player who died and with everybody who takes something out of it, under its `area`, `mirror` and `keep` number. When it decays, the rows go to the grave keeper (`area` 0). An area server that starts hands over what its last run left. Things that are cleared away elsewhere (a random dungeon that collapses) go straight to the grave keeper with `exchange_grave()`, in one transaction with whoever put them down since his last save.
-- `deliver_graves()` moves the items from `graves` to the depot in one transaction.
+- `deliver_graves()` (`src/stash.c`) moves the items from `graves` to the stash in the transaction that takes the stash.
+- The text of a query is made without the connection (`db_escape()`): the database thread may be restoring it at that moment.
+
+### When a save is refused
+
+Then the database has nothing of it, so nothing of it may stay in the game, or an item would be there twice. Everybody in that save is treated alike, and so is everybody who got something from one of them since.
+
+1. Every save has a list of who is in it, with his save number, and of the saves it builds on: the one before of each of them, and those others took something from. The database thread remembers the refused ones and refuses whatever builds on them (`why=earlier` in the telemetry). So no half of an exchange is written later.
+2. It tells the game (`exchange_refused()`), and `exchange_tick()` takes back what happened since: the characters are sent out without being saved and are told that the last few minutes are gone and why, stashes are thrown away and read again, bodies are removed and the grave keeper gets what the database has of them, what they put on the ground, into a container or into an NPC's hand is gone, and so are a merchant's wares from them.
+3. The treasury of a clan or club stays, only what these players put in or took out is corrected, with a line in the clan's log.
+
+Only the check of the rows refuses a save (or one before it that was refused). Any other error is a save that waits, see below. So it should never happen: a row belongs to somebody else only if it was changed by hand or an area was started twice. Look into every line (`saverefused`).
+
+Who goes back together can be many: everybody who bought or sold the same kind of thing at one merchant since his last save is linked, as nobody can tell whose of them it was.
+
+One thing can get lost: Anna drops an item and is saved without it, Bert picks it up, and his save is refused. Then it is in no save, like things lying loose in a crash.
+
+### When the database can't write
+
+Disk full, a table that is locked, missing or broken, a value it doesn't take: everybody plays on, and the save is kept in memory and tried again after 1, 2, 4 ... and at most 30 seconds (`LATE_PAUSE`, `src/database.c`), however long it takes.
+
+- Whatever builds on a save that waits, waits behind it: the next save of the same character, or of somebody who got something from him. Everybody else's go on, so one that can never be written holds up nobody else. A character whose save waits gets no regular saves on top of it, so the list stays short.
+- Whoever leaves meanwhile can't log in before his save is through ("Please try again"), and the stash can't be taken by another area. So nobody ever comes back from an older save while a newer one is on its way.
+- **How the operator sees it:** `SAVE FAILED: <error>, characters <numbers>, ...` in the area's log at the first failure, `SAVE WAITS` every 10 seconds as long as there is one, and `SAVE OVER` at the end; the error's own text is in the `save:` line above. The same as `savelate` in the telemetry. What to do: fix the database (free the disk, repair the table). Don't restart the area servers before that: the saves are only in their memory.
+- If the area server is shut down all the same, it goes on trying for 20 seconds (`LATE_QUIT`), then it writes `SAVE LOST` for each and stops. That is like a crash for these characters: everybody is back at his last save that worked, and nothing is there twice.
 
 What a crash can still cost: things lying loose on the ground, if the one who dropped them was saved since (as if they had decayed), and what an NPC has in his hand between being given it and looking at it, at most a second. Everybody comes back as he was at his last save, so progress since then is gone, for a group all at once: at most 2 minutes, see "How often".
 
@@ -115,4 +140,4 @@ Somebody may still be saved in an area that is gone. `save_open_area()` and `sav
 ## Not covered yet
 
 - `db_rescue_char` (the admin rescue command) still checks only the blob size.
-- Clan, club and depot blobs are raw structs too and have no version.
+- Clan and club blobs are raw structs too and have no version.

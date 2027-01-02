@@ -21,7 +21,7 @@ Instead of demons he can dig for silver in the Mine (say "silver"). So many unit
 
 Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) count in the rules, ranks 25 to 46 (97,336 points) are titles. All names stand in one table, `rankname` in `src/mission.c`.
 
-A demon counts for one mission only: that of the player who did most of the damage, or in his party that of the member whose turn it is (`docs/groups.md`).
+A demon counts for the player who did most of the damage. In dense pents a group of demons counts for every member of his party who fights, each with (100 + 25 a further member) / members of a demon, in 3.5's pents for the member whose turn it is (`docs/groups.md`).
 
 ## The demon lord
 When a player has slain the last demon of a governor's mission, the ground trembles, and five seconds later a demon lord comes to him: Earth, Fire, Ice or Hell, after the area. The mission itself is solved and paid as before; the lord is a fight on top. All numbers are in `src/mission.h` (`LORD_*`), the attacks in `src/lordattack.h`, the rest in `src/missionlord.c`.
@@ -43,7 +43,7 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 | Ice: lightning balls along lanes through you | one lane 3 wide | that and a narrow one across | both diagonals, then both straight | a lane, then the two beside it |
 | Hell: both, fire from himself and ice along lanes through you | 8, then a narrow lane | a wide lane, then 8 | both diagonals, then 12 | 8, then both straight, then 8 between the first |
 
-- **You can always walk off a mark.** Whoever is struck gets away only now and then (`char_can_flee()` in `src/escape.c`: 1 try in 20 without Stealth, one try a second). A player on a tile that a pending mark will hit walks off it without that roll, whoever strikes him, until the mark has landed; then the roll counts again. That goes for every marked attack of a monster: demon lords, bosses of random dungeons, bolts, and the heavy blows of big demons. Against players nothing changes: if one of them strikes him, too, the roll stays. Bodies still block: one strikes only straight ahead, so four around him leave no way at all.
+- **You can always walk off a mark.** Whoever is struck gets away only now and then (`char_can_flee()` in `src/escape.c`: 1 try in 20 without Stealth, one try a second). A player on a tile that a pending mark will hit walks off it without that roll, whoever strikes him, until the mark has landed; then the roll counts again. That goes for every marked attack of a monster: demon lords, bosses of random dungeons, bolts, and the heavy blows of big demons. Against players nothing changes: if one of them strikes him, too, the roll stays. Bodies still block: one strikes only straight ahead, so four around him leave no way at all. Demon lords mark the ground even then, bosses of random dungeons don't.
 - **What they cost** (`python tools/builds/exprate.py lordhits`, dense pents, builds in typical gear, lord of your level to 5 above): one hit takes 7 to 15% of a warrior's life and 3 to 6% of a mage's (life counts hp and Magic Shield), staying in for 4 seconds of rain or two waves 14 to 30% and 6 to 13%. Right beside a fire lord three waves can hit. That is as much as 2 to 35 seconds of his blows for a warrior and 1 to 6 for a mage. Marks that cross hit once in each wave. Against a lord without marked attacks the fight is 1.2 to 1.7 times as long, as he can't be struck while you step out; after 100 demons 27 to 101 seconds for a warrior and 37 to 260 for a mage. In the model, which steps out of 85% of the attacks, both win all of these fights.
 
 | Level, lord of the same level | His blows a second | One hit | Staying in | After 100 demons, without and with the attacks |
@@ -93,7 +93,7 @@ A group drops as much as one demon did (its first carries it), and counts once f
 They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. `tests/unit/pents_test.c` plays groups that have to go round a fence, round a corner, through a shut door and through a gap. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 2,016, 1,856 and, in Hell, 1,024 characters. 2,048 is the most the server and the client can count, and Earth would need nearly all of it, so pentagrams nobody touches stop filling up while fewer than 256 characters are free: in Earth about one in ten stands empty until it is touched.
 
 ### More demons for a party
-A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each gets 63, 50, 44, 40 or 38% of it in a party of 2 to 6, and a group counts for one member's mission. Alone everybody earned more. So a pentagram calls more demons for a party. The demons themselves never change: same blows to kill, same Immunity, same exp. All numbers are in `src/demonkind.h` (`PARTY_MORE` and what follows it).
+A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each gets 63, 50, 44, 40 or 38% of it in a party of 2 to 6, and as much of a group counts for his mission. Alone everybody earned more. So a pentagram calls more demons for a party. The demons themselves never change: same blows to kill, same Immunity, same exp. All numbers are in `src/demonkind.h` (`PARTY_MORE` and what follows it).
 
 | Members who fight | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|
@@ -104,7 +104,7 @@ A party (docs/groups.md) splits the exp of a kill, 25% more a member, so each ge
 - **Who counts**: members of the toucher's party who are near (`killshare_place_near()`: 8 tiles, or 20 in sight), have struck, cast at an enemy or healed a member within the last 30 seconds (`PARTY_FIGHT_SECONDS`), and would get exp for these demons. They are counted again for every group that is still to come.
 - **Strangers**: no demons are added while a player who isn't in the party is within 13 tiles of the pentagram, as far as a demon there could notice him. So nobody can be buried in demons by others. The party reads why once. Gods who are invisible don't count.
 - **When members leave**: the demons who are there stay. Once no player at all has been within 20 tiles for 30 seconds the added groups go, and whoever comes next finds the usual one.
-- **Missions, loot**: each added group is a group like any other: it counts once for a mission (members take turns), and its first demon carries loot. Drops of dense pents go by the same 25% a member as the exp, not by the higher percentages of docs/looting.md.
+- **Missions, loot**: each added group is a group like any other: it counts for the missions of all who fight (`docs/groups.md`), and its first demon carries loot. Drops of dense pents go by the same 25% a member as the exp, not by the higher percentages of docs/looting.md.
 - **Room**: added groups come only while 128 characters are free, the usual ones while 64 are. The 256 left free by untouched pentagrams are for them (`MORE_IDLE`).
 - **The switch**: `party_pents=0` in a config file or `AS35_PARTY_PENTS=0` for the whole server, or a god says `/pents party 0` and `/pents party 1` for one area until it restarts.
 
@@ -113,22 +113,23 @@ What each member earns against somebody alone, exp with missions and drops, from
 | Members | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|
 | exp before | 81% | 71% | 64% | 61% | 56% |
-| exp now | 90% | 92% | 97% | 97% | 98% |
+| exp now | 100% | 111% | 119% | 124% | 129% |
 | drops before (with this 25%) | 84% | 79% | 74% | 73% | 70% |
-| drops now | 123% | 132% | 138% | 148% | 153% |
+| drops now | 122% | 130% | 136% | 146% | 149% |
 
-Still more groups add nothing to the exp in the model (with 3.5, 5, 7, 9 and 11 it says 90 to 97% too), for then the fights take all the time. Drops gain more because a mission counts a group for one member only, without the 25%. The model lets everybody fight for himself; real members help each other.
+Before is without added groups and with a group counting for one member's mission. The model is higher than the real server for big parties, probably because it lets a party find and split its fights without losing time.
 
-Scripted warriors with typical gear on a real server, seven minutes a round, levels 20, 50 and 75 in parties of 2, 3 and 5 against one alone (two rounds alone, one of each party, so give or take 15%):
+Scripted warriors with typical gear on a real server, seven minutes a round, in parties of 2, 3 and 5 against one alone, two to four rounds each. All exp is kill exp and the missions, which are counted from the groups slain. They drink when they are low:
 
 | Members | 2 | 3 | 5 |
 |---|---|---|---|
-| kill exp of each, before | 62 to 113% | 62 to 139% | 41 to 100% |
-| kill exp of each, now | 97 to 184% | 96 to 173% | 101 to 187% |
-| drops of each, now | 93 to 103% | 82 to 94% | 85 to 114% |
-| groups slain by the party, now, times alone | 1.5 to 1.6 | 1.6 to 1.9 | 2.1 to 2.8 |
+| level 50, all exp of each | 101% | 89% | 104% |
+| level 75, all exp of each | 98% | 112% | 96% |
+| level 50, kill exp of each | 99% | 81% | 95% |
+| level 75, kill exp of each | 99% | 105% | 95% |
+| mission demons of each, 50 and 75 | 103 and 97% | 98 and 114% | 113 and 97% |
 
-The high numbers are level 20, where alone is hardest. Parties of 2 and 3 at level 50 are left out where somebody died: the scripts never run away or drink, and it happened with the added demons (twice each) and without them (once). Kill exp and drops are where they should be; what is missing at high levels is the mission, which pays about 40% of the exp at 50 and 60% at 75 and counts a group for one member only. With it these warriors get about 83, 75 and 70% at level 75 and 86% in a party of five at 50 (the mission's share from the model). More demons can't make up for that.
+Single rounds of one size lie up to 19 points apart, so this says about as much as alone, not which size is best. Left out are two rounds at level 50: one alone who died, and one of five that fought only a sixth of the time. Nobody gains by a third who doesn't fight (one round each at 75): with one who never strikes by himself but hits back when he is hit each got 89%, with one the demons don't see the two who fought got 79% each, and a single demon counted for him. Drops were measured earlier, at 93 to 103, 82 to 94 and 85 to 114% of alone.
 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.

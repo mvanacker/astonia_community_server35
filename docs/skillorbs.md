@@ -98,7 +98,7 @@ From `python tools/builds/exprate.py orbs`: missions of 400 in dense pents and t
 
 - **Per demon, not per lord**, so eight short missions have the chance of one long one and only cost more walks to the governor. Silver missions and missions ended early bring no lord.
 - **Weak lords** don't pay: demons far below the player die hardly faster, since the way between the pentagrams takes most of the time, and they have fewer orbs.
-- **Parties**: one roll per lord, with the chance and the luck of the player he hunted, in whose share of the body it lies (docs/looting.md). Each demon counts for one member's mission only, so a party finds as many orbs as its kills are worth, and a member as many as he would alone at the same number of kills each.
+- **Parties**: one roll per lord, with the chance and the luck of the player he hunted, in whose share of the body it lies (docs/looting.md). Each demon counts for a party's missions as it does for the exp, 25% more a member in all (docs/groups.md), and a lord comes after each mission, so a member finds orbs as fast as he finishes missions.
 - **Fair**: on a track of its own (docs/fair-randomness.md), so never more than twice the average without one. A character's first comes after half the average at the earliest and one and a half at the latest, one on average: with the start other drops have, a new character for each orb would have found them in 0.58 of the time.
 
 Players who don't take missions find none.

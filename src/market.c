@@ -33,7 +33,6 @@
 #include <string.h>
 #include <time.h>
 #include <mysql/mysql.h>
-#include <mysql/errmsg.h>
 #include <mysql/mysqld_error.h>
 
 #include "server.h"
@@ -254,6 +253,8 @@ static int unhex(void *data, size_t size, const char *buf) {
     return 1;
 }
 
+int trx_result(MYSQL_RES **result); // database.c
+
 static int deadlock(void) {
     int err = mysql_errno(&mysql);
 
@@ -298,15 +299,11 @@ static int trx_do(MYSQL_RES **res, int *rows, const char *format, ...) {
     va_end(args);
     if (len >= (int)sizeof(buf)) {
         elog("market: query too long: %.80s", buf);
-        return TRX_REFUSED;
+        return TRX_FAILED;
     }
     if ((ret = trx_query(buf)) != TRX_OK) return ret;
     if (res) {
-        if (!(*res = mysql_store_result_cnt(&mysql))) {
-            db_store--;
-            // a select for update can meet its deadlock here
-            return deadlock() || (mysql_errno(&mysql) >= CR_MIN_ERROR && mysql_errno(&mysql) <= CR_MAX_ERROR) ? TRX_AGAIN : TRX_REFUSED;
-        }
+        if ((ret = trx_result(res)) != TRX_OK) return ret;
         *rows = mysql_num_rows(*res);
     } else if (rows) *rows = mysql_affected_rows(&mysql);
     return TRX_OK;
@@ -562,46 +559,6 @@ int market_trx_step(const char *step) {
     return TRX_OK;
 }
 
-// Steps of saves that were refused: in the game they happened. So they belong
-// to his next save that is written. If he is loaded again before that, they
-// never happened.
-static struct owed {
-    struct owed *next;
-    int cID;
-    char step[1];
-} *owed;
-
-void market_owe(const char *step) {
-    struct owed *o = need(sizeof(*o) + strlen(step)), **p;
-
-    o->cID = atoi(step + 1);
-    strcpy(o->step, step);
-    for (p = &owed; *p; p = &(*p)->next); // in their order
-    *p = o;
-    elog("market: not written, cID %d owes %.60s", o->cID, step);
-}
-
-int market_trx_saved(int cID) {
-    struct owed *o;
-    int ret;
-
-    for (o = owed; o; o = o->next) {
-        if (o->cID == cID && (ret = market_trx_step(o->step)) != TRX_OK) return ret;
-    }
-    return TRX_OK;
-}
-
-void market_saved(int cID) {
-    struct owed **p = &owed, *o;
-
-    while ((o = *p)) {
-        if (o->cID == cID) {
-            *p = o->next;
-            xfree(o);
-        } else p = &o->next;
-    }
-}
-
 void market_trx_start(void) {
     free_notes(pending);
     pending = NULL;
@@ -617,7 +574,6 @@ void market_trx_end(int written) {
 }
 
 void market_loaded(int cID) {
-    market_saved(cID);
     db_do(NULL, "update pickup set claim=0 where claim=%d", cID);
 }
 
@@ -959,7 +915,7 @@ static void db_back(const struct question *q, int staff) {
             return;
         }
         if (ret == TRX_OK) {
-            if (!read_item(&unit, res, row, 2)) ret = TRX_REFUSED;
+            if (!read_item(&unit, res, row, 2)) ret = TRX_FAILED;
             amount = atoi(row[1]);
             sID = atoi(row[4]);
             mysql_free_result_cnt(res);
@@ -971,7 +927,7 @@ static void db_back(const struct question *q, int staff) {
             unsure = 1;
         }
         mysql_query_con(&mysql, "rollback"); // which connects again, if need be
-        if (ret == TRX_REFUSED) break;
+        if (ret != TRX_AGAIN) break;
     }
     if (staff) post(chat_note(q, UNREACHABLE));
     else post(tell_note(q->cID, q->serial, MARKET_DONE_NOT, 0, UNREACHABLE));

@@ -123,6 +123,12 @@ int los_can_see(int cn, int xc, int yc, int tx, int ty, int maxdist) {
 
 static unsigned int turn[TESTCHARS], turns;
 
+static int rests[TESTCHARS]; // hasn't struck for 30 seconds
+
+int party_fights(int cn) {
+    return !rests[cn] && !idle[cn];
+}
+
 unsigned int party_last_turn(int cn) {
     return turn[cn];
 }
@@ -599,6 +605,40 @@ static void groups_and_turns(void) {
     for (n = 1; n <= 3; n++) expect("three groups for each mission", done[n], 3);
 }
 
+// In dense pents a kill counts for every member who fights.
+static void fighters(void) {
+    int who[PARTY_MAX], n, cnt;
+
+    six();
+    make(M, 0, 40, 10);
+    killshare_record(M, 3, 5000);
+    expect("all six", killshare_fighters(M, 1, who), 6);
+    expect("who did most is the first", who[0], 3);
+    for (n = cnt = 0; n < 6; n++) cnt |= 1 << who[n];
+    expect("each once", cnt, 0x7e);
+    rests[2] = 1;
+    idle[4] = 1;
+    ch[5].x = 100;
+    ch[6].level = 60;
+    cnt = killshare_fighters(M, 1, who);
+    expect("not who rests, idles, walked off or is too strong", cnt, 2);
+    expect("those two", who[0] * 10 + who[1], 31);
+    rests[2] = idle[4] = 0;
+
+    six(); // a strong one hunts far below himself: no exp, but his mission counts as alone
+    ch[1].level = 60;
+    make(M, 0, 40, 10);
+    killshare_record(M, 1, 5000);
+    expect("a strong one's own", killshare_fighters(M, 1, who) * 10 + who[0], 11);
+
+    six();
+    make(9, 1, 35, 11);
+    make(M, 0, 40, 10);
+    killshare_record(M, 9, 6000);
+    killshare_record(M, 1, 4000);
+    expect("a stranger who did most", killshare_fighters(M, 1, who) * 10 + who[0], 19);
+}
+
 int main(void) {
     enum { MON = 10,
            A = 1,
@@ -725,6 +765,7 @@ int main(void) {
     loot();
     ranges();
     mission_turns();
+    fighters();
     groups_and_turns();
 
     fprintf(stderr, "%d checks, %d failures\n", checks, failures);

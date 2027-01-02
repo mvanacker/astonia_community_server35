@@ -5,7 +5,7 @@
     python partymore.py --more 0,0,0,0,0      # with others: extra groups on a touch for 2 to 6 members, 0.5 is one every other time
 
 A model of players of one kind and build who stay together and share every fight evenly, each size at the
-place that pays it most, paid by the same rules as on the server: 25% more a member, split evenly, and a group of demons counts for one mission.
+place that pays it most, paid by the same rules as on the server: 25% more a member, split evenly, and a group of demons counts for each mission with the same 25% more a member, in parts of a demon.
 Nobody heals, blesses or stands in front for another, so real parties do better. Only a touch brings more demons: what stands at a
 pentagram when they come was called while nobody was near."""
 

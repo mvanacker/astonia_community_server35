@@ -409,6 +409,33 @@ static void test_lord(void) {
     expect("stones after 400", mission_lord_stones(400), 8);
 }
 
+// A party's demons count in parts for everybody, and nothing is lost by it.
+static void test_party(void) {
+    static const int parts[] = {400, 400, 250, 200, 175, 160, 150};
+    int n, k, rest;
+
+    for (n = 1; n <= 6; n++) {
+        struct mission m = {.count = 400, .level = 50, .type = MISSION_DEMONS, .per = 1};
+
+        expect("parts of a demon", mission_party_parts(n), parts[n]);
+        expect("grow as the exp does", mission_party_parts(n) * n, 400 + 100 * (n - 1));
+        for (k = rest = 0; k < 400; k++) mission_kill_parts(&m, 50, mission_party_parts(n), &rest);
+        expect("400 groups", m.done, parts[n]);
+        expect("whole ones", rest, 0);
+    }
+    {
+        struct mission m = {.count = 50, .done = 49, .level = 50, .type = MISSION_DEMONS, .per = 1};
+
+        rest = 300;
+        expect("another level counts nothing", mission_kill_parts(&m, 51, 250, &rest), 0);
+        expect("and nothing is kept of it", rest, 300);
+        expect("the last one", mission_kill_parts(&m, 50, 250, &rest), 1);
+        expect("done", mission_solved(&m), 1);
+        expect("the rest is for the next mission", rest, 150);
+        expect("nothing more for this one", mission_kill_parts(&m, 50, 400, &rest) * 1000 + rest, 150);
+    }
+}
+
 int main(void) {
     test_linear();
     test_rank();
@@ -417,6 +444,7 @@ int main(void) {
     nolimit_on = 0;
     test_silver();
     test_kills();
+    test_party();
     test_levels();
     test_words();
     test_ranks();

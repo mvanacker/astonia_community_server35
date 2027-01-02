@@ -92,6 +92,8 @@ EXT_SV_MARKER = 8
 EXT_SV_DIALOG = 9
 EXT_SV_ARMORY = 14  # the clan armory (docs/armory.md)
 EXT_CL_ARMORY = 11
+EXT_SV_STASH = 23  # depot and bank of the account (docs/stash.md)
+EXT_CL_STASH = 18
 EXT_SV_CLASS = 15  # class picks (docs/classes.md)
 EXT_CL_CLASS = 12
 EXT_SV_QUESTS = 16  # the quest log's steps, places and ways (docs/questlog.md)
@@ -121,6 +123,7 @@ CL_FLASH = 17
 CL_BALL = 18
 CL_PULSE = 38
 CL_TICKER = 33
+CL_CONTAINER = 7
 CL_CONTAINER_FAST = 34
 CL_LOOK_INV = 22
 CL_JUNK_ITEM = 30
@@ -1093,6 +1096,50 @@ class Client:
     def market_answers(self, kind: int) -> list:
         """The market's messages of this kind, oldest first."""
         return [parse_market(p) for sub, p in self.ext if sub == EXT_SV_MARKET and p[0] == kind]
+    def stash(self, what: int, form: str = "", *more):
+        """EXT_CL_STASH: 0 we have the window, 1 cursor, 2 take, 3 put, 4 tab, 5 deposit, 6 withdraw, 7 look, 8 sort, 9 close (docs/stash.md)."""
+        self.send_ext(EXT_CL_STASH, bytes([what]) + struct.pack("<" + form, *more))
+
+    def stash_window(self) -> dict:
+        """The stash as all EXT_SV_STASH so far show it: state, gold, usable, tabs [(may put in, colour, used, name)],
+        items {(tab, place): (number, sprite, name, description)}, said [text]. State 0: closed."""
+        now = {"state": 0, "gold": 0, "usable": 0, "tabs": [], "items": {}, "said": []}
+
+        def text(at):
+            return p[at + 1:at + 1 + p[at]].decode("latin-1"), at + 1 + p[at]
+
+        for p in [p for sub, p in self.ext if sub == EXT_SV_STASH]:
+            at = len(p)
+            if p[0] == 1 and p[1] == 0:
+                now.update(state=0, gold=0, usable=0, tabs=[], items={})
+                at = 2
+            elif p[0] == 1:
+                now.update(state=p[1], usable=p[3], gold=struct.unpack_from("<I", p, 5)[0], tabs=[])
+                at = 10
+                for _ in range(p[9]):
+                    name, end = text(at + 3)
+                    now["tabs"].append((p[at], p[at + 1], p[at + 2], name))
+                    at = end
+            elif p[0] == 2:
+                at = 3
+                for _ in range(p[2]):
+                    place, nr = struct.unpack_from("<BI", p, at)
+                    at += 5
+                    now["items"].pop((p[1], place), None)
+                    if nr:
+                        sprite = struct.unpack_from("<I", p, at)[0]
+                        name, at = text(at + 4)
+                        description, at = text(at)
+                        now["items"][p[1], place] = (nr, sprite, name, description)
+            else:
+                now["said"].append(p[1:].decode("latin-1"))
+            if at != len(p):
+                raise ValueError("EXT_SV_STASH %d of %d bytes, read %d" % (p[0], len(p), at))
+        return now
+
+    def click_container(self, slot: int):
+        """A place of the open container against the cursor."""
+        self.send(bytes([CL_CONTAINER, slot]))
 
     def trade_say(self, kind: int, fmt: str = "", *vals):
         """EXT_CL_TRADE: 0 hello, 1 ask, 2 answer, and for the open trade 3 offer, 4 gold, 5 accept, 6 back, 7 confirm, 8 close, 9 look."""

@@ -75,9 +75,6 @@ void market_loaded(int cID); // he comes from the database, not from a game he n
 // what the character gives to or gets from the market's tables.
 void market_trx_start(void); // also when it starts again
 int market_trx_step(const char *step);
-int market_trx_saved(int cID); // and what refused saves of his still owe
-void market_saved(int cID); // it is written: nothing owed any more
 void market_trx_end(int written);
-void market_owe(const char *step); // the step was not written
 
 #endif

@@ -23,7 +23,7 @@ Lending is one conditional `update` in the database, so two members in two areas
 
 Giving is the only step that moves an item from a character to the table. The new row is part of the transaction that saves the giver, and everybody he shared something with, without the item (docs/saves.md, "Exchanges"). A lost connection or a deadlock repeats all of it, so the player only sees the answer a little later. If the clan's last place was just taken, the grave keeper gets the item in the same transaction and puts it into the owner's depot at the next login.
 
-If the save is refused (`save refused` in the log), the clan has nothing, and in the database the giver still has the item. In the game nobody has it: the database thread remembers it, and the giver's next save that works, which is the one that takes it from him in the database, hands it to the grave keeper in the same transaction. The player is told to look in his depot after his next login. If he logs in again from the old save instead, he still carries it and the note is thrown away. So it is there once at every moment.
+If the save is refused (`save refused` in the log), the clan has nothing and the giver goes back to his last save, where he still carries the item (docs/saves.md, "When a save is refused").
 
 ## Messages
 
