@@ -475,13 +475,13 @@ static void open_deal(int cn, int co) {
 
 // ----- invitations -----
 
-static void tell_asked(const struct one *from, int co, int ticks) {
+static void tell_asked(int nr, int co, int ticks) {
     struct out o = {.len = 0};
 
     put(&o, SV_ASKED, 1);
     put(&o, co, 2);
     put(&o, ticks, 2);
-    send_out(from->nr, &o);
+    send_out(nr, &o);
 }
 
 static void end_invite(struct invite *i, int why) {
@@ -494,7 +494,7 @@ static void end_invite(struct invite *i, int why) {
         put(&o, why, 1);
         send_out(i->to.nr, &o);
     }
-    if (is_here(&i->from)) tell_asked(&i->from, i->to.cn, 0);
+    if (is_here(&i->from)) tell_asked(i->from.nr, i->to.cn, 0);
     memset(i, 0, sizeof(*i));
 }
 
@@ -573,7 +573,7 @@ static void ask(int cn, int co) {
     put(&o, ch[cn].level, 1);
     put_str(&o, ch[cn].name);
     send_out(ch[co].player, &o);
-    tell_asked(&i->from, co, TRADE_INVITE);
+    tell_asked(i->from.nr, co, TRADE_INVITE);
     log_char(cn, LOG_SYSTEM, 0, "You ask %s to trade.", ch[co].name);
 }
 
@@ -674,6 +674,7 @@ void trade_receive(int nr, const unsigned char *data, int len) {
     if (len < 1 || data[0] >= ARRAYSIZE(size) || len != size[data[0]]) return;
     if (data[0] == CL_HELLO) {
         player[nr]->knows_trade = data[1] >= HELLO;
+        if (player[nr]->knows_trade) tell_asked(nr, 0, 0); // so he knows that we have it too
         return;
     }
     cn = player[nr]->cn;

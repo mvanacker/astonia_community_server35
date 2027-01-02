@@ -37,7 +37,7 @@ The `ppd` records have no size check at login: `set_data()` grows a record that 
 
 The class picks (`docs/classes.md`) needed no new version: `struct classpick_ppd` (src/classpick.h) is a new block with a version of its own, and Whirlwind, Charge and Battle Standard use values 41 to 43, which every save has and which were always 0.
 
-What random dungeons have paid (`docs/random-dungeons.md`) needed none: `struct dungeon_ppd` (src/dungeon.h) is a new block, and the level reached stays in 3.5's `struct shrine_ppd`. An older server keeps the block and ignores it.
+What random dungeons have paid (`docs/random-dungeons.md`) needed none: `struct dungeon_ppd` (src/dungeon.h) is a new block, and the level reached stays in 3.5's `struct shrine_ppd`, a byte, so the levels end at 250. The block grew by 16 bytes at its end for the levels from 128 on; a shorter one from before is filled up with zeros. An older server keeps the block and ignores it.
 
 The luck with rare drops (`docs/fair-randomness.md`) needed no new version either: `struct rareluck_ppd` (src/rareluck.h) is a new block. A character without it, or with one too short, starts its tracks anywhere, as a new one does (the one for orbs of one skill halfway). An older server keeps the block and ignores it.
 

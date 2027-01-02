@@ -108,3 +108,131 @@ class=1
 group=14
 driver=159
 ;
+
+# Elites, one leads a group. Sprites 720 to 725: src/demonkind.h says what older clients see.
+
+crypt_fast:
+name="Skeleton Runner"
+description="Light bones, and never still. It is upon you before you have seen it."
+sprite=724
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_knight:
+name="Skeleton Knight"
+description="It was a knight once. The shield arm has forgotten nothing."
+sprite=720
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_warded:
+name="Warded Skeleton"
+description="Runes are carved into every bone. Magic runs off them like water."
+sprite=725
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_fire:
+name="Skeleton Fire Mage"
+description="A mage in life and in death. Its hands burn, and do not burn up."
+sprite=721
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_storm:
+name="Skeleton Storm Mage"
+description="A mage in life and in death. Lightning crawls over its ribs."
+sprite=722
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
+
+crypt_frost:
+name="Skeleton Frost Mage"
+description="A mage in life and in death. The air around it is ice."
+sprite=723
+sound=1
+flag=CF_INFRARED
+flag=CF_UNDEAD
+V_HP=3
+V_ENDURANCE=3
+V_WIS=3
+V_INT=3
+V_AGI=3
+V_STR=3
+balanced=1
+spell=weapon_spell_med
+spell=armor_spell_med
+class=1
+group=14
+driver=158
+;
