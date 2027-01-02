@@ -249,6 +249,17 @@ static void breath(int cn, int serial, int marked, int unused1, int unused2) {
     }
 }
 
+// Can he leave his tile? With a wall or somebody on each of his four sides he can't (do_walk(), a diagonal step needs
+// both sides free), and no mark could be avoided. Demon lords in the pentagrams don't ask (missionlord.c).
+static int can_leave(int co) {
+    static const int side[4] = {1, -1, MAXMAP, -MAXMAP};
+    int n, m = ch[co].x + ch[co].y * MAXMAP;
+
+    for (n = 0; n < 4; n++)
+        if (!(map[m + side[n]].flags & (MF_MOVEBLOCK | MF_TMOVEBLOCK))) return 1;
+    return 0;
+}
+
 static int mark_ground(int cn, int co, struct dungeon_mob_data *dat) {
     struct lord_mark m[LORD_MARKS];
     int cnt, n, last = 0, known = ch[cn].level < 30 ? 2 : ch[cn].level < 60 ? 3
@@ -371,7 +382,7 @@ static int archer(int cn, struct dungeon_mob_data *dat) {
     fight_driver_update(cn);
     if (!(co = fight_driver_nearest(cn))) return 0;
     dist = max(abs(ch[cn].x - ch[co].x), abs(ch[cn].y - ch[co].y));
-    if (lord_attacks && ticker >= dat->next && dist <= LORD_REACH && can_attack(cn, co) && char_see_char(cn, co) && lord_shot(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y, wall, &m) && lord_mark_hits(&m, ch[co].x, ch[co].y)) {
+    if (lord_attacks && ticker >= dat->next && dist <= LORD_REACH && can_attack(cn, co) && char_see_char(cn, co) && can_leave(co) && lord_shot(ch[cn].x, ch[cn].y, ch[co].x, ch[co].y, wall, &m) && lord_mark_hits(&m, ch[co].x, ch[co].y)) {
         dat->marked = ticker;
         dat->over = ticker + m.ticks;
         dat->next = dat->over + ARCHER_PAUSE;
@@ -493,12 +504,12 @@ void dungeon_boss(int cn, int ret, int lastact) {
             call_help(cn, co, dat);
             return;
         }
-        if (t->sand && !dat->sand && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE / 2) {
+        if (t->sand && !dat->sand && ch[cn].hp < ch[cn].value[0][V_HP] * POWERSCALE / 2 && can_leave(co)) {
             throw_sand(cn, co, dat);
             return;
         }
         dist = max(abs(ch[cn].x - ch[co].x), abs(ch[cn].y - ch[co].y));
-        if (lord_attacks && dist <= LORD_REACH && ticker >= dat->next && can_attack(cn, co) && mark_ground(cn, co, dat)) return;
+        if (lord_attacks && dist <= LORD_REACH && ticker >= dat->next && can_attack(cn, co) && can_leave(co) && mark_ground(cn, co, dat)) return;
     }
     if (fight_driver_attack_visible(cn, 0)) return;
     if (fight_driver_follow_invisible(cn)) return;
