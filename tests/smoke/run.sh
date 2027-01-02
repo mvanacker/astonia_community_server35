@@ -94,11 +94,11 @@ SMOKE_GROUPS="$chosen" SMOKE_DB_CMD="$COMPOSE exec -T db mariadb -uroot -pastoni
 
 echo "Checking that no area server crashed..."
 running=$($COMPOSE exec -T server pgrep -c server35)
-if [ "$running" -lt 29 ]; then
-    echo "FAIL only $running of 29 area servers still running"
+if [ "$running" -lt 30 ]; then
+    echo "FAIL only $running of 30 area servers still running"
     exit 1
 fi
-echo "PASS all 29 area servers still running"
+echo "PASS all 30 area servers still running"
 
 if [ "${SANITIZE:-0}" = "1" ]; then
     echo "Checking the server log for sanitizer reports..."
@@ -112,12 +112,12 @@ fi
 echo "Checking the pentagram areas..."
 # every minute: characters, time of a tick (41,666 us is all there is at 24 a second), ticks that took longer
 online=$($COMPOSE logs server | grep " TEL .*ev=online" || true)
-for area in 4 7 9; do
+for area in 4 7 9 27; do
     lines=$(echo "$online" | grep " a=$area " | sed 's/.*ev=online //')
     echo "    area $area: $(echo "$lines" | awk '{ for (n = 1; n <= NF; n++) { split($n, a, "="); v[a[1]] = a[2] } if (v["chars"] > c) c = v["chars"]; if (v["tick_us"] > t) t = v["tick_us"]; if (v["tick_max_us"] > m) m = v["tick_max_us"]; s += v["slow"]; k++ } END { print k " minutes, up to " c " characters, average tick at most " t " us, longest " m " us, " s " ticks over 41,666 us" }')"
     chars=$(echo "$lines" | sed 's/.*chars=\([0-9]*\).*/\1/' | sort -n | tail -1)
     ticks=$(echo "$lines" | sed 's/.*tick_us=\([0-9]*\).*/\1/' | sort -n | tail -1)
-    if [ "$chars" -lt 1000 ]; then
+    if [ "$chars" -lt $([ "$area" = 27 ] && echo 450 || echo 1000) ]; then
         echo "FAIL dense pentagrams of area $area call few demons"
         exit 1
     fi
@@ -126,7 +126,7 @@ for area in 4 7 9; do
         exit 1
     fi
 done
-$COMPOSE logs server | grep " TEL .*ev=pents " | sed 's/.*\( a=[479]\) .*ev=pents/   \1/' || true
+$COMPOSE logs server | grep " TEL .*ev=pents " | sed 's/.*\( a=\(4\|7\|9\|27\)\) .*ev=pents/   \1/' || true
 echo "PASS the pentagram areas are full and keep 24 ticks a second"
 
 echo "Checking terrain..."
@@ -237,8 +237,8 @@ if [ "${SANITIZE:-0}" != "1" ] && only pentagrams; then
         exit 1
     fi
     running=$($COMPOSE exec -T server pgrep -c server35)
-    if [ "$running" -lt 29 ]; then
-        echo "FAIL only $running of 29 area servers still running"
+    if [ "$running" -lt 30 ]; then
+        echo "FAIL only $running of 30 area servers still running"
         exit 1
     fi
     echo "PASS the earth pentagrams keep 24 ticks a second with 16 players"
