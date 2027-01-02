@@ -53,6 +53,7 @@ The old protocol has only a few free command codes, so every Astonia 4 message t
 | 13 | | `EXT_CL_QUESTS`: the quest log: ask for it, hide a quest, guide, ask the way |
 | 17 | `EXT_SV_DUNGEON`: the random dungeon the player is in, its explored parts, marks and state (see docs/random-dungeons.md) | |
 | 20 | `EXT_SV_OPTIONS`: the options the player can switch, all in one list | |
+| 24 | `EXT_SV_PULSE`: the demons in view that a Pulse would slay now | |
 | 15 | | `EXT_CL_OPTIONS`: ask for the options, set one |
 | 21 | `EXT_SV_TRADE`: the trade window between two players | |
 | 16 | | `EXT_CL_TRADE`: the trade window: ask, answer, offer, accept |
@@ -82,7 +83,7 @@ One byte, 1: this client has models for the demon sprites 700 (small), 701 (big)
 
 With the byte 2 it has models for the demon lords too, 709 (earth), 710 (fire) and 711 (ice), so a lord's body can be told from an ordinary demon's. With 1, what clients from before the lords' sprites say, a lord is 3.5's demon as he always was. With the byte 3 it has models for the demons of Hell too, 712 (small), 713 (big), 714 (caster) and 715 (the lord), see docs/hell.md. With 2 it gets the fire kinds 703 to 705 and the fire lord 710 for them, with 1 the fire kinds and 3.5's fire demon 157 for the lord, and without the message sprite 361, which the community client has and which is 157 for a client that says 1 or 2. An older server takes anything higher for the highest it knows. The lords have these sprites in dense pents only; elsewhere they are 3.5's demon for everybody.
 
-With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. Every number means all those below it as well. Without them a client gets 3.5's skeletons, sprite 299, or 8 for the mages (docs/random-dungeons.md). Elites are meant to be drawn bigger than others, and stand on one tile.
+With the byte 4 it has models for the crypt's elites 720 (skeleton knight) and 721, 722 and 723 (skeleton mages of fire, lightning and frost; one model with different hands will do), and with 5 for 724 (skeleton runner) and 725 (warded skeleton) too. 6 adds the elites and the boss of the mine, 726 to 732, and 7 those of the robbers' den, 733 to 739, with the chief's guards 740 and 741. Every number means all those below it as well. Without them a client gets a sprite of 3.5 instead: the crypt's skeletons 299, or 8 for the mages, golems and a spider for the mine, robbers for the den (docs/random-dungeons.md, "What each type looks like"). Elites are meant to be drawn bigger than others, and stand on one tile.
 
 The protocol version can't tell: the community client speaks version 4 too, and a sprite it lacks would leave the demon invisible. The view-only connection of the area pre-connect always gets 3.5's. Rules in `src/demonkind.h`.
 
@@ -97,9 +98,20 @@ Mages and Seyan'Du have the skill Pulse again (`src/pulse.h`, `docs/pentagram_qu
 | What he is doing | `SV_ACT` with 19 (`PAC_PULSE`), no coordinates. On the map the action is 22, the gesture of Freeze |
 | Effect 21, `cef_pulse` (`nr`, `type`, `start`) | the wave, at the caster's tile (`SV_UEFFECT`), 6 ticks from `start`, out to 2 tiles |
 | Effect 22, `cef_pulseback` (`nr`, `type`, `cn`, `x`, `y`) | life drawn from the slain character `cn` to the caster on tile `x`, `y`, 7 ticks. One for each demon it slew: the sign that it worked |
-| Settings | text commands `/autopulse` (cast by itself whenever it brings more mana than it costs) and `/nopulse` (not while the lost connection fights on) |
+| Settings | text commands `/autopulse` (cast by itself as soon as it would slay one demon) and `/nopulse` (not while the lost connection fights on) |
 
 Useful on the action bar: it reaches demons within 2 tiles (a square) that have at most 75% of their life left, and slays those with less than its power. Power in points of life = strength x (100 + 4 x (Pulse - Immunity)) / 1000, at least strength / 100, where strength is Pulse, or 8 x mana if that is less. It costs strength / 8 mana.
+
+### `EXT_SV_PULSE` (24): whom a Pulse would slay now
+
+Life in percent doesn't tell it: a Pulse must take all the life a demon has left, and a big demon at 70% has three times what it takes. So the server says it, by the rule the spell itself uses (`pulse_finishes()` in `src/tool.c`), with the caster's Pulse and mana of this moment. To protocol 4 clients whose character has Pulse, when it changed, looked at 6 times a second; once after every login even if it is empty, so a client knows that the server sends it.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | bit 0: Pulse works where he is (dense pentagrams). Bit 1: a Pulse cast now would slay somebody. Ignore the others |
+| 1 | 2 each | character numbers, little-endian: every demon in view that a Pulse would slay if he were in reach. At most 64 |
+
+It is the whole list every time. Mark these demons and no others; light the button while bit 1 is set. With less mana than the full cost (Pulse / 8) the spell is weaker and the list is for that weaker spell. A Pulse that slays nobody costs the same and says so in a line of text, at most every 5 seconds.
 
 ### `EXT_SV_COMBAT` (7): in combat
 
@@ -234,6 +246,9 @@ Payload, 12 bytes, little-endian (a client accepts longer payloads and ignores t
 | 9 earth mud | `AC_EARTHMUD` | the aimed tile | 1 |
 | 10 heavy blow | `AC_SMASH` | the tile the victim stood on when it began (and the player standing there) | 1 |
 | 11 call | a boss calls servants | only as a mark of marked ground, see below: one will rise on this tile. Hurts nobody | 0 |
+| 12 strike | the Stone Golem of a random dungeon | a mark as well: the ground bursts on these tiles | 1 |
+| 13 sand | the Robber Chief of a random dungeon | a mark as well: whoever stands there when it flies is slowed for three seconds. Hurts nobody | 2 |
+| 14 missile | the same, his knives, and the bolts of his guard with the crossbow | a mark as well: something flies along the line when its time is up. The server shows no missile for it, draw one; its damage comes at once on the whole line | 0 |
 
 A heavy blow (big demons, `src/demonkind.h`) is always sent, whatever its danger. It lands 42 ticks after it starts and hits everybody who then stands in the area, with no hit roll. On the map it is action 6 (`AC_ATTACK3`) with that long duration. Draw it on the tile: it does not follow the target.
 
@@ -246,7 +261,7 @@ Danger: for melee and fire (fireball, fire ring) the server estimates the damage
 | 12 | u8 | number of marks, at most 24 (`LORD_MARKS`) |
 | 13 + 8n | s8 x4 | `x1 y1 x2 y2`: a line from one tile to the other, relative to `x`, `y`; a single tile if both are the same |
 | 17 + 8n | u8 | `radius` of tiles around every tile of the line, a square |
-| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call |
+| 18 + 8n | u8 | `ticks` until it hits, 48 for the first wave, 36 for a call, a strike, sand and missiles |
 | 19 + 8n | u8 | `stay`: ticks it stays dangerous after that (acid rain, mud), else 0 |
 | 20 + 8n | u8 | `kind` |
 

@@ -73,6 +73,13 @@ if ! "$out/pulse_test"; then
 fi
 echo "PASS Pulse rules"
 
+$CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/pulse_hook_test" tests/unit/pulse_hook_test.c src/pulse_hook.c -lz
+if ! "$out/pulse_hook_test"; then
+    echo "FAIL what a mage is told about Pulse"
+    exit 1
+fi
+echo "PASS what a mage is told about Pulse"
+
 $CC -m32 -O2 -Wall -Werror -Wno-pointer-sign -Isrc -o "$out/lordbody_test" tests/unit/lordbody_test.c src/lordbody.c src/effect.c src/los.c
 if ! "$out/lordbody_test"; then
     echo "FAIL demon lords as targets of spells"
@@ -407,7 +414,7 @@ echo "PASS what a demon lord leaves"
 
 # 3,000 layouts of random dungeons and the numbers of their rewards
 $CC -m32 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers -Wshadow -Werror -Wno-pointer-sign -fno-strict-aliasing -Isrc \
-    -o "$out/dungeon_test" tests/unit/dungeon_test.c src/dungeongen.c src/dungeonrule.c src/nolimit.c
+    -o "$out/dungeon_test" tests/unit/dungeon_test.c src/dungeongen.c src/dungeoncave.c src/dungeonrule.c src/nolimit.c
 if ! "$out/dungeon_test"; then
     echo "FAIL random dungeons: layouts or rewards"
     exit 1

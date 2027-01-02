@@ -71,6 +71,7 @@ extern int new_dungeons; // server.c, from the config: 0 leaves area 14 to rando
 #define DUN_PACK_SIZE 14
 #define DUN_MARKS 8
 #define DUN_DECOS 64
+#define DUN_THINGS 6 // sprites of each sort a type has to choose from
 #define DUN_DOOR_MIN 2 // tiles a door is wide
 #define DUN_DOOR_MAX 3
 
@@ -103,14 +104,20 @@ enum { DUNK_NONE,
        DUNK_FIRE, // casters, each strong in one school, so that the usual Immunity is not enough
        DUNK_STORM,
        DUNK_FROST,
+       // who stands beside a boss
+       DUNK_SHIELD,
+       DUNK_ARCHER,
        DUNK_KINDS };
 
-enum { DUND_SKULL1,
-       DUND_SKULL2,
-       DUND_CANDLE };
+// what lies and stands around
+enum { DUND_LIGHT,
+       DUND_LITTER, // one steps over it
+       DUND_BLOCK, // in the way, but lower than one's eyes: the tile counts as a wall
+       DUND_TENT, // 3 x 3 tiles of wall, this is the one in their middle
+       DUND_FIRE }; // in the way like a block, and light
 
 struct dun_room {
-    unsigned char x1, y1, x2, y2; // inside the walls
+    unsigned char x1, y1, x2, y2; // inside the walls; of a cave the corners of the smallest rectangle around it
     unsigned char doors, shape;
     unsigned char boss, entrance;
 };
@@ -131,12 +138,13 @@ struct dun_layout {
     unsigned int seed; // the one that made it, after those that were refused
     int tries; // layouts refused before this one
     unsigned char tile[DUN_SIZE][DUN_SIZE]; // [y][x]
+    unsigned char zone[DUN_SIZE][DUN_SIZE]; // the room a tile belongs to, from 1 on, 0: none, a door or rock
     int rooms, packs, marks, decos;
     struct dun_room room[DUN_ROOMS];
     struct dun_pack pack[DUN_PACKS];
     struct dun_mark mark[DUN_MARKS]; // the exit and the boss first
     struct {
-        unsigned char x, y, what;
+        unsigned char x, y, what, nr; // DUND_*, which of them
     } deco[DUN_DECOS];
     int monsters; // without the boss
     int units; // what they count for the boss's door, dun_weight()
@@ -145,15 +153,31 @@ struct dun_layout {
     unsigned char seal_x[DUN_DOOR_MAX], seal_y[DUN_DOOR_MAX];
 };
 
+enum { DUNL_ROOMS, // rectangles with doors between them
+       DUNL_HALLS, // the same, but few and large, with wide doors, tents and crates
+       DUNL_CAVES }; // winding tunnels and caves, no doors, dungeoncave.c
+
 // What a type of dungeon is: everything a new one needs, apart from art.
 struct dun_type {
-    const char *name; // for players
-    const char *boss; // the template of its boss, and his name
+    const char *name; // for players, who hear it only inside
     const char *boss_name;
     int boss_element; // LORD_*: whose marked attacks he makes (lordattack.h)
-    int wall, walls; // sprites: the first of so many
+    int calls, helpers; // he calls help so often, at even parts of his life, and so many for one player
+    const char *helper; // their template. They are of the kind SWARM
+    const char *call; // what he says then
+    const char *guard[2]; // who stands beside him from the beginning: kinds SHIELD and ARCHER, NULL: nobody
+    int sand; // 1: at half his life he throws sand and runs to another corner
+    int layout; // DUNL_*
+    int min_rooms, max_rooms;
+    int min_room, max_room; // tiles a side, of rectangles
+    int wall, walls; // sprites: the first of so many, 9: in squares of 3 x 3 like the floor
     int floor; // the first of 9
-    int min_room, max_room; // tiles a side
+    const char *light; // item
+    int lights; // of 10 things lying around
+    int litter[DUN_THINGS], block[DUN_THINGS]; // sprites, 0: no more
+    int blocks; // at most so many of those in a dungeon
+    int tent, tents; // sprite of all nine tiles, most of them in a dungeon
+    const char *fire; // item, NULL: none
     const struct dun_group *group;
     int groups;
     const char *monster[DUNK_KINDS]; // template of each kind, zones/14
@@ -191,10 +215,9 @@ enum {
 extern const char *const dun_check_name[DUNC_CNT];
 
 // ---- what a good layout is ----
-#define DUNG_ROOMS_MIN 11
-#define DUNG_ROOMS_MAX 26
 #define DUNG_BOSS_WAY 40 // steps from the entrance to the boss at least
 #define DUNG_DEADEND 10 // steps into a dead end without a shrine at most, and it is one room
+#define DUNG_DEADEND_CAVE 22 // the same with the tunnel that leads to it
 #define DUNG_MONSTERS_MIN 60 // for one player
 #define DUNG_MONSTERS_MAX 90
 #define DUNG_WAY_LEAST 48 // percent of the monsters in the rooms on the shortest way to the boss: about DUN_SEAL,
@@ -209,9 +232,16 @@ extern const char *const dun_check_name[DUNC_CNT];
 
 // Makes a layout until one is good. refused[DUNC_CNT] (or NULL) counts the others by reason. 0: none in DUN_TRIES.
 #define DUN_TRIES 2000
+// The same, a few tries at a time: tries number from to from + tries - 1. 0: none of those
+int dun_generate_some(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int from, int tries, int *refused);
 int dun_generate(struct dun_layout *l, int type, unsigned int seed, int size, int extra, int *refused);
 int dun_make(struct dun_layout *l, int type, unsigned int seed, int size, int extra); // one try, without the check: a DUNC_*
 int dun_check(const struct dun_layout *l); // knows nothing of how it was made
+int dun_draw_type(int roll); // which type a new dungeon is, all equally often. roll: any number
+int dun_roll(int n); // 0 to n - 1, of the seed
+int dun_room_at(const struct dun_layout *l, int x, int y); // -1: none
+int dun_roomy(const struct dun_layout *l, int nr); // are the ways in this room wide enough? -1: in all of it
+int dun_dig_caves(struct dun_layout *l); // dungeoncave.c: tiles, zones, rooms, the boss's with his seal and the entrance with the start. 0: it didn't fit
 int dun_steps(const struct dun_layout *l, int x, int y, short dist[DUN_SIZE][DUN_SIZE]); // walking distances from a tile, -1: none; returns the largest
 
 // ---- dungeonrule.c: monsters ----
