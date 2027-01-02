@@ -57,6 +57,8 @@ struct node {
     int saved; // characters: when that was, 0: he has just come
     int stored; // bodies and deals: has rows in the database
     int bury; // and with the next save they go to the grave keeper
+    unsigned long long keep; // the number of those rows, 0: never had any
+    int after; // clans and clubs: the save before they started anew, plus 1. 0: none
 };
 
 struct deal {
@@ -252,26 +254,28 @@ static void save_things(int a) {
         struct deal *d = deal + a - NODE_DEAL;
 
         cID = d->cID;
+        if (!node[a].stored && !d->held) node[a].keep = batch_number();
         for (n = 0; n < d->cnt; n++) item[cnt++] = d->item[n];
-        if (d->held || d->tokens) batch_bury_held(a);
+        if (d->held || d->tokens) batch_bury_held(node[a].keep);
         if (!node[a].bury) {
-            if (d->held || d->tokens) batch_held(a, d->sID, d->tokens);
+            if (d->held || d->tokens) batch_held(node[a].keep, d->sID, d->tokens);
             d->held |= d->tokens;
         } else {
             if (d->tokens) batch_tokens(d->sID, d->tokens);
-            if (d->held) batch_held_done(a);
+            if (d->held) batch_held_done(node[a].keep);
         }
     } else {
         int ct = a - NODE_BODY;
 
         cID = con[ct].owner & 0x7fffffff;
+        if (!node[a].stored) node[a].keep = batch_number();
         for (n = 0; n < CONTAINERSIZE; n++)
             if (con[ct].item[n]) item[cnt++] = con[ct].item[n];
     }
-    if (cnt || node[a].stored) batch_bury(a, 1); // if this is refused: what the database has of it, as after a crash
-    if (cnt || node[a].stored) node[a].stored = batch_things(a, cID, item, cnt, node[a].stored);
+    if (cnt || node[a].stored) batch_bury(node[a].keep, 1); // if this is refused: what the database has of it, as after a crash
+    if (cnt || node[a].stored) node[a].stored = batch_things(node[a].keep, cID, item, cnt, node[a].stored);
     if (node[a].bury) {
-        if (node[a].stored) batch_bury(a, 0);
+        if (node[a].stored) batch_bury(node[a].keep, 0);
         node[a].stored = node[a].bury = 0;
         node[a].ends = 1;
     }
@@ -311,6 +315,8 @@ static int save_ring(int a, int area, const char *gift) {
         if (nothing) continue; // the numbers are only for saves there are
         batch_node(n, node[n].save);
         if (node[n].save != node[n].born) batch_needs(n, node[n].save - 1);
+        else if (node[n].after) batch_needs(n, node[n].after - 1);
+        node[n].after = 0;
         for (k = 0; k < need_cnt; k++)
             if (need[k].a == n) batch_needs(need[k].tag.node, need[k].tag.save);
         needs_nothing(n);
@@ -486,6 +492,7 @@ void exchange_forget_body(int ct) {
 
     if (!node) return;
     starts_anew(a);
+    node[a].keep = 0;
 }
 
 void exchange_forget_stash(int nr) {
@@ -546,8 +553,8 @@ static void send_out(int cn) {
 static void take_back_things(int a) {
     int n, ct, in;
 
-    batch_release_things(a);
-    node[a].stored = node[a].bury = 0;
+    if (node[a].keep) batch_release_things(node[a].keep);
+    node[a].stored = node[a].bury = node[a].keep = 0;
     if (a >= NODE_DEAL) {
         struct deal *d = deal + a - NODE_DEAL;
 
@@ -626,7 +633,11 @@ static void take_back(const char *nodes) {
         if (victim[a]) {
             last[a] = node[a].save > node[a].born ? node[a].save - 1 : -1;
             starts_anew(a);
+            // a treasury goes on: its next save may not overtake one of its own that waits
+            if (a >= NODE_CLAN && a < NODE_BODY && last[a] >= 0) node[a].after = last[a] + 1;
         }
+    for (a = NODE_CLAN; a < NODE_BODY; a++)
+        if (node[a].after && is_gone((struct exchange_tag){a, node[a].after - 1})) node[a].after = 0;
 
     for (a = 1; a < NODES; a++) {
         if (!victim[a]) continue;

@@ -2749,6 +2749,21 @@ int command(int cn, char *ptr) // 1=ok, 0=repeat
         return 1;
     }
 
+    // saves of this area that the database couldn't write yet (docs/saves.md)
+    if ((len = cmdcmp(ptr, "latesaves", 9)) && (ch[cn].flags & CF_GOD)) {
+        int nr = 0;
+
+        ptr += len;
+        while (isspace(*ptr)) ptr++;
+        if (*ptr && (strncasecmp(ptr, "giveup ", 7) || (nr = atoi(ptr + 7)) < 1)) {
+            log_char(cn, LOG_SYSTEM, 0, "/latesaves shows the saves of this area that wait for the database, /latesaves giveup <number> gives one up.");
+            return 1;
+        }
+        if (nr) dlog(cn, 0, "gives up late save %d", nr);
+        db_late_saves(ch[cn].ID, nr);
+        return 1;
+    }
+
     if ((len = cmdcmp(ptr, "stashtabs", 9)) && (ch[cn].flags & CF_GOD)) {
         char name[40];
         int n;

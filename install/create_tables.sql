@@ -77,7 +77,7 @@ CREATE TABLE graves (
   item blob NOT NULL,
   area int(11) NOT NULL default 0,
   mirror int(11) NOT NULL default 0,
-  keep int(11) NOT NULL default 0,
+  keep bigint(20) unsigned NOT NULL default 0,
   PRIMARY KEY (ID),
   KEY cID (cID),
   KEY place (area,mirror,keep)
@@ -367,7 +367,7 @@ CREATE TABLE stash_tab (
 CREATE TABLE held_tokens (
   area int(11) NOT NULL,
   mirror int(11) NOT NULL,
-  keep int(11) NOT NULL,
+  keep bigint(20) unsigned NOT NULL,
   sID int(11) NOT NULL,
   tokens int(11) NOT NULL,
   PRIMARY KEY (area,mirror,keep)

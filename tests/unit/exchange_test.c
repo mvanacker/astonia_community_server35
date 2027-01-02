@@ -114,7 +114,8 @@ struct tab_row {
     struct blob items;
 };
 struct grave_row {
-    int ID, cID, area, mirror, keep, version;
+    int ID, cID, area, mirror, version;
+    unsigned long long keep;
     struct item item;
 };
 struct kept_row {
@@ -128,7 +129,8 @@ struct db {
     struct grave_row grave[GRAVES];
     struct kept_row kept[KEPT];
     struct held_row {
-        int keep, sID, tokens; // keep 0: free
+        unsigned long long keep; // 0: free
+        int sID, tokens;
     } held[4];
     struct blob clan;
     int club, next_grave, next_kept;
@@ -143,7 +145,8 @@ static struct shared {
 } *shared;
 static struct db work; // the same, and what the open transaction did
 static int in_trx, my_errno, affected, no_rows;
-static int full; // the disk of the database. 1: for everybody, else only for the save of this character
+#define NOBODYS -1
+static int full; // the disk of the database. 1: for everybody, NOBODYS: for what is saved without a character, else only for the save of this one
 static int trx_of, skipped; // whom the transaction is for; seconds that passed
 
 enum { KILL,
@@ -195,6 +198,12 @@ static int number_after(const char *q, const char *what, int *value) {
     return p != NULL;
 }
 
+static unsigned long long keep_after(const char *q, const char *what) {
+    const char *p = strstr(q, what);
+
+    return p ? strtoull(p + strlen(what), NULL, 10) : 0;
+}
+
 // x'...' has hex digits, '...' what db_escape() made
 static int unhex(const char *p, unsigned char *to, int size) {
     int n;
@@ -242,7 +251,8 @@ static void unknown(const char *q) {
 }
 
 static void execute(const char *q) {
-    int n, ID = 0, area = 0, mirror = 0, cID = 0, keep = 0, value;
+    int n, ID = 0, area = 0, mirror = 0, cID = 0, value;
+    unsigned long long keep;
     const char *p, *where = NULL;
 
     affected = 0;
@@ -312,12 +322,12 @@ static void execute(const char *q) {
     } else if (!strncmp(q, "replace into held_tokens ", 25)) {
         struct held_row h, *r;
 
-        if (sscanf(strstr(q, "values ("), "values (%d,%d,%d,%d,%d)", &area, &mirror, &h.keep, &h.sID, &h.tokens) != 5) unknown(q);
+        if (sscanf(strstr(q, "values ("), "values (%d,%d,%llu,%d,%d)", &area, &mirror, &h.keep, &h.sID, &h.tokens) != 5) unknown(q);
         for (r = work.held; r->keep && r->keep != h.keep; r++)
             if (r == work.held + ARRAYSIZE(work.held) - 1) unknown("so many held tokens");
         *r = h;
     } else if (!strncmp(q, "delete from held_tokens ", 24) || !strncmp(q, "update depot d,held_tokens h ", 29)) {
-        if (!number_after(where, *q == 'd' ? " keep=" : "h.keep=", &keep)) unknown(q);
+        if (!(keep = keep_after(where, "keep="))) unknown(q);
         for (n = 0; n < ARRAYSIZE(work.held); n++) {
             struct held_row *r = work.held + n;
 
@@ -338,7 +348,7 @@ static void execute(const char *q) {
             if (r == work.grave + GRAVES - 1) unknown("so many graves");
         r->ID = ++work.next_grave;
         p = strstr(q, "values (");
-        if (sscanf(p, "values (%d,%d,%d,%d,%d,%d,'", &r->cID, &value, &r->version, &r->area, &r->mirror, &r->keep) != 6) unknown(q);
+        if (sscanf(p, "values (%d,%d,%d,%d,%d,%llu,'", &r->cID, &value, &r->version, &r->area, &r->mirror, &r->keep) != 6) unknown(q);
         unhex(strchr(p, '\'') + 1, (unsigned char *)&r->item, sizeof(r->item));
     } else if (!strncmp(q, "insert into clan_armory ", 24)) {
         struct kept_row *r;
@@ -366,7 +376,7 @@ static void execute(const char *q) {
         for (n = 0; n < GRAVES; n++)
             if (work.grave[n].ID == atoi(q + 28)) work.grave[n].ID = 0;
     } else if (!strncmp(q, "delete from graves", 18) || !strncmp(q, "update graves set area=0,mirror=0,keep=0", 40)) {
-        number_after(where, "area=", &area), number_after(where, "mirror=", &mirror), number_after(where, "keep=", &keep);
+        number_after(where, "area=", &area), number_after(where, "mirror=", &mirror), keep = keep_after(where, "keep=");
         for (n = 0; n < GRAVES; n++) {
             struct grave_row *r = work.grave + n;
 
@@ -490,7 +500,7 @@ int __wrap_mysql_query(MYSQL *my, const char *q) {
     }
 
     if (!strncmp(q, "select ID from chars", 20)) trx_of = atoi(strstr(q, " in (") + 5);
-    if (full && (full == 1 || full == trx_of) && strncmp(q, "select", 6) && strncmp(q, "start", 5) && strcmp(q, "commit") && strcmp(q, "rollback")) {
+    if (full && (full == 1 || (full == NOBODYS ? in_trx && !trx_of : full == trx_of)) && strncmp(q, "select", 6) && strncmp(q, "start", 5) && strcmp(q, "commit") && strcmp(q, "rollback")) {
         my_errno = ER_RECORD_FILE_FULL;
         return 1;
     }
@@ -1514,6 +1524,147 @@ static void full_refused_play(void) {
     needs(!A && !B && !work.chars[1].area, "both are sent out");
     step();
 }
+static int in_graves(int ID) {
+    int n, cnt = 0;
+
+    for (n = 0; n < GRAVES; n++) cnt += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
+    return cnt;
+}
+// What was cleared away waits for the grave keeper, and the trader gets something from Bert meanwhile, as the same deal
+static void cleared(int cn, int in) {
+    int ID = ch[cn].ID;
+
+    remove_item_char(in);
+    exchange_left(cn, in);
+    exchange_grave(ID, &in, 1);
+    free_item(in);
+}
+static void holds_his(void) {
+    hears(npc, B, "trade with Anna");
+    hands_over(B, in2);
+    needs((it[in2].flags & IF_VOID) != 0, "the trader has it");
+}
+static void gets_his_back(void) {
+    hears(npc, B, "stop trade");
+    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
+    needs(it[in2].carried == B, "he gets it back");
+    step();
+}
+static void late_deal_play(void) {
+    full = 5000;
+    cleared(A, in1);
+    settled();
+    holds_his();
+    settled();
+    full = 0;
+    settled();
+    needs(in_graves(5000) == 1 && !in_graves(5001), "the grave keeper has hers only");
+    gets_his_back();
+}
+static void late_release_start(void) {
+    trader_start();
+    C = player_at(29, 30, "Carl");
+}
+// The same after a refusal: what has to be done instead of it waits
+static void late_release_play(void) {
+    hears(npc, A, "trade with Bert");
+    stolen(&work.chars[0].area);
+    full = NOBODYS;
+    hands_over(A, in1);
+    settled();
+    needs(!A, "she is sent out");
+    char_driver(CDR_TRADER, CDT_DRIVER, npc, 0, 0);
+    hears(npc, B, "trade with Carl");
+    hands_over(B, in2);
+    needs((it[in2].flags & IF_VOID) != 0, "the trader has it");
+    settled();
+    full = 0;
+    settled();
+    needs(!in_graves(5001), "his still lies with the trader");
+    gets_his_back();
+}
+// Her body is gone and its save waits; his lies in the same container then
+static void decays(int ct) {
+    int in = con[ct].in;
+
+    remove_item(in);
+    destroy_item_container(in);
+    free_item(in);
+}
+static void late_body_start(void) {
+    two_players();
+    ch[A].gold = ch[B].gold = 0;
+    store_citem(A);
+}
+static void late_body_play(void) {
+    int ct1, ct2;
+
+    die_char(A, 0, 0);
+    A = 0;
+    ct1 = it[in1].contained;
+    full = 5000;
+    step();
+    settled();
+    full = NOBODYS;
+    decays(ct1);
+    settled();
+    die_char(B, 0, 0);
+    B = 0;
+    ct2 = it[in2].contained;
+    needs(ct1 == ct2, "the same number");
+    settled();
+    full = 0;
+    settled();
+    needs(!in_graves(5001), "his lies in his body");
+    decays(ct2);
+    settled();
+    needs(in_graves(5000) && in_graves(5001), "the grave keeper has both");
+}
+// Anna's deposit waits. Bert is sent out, so the club is corrected: that mustn't be written before hers
+static void late_club_play(void) {
+    full = 5000;
+    hears(npc, A, "deposit:300");
+    save_char(A, 0);
+    settled();
+    stolen(&work.chars[1].area);
+    save_char(B, 0);
+    ch[B].gold -= 20000;
+    club[CLUB].money += 20000;
+    exchange_club(B, CLUB, 20000);
+    settled();
+    needs(!B && club[CLUB].money == 130000, "only his is taken back");
+    needs(work.club == 100000, "hers isn't written, so the club has nothing either");
+    full = 0;
+    settled();
+    needs(work.club == 130000 && ((struct character *)work.chars[0].chr.data)->gold == 70000, "now both are");
+    step();
+}
+// Staff gives up Bert's, which never gets through: that is like a refusal
+static void give_up_play(void) {
+    full = 5001;
+    acts(A, AC_GIVE, B, DX_RIGHT);
+    save_char(C, 0);
+    exchange_save(B, 0);
+    settled();
+    exchange(B, A);
+    save_char(B, 0);
+    settled();
+    needs(in_game(5000) && in_game(5001), "both wait");
+    db_late_saves(4, 0);
+    db_late_saves(4, 77);
+    settled();
+    needs(in_game(5000) && in_game(5001), "looking changes nothing");
+    db_late_saves(4, 2);
+    settled();
+    needs(in_game(5001), "the second one waits behind the first");
+    db_late_saves(4, 1);
+    settled();
+    needs(!A && !B && C, "they go back, and nobody else");
+    full = 0;
+    settled();
+    needs(!work.chars[0].area && !work.chars[1].area, "and can log in");
+    step();
+}
 // It leaves with a save that waits, and comes back only after it
 static void full_depot_play(void) {
     needs(stash_of(A) != NULL, "her depot is here");
@@ -1700,12 +1851,6 @@ static void armory_back_start(void) {
     two_players();
     member(A);
 }
-static int in_graves(int ID) {
-    int n, cnt = 0;
-
-    for (n = 0; n < GRAVES; n++) cnt += work.grave[n].ID && work.grave[n].cID == ID && !work.grave[n].area;
-    return cnt;
-}
 static int in_armory(void) {
     int n, cnt = 0;
 
@@ -1841,6 +1986,11 @@ static struct scenario {
     {"one that can't be saved", three_players, full_one_play, 0},
     {"refused behind one that waits", three_players, full_refused_play, 0},
     {"disk full, depot wanted", two_players, full_depot_play, 0},
+    {"waits, and the next deal", trader_start, late_deal_play, 0},
+    {"waits after a refusal", late_release_start, late_release_play, 0},
+    {"waits, and the next body", late_body_start, late_body_play, 0},
+    {"waits, and the club", club_start, late_club_play, 0},
+    {"waits, and is given up", three_players, give_up_play, 0},
 
     {"shutdown, depot on its way", two_players, shutdown_coming_play, 0},
     {"short depot of 3.5", short_start, short_play, 0},
