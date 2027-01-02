@@ -143,7 +143,13 @@ static int slot_at(int x, int y) { // -1: no place for dungeons
 
 static int total(const struct dungeon *d) { return d->l.units + 1; }
 
-static int pot_of(const struct dungeon *d, int level) { return dun_pot(d->depth, level, d->l.monsters + 1, d->members); }
+static int army_points(int cn) { // his rank is what missions pay by
+    struct military_ppd *ppd = set_data(cn, DRD_MILITARY_PPD, sizeof(struct military_ppd));
+
+    return ppd ? ppd->military_pts : 0;
+}
+
+static int pot_of(const struct dungeon *d, int cn) { return dun_pot(d->depth, ch[cn].level, army_points(cn), d->l.monsters + 1, d->members); }
 
 static struct member *member_of(struct dungeon *d, int ID) {
     int n;
@@ -640,7 +646,7 @@ static void pay_elite(struct dungeon *d, int victim, int killer, int kind) {
         if (!helped[n] && !killshare_party_near(victim, cn)) continue;
         level = ch[cn].level;
         m->elites++;
-        exp = dun_elite_exp(pot_of(d, level), m->elites);
+        exp = dun_elite_exp(pot_of(d, cn), m->elites);
         rare = dun_elite_rare(m->elites);
         gear = find_gear(cn, d->depth, 1, rare);
         orb = find_orb(cn, dun_worth(d->depth, level), rare * 100);
@@ -661,13 +667,13 @@ static void pay_boss(struct dungeon *d, struct member *m, int now) { // now: he 
 
     if (!m->credited || !(p = paid(cn)) || (per <= was && !now)) return;
     m->shared = per;
-    exp = max(0, dun_boss_exp(pot_of(d, level), per) - m->boss_paid);
+    exp = max(0, dun_boss_exp(pot_of(d, cn), per) - m->boss_paid);
     m->boss_paid += exp;
 
     if (!m->is_first && per >= DUN_FIRST_SHARE && !dun_is_paid(p, depth)) {
         dun_set_paid(p, depth);
         m->is_first = begins = 1;
-        m->first = dun_first_exp(depth, level);
+        m->first = dun_first_exp(depth, level, army_points(cn));
         m->first_points = dun_first_military(depth, level);
         gear = demonkind_anyslot(depth);
     }
@@ -1251,7 +1257,7 @@ static void use_shrine(struct dungeon *d, struct member *m, int cn, int in, int 
 
     switch (what) {
     case DUNM_MILITARY:
-        v = dun_shrine_military(depth, level) * per / 100;
+        v = dun_shrine_military(depth, level, d->members) * per / 100;
         v = v / 100 + (RANDOM(100) < v % 100);
         m->taken |= 1u << n;
         if (v) {

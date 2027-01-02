@@ -49,32 +49,44 @@ The first two pay for the dungeons without them, so the average over many runs i
 
 Points, strength, orbs of one skill and welding shrines count in full down to 5 levels below oneself and 5% less for each level below that, so nobody races through easy dungeons for them. Exp is paid as if the dungeon were at most 5 levels above oneself.
 
-**Military points** count as part of what a run is worth, beside exp, strength for orbs and items, since the exp of missions grows with rank (docs/missions.md). The shrines pay the fair points of that table for the 7 minutes of a run, on average, so somebody who spends his time on dungeons and somebody who hunts demons keep the same rank. The first runs of all levels together give 2,055 points on top, rank 12 by themselves.
+**Military points** count as part of what a run is worth, beside exp, strength for orbs and items, since the exp of missions grows with rank (docs/missions.md). The shrines pay, on average, the points of the demons one would slay in the 7 minutes of a run, so somebody who spends his time on dungeons and somebody who hunts demons keep the same rank. The first runs of all levels together give 2,055 points on top, rank 12 by themselves.
 
 **Beside the pentagrams**, for a run of 7 minutes at one's own level (`DUN_RUN_TIME`):
 
-| Level | Exp of a run, as the pentagrams in 7 minutes | First time, on top | Military points: a run on average, first time |
-|---|---|---|---|
-| 10 | 1,983 | 3,966 | 1.51, 8 |
-| 20 | 3,733 | 7,466 | 1.51, 11 |
-| 30 | 5,833 | 11,666 | 1.75, 15 |
-| 40 | 9,100 | 26,576 | 2.45, 18 |
-| 50 | 14,000 | 51,520 | 2.91, 21 |
-| 60 | 19,133 | 88,584 | 3.38, 25 |
-| 70 | 26,716 | 140,168 | 3.85, 28 |
-| 80 | 33,833 | 208,672 | 3.96, 31 |
-| 90 | 36,400 | 296,496 | 3.96, 35 |
-| 99 | 33,985 | 394,039 | 3.96, 38 |
-| 105 | 34,556 | 469,707 | 3.96, 40 |
-| 118 | 36,740 | 665,614 | 3.96, 44 |
-| 130 | 38,756 | 888,992 | 3.96, 48 |
-| 150 | 42,116 | 1,363,560 | 3.96, 55 |
+| Level | Rank | Exp of a run, as the pentagrams in 7 minutes | In a party of three | First time, on top | Military points: a run on average, first time |
+|---|---|---|---|---|---|
+| 10 | 1 | 2,011 | 2,077 | 4,023 | 1.49, 8 |
+| 20 | 3 | 3,281 | 3,431 | 6,563 | 1.44, 11 |
+| 30 | 5 | 5,079 | 5,416 | 11,352 | 1.82, 15 |
+| 40 | 7 | 7,398 | 8,051 | 26,576 | 2.17, 18 |
+| 50 | 9 | 11,501 | 12,684 | 51,520 | 2.73, 21 |
+| 60 | 11 | 15,558 | 17,639 | 88,584 | 3.28, 25 |
+| 70 | 13 | 23,532 | 26,965 | 140,168 | 3.86, 28 |
+| 80 | 15 | 32,597 | 37,829 | 208,672 | 4.51, 31 |
+| 90 | 17 | 40,910 | 48,571 | 296,496 | 4.99, 35 |
+| 100 | 19 | 50,400 | 61,251 | 406,040 | 5.47, 38 |
+| 110 | 21 | 58,548 | 71,435 | 539,704 | 5.28, 41 |
+| 118 | 23 | 67,506 | 82,633 | 665,614 | 5.00, 44 |
+| 130 | 25 | 92,227 | 113,534 | 888,992 | 5.05, 48 |
+| 150 | 29 | 150,141 | 185,926 | 1,363,560 | 5.14, 55 |
+| 200 | 39 | 419,134 | 522,168 | 3,224,080 | 5.28, 71 |
+| 250 | 49 | 974,223 | 1,216,028 | 6,287,600 | 5.46, 88 |
 
-The pentagrams' numbers are the table of docs/missions.md (a normal player with the normal rank, missions included; a model), written into `rate[]` and `point_rate[]` in `src/dungeonrule.c`. They hold only with missions that pay by rank: on a server without those, dungeons pay up to three times what pentagrams do. Its numbers from 80 to 100 are about 30% uncertain. Above 100 the rate grows by a quarter percent a level, 289,000 exp an hour at 100 to 315,000 at 118. That stays below the pentagrams of Hell (level 103 to 118): without a limit on skills the model gives a warrior 324,000 and a mage 506,000 an hour there at level 110. A group shares the exp of its kills as everywhere, and the shrine works for each member. What the boss and the elites pay a member takes off only his own part of the kills, so a run brings each about as much as it brings somebody alone (within 10%, levels 20 to 118, 2 to 6 players, `tests/unit/dungeonlive_test.c`).
+(With skills to 120, as on the play server; without that switch missions pay 16 instead of 13 and a run up to a fifth more.)
+
+**By rank.** Above level 50 most of what the pentagrams bring is the exp of missions, and that goes by the army rank (docs/missions.md). So a run pays by the rank of each member: what 110 to 160 mission demons an hour pay him by the governor's own rule (`mission_exp_for()`), and beside that the exp of kills and pentagrams, which hardly counts at high level. `pace[]` in `src/dungeonrule.c` is the one table: both numbers by level, from the model (a normal player in typical gear, always with a mission, the lords included). Above 100 they are those of Hell for characters whose skills go to 200, which Arc 5 is to allow: 110 an hour at 115 to 125, 117 at 200. They hardly change, so the pay grows with the rank, as far as there are levels. Military points are those of the same demons. So somebody who only does dungeons has rank 12 at level 50, 22 at 100 and 27 at 125, somebody who is always in the pentagrams 11, 21 and 25.
+
+**In a party** the pentagrams call more demons, and each member's mission gets on faster: by 20, 25, 35, 50 and 60% for two to six (`party_pace[]`, from `tools/builds/partymore.py`). A run pays a party the same shares more, exp and points, so dungeons beside pentagrams are worth the same alone and together.
+
+**Easy dungeons** pay the part of the missions like points and orbs: in full down to 5 levels below oneself, 5% less for each level below that. Who is above the governor's strongest demons (118) is counted as 118: he sends everybody above them against those, and a dungeon of level 113 pays in full.
+
+`python tools/builds/dungeonrate.py pents` compares an hour of both, at the normal rank: dungeons pay 95 to 117% of the pentagrams at levels 30 to 100, alone and in parties of 2, 3 and 6 (on average 106%). Against the model of Hell with skills to 200 (`hell.py`'s rules, the best of 6 builds, the best section) it is 1.0 to 1.3 times the pentagrams from 115 to 200, alone and in threes: nothing above level 118 stands in Hell yet. Somebody of 125 with skills to 200 gets through a dungeon of his level alone in 5 to 8 minutes, one of 150 only in the best gear and 5 levels lower. Above that he takes an easier one, which pays the same down to 113.
+
+A group shares the exp of its kills as everywhere, and the shrine works for each member. What the boss and the elites pay a member takes off only his own part of the kills (`tests/unit/dungeonlive_test.c` plays it at levels 20 to 118 with 1 to 6 players).
 
 `python tools/builds/dungeonrate.py` plays runs with the same model. Normal players in typical gear take 4 to 6 minutes of fighting and walking at their own level, warriors a little longer than mages, so about 7 with the breaks between two runs. Warriors and Seyan'Du live at every level, mages in 81% to 100% of the runs (the least at 90). Without a limit on skills it is the same up to 118; five levels above that 44% to 75% live, so from about 123 on it is for groups. With skills to 120 (docs/skill-limit.md) everybody lives at their own level up to 100, and level 108 or 109 is the deepest that characters of 110 and 120 always survive alone. Whoever dies may come back and go on. A model, not measured with players: watch `ev=dungeon` (docs/telemetry.md) and set `DUN_RUN_TIME`.
 
-**To level 100** the model counts 454 hours with pentagrams only and 406 with every dungeon done once on the way, so the first runs fit the aim of 400 to 500. With the sixth of a level that 3.5's shrine of continuity paid it would be 373: `DUN_FIRST_LEVEL` is that number.
+**To level 100** the model counts 472 hours with pentagrams only and 423 with every dungeon done once on the way, so the first runs fit the aim of 400 to 500. With the sixth of a level that 3.5's shrine of continuity paid it would be 373: `DUN_FIRST_LEVEL` is that number.
 
 ## Elites and the boss
 
