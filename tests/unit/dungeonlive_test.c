@@ -1310,6 +1310,56 @@ static void rare(void) {
 }
 
 // The boss fights, marks the ground and calls help.
+// The robber chief: two guards from the beginning, marked knives and bolts, sand at half his life and one run.
+static void chief_fight(struct dungeon *d, int a, struct dungeon_mob_data *dat) {
+    struct dungeon_mob_data *guard;
+    int n, k, x, y, shots = 0, slowed = 0, far = 0, speed, full = ch[d->boss].value[0][V_HP] * POWERSCALE;
+
+    for (n = getfirst_char(); n; n = k) { // the walk through the dungeon has brought everybody here
+        k = getnext_char(n);
+        if (ch[n].driver == CDR_DUNGEONMOB && n != dat->guard[0] && n != dat->guard[1]) remove_destroy_char(n);
+    }
+    memset(d->dead, 0xff, sizeof(d->dead));
+    for (k = 0; k < 2; k++) {
+        CHECK(dat->guard[k] && ch[dat->guard[k]].flags && ch[dat->guard[k]].serial == dat->guard_serial[k], "guard %d is missing", k);
+        guard = get_data(dat->guard[k], DRD_DUNGEONMOB, sizeof(*guard));
+        CHECK(guard->pack == DUNGEON_NOT_COUNTED && guard->kind == (k ? DUNK_ARCHER : DUNK_SHIELD) && !ch[dat->guard[k]].class, "guard %d pays or counts", k);
+        for (n = 0; n < TICKS * 20 && k; n++) { // he shoots
+            ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
+            tick(1);
+            shots += guard->marked == ticker;
+        }
+    }
+    CHECK(shots >= 2 && shots <= 5, "%d bolts in 20 seconds", shots);
+    CHECK(!dat->sand, "sand too early");
+    speed = ch[a].value[0][V_SPEED]; // nothing of the others is left on him
+    for (n = 0; n < TICKS * 10 && !dat->sand; n++) {
+        ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
+        ch[d->boss].hp = full * 45 / 100; // nobody hits him, so he regenerates
+        tick(1);
+    }
+    CHECK(dat->sand, "no sand at half his life");
+    x = ch[d->boss].x;
+    y = ch[d->boss].y;
+    for (n = 0; n < 9 && !slowed; n++) { // beside him when it flies
+        remove_char(a);
+        slowed = set_char(a, x + n % 3 - 1, y + n / 3 - 1, 0);
+    }
+    for (n = slowed = 0; n < TICKS * 8; n++) {
+        ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE;
+        ch[d->boss].hp = max(ch[d->boss].hp, full / 3);
+        tick(1);
+        slowed |= ch[a].value[0][V_SPEED] < speed;
+        far = max(far, max(abs(ch[d->boss].x - x), abs(ch[d->boss].y - y)));
+    }
+    CHECK(slowed, "the sand does nothing");
+    CHECK(far >= 3, "he runs %d tiles", far);
+    CHECK(!dat->run_until, "he still runs");
+    for (n = k = 0; n < TICKS * 10; n++) ch[a].hp = ch[a].value[0][V_HP] * POWERSCALE, tick(1), k |= dat->run_until;
+    CHECK(!k, "he runs twice");
+    CHECK(ch[a].value[0][V_SPEED] == speed, "slow for ever");
+}
+
 static void boss_fight(void) {
     int a, n, k, next, hurt_at, low, helpers = 0;
     const struct dun_type *t;
@@ -1330,6 +1380,10 @@ static void boss_fight(void) {
     CHECK(dat->marked, "marks no ground");
     tick(TICKS * 6);
     CHECK(ch[a].hp < hurt_at, "does not hurt");
+    if (t->sand) {
+        chief_fight(d, a, dat);
+        goto done;
+    }
     low = ch[d->boss].value[0][V_HP] * POWERSCALE;
     hurt(d->boss, low / (t->calls + 1) + POWERSCALE, a, 1, 0, 0);
     for (n = 0; n < TICKS * 8 && !dat->called; n++) tick(1);
@@ -1355,6 +1409,7 @@ static void boss_fight(void) {
         for (n = getfirst_char(), helpers = 0; n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB && ch[n].class == 0;
         CHECK(helpers == t->helpers, "%d helpers at call %d", helpers, k);
     }
+done:
     close_dungeon(d, "test");
     for (n = getfirst_char(), helpers = 0; n; n = getnext_char(n)) helpers += ch[n].driver == CDR_DUNGEONMOB || ch[n].driver == CDR_DUNGEONBOSS;
     CHECK(!helpers, "%d monsters left", helpers);

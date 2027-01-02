@@ -39,10 +39,9 @@ static void show(const struct dun_layout *l) {
                                                                                                                : '.';
         pic[y][x] = 0;
     }
-    for (n = 0; n < l->decos; n++) pic[l->deco[n].y][l->deco[n].x] = l->deco[n].what == DUND_LIGHT ? '*' : l->deco[n].what == DUND_LITTER ? ','
-                                                                                                                                          : 'x';
+    for (n = 0; n < l->decos; n++) pic[l->deco[n].y][l->deco[n].x] = "*,xT!"[l->deco[n].what];
     for (n = 0; n < l->packs; n++)
-        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc?FKWRLI"[l->pack[n].m[m].kind];
+        for (m = 0; m < l->pack[n].cnt; m++) pic[l->pack[n].m[m].y][l->pack[n].m[m].x] = " spbc?FKWRLIGA"[l->pack[n].m[m].kind];
     for (n = 0; n < l->seals; n++) pic[l->seal_y[n]][l->seal_x[n]] = '+';
     for (n = 0; n < l->marks; n++) pic[l->mark[n].y][l->mark[n].x] = "  MOWoEBG"[l->mark[n].what];
     pic[l->start_y][l->start_x] = '@';
@@ -181,8 +180,8 @@ static void good(const struct dun_layout *l, int extra) {
             }
         }
     for (n = 0; n < l->decos; n++) {
-        CHECK(b.tile[l->deco[n].y][l->deco[n].x] == (l->deco[n].what == DUND_BLOCK ? DUN_WALL : DUN_FLOOR), "seed %u: a candle in the boss's door", l->seed);
-        CHECK(l->deco[n].what == DUND_LIGHT || (l->deco[n].nr < DUN_THINGS && (l->deco[n].what == DUND_BLOCK ? dun_type[l->type].block : dun_type[l->type].litter)[l->deco[n].nr]), "seed %u: a thing without a sprite", l->seed);
+        CHECK(b.tile[l->deco[n].y][l->deco[n].x] == (l->deco[n].what >= DUND_BLOCK ? DUN_WALL : DUN_FLOOR), "seed %u: a candle in the boss's door", l->seed);
+        CHECK(l->deco[n].what == DUND_LIGHT || l->deco[n].what > DUND_BLOCK || (l->deco[n].nr < DUN_THINGS && (l->deco[n].what == DUND_BLOCK ? dun_type[l->type].block : dun_type[l->type].litter)[l->deco[n].nr]), "seed %u: a thing without a sprite", l->seed);
     }
     for (n = 0; n < l->decos * l->marks; n++) CHECK(l->deco[n / l->marks].x != l->mark[n % l->marks].x || l->deco[n / l->marks].y != l->mark[n % l->marks].y, "seed %u: a candle where a shrine or the gate is to stand", l->seed);
     sweep(l, l->start_x, l->start_y, d);

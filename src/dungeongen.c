@@ -14,6 +14,7 @@
 
 #define LENGTH(a) ((int)(sizeof(a) / sizeof((a)[0])))
 #define CAVE_PACK 27 // tiles of caves and tunnels for each group of monsters
+#define HALL_PACK 35 // and of halls
 
 // ---- what there is: a new type is an entry here and its monsters in zones/14/dungeon.chr ----
 
@@ -34,6 +35,16 @@ static const struct dun_group mine_group[] = {
     {15, {DUNK_BRUTE, DUNK_SWARM, DUNK_SWARM}},
     {12, {DUNK_PLAIN, DUNK_PLAIN, DUNK_CASTER}},
     {8, {DUNK_BRUTE, DUNK_BRUTE}},
+};
+
+// many together, and mages behind them
+static const struct dun_group den_group[] = {
+    {25, {DUNK_SWARM, DUNK_SWARM, DUNK_SWARM, DUNK_SWARM, DUNK_SWARM}},
+    {22, {DUNK_PLAIN, DUNK_SWARM, DUNK_SWARM, DUNK_SWARM}},
+    {22, {DUNK_SWARM, DUNK_SWARM, DUNK_SWARM, DUNK_CASTER}},
+    {14, {DUNK_BRUTE, DUNK_SWARM, DUNK_SWARM}},
+    {12, {DUNK_PLAIN, DUNK_PLAIN, DUNK_CASTER}},
+    {5, {DUNK_BRUTE, DUNK_BRUTE}},
 };
 
 // the monsters in the order of DUNK_*
@@ -84,6 +95,32 @@ const struct dun_type dun_type[] = {
         .groups = LENGTH(mine_group),
         .monster = {NULL, "mine_swarm", "mine_plain", "mine_brute", "mine_caster", "mine_lord", "mine_fast", "mine_knight", "mine_warded", "mine_fire", "mine_storm", "mine_frost"},
     },
+    {
+        .name = "Robbers' Den",
+        .boss_name = "Robber Chief",
+        .boss_element = LORD_KNIVES,
+        .guard = {"den_shield", "den_archer"},
+        .sand = 1,
+        .layout = DUNL_HALLS,
+        .min_rooms = 8,
+        .max_rooms = 14,
+        .min_room = 6,
+        .max_room = 14,
+        .wall = 20195,
+        .walls = 4,
+        .floor = 12010,
+        .light = "mr_candle2",
+        .lights = 3,
+        .litter = {16173, 16174, 16173, 15104}, // sacks, a bucket
+        .block = {16166, 16166, 21115}, // crates, barrels
+        .blocks = 16,
+        .tent = 16168,
+        .tents = 5,
+        .fire = "dungeon_fire",
+        .group = den_group,
+        .groups = LENGTH(den_group),
+        .monster = {NULL, "den_swarm", "den_plain", "den_brute", "den_caster", "den_lord", "den_fast", "den_knight", "den_warded", "den_fire", "den_storm", "den_frost"},
+    },
 };
 const int dun_types = LENGTH(dun_type);
 
@@ -112,7 +149,7 @@ struct link {
 
 struct work {
     struct dun_layout *l;
-    int min, max;
+    int min, max, door, halls; // door: the least tiles of one
     struct link link[DUN_ROOMS * 6];
     int links;
 };
@@ -122,7 +159,7 @@ static void split(struct work *w, int x1, int y1, int x2, int y2) {
     struct dun_room *r;
 
     if (w->l->rooms < 0) return;
-    if ((dx <= w->max && dy <= w->max && (dx * dy <= 49 || !dun_roll(3))) || (dx < w->min * 2 + 1 && dy < w->min * 2 + 1)) {
+    if ((dx <= w->max && dy <= w->max && (dx * dy <= (w->halls ? 110 : 49) || !dun_roll(3))) || (dx < w->min * 2 + 1 && dy < w->min * 2 + 1)) {
         if (w->l->rooms == DUN_ROOMS) {
             w->l->rooms = -1;
             return;
@@ -150,11 +187,11 @@ static void split(struct work *w, int x1, int y1, int x2, int y2) {
 }
 
 // A door in a wall that two rooms share from .. to. 0: too short for one
-static int place_door(int from, int to, int *wide) {
+static int place_door(int from, int to, int *wide, int least) {
     int len = to - from + 1;
 
-    if (len < DUN_DOOR_MIN) return 0;
-    *wide = len >= DUN_DOOR_MAX + 2 && !dun_roll(3) ? DUN_DOOR_MAX : DUN_DOOR_MIN;
+    if (len < least) return 0;
+    *wide = least == DUN_DOOR_MAX || (len >= DUN_DOOR_MAX + 2 && !dun_roll(3)) ? DUN_DOOR_MAX : DUN_DOOR_MIN;
     if (len >= *wide + 2) from++, to--; // not in a corner
     return from + dun_roll(to - from + 2 - *wide);
 }
@@ -176,11 +213,11 @@ static void find_links(struct work *w) {
             if (q->x1 == p->x2 + 2) {
                 k->down = 1;
                 k->x = p->x2 + 1;
-                if ((k->y = place_door(p->y1 > q->y1 ? p->y1 : q->y1, p->y2 < q->y2 ? p->y2 : q->y2, &k->wide))) w->links++;
+                if ((k->y = place_door(p->y1 > q->y1 ? p->y1 : q->y1, p->y2 < q->y2 ? p->y2 : q->y2, &k->wide, w->door))) w->links++;
             } else if (q->y1 == p->y2 + 2) {
                 k->down = 0;
                 k->y = p->y2 + 1;
-                if ((k->x = place_door(p->x1 > q->x1 ? p->x1 : q->x1, p->x2 < q->x2 ? p->x2 : q->x2, &k->wide))) w->links++;
+                if ((k->x = place_door(p->x1 > q->x1 ? p->x1 : q->x1, p->x2 < q->x2 ? p->x2 : q->x2, &k->wide, w->door))) w->links++;
             }
         }
     }
@@ -340,7 +377,8 @@ enum { PLAIN,
        STUB,
        NOTCH,
        NOTCHES,
-       SHAPES };
+       SHAPES,
+       HALL_SHAPES = PILLAR };
 
 static void stones(struct dun_layout *l, int x, int y, int wd, int hg) {
     int n;
@@ -355,7 +393,8 @@ static void shape(struct dun_layout *l, int nr) {
 
     memcpy(before, l->tile, sizeof(before));
     for (tries = 0; tries < 8 && !r->entrance; tries++) {
-        r->shape = r->boss ? dun_roll(2) : dun_roll(SHAPES);
+        r->shape = dun_type[l->type].layout == DUNL_HALLS ? dun_roll(HALL_SHAPES) : r->boss ? dun_roll(2)
+                                                                                            : dun_roll(SHAPES); // tents and crates divide a hall
         if (r->shape == PLAIN) return;
         a = dun_roll(2);
         b = dun_roll(2);
@@ -564,17 +603,52 @@ static void add_deco(struct dun_layout *l, int x, int y, int what, int nr) {
 // What stands in the way, at walls, where the way is wide enough for it. Before anything else, as it counts as a wall.
 static void place_blocks(struct dun_layout *l) {
     const struct dun_type *t = dun_type + l->type;
-    int want = t->blocks ? dun_roll(t->blocks + 1) : 0, tries, x, y, nr;
+    int want = t->blocks ? dun_roll(t->blocks + 1) : 0, tries, x, y, nr, n, halls = t->layout == DUNL_HALLS, near = -1, cover = 3;
 
-    for (tries = 0; tries < 100 && want; tries++) {
+    if (halls) want = t->blocks / 2 + dun_roll(t->blocks / 2 + 1);
+    for (nr = 0; nr < l->rooms && t->fire; nr++) { // one sits around it
+        if (l->room[nr].boss || l->room[nr].entrance || area(l->room + nr) < 64 || !dun_roll(3)) continue;
+        x = (l->room[nr].x1 + l->room[nr].x2) / 2;
+        y = (l->room[nr].y1 + l->room[nr].y2) / 2;
+        if (l->tile[y][x] != DUN_FLOOR) continue;
+        l->tile[y][x] = DUN_WALL;
+        if (dun_roomy(l, nr)) add_deco(l, x, y, DUND_FIRE, 0);
+        else l->tile[y][x] = DUN_FLOOR;
+    }
+    for (tries = 0, n = t->tents ? 2 + dun_roll(t->tents - 1) : 0; tries < 200 && n; tries++) { // a tent, at a wall or in the middle
+        unsigned char before[DUN_SIZE][DUN_SIZE];
+
+        x = 2 + dun_roll(DUN_SIZE - 4);
+        y = 2 + dun_roll(DUN_SIZE - 4);
+        nr = dun_room_at(l, x, y);
+        if (nr < 0 || l->room[nr].boss || l->room[nr].entrance || floor_around(l, x, y) < 9 || near_door(l, nr, x, y, 3)) continue;
+        if (dun_room_at(l, x - 1, y - 1) != nr || dun_room_at(l, x + 1, y + 1) != nr) continue;
+        memcpy(before, l->tile, sizeof(before));
+        stones(l, x - 1, y - 1, 3, 3);
+        if (dun_roomy(l, nr)) {
+            add_deco(l, x, y, DUND_TENT, 0);
+            n--;
+        } else memcpy(l->tile, before, sizeof(before));
+    }
+
+    for (tries = 0; tries < (halls ? 400 : 100) && want; tries++) {
         x = 1 + dun_roll(DUN_SIZE - 2);
         y = 1 + dun_roll(DUN_SIZE - 2);
-        if (l->tile[y][x] != DUN_FLOOR || (nr = dun_room_at(l, x, y)) < 0 || l->room[nr].boss || floor_around(l, x, y) > 7 || near_door(l, nr, x, y, 1) || abs(x - l->start_x) + abs(y - l->start_y) < 4) continue;
+        if (halls && cover && tries < 60) { // some cover from the boss's knives first
+            for (nr = 0; !l->room[nr].boss; nr++);
+            x = l->room[nr].x1 + dun_roll(width(l->room + nr));
+            y = l->room[nr].y1 + dun_roll(height(l->room + nr));
+        } else if (near >= 0 && dun_roll(3)) { // crates stand side by side, as cover
+            x = l->deco[near].x + dun_roll(3) - 1;
+            y = l->deco[near].y + dun_roll(3) - 1;
+        }
+        if (l->tile[y][x] != DUN_FLOOR || (nr = dun_room_at(l, x, y)) < 0 || (!halls && (l->room[nr].boss || floor_around(l, x, y) > 7)) || (l->mark[1].x == x && l->mark[1].y == y) || near_door(l, nr, x, y, 1) || abs(x - l->start_x) + abs(y - l->start_y) < 4) continue;
         l->tile[y][x] = DUN_WALL;
         if (!dun_roomy(l, doorless(l) ? -1 : nr)) {
             l->tile[y][x] = DUN_FLOOR;
             continue;
         }
+        if (halls) near = l->decos, cover -= cover > 0;
         add_deco(l, x, y, DUND_BLOCK, dun_roll(things(t->block)));
         want--;
     }
@@ -582,7 +656,7 @@ static void place_blocks(struct dun_layout *l) {
 
 static void decorate(struct dun_layout *l) {
     const struct dun_type *t = dun_type + l->type;
-    int n, m, x, y, want = 10 + dun_roll(14), tries;
+    int n, m, x, y, want = min(10 + dun_roll(14), DUN_DECOS - l->decos), tries;
 
     for (n = 0; n < l->marks; n++) { // light beside what matters
         if (l->mark[n].what == DUNM_EXIT) continue;
@@ -671,6 +745,8 @@ static int dig_rooms(struct dun_layout *l) {
     w.l = l;
     w.min = t->min_room;
     w.max = t->max_room;
+    w.halls = t->layout == DUNL_HALLS;
+    w.door = w.halls ? DUN_DOOR_MAX : DUN_DOOR_MIN;
 
     split(&w, 1, 1, DUN_SIZE - 2, DUN_SIZE - 2);
     if (l->rooms < t->min_rooms || l->rooms > t->max_rooms) return DUNC_ROOMS;
@@ -683,7 +759,7 @@ static int dig_rooms(struct dun_layout *l) {
     for (n = m = 0, start = -1; n < l->rooms; n++) {
         r = l->room + n;
         if (r->x1 != 1 && r->y1 != 1 && r->x2 != DUN_SIZE - 2 && r->y2 != DUN_SIZE - 2) continue;
-        if (area(r) > 56) continue;
+        if (area(r) > (w.halls ? 72 : 56)) continue;
         if (!dun_roll(++m)) start = n;
     }
     if (start < 0) return DUNC_ROOMS;
@@ -697,7 +773,7 @@ static int dig_rooms(struct dun_layout *l) {
     dun_steps(l, l->start_x, l->start_y, from_start);
     for (n = 0, boss = best = -1; n < l->rooms; n++) {
         r = l->room + n;
-        if (r->entrance || r->doors != 1 || width(r) < 6 || height(r) < 6 || area(r) < 48) continue;
+        if (r->entrance || r->doors != 1 || width(r) < 6 || height(r) < 6 || area(r) < (w.halls ? 64 : 48)) continue;
         if (middle_distance(r, from_start) > best) best = middle_distance(r, from_start), boss = n;
     }
     if (boss < 0) return DUNC_BOSS;
@@ -709,7 +785,8 @@ static int dig_rooms(struct dun_layout *l) {
 
         if (i->used || i->a == boss || i->b == boss) continue;
         n = l->room[i->a].doors == 1 || l->room[i->b].doors == 1;
-        if (dun_roll(100) >= (n ? 45 : 8)) continue;
+        if (dun_roll(100) >= (w.halls ? n ? 90 : 45 : n ? 45
+                                                            : 8)) continue; // a hall has side entrances
         use_link(&w, i, 1);
         dun_steps(l, l->start_x, l->start_y, from_boss);
         if (middle_distance(l->room + boss, from_boss) < best * 9 / 10) use_link(&w, i, 0); // no short cut to him
@@ -768,10 +845,12 @@ int dun_make(struct dun_layout *l, int type, unsigned int seed, int size, int ex
     for (n = 0; n < l->rooms; n++) {
         r = l->room + n;
         if (r->entrance || r->boss) continue;
-        if (doorless(l)) { // a cave is as large as it is, with its tunnel
+        if (dun_type[type].layout != DUNL_ROOMS) { // a cave is as large as it is, with its tunnel, and halls are full of things
+            int pack = doorless(l) ? CAVE_PACK : HALL_PACK;
+
             for (y = r->y1, tiles = 0; y <= r->y2; y++)
                 for (x = r->x1; x <= r->x2; x++) tiles += l->tile[y][x] == DUN_FLOOR && l->zone[y][x] == n + 1;
-            packs = max(1, (tiles + dun_roll(CAVE_PACK)) / CAVE_PACK);
+            packs = max(1, (tiles + dun_roll(pack)) / pack);
         } else packs = area(r) < 36 ? 1 : area(r) < 64 ? 1 + !dun_roll(4)
                                                        : 2;
         for (m = 0; m < packs; m++) place_pack(l, n, from_start, from_boss, !m);

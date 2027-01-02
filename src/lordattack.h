@@ -26,6 +26,7 @@ enum {
     LORD_FIRE, // a circle of fireballs
     LORD_ICE, // barrages of lightning balls in lines
     LORD_STONE, // blows that burst the ground in squares
+    LORD_KNIVES, // a fan of knives
 };
 
 // The tiles within radius (a square) of a line from x1,y1 to x2,y2; a point
@@ -49,6 +50,9 @@ int lord_mark_hits(const struct lord_mark *m, int x, int y);
 // of LORD_STONE by stepping straight back, but to the side). Lines end at walls, squares
 // in a wall are left out. Fills m[LORD_MARKS] and returns how many.
 int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m);
+
+// One shot from lx,ly over px,py and on to the next wall. Fills *m and returns 1, 0: no way for it
+int lord_shot(int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m);
 
 // Marks cross each other, but one wave hits somebody once. True if cn was not
 // hit yet at this tick, and remembers him. Start with a zeroed struct.

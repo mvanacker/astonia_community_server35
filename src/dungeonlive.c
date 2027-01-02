@@ -61,7 +61,7 @@ extern int used_chars, maxchars; // create.c, server.c
 #define WIZARD_Y 250
 #define SEE_TILES 14 // explored from so far, if nothing is in the way
 #define WAKE_TILES 14 // monsters are made when somebody is so near and can see one of their group
-#define WAKE_CAVES 12 // where no doors close the view, or too many are awake at once
+#define WAKE_WIDE 11 // in caves and halls, where one sees more of them, or too many are awake at once
 #define WAKE_CLOSE 6 // or so near, behind a wall or not
 #define SLEEP_TILES 16 // and put away when nobody has been nearer for SLEEP_TIME, if they are unhurt
 #define SLEEP_TIME (TICKS * 20)
@@ -155,6 +155,26 @@ int dungeon_players(const struct dungeon_mob_data *dat) {
     struct dungeon *d = dungeon_of(dat);
 
     return d ? d->members : 1;
+}
+
+int dungeon_far_corner(const struct dungeon_mob_data *dat, int px, int py, int *cx, int *cy) {
+    const struct dungeon *d = dungeon_of(dat);
+    int x, y, n, v, best = 0, room, walls;
+
+    if (!d) return 0;
+    for (room = 0; !d->l.room[room].boss; room++);
+    for (y = d->l.room[room].y1; y <= d->l.room[room].y2; y++) {
+        for (x = d->l.room[room].x1; x <= d->l.room[room].x2; x++) {
+            if (d->l.tile[y][x] != DUN_FLOOR || dun_room_at(&d->l, x, y) != room || (map[edge_x(d->slot) + x + (edge_y(d->slot) + y) * MAXMAP].flags & MF_TMOVEBLOCK)) continue;
+            for (n = walls = 0; n < 9; n++) walls += d->l.tile[y + n / 3 - 1][x + n % 3 - 1] == DUN_WALL;
+            v = max(abs(edge_x(d->slot) + x - px), abs(edge_y(d->slot) + y - py)) * 4 + min(walls, 5);
+            if (v <= best) continue;
+            best = v;
+            *cx = edge_x(d->slot) + x;
+            *cy = edge_y(d->slot) + y;
+        }
+    }
+    return best;
 }
 
 int dungeon_type(const struct dungeon_mob_data *dat) {
@@ -383,7 +403,16 @@ static void build(struct dungeon *d) {
             map[x + y * MAXMAP].flags |= MF_MOVEBLOCK;
             continue;
         }
-        if ((in = create_item((char *)t->light)) && !set_item_map(in, x, y)) destroy_item(in);
+        if (d->l.deco[n].what == DUND_TENT) { // the tiles are walls already
+            for (what = 0; what < 9; what++) {
+                floor_tile(x + what % 3 - 1, y + what / 3 - 1, t->floor);
+                map[x + what % 3 - 1 + (y + what / 3 - 1) * MAXMAP].fsprite = t->tent;
+                map[x + what % 3 - 1 + (y + what / 3 - 1) * MAXMAP].flags |= MF_MOVEBLOCK | MF_SIGHTBLOCK;
+            }
+            continue;
+        }
+        if (d->l.deco[n].what == DUND_FIRE) floor_tile(x, y, t->floor);
+        if ((in = create_item((char *)(d->l.deco[n].what == DUND_FIRE ? t->fire : t->light))) && !set_item_map(in, x, y)) destroy_item(in);
     }
     reset_los(x0 + DUN_SIZE / 2, y0 + DUN_SIZE / 2);
 }
@@ -404,7 +433,7 @@ static void note(int cn, struct dungeon *d, int pack, int nr) {
 static int wakes(const struct dungeon *d, int cn, int x, int y) { // a monster at this place of the map
     int dist = max(abs(ch[cn].x - x), abs(ch[cn].y - y));
 
-    return dist <= WAKE_CLOSE || (dist <= (dun_type[d->l.type].layout == DUNL_CAVES ? WAKE_CAVES : WAKE_TILES) && los_can_see(cn, ch[cn].x, ch[cn].y, x, y, DISTMAX));
+    return dist <= WAKE_CLOSE || (dist <= (dun_type[d->l.type].layout == DUNL_ROOMS ? WAKE_TILES : WAKE_WIDE) && los_can_see(cn, ch[cn].x, ch[cn].y, x, y, DISTMAX));
 }
 
 // Those of a group who live and aren't on the map. 0: one of them has no place at the moment.

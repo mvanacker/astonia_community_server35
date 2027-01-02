@@ -45,7 +45,7 @@
 #define DEMONLORD_SPRITE 709 // the lords of earth, fire (710) and ice (711)
 
 #define ELITE_SPRITE 720 // elites of the random dungeons: skeleton knight, mage of fire, of lightning, of frost, runner, warded skeleton
-#define ELITE_SPRITES 13 // and of the mine: iron golem 726, ember, lodestone and frost golem, tunnel stalker, crystal golem, and its boss, the stone golem, 732
+#define ELITE_SPRITES 22 // and of the mine: iron golem 726, ember, lodestone and frost golem, tunnel stalker, crystal golem, and its boss, the stone golem, 732; of the robbers' den: 733 to 738, its chief 739 and his two guards
 
 // what a client says it can draw, the byte of EXT_CL_KINDS
 #define KNOWS_KINDS 1 // 700 to 708
@@ -53,7 +53,8 @@
 #define KNOWS_ELITES 4 // 3 is taken. The crypt's elites: the knight and the mages, 720 to 723
 #define KNOWS_ELITES_2 5 // and the runner and the warded one, 724 and 725
 #define KNOWS_MINE 6 // 726 to 732
-#define KNOWS_MOST KNOWS_MINE
+#define KNOWS_DEN 7 // 733 to 741
+#define KNOWS_MOST KNOWS_DEN
 
 struct demonkind_rule {
     int sprite; // for earth demons, 0: none of its own; see demonkind_sprite()
@@ -148,6 +149,7 @@ int demonkind_counts(int cn); // does this death count for a mission? One group 
 // What a big one (his heavy blow) or a caster (distance, fireballs) does before the common driver. Returns 1 if he is acting.
 // smashed and backoff are his memory, 0 at first.
 int demonkind_fight(int cn, int is_big, int *smashed, int *backoff);
+int demonkind_step_away(int cn, int co); // one step back from him, 0: in a corner
 void demonkind_knows(int nr, const unsigned char *data, int len); // EXT_CL_KINDS
 
 // Telemetry, one line a minute in the pentagram areas while demons die: docs/telemetry.md "pents"

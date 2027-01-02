@@ -81,8 +81,8 @@ static void test_patterns(void) {
     unsigned char buf[1 + LORD_MARKS * LORD_MARK_LEN];
     int element, nr, dx, dy, n, cnt, hit, fits, first;
 
-    for (element = LORD_EARTH; element <= LORD_STONE; element++) {
-        first = element == LORD_STONE ? LORD_QUICK : LORD_WINDUP;
+    for (element = LORD_EARTH; element <= LORD_KNIVES; element++) {
+        first = element >= LORD_STONE ? LORD_QUICK : LORD_WINDUP;
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             for (dy = -LORD_REACH; dy <= LORD_REACH; dy++) {
                 for (dx = -LORD_REACH; dx <= LORD_REACH; dx++) {
@@ -110,7 +110,7 @@ static void test_walls(void) {
     int element, nr, n, i, cnt, x, y;
 
     wall_x = MID + 4;
-    for (element = LORD_EARTH; element <= LORD_STONE; element++) {
+    for (element = LORD_EARTH; element <= LORD_KNIVES; element++) {
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             cnt = lord_pattern(element, nr, MID, MID, MID + 3, MID + 1, one_wall, m);
             for (n = 0; n < cnt; n++) {
@@ -157,7 +157,7 @@ static void test_standing_still(void) {
     struct lord_once once;
     int element, nr, dx, dy, n, cnt, hits, marks, most = 0;
 
-    for (element = LORD_FIRE; element <= LORD_STONE; element++) {
+    for (element = LORD_FIRE; element <= LORD_KNIVES; element++) {
         for (nr = 0; nr < LORD_PATTERNS; nr++) {
             for (dy = -LORD_REACH; dy <= LORD_REACH; dy++) {
                 for (dx = -LORD_REACH; dx <= LORD_REACH; dx++) {

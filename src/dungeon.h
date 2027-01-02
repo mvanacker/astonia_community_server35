@@ -104,12 +104,17 @@ enum { DUNK_NONE,
        DUNK_FIRE, // casters, each strong in one school, so that the usual Immunity is not enough
        DUNK_STORM,
        DUNK_FROST,
+       // who stands beside a boss
+       DUNK_SHIELD,
+       DUNK_ARCHER,
        DUNK_KINDS };
 
 // what lies and stands around
 enum { DUND_LIGHT,
        DUND_LITTER, // one steps over it
-       DUND_BLOCK }; // in the way, but lower than one's eyes: the tile counts as a wall
+       DUND_BLOCK, // in the way, but lower than one's eyes: the tile counts as a wall
+       DUND_TENT, // 3 x 3 tiles of wall, this is the one in their middle
+       DUND_FIRE }; // in the way like a block, and light
 
 struct dun_room {
     unsigned char x1, y1, x2, y2; // inside the walls; of a cave the corners of the smallest rectangle around it
@@ -149,6 +154,7 @@ struct dun_layout {
 };
 
 enum { DUNL_ROOMS, // rectangles with doors between them
+       DUNL_HALLS, // the same, but few and large, with wide doors, tents and crates
        DUNL_CAVES }; // winding tunnels and caves, no doors, dungeoncave.c
 
 // What a type of dungeon is: everything a new one needs, apart from art.
@@ -159,6 +165,8 @@ struct dun_type {
     int calls, helpers; // he calls help so often, at even parts of his life, and so many for one player
     const char *helper; // their template. They are of the kind SWARM
     const char *call; // what he says then
+    const char *guard[2]; // who stands beside him from the beginning: kinds SHIELD and ARCHER, NULL: nobody
+    int sand; // 1: at half his life he throws sand and runs to another corner
     int layout; // DUNL_*
     int min_rooms, max_rooms;
     int min_room, max_room; // tiles a side, of rectangles
@@ -168,6 +176,8 @@ struct dun_type {
     int lights; // of 10 things lying around
     int litter[DUN_THINGS], block[DUN_THINGS]; // sprites, 0: no more
     int blocks; // at most so many of those in a dungeon
+    int tent, tents; // sprite of all nine tiles, most of them in a dungeon
+    const char *fire; // item, NULL: none
     const struct dun_group *group;
     int groups;
     const char *monster[DUNK_KINDS]; // template of each kind, zones/14

@@ -22,6 +22,11 @@ struct dungeon_mob_data { // DRD_DUNGEONMOB, on monsters and the boss
     int next, over; // ticker of his next marked attack, and when this one is over
     int marked, hit, called; // the last one, the last one that hit somebody, how often he has called help
     int fought; // ticker of his last fight
+    int guarded; // his guards were made
+    int guard[2], guard_serial[2];
+    int sand, run_x, run_y, run_until; // he has thrown his sand, and where he runs and until when at most
+    // his guards
+    int lord, lord_serial;
 };
 
 // called from random.c
@@ -39,5 +44,6 @@ int dungeon_mob_create(int type, int kind, int level, int size, int x, int y); /
 void dungeon_slain(int cn, int co, struct dungeon_mob_data *dat); // a monster of a dungeon died by co
 int dungeon_players(const struct dungeon_mob_data *dat); // how many it was made for
 int dungeon_type(const struct dungeon_mob_data *dat);
+int dungeon_far_corner(const struct dungeon_mob_data *dat, int x, int y, int *cx, int *cy); // of the boss's room, from there. 0: none
 
 #endif

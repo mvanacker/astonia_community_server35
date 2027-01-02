@@ -196,6 +196,41 @@ static void stone(struct sketch *s, int nr, int lx, int ly, int px, int py) {
     }
 }
 
+// Knives fly along a fan of lines, the middle one over him, in the second wave between those of the first.
+static void knives(struct sketch *s, int nr, int lx, int ly, int px, int py) {
+    static const struct {
+        int knives, waves;
+    } fan[LORD_PATTERNS] = {{3, 1}, {5, 1}, {3, 2}, {5, 2}};
+    int wave, n, dx = px - lx, dy = py - ly, dist = larger(abs(dx), abs(dy)), far;
+    double angle, size;
+
+    if (!dist) return;
+    far = (LORD_REACH + dist - 1) / dist;
+    for (wave = 0; wave < fan[nr].waves; wave++) {
+        for (n = -fan[nr].knives / 2; n <= fan[nr].knives / 2 - wave; n++) {
+            if (!n && !wave) {
+                ray(s, lx, ly, lx + dx * far, ly + dy * far, wave, INTENT_MISSILE);
+                continue;
+            }
+            angle = atan2(dy, dx) + (n + wave * 0.5) * M_PI / 5;
+            size = LORD_REACH / fmax(fabs(cos(angle)), fabs(sin(angle)));
+            ray(s, lx, ly, lx + (int)lround(cos(angle) * size), ly + (int)lround(sin(angle) * size), wave, INTENT_MISSILE);
+        }
+    }
+    for (n = 0; n < s->cnt; n++) s->m[n].ticks += LORD_QUICK - LORD_WINDUP;
+}
+
+int lord_shot(int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m) {
+    struct sketch s = {.m = m, .cnt = 0, .wall = wall};
+    int dist = larger(abs(px - lx), abs(py - ly)), far;
+
+    if (!dist) return 0;
+    far = (LORD_REACH + dist - 1) / dist;
+    ray(&s, lx, ly, lx + (px - lx) * far, ly + (py - ly) * far, 0, INTENT_MISSILE);
+    if (s.cnt) m->ticks = LORD_QUICK;
+    return s.cnt;
+}
+
 int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall)(int x, int y), struct lord_mark *m) {
     struct sketch s = {.m = m, .cnt = 0, .wall = wall};
 
@@ -212,6 +247,9 @@ int lord_pattern(int element, int nr, int lx, int ly, int px, int py, int (*wall
         break;
     case LORD_STONE:
         stone(&s, nr, lx, ly, px, py);
+        break;
+    case LORD_KNIVES:
+        knives(&s, nr, lx, ly, px, py);
         break;
     }
     return s.cnt;

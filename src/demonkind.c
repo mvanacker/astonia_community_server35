@@ -117,7 +117,7 @@ int demonkind_is_sprite(int sprite) {
 }
 
 // What clients have to know for the elites and bosses of the random dungeons, and what the others
-// get: 3.5's skeletons, and its golems and a spider
+// get: 3.5's skeletons, its golems and a spider, its robbers
 static const struct {
     int sprite, knows;
 } elite[ELITE_SPRITES] = {
@@ -134,6 +134,7 @@ static const struct {
     {21, KNOWS_MINE},
     {247, KNOWS_MINE},
     {412, KNOWS_MINE}, // 726
+    {212, KNOWS_DEN}, {311, KNOWS_DEN}, {13, KNOWS_DEN}, {312, KNOWS_DEN}, {211, KNOWS_DEN}, {320, KNOWS_DEN}, {321, KNOWS_DEN}, {320, KNOWS_DEN}, {10, KNOWS_DEN}, // 733
 };
 
 int demonkind_look(int sprite, int knows) {
