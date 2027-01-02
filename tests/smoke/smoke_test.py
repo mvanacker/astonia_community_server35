@@ -1932,6 +1932,15 @@ def party_missions():
     a.say("/accept")
     check(until(lambda: len(a.party() or {}) == len(b.party() or {}) == 2), "Healtest and Fighttest are in a party again")
 
+    # Who is more than 5 levels above a demon gets no exp for it (demonkind_exp()), so he takes no part in its missions either. Fighttest came with
+    # the exp of parties()' Warcry 40, and his first kill would make him level 19 again
+    a.say("/setskill Fighttest Warcry 1")
+    until(lambda: False, 0.3)
+    for c in (a, b):
+        c.say("/setlevel 12")
+    levels = lambda: {m["level"] for m in (a.party() or {}).values()}
+    check(until(lambda: levels() == {12}, 10), "both are level 12 (%r)" % levels())
+
     for c in (a, b):  # or demons of other pentagrams come running, and count as well
         c.say("/invisible")
         check(until(lambda: heard(c, "Invisible is on")), "is invisible")
@@ -1990,6 +1999,7 @@ def party_missions():
         check(kills() == ((0, 0) if nr == 1 else (1, 1)), "%s (kills of Fighttest, Healtest: %r)" % ("the first is a part of a demon for each" if nr == 1 else "with the second it is one for each", kills()))
     until(lambda: False, 0.5)
     check(not counted(a, 6) and not counted(b, 6), "and no more")
+    check(max(levels()) <= level + 5, "nobody is too strong for the demons (%r)" % levels())
 
     for c in (a, b):
         c.say("/immortal")
