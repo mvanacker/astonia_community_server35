@@ -16,7 +16,7 @@ What was shown holds for exactly this orb and this item: another item, another o
 | Refused, and the orb stays | |
 |---|---|
 | the item has the stat already | an Orb of Enhancement raises it |
-| a stat above +1 | all stats first, then enhancing |
+| a stat above +1 | all stats first, then enhancing. With the switch of docs/skill-limit.md on it works there too, for a price in stones (below) |
 | three stats, or no room | |
 | a combination that `src/special_item.c` doesn't know | also a weapon skill on another kind of weapon |
 | what normal orbs refuse | things not worn, that resist magic (`IF_NOENHANCE`, also everything borrowed from a clan armory), for the left hand |
@@ -24,13 +24,42 @@ What was shown holds for exactly this orb and this item: another item, another o
 
 The item asks for the level and class it always would with these stats.
 
-**Only while no stat is above +1** (the user's rule, 2027-01-01, `GEAR_TOO_STRONG`): so the orb is for blank items and for freshly found +1 ones, and the stats are complete before the enhancing starts. An Orb of Enhancement raises all stats of the item by one and asks twice the price with two stats and four times with three. Without this rule somebody could bring one stat to +20, add the next and raise that one at the price of a single one, since stats at +20 no longer count: a quarter of the price for three stats. Force welds stay the way to add a stat to strong gear (docs/forceweld.md).
+**Only while no stat is above +1** (the user's rule, 2027-01-01, `GEAR_TOO_STRONG`): so the orb is for blank items and for freshly found +1 ones, and the stats are complete before the enhancing starts. An Orb of Enhancement raises all stats of the item by one and asks twice the price with two stats and four times with three. Without this rule somebody could bring one stat to +20, add the next and raise that one at the price of a single one, since stats at +20 no longer count: a quarter of the price for three stats. (With the switch of docs/skill-limit.md no stat ever stops counting, and the price below takes the place of the rule.) Force welds stay the way to add a stat to strong gear (docs/forceweld.md).
 
 The item gains the worth of a +1 alone (27.5G), nothing for the second or third stat, so nobody earns gold this way.
 
+## On gear that is enhanced already
+
+Only with the switch of docs/skill-limit.md on, since gear found there is above +1 from about level 10 on. The user (2027-01-01): "you could power them up with stones". An orb can't know whether it will be the first, second or third stat, so nothing is filled into it: the price is worked out when it is used on an item (`orb_price()` in `src/gearrule.c`), shown, and paid when he confirms.
+
+- **The new stat comes in at the + of the lowest stat the item has.** Nearly always all are the same, so a ring with Attack +10 gets Parry +10.
+- **The price is exactly what Orbs of Enhancement would have cost more with this stat on the item from the start**: 125 x v x (v + 1) for each stat, all of it twice with two stats and four times with three, minus the same for the item as it is. For equal stats that is 3 times the price of a single stat for the second, 8 times for the third. So it is never cheaper or dearer to add it late.
+- **Paid from the backpack**, in this order: magic stones, the weakest first, as far as they fit into the price; Orbs of Enhancement, to the point; and if that leaves something, one stone more than needed. An Enhancer's stones count as much more as when he puts them into an orb. Use an orb for more than a backpack of stones.
+- The first use says what the item would have and which stones would go, or how much is missing, in stones of each kind. Nothing is used before the second. If a stone comes or goes in between, it is shown anew.
+- Free as ever: items without a stat, or with none above +1. Three stats, known combinations and the rest hold as before, and no orb makes an item that asks for more than level 200.
+
+| All stats at | The new one is | Item level then | Strength | In stones of the kind hunted there | Stones of a normal player | Hours of pentagrams | The force weld instead: hours for the other item, and essences |
+|---|---|---|---|---|---|---|---|
+| +3 | 2nd, 3rd | 8, 11 | 4,500, 12,000 | 45, 120 earth | 32, 85 | 1.0, 2.7 | 0.3 and 1 |
+| +5 | 2nd, 3rd | 20, 25 | 11,250, 30,000 | 113, 300 earth | 80, 212 | 2.5, 6.7 | 0.8 and 2 |
+| +10 | 2nd, 3rd | 40, 50 | 41,250, 110,000 | 165, 440 fire | 128, 301 | 3.9, 9.4 | 1.3 and 5 |
+| +15 | 2nd, 3rd | 61, 76 | 90,000, 240,000 | 360 fire, 480 ice | 247, 359 | 7.7, 8.9 | 2.6, 1.1 and 8 |
+| +20 | 2nd, 3rd | 83, 103 | 157,500, 420,000 | 315 ice, 420 Hell | 236, 336 | 5.8, 11.8 | 1.9, 1.5 and 16 |
+| +30 | 2nd, 3rd | 126, 156 | 348,750, 930,000 | 349, 930 Hell | 256, 683 | 7.1, 19.0 | 2.4 and 35 |
+
+`python tools/builds/gearcost.py --orb`. "In stones" counts the weakest of the kind without an Enhancer, the next column those of demons of his level with one at 25. The same strength as from the start, so nobody gains by waiting, and a weld stays cheaper for who has the other item and the essences.
+
+Looked for ways around it:
+
+- **Found bonuses count as paid.** A +21 from a demon is worth 57,750 strength that nobody spent, and keeps that here as it does when an Orb of Enhancement raises it: the second stat costs 173,250 on it, as on one somebody made. So the gain is the find itself, once, and never grows. To count it as unpaid would need a mark on every item and would make good finds worthless.
+- **Order**: every way to an item costs the same, since every step is a difference of the same formula. Only three are cheaper, as they were: welds (the other item's strength for the stat, and essences), finds, and the free +1 stats at the beginning, worth 2,750 strength at most.
+- **Uneven items** (only from before 2027 or from staff): the lowest stat decides the height, the sum of all the price.
+- **Merchants** see the strength as in all gear, a tenth of a silver piece a point. An item paid in full is in full condition, a welded one keeps its lower number.
+- Without the switch everything is as above: refused above +1.
+
 ## Which there are
 
-30, each as likely as the others. Every stat that can stand alone on an item (`src/special_item.c`) except three. Counted in the tools' builds: 50 from `tools/meta/mixes` (the best duel builds, levels 5 to 160, by what they have on their items), and 499 from `tools/builds/pent_builds.json` (104 warriors and 395 mages for penting), which say what a build needs, not on which item.
+28, each as likely as the others. Every stat that can stand alone on an item (`src/special_item.c`) except five. Counted in the tools' builds: 50 from `tools/meta/mixes` (the best duel builds, levels 5 to 160, by what they have on their items), and 499 from `tools/builds/pent_builds.json` (104 warriors and 395 mages for penting), which say what a build needs, not on which item.
 
 | Orb | Duel builds of 50 | | Orb | Duel builds of 50 |
 |---|---|---|---|---|
@@ -39,18 +68,18 @@ The item gains the worth of a +1 alone (27.5G), nothing for the second or third 
 | Agility | 42 | | Dagger | 8 |
 | Mana | 40 | | Warcry | 7 |
 | Wisdom | 38 | | Rage | 6 |
-| Lightning | 37 | | Stealth | 5 |
-| Attack | 27 | | Sword | 4 |
-| Parry | 26 | | Duration | 3 |
-| Bless, Magic Shield | 22 each | | Staff | 2 |
-| Two-Handed | 21 | | Surround Hit | 0, but all 104 penting warriors |
-| Tactics | 17 | | Pulse | 0, but 247 of the 395 penting mages |
-| Endurance | 13 | | Meditate | 0, but all penting mages |
-| Freeze, Perception | 12 each | | Heal | 0: for parties, which neither tool counts here |
+| Lightning | 37 | | Sword | 4 |
+| Attack | 27 | | Duration | 3 |
+| Parry | 26 | | Staff | 2 |
+| Bless, Magic Shield | 22 each | | Surround Hit | 0, but all 104 penting warriors |
+| Two-Handed | 21 | | Pulse | 0, but 247 of the 395 penting mages |
+| Tactics | 17 | | Meditate | 0, but all penting mages |
+| Endurance | 13 | | Heal | 0: for parties, which neither tool counts here |
+| Freeze | 12 | | | |
 
-**Left out:** Bartering and Regenerate, in no build at all (`skillorb_stats` in `src/skillorb.c`). Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
+**Left out:** Bartering and Regenerate, in no build at all, and Perception and Stealth (the user, 2027-01-02; 12 and 5 duel builds have them). `skillorb_stats` in `src/skillorb.c` is the list. Orbs of these two that somebody has already still work. Whirlwind, Charge and Battle Standard can't be on items today, so there are no orbs of them; Warcry, Lightning, Fire and Freeze can.
 
-Equal chances mean that a certain orb comes once in 30 finds: who needs a certain one will mostly have to trade for it.
+Equal chances mean that a certain orb comes once in 28 finds: who needs a certain one will mostly have to trade for it.
 
 ## How often
 

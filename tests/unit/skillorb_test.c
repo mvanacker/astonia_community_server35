@@ -15,6 +15,7 @@
 #include "gearrule.h"
 #include "item_id.h"
 #include "lootrule.h"
+#include "nolimit.h"
 #include "recoveryrule.h"
 #include "skillorb.h"
 #include "special_item.h"
@@ -60,6 +61,17 @@ int dlog(int cn, int in, char *format, ...) { return 1; }
 int elog(const char *format, ...) { return 1; }
 void tel(const char *event, const char *format, ...) {}
 int look_item(int cn, struct item *in, int slot) { return 1; }
+static int enhancer;
+int get_support_prof(int cn, int p) { return p == P_ENHANCER ? enhancer : 0; }
+int clan_enhance_bonus(int cn) { return 0; }
+char *bignumber(int val) {
+    static char buf[10][20];
+    static int cur;
+
+    cur = (cur + 1) % 10;
+    snprintf(buf[cur], sizeof(buf[cur]), "%d", val);
+    return buf[cur];
+}
 int set_item_name(int in) { return 1; }
 void item_requirements(struct item *in) {
     in->min_level = gear_highest(in);
@@ -238,10 +250,10 @@ static void test_refusals(void) {
 }
 
 static void test_kinds(void) {
-    static const int never[] = {V_HAND, V_BARTER, V_REGENERATE, V_WHIRLWIND, V_CHARGE, V_BANNER, V_PROFESSION};
+    static const int never[] = {V_HAND, V_BARTER, V_REGENERATE, V_PERCEPT, V_STEALTH, V_WHIRLWIND, V_CHARGE, V_BANNER, V_PROFESSION};
     int n, m, in, singles = 0, seen[V_MAX] = {0};
 
-    check(skillorb_cnt == 30, "%d kinds", skillorb_cnt);
+    check(skillorb_cnt == 28, "%d kinds", skillorb_cnt);
     for (n = 0; n < skillorb_cnt; n++) {
         check(!seen[skillorb_stats[n]]++, "twice: %d", skillorb_stats[n]);
         start();
@@ -260,11 +272,96 @@ static void test_kinds(void) {
     check(!skillorb_create(V_ARMOR) && !skillorb_create(-1), "no orb of armor");
 }
 
+// ----- on enhanced gear, without the limits -----
+
+static int stone(int kind, int strength, int slot) {
+    int in = ++made;
+
+    memset(it + in, 0, sizeof(*it));
+    it[in].flags = IF_USED | IF_TAKE;
+    it[in].serial = ++serials;
+    it[in].carried = CN;
+    if (kind) it[in].ID = IID_ALCHEMY_INGREDIENT, it[in].drdata[0] = kind;
+    else it[in].driver = IDR_ENCHANTITEM;
+    it[in].quality = it[in].complexity = strength;
+    ch[CN].item[slot] = in;
+    return in;
+}
+
+static int triple(int a, int b, int c, int n) { // what orbs of enhancement cost
+    int cost = (a * (a + 1) + b * (b + 1) + c * (c + 1)) * 125;
+
+    return cost * (n == 3 ? 4 : n == 2 ? 2 : 1);
+}
+
+static void test_enhanced(void) {
+    int o, in, e, s1, s2, s3, v, w;
+
+    nolimit_on = 1;
+    for (v = 2; v <= 40; v++) {
+        start();
+        in = hold(RINGS, V_ATTACK, v, 0, 0);
+        check(orb_price(it + in, V_PARRY) == 3 * 125 * v * (v + 1) && orb_plus(it + in) == v, "three times for the second at +%d", v);
+        orb_apply(it + in, V_PARRY);
+        check(it[in].mod_value[1] == v && it[in].quality == 3 * 125 * v * (v + 1), "which goes in");
+        check(orb_price(it + in, V_TACTICS) == 8 * 125 * v * (v + 1), "eight times for the third");
+        for (w = 1; w < v; w++) {
+            in = hold(RINGS, V_ATTACK, v, V_PARRY, w);
+            check(orb_plus(it + in) == w && orb_price(it + in, V_TACTICS) == triple(v, w, w, 3) - triple(v, w, 0, 2), "uneven, +%d and +%d", v, w);
+            made = 0;
+        }
+    }
+    start();
+    in = hold(RINGS, V_ATTACK, 1, 0, 0);
+    check(!orb_price(it + in, V_PARRY), "free at +1");
+
+    // not enough
+    start();
+    o = orb(V_PARRY, 30), in = hold(RINGS, V_ATTACK, 10, 0, 0);
+    s1 = stone(0x16, 500, 31), e = stone(0, 30001, 32);
+    says(use(o), "takes 41250 strength");
+    says(heard, "they have 30500");
+    says(heard, "108 Earth, 43 Fiery, 22 Icy or 11 Hell Stones");
+    later(), use(o), later(), use(o);
+    check(!destroyed && it[e].quality == 30001 && ch[CN].item[31] == s1 && !it[in].mod_value[1], "nothing is used");
+
+    // enough: small stones first, then the orb for the rest
+    s2 = stone(0x17, 100, 33), s3 = stone(0x18, 1000, 34);
+    e = stone(0, 40001, 35);
+    says(use(o), "Attack +10, Parry +10");
+    says(heard, "1 Earth Stone, 1 Icy Stone, 1 Hell Stone and 39650 strength");
+    check(!destroyed && it[e].quality == 40001 && it[ch[CN].item[32]].quality == 30001, "only shown");
+    e = stone(0x17, 100, 36);
+    later();
+    says(use(o), "2 Earth Stones");
+    check(!destroyed, "another stone in the backpack: shown anew");
+    later(), use(o);
+    check(destroyed == 5 && !ch[CN].item[30] && !ch[CN].item[31] && !ch[CN].item[33] && !ch[CN].item[34] && !ch[CN].item[36], "orb and stones are gone: %d", destroyed);
+    check(it[ch[CN].item[32]].quality == 1 && it[ch[CN].item[35]].quality == 40001 - 39550 + 30000, "the rest from the orbs: %d", it[ch[CN].item[35]].quality);
+    check(it[in].mod_value[1] == 10 && it[in].quality == 41250 && it[in].complexity == 41250, "Parry +10");
+    (void)s1, (void)s2, (void)s3;
+
+    // stones alone, an Enhancer: one more than fits, never two
+    start();
+    enhancer = 25;
+    o = orb(V_PARRY, 30), in = hold(RINGS, V_ATTACK, 3, 0, 0); // 4500
+    for (v = 0; v < 6; v++) stone(0x18, 1000, 31 + v);
+    says(use(o), "4500 strength from your backpack: 4 Hell Stones");
+    later(), use(o);
+    check(destroyed == 5 && it[in].mod_value[1] == 3, "four Hell Stones of an Enhancer, %d", destroyed);
+    enhancer = 0;
+
+    nolimit_on = 0;
+    start();
+    o = orb(V_PARRY, 30), hold(RINGS, V_ATTACK, 10, 0, 0), stone(0, 1000000, 31);
+    says(use(o), "enhanced too far");
+}
+
 static void test_drop(void) {
     int n, in, cnt[V_MAX] = {0};
 
     srand(5);
-    for (n = 0; n < 30000; n++) {
+    for (n = 0; n < 28000; n++) {
         start();
         in = skillorb_drop(LORD, CN);
         cnt[skillorb_stat(in)]++;
@@ -295,6 +392,7 @@ int main(void) {
     test_use();
     test_refusals();
     test_kinds();
+    test_enhanced();
     test_drop();
     test_worth();
     printf("%d checks, %d failures\n", checks, failures);

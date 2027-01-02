@@ -2,7 +2,7 @@
 
 An audit of December 2026: every source and sink, what they are worth per hour, the ways to double or lose things that were found, and the death penalty. Live numbers come from the telemetry (`gold`, `biggold` and `item` lines, docs/telemetry.md). Amounts are in G (100 silver); the code counts silver.
 
-Read the per-hour numbers as a model, nothing here was measured with players. Kills and exp per hour are from `tools/builds/exprate.py` (normal player, typical gear, warrior; it models pentagrams only), mining from `tools/builds/minerate.py`. Drops were measured by creating every monster of every area 1,500 times with the server's own code and adding up what it carried. Merchants pay 75% to 95% of an item's value; 80% is used.
+Read the per-hour numbers as a model, nothing here was measured with players. Kills and exp per hour are from `tools/builds/exprate.py` (normal player, typical gear, warrior; it models pentagrams only), mining from `tools/builds/minerate.py`. Drops were measured by creating every monster of every area 1,500 times with the server's own code and adding up what it carried. Merchants pay 75% to 95% of an item's value; 80% is used. All of it is for a server with 3.5's limits; without them (docs/skill-limit.md) strength in orbs and enhanced gear counts less for merchants, and gear found is better.
 
 ## What a player can earn per hour
 

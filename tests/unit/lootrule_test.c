@@ -110,6 +110,43 @@ static void trash(void) {
     expect("no item", loot_trash(&in), 0);
 }
 
+// What looting may destroy, with every switch there is unless said otherwise
+static void destroys(void) {
+    static const unsigned long long keep[] = {IF_QUEST, IF_NOJUNK, IF_BONDTAKE, IF_BONDWEAR, IF_BONDACCOUNT, IF_MONEY, IF_NODROP, IF_LABITEM};
+    struct item in, tooth = thing("Tooth", "A small tooth from a small bear.", 0), flask = thing("Empty Potion", "A small flask made of glass.", IF_USE);
+    unsigned int n;
+    int flags;
+
+    flask.driver = IDR_FLASK;
+    for (flags = 0; flags <= LOOT_ALL; flags++) {
+        int on = (flags & LOOT_AUTO) && (flags & LOOT_DESTROY);
+
+        expect("a tooth, by its switch alone", loot_destroys(&tooth, flags), on && (flags & LOOT_JUNK));
+        expect("a flask, by its switch alone", loot_destroys(&flask, flags), on && (flags & LOOT_FLASKS));
+        in = sword("iron", 0);
+        expect("plain iron, by either of its two", loot_destroys(&in, flags), on && (flags & (LOOT_LOWGEAR | LOOT_NOSTATS)));
+        in = sword("mithril", 0);
+        expect("plain mithril", loot_destroys(&in, flags), on && (flags & LOOT_NOSTATS));
+        in = sword("steel", 1);
+        expect("gear with stats never", loot_destroys(&in, flags), 0);
+    }
+    for (n = 0; n < sizeof(keep) / sizeof(keep[0]); n++) {
+        in = sword("iron", 0);
+        in.flags |= keep[n];
+        expect("bound, quest and the like never", loot_destroys(&in, LOOT_ALL), 0);
+    }
+    in = sword("mithril", 0);
+    in.value = LOOT_TRIFLE;
+    expect("worth a trifle", loot_destroys(&in, LOOT_ALL), 1);
+    in.value++;
+    expect("worth more", loot_destroys(&in, LOOT_ALL), 0);
+    expect("but left on the body", loot_trash(&in) != 0, 1);
+    tooth.ID = 0x01000001;
+    expect("the quest's tooth", loot_destroys(&tooth, LOOT_ALL), 0);
+    in = thing("Something", "Nobody knows.", 0);
+    expect("what no switch names", loot_destroys(&in, LOOT_ALL), 0);
+}
+
 static int reach_of(const char *rows[LOOT_SIDE], int x, int y) {
     unsigned char blocked[LOOT_SIDE][LOOT_SIDE], reach[LOOT_SIDE][LOOT_SIDE];
     int a, b;
@@ -140,6 +177,7 @@ static void reach(void) {
 
 int main(void) {
     trash();
+    destroys();
     reach();
     printf("looting rules: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

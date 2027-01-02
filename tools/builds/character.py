@@ -7,6 +7,8 @@ the real C code, so a rule change there breaks CI until this file follows.
 Names: r = raised value (value[1]), f = final value (value[0]), g = item mods.
 """
 
+import os
+
 V = dict(hp=0, endurance=1, mana=2, wis=3, int=4, agi=5, str=6, armor=7,
          weapon=8, offense=9, defense=10, light=11, speed=12, dagger=13, hand=14,
          staff=15, sword=16, twohand=17, attack=18, parry=19, warcry=20,
@@ -88,21 +90,34 @@ def exp_for(level): return level ** 4
 def level_of(exp): return max(1, int((exp ** 0.5) ** 0.5))
 
 
+def read_limit(text):
+    """The highest raised value of an arch character: 100 as in 3.5, 120 with the switch of docs/skill-limit.md on, 'none' once it is lifted."""
+    return 600 if str(text) in ('none', '0') else int(text)  # 600: more than all the exp there is buys
+
+
+# For every tool: SKILL_LIMIT=120 python builds.py ... (or builds.py --limit 120). Above 100 all rules of src/nolimit.h hold.
+SKILL_LIMIT = read_limit(os.environ.get('SKILL_LIMIT', 100))
+NO_LIMIT_FILE = '_nolimit' if SKILL_LIMIT > 100 else ''  # the kept builds and runs without it have files of their own
+
+
 def raise_cap(v, arch):
-    """skill.c: raise_value"""
+    """skill.c: raise_limit"""
     if v == V['profession']: return 50 if arch else 25
-    return 100 if arch else 50
+    return SKILL_LIMIT if arch else 50
 
 
 # ----- items (tool.c) -----
-ITEM_LEVEL = [0, 2, 3, 5, 10, 15, 17, 20, 23, 26, 30, 33, 36, 40, 43, 46, 50, 53, 56, 60, 63, 66, 70, 73]
+ITEM_LEVEL = [0, 2, 3, 5, 10, 15, 17, 20, 23, 26, 30, 33, 36, 40, 43, 46, 50, 53, 56, 60, 63, 66, 70, 73, 76]
+
+
+PLUS_MAX = 20 if SKILL_LIMIT <= 100 else 99  # nolimit.c plus_allowed: what an orb can make; without the limit the table above goes on
 
 
 def item_min_level(mods):
     """Level an item asks for; mods = its skill, attribute and power mods.
     10 or more is arch only. tool.c: set_item_requirements_sub"""
     high = max(mods, default=0)
-    return (ITEM_LEVEL[high] if high < len(ITEM_LEVEL) else 76) + sum(mods) - high
+    return (ITEM_LEVEL[high] if high < len(ITEM_LEVEL) else (high - 1) * 10 // 3 if PLUS_MAX > 20 else 76) + sum(mods) - high
 
 
 def item_complexity(mods):
@@ -128,11 +143,11 @@ def effective(value, eff):
     return c_round(value * eff)
 
 
-def best_mod(level, count, arch, vmax=20):
+def best_mod(level, count, arch, vmax=None):
     """Highest equal value for an item with count mods that this level may wear.
-    Orbs stop at 20 (base.c: enchant_item)."""
+    Orbs stop at 20 unless there is no limit (base.c: enchant_item)."""
     best = 0
-    for v in range(1, min(vmax, 20 if arch else 9) + 1):
+    for v in range(1, min(vmax or PLUS_MAX, PLUS_MAX if arch else 9) + 1):
         if item_min_level([v] * count) <= level: best = v
     return best
 

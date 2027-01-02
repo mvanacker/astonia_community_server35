@@ -257,13 +257,13 @@ static void drops(void) {
 
     where = "drops";
     for (n = ear = any = 0; n < 12000; n++) {
-        if (!(in = create_special_item(20, 1, 10000))) continue;
+        if (!(in = create_special_item(20, 1, 10000, 50))) continue;
         if (it[in].flags & IF_WNEARRINGS) {
             ear++;
             if (it[in].sprite != EARRINGS_SPRITE || mod(it + in, V_ARMOR) != 30 || !strstr(it[in].description, "Earrings of ") || !gear_plus(it + in)) other++;
         }
         destroy_item(in);
-        if (!(in = create_special_item_any(3, 10000))) continue;
+        if (!(in = create_special_item_any(3, 10000, 50))) continue;
         if (it[in].flags & IF_WNEARRINGS) any++;
         destroy_item(in);
     }
