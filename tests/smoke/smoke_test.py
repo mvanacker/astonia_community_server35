@@ -4161,6 +4161,14 @@ def stash():
         while db_value("select current_area from chars where name='%s'" % name) != "0" and time.time() < end:
             time.sleep(0.5)
 
+    def leave(c, name):
+        """From a blue square: elsewhere he stays in the world for a while, and the stash with him."""
+        c.say("/goto 126 179 1")
+        c.wait_for(lambda: c.login_done and abs(c.x - 126) + abs(c.y - 179) <= 2, 30)
+        c.pump(1.0)
+        logout(c)
+        offline(name)
+
     def unpacked(sql):
         data = bytes.fromhex(db_value(sql))
         return zlib.decompressobj().decompress(data[12:]) if data[:4] == struct.pack("<I", 0x84736251) else data
@@ -4215,8 +4223,7 @@ def stash():
     a.swap(at)
     a.wait_for(lambda: a.citem is None, 5)
     a.pump(1.0)
-    logout(a)
-    offline("Godtest")
+    leave(a, "Godtest")
     data = unpacked("select hex(item) from chars where name='Godtest'")
     size = 252
     item = next((data[n:n + size] for n in range(0, len(data), size) if struct.pack("<i", sprite) in data[n + 128:n + size] and data[n + 8:n + 12] == b"Ring"), None)
@@ -4308,8 +4315,7 @@ def stash():
     check(both(lambda: a.gold == purse + 37655, 10), "and gives it back (%r)" % a.gold)
 
     # one in Cameron, one in Aston
-    logout(b)
-    offline("Typetest")
+    leave(b, "Typetest")
     b = enter("Typetest", ASTON, 3, True)
     had[b] = [s for s in b.items]
     go(a, CAMERON, 1)
@@ -4365,10 +4371,8 @@ def stash():
     had[a] = had[b] = []
 
     # everybody goes: nobody has it, and the database has all of it once
-    logout(a)
-    logout(b)
-    offline("Godtest")
-    offline("Typetest")
+    leave(a, "Godtest")
+    leave(b, "Typetest")
     check(db_value("select area from depot where ID=1") == "-1", "the last one leaves the stash free")
     check(db_value("select gold from depot where ID=1") == str(left) == str(gold - 37655), "the gold is right (%r)" % left)
     cnt = 0
