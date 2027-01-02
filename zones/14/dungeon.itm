@@ -28,3 +28,14 @@ flag=IF_USE
 flag=IF_MOVEBLOCK
 driver=162
 ;
+
+dungeon_seal:
+name="Sealed Door"
+description="A steel door, sealed by the Wizard of Yendor. Something waits behind it."
+sprite=20124
+flag=IF_USE
+flag=IF_MOVEBLOCK
+flag=IF_SIGHTBLOCK
+flag=IF_SOUNDBLOCK
+driver=162
+;
