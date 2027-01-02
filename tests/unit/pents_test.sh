@@ -14,7 +14,7 @@ $CC -m32 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missi
 # steers the players itself (--wrap)
 objs=$(ls .obj/*.o | grep -v -E '/(chatserver|server)\.o$')
 objcopy --redefine-sym main=server_main .obj/server.o "$out/server.o"
-$CC -m32 -rdynamic -Wl,--wrap=char_driver -Wl,--wrap=tel -L/usr/lib/mysql -o "$out/pents_test" "$out/pents_test.o" "$out/server.o" $objs src/version.c -lmysqlclient -lm -lz -ldl -lpthread -largon2
+$CC -m32 -rdynamic -Wl,--wrap=char_driver -Wl,--wrap=tel -Wl,--wrap=party_id -Wl,--wrap=party_fighting -L/usr/lib/mysql -o "$out/pents_test" "$out/pents_test.o" "$out/server.o" $objs src/version.c -lmysqlclient -lm -lz -ldl -lpthread -largon2
 
 # it looks for zones/ and runtime/ in its folder and writes its log there. Copies,
 # not links: a 32-bit readdir() fails on the inode numbers of a Docker bind mount

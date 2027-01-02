@@ -7,6 +7,7 @@
 
 #include "server.h"
 #include "demonkind.h"
+#include "party.h"
 
 // tools/builds/demons.py reads this table and the next: one line per entry
 const struct demonkind_rule demonkind_rule[DEMONKINDS] = {
@@ -35,6 +36,15 @@ const struct demonkind_group *demonkind_pick(int roll) {
         roll -= demonkind_group[n].weight;
     }
     return demonkind_group + n;
+}
+
+int demonkind_more(int members, int roll) {
+    static const int more[PARTY_MAX - 1] = PARTY_MORE;
+    int percent;
+
+    if (members < 2) return 0;
+    percent = more[min(members, PARTY_MAX) - 2];
+    return percent / 100 + (roll < percent % 100);
 }
 
 static int chosen_group = 0, chosen_level = 0;
