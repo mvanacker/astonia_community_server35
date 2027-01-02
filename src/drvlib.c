@@ -33,6 +33,7 @@
 #include "lordbody.h"
 #include "log.h"
 #include "demonkind.h"
+#include "dialogue.h"
 
 int walk_or_use_driver(int cn, int dir) {
     if (do_walk(cn, dir)) return 1;
@@ -2105,6 +2106,10 @@ int teleport_char_driver_extended(int cn, int x, int y, int maxdist) {
 
 int secure_move_driver(int cn, int tx, int ty, int dir, int ret, int lastact) {
     if (ch[cn].x != tx || ch[cn].y != ty) {
+        if (dlg_holds(cn)) { // he goes when they have finished
+            do_idle(cn, TICKS / 4);
+            return 1;
+        }
         if ((lastact != AC_USE || ret != 2) && move_driver(cn, tx, ty, 0)) return 1;
         if (teleport_char_driver(cn, tx, ty)) return 1;
         return 0;

@@ -13,6 +13,7 @@ Each NPC is a driver with a `switch` over a state saved on the player (`gwendy_s
 - *Open*: if the NPC is walking or casting, the server waits up to 3 seconds. Then the NPC gets private `NT_CHAR` messages until it has nothing more to say, so the whole briefing lands in the window at once instead of a line per 5 seconds.
 - *A choice* is one of: a word the driver already knows, sent as if typed (`NT_TEXT`); an item from the player's cursor or backpack, handed over as by hand (`NT_GIVE`); an old quest opened again (`questlog_reopen()`); or farewell. After each, the driver is played until it is quiet, and what it said is the next page.
 - The driver's hook is one test, `dlg_talking(cn, co)`: while the window plays this NPC for this player, the "once every 5 seconds" and "busy with someone else" pauses don't apply.
+- **Nobody walks off in the middle of a talk.** Who has a daily walk (William between his hut and the fire, everybody else with a place for the day and one for the night) waits while a player has his window open: until it is closed, and for two minutes after the last click at most. `secure_move_driver()` asks `dlg_holds()`, so every driver that goes to its place by it is covered. Fights don't use it, and somebody hurt since the last click isn't held. Merchants' stores keep their opening hours.
 - Everything happens inside one tick on a message queue of its own, so other players' messages can't mix in.
 
 The code is `src/dialogue.c`.

@@ -341,6 +341,40 @@ static void test_pauses(void) {
     check(parse(PC)->kind == 2 && parse(PC)->reason == DLG_CLOSE_BUSY, "or gives up");
 }
 
+// Nobody walks home in the middle of a talk, see secure_move_driver().
+static void test_staying(void) {
+    setup(CDR_LYDIA);
+    check(!dlg_holds(NPC), "nobody talks with the NPC");
+    open_npc(PC);
+    check(dlg_holds(NPC) && !dlg_holds(PC2), "an open window holds the NPC, and nobody else");
+    ticker += TICKS * 119;
+    check(dlg_holds(NPC), "for two minutes");
+    ticker += TICKS * 2;
+    check(!dlg_holds(NPC), "but no longer without an answer");
+
+    open_npc(PC2);
+    check(dlg_holds(NPC), "another player's window does as well");
+    choose_label(PC2, "Farewell");
+    check(!dlg_holds(NPC), "until it is closed");
+
+    open_npc(PC);
+    ticker += TICKS * 100;
+    choose_label(PC, "Tell me again");
+    ticker += TICKS * 100;
+    check(parse(PC)->kind == 1 && dlg_holds(NPC), "an answer begins the two minutes anew");
+    ch[NPC].hp--;
+    check(!dlg_holds(NPC), "somebody hurt may move");
+    ch[NPC].hp++;
+    distance = 13;
+    tick(PC);
+    check(!dlg_holds(NPC), "the player walked off");
+
+    setup(CDR_MERCHANT);
+    ch[NPC].store = 5;
+    open_npc(PC);
+    check(!dlg_holds(NPC), "a store has its own hours");
+}
+
 static void test_closing(void) {
     struct page *p;
     unsigned char subscribe[2] = {0, 0}, open[3] = {1, NPC, 0};
@@ -747,6 +781,7 @@ int main(void) {
 #ifndef ASTON
     test_lydia();
     test_pauses();
+    test_staying();
     test_closing();
     test_gwendylon();
     test_aston_word();

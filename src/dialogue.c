@@ -48,6 +48,7 @@
 // char_dist(): a straight tile counts 2, a diagonal one 3
 #define OPEN_DIST 10 // 5 straight tiles, most NPCs don't talk to anyone further away
 #define CLOSE_DIST 12
+#define STAY_TIME (TICKS * 120) // the NPC stands still for an open window, but no longer than this without an answer
 #define BUSY_WAIT (TICKS * 3) // how long to wait for an NPC that is walking or casting
 #define MAX_STEPS 40 // driver calls per page, far more than the longest briefing has lines
 #define MARKER_TICKS 6 // how often markers are compared
@@ -81,6 +82,9 @@ struct dlg_session {
     // requests from the client, handled in dialogue_tick()
     int want_open, want_choice; // character number + 1, choice + 1
     int last_open; // ticker
+
+    int answered; // ticker of the player's last click in the window
+    int npc_hp; // of the NPC then
 
     // while the NPC is being played
     int playing;
@@ -117,6 +121,16 @@ int dlg_subject(int cn, int npc) {
 
 int dlg_talking(int cn, int co) {
     return active && active->npc == cn && active->cn == co;
+}
+
+int dlg_holds(int cn) {
+    for (int nr = 0; nr < MAXPLAYER; nr++) {
+        struct dlg_session *s = sessions + nr;
+
+        if (s->npc != cn || s->trade || !player[nr] || (int)player[nr]->cn != s->cn || ch[cn].serial != s->npc_serial) continue;
+        if (ticker - s->answered < STAY_TIME && ch[cn].hp >= s->npc_hp) return 1;
+    }
+    return 0;
 }
 
 static void add_line(struct dlg_session *s, const char *text) {
@@ -615,6 +629,8 @@ static void open_window(int nr, int npc) {
     s->npc = npc;
     s->page = s->playing = s->trade = s->refused = s->want_choice = 0;
     s->hp = ch[cn].hp;
+    s->answered = ticker;
+    s->npc_hp = npc > 0 && npc < MAXCHARS ? ch[npc].hp : 0;
 
     if (npc < 1 || npc >= MAXCHARS || !ch[npc].flags || (ch[npc].flags & CF_PLAYER)) reason = DLG_CLOSE_NOTHING;
     else if ((ch[npc].flags | ch[cn].flags) & CF_DEAD) reason = DLG_CLOSE_GONE;
@@ -643,6 +659,8 @@ static void choose(int nr, int n) {
 
     if (s->playing || s->trade || n < 0 || n >= s->choices) return;
     c = s->choice[n];
+    s->answered = ticker;
+    s->npc_hp = ch[s->npc].hp;
 
     switch (c.type) {
     case DLG_CHOICE_BYE:
