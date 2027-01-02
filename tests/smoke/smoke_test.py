@@ -378,7 +378,7 @@ def class_picks():
 
 def demons_at(c, x, y, size=3, level=None, sprite=None):
     """The living demons this near to a pentagram, by character number."""
-    return {d["cn"]: d for d in c.characters() if d["name"] == "Demon" and d["health"] and max(abs(d["x"] - x), abs(d["y"] - y)) <= size
+    return {d["cn"]: d for d in c.characters() if d["name"] in ("Demon", "Hell Demon") and d["health"] and max(abs(d["x"] - x), abs(d["y"] - y)) <= size
             and level in (None, d["level"]) and sprite in (None, d["sprite"])}
 
 
@@ -474,7 +474,7 @@ def missions():
     def group_of_three():
         """Three small level 20 demons called by one pentagram (src/demonkind.h) count as one, when the last of them dies."""
         demons = lambda: [c for c in g.characters() if c["name"] == "Demon" and c["health"]]
-        for x, y in ((175, 69), (132, 77), (132, 113)):  # no other pentagram within 7 tiles
+        for x, y in ((175, 69), (132, 77), (132, 113)) * 2:  # no other pentagram within 7 tiles, and whoever walks by has gone the second time
             goto(x, y, 4)
             g.send_ext(ac.EXT_CL_KINDS, b"\x01")
             g.pump(0.3)
@@ -1265,10 +1265,10 @@ def dungeons():
     if not check(until(lambda: a.map is not None and "state" in a.map), "a dungeon opens, with its map (%r)" % a.text[-2:]):
         return
     d = a.map
-    check((d["level"], d["players"], d["type"], d["full"]) == (10, 2, "Crypt", 90), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full")})
+    check((d["level"], d["players"], d["type"], d["full"], d["version"]) == (10, 2, "Crypt", 60, 2), "level 10 for two (%s)" % {k: d[k] for k in ("level", "players", "type", "full", "version")})
     check(0 < len(d["tiles"]) < d["width"] * d["height"], "%d tiles of %d are explored" % (len(d["tiles"]), d["width"] * d["height"]))
     check([m["what"] for m in d["marks"]["marks"].values()][:1] == [6], "the entrance is marked (%s)" % d["marks"])
-    check(d["state"]["state"] == 0 and d["state"]["slain"] == 0 and d["state"]["monsters"] >= 60, "nothing slain yet (%s)" % d["state"])
+    check(d["state"]["state"] == 0 and d["state"]["slain"] == 0 and d["state"]["monsters"] >= 60 and (d["state"]["bar"], d["state"]["boss"]) == (0, 0), "nothing slain yet, and the boss's door is sealed (%s)" % d["state"])
 
     b.say("create 10")
     check(until(lambda: heard(b, "must die")), "the other can't open a second one (%r)" % b.text[-2:])
@@ -2748,6 +2748,68 @@ def dense_pents():
     logout(g)
 
 
+def piercing():
+    """A player's Frostbolt and lightning ball go through a demon and hurt the one
+    behind it (shot_ends() in src/effect.c; directions, walls and players are in
+    tests/unit/piercing_test.c). The two stand 3 tiles apart or more: neither the
+    bolt's aura nor lightning would reach the second if the shot ended at the first."""
+    V_FREEZE = 29
+    m = ac.Client(HOST, "Pulsetest", PASSWORD, log=log)
+    m.connect(timeout=30)
+    m.pump(1.0)
+    for skill, value in (("Mana", 100), ("Wisdom", 60), ("Intuition", 60), ("Lightning", 60), ("Freeze", 60)):
+        m.say("/setskill Pulsetest %s %d" % (skill, value))
+        m.pump(0.1)
+    invisible(m, True)  # so they stay where they are
+    demons = lambda: {c["cn"]: c for c in m.characters() if c["name"] == "Demon" and c["health"]}
+    spots = [(55, 6), (32, 10), (19, 12), (17, 16), (10, 19), (43, 21), (12, 24), (26, 30), (9, 32), (14, 34), (51, 39), (22, 41)]
+    done, tries, end, n = {}, 0, time.time() + 300, 0
+    while time.time() < end and len(done) < 2:
+        x, y = spots[n % len(spots)]
+        n += 1
+        m.say("/goto %d %d 7" % beside_pentagram(7, "fire_pents.map", x, y))
+        if not m.wait_for(lambda: max(abs(m.x - x), abs(m.y - y)) <= 4 and m.login_done, 30):
+            break
+        m.say("/classpicks on")  # for the bolt
+        m.say("/pents group 4")  # five small ones
+        m.pump(0.3)
+        m.use(x, y)
+        m.pump(1.0)
+        pairs = [(a, b) for a in demons().values() for b in demons().values() if 3 <= max(abs(a["x"] - b["x"]), abs(a["y"] - b["y"])) <= 5]
+        # as far before the first as the second is behind it: a throw at the second crosses the first
+        before = lambda a, b: (2 * a["x"] - b["x"], 2 * a["y"] - b["y"])
+        shut = not_floor(7, "fire_pents.map", [before(a, b) for a, b in pairs]) + [(c["x"], c["y"]) for c in m.characters()]
+        for a, b in [(a, b) for a, b in pairs if before(a, b) not in shut]:
+            x, y = before(a, b)
+            m.say("/goto %d %d" % (x, y))
+            if not m.wait_for(lambda: (m.x, m.y) == (x, y), 1):
+                continue
+            m.pump(0.3)
+            was, place = demons(), lambda c: (c["x"], c["y"])
+            if any(d["cn"] not in was or place(was[d["cn"]]) != place(d) for d in (a, b)) or not m.mana or m.mana < 6:
+                continue
+            what = "ball" if "bolt" in done else "bolt"
+            if what == "bolt":
+                m.send_ext(ac.EXT_CL_CLASS, struct.pack("<BBH", 4, V_FREEZE, b["cn"]))
+            else:
+                m.send(struct.pack("<BHH", ac.CL_BALL, b["x"], b["y"]))
+            tries += 1
+            hurt = lambda d: d["cn"] in demons() and place(demons()[d["cn"]]) == place(d) and demons()[d["cn"]]["health"] < was[d["cn"]]["health"]
+            first = m.wait_for(lambda: hurt(a) or a["cn"] not in demons(), 4)
+            if m.wait_for(lambda: hurt(b), 4) and first:
+                done[what] = (place(a), place(b))
+            if len(done) == 2 or time.time() > end:
+                break
+    check("bolt" in done, "a Frostbolt goes through a demon and hits the one behind it (%r, %d throws)" % (done.get("bolt"), tries))
+    check("ball" in done, "and so does a lightning ball (%r)" % (done.get("ball"),))
+    m.say("/pents group 0")
+    m.say("/classpicks off")
+    invisible(m, False)
+    m.say("/goto 126 179 1")
+    m.wait_for(lambda: m.login_done and (m.x, m.y) == (126, 179), 30)
+    logout(m)
+
+
 def pulse():
     """Pulse (src/pulse.h): every mage has it, also one made before it came
     back; outside dense pentagrams it is refused and costs nothing; in them it
@@ -2769,7 +2831,7 @@ def pulse():
     check(m.values.get(V_PULSE) == 1, "gets it at the next login (%r)" % m.values.get(V_PULSE))
 
     # his first exp gives him the level these are worth, and the level 39 demons run from whoever is more than 13 levels above them
-    for skill, value in (("Mana", 100), ("Wisdom", 60), ("Intuition", 60), ("Lightning", 45), ("Pulse", 90)):
+    for skill, value in (("Mana", 85), ("Wisdom", 45), ("Intuition", 50), ("Lightning", 45), ("Pulse", 110)):
         m.say("/setskill Pulsetest %s %d" % (skill, value))
         m.pump(0.1)
     m.say("/heal")
@@ -2782,7 +2844,7 @@ def pulse():
     m.text.clear()
     m.self_spell(ac.CL_PULSE)
     check(m.wait_for(lambda: told("Pulse works only on pentagram demons"), 5) and m.mana >= full, "Pulse is refused in Cameron and costs nothing (mana %s of %s)" % (m.mana, full))
-    check(m.wait_for(lambda: m.mana >= 90, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
+    check(m.wait_for(lambda: m.mana >= 75, 120), "a mage at rest has his mana back (%s)" % m.mana)  # /heal gives none
     m.say("/immortal")
     m.wait_for(lambda: told("Immortal is"), 5)
     if told("Immortal is off"):
@@ -3287,6 +3349,162 @@ def preconnect():
     logout(g)
 
 
+def hell():
+    """Hell (zones/27, docs/hell.md): in by the door in Brannington and out again, a mission for a Hell demon and the lord it
+    brings, a pentagram lit, and a boss behind the door that opens for 30 seconds after a solve."""
+    if not os.environ.get("SMOKE_DB_CMD"):
+        return
+    gone = lambda: db_value("select current_area from chars where name='Godtest'") == "0"
+    if not gone():  # death() leaves him off the blue squares, so he is still in the game and his save would overwrite the mission
+        g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+        g.connect(timeout=30)
+        g.pump(1.0)
+        g.say("/goto 126 179 1")
+        g.wait_for(lambda: (g.x, g.y) == (126, 179) and g.login_done, 30)
+        g.pump(0.5)
+        logout(g)
+        end = time.time() + 20
+        while not gone() and time.time() < end:
+            time.sleep(0.5)
+    require(gone(), "Godtest has left the game")
+    old_mission("Godtest", points=1000, level=104, total=50, left=1)
+    g = ac.Client(HOST, "Godtest", PASSWORD, log=log)
+    g.connect(timeout=30)
+    g.pump(1.0)
+    heard = lambda what: any(what in t for t in g.text)
+    alive = lambda cn: [c for c in g.characters() if c["cn"] == cn and c["health"]]
+    near = lambda x, y, size=1: max(abs(g.x - x), abs(g.y - y)) <= size
+
+    def goto(x, y, area, size=4):
+        g.say("/goto %d %d %d" % (x, y, area))
+        there = g.wait_for(lambda: g.login_done and near(x, y, size), 30)
+        g.pump(0.5)
+        return there
+
+    def through(door, x, y, size=2):
+        changes = g.area_changes
+        g.use(*door)
+        return g.wait_for(lambda: g.area_changes > changes and g.login_done and near(x, y, size), 30)
+
+    def strong(value):
+        """His fighting skills; above 110 he is over the level for these pentagrams, and /setlevel can't hold him."""
+        for skill in ("Intuition", "Agility", "Strength", "Sword", "Attack", "Tactics"):
+            g.say("/setskill Godtest %s %d" % (skill, value))
+        g.say("/setlevel 110")
+        g.pump(0.5)
+
+    g.say("/setskill Godtest Hitpoints 100")
+    strong(110)
+    g.say("/immortal")
+    g.wait_for(lambda: heard("Immortal is"), 5)
+    if heard("Immortal is off"):
+        g.say("/immortal")
+
+    g.say("/infrared")  # Hell is dark: others would be seen from the next tile only
+    door = (223, 173)  # zones/29/wrforesttown.map
+    goto(door[0], door[1] + 1, 29)
+    check(through(door, 53, 3), "the door in Brannington leads to Hell (at %s)" % ((g.x, g.y),))
+    check(through((53, 2), 216, 164, 4), "and the one beside the way in leads back (at %s)" % ((g.x, g.y),))
+    goto(door[0], door[1] + 1, 29)
+    require(through(door, 53, 3), "in again (at %s)" % ((g.x, g.y),))
+
+    # a group of level 104, as three kinds of clients see it, and the last demon of a mission
+    invisible(g, True)
+    pent = next(iter(hell_pentagrams(1)))
+    goto(*beside_pentagram(27, "hell_pents.map", *pent), 27)
+    group = call_group(g, *pent, 1, 104, 3)
+    check(len(group) == 3 and {c["name"] for c in group.values()} == {"Hell Demon"}, "a pentagram of Hell calls three Hell Demons of level 104 (%r)" % group)
+    check(heard("Pentagram, value 24"), "and is lit: %r" % [t for t in g.text if "Pentagram, value" in t][-1:])
+    for says, sprite in ((None, 361), (b"\x02", 703), (b"\x03", 712)):
+        if says: g.send_ext(ac.EXT_CL_KINDS, says)
+        seen = lambda: {c["sprite"] for c in g.characters() if c["cn"] in group and c["health"]}
+        check(g.wait_for(lambda: seen() == {sprite}, 5), "a client that says %r sees them as %d (%r)" % (says, sprite, seen()))
+    strong(250)  # or this takes minutes
+    end, left = time.time() + 180, list(group)
+    while not heard("You solved your mission") and time.time() < end and left:
+        cn = left.pop(0)
+        if alive(cn):
+            g.attack(cn)
+            if not g.wait_for(lambda: heard("You solved your mission") or not alive(cn), 20):
+                left.append(cn)  # another one stands in the way
+        elif time.time() < end - 150:
+            left.append(cn)  # out of sight for now
+        g.pump(0.3)
+    invisible(g, False)  # his lord has to see him
+    require(heard("You solved your mission"), "a level 104 demon counts for the mission (got %r)" % g.text[-5:])
+
+    lord = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon Lord"), None)
+    if check(g.wait_for(lambda: lord() is not None, 60), "the lord of Hell comes"):
+        check(lord()["level"] == 104 and lord()["sprite"] == 715, "of the mission's level, with his own sprite (%r)" % lord())
+        marked = lambda: [i for i in g.intents() if i["marks"] and {"fireball", "lightning ball"} <= {m["kind"] for m in i["marks"]}]
+        check(g.wait_for(marked, 40), "and marks the ground for fire and lightning in one attack (%r)" % g.intents()[-1:])
+        end = time.time() + 240
+        while not heard("You have slain the demon lord") and time.time() < end:
+            if lord():
+                g.attack(lord()["cn"])
+            g.wait_for(lambda: heard("You have slain the demon lord"), 3)
+        check(heard("You have slain the demon lord"), "he is slain (got %r)" % g.text[-5:])
+
+    # the boss of the first section: shut before a solve, open after it, out at any time
+    invisible(g, True)
+    strong(110)
+    bossdoor, room = (26, 54), (26, 53)
+
+    def at_door():  # only from this tile, and now and then a demon stands there
+        for _ in range(5):
+            goto(26, 55, 27, 0)
+            if g.wait_for(lambda: (g.x, g.y) == (26, 55), 1):
+                break
+            there = next((c for c in g.characters() if (c["x"], c["y"]) == (26, 55) and "Demon" in c["name"]), None)
+            if there:
+                strong(250)  # quickly: the door stays open for 30 seconds
+                g.attack(there["cn"])
+                g.wait_for(lambda: not alive(there["cn"]), 10)
+                strong(110)
+        g.use(*bossdoor)
+
+    at_door()
+    check(g.wait_for(lambda: heard("accessible directly after a solve"), 5) and g.y == 55, "his door is shut (at %s)" % ((g.x, g.y),))
+    lit, end = 0, time.time() + 150
+    for spot in hell_pentagrams(1) + hell_pentagrams(2) + hell_pentagrams(3):
+        if heard("solved the pentagram quest") or time.time() > end:
+            break
+        goto(*beside_pentagram(27, "hell_pents.map", *spot), 27, 2)
+        told = len(g.text)
+        g.use(*spot)
+        lit += g.wait_for(lambda: any("Pentagram, value" in t or "solved the" in t for t in g.text[told:]), 4)
+    if check(heard("Godtest solved the pentagram quest"), "he solves the pentagrams of Hell (%d lit)" % lit):
+        at_door()
+        check(g.wait_for(lambda: (g.x, g.y) == room, 5), "then the door lets him in (at %s)" % ((g.x, g.y),))
+        boss = lambda: next((c for c in g.characters() if c["name"] == "Hell Demon" and c["level"] == 104 and max(abs(c["x"] - 26), abs(c["y"] - 51)) <= 3), None)
+        check(g.wait_for(lambda: boss() and boss()["sprite"] == 713, 10), "where a big one waits (%r)" % boss())
+        g.use(*bossdoor)
+        check(g.wait_for(lambda: (g.x, g.y) == (26, 55), 5), "and out again (at %s)" % ((g.x, g.y),))
+
+    goto(169, 174, 3)
+    invisible(g, False)  # the governor answers nobody he can't see
+    g.wait_for(lambda: heard("50 of 50 demons slain"), 5)  # he pays the mission first
+    g.text.clear()
+    g.say("50 level 118")
+    check(g.wait_for(lambda: heard("slay 50 level 118 demons"), 10), "the governor sends a level 110 against demons of level 118 (got %r)" % g.text[-3:])
+    g.say("end")
+    g.pump(1.0)
+    g.say("/infrared")
+    g.say("/immortal")
+    for skill in ("Hitpoints", "Intuition", "Agility", "Strength", "Sword", "Attack", "Tactics", "Parry"):
+        g.say("/setskill Godtest %s 10" % skill)
+    g.say("/setlevel 30")
+    g.say("/goto 128 179 1")
+    g.wait_for(lambda: (g.x, g.y) == (128, 179) and g.login_done, 30)
+    logout(g)
+
+
+def hell_pentagrams(section):
+    """Where the pentagrams of a section of Hell are, 1 for the demons of level 103 and 104."""
+    fields = (Path(__file__).parent / "../../zones/27/hell_pents.map").read_text(encoding="latin-1").split('field="')[1:]
+    return [tuple(map(int, re.match(r"(\d+),(\d+)", f).groups())) for f in fields if "it=hell_pentlvl%d" % section in f]
+
+
 def crash():
     """Exchanges and a crash (src/exchange.c, docs/saves.md): the god gives
     Fighttest gold and a sword and logs out, then the area server is killed
@@ -3727,7 +3945,7 @@ GROUPS = {
     # lose_connection() a few minutes before come_back()
     "together": (grown_up, parties, party_missions, group_loot, by_day, regeneration, lose_connection, preconnect, border, open_borders, class_picks, hardcore, by_the_clock, come_back),
     # dense_pents() late: Godtest is of a high level afterwards, which death() needs; crash() last, for it takes an area server down
-    "pentagrams": (grown_up, demon_kinds, pulse, dense_pents, death, crash),
+    "pentagrams": (grown_up, demon_kinds, pulse, piercing, dense_pents, death, hell, crash),
 }
 
 

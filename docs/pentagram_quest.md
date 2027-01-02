@@ -8,8 +8,8 @@ A governor's mission pays for every demon of the chosen level by the army rank: 
 ## Pentagram Solves
 Solves are rather unpredictable as they depend on the number of players in the area, and their tempo/participation. It can tripple the kill exp, or it can be almost negligible.
 
-## Earth, Fire and Ice Stones
-Pents are the main source of the stones needed to enhance items.
+## Earth, Fire, Ice and Hell Stones
+Pents are the main source of the stones needed to enhance items, those of Hell (docs/hell.md) the only one of Hell Stones.
 
 ## Equipment
 NPC drops are the only source of (enhance-able) equipment, and not all NPCs even drop special items. The demons in pents are the **best source of special items**, and with dense pents of armor and weapons too.
@@ -24,12 +24,12 @@ Rank n takes n x n x n points. Ranks 1 to 24 (Warlord, 13,824 points) count in t
 A demon counts for one mission only: that of the player who did most of the damage, or in his party that of the member whose turn it is (`docs/groups.md`).
 
 ## The demon lord
-When a player has slain the last demon of a governor's mission, the ground trembles, and five seconds later a demon lord comes to him: Earth, Fire or Ice, after the area. The mission itself is solved and paid as before; the lord is a fight on top. All numbers are in `src/mission.h` (`LORD_*`), the attacks in `src/lordattack.h`, the rest in `src/missionlord.c`.
+When a player has slain the last demon of a governor's mission, the ground trembles, and five seconds later a demon lord comes to him: Earth, Fire, Ice or Hell, after the area. The mission itself is solved and paid as before; the lord is a fight on top. All numbers are in `src/mission.h` (`LORD_*`), the attacks in `src/lordattack.h`, the rest in `src/missionlord.c`.
 
 - **He** has the level and skills of the mission's demons and more health by the length of the mission. In dense pents (below) he has no armor like the demons there, weapons count in full against him, and he has the health of 8 of 3.5's demons per 100 (`LORD_HEALTH_DENSE`): 4 after 50, 32 after 400. With `/pents old` he keeps his armor and has 3 per 100 (`LORD_HEALTH`): 1.5 after 50, 12 after 400. By the model that is a fight of 15 to 50 seconds after 50 demons and of 2 to 8 minutes after 400 at the player's own level, longer against stronger demons. He casts nothing but his marked attacks. Silver missions and missions ended early bring no lord.
 - **Whom he hunts**: the player whose mission it was. He strikes back at whoever strikes him, others may help, and the demons around stay out of it. If he can't reach or see the hunted for 8 seconds he appears near him again.
 - **How big he is for spells** (`src/lordbody.h`): he walks, blocks, strikes and is struck on one tile, but is drawn 3 x 3 tiles big, and spells go by what one sees.
-  - His 3 x 3 body (`LORD_BODY`) stops fireballs, lightning balls and Frostbolts like anybody's, also those aimed past his centre. A fireball's blast hits him when it touches the body.
+  - His 3 x 3 body (`LORD_BODY`) stops fireballs like anybody's, also those aimed past his centre. A player's lightning balls and Frostbolts go through him as through every monster, and a bolt hits him once when it enters his body (`docs/classes.md`). A fireball's blast hits him when it touches the body.
   - Lightning (from a ball or a Flash, 3 tiles), Fire Ring (1), Freeze (3), Pulse (2), Warcry (10) and Whirlwind (2) reach him when they reach any tile of his 5 x 5 hitbox (`LORD_HITBOX`). Always once, however many tiles.
   - Never through walls: a tile counts only if he has sight of it from his own, and the spell too.
   - His body never stops what starts inside of it, nor anything in the first tile beside its caster, or those who stand close would lose their fireballs. Then his own tile counts, as for everybody.
@@ -41,6 +41,7 @@ When a player has slain the last demon of a governor's mission, the ground tremb
 | Earth: acid rain and mud on squares of 3x3, 4 seconds long | rain under you | mud on both sides of it | five squares like on a die | rain under you, then around it |
 | Fire: a circle of fireballs from himself | 8 | 8, then 8 between them | three times 8 | 12, then 12 between them |
 | Ice: lightning balls along lanes through you | one lane 3 wide | that and a narrow one across | both diagonals, then both straight | a lane, then the two beside it |
+| Hell: both, fire from himself and ice along lanes through you | 8, then a narrow lane | a wide lane, then 8 | both diagonals, then 12 | 8, then both straight, then 8 between the first |
 
 - **What they cost** (`python tools/builds/exprate.py lordhits`, dense pents, builds in typical gear, lord of your level to 5 above): one hit takes 7 to 15% of a warrior's life and 3 to 6% of a mage's (life counts hp and Magic Shield), staying in for 4 seconds of rain or two waves 14 to 30% and 6 to 13%. Right beside a fire lord three waves can hit. That is as much as 2 to 35 seconds of his blows for a warrior and 1 to 6 for a mage. Marks that cross hit once in each wave. Against a lord without marked attacks the fight is 1.2 to 1.7 times as long, as he can't be struck while you step out; after 100 demons 27 to 101 seconds for a warrior and 37 to 260 for a mage. In the model, which steps out of 85% of the attacks, both win all of these fights.
 
@@ -62,7 +63,7 @@ Rare essence (the Demon Essence, docs/forceweld.md) is made in `src/essence.c` (
 How long he takes and what he pays by level and length: `python tools/builds/exprate.py lords`.
 
 ## Dense pents (Astonia 4)
-Every pentagram of the three areas (earth 4, fire 7, ice 9) calls a group of demons with less life instead of 3.5's one demon, so a warrior cuts through them in about 2 blows each. All numbers are in `src/demonkind.h` and the tables of `src/demonkind.c`. A demon is made from its template `penterN` and changed into its kind, so level, class, Immunity and drops stay the same.
+Every pentagram of the four areas (earth 4, fire 7, ice 9, Hell 27) calls a group of demons with less life instead of 3.5's one demon, so a warrior cuts through them in about 2 blows each. All numbers are in `src/demonkind.h` and the tables of `src/demonkind.c`. A demon is made from its template `penterN` and changed into its kind, so level, class, Immunity and drops stay the same.
 
 ### The switch
 | Where | How |
@@ -71,7 +72,7 @@ Every pentagram of the three areas (earth 4, fire 7, ice 9) calls a group of dem
 | One area, while it runs | a god says `/pents old` or `/pents dense` there; `/pents` alone tells which it is. Until that area server restarts |
 | For tests, one area | a god says `/pents group 1` there: a pentagram he touches calls the first group of the table in `src/demonkind.c`, in place of the one that is there, and tells him their character numbers. `/pents group 1 20` asks for level 20, `/pents group 0` is as rolled again. Other players and the timers are not concerned. Until that area server restarts |
 
-After `/pents` the demons at each pentagram are replaced within 2 to 7 seconds. The 32 demons that stand on the map by themselves keep their kind until they are slain. Off means 3.5: one demon, its life, armor, exp and drops, a call in 35, and weapons that count as in 3.5.
+After `/pents` the demons at each pentagram are replaced within 2 to 7 seconds. The 32 demons of earth, fire and ice and the 8 bosses of Hell that stand on the map by themselves keep their kind until they are slain. Off means 3.5: one demon, its life, armor, exp and drops, a call in 35, and weapons that count as in 3.5.
 
 ### The demons
 | Kind | Hit points | Speed | Fights | Kill exp |
@@ -79,6 +80,7 @@ After `/pents` the demons at each pentagram are replaced within 2 to 7 seconds. 
 | small | 40% | a step in 7 ticks (3.5's demon: 9 to 10) | weaker blows, no spells | 1x |
 | big | 147% | a step in 14 to 15 ticks | ordinary blows and, every 6 s, a heavy one that lands after 1.75 s on the 3x3 tiles around where you stood | 3x |
 | caster, earth and fire | 40% | a step in 11 to 12 ticks | fireballs as strong as before, 60% more mana; backs off for 2 s, then stands for 6 | 1x |
+| caster, Hell | 40% | as earth and fire | fireballs like them, and Freeze, Lightning and Heal of the ice | 1x |
 | caster, ice | 40% | as before | 3.5's ice demon: Freeze, Lightning, Warcry and Heal | 1x |
 
 None of them has armor. Kill exp is the demon's level times the kind's factor times what Astonia 3 paid for the difference in levels: 100% for a demon 5 or more levels above you, 5% less for each level less, so 75% at your own level and 60% at 3 below, then 40%, 20% and nothing from 6 below on. The first kill bonus is the full 5 x level for any kind.
@@ -87,7 +89,7 @@ Groups: three small ones 40%, a caster behind two small ones 25%, a big and a sm
 
 A group drops as much as one demon did (its first carries it), and counts once for a governor's mission, with its last demon.
 
-They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. `tests/unit/pents_test.c` plays groups that have to go round a fence, round a corner, through a shut door and through a gap. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 1,760 and 1,600 characters.
+They come on the free tiles nearest to the pentagram, up to 3 away, that can be reached from it on foot: not behind walls or closed doors, never on a tile somebody stands on, and beside a player only when nothing else is free. `tests/unit/pents_test.c` plays groups that have to go round a fence, round a corner, through a shut door and through a gap. If there is no room, fewer come. 64 characters are kept free for players and their company, pentagrams wait when an area is fuller than that. The areas hold 2,048, 1,760, 1,600 and, in Hell, 768 characters.
 
 ### Weapons
 Weapons have the values of Astonia 3 (8 to 107 points, `src/weaponrule.h`). They count in full against the demons of dense pents only. Monsters elsewhere, and players, have the life and armor of 3.5, made for weapons of 20 to 25 points, so there a weapon counts as in 3.5: 19.8 points and a twentieth of its value. `WEAPON_ELSEWHERE` says how much of the difference counts there, in percent (0). The display of the weapon value is the full one everywhere. The comparison of a hovered item (`docs/protocol.md`, EXT_SV_ITEMIMPACT) reckons with a demon without armor in dense pents and with a normal monster elsewhere.
@@ -156,7 +158,7 @@ Exp per hour of a mage with Pulse as a share of a warrior's in the same gear, an
 | Demon armor | 1 group in 2,000 carries a piece of Astonia 3's demon armor: `zones/generic/demonskin.itm`, three sets (earth, fire, ice). The metal pieces protect like tier 5, 8 and 10, the cloth ones like cloth, none can be enhanced |
 
 #### Stones per hour (open, the user decides)
-The chance of a stone per group is still 3.5's chance per demon: 7% at the earth pentagrams, 9% at the fire ones and 11% at the ice ones (`rprob` in `zones/4/pents.chr`, `zones/7/fire_pents.chr` and `zones/9/ice_pents.chr`, in 10,000ths). Groups fall faster than 3.5's demons did, so an hour brings more stones, in the middle of the rows below about a third more. This is what the chance per group would have to be to bring as many stones as 3.5 did. Nothing is changed yet.
+The chance of a stone per group is still 3.5's chance per demon: 7% at the earth pentagrams, 9% at the fire ones and 11% at the ice ones, as well as 13% in Hell, which 3.5 didn't have (`rprob` in `zones/4/pents.chr`, `zones/7/fire_pents.chr` and `zones/9/ice_pents.chr`, in 10,000ths). Groups fall faster than 3.5's demons did, so an hour brings more stones, in the middle of the rows below about a third more. This is what the chance per group would have to be to bring as many stones as 3.5 did. Nothing is changed yet.
 
 | Level | Class | 3.5: demons | kills/h | stones/h | Dense: demons | groups/h | stones/h | Change | Chance now | Chance that keeps 3.5's |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -191,4 +193,4 @@ One number per area comes closest with **5.7% earth, 7.3% fire and 6.3% ice** (`
 From the model (`python tools/builds/exprate.py stones`): alone, typical gear, the normal way of playing, missions running, everybody where he gets the most exp. With dense pents that is often against stronger demons, so at 40 and 70 a player gets stones of the next kind; the table counts stones, not what they are worth. Mages have no row at 80, the model has none that survives there.
 
 ### Clients
-A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons, 703 to 705 for fire and 706 to 708 for ice demons, in the order small, big, caster, and if it says it knows the lords too, 709 to 711 for the demon lords of earth, fire and ice. Others get 3.5's one demon of the element.
+A client that says it knows the kinds (`EXT_CL_KINDS`) gets the sprites 700 to 702 for earth demons, 703 to 705 for fire and 706 to 708 for ice demons, in the order small, big, caster, and if it says it knows the lords too, 709 to 711 for the demon lords of earth, fire and ice. With the byte 3 it knows Hell too: 712 to 714 and the lord 715. Others get 3.5's one demon of the element, and for Hell what docs/hell.md says.

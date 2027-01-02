@@ -82,14 +82,19 @@ int lordbody_has(int co, int x, int y, int size) {
     return 0;
 }
 
+int lordbody_crossed(int cn, int co, int frx, int fry, int x, int y) {
+    if (co == cn || dist(frx, fry, ch[co].x, ch[co].y) <= LORD_BODY) return 0; // his own, or from within him
+
+    return lordbody_has(co, x, y, LORD_BODY);
+}
+
 int lordbody_stops(int cn, int frx, int fry, int x, int y) {
     int n = 0, co;
 
     if (dist(x, y, frx, fry) < LORD_ROOM) return 0;
 
     while ((co = lordbody_next(&n))) {
-        if (co == cn || dist(frx, fry, ch[co].x, ch[co].y) <= LORD_BODY) continue; // his own, or from within him
-        if (lordbody_has(co, x, y, LORD_BODY)) return co;
+        if (lordbody_crossed(cn, co, frx, fry, x, y)) return co;
     }
     return 0;
 }

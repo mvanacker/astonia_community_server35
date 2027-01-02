@@ -1,6 +1,6 @@
 # Orbs of one skill
 
-"Orb of Parry", "Orb of Strength" and so on, after version 3's: each puts one **new** stat on an item, at +1. It never raises a stat that is there; that is what the Orbs of Enhancement do. Meant for the one item that can hardly be found with the stat somebody needs, so they are very rare. Only the bosses of random dungeons have them (docs/random-dungeons.md), once in 100 runs; what follows about demon lords holds with the old dungeons (`new_dungeons 0`). They cost nothing to use and can be traded until then.
+"Orb of Parry", "Orb of Strength" and so on, after version 3's: each puts one **new** stat on an item, at +1. It never raises a stat that is there; that is what the Orbs of Enhancement do. Meant for the one item that can hardly be found with the stat somebody needs, so they are very rare. Only the bosses and elites of random dungeons have them (docs/random-dungeons.md), once in 100 runs, half of them from the boss; what follows about demon lords holds with the old dungeons (`new_dungeons 0`). They cost nothing to use and can be traded until then.
 
 Code: `src/skillorb.c` (the orbs, what the player sees), `orb_check()` and `orb_apply()` in `src/gearrule.c` (what an item can take), `LORD_ORB_*` in `src/mission.h` (how often), `zones/generic/skillorb.itm` (picture and item ID). Before this, 3.5 had only empty `create_orb()` functions left; they are gone, and with them the line that made torches give orbs.
 
