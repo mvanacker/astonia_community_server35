@@ -2241,6 +2241,7 @@ def first_hour():
 
     c = enter()
     check(c.wait_for(lambda: hints(c, "Welcome to Astonia 4, Hinttest"), 30), "a newcomer is welcomed (%r)" % c.text[-5:])
+    c.pump(7.0)  # none comes within five seconds of another, and he has killed both by then
     c.say("/goto 79 161")
     check(c.wait_for(lambda: hints(c, "two at once"), 30), "two thieves close together bring the hint about it (%r)" % c.text[-5:])
 
