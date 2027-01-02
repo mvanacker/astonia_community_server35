@@ -144,7 +144,7 @@ flag=IF_QUEST
 ID=0100008D             # developer 1, ID 0x8D
 ;
 kir_key:
-name="Kir-Key"
+name="Kir Temple Chest Key"
 description="A key from the underground Kir temple."
 value=25
 sprite=23273

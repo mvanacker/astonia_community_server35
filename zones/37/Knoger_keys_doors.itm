@@ -1,5 +1,5 @@
 key8_13:
-name="Knoger Key 1"
+name="Knoger Residence Key 1"
 description="Seems to unlock something."
 value=5
 sprite=51074
@@ -9,7 +9,7 @@ flag=IF_QUEST
 ; 
 
 key9_13:
-name="Knoger Key 2"
+name="Knoger Residence Key 2"
 description="Seems to unlock something."
 value=5
 sprite=51076
@@ -19,7 +19,7 @@ flag=IF_QUEST
 ; 
 
 key10_13:
-name="Knoger Key 3"
+name="Knoger Residence Key 3"
 description="Seems to unlock something."
 value=5
 sprite=51075
